@@ -9,7 +9,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships with the graph's overlays
-from harness.graph.graph import Graph
+from harness.graph.graph import AppliedOverlays, Graph
 from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.saved_graph import SavedGraph
@@ -84,6 +84,40 @@ with description("the patterns a graph overlays for a project"):
 
         with it("should not list the pattern that does not import"):
             expect("acme_domain_driven" in self.overlays.names).to(equal(False))
+
+    with context("with overlays asked for that are no pattern the project uses"):
+        with before.all:
+            self.asked = ["lern_domain_driven", "nonsense_pattern", str(self.other)]
+            self.overlays = PatternOverlays.from_project(self.acme, self.asked)
+
+        with it("should apply none of them"):
+            expect((self.overlays.patterns, self.overlays.paths)).to(equal(([], [])))
+
+        with it("should keep each as refused"):
+            expect(self.overlays.refused).to(equal(self.asked))
+
+    with context("with another project's own pattern folder asked for"):
+        with it("should refuse it"):
+            folder = str(self.acme / "guidelines" / "acme_domain_driven")
+            expect(PatternOverlays.from_project(self.other, [folder]).refused).to(equal([folder]))
+
+    with context("with its own pattern asked for by its folder"):
+        with it("should apply it"):
+            folder = str(self.acme / "guidelines" / "acme_domain_driven")
+            expect([pattern.pattern for pattern in PatternOverlays.from_project(self.acme, [folder]).patterns]).to(equal(["acme_domain_driven"]))
+
+    with context("with a graph told to apply a pattern its project does not list"):
+        with before.all:
+            self.graph = Graph([_ddd()])
+            self.graph.use_patterns_of(self.acme)
+            self.graph.overlays = ["mern_domain_driven"]
+            self.message = AppliedOverlays(self.graph).message
+
+        with it("should say none was applied"):
+            expect(self.message).to(contain("Applied pattern overlays: none."))
+
+        with it("should name the pattern it did not apply and the patterns the project can use"):
+            expect(self.message).to(contain("Not applied: mern_domain_driven. The patterns this project can use: acme_domain_driven."))
 
     with context("with a graph that chooses its patterns among a project's"):
         with before.all:

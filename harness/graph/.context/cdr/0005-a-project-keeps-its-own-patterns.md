@@ -17,7 +17,7 @@ A pattern's rules replace a practice's rules of the same name: its graph rules t
 ## Consequences
 
 - The checkout the cdd server serves from still answers its own calls with every toolset it defines; only another project's server chooses among its guidelines.
-- A pattern no list names is left out of installs, the server's tools, and overlay choices. CDD's own list leaves out `mern_domain_driven` and `oss_portal_domain_driven`, so a project with no list of its own goes without them too.
+- A pattern no list names is left out of installs, the server's tools, and overlay choices. A graph asked to overlay one, a name that is no pattern, or another project's pattern folder applies none of them and says so (`PatternOverlays.refused`), naming the patterns the project can use. CDD's own list leaves out `mern_domain_driven` and `oss_portal_domain_driven`, so a project with no list of its own goes without them too.
 - A pattern in a project's folder whose module cannot be imported is left out, and the others in the folder still load (*GuidelinesFolder* keeps it in `unloadable`): the cdd server and the hook server record it as `guidelines of <project>` and serve the rest, a graph applies the patterns that load, and an install stops on it with *GuidelineUnloadable*, naming the module's file.
 - A project whose `.context/config.json` cannot be read is served no pattern by the cdd server, which records the unreadable file among its skipped tools and serves every other toolset, so the chat keeps its tools while each call that reads the config names the file to repair.
 - A restart of the cdd server forgets every project's guidelines package as it forgets the checkout's modules, so a project's own pattern runs on its code as it is now, as CDD's does.

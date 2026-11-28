@@ -679,14 +679,19 @@ class Inventory:
 
 
 class AppliedOverlays(Inventory):
-    """The inventory after a change of pattern overlays, with a sentence naming the overlays now applied."""
+    """The inventory after a change of pattern overlays, with a sentence naming the patterns now applied, and those
+    asked for that are no pattern the graph's project can use, with the ones it can."""
 
     @property
     @data_field
     def message(self) -> str:
-        applied = self._graph.overlays
-        label = ", ".join(Path(item).name for item in applied) if applied else "none"
-        return f"Applied pattern overlays: {label}."
+        overlays = self._graph.applied_patterns
+        label = ", ".join(pattern.pattern for pattern in overlays.patterns) or "none"
+        applied = f"Applied pattern overlays: {label}."
+        if not overlays.refused:
+            return applied
+        usable = ", ".join(overlays.available) or "none"
+        return f"{applied} Not applied: {', '.join(overlays.refused)}. The patterns this project can use: {usable}."
 
 
 @hosted_only
