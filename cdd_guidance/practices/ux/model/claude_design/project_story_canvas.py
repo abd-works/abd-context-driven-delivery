@@ -69,6 +69,11 @@ class StoryMapNotFound(FileNotFoundError):
     """The Stories practice's root holds no markdown story map to draw the canvas from."""
 
 
+class ProjectRootNotAbsolute(ValueError):
+    """The project's root is a relative path: the pattern's fixtures builder, made from the same root, starts its build
+    in that folder with paths relative to the caller's, and would look for its script at a doubled path."""
+
+
 class UxMapNotFound(FileNotFoundError):
     """The UX practice's root holds no ux.json, the UX map that names each story's screen."""
 
@@ -170,6 +175,12 @@ class ProjectStoryCanvas:
     scope: str = ""
     theme: str = ""
     walk_type: type = field(default=StoryCanvasWalk)
+
+    def __post_init__(self) -> None:
+        if not self.project_root.is_absolute():
+            raise ProjectRootNotAbsolute(
+                f"The project's root {self.project_root} is relative; give the story canvas and the pattern's fixtures builder the "
+                f"absolute root ({self.project_root.resolve()}), such as Path(...).resolve().")
 
     def render(self, screens: Optional[Mapping[str, StoryScreen]] = None) -> RenderedStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already

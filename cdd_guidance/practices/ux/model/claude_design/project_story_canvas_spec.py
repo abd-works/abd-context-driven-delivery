@@ -15,6 +15,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     FixturesNotBuilt,
+    ProjectRootNotAbsolute,
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
     UxMapNotFound,
@@ -298,3 +299,9 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should say in the summary that no story has a screen"):
             write(self.root, "ux/ux.json", "{}")
             expect(project_canvas(self.root, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
+
+    with context("when the project's root is a relative path"):
+        with it("should stop with ProjectRootNotAbsolute before building anything, naming the root"):
+            expect(lambda: ProjectStoryCanvas(project_root=Path("work/lern"), ux_root=Path("work/lern/ux"), stories_root=Path("work/lern/tests"),
+                                              fixtures=RecordedFixtures(), walk_type=QuietWalk)).to(
+                raise_error(ProjectRootNotAbsolute, contain("work")))
