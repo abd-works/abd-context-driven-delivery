@@ -1,4 +1,5 @@
-"""The annotations an author types to publish an operation through the cdd server: ``@mcp`` and ``@long_call``.
+"""The annotations an author types to publish an operation through the cdd server: ``@mcp``, ``@long_call`` and
+``@waits_for_news``.
 
 They live apart from the server, which loads the MCP SDK, so a toolset that only annotates its operations loads none of
 it."""
@@ -25,3 +26,16 @@ class LongCall(Annotation):
 
 
 long_call = LongCall
+
+
+class WaitsForNews(Annotation):
+    """Annotate an MCP operation that holds its call open only to wait for news, until something changes or its wait
+    runs out, such as the long-poll a page keeps open for the session's guidance selection. A cdd server restart does
+    not wait for such a call to end: a page holds one open all the time, so waiting would hold up every restart, and
+    every call made meanwhile, for the whole wait. The operation reads files and waits; it imports nothing as it runs,
+    since the restart imports the checkout again around it."""
+
+    flag = "_waits_for_news"
+
+
+waits_for_news = WaitsForNews

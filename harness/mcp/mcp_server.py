@@ -40,7 +40,7 @@ from harness.installation.context_config import MalformedContextConfigError
 from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_annotations import LongCall, Mcp  # noqa: F401 - importing the server defines Mcp, the channel install reads
+from harness.mcp.mcp_annotations import LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
 from harness.mcp.claude_plugins import ClaudePlugins
 from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, PROJECT_HEADER, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
@@ -548,6 +548,12 @@ class ProjectToolsets:
         tool = self.enrolled(name)
         return LONG_CALL_SECONDS if tool is not None and LongCall.annotates(tool.callable) else CALL_SECONDS
 
+    def waits_for_news(self, name: str) -> bool:
+        """Whether the tool published as name only waits for news (``@waits_for_news``), so a restart need not wait for
+        its call."""
+        tool = self.enrolled(name)
+        return tool is not None and WaitsForNews.annotates(tool.callable)
+
     def invoke(self, mcp_name: str, arguments: dict[str, object] | None = None) -> object:
         """Call the tool or the instructions published as mcp_name on this server's project."""
         return self.answer(mcp_name, ToolCall(arguments, self.project, ToolRequest(tool=mcp_name)))
@@ -805,7 +811,8 @@ class McpHost:
             return self.restart()
         if call.request.tool == BUILTIN_LIST_TOOLS:
             return self.tools_listed_for(None)
-        with self._restart_gate.running_call():
+        entered = self._restart_gate.waiting_for_news if self._checkout_toolsets.waits_for_news(call.request.tool) else self._restart_gate.running_call
+        with entered():
             return self._answer_between_restarts(call)
 
     def _other_lane_answering(self, call: ToolCall) -> ServerLane | None:
