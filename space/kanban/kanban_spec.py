@@ -30,7 +30,7 @@ from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: 
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
 from space.kanban.ticket import Ticket  # noqa: E402
-from space.kanban.ticket_tree import ParentMovesWithChildrenError  # noqa: E402
+from space.kanban.ticket_tree import ClosedTicketTakesNoChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
@@ -349,6 +349,34 @@ with description("a backlog item") as self:
             with it("should not let its parent be dropped on Complete while it is open"):
                 board = Board(Sessions.of_project(self.sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
                 expect(board.placement.ticket("checkout-flow").drop_targets).not_to(contain("Complete"))
+
+        # A closed ticket takes no child: an open child under it was drawn twice, as its own card and inside the closed one.
+        with context("that a person drops on a closed ticket"):
+            with before.each:
+                self.sessions.session("order-history", closed=True)
+                self.board.placement.reread()
+                self.closed = self.board.placement.ticket("order-history")
+                self.refusal = refusal_of(lambda: self.board.backlog_items[0].start_under(self.closed))
+
+            with it("should refuse the start, saying a closed ticket takes no child"):
+                expect(str(self.refusal)).to(equal("order-history is closed, so it takes no child ticket; reopen it first"))
+
+            with it("should stay in the Backlog, opening no ticket"):
+                self.board.placement.reread()
+                expect(([item.title for item in self.board.backlog_items], self.board.placement.ticket("returns-and-refunds"))).to(equal((["Returns and refunds"], None)))
+
+            with it("should not offer the closed ticket to a ticket as a parent"):
+                self.sessions.session("pet-visits")
+                self.board.placement.reread()
+                expect(self.board.placement.ticket("pet-visits").parent_choices).not_to(contain("order-history"))
+
+            with it("should refuse a ticket made its child"):
+                self.sessions.session("pet-visits")
+                self.board.placement.reread()
+                expect(refusal_of(lambda: self.board.placement.ticket("pet-visits").reassign_parent(self.closed))).to(be_a(ClosedTicketTakesNoChildError))
+
+            with it("should refuse a child added to it"):
+                expect(refusal_of(lambda: self.closed.add_child("Gift wrap"))).to(be_a(ClosedTicketTakesNoChildError))
 
         with context("that has been started"):
             with before.each:

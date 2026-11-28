@@ -280,7 +280,8 @@ class TicketTreeTools:
     @agent_tool
     @noSessionLog
     def add_child(self, title: str) -> Ticket:
-        """Open a child ticket of ticket titled title, a story In progress in Discovery, working where ticket works. A title that gives no name, one too long, or the name of a ticket already there is refused, as for any new ticket. Committed on main and pushed."""
+        """Open a child ticket of ticket titled title, a story In progress in Discovery, working where ticket works. A title that gives no name, one too long, or the name of a ticket already there is refused, as for any new ticket, and a closed ticket takes no child. Committed on main and pushed."""
+        self.tree.refuse_a_new_child()
         placement = self.board.placement
         return placement.ticket_of(self.session.hierarchy.open_child(placement.free_name_for(title), title, scope="story"))
 
@@ -299,7 +300,9 @@ class TicketTreeTools:
     @agent_tool
     @noSessionLog
     def reassign_parent(self, parent: Ticket | None = None) -> Ticket:
-        """Make parent ticket's parent, as dragging ticket onto it does, or none, so ticket is a ticket of its own (Alt-dragging it out of its parent); either way it is no longer pulled out. Committed on main and pushed."""
+        """Make parent ticket's parent, as dragging ticket onto it does, or none, so ticket is a ticket of its own (Alt-dragging it out of its parent); either way it is no longer pulled out. A closed parent is refused with ClosedTicketTakesNoChildError. Committed on main and pushed."""
+        if parent is not None:
+            parent.tree.refuse_a_new_child()
         if parent is not None and not self.session.hierarchy.can_take_parent(parent.session):
             raise ParentLoopError(self.name, parent.name)
         self.session.hierarchy.set_parent(parent.session if parent is not None else None)

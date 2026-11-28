@@ -194,7 +194,8 @@ class BacklogItem(BacklogOrderTools, Card):
     @agent_tool
     @noSessionLog
     def start_under(self, parent: Ticket) -> Ticket:
-        """Start the backlog item titled backlog_item as a child of parent, as dropping it on parent's card does: its ticket opens in Discovery, or comes back with its work, and takes parent as its parent. Committed on main and pushed."""
+        """Start the backlog item titled backlog_item as a child of parent, as dropping it on parent's card does: its ticket opens in Discovery, or comes back with its work, and takes parent as its parent. A closed parent takes no child, so it is refused with ClosedTicketTakesNoChildError before the item starts. Committed on main and pushed."""
+        parent.tree.refuse_a_new_child()
         return self.start().reassign_parent(parent)
 
     @mcp

@@ -31,6 +31,14 @@ class ParentLoopError(ValueError):
         super().__init__(f"{parent} cannot be the parent of {ticket}: it is {ticket} or one of its children")
 
 
+class ClosedTicketTakesNoChildError(ValueError):
+    """Raised when a closed ticket would take a child: an open child under a closed parent would show twice, as a card
+    of its own and inside the closed card in Complete."""
+
+    def __init__(self, ticket: str) -> None:
+        super().__init__(f"{ticket} is closed, so it takes no child ticket; reopen it first")
+
+
 class TicketTree:
     """*TicketTree* is where one ticket sits among the tickets its session names as parent and child: its ancestors,
     the tickets it may become a child of, whether it shows stacked inside its parent's card, and the stage of its child
@@ -51,15 +59,15 @@ class TicketTree:
 
     @property
     def parent_choices(self) -> list[str]:
-        """The tickets a person can drop it on to make it their child: any on the board but its own parent, itself, and
-        the tickets under it, which would make a loop."""
+        """The tickets a person can drop it on to make it their child: any open one on the board but its own parent,
+        itself, and the tickets under it, which would make a loop."""
         ticket = self._ticket
         if ticket.is_main:
             return []
         # By name: its parent is a ticket of its own, never one of the board's ticket objects.
         parent_name = ticket.parent.name if ticket.parent is not None else None
         hierarchy = ticket.session.hierarchy
-        return [other.name for other in ticket.board.tickets if other.name != parent_name and hierarchy.can_take_parent(other.session)]
+        return [other.name for other in ticket.board.tickets if other.name != parent_name and not other.is_closed and hierarchy.can_take_parent(other.session)]
 
     @property
     def furthest_back_child_stage(self) -> Stage | None:
@@ -78,6 +86,12 @@ class TicketTree:
         card, is refused while one is open."""
         if self.waits_for_children:
             raise ParentMovesWithChildrenError(self._ticket.name)
+
+    def refuse_a_new_child(self) -> None:
+        """A closed ticket takes no child, so every way of giving it one, adding a child, choosing it as a parent, or
+        starting a backlog item under it, is refused before anything changes."""
+        if self._ticket.is_closed:
+            raise ClosedTicketTakesNoChildError(self._ticket.name)
 
     def refuse_moving_a_parent(self) -> None:
         """A parent moves only with its children, so a person cannot move it on its own."""
