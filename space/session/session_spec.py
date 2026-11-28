@@ -32,7 +32,7 @@ from space.repo.mock_repo import MockGit
 from tools.prompt_queue.prompt_queue import PromptQueue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
-from space.session.practices.guidance_selection import UnknownSelectionPart
+from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
 from harness.agent_tools.chat_pointer import ChatPointer
 from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
@@ -1611,6 +1611,24 @@ with description("a session's guidance selection") as self:
         with context("that has a part pressed there is none of"):
             with it("should refuse it, naming the parts"):
                 expect(lambda: self.session.toggle_guidance("colour", "red")).to(raise_error(UnknownSelectionPart))
+
+        # Exploratory testing, cog-02: a name its part has none of was taken, the version raised, and nothing changed.
+        with context("that has a name pressed that its part has none of"):
+            with it("should refuse a practice by its short name, naming the practices"):
+                expect(lambda: self.session.toggle_guidance("practice", "UX")).to(raise_error(UnknownSelectionName, contain("stories, ddd, ux")))
+
+            with it("should refuse a stage by its title, naming the stages"):
+                expect(lambda: self.session.toggle_guidance("stage", "Specification")).to(raise_error(UnknownSelectionName, contain("discovery, specification")))
+
+            with it("should refuse a format group by another spelling"):
+                expect(lambda: self.session.toggle_guidance("format", "Markdown")).to(raise_error(UnknownSelectionName))
+
+            with it("should leave the version as it was"):
+                try:
+                    self.session.toggle_guidance("practice", "astrology")
+                except UnknownSelectionName:
+                    pass
+                expect(self.session.guidance_selection().version).to(equal(1))
 
         # The one place a command and its format= are written.
         with context("that writes the command an action runs on the fidelities selected"):

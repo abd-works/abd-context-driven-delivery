@@ -44,6 +44,17 @@ class UnknownSelectionPart(ValueError):
         self.part = part
 
 
+class UnknownSelectionName(ValueError):
+    """A press named a stage, practice, or format group its part has none of, such as a practice by its short name. The
+    message lists the names the part has."""
+
+    def __init__(self, part: str, name: str, names: list[str]) -> None:
+        super().__init__(f"no {part} {name!r} in the guidance selection; the {part} names are {', '.join(names)}")
+        self.part = part
+        self.name = name
+        self.names = tuple(names)
+
+
 class StageSelection:
     """One stage of the approach, selected or not: its fidelities show and its work is acted on while it is."""
 
@@ -276,9 +287,11 @@ class GuidanceSelection:
         """Select the stage, practice, or format group called name beside those selected, or no longer; before anyone
         chose stages, a stage toggles beside the one the session's ticket stands in. The selection is read and changed in
         the one held write of the session's record, so a press another caller makes at the same moment is applied to
-        what this one wrote, and neither is lost."""
-        if part not in ("stage", "practice", "format"):
-            raise UnknownSelectionPart(part)
+        what this one wrote, and neither is lost. A part there is none of raises *UnknownSelectionPart*, and a name the
+        part has none of *UnknownSelectionName*, before anything is written."""
+        names = self._names_in(part)
+        if name not in names:
+            raise UnknownSelectionName(part, name, names)
         # The ticket's stage is read before session.json is held, since reading it reads the board.
         _ = self._chosen_stages
 
@@ -295,6 +308,17 @@ class GuidanceSelection:
         left out unchanged, in one write of the session's record, raising the version once for the whole change."""
         self._session.record.update(self._selecting(stages, practices, formats), f"guidance stages {stages}, practices {practices}, formats {formats}")
         self.changed()
+
+    def _names_in(self, part: SelectionPart) -> list[str]:
+        """The names a press of part may name: each stage as a fidelity's **Stage:** names it, each practice by its key,
+        each format group the fidelities covered offer by its label."""
+        if part == "stage":
+            return list(STAGES.names)
+        if part == "practice":
+            return [output.name for output in self._outputs]
+        if part == "format":
+            return [group.label for group in self.formats]
+        raise UnknownSelectionPart(part)
 
     def _toggled_parts(self, part: SelectionPart, name: str) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
         """The stages, practices, and format groups selected once name is pressed in part, as ``select`` takes them: the
