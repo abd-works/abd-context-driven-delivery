@@ -84,6 +84,37 @@ These need a live Claude chat or Claude Design, which the robots could not reach
 - **Session-delete specs:** `session_folder_spec` used to imitate Windows with fakes. The new heavy specs meet real junctions and read-only files.
 - **Health reads start test runs:** a health read starts the scheduled heavy and e2e test runs. From a cdd home with no run history, reading health on a project inside this repository would start a run in the real checkout.
 
+## Regression run
+
+**Baseline:** there is none. No e2e run has ever been accepted, so nothing from `v1.2.1` exists to compare with. The scheduled runs in the main checkout keep at most 6 screenshots per sub-epic, too few to compare against.
+
+So every step's screen was judged on its own, and each judged run is the person's to accept as its sub-epic's first baseline.
+
+**Every browser story test passes: 155 of 155.**
+
+| Sub-epic | Tests | Screens judged | Meets the intent | Misses |
+|---|---|---|---|---|
+| organize-ticket-hierarchy | 16 passed | none taken | | |
+| maintain-tickets | 19 passed | 76 | 62 | 14 |
+| steer-ticket-sessions | 27 passed | 5 | 5 | 0 |
+| work-fidelity-outputs-on-board | 32 passed | 14 | 14 | 0 |
+| guide-work-through-practices-on-board | 17 passed | none taken | | |
+| see-work-on-session-board | 44 passed | none taken | | |
+
+**The 14 misses are timing, not regressions.**
+- **Screenshot taken too early (12):** each is a When step, photographed before its action settled. In three delete steps the pointer still rests on another item. Each next step's screen shows the right result.
+- **Files app out of reach (2):** the step opens the Files app, which is outside the browser.
+
+The fix is in the step capture (`space/kanban/app/tests/step-capture.ts`): take the screenshot after the action settles.
+
+**Two things the judge flagged for a look:**
+- **The story-map tile lags the validation report** (work-fidelity-outputs-on-board). After a violation is accepted, the report says 0 violations, but the tile stays red for one more step.
+- **A refused delete may touch another ticket** (maintain-tickets). After the board refuses to delete `no-such-ticket`, `checkout-flow`'s activity time jumps from "27 days ago" to "just now". The test confirms no folder was removed, but something touched `checkout-flow`.
+
+**Found while running:**
+- **Most sub-epics take no screenshots:** three of the six sub-epics' browser tests capture no steps, which breaks the stories rule `every-step-captured`.
+- **Screenshot paths too long:** this worktree's screenshot paths pass Windows' 260-character limit, so the comparison could not open them. The runs were judged from copies under `C:\dev\_et\e2e\`.
+
 ## Not run
 
 - **Metrics gate:** its script (`metrics_gate.py`) is not in any checkout, so no fixer could run it.
