@@ -31,3 +31,17 @@
 Unit (`kanban_tools_spec.py`): the size fixes assert the text is left out but never that another call returns it. A spec "a robot that moved a ticket reads its text with one call under 40,000 characters" would have shown the missing tool.
 
 ## Also seen by
+
+## Triage (Mender)
+
+**Confirmed: the docstrings promised a tool that never existed**, severity **wrong result** (misleading guidance) rather than blocks work: the text has a home every caller can reach, which the docstrings did not name. `git log -S"ticket.show"` finds only the two size-fix commits.
+
+**Decision: correct the docstrings; publish no `ticket.show`.** What the readers actually need:
+- The chat bar draws no ticket text: nothing under `harness/chat-ui/pane` reads a ticket's `text`, and its overview leaves it out on purpose.
+- The board page reads the text from `board.show`, which it reads anyway to draw every card.
+- A robot is a Claude Code agent with file access. Every ticket answer already names the file that holds the text: the idea file `<name>.md`, beside `session.session_file`, under `session.root`, the repository's own folder, where the record stays on main even while the ticket works in its own worktree. So one file read gets it, from main or from a worktree.
+- A `ticket.show` that sends the text cannot keep under MCP's limit: a plan-sized idea is the very thing that broke the answers (pixel-07's 76,800 characters), so it would bring the failure back for exactly the tickets that need reading.
+
+If MCP-only robots (with no file access) become real, the right tool is a paged read of the idea file, not a ticket answer with the text inside it.
+
+**Change** - `OverviewTicket.text` and `Ticket.in_answer` now say `board.show` sends the text and name the idea file beside `session.session_file` under `session.root`; the spec comment in `kanban_tools_spec.py` no longer names `ticket.show`. New example "should name the idea file that holds the text, under the repository's own folder" (in "with a ticket whose idea file is long, moved") checks the answer leads to that file. It passed on its first run, since it records data the answer already sent: the change is to the guidance only.

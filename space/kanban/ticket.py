@@ -752,7 +752,8 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         the overview sends it, since a plan kept in the idea file runs to tens of thousands of characters, and each child
         sent whole doubles it again, which took the answer past MCP's size limit, so the agent that called the tool could
         not read what came of it. The board reads the board again after each of
-        them, and `ticket.show` sends the text."""
+        them; `board.show` sends the text, and it is the ticket's idea file, `<name>.md`, beside `session.session_file`
+        under `session.root`, the repository's own folder, which every answer names."""
         return self.in_overview()
 
 
@@ -766,7 +767,8 @@ class OverviewTicket(Ticket):
     @data_field
     def text(self) -> str:
         """Empty: the reader draws no ticket text, and a plan kept in the idea file runs to tens of thousands of
-        characters, which took the answer past its size limit. `board.show` and `ticket.show` send it."""
+        characters, which took the answer past its size limit. `board.show` sends it, and the ticket's idea file holds it,
+        `<name>.md` beside `session.session_file` under `session.root`."""
         return ""
 
     @property

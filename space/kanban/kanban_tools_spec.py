@@ -1395,7 +1395,7 @@ with description("the board tools") as self:
                 expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
 
         # A move answers with the ticket it moved; sent with a plan's idea file, that answer went past MCP's size limit,
-        # so the agent that moved the ticket could not read what came of it. ticket.show still sends the text.
+        # so the agent that moved the ticket could not read what came of it. The board and the idea file still hold the text.
         with context("with a ticket whose idea file is long, moved"):
             with before.all:
                 def moved_with_long_text(project: ProjectTools) -> list[dict]:
@@ -1403,13 +1403,22 @@ with description("the board tools") as self:
                     (project.sessions / "pet-visits" / "pet-visits.md").write_text("# Pet visits\n\n" + "A plan line.\n" * 5_000, encoding="utf-8")
                     return [project.call("ticket.move_to", ticket="pet-visits", stage="Specification"), project.call("ticket.move_next", ticket="pet-visits")]
 
-                self.moved_to, self.moved_next = ProjectTools.answer_of(moved_with_long_text)
+                def moved_and_its_idea_file(project: ProjectTools) -> tuple[dict, dict, Path]:
+                    return (*moved_with_long_text(project), (project.root / ".sessions" / "pet-visits" / "pet-visits.md").resolve())
+
+                self.moved_to, self.moved_next, self.idea_file = ProjectTools.answer_of(moved_and_its_idea_file)
 
             with it("should leave the text out of move_to's answer"):
                 expect(self.moved_to["text"]).to(equal(""))
 
             with it("should leave the text out of move_next's answer"):
                 expect(self.moved_next["text"]).to(equal(""))
+
+            # The answer names where the text is, so the agent that moved the ticket reads it without a board read.
+            with it("should name the idea file that holds the text, under the repository's own folder"):
+                session = self.moved_next["session"]
+                idea = Path(session["root"]) / Path(session["session_file"]).parent / f"{self.moved_next['name']}.md"
+                expect(idea.as_posix()).to(equal(self.idea_file.as_posix()))
 
         # (S) Person --> Show Backlog Items In Session List: the session list offers the Backlog's items to start, a
         # parent's children under it, from the overview it reads every turn, so each item goes by its title alone.
