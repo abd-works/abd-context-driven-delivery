@@ -7,6 +7,7 @@ import type { ServerHealthData } from '@cdd/harness/diagnostics/server-health'
 import type { E2eReviewJson, HealthViewJson, InstallJson, ServerHealthJson, TestRunJson, ToastedRunsJson } from '../../types'
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { callTool, CddToolFailed } from '../shared/cdd-tool'
+import { after } from '../shared/clock'
 
 export const REPORT_TOOL = 'server-health.report'
 // The CDD Kanban's label, which App.load takes as its identity: the board the chat checks in with.
@@ -15,6 +16,10 @@ export const RECONNECT_TRIES = 3
 // Its tools are named mcp__plugin_{plugin}_{server}__{tool}.
 const TOOL_PREFIX = 'mcp__plugin_cdd_cdd__'
 const RECONNECT_WAIT_MS = 2000
+// How long the mark waits for one report. A server that holds its port without answering, such as a hung or paused
+// process, would otherwise hold a read, and a reconnect's try, for as long as the host waits on the call. It is longer
+// than the 10 seconds after which a busy server answers that the report is still running, so a busy server answers first.
+const CALL_LIMIT_MS = 12000
 const INSTALL_TIMEOUT_MS = 600000
 // What scripts/install.py exits with when the chat's folder is no project to install into (NOT_A_PROJECT_EXIT there).
 const NOT_A_PROJECT_EXIT = 3
@@ -157,9 +162,12 @@ async function installIntoChatFolder($: EngineInterface, startedBy: 'person' | '
 
 // A server that cannot be reached is disconnected. One from another checkout has no such tool, and answers in words
 // (KeyError: 'server-health.report') or with isError: its tools are missing.
+// A server that does not answer within CALL_LIMIT_MS reads as disconnected, as one that cannot be reached does.
 async function askServer($: EngineInterface): Promise<Answer> {
+  const unanswered: Answer = { connection: 'disconnected', report: null, problem: `${REPORT_TOOL} did not answer within ${CALL_LIMIT_MS / 1000} seconds` }
   try {
-    return { connection: 'connected', report: await callTool<ServerHealthData>($, REPORT_TOOL, {}), problem: null }
+    const answered = callTool<ServerHealthData>($, REPORT_TOOL, {}).then((report): Answer => ({ connection: 'connected', report, problem: null }))
+    return await Promise.race([answered, after($, CALL_LIMIT_MS, unanswered)])
   } catch (failure) {
     if (failure instanceof CddToolFailed) return { connection: 'tools-missing', report: null, problem: failure.message }
     return { connection: 'disconnected', report: null, problem: String(failure) }
