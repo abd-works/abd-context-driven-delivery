@@ -6,7 +6,7 @@ import type { ServerHealthData } from '@cdd/harness/diagnostics/server-health'
 
 import type { E2eReviewJson, HealthViewJson, InstallJson, ServerHealthJson, TestRunJson, ToastedRunsJson } from '../../types'
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
-import { callTool, CddToolFailed } from '../shared/cdd-tool'
+import { callTool, CddToolFailed, CddToolStillRunning } from '../shared/cdd-tool'
 import { after } from '../shared/clock'
 
 export const REPORT_TOOL = 'server-health.report'
@@ -23,7 +23,9 @@ const CALL_LIMIT_MS = 12000
 const INSTALL_TIMEOUT_MS = 600000
 // What scripts/install.py exits with when the chat's folder is no project to install into (NOT_A_PROJECT_EXIT there).
 const NOT_A_PROJECT_EXIT = 3
-const FIRST_LOOK_WAIT_MS = 5000
+// How long the mark waits before it reads the health again: as the session starts, while the server may still be
+// connecting, and after the report answered that it is still running.
+const READ_AGAIN_WAIT_MS = 5000
 const ERROR_LINES_SHOWN = 1
 
 const serverHealth = atom({ plugin: 'cdd-board', key: 'serverHealth' } as const, {
@@ -42,6 +44,8 @@ const TOASTED_MISSED_KEPT = 200
 const install = atom({ plugin: 'cdd-board', key: 'install' } as const, { state: 'idle', error: null } as InstallJson)
 
 type Answer = Pick<ServerHealthJson, 'connection' | 'report' | 'problem'>
+// The answers a reconnect tries again after: a server that cannot be reached, and one still busy with the last report.
+const NOT_READY: ServerHealthJson['connection'][] = ['disconnected', 'busy']
 
 export class ServerHealthClient {
   constructor(private readonly json: ServerHealthData | null) {}
@@ -90,9 +94,9 @@ export function currentInstall($: EngineInterface) {
   return read($, install)
 }
 
-// The server may still be connecting as the session starts, so the first look waits a moment.
+// The server may still be connecting as the session starts, or still running the last report, so the look waits a moment.
 export function refreshHealthSoon($: EngineInterface): void {
-  $.clock.after(FIRST_LOOK_WAIT_MS, () => void refreshHealth($))
+  $.clock.after(READ_AGAIN_WAIT_MS, () => void refreshHealth($))
 }
 
 export async function refreshHealth($: EngineInterface): Promise<void> {
@@ -106,7 +110,7 @@ export async function refreshHealth($: EngineInterface): Promise<void> {
 export async function reconnect($: EngineInterface, onRestored: () => Promise<void>, attempt = 1): Promise<void> {
   await update($, serverHealth, health => ({ ...health, connection: 'reconnecting', attempt }))
   const answer = await askServer($)
-  if (answer.connection === 'disconnected' && attempt < RECONNECT_TRIES) {
+  if (NOT_READY.includes(answer.connection) && attempt < RECONNECT_TRIES) {
     $.clock.after(RECONNECT_WAIT_MS, () => void reconnect($, onRestored, attempt + 1))
     return
   }
@@ -162,22 +166,28 @@ async function installIntoChatFolder($: EngineInterface, startedBy: 'person' | '
 
 // A server that cannot be reached is disconnected. One from another checkout has no such tool, and answers in words
 // (KeyError: 'server-health.report') or with isError: its tools are missing.
-// A server that does not answer within CALL_LIMIT_MS reads as disconnected, as one that cannot be reached does.
+// A server that does not answer within CALL_LIMIT_MS reads as disconnected, as one that cannot be reached does. One that
+// answers the report is still running is busy, as while it restarts: it is up, and the next identical call collects the
+// report it kept.
 async function askServer($: EngineInterface): Promise<Answer> {
   const unanswered: Answer = { connection: 'disconnected', report: null, problem: `${REPORT_TOOL} did not answer within ${CALL_LIMIT_MS / 1000} seconds` }
   try {
     const answered = callTool<ServerHealthData>($, REPORT_TOOL, {}).then((report): Answer => ({ connection: 'connected', report, problem: null }))
     return await Promise.race([answered, after($, CALL_LIMIT_MS, unanswered)])
   } catch (failure) {
+    if (failure instanceof CddToolStillRunning) return { connection: 'busy', report: null, problem: failure.message }
     if (failure instanceof CddToolFailed) return { connection: 'tools-missing', report: null, problem: failure.message }
     return { connection: 'disconnected', report: null, problem: String(failure) }
   }
 }
 
+// A busy server keeps the report read before it, so the status row still lists the apps, and is read again shortly.
 async function recordAnswer($: EngineInterface, answer: Answer): Promise<void> {
   const tools = await $.tool.list()
   const toolCount = tools.filter(tool => tool.name.startsWith(TOOL_PREFIX)).length
-  await update($, serverHealth, () => ({ ...answer, toolCount, attempt: 0 }))
+  const isBusy = answer.connection === 'busy'
+  await update($, serverHealth, held => ({ ...answer, report: isBusy ? held.report : answer.report, toolCount, attempt: 0 }))
+  if (isBusy) refreshHealthSoon($)
   await toastNewFailures($, new ServerHealthClient(answer.report))
   await toastMissedSteps($, new ServerHealthClient(answer.report))
 }

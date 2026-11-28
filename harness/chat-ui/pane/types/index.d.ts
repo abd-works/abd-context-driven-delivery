@@ -3,7 +3,7 @@
 
 // What the server health band keeps between draws. report is server-health.report's answer.
 export type ServerHealthJson = {
-  connection: 'connected' | 'reconnecting' | 'disconnected' | 'tools-missing'
+  connection: 'connected' | 'busy' | 'reconnecting' | 'disconnected' | 'tools-missing'
   report: object | null
   toolCount: number
   problem: string | null

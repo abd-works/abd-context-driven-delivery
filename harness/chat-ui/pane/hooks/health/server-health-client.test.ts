@@ -4,6 +4,8 @@
 // the report is still running, is up: it is never read as missing its tools.
 import { expect, test } from 'claude-code/testing'
 
+import { headlineOf } from './server-health-wording'
+
 const BAND = {
   plugin: 'cdd-board',
   component: 'AbovePrompt',
@@ -22,6 +24,17 @@ const BAND = {
 // Interaction: the wait between reconnect tries, and the time limit the mark gives one call to the server.
 const RECONNECT_WAIT_MS = 2000
 const CALL_LIMIT_MS = 12000
+// Interaction: the wait before the mark reads a report still running again.
+const READ_AGAIN_WAIT_MS = 5000
+// Seed: the sentence the cdd server answers a call it could not finish in 10 seconds with, as during a restart.
+const STILL_RUNNING = 'server-health.report is still running after 10 seconds; it was not started again. Call server-health.report again with the same arguments to get its result.'
+const STILL_RUNNING_REPLY = {
+  content: [{ type: 'text', text: STILL_RUNNING }],
+  isError: false,
+  structuredContent: { still_running: { tool: 'server-health.report', seconds: 10, message: STILL_RUNNING } },
+}
+// Seed: the report a server that answers sends.
+const REPORT_REPLY = { content: [{ type: 'text', text: JSON.stringify({ apps: [], test_runs: [], e2e_review: null }) }], isError: false }
 // Seed: the health stored after a read that found the server stopped.
 const DISCONNECTED = { connection: 'disconnected', report: null, toolCount: 0, problem: 'no connected MCP tool', attempt: 0 }
 // Seed: the tools the chat loaded from cdd, server-health.report among them.
@@ -116,4 +129,37 @@ test('a prompt sent after a reconnect that gave up reads the health again', asyn
   await settled(() => chat.reports() > 3)
 
   expect(chat.reports()).toBe(4)
+})
+
+test('a report still running, as while the server restarts, reads busy and not tools missing', async ($, on) => {
+  const chat = chatWith(on, DISCONNECTED, () => STILL_RUNNING_REPLY, [])
+
+  await $.prompt.submit({ text: 'next prompt', asUser: true })
+  await settled(() => chat.health().connection !== 'disconnected')
+
+  expect(chat.health().connection).toBe('busy')
+})
+
+test('a report still running is read again shortly, and its answer shows the server connected', async ($, on) => {
+  const chat = chatWith(on, DISCONNECTED, n => (n === 1 ? STILL_RUNNING_REPLY : REPORT_REPLY), [READ_AGAIN_WAIT_MS])
+
+  await $.prompt.submit({ text: 'next prompt', asUser: true })
+  await settled(() => chat.health().connection === 'connected')
+
+  expect(chat.health().connection).toBe('connected')
+})
+
+test('a reconnect whose server answers still running tries again until the report comes', async ($, on) => {
+  const chat = chatWith(on, DISCONNECTED, n => (n === 1 ? STILL_RUNNING_REPLY : REPORT_REPLY), [RECONNECT_WAIT_MS])
+
+  await pressReconnect($)
+  await settled(() => chat.health().connection === 'connected')
+
+  expect(chat.reports()).toBe(2)
+})
+
+test('the busy headline reads Busy', () => {
+  const headline = headlineOf({ connection: 'busy', report: null, toolCount: 2, problem: STILL_RUNNING, attempt: 0 })
+
+  expect(headline.title).toBe('Busy')
 })
