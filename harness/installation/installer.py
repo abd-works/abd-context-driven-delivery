@@ -402,7 +402,7 @@ class Installer:
 
     def repository_toolsets(self) -> list[ToolsetReference]:
         """The reference to every toolset the repository defines, with the guidelines of the project it installs into
-        chosen as that project's ``.context/config.json`` says: a pattern it disables is left out, and each pattern it
+        chosen as that project's ``.context/config.json`` says: a pattern it does not list is left out, and each pattern it
         keeps in its own guidelines folder is published as a shipped one is. One whose module cannot be imported stops
         the install, named after the toolset, with its cause; a guideline of the project's own folder that cannot be
         imported stops it as *GuidelineUnloadable*, naming its module's file."""

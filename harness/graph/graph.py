@@ -1337,7 +1337,7 @@ class Graph(GraphExplorer):
 
     def use_patterns_of(self, project: Path | str) -> None:
         """Choose this graph's overlays among the patterns the project at project works with: its own guidelines in,
-        those it disables out. The overlays applied now are applied again among them."""
+        those it does not list out. The overlays applied now are applied again among them."""
         self.patterns_project = Path(project).resolve()
         self.applied_patterns = PatternOverlays.from_project(self.patterns_project, self.applied_patterns.paths)
 

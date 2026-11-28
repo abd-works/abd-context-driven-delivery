@@ -457,6 +457,12 @@ One project's `.context/config.json`: the guidelines it uses, as its `guidelines
 + practice_folder(practice: str): str | None
 ---<<reads and writes through>>--> JsonFile
 ---<<raises>>--> MalformedContextConfigError
+---<<raises>>--> GuidelinesNotAList
+	// guidelines() for a guidelines value that is not a list (an object of enabled/disabled marks, a string); no entry or null is no list
+
+## GuidelinesNotAList : MalformedContextConfigError
+
+A project's `.context/config.json` names its `guidelines` as anything but a list. The project's list names exactly the guidelines it uses, so CDD stops and names the file rather than guess.
 
 ## ProjectGuidelines
 

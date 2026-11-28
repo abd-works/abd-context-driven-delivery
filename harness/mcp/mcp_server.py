@@ -443,7 +443,7 @@ class ProjectToolsets:
 
     def for_project(self, project: Path) -> ProjectToolsets:
         """A server with the same toolsets working on ``project``, its guidelines chosen as the project's
-        ``.context/config.json`` says: a pattern it disables is not served, and each it keeps in its own guidelines
+        ``.context/config.json`` says: a pattern it does not list is not served, and each it keeps in its own guidelines
         folder is. Toolsets keep state between calls, so each project gets objects of its own and one chat's work, or
         one project's patterns, never shows up in another's."""
         server = type(self)(repo=self.repo, project=project)

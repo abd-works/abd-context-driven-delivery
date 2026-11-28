@@ -1,5 +1,5 @@
 """The patterns a graph overlays for a project: those CDD ships and those the project keeps in its own guidelines
-folder, less each its .context/config.json disables, read for that project alone."""
+folder that its .context/config.json lists, read for that project alone."""
 
 import shutil
 import tempfile
@@ -15,7 +15,7 @@ from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
-# A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
+# A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
 _REPLACED = "repository-is-collection-lifecycle"
 
@@ -36,14 +36,14 @@ with description("the patterns a graph overlays for a project"):
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("with a project that keeps its own pattern and disables the LERN pattern"):
+    with context("with a project that keeps its own pattern and leaves the LERN pattern out of its list"):
         with before.all:
             self.overlays = PatternOverlays.from_project(self.acme, ["acme_domain_driven", "lern_domain_driven"])
 
         with it("should list its own pattern"):
             expect(self.overlays.names).to(contain("acme_domain_driven"))
 
-        with it("should not list the pattern it disables"):
+        with it("should not list the pattern it leaves out of its list"):
             expect("lern_domain_driven" in self.overlays.names).to(equal(False))
 
         with it("should apply its own pattern and leave out one it does not list"):
@@ -62,7 +62,7 @@ with description("the patterns a graph overlays for a project"):
         with it("should not list the first project's pattern"):
             expect("acme_domain_driven" in self.overlays.names).to(equal(False))
 
-        with it("should apply the LERN pattern it does not disable"):
+        with it("should apply the LERN pattern"):
             expect([pattern.pattern for pattern in self.overlays.patterns]).to(equal(["lern_domain_driven"]))
 
         with it("should check a practice with the practice's own rule"):

@@ -13,7 +13,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph import Graph
 
-# A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
+# A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
 _CART_REPOSITORY = "export class CartRepository {\n  find(id) { return id; }\n}\n"
 _FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))

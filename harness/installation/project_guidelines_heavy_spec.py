@@ -1,5 +1,5 @@
 """An install into a project publishes the guidelines that project works with: each pattern CDD ships that the
-project's .context/config.json does not disable, and each pattern the project keeps in its own guidelines folder,
+project's .context/config.json lists, and each pattern the project keeps in its own guidelines folder,
 published as a shipped one is. An install into another project from the same checkout publishes none of the first
 project's patterns."""
 
@@ -17,7 +17,7 @@ import harness.mcp.mcp_server  # noqa: F401,E402 - registers the MCP channel wit
 from harness.installation.installer import Installer  # noqa: E402
 from harness.installation.project_guidelines import GuidelineUnloadable, guideline_name  # noqa: E402
 
-# A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
+# A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = _REPO_ROOT / "harness" / "graph" / "_examples" / "project_guidelines"
 
 
@@ -48,7 +48,7 @@ with description("an install of the repository into a project"):
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("with a project that keeps its own pattern and disables the LERN pattern"):
+    with context("with a project that keeps its own pattern and leaves the LERN pattern out of its list"):
         with it("should publish its own pattern"):
             expect(self.acme_guidelines).to(contain("acme_domain_driven"))
 

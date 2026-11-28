@@ -103,7 +103,7 @@ REGISTERED_PATTERNS: ClassRegistry[PracticeGuidance] = ClassRegistry(lambda patt
 
 def project_patterns(project: Path | str) -> ClassRegistry[PracticeGuidance]:
     """The patterns the project at project works with: those registered in ``REGISTERED_PATTERNS`` and those kept in
-    its own guidelines folder, less each its ``.context/config.json`` disables. The project's own are read first, since
+    its own guidelines folder, less each its ``.context/config.json`` does not list. The project's own are read first, since
     importing them registers the patterns CDD ships."""
     guidelines = PROJECT_GUIDELINES.of(project)
     own = guidelines.own_classes
@@ -128,7 +128,7 @@ class PatternOverlays:
     @classmethod
     def from_project(cls, project: Path | str, overlays: list[str] | tuple[str, ...] = ()) -> PatternOverlays:
         """The overlays named, chosen among the patterns the project at project works with (``project_patterns``): a
-        pattern it disables is neither listed nor applied, and one it keeps in its own folder is both."""
+        pattern it does not list is neither listed nor applied, and one it keeps in its own folder is both."""
         return cls(overlays, project_patterns(project))
 
     def apply(self, overlays: list[str] | tuple[str, ...]) -> None:

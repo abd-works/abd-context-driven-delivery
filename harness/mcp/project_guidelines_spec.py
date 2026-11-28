@@ -1,5 +1,5 @@
-"""The guidelines the cdd server serves each project it answers: the patterns CDD ships, less each the project's
-.context/config.json disables, and the patterns the project keeps in its own guidelines folder, which no other project
+"""The guidelines the cdd server serves each project it answers: the patterns CDD ships that the project's
+.context/config.json lists, and the patterns the project keeps in its own guidelines folder, which no other project
 the same server answers is served."""
 
 import shutil
@@ -12,7 +12,7 @@ from mamba import after, before, context, description, it
 import harness.hooks  # noqa: F401 - registers the hook channel with the installer, as the server does
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
 
-# A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
+# A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
 _LERN = "cdd_guidance.patterns.lern_domain_driven.lern_domain_driven:LernDomainDriven"
 _LERN_INSTRUCTIONS = "lern-domain-driven.instructions"
@@ -31,7 +31,7 @@ with description("the guidelines the cdd server serves a project"):
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("with a project that keeps its own pattern and disables the LERN pattern"):
+    with context("with a project that keeps its own pattern and leaves the LERN pattern out of its list"):
         with it("should list its own pattern's instructions"):
             expect([tool["name"] for tool in self.host.tools_listed_for(self.acme)]).to(contain(_ACME_INSTRUCTIONS))
 
