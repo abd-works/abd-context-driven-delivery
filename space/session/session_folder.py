@@ -117,12 +117,13 @@ class SessionFolder:
 
 def _free_name_beside(record_folder: Path) -> Path:
     """The name record_folder takes while it is removed, free to rename onto: the folder an earlier removal left under
-    that name is removed first, and where some of it cannot be, the name takes a number."""
+    that name is removed first, and where some of it cannot be, the name takes a number. A name is taken while anything
+    is there, a link to a folder now gone included, since the rename cannot land on it."""
     aside = record_folder.with_name(f"{_BEING_REMOVED}{record_folder.name}")
-    if not aside.exists() or _removed_whole(aside):
+    if not os.path.lexists(aside) or _removed_whole(aside):
         return aside
     taken = 2
-    while aside.with_name(f"{aside.name}-{taken}").exists():
+    while os.path.lexists(aside.with_name(f"{aside.name}-{taken}")):
         taken += 1
     return aside.with_name(f"{aside.name}-{taken}")
 
@@ -140,7 +141,7 @@ def _removed_whole(folder: Path) -> bool:
         else:
             shutil.rmtree(_extended_length(folder))
     except OSError:
-        return not folder.exists()
+        return not os.path.lexists(folder)
     return True
 
 

@@ -66,3 +66,20 @@ with description("a session's folder removed on the real file system") as self:
 
         with it("should no longer be held by its sessions"):
             expect("pet-visits" in _held_names(self.project)).to(be_false)
+
+    with context("that is set aside where an earlier removal left a link to a folder now gone"):
+        with before.each:
+            gone = self.top / "gone"
+            gone.mkdir()
+            _link(self.aside, gone)
+            gone.rmdir()
+            self.session.folder.remove()
+
+        with it("should remove the session's folder"):
+            expect(os.path.lexists(self.folder)).to(be_false)
+
+        with it("should remove the dangling link"):
+            expect(os.path.lexists(self.aside)).to(be_false)
+
+        with it("should no longer be held by its sessions"):
+            expect("pet-visits" in _held_names(self.project)).to(be_false)
