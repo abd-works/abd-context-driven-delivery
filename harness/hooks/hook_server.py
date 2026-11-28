@@ -402,11 +402,14 @@ class HandlerCatalog:
         catalog of no project, or one whose folder cannot be imported."""
         if self.project is None:
             return []
+        guidelines = PROJECT_GUIDELINES.of(self.project)
         try:
-            return PROJECT_GUIDELINES.of(self.project).own_classes
+            own = guidelines.own_classes
         except AgentToolSet.LOAD_FAILURES as error:
             self.failures.append((f"guidelines of {self.project}", error))
             return []
+        self.failures += [(f"guidelines of {self.project}", unloadable) for unloadable in guidelines.unloadable]
+        return own
 
     def _load_items(self, items: list[ToolsetReference | AgentToolSet]) -> None:
         for item in items:

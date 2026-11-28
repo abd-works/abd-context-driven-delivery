@@ -7,7 +7,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -15,7 +15,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 import harness.hooks  # noqa: F401,E402 - registers the hook channel with the installer
 import harness.mcp.mcp_server  # noqa: F401,E402 - registers the MCP channel with the installer
 from harness.installation.installer import Installer  # noqa: E402
-from harness.installation.project_guidelines import guideline_name  # noqa: E402
+from harness.installation.project_guidelines import GuidelineUnloadable, guideline_name  # noqa: E402
 
 # A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
 _ACME = _REPO_ROOT / "harness" / "graph" / "_examples" / "project_guidelines"
@@ -67,3 +67,14 @@ with description("an install of the repository into a project"):
 
         with it("should not publish the first project's pattern"):
             expect("acme_domain_driven" in self.other_guidelines).to(equal(False))
+
+    with context("with a project whose own pattern module does not import"):
+        with before.all:
+            self.broken = self.folder / "broken"
+            shutil.copytree(_ACME, self.broken)
+            self.module = self.broken / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
+            self.module.write_text("def unfinished(:" + chr(10), encoding="utf-8")
+
+        with it("should stop the install, naming the pattern's module"):
+            install = lambda: _pattern_install(self.broken)
+            expect(install).to(raise_error(GuidelineUnloadable, f"{self.module.resolve()}: SyntaxError: invalid syntax (acme_domain_driven.py, line 1)"))

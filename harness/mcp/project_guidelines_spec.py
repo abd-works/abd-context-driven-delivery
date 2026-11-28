@@ -47,3 +47,21 @@ with description("the guidelines the cdd server serves a project"):
 
         with it("should not list the first project's pattern"):
             expect(_ACME_INSTRUCTIONS in [tool["name"] for tool in self.host.tools_listed_for(self.other)]).to(equal(False))
+
+    with context("with a project whose own pattern does not import"):
+        with before.all:
+            self.broken = self.folder / "broken"
+            shutil.copytree(_ACME, self.broken)
+            self.module = self.broken / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
+            self.module.write_text("def unfinished(:\n", encoding="utf-8")
+            (self.broken / ".context" / "config.json").write_text(
+                '{"guidelines_folder": "guidelines", "guidelines": ["acme_domain_driven", "lern_domain_driven"]}', encoding="utf-8"
+            )
+            self.listed = [tool["name"] for tool in self.host.tools_listed_for(self.broken)]
+
+        with it("should list the LERN pattern's instructions its list names"):
+            expect(self.listed).to(contain(_LERN_INSTRUCTIONS))
+
+        with it("should record the pattern that does not import, naming its module"):
+            skipped = self.host._server_for(self.broken.resolve()).skipped.as_data
+            expect([item["reason"] for item in skipped]).to(contain(f"{self.module.resolve()}: SyntaxError: invalid syntax (acme_domain_driven.py, line 1)"))

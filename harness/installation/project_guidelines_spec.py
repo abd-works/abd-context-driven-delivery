@@ -154,3 +154,17 @@ with description("a project's guidelines"):
             root = _project(None, folder=None, own=())
             self.roots.append(root)
             expect(self.held.of(root).own_classes).to(be_empty)
+
+    with context("that keeps one pattern whose module does not import beside one that does"):
+        with before.each:
+            self.root = _project(None, own=("acme_domain_driven", "broken_domain_driven"))
+            self.roots.append(self.root)
+            self.broken = self.root / "guidelines" / "broken_domain_driven" / "broken_domain_driven.py"
+            self.broken.write_text("def unfinished(:\n", encoding="utf-8")
+            self.guidelines = self.held.of(self.root)
+
+        with it("should still find the pattern that imports"):
+            expect([each.pattern for each in self.guidelines.own_classes]).to(equal(["acme_domain_driven"]))
+
+        with it("should keep the one that does not import as unloadable, naming its module"):
+            expect([str(each) for each in self.guidelines.unloadable]).to(equal([f"{self.broken.resolve()}: SyntaxError: invalid syntax (broken_domain_driven.py, line 1)"]))

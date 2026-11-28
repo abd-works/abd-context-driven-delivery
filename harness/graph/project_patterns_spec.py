@@ -68,6 +68,23 @@ with description("the patterns a graph overlays for a project"):
         with it("should check a practice with the practice's own rule"):
             expect(type(self.overlays.checks_of(self.ddd)[_REPLACED]).__module__).to(equal("cdd_guidance.practices.ddd.rules.tactical"))
 
+    with context("with a project whose own pattern does not import"):
+        with before.all:
+            self.broken = self.folder / "broken"
+            shutil.copytree(_ACME, self.broken)
+            module = self.broken / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
+            module.write_text("def unfinished(:\n", encoding="utf-8")
+            (self.broken / ".context" / "config.json").write_text(
+                '{"guidelines_folder": "guidelines", "guidelines": ["ddd", "acme_domain_driven", "lern_domain_driven"]}', encoding="utf-8"
+            )
+            self.overlays = PatternOverlays.from_project(self.broken, ["acme_domain_driven", "lern_domain_driven"])
+
+        with it("should apply the shipped pattern its list names"):
+            expect([pattern.pattern for pattern in self.overlays.patterns]).to(equal(["lern_domain_driven"]))
+
+        with it("should not list the pattern that does not import"):
+            expect("acme_domain_driven" in self.overlays.names).to(equal(False))
+
     with context("with a graph that chooses its patterns among a project's"):
         with before.all:
             self.graph = Graph([_ddd()])

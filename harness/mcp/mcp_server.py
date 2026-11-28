@@ -417,13 +417,15 @@ class ProjectToolsets:
 
     def start(self, toolsets: Iterable[ToolsetReference]) -> None:
         """Enroll the ``@mcp`` operations of each toolset its reference names, made for this server's project, and of
-        its child toolsets. A toolset whose code or configuration is wrong is skipped and recorded, so the server still
-        serves the rest."""
+        its child toolsets: on another project than the checkout, with that project's guidelines chosen among them
+        (``_with_guidelines``). A toolset whose code or configuration is wrong is skipped and recorded, so the server
+        still serves the rest."""
         self._toolsets = tuple(toolsets)
         self._tools.clear()
         self._prompts.clear()
         self.skipped.clear()
-        for reference in self._toolsets:
+        served = self._toolsets if self.project == self.repo else self._with_guidelines(self._toolsets)
+        for reference in served:
             try:
                 toolset = reference.made()
             except AgentToolSet.LOAD_FAILURES as error:
@@ -444,7 +446,7 @@ class ProjectToolsets:
         folder is. Toolsets keep state between calls, so each project gets objects of its own and one chat's work, or
         one project's patterns, never shows up in another's."""
         server = type(self)(repo=self.repo, project=project)
-        server.start(server._with_guidelines(self._toolsets))
+        server.start(self._toolsets)
         return server
 
     def _with_guidelines(self, toolsets: Iterable[ToolsetReference]) -> list[ToolsetReference]:
@@ -457,6 +459,8 @@ class ProjectToolsets:
         except AgentToolSet.LOAD_FAILURES as error:
             self.skipped.skip(f"guidelines of {self.project}", error)
             return [reference for reference in toolsets if not self._left_out(reference, guidelines)]
+        for unloadable in guidelines.unloadable:
+            self.skipped.skip(f"guidelines of {self.project}", unloadable)
         loaded = [reference for reference in toolsets if self._loads(reference)]
         chosen = guidelines.toolsets([reference.toolset_class for reference in loaded])
         unloaded = [reference for reference in toolsets if reference not in loaded]

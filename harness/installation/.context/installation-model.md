@@ -35,6 +35,7 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 	// the Installer's own commands and the toolsets the registered channels publish, added to the last install
 + write_language_adapters(): list[Path]
 + repository_toolsets(): list[ToolsetReference]
+	// the project's guidelines chosen among the repository's toolsets; a toolset that cannot be imported raises ToolsetInstallFailed, a guideline of the project's own folder that cannot be imported raises GuidelineUnloadable
 + diagnosis_of(channels: InstallChannels, published: dict[str, list[str]]): InstallDiagnosis
 + red_report(diagnosis: InstallDiagnosis): str
 + install_latest(): int
@@ -466,12 +467,34 @@ The guidelines one project works with, as its `.context/config.json` says: `guid
 + root: Path
 + folder: GuidelinesFolder | None
 + own_classes: list[type]
+	// one whose module cannot be imported is left out
++ unloadable: list[GuidelineUnloadable]
 ----
 + uses(name: str): bool
 + chosen(shipped: Iterable[type]): list[type]
 + toolsets(shipped: Iterable[type]): list[type]
 ---<<reads>>--> ContextConfig
 ---<<imports from>>--> GuidelinesFolder
+
+## GuidelinesFolder
+
+The folder a project keeps its own guidelines in, imported once as a package named from its path (`cdd_project_guidelines_<digest>`). Each subfolder is imported on its own: one whose module cannot be imported is left out and kept in `unloadable`, so the others still load and each reader decides whether it stops (the installer) or goes on and records it (the cdd server, the hook server, a graph).
+
++ GuidelinesFolder(folder: Path)
+------
++ folder: Path
++ package: str
++ classes: list[type]
++ unloadable: list[GuidelineUnloadable]
+----
++ ensure_package(): str
+---<<keeps>>--> GuidelineUnloadable
+
+## GuidelineUnloadable : Exception
+
+A guideline in a project's guidelines folder whose module cannot be imported, naming its module's file and its cause.
+
++ GuidelineUnloadable(module_file: Path, cause: BaseException)
 
 ## JsonFile
 

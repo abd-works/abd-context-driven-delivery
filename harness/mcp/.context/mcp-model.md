@@ -99,6 +99,7 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 ----
 + enroll(tool: AgentTool): None
 + start(toolsets: Iterable[ToolsetReference]): None
+	// on another project than the checkout, the project's guidelines are chosen among toolsets after the skipped tools are cleared, so a guideline that cannot be imported stays recorded as "guidelines of <project>"
 + for_project(project: Path): ProjectToolsets
 + restarted(): ProjectToolsets
 + resolve_call_name(name: str): str

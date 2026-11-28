@@ -18,4 +18,5 @@ A pattern's rules replace a practice's rules of the same name: its graph rules t
 
 - The checkout the cdd server serves from still answers its own calls with every toolset it defines; only another project's server chooses among its guidelines.
 - A pattern no list names is left out of installs, the server's tools, and overlay choices. CDD's own list leaves out `mern_domain_driven` and `oss_portal_domain_driven`, so a project with no list of its own goes without them too.
+- A pattern in a project's folder whose module cannot be imported is left out, and the others in the folder still load (*GuidelinesFolder* keeps it in `unloadable`): the cdd server and the hook server record it as `guidelines of <project>` and serve the rest, a graph applies the patterns that load, and an install stops on it with *GuidelineUnloadable*, naming the module's file.
 - A `guidelines` object an earlier CDD wrote, marking each `enabled` or `disabled`, is read as the list of the ones it marks `enabled`, so projects keep working until their config is rewritten as a list.
