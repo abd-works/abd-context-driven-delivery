@@ -149,6 +149,12 @@ class ProjectGuidelines:
                 return config.uses_guideline(name)
         return True
 
+    def works_with(self, guideline: type) -> bool:
+        """Whether the project works with the guideline class: it uses the guideline's name (``uses``), and the class
+        is the one it works with under that name, its own copy when it keeps one, else the shipped one (``chosen``).
+        A class that is no guideline is no question of guidelines, so the project works with it."""
+        return guideline in self.chosen([guideline]) if guideline_name(guideline) else True
+
     def chosen(self, shipped: Iterable[type]) -> list[type]:
         """The guideline classes the project works with, one for each name it uses: the project's own copy when it keeps
         one, else the one CDD ships, never both."""

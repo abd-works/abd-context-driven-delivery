@@ -1,6 +1,6 @@
 # Hooks — object model (model fidelity)
 
-Markdown channel for **`harness/hooks`**. The module's purpose, seam, and dependencies are in [module-context.md](module-context.md); this document holds only its classes. *AgentToolSet*, *AgentTool*, *ToolCall*, and *ToolsetReference* belong to `harness/agent_tools`, *Destination* and *DestinationKind* to `harness/annotations`, *RegisteredChannel*, *InstallTarget*, *InstallRecord*, *RepositoryToolsets*, and *ContextConfig* to `harness/installation`, *RunningProcess* and *ProcessNotStopped* to `harness/process`, and *Session* and its *ChatInjections* to `space/session`; they appear here only as names this module uses. *PromptLog* (`tools/prompt_log`) is one toolset whose members are hooks; it keeps its own model.
+Markdown channel for **`harness/hooks`**. The module's purpose, seam, and dependencies are in [module-context.md](module-context.md); this document holds only its classes. *AgentToolSet*, *AgentTool*, *ToolCall*, and *ToolsetReference* belong to `harness/agent_tools`, *Destination* and *DestinationKind* to `harness/annotations`, *RegisteredChannel*, *InstallTarget*, *InstallRecord*, *RepositoryToolsets*, *ContextConfig*, and *ProjectGuidelines* to `harness/installation`, *RunningProcess* and *ProcessNotStopped* to `harness/process`, and *Session* and its *ChatInjections* to `space/session`; they appear here only as names this module uses. *PromptLog* (`tools/prompt_log`) is one toolset whose members are hooks; it keeps its own model.
 
 **Install** writes files. **Runtime** is the IDE running `hook_daemon.py` (the hook command) with the event's JSON on stdin; that script finds or starts one long-running *HookServer* per repository through *HookDaemon* and passes the event to it. `@Hook` and `@mcp` on the same operation remain two independent installs.
 
@@ -220,8 +220,8 @@ One annotated operation that may run for an event.
 ----
 + is_enabled(payload: HookPayload | None = None): bool
 	// false when the toolset class is annotated @Hooks(disabled=True)
-	// a toolset with a `pattern` runs only where that guideline is enabled for the edited file
-	-> ContextConfig.guideline
+	// a pattern's toolset runs only where a project the event's edits fall under works with that class: its list, else CDD's, else every pattern, its own copy in place of the shipped one; never for a project whose config cannot be read
+	-> ProjectGuidelines.works_with
 + invoke(payload: HookPayload): HookResult
 	// call tool.callable with the payload
 	// agent_message includes tool.docstring unless additional_context is already set

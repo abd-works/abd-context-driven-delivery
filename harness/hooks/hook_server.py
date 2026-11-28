@@ -17,8 +17,8 @@ from harness.agent_tools.tool_call import CallSession, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.hooks.hooks import Hook, HookHandlersFile, Hooks, InstalledHookHandlers, events_served
 from harness.installation.destination import SkippedTools
-from harness.installation.context_config import ContextConfig
-from harness.installation.project_guidelines import PROJECT_GUIDELINES
+from harness.installation.context_config import ContextConfig, MalformedContextConfigError
+from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 logger = logging.getLogger(__name__)
@@ -302,9 +302,6 @@ class HookHandler:
     def __init__(self, tool: AgentTool, repo_root: Path) -> None:
         self.tool = tool
         self.repo_root = repo_root
-        # The project configuration of each folder an event's edits fall under, made the first time that folder is
-        # asked about and kept; each read of a guideline still reads the file, so a change to it holds at once.
-        self._configs: dict[Path, ContextConfig] = {}
 
     @property
     def label(self) -> str:
@@ -312,23 +309,24 @@ class HookHandler:
         return f"{type(self.tool.toolset).__name__}.{self.tool.name}"
 
     def is_enabled(self, payload: HookPayload | None = None) -> bool:
-        if Hooks.from_toolset_class(type(self.tool.toolset)).disabled:
+        """Whether the hook runs for payload: not when its toolset's hooks are off, and for a pattern's hook, only when
+        a project the event's edits fall under works with that pattern, as everything else chooses patterns
+        (*ProjectGuidelines*: the project's list, else CDD's, else every pattern; its own copy in place of the
+        shipped one)."""
+        toolset_class = type(self.tool.toolset)
+        if Hooks.from_toolset_class(toolset_class).disabled:
             return False
-        pattern = self._pattern_name()
-        if not pattern:
+        if not guideline_name(toolset_class):
             return True
-        return self._pattern_enabled(pattern, payload)
+        return payload is not None and any(self._works_with(root, toolset_class) for root in self._guideline_roots(payload))
 
-    def _pattern_name(self) -> str:
-        return self.tool.toolset.pattern.strip()
-
-    def _pattern_enabled(self, pattern: str, payload: HookPayload | None) -> bool:
-        if payload is None:
+    def _works_with(self, root: Path, guideline: type) -> bool:
+        """Whether the project at root works with guideline; not when its config cannot be read, as the cdd server
+        then serves it no pattern."""
+        try:
+            return PROJECT_GUIDELINES.of(root).works_with(guideline)
+        except MalformedContextConfigError:
             return False
-        return any(
-            self._config_of(root).uses_guideline(pattern)
-            for root in self._guideline_roots(payload)
-        )
 
     def _guideline_roots(self, payload: HookPayload) -> list[Path]:
         edited = payload.edited_path()
@@ -357,14 +355,9 @@ class HookHandler:
 
     def _context_parents(self, edited: Path) -> list[Path]:
         for parent in edited.resolve().parents:
-            if self._config_of(parent).exists():
+            if ContextConfig(parent).exists():
                 return [parent]
         return []
-
-    def _config_of(self, root: Path) -> ContextConfig:
-        if root not in self._configs:
-            self._configs[root] = ContextConfig(root)
-        return self._configs[root]
 
     def invoke(self, payload: HookPayload) -> HookResult:
         raw = self.tool.callable(payload)

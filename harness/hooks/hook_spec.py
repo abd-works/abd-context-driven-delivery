@@ -115,6 +115,33 @@ class _PatternInject:
 
 
 @agent_toolset
+class _MernInject:
+    pattern = "mern_domain_driven"
+    calls: list[str] = []
+
+    @hook("postToolUse")
+    def inject_rules(self, payload: HookPayload) -> dict:
+        type(self).calls.append("mern")
+        return {"additional_context": "mern rules"}
+
+
+# A workspace's own copy of the LERN pattern, kept in its guidelines folder, with a hook of its own.
+_OWN_LERN = """
+from harness.agent_tools.agent_tools import agent_toolset
+from harness.hooks.hooks import hook
+
+
+@agent_toolset
+class OwnLern:
+    pattern = "lern_domain_driven"
+
+    @hook("postToolUse")
+    def inject_rules(self, payload) -> dict:
+        return {"additional_context": "own lern rules"}
+"""
+
+
+@agent_toolset
 class _PayloadReader:
     seen: list[HookPayload] = []
 
@@ -217,12 +244,39 @@ with description("hook dispatch"):
             expect(_PatternInject.calls).to(equal([]))
             expect(out).to(equal({"permission": "allow"}))
 
-        with it("should skip a pattern when the workspace has no config.json"):
+        with it("should run a pattern CDD's own list names when the workspace lists none"):
             _PatternInject.calls = []
             with tempfile.TemporaryDirectory() as tmp:
-                out = _guidelines_dispatch(Path(tmp), [_PatternInject])
-            expect(_PatternInject.calls).to(equal([]))
+                _guidelines_dispatch(Path(tmp), [_PatternInject])
+            expect(_PatternInject.calls).to(equal(["lern"]))
+
+        with it("should skip a pattern CDD's own list leaves out when the workspace lists none"):
+            _MernInject.calls = []
+            with tempfile.TemporaryDirectory() as tmp:
+                out = _guidelines_dispatch(Path(tmp), [_MernInject])
+            expect(_MernInject.calls).to(equal([]))
             expect(out).to(equal({"permission": "allow"}))
+
+        with it("should run the workspace's own copy of a shipped pattern in place of the shipped one"):
+            _PatternInject.calls = []
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                own = root / "guidelines" / "lern_domain_driven"
+                own.mkdir(parents=True)
+                (own / "lern_domain_driven.py").write_text(_OWN_LERN, encoding="utf-8")
+                from harness.installation.context_config import ContextConfig
+
+                ContextConfig(root).save({"guidelines_folder": "guidelines"})
+                out = _guidelines_dispatch(root, [_PatternInject])
+            expect((_PatternInject.calls, out.get("additional_context"))).to(equal(([], "own lern rules")))
+
+        with it("should skip a pattern when the workspace's config.json does not parse"):
+            _PatternInject.calls = []
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / ".context").mkdir()
+                (Path(tmp) / ".context" / "config.json").write_text('{"guidelines": [', encoding="utf-8")
+                out = _guidelines_dispatch(Path(tmp), [_PatternInject])
+            expect((_PatternInject.calls, out)).to(equal(([], {"permission": "allow"})))
 
         with it("should run a pattern the workspace lists"):
             _PatternInject.calls = []

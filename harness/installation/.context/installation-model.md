@@ -477,6 +477,8 @@ The guidelines one project works with, as its `.context/config.json` says: `guid
 + unloadable: list[GuidelineUnloadable]
 ----
 + uses(name: str): bool
++ works_with(guideline: type): bool
+	// the project uses the guideline's name and the class is the one chosen under it; what the hook server asks of each pattern's hook
 + chosen(shipped: Iterable[type]): list[type]
 + toolsets(shipped: Iterable[type]): list[type]
 ---<<reads>>--> ContextConfig
