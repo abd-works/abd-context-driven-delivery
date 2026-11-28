@@ -60,6 +60,12 @@ class CheckedFidelity:
         folders = {path.parent if path.is_file() else path for path in found if path.exists()}
         return sorted(str(folder) for folder in folders if self._session.session_files.in_root(folder))
 
+    def is_named_only_in_other_formats(self, named: list[str]) -> bool:
+        """Whether the paths a call names (named, from the session's root) hold declared files of the fidelity's other
+        formats and none of the format it checks: the call then checks what the fidelity has written, as it does when
+        it lists the fidelity alone."""
+        return any(path in self.other_format_files for path in named) and not any(path in self.checked_files for path in named)
+
     def judged_files(self, edited: list[str]) -> str:
         """The checked format and its files: the files the call names (edited) when it names any, else the ones the
         fidelity writes in that format."""
