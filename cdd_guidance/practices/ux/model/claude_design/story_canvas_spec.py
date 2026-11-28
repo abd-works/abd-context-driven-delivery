@@ -391,3 +391,18 @@ with description("a Claude Design story map") as self:
 
         with it("gives the story a thumbnail of the screen, opening the explorer at the scenario's first step"):
             expect(self.files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
+
+    with context("rendered with a story whose name holds double braces"):
+        with before.each:
+            story_map = _story_map()
+            story_map.epics[0].epics[0].stories[0].name = "Show {{Product}}"
+            screen = Screen("Plan catalog", 1)
+            screen.prototype = "plan-catalog.dc.html"
+            screen.show_story("Show {{Product}}")
+            self.files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=_ux_map(screen))).render(story_map))
+
+        with it("draws the story's card with the braces kept apart, so the template shows them as written"):
+            expect(self.files["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))
+
+        with it("draws the story in its screen's panel the same way"):
+            expect(self.files["project/context/plan-catalog.dc.html"]).to(contain('<div class="cx-story cx-on">Show {<template></template>{Product}}</div>'))

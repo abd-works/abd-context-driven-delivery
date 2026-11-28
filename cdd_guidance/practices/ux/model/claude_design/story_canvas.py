@@ -8,7 +8,6 @@ render returns its files as JSON: ``{"project/<path>": "<file text>"}``.
 
 from __future__ import annotations
 
-import html
 import json
 import re
 from functools import cached_property
@@ -16,7 +15,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 from urllib.parse import quote, urlencode
 
-from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem
+from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
 from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
@@ -246,9 +245,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         """An epic in the context panel at depth (0 for an epic of the map), then its sub-epics, as deep as the map
         nests them, then its stories."""
         if depth:
-            lines = [f'<div class="cx-sub" style="padding-left: {12 * depth}px">{html.escape(epic.name)}</div>']
+            lines = [f'<div class="cx-sub" style="padding-left: {12 * depth}px">{text_on_canvas(epic.name)}</div>']
         else:
-            lines = [f'<div class="cx-epic">{html.escape(epic.name)}</div>']
+            lines = [f'<div class="cx-epic">{text_on_canvas(epic.name)}</div>']
         for sub in epic.epics:
             lines.extend(self._context_epic_lines(sub, focus, depth + 1))
         lines.extend(line for story in epic.stories for line in self._context_story_lines(story, focus))
@@ -258,12 +257,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         """A story in the context panel: greyed and collapsed, or, when the screen serves it (in focus), opened to its
         scenarios and their steps."""
         if not any(story is shown for shown in focus):
-            return [f'<div class="cx-story">{html.escape(story.name)}</div>']
-        lines = [f'<div class="cx-story cx-on">{html.escape(story.name)}</div>']
+            return [f'<div class="cx-story">{text_on_canvas(story.name)}</div>']
+        lines = [f'<div class="cx-story cx-on">{text_on_canvas(story.name)}</div>']
         for scenario in self._story_entry(story)["c"]:
-            lines.append(f'<div class="cx-scenario">{html.escape(scenario["n"])}</div>')
+            lines.append(f'<div class="cx-scenario">{text_on_canvas(scenario["n"])}</div>')
             steps = "\n".join(group["x"] for group in scenario["t"])
-            lines.append(f'<div class="cx-steps">{html.escape(steps)}</div>')
+            lines.append(f'<div class="cx-steps">{text_on_canvas(steps)}</div>')
         return lines
 
     def _story_map(self) -> Artboard:

@@ -7,8 +7,10 @@ from pathlib import Path
 from mamba import description, context, it, before
 from expects import contain, equal, expect, have_keys, raise_error
 
-from harness.design_canvas.canvas import Artboard, CanvasJsonUnreadable, DesignCanvas, artboard_stem
+from harness.design_canvas.canvas import Artboard, CanvasJsonUnreadable, DesignCanvas, Place, artboard_stem, text_on_canvas
 from harness.annotations.name import Name
+
+_LOOK = {"fill": "#000", "stroke": "#111", "color": "#fff", "size": 12, "weight": 400, "font": "Inter", "extra": ""}
 
 
 with description("Design canvas") as self:
@@ -133,3 +135,14 @@ with description("a design canvas drawn over a project whose canvas.json cannot 
         project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
         (project / "canvas.json").write_text("{", encoding="utf-8")
         expect(lambda: _redrawn(project)).to(raise_error(CanvasJsonUnreadable, contain(str(project / "canvas.json"))))
+
+
+with description("text drawn on a canvas card"):
+    with it("should escape the characters HTML reads as markup"):
+        expect(Place(0, 0, 10, 10).card(_LOOK, 'Pay & "Ship" <Fast>')).to(contain("<span>Pay &amp; &quot;Ship&quot; &lt;Fast&gt;</span>"))
+
+    with it("should keep double braces from reading as a template expression, so the name shows as written"):
+        expect(Place(0, 0, 10, 10).card(_LOOK, "the page shows {{Product}}")).to(contain("<span>the page shows {<template></template>{Product}}</span>"))
+
+    with it("should keep every brace of a longer run apart"):
+        expect(text_on_canvas("{{{x}}}")).to(equal("{<template></template>{<template></template>{x}}}"))

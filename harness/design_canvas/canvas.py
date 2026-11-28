@@ -335,6 +335,17 @@ def artboard_stem(path: str) -> str:
     return Path(path).name.removesuffix(".dc.html")
 
 
+# What keeps two braces apart in text an artboard draws: an empty template element, which shows nothing and splits the
+# text, so the canvas's x-dc template never reads a name's {{...}} as an expression.
+_BRACE_BREAK = "<template></template>"
+
+
+def text_on_canvas(text: str) -> str:
+    """text as an artboard draws it, reading as written: HTML escaped, and each brace that another follows kept apart
+    from it, so a story named ``Show {{Product}}`` shows its braces instead of the value of ``Product``."""
+    return re.sub(r"\{(?=\{)", "{" + _BRACE_BREAK, html.escape(text))
+
+
 class Place(NamedTuple):
     """Where a card or a thumbnail sits on an artboard: its top left corner and its size, in pixels."""
 
@@ -350,7 +361,7 @@ class Place(NamedTuple):
                 f'box-sizing: border-box; padding: 4px 8px; gap: 6px; display: flex; align-items: center; justify-content: center; '
                 f'text-align: center; background: {look["fill"]}; border: 1px solid {look["stroke"]}; border-radius: {CARD_RADIUS}px; '
                 f'font-family: {look["font"]}; font-size: {look["size"]}px; font-weight: {look["weight"]}; color: {look["color"]}; '
-                f'{look["extra"]}">{icon}<span>{html.escape(text)}</span></div>')
+                f'{look["extra"]}">{icon}<span>{text_on_canvas(text)}</span></div>')
 
     def thumbnail(self, caption: str, image: str, href: str) -> str:
         """A screen here at thumbnail size, captioned, that links to *href*; *image* is its screenshot, empty when there

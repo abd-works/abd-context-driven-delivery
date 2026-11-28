@@ -3,7 +3,7 @@
 A *DesignCanvas* is the pages, boards, and artboard files of one Claude Design canvas; a practice lays out its own artboards with `artboard(...)`, `box(...)`, and `thumbnail(...)` and the shared look in `harness.design_canvas.look`, and hands them to the canvas, which decides where every file goes.
 
 - **Purpose:** Let a practice publish its views as a Claude Design canvas without knowing the canvas's file layout, and regenerate it without overwriting what people edited.
-- **Seam (terms):** DesignCanvas; `artboard(...)`, `box(...)`, `stem(...)`, `thumbnail(...)` (`canvas.py`); the look `LOOK`, `FONTS`, `BACKGROUND` (`look.py`)
+- **Seam (terms):** DesignCanvas; `artboard(...)`, `box(...)`, `stem(...)`, `thumbnail(...)`, `text_on_canvas(text)` (`canvas.py`); the look `LOOK`, `FONTS`, `BACKGROUND` (`look.py`)
 - **Dependencies (one-way):** harness/installation
 
 ## DesignCanvas
