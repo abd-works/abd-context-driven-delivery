@@ -1535,6 +1535,8 @@ CARD_TOOL_CALLS = {
     "ticket.move_before": [("ticket.move_before", {"ticket": "billing-report", "other": "checkout-flow"})],
     "ticket.close": [("ticket.close", {"ticket": "billing-report", "leaving": []})],
     "ticket.archive": [("ticket.archive", {"ticket": "billing-report"})],
+    "backlog-item.start": [("backlog-item.start", {"backlog_item": "Gift cards"})],
+    "backlog-item.start_under": [("backlog-item.start_under", {"backlog_item": "Gift cards", "parent": "checkout-flow"})],
 }
 
 # Card tools whose answer needs a real git checkout, which a unit project does not have; the heavy spec named reads it.
@@ -1542,12 +1544,18 @@ CARD_TOOLS_ANSWERED_IN_HEAVY = {"ticket.activate": "space/kanban/ticket_work_hea
 
 
 def checkout_flow(project: ProjectTools) -> None:
-    """checkout-flow, holding a long plan, with its child card-form; billing-report, holding a long plan too."""
+    """checkout-flow, holding a long plan, with its child card-form; billing-report, holding a long plan too; and the
+    backlog item Gift cards, holding a long plan, with its children Gift wrap and Gift tags."""
     project.ticket("checkout-flow", *DISCOVERY_DONE, title="Checkout flow")
     (project.sessions / "checkout-flow" / "checkout-flow.md").write_text("# Checkout flow\n\n" + LONG_PLAN, encoding="utf-8")
     project.ticket("card-form", title="Card form", parent="checkout-flow")
     project.ticket("billing-report", *DISCOVERY_DONE, title="Billing report")
     (project.sessions / "billing-report" / "billing-report.md").write_text("# Billing report\n\n" + LONG_PLAN, encoding="utf-8")
+    gift_cards = project.sessions / "_backlog" / "gift-cards"
+    gift_cards.mkdir(parents=True)
+    (gift_cards / "gift-cards.md").write_text("# Gift cards\n\n" + LONG_PLAN, encoding="utf-8")
+    project.backlog_item("gift-cards/gift-wrap.md", "Gift wrap")
+    project.backlog_item("gift-cards/gift-tags.md", "Gift tags")
 
 
 def card_answer(calls: list[tuple[str, dict]]) -> dict:
@@ -1580,7 +1588,7 @@ with description("a card tool's answer") as self:
         patch.stopall()
 
     with it("should answer every card tool trimmed, so a new one cannot send a ticket whole"):
-        published = {name for name, tool in ProjectTools.started_server().tools.items() if name.startswith("ticket.") and answers_a_card(tool)}
+        published = {name for name, tool in ProjectTools.started_server().tools.items() if (name.startswith("ticket.") or name.startswith("backlog-item.start")) and answers_a_card(tool)}
         expect(published).to(equal(set(CARD_TOOL_CALLS) | set(CARD_TOOLS_ANSWERED_IN_HEAVY)))
 
     with it("should leave the idea text out and send each child by its name alone, from every card tool"):

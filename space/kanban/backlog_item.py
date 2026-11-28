@@ -175,7 +175,7 @@ class BacklogItem(BacklogOrderTools, Card):
     @agent_tool
     @noSessionLog
     def start(self, scope: str = "feature", path: str = "") -> Ticket:
-        """Start the backlog item titled backlog_item: open a ticket for it in Discovery, or bring back the ticket that was moved here, with its work. Its file goes into the ticket's session folder, text and all, and the change is committed on main and pushed. Its children start with it, each as a story ticket that is its child. scope is feature, story, or slice; path is the folder in the repository its session works on. Then run ticket.activate to open the ticket's own worktree, and do its work in a chat started there (start_session with cwd set to the ticket's worktree), not in this chat."""
+        """Start the backlog item titled backlog_item: open a ticket for it in Discovery, or bring back the ticket that was moved here, with its work. Its file goes into the ticket's session folder, text and all, and the change is committed on main and pushed. Its children start with it, each as a story ticket that is its child, and it answers the ticket as the overview sends it, its text left out and its children by name. scope is feature, story, or slice; path is the folder in the repository its session works on. Then run ticket.activate to open the ticket's own worktree, and do its work in a chat started there (start_session with cwd set to the ticket's worktree), not in this chat."""
         children = self.children
         self._refuse_a_half_start(children)
         ticket = self._ticket_brought_back(self._place.ticket_folder) if self._place.holds_ticket else self._ticket_opened(scope, path)
@@ -188,7 +188,7 @@ class BacklogItem(BacklogOrderTools, Card):
             kept_child.start()
         self._place.remove_emptied_folder()
         self._board.placement.reread()
-        return ticket
+        return ticket.in_answer()
 
     @mcp
     @agent_tool
