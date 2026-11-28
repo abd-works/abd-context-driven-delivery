@@ -20,3 +20,13 @@
 **Actual** - Step 2: the list accepts the drop, `POST /api/ticket/checkout-flow/move-to {"stage":"Specification"}` answers 502 and the page shows `cdd ticket.move_to failed: ParentMovesWithChildrenError: checkout-flow has child tickets; a parent moves only with its children`. Step 3: `POST /api/ticket/card-form/pull-out`, and the board shows `Discovery: Checkout flow.Card form | Checkout flow - 3 children ...`; nothing reaches Specification.
 
 **Tier that should catch it** - unit (`ticket-client.spec.ts` / a board-columns view test over a parent and a stacked child dragged onto another stage).
+
+## Triage (Mender)
+
+**Confirmed from the code and the report**, severity **misleading message**. I did not drive the page in a browser (the sandbox board build and Playwright were not set up for Mender); the defect is in what the page decides, which the board-page specs reach without a browser: `StageListView.accepts` was "not already here" for any ticket, and `DropZoneView.dropped` only pulled a stacked child out whatever list it landed on. Python's `Ticket.drop_targets` named no stage, so the page had nothing from Python to go by.
+
+**Flow B** (known area: `ticket-client.spec.ts` runs the page's clients against a real cdd server, and the Organize Ticket Hierarchy Playwright spec drags rows and cards). Failing examples first: `space/kanban/kanban_spec.py` "should take every column as a place to drop it, in the board's order", and three in `space/kanban/app/src/kanban/ticket/ticket-client.spec.ts` (a parent lights no stage's list nor a card in another stage; a stacked child lights another stage's list but not its own; a child's row dropped on Specification lands there, pulled out).
+
+**Fix** - Python speaks for every column: `Ticket.drop_targets` now names the Backlog, each stage unless the ticket has children (a parent moves only with them), and Complete as before, in the board's order. The page asks only that: `TicketDrops.acceptsInStage` (Python allows it and it is not already in that list), `TicketDrops.dropInStage` (a stacked child is pulled out, or Alt-dragged off its parent, then moves into the list when it lands somewhere new), and `canDropAbove` uses `canDropOn` for every other column, so a parent is no longer offered a card in another stage. `StageListView` uses both; a child's row dropped on its own list is still only pulled out, as "Pull a child out of its parent" expects. `kanban_tools_git_heavy_spec.py`'s two drop-target examples now expect the stages too.
+
+Still to run: the e2e Playwright story specs (`*.story.ui.spec.ts`) for Organize Ticket Hierarchy and Maintain tickets, at the end of the round.

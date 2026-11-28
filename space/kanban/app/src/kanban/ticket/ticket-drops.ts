@@ -8,9 +8,24 @@ export class TicketDrops {
     private readonly page: BoardPage,
   ) {}
 
-  // Python says which columns besides the stages take the ticket: the Backlog always, Complete only as it allows.
-  canDropOn(edge: string): boolean {
-    return this.ticket.dropTargets.includes(edge)
+  // Python says which columns take the ticket: the Backlog always, a stage unless it is a parent, which moves only with
+  // its children, and Complete only as it allows.
+  canDropOn(column: string): boolean {
+    return this.ticket.dropTargets.includes(column)
+  }
+
+  // A stage's list lights only where the ticket would land and is not already: a child dragged out of its parent's card
+  // onto its own list is only pulled out, which the list does whatever it accepts.
+  acceptsInStage(stage: string, done: boolean): boolean {
+    return this.canDropOn(stage) && !(this.ticket.column.name === stage && this.ticket.isDone === done)
+  }
+
+  // Dropped on a stage's list: a stacked child leaves its parent's card first, pulled out and keeping its parent, or no
+  // longer a child at all when keepsParent is false; then the ticket moves into that list when it is not there already.
+  async dropInStage(stage: string, done: boolean, keepsParent: boolean): Promise<void> {
+    const lands = this.acceptsInStage(stage, done)
+    if (this.ticket.isStacked) await (keepsParent ? this.ticket.pullOut() : this.ticket.reassignParent())
+    if (lands) await this.ticket.moveTo(stage, done)
   }
 
   // Complete closes it: an open ticket through its Close dialog, which asks what to do with its work, and one not opened,
@@ -21,13 +36,12 @@ export class TicketDrops {
     else await this.ticket.close()
   }
 
-  // A card of its own can be put above any other card of its own: in its column, in any stage, and in Complete where
-  // Python lets it be dropped there.
+  // A card of its own can be put above any other card of its own: in its column, and in any other column where Python
+  // lets it be dropped.
   canDropAbove(target: TicketClient): boolean {
     if (this.ticket.isStacked || target.isStacked || target.name === this.ticket.name) return false
     const column = target.column.name
-    if (column === this.ticket.column.name) return true
-    return this.page.board.columnNamed(column)?.isStage ? true : this.canDropOn(column)
+    return column === this.ticket.column.name || this.canDropOn(column)
   }
 
   // Python moves it into target's column and list and puts it above target. An open ticket put above a closed one

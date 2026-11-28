@@ -90,17 +90,18 @@ function EdgeCardsView({ column }: { column: ColumnClient }) {
 
 type DropProps = {
   accepts: (ticket: TicketClient) => boolean
-  onDrop: (ticket: TicketClient) => unknown
+  onDrop: (ticket: TicketClient, event: DragEvent) => unknown
   onItemDrop?: (item: BacklogItemClient) => unknown
   acceptsItem?: (item: BacklogItemClient) => boolean
+  takesStacked?: boolean
   className: string
   children: ReactNode
 }
 
 // A list a dragged card can be dropped on. Only a list that would change where the card is accepts it, and only a list
 // given onItemDrop takes a backlog item, the ones acceptsItem names when it is given. Any list takes a child dragged out
-// of its parent's card, which leaves it there.
-function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, className, children }: DropProps) {
+// of its parent's card, which leaves it there; a list that takesStacked hands the child to onDrop, which also moves it.
+function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, takesStacked = false, className, children }: DropProps) {
   const { page, state } = useBoard()
   const [isOver, setOver] = useState(false)
   // Read when each event arrives, not from the last drawing: a quick drag reaches the list before the page redraws.
@@ -123,8 +124,8 @@ function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, c
     const { ticket, item, isAccepted: wasAccepted } = draggedNow()
     page.store.change({ dragged: null })
     if (item && onItemDrop) void onItemDrop(item)
-    else if (ticket?.isStacked) void leaveParent(ticket, event)
-    else if (ticket && wasAccepted) void onDrop(ticket)
+    else if (ticket?.isStacked && !takesStacked) void leaveParent(ticket, event)
+    else if (ticket && wasAccepted) void onDrop(ticket, event)
   }
   const shown = [className, isAccepted ? 'is-drop-zone' : '', isAccepted && isOver ? 'is-drop-over' : ''].filter(Boolean).join(' ')
   return (
@@ -134,13 +135,19 @@ function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, c
   )
 }
 
-// Starting a backlog item opens it in the first stage's In progress, so only that list takes one.
+// A stage's list takes a ticket where Python lets it land, and a child dragged out of its parent's card, which leaves the
+// card and lands in the list. Starting a backlog item opens it in the first stage's In progress, so only that list takes one.
 function StageListView({ column, done, children }: { column: ColumnClient; done: boolean; children: ReactNode }) {
   const { page } = useBoard()
-  const accepts = (ticket: TicketClient) => !(ticket.column.name === column.name && ticket.isDone === done)
   const startsItems = !done && page.board.stages[0]?.name === column.name
   return (
-    <DropZoneView className="card-list" accepts={accepts} onDrop={ticket => ticket.moveTo(column.name, done)} onItemDrop={startsItems ? item => page.roots.openToStart(item) : undefined}>
+    <DropZoneView
+      className="card-list"
+      accepts={ticket => ticket.drops.acceptsInStage(column.name, done)}
+      onDrop={(ticket, event) => ticket.drops.dropInStage(column.name, done, !event.altKey)}
+      onItemDrop={startsItems ? item => page.roots.openToStart(item) : undefined}
+      takesStacked
+    >
       {children}
     </DropZoneView>
   )

@@ -834,6 +834,13 @@ with description("a ticket") as self:
         with it("should take Complete as a place to drop it"):
             expect(self.ticket.drop_targets).to(contain("Complete"))
 
+        # The page lights a stage's list only where Python says the ticket can land, so a drop never meets a refusal.
+        with it("should take every column as a place to drop it, in the board's order"):
+            expect(self.ticket.drop_targets).to(equal(["Backlog", "Discovery", "Specification", "Implementation", "Hardening", "Complete"]))
+
+        with it("should leave every stage out of its parent's places to drop it, since a parent moves only with its children"):
+            expect(self.ticket.parent.drop_targets).to(equal(["Backlog"]))
+
     # (S) Person --> Close Active Session
     with context("that has been closed"):
         with before.each:

@@ -602,14 +602,16 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @property
     @data_field
     def drop_targets(self) -> list[str]:
-        """The columns besides the stages a person can drop it on. The Backlog takes any ticket, which keeps its whole
-        folder there. Complete takes any ticket not closed yet, from whatever stage it reached: an open one through its
-        Close dialog, because closing it asks what to do with its work, and one not opened at once. A parent waits for
-        its children, since it moves only with them."""
+        """The columns a person can drop it on, in the board's order, so the page lights only a list the drop lands in.
+        The Backlog takes any ticket, which keeps its whole folder there. Every stage takes a ticket with no children; a
+        parent moves only with its children, so no stage takes it. Complete takes any ticket not closed yet, from
+        whatever stage it reached: an open one through its Close dialog, because closing it asks what to do with its
+        work, and one not opened at once; a parent waits for its children to close first."""
         if self.is_main:
             return []
+        stages = [] if self.children else [stage.name for stage in self._board.stages]
         closes = not self.is_closed and not self.tree.waits_for_children
-        return [BACKLOG_COLUMN, *([COMPLETE_COLUMN] if closes else [])]
+        return [BACKLOG_COLUMN, *stages, *([COMPLETE_COLUMN] if closes else [])]
 
     @property
     @data_field
