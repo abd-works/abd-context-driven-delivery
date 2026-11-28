@@ -71,16 +71,30 @@ class ClaudeDesignStory(DiagramStory):
 
     def shown_screens(self, screens: List) -> List[tuple]:
         """Each (scenario, step, screen) this story's steps are shown on, in scenario order, then each screen that
-        shows the story itself as (None, None, screen); once per screen image."""
+        shows one of its scenarios as (scenario, its first step, screen), then each screen that shows the story itself
+        as (None, None, screen); once per screen image."""
         seen: set = set()
         found: List[tuple] = []
-        story_screens = [(None, None, screen) for screen in screens if screen.lists(self)]
-        for scenario, step, screen in [*self._step_screens(screens), *story_screens]:
+        for scenario, step, screen in self._served_screens(screens):
             marker = screen.image or screen.name
             if marker not in seen:
                 seen.add(marker)
                 found.append((scenario, step, screen))
         return found
+
+    def is_shown_on(self, screen: Screen, screens: List) -> bool:
+        """True when screen, one of screens, shows this story, one of its scenarios, or one of their steps."""
+        return any(found is screen for _, _, found in self._served_screens(screens))
+
+    def _served_screens(self, screens: List) -> Iterable[tuple]:
+        yield from self._step_screens(screens)
+        for scenario in [*self.backgrounds, *self.scenarios]:
+            steps = _steps_of(scenario)
+            for screen in shown_on(scenario, screens):
+                yield scenario, (steps[0] if steps else None), screen
+        for screen in screens:
+            if screen.lists(self):
+                yield None, None, screen
 
     def _step_screens(self, screens: List) -> Iterable[tuple]:
         for scenario in [*self.backgrounds, *self.scenarios]:
@@ -210,15 +224,14 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         self.canvas.add(self._context_panel(focus, board["h"], f"{self.context_folder}/{artboard_stem(name)}.dc.html"),
                         {"x": board["x"] + board["w"] + self.context_gap, "y": board["y"], "w": self.context_width, "h": board["h"], "page": board["page"], "title": "Stories"})
 
-    def _stories_shown_on(self, name: str) -> List[str]:
-        """The stories whose screen is this artboard: the story-level edges of the screens that prototype it."""
-        found: List[str] = []
-        for screen in self.screen_map.screens:
-            if screen.prototype and Path(screen.prototype).name == Path(name).name:
-                found += [link.key for link in screen.story_links if link.key not in found]
-        return found
+    def _stories_shown_on(self, name: str) -> List[ClaudeDesignStory]:
+        """The stories whose screen is this artboard: each story that a screen prototyping it shows, whether the screen
+        names the story, one of its scenarios, or one of their steps."""
+        screens = self.screen_map.screens
+        prototyping = [screen for screen in screens if screen.prototype and Path(screen.prototype).name == Path(name).name]
+        return [story for story in self.descendants.stories() if any(story.is_shown_on(screen, screens) for screen in prototyping)]
 
-    def _context_panel(self, focus: List[str], height: int, name: str) -> Artboard:
+    def _context_panel(self, focus: List[ClaudeDesignStory], height: int, name: str) -> Artboard:
         """A read-only story panel for a screen's page: the whole hierarchy greyed and collapsed, except the stories
         the screen serves, opened to their scenarios and steps. Nothing in it navigates or edits."""
         lines: List[str] = []
@@ -229,7 +242,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
                 'background: #111113; border-left: 1px solid #2A2A2A">\n' + "\n".join(lines) + "\n</div>")
         return Artboard("Stories", self.context_width, height, body, style=style, root_style=f"background: {BACKGROUND}", head=FONTS, name=name)
 
-    def _context_epic_lines(self, epic: ClaudeDesignEpic, focus: List[str], depth: int) -> List[str]:
+    def _context_epic_lines(self, epic: ClaudeDesignEpic, focus: List[ClaudeDesignStory], depth: int) -> List[str]:
         """An epic in the context panel at depth (0 for an epic of the map), then its sub-epics, as deep as the map
         nests them, then its stories."""
         if depth:
@@ -241,10 +254,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         lines.extend(line for story in epic.stories for line in self._context_story_lines(story, focus))
         return lines
 
-    def _context_story_lines(self, story: ClaudeDesignStory, focus: List[str]) -> List[str]:
+    def _context_story_lines(self, story: ClaudeDesignStory, focus: List[ClaudeDesignStory]) -> List[str]:
         """A story in the context panel: greyed and collapsed, or, when the screen serves it (in focus), opened to its
         scenarios and their steps."""
-        if story.name not in focus:
+        if not any(story is shown for shown in focus):
             return [f'<div class="cx-story">{html.escape(story.name)}</div>']
         lines = [f'<div class="cx-story cx-on">{html.escape(story.name)}</div>']
         for scenario in self._story_entry(story)["c"]:
@@ -307,8 +320,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         for row, (scenario, step, screen) in enumerate(shown[: self.screens_per_story]):
             place = {"story": story.name}
             if scenario is not None and scenario in story.scenarios:
-                place.update({"scenario": scenario.name, "step": step.text})
-            caption = f"{scenario.name}{KEY_SEPARATOR}{step.text}" if scenario is not None else story.name
+                place.update({"scenario": scenario.name, **({"step": step.text} if step is not None else {})})
+            caption = KEY_SEPARATOR.join(part for part in (scenario.name, step.text if step is not None else "") if part) if scenario is not None else story.name
             top = self.thumbs_top + row * (ClaudeDesignStory.thumb_px + ClaudeDesignStory.thumb_gap_px)
             href = f"{self.explorer_href}#{urlencode(place, quote_via=quote)}"
             cells.append(Place(left, top, ClaudeDesignStory.width_px, ClaudeDesignStory.thumb_px).thumbnail(caption, screen.image, href))
