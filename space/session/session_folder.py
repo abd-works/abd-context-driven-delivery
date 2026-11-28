@@ -132,9 +132,13 @@ def _removed_whole(folder: Path) -> bool:
     another process has open, as a file watcher does for a moment, and a file a program holds open; what it refuses
     stays, and the session it belonged to is removed all the same. The folder is removed by its extended-length path,
     since setting it aside lengthens every path in it, and Windows refuses to remove a file whose path is over 260
-    characters when it is named the ordinary way."""
+    characters when it is named the ordinary way. A folder that is a link, a junction or a symbolic link, is removed as
+    the link alone: the files of the folder it points to are no session's, and stay."""
     try:
-        shutil.rmtree(_extended_length(folder))
+        if folder.is_symlink() or folder.is_junction():
+            os.unlink(folder)
+        else:
+            shutil.rmtree(_extended_length(folder))
     except OSError:
         return not folder.exists()
     return True
@@ -145,5 +149,6 @@ _EXTENDED_LENGTH_PREFIX = "\\\\?\\"
 
 
 def _extended_length(folder: Path) -> Path:
-    """folder as Windows reads a path of any length; folder itself on any other system."""
-    return Path(f"{_EXTENDED_LENGTH_PREFIX}{folder.resolve()}") if os.name == "nt" else folder
+    """folder as Windows reads a path of any length; folder itself on any other system. The path is made whole without
+    following links, so a link in it is never read as the folder it points to."""
+    return Path(f"{_EXTENDED_LENGTH_PREFIX}{os.path.abspath(folder)}") if os.name == "nt" else folder
