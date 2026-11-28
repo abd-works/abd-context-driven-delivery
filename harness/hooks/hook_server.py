@@ -318,13 +318,13 @@ class HookHandler:
             return False
         if not guideline_name(toolset_class):
             return True
-        return payload is not None and any(self._works_with(root, toolset_class) for root in self._guideline_roots(payload))
+        return payload is not None and any(self._works_with(root) for root in self._guideline_roots(payload))
 
-    def _works_with(self, root: Path, guideline: type) -> bool:
-        """Whether the project at root works with guideline; not when its config cannot be read, as the cdd server
-        then serves it no pattern."""
+    def _works_with(self, root: Path) -> bool:
+        """Whether the project at root works with this hook's pattern; not when its config cannot be read, as the cdd
+        server then serves it no pattern."""
         try:
-            return PROJECT_GUIDELINES.of(root).works_with(guideline)
+            return PROJECT_GUIDELINES.of(root).works_with(type(self.tool.toolset))
         except MalformedContextConfigError:
             return False
 
