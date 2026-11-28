@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -134,15 +135,25 @@ def _removed_whole(folder: Path) -> bool:
     stays, and the session it belonged to is removed all the same. The folder is removed by its extended-length path,
     since setting it aside lengthens every path in it, and Windows refuses to remove a file whose path is over 260
     characters when it is named the ordinary way. A folder that is a link, a junction or a symbolic link, is removed as
-    the link alone: the files of the folder it points to are no session's, and stay."""
+    the link alone: the files of the folder it points to are no session's, and stay. A read-only file, as git writes
+    every object file of a repository kept in the folder, is made writable and removed with the rest."""
     try:
         if folder.is_symlink() or folder.is_junction():
             os.unlink(folder)
         else:
-            shutil.rmtree(_extended_length(folder))
+            shutil.rmtree(_extended_length(folder), onexc=_removed_read_only)
     except OSError:
         return not os.path.lexists(folder)
     return True
+
+
+def _removed_read_only(remove, path: str, refused: BaseException) -> None:
+    """Remove path with remove once more when Windows refused it only because it is read-only; any other refusal, such
+    as a file a program holds open, stands."""
+    if not isinstance(refused, PermissionError) or os.access(path, os.W_OK):
+        raise refused
+    os.chmod(path, stat.S_IWRITE)
+    remove(path)
 
 
 # What Windows puts before a path to lift its 260 character limit.

@@ -83,3 +83,32 @@ with description("a session's folder removed on the real file system") as self:
 
         with it("should no longer be held by its sessions"):
             expect("pet-visits" in _held_names(self.project)).to(be_false)
+
+    with context("that holds a git repository with a commit, whose object files git writes read-only"):
+        with before.each:
+            spike = self.folder / "spike"
+            spike.mkdir()
+            _git(spike, "init", "-q")
+            (spike / "a.txt").write_text("x", encoding="utf-8")
+            _git(spike, "add", "-A")
+            _git(spike, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "one")
+            self.session.folder.remove()
+
+        with it("should leave nothing set aside"):
+            expect(os.path.lexists(self.aside)).to(be_false)
+
+        with it("should remove the session's folder"):
+            expect(os.path.lexists(self.folder)).to(be_false)
+
+    with context("whose name an earlier removal left set aside with a git repository in it"):
+        with before.each:
+            spike = self.aside / "spike"
+            spike.mkdir(parents=True)
+            _git(spike, "init", "-q")
+            (spike / "a.txt").write_text("x", encoding="utf-8")
+            _git(spike, "add", "-A")
+            _git(spike, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "one")
+            self.session.folder.remove()
+
+        with it("should clear what the earlier removal left, taking no numbered name"):
+            expect(sorted(path.name for path in self.folder.parent.iterdir() if path.name.startswith("_removing-"))).to(equal([]))
