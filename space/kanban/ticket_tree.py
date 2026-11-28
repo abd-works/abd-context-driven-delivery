@@ -68,6 +68,17 @@ class TicketTree:
         staged = [column for column in (child.column for child in self._ticket.children) if isinstance(column, Stage)]
         return min(staged, key=stages.index) if staged else None
 
+    @property
+    def waits_for_children(self) -> bool:
+        """Whether a child of it is still open: a parent moves only with its children, so it closes only after them."""
+        return any(not child.is_closed for child in self._ticket.children)
+
+    def refuse_closing_before_children(self) -> None:
+        """A parent closes only once its children have, so every way of closing it, a close or a drop above a closed
+        card, is refused while one is open."""
+        if self.waits_for_children:
+            raise ParentMovesWithChildrenError(self._ticket.name)
+
     def refuse_moving_a_parent(self) -> None:
         """A parent moves only with its children, so a person cannot move it on its own."""
         if self._ticket.children:

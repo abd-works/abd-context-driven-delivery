@@ -253,7 +253,7 @@ class TicketMoveTools:
     @agent_tool
     @noSessionLog
     def move_before(self, other: Ticket) -> Ticket:
-        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused."""
+        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused."""
         beside = self.moves.move_beside(other)
         Card.move_before(beside, other)
         return beside.in_answer()
@@ -314,6 +314,7 @@ class TicketEnding:
     board: Board
     checkout: TicketCheckout
     board_fields: OwnedFields
+    tree: TicketTree
 
     def _refuse_main(self, action: str) -> None:
         self.session.refuse_if_main(action)
@@ -327,8 +328,9 @@ class TicketEnding:
     @agent_tool
     @noSessionLog
     def close(self, leaving: list[str] | None = None) -> Ticket:
-        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes."""
+        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes."""
         self._refuse_main("close")
+        self.tree.refuse_closing_before_children()
         chosen = Leaving(leaving or [])
         checkout = self.checkout
         checkout.refuse_edits_merge_would_overwrite(chosen)
@@ -599,7 +601,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         its children, since it moves only with them."""
         if self.is_main:
             return []
-        closes = not self.is_closed and not any(not child.is_closed for child in self.children)
+        closes = not self.is_closed and not self.tree.waits_for_children
         return [BACKLOG_COLUMN, *([COMPLETE_COLUMN] if closes else [])]
 
     @property

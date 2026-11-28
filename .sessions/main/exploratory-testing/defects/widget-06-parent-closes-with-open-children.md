@@ -23,3 +23,11 @@
 **Tier that should catch it** - unit (kanban / organize-ticket-hierarchy domain spec: close a parent with open children); `ticket-client.spec.ts` checks only the page's `canDropOn`.
 
 **On the page** (board served from the build on port 8932, read through Playwright): Discovery lists `Address form | Card form | Gift wrap` as cards, and Complete lists `Checkout flow - 3 children | Address form | Card form | Gift wrap` - the same three tickets drawn in both columns. widget-05 draws the same way for one child.
+
+## Triage (Mender)
+
+**Confirmed**, severity **wrong result**. Reproduced in `C:\dev\_et\after-1-2-1\mender` (cdd server 8991): after starting Checkout flow with its child Address form, `ticket.move_before checkout-flow above the closed order-history` answered success, and the board drew `Discovery: address-form` and `Complete: checkout-flow{address-form}`. `ticket.close` goes the same way (`move_beside` calls it).
+
+**Flow B** (known area: `ticket_work_heavy_spec.py` and `kanban_tools_git_heavy_spec.py` close tickets for real; the Organize Ticket Hierarchy story tests run parents). Failing unit examples first in `space/kanban/kanban_spec.py`, "a ticket that is the parent of an open child" (close refused, drop above a closed ticket refused, stays open; closes once its child has).
+
+**Fix** - the rule is on the ticket's tree, so every way of closing meets it: `TicketTree.refuse_closing_before_children` (raising `ParentMovesWithChildrenError`), called first in `Ticket.close`, which `TicketMoves.move_beside` (a drop above a closed card) and `move_next` out of the last stage go through. `TicketTree.waits_for_children` is the one answer to "is a child still open", which `Ticket.drop_targets` now asks instead of its own copy. After the fix both calls answer `ParentMovesWithChildrenError: checkout-flow has child tickets; a parent moves only with its children` and the board keeps `Discovery: checkout-flow{address-form}`. A parent whose children are all closed still closes, as `drop_targets` offers.

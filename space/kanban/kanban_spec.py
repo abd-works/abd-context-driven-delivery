@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import PropertyMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from expects import be, be_false, be_none, be_true, contain, equal, expect, raise_error
+from expects import be, be_a, be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -30,6 +30,7 @@ from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: 
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
 from space.kanban.ticket import Ticket  # noqa: E402
+from space.kanban.ticket_tree import ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
@@ -816,6 +817,34 @@ with description("a ticket") as self:
 
         with it("should have its folder in closed"):
             expect((self.root / "_complete" / "pet-visits" / "session.log").is_file()).to(be_true)
+
+    # A parent moves only with its children, so it closes only once they have; a close or a drop above a closed card
+    # that went through left each open child drawn twice, as a card of its own and inside the closed parent.
+    with context("that is the parent of an open child"):
+        with before.each:
+            self.root, board = board_with([GENERATE_STORY_MAP])
+            board.sessions.create("order-history", self.root.parent, title="Order history")
+            self.closed_other = board.placement.ticket("order-history").close()
+            self.parent = board.placement.ticket("pawplace")
+
+        with it("should refuse its close, saying a parent moves only with its children"):
+            expect(str(refusal_of(lambda: self.parent.close()))).to(equal("pawplace has child tickets; a parent moves only with its children"))
+
+        with it("should refuse a drop above a closed ticket"):
+            expect(refusal_of(lambda: self.parent.move_before(self.closed_other))).to(be_a(ParentMovesWithChildrenError))
+
+        with it("should stay open after both are refused"):
+            refusal_of(lambda: self.parent.close())
+            refusal_of(lambda: self.parent.move_before(self.closed_other))
+            expect((self.root / "pawplace" / "session.json").is_file()).to(be_true)
+
+        with context("once its child has closed"):
+            with before.each:
+                self.parent.board.placement.ticket("pet-visits").close()
+                self.closed = self.parent.board.placement.ticket("pawplace").close()
+
+            with it("should close"):
+                expect(self.closed.column.name).to(equal("Complete"))
 
     # A misspelt step was once ignored, so a person's choice silently did nothing; it is refused before anything changes.
     with context("that a close names a step leaving does not take"):
