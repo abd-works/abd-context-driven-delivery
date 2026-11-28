@@ -26,8 +26,9 @@ from space.kanban.board_practices import BoardPractices  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
-from space.kanban.backlog_item import BacklogNestingError  # noqa: E402
+from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: E402
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
+from space.kanban.story_test import refusal_of  # noqa: E402
 from space.kanban.ticket import Ticket  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
@@ -493,6 +494,42 @@ with description("a backlog item") as self:
 
             with it("should leave no folder behind in the Backlog"):
                 expect((self.backlog / "checkout").exists()).to(be_false)
+
+        # Every backlog-item tool names an item by its title, so two items of one title would leave one out of reach.
+        with it("should refuse a new idea whose title makes the name of a child's file"):
+            refusal = refusal_of(lambda: BacklogItem.create("Gift cards", project=self.sessions.project))
+            expect(str(refusal)).to(equal("the Backlog already keeps an idea in .sessions/_backlog/checkout/gift-cards.md; give 'Gift cards' another title"))
+
+        # A parent starts whole or not at all, so a child that cannot start leaves every item where it was.
+        with context("whose child's title makes the name of a ticket already there"):
+            with before.each:
+                self.sessions.session("gift-cards")
+                self.board.placement.reread()
+                self.refusal = refusal_of(lambda: self.board.reads.backlog_item_called("Checkout").start("feature"))
+
+            with it("should refuse the start, naming the child's taken name"):
+                expect(str(self.refusal)).to(equal("a ticket named gift-cards already exists; give 'Gift cards' another title"))
+
+            with it("should open no ticket for the parent"):
+                expect(self.board.placement.ticket("checkout")).to(be_none)
+
+            with it("should keep the parent and its child in the Backlog"):
+                self.board.placement.reread()
+                expect([child.title for child in self.board.reads.backlog_item_called("Checkout").children]).to(equal(["Gift cards"]))
+
+        with context("whose child another call started after the parent was read"):
+            with before.each:
+                parent = self.board.reads.backlog_item_called("Checkout")
+                parent.children
+                other = Board(Sessions.of_project(self.sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
+                other.reads.backlog_item_called("Gift cards").start("story")
+                self.refusal = refusal_of(lambda: parent.start("feature"))
+
+            with it("should refuse the start, naming the child no longer in the Backlog"):
+                expect(str(self.refusal)).to(equal("no backlog item titled 'Gift cards' on the board"))
+
+            with it("should open no ticket for the parent"):
+                expect(self.board.placement.ticket("checkout")).to(be_none)
 
     with context("that a person drops on a ticket moved back into the Backlog"):
         with before.each:
