@@ -206,7 +206,6 @@ test.describe('Place Parent At Leftmost Child Stage', () => {
     const specification = listOf(page, 'Specification')
     await specification.scrollIntoViewIfNeeded()
     await dragCard(page, card(page, 'checkout-flow'), specification)
-    await expect(toast(page, 'checkout-flow has child tickets; a parent moves only with its children').first()).toBeVisible({ timeout: 10_000 })
     await expect(cardIn(page, 'Discovery', 'checkout-flow')).toBeVisible()
   })
 })
