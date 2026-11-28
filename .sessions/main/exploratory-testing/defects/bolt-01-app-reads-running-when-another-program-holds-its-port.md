@@ -21,3 +21,11 @@
 **Actual** - `{"label": "Kanban", "status": "running", "port": 8923, ...}` (and Story UI, served by the same server, reports port 8923). `netstat` shows 8923 held by the dummy python process (pid 27620). The board page is never served, yet the bar would show Kanban green with tip `Kanban: running :8923`, and `App.open` answers that url without starting the board.
 
 **Tier that should catch it** - unit for `App.status` with a probe double that sees a port held by something that is not the app's server (the current `PortProbe` double only says answers / does not answer), heavy for the real probe with a raw listener. No test puts a stranger on an app's port.
+
+## Triage (Splice)
+
+**Confirmed. Severity: wrong result. Not fixed by Splice: the defect is in `harness/apps/app.py`, which no fixer in this round owns, so it goes to the person.**
+
+- Reproduced in `C:\dev\_et\after-1-2-1\splice` (server on 8981 from a checkout copy): with the copy's `space/kanban/app/packages/session-board/ports.json` set to `{"board": [8983]}`, empty `node_modules` and `dist`, and `dummy.py 8983 tcp` (accepts, never answers) holding the port, `server-health.report` from `work/proj` answered `Kanban running 8983` (and Story UI's port 8983); `netstat` showed 8983 held by the dummy process.
+- Where it lives: `PortProbe.answers` (`connect_ex(...) == 0`) and `AppServer.port` / `App.status` in `harness/apps/app.py` read "running" from a TCP connect alone. `harness/diagnostics/server_health.py` only lists `App`s as they read themselves, and the bar's `server-health-wording.ts` `appPartOf` only draws the status it is given, so neither of my files can tell a stranger from the app without repeating the app's own knowledge of its server, which would duplicate `App`.
+- Recommendation for whoever takes it: make the probe ask the app's own server something only it answers (an HTTP GET of the page the app serves, or a `/ping` its server answers with its identity), so a port held by another program reads as a state of its own ("port held by another program") and `App.open` refuses to open it rather than starting nothing. Unit test for `App.status` with a probe double that sees a stranger; heavy test with a raw listener, as in the steps.
