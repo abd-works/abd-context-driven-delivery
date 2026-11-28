@@ -32,7 +32,7 @@ from space.repo.mock_repo import MockGit
 from tools.prompt_queue.prompt_queue import PromptQueue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
-from space.session.practices.guidance_selection import UnknownSelectionPart
+from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
 from harness.agent_tools.chat_pointer import ChatPointer
 from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
@@ -1612,6 +1612,24 @@ with description("a session's guidance selection") as self:
             with it("should refuse it, naming the parts"):
                 expect(lambda: self.session.toggle_guidance("colour", "red")).to(raise_error(UnknownSelectionPart))
 
+        # Exploratory testing, cog-02: a name its part has none of was taken, the version raised, and nothing changed.
+        with context("that has a name pressed that its part has none of"):
+            with it("should refuse a practice by its short name, naming the practices"):
+                expect(lambda: self.session.toggle_guidance("practice", "UX")).to(raise_error(UnknownSelectionName, contain("stories, ddd, ux")))
+
+            with it("should refuse a stage by its title, naming the stages"):
+                expect(lambda: self.session.toggle_guidance("stage", "Specification")).to(raise_error(UnknownSelectionName, contain("discovery, specification")))
+
+            with it("should refuse a format group by another spelling"):
+                expect(lambda: self.session.toggle_guidance("format", "Markdown")).to(raise_error(UnknownSelectionName))
+
+            with it("should leave the version as it was"):
+                try:
+                    self.session.toggle_guidance("practice", "astrology")
+                except UnknownSelectionName:
+                    pass
+                expect(self.session.guidance_selection().version).to(equal(1))
+
         # The one place a command and its format= are written.
         with context("that writes the command an action runs on the fidelities selected"):
             with it("should name the fidelities and the session"):
@@ -1771,6 +1789,19 @@ with description("a session switched to without a name"):
 
 
 
+def _counting_open_checks(listing) -> list[Path]:
+    """Count each folder listing checks for an open session from now on, answering as it does."""
+    checked: list[Path] = []
+    is_open = listing.is_open
+
+    def counted(folder: Path) -> bool:
+        checked.append(folder)
+        return is_open(folder)
+
+    listing.is_open = counted
+    return checked
+
+
 with description("a session read for a board") as self:
     with after.each:
         self.home.close()
@@ -1782,6 +1813,23 @@ with description("a session read for a board") as self:
         Sessions(self.repo).switch("alpha", self.repo, create=True)
         Sessions(self.repo).create("beta", self.repo, title="Beta")
         self.beta = Sessions(self.repo).held.load(self.repo / ".sessions" / "beta")
+
+    # Exploratory testing, pixel-05: each ticket's branch, read for a board, listed every session folder again, so a
+    # board of n tickets checked n x n folders.
+    with context("that is one of several whose branches a board reads in one answer"):
+        with before.each:
+            MockGit(self.repo.resolve()).make_clone()
+            for name in ("gamma", "delta", "epsilon"):
+                Sessions(self.repo).create(name, self.repo)
+            sessions = Sessions(self.repo)
+            self.folders = len([folder for folder in sessions.folder.iterdir() if folder.is_dir()])
+            self.checked = _counting_open_checks(sessions.listing)
+            sessions.answers.begin()
+            for session in sessions.all():
+                session.checkout.branch
+
+        with it("should check each session folder once for the whole answer"):
+            expect(len(self.checked)).to(equal(self.folders))
 
     with context("that was opened without becoming current"):
         with it("should leave the current session as it was"):

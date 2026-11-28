@@ -37,3 +37,13 @@ Every waiting page (`guidance_selection_after`) is woken to redraw for a change 
 ## Tier that should catch it
 
 Unit: `space/session/session_spec.py` checks an unknown part (`colour`) but no unknown name within a known part.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: misleading message (the caller is told the toggle worked; every waiting page redraws; a commit is made for nothing).
+
+Reproduced at the unit tier: before the fix, `toggle_guidance("practice", "UX")`, `("stage", "Specification")`, `("format", "Markdown")` and `("practice", "astrology")` all returned normally and raised the version.
+
+**Fix** (`space/session/practices/guidance_selection.py`): `toggle` first reads the names its part may name (`_names_in`: each stage as a fidelity's **Stage:** names it, each practice by its key, each format group the covered fidelities offer by its label) and refuses any other name with the new *UnknownSelectionName*, which lists them, before anything is written or the version raised. An unknown part still raises *UnknownSelectionPart*, now from the same place. The chat bar and the Files app already send keys and lower-case stage names, so their presses are unchanged.
+
+**Test** (Flow B, a known area whose heavy and story tests already run the toggle end to end): `space/session/session_spec.py`, context "that has a name pressed that its part has none of", four examples - seen failing first ("no exception raised"), passing after.

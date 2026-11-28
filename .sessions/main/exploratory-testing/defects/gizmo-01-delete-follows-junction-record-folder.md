@@ -22,3 +22,15 @@
 A junction *inside* the session folder (case B, `.sessions/with-junction/linked -> canary`) is handled correctly: the canary survives.
 
 **Tier that should catch it** - unit (`session_folder_spec.py` with a real junction made in a temp folder; fast). The spec covers held files, a held folder, a left-behind set-aside folder and long paths, but no folder that is a link, so `resolve()` was never exercised on one.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: wrong result, data loss outside the session's folder (the worst of Gizmo's five).
+
+Reproduced from the report alone in `C:\dev\_et\after-1-2-1\tack\r1.py` against `hardening/tack` at 9f3c29d38: `ticket.delete` answered success, the junction's target folder (`canary\r1c`, with `precious.txt`) was gone, and `.sessions` held a dangling `_removing-is-junction` junction.
+
+Cause as reported: `_extended_length` called `folder.resolve()`, which follows the renamed junction, so `shutil.rmtree` was handed the target itself.
+
+**Fix** (`space/session/session_folder.py`): `_removed_whole` removes a folder that is a junction or symbolic link as the link alone (`os.unlink`), and `_extended_length` makes the path whole with `os.path.abspath`, which follows no link. The same function removes the work folder, so a work folder that is a link is covered too.
+
+**Test** (Flow A, real junction): `space/session/session_folder_heavy_spec.py`, context "that is a link to a folder outside the sessions" - seen failing first (target's files gone, link left set aside), passing after the fix. After the fix `r1.py` shows the canary whole and `.sessions` empty.

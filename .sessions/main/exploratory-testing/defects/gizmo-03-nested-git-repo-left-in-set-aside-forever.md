@@ -23,3 +23,17 @@ Question for the supervisor (Severity question, folded in here): should deleting
 **Actual** - after step 3: `.sessions/_removing-has-git/` holds all 26 files: `session.json`, `session.log`, `spike/.git/...`, `spike/a.txt`; the session is gone from the board. After step 4: `.sessions/_removing-has-git/` is still there, unchanged (the second session went to `_removing-has-git-2`, which was removed).
 
 **Tier that should catch it** - unit (`session_folder_spec.py`, a folder holding a read-only file; fast). The spec's `_held_file` stands in for Windows by raising from a fake rmtree, so the real read-only refusal was never met.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: wrong result (the person is told the session is deleted while all its files, a git repository among them, stay hidden in `_removing-<name>`, never cleared).
+
+Reproduced from the report alone in `C:\dev\_et\after-1-2-1\tack\r4.py`: after the delete `_removing-has-git` held 27 entries and the session was off the board; a second session of that name went to `_removing-has-git-2` and the first set-aside folder stayed.
+
+Cause as reported: Windows refuses to unlink a read-only file, and git writes every object file read-only; `shutil.rmtree` stopped at the first one.
+
+**Fix** (`space/session/session_folder.py`): `_removed_whole` gives `shutil.rmtree` an `onexc` handler, `_removed_read_only`, that makes a file refused only for being read-only writable and removes it again; any other refusal, such as a file a program holds open, still stands, so the held-file behaviour is unchanged. `remove()`'s promise, "the next removal of a session of that name clears it", now holds for a set-aside repository too.
+
+**The supervisor's question** (should a delete remove a nested repository at all?): this fix answers it as `remove()` and the Delete ticket story already say, the folder goes "files and all", and a repository kept inside a session folder is files of that session. Refusing a delete while the folder holds a repository with unpushed commits would be a new behaviour, a story for the person to decide, and is not made here.
+
+**Tests** (Flow A, real nested repository): `space/session/session_folder_heavy_spec.py`, contexts "that holds a git repository with a commit, whose object files git writes read-only" and "whose name an earlier removal left set aside with a git repository in it" - seen failing first (set-aside folder left; `_removing-pet-visits` left beside), passing after. Unit: `space/session/session_folder_spec.py`, context "that holds a read-only file, as git writes every object file of a repository" (a real read-only file, no git), seen failing against the code before the fix. After the fix `r4.py` leaves `.sessions` empty after both deletes.

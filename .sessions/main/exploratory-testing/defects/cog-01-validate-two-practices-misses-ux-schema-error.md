@@ -33,3 +33,17 @@ Step 3's ux-ia report holds the same checked hit as step 2 (validate.md step 3: 
 ## Tier that should catch it
 
 Heavy (real graph build through the validate action with two practices). The unit specs of Validate run one guidance at a time, so nothing checks that a list of guidance keeps each practice's own graph rules and hits.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: wrong result (a checked rule's hit hidden; the fidelity shows done with no violations).
+
+Reproduced in process on a copy of Cog's sandbox repository (`C:\dev\_et\after-1-2-1\tack\work\cog\repo`, script `c1.py`): `ux-ia` alone on `ux/ux.json` reported the `conforms-to-schema` error; `ux-ia ddd-bounded-context` on both files reported none, in either order.
+
+**Cause** (narrower than the report's guess): the UX IA fidelity checks a format other than json, so `ux/ux.json` is a file of one of its *other* formats. Validating `ux-ia` alone, no named path is in the checked format, so *CheckedGraph* builds from every folder UX has written, `ux/` included, and the schema hit on `ux.json` is reported. Listed beside DDD, the bounded-context map is a named path in DDD's checked format, so the graph was built from that one file alone and `ux.json` was never read.
+
+**Fix** (`cdd_guidance/actions/validate/checked_graph.py`, `checked_fidelity.py`): when a call names paths, the graph is built from the named paths in a checked format and also from what each fidelity named only in formats it does not check has written (`CheckedFidelity.is_named_only_in_other_formats`), which is what a call listing that fidelity alone checks. Validating two fidelities together now reports the union of validating each alone; after the fix `c1.py` reports the UX error in all three calls.
+
+**Works as intended, not changed:** both report files holding the same text, the same 30 rule headings, and one graph source. A validate call writes one report for all its listed guidance and saves it into each fidelity's report file (`CheckedGraph.save`: "Save text, the call's report, into each claimed report file").
+
+**Test** (Flow A, real graph build): `cdd_guidance/actions/validate/validate_practices_heavy_spec.py`, "a validate call that lists two practices' fidelities" - seen failing first (report without the schema error), passing after.

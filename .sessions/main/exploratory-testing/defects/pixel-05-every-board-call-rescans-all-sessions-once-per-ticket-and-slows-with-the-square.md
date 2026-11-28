@@ -42,3 +42,15 @@ Profile of one overview (3.375 s): `open_names` called 154 times, all from `cand
 Heavy: a `*_heavy_spec.py` timing `board.overview` on a board of 150 real session folders. Unit specs use a dozen tickets, where n x n is 144 checks and invisible.
 
 ## Also seen by
+
+## Triage (Tack)
+
+**Confirmed.** Severity: wrong result (slow), as reported: the time grows with the square of the board.
+
+Reproduced at the unit tier, counting folder checks: a board's read of five sessions' branches in one answer made 30 open-session checks of the 5 session folders (one listing for `Sessions.all()` and one more for each ticket's `candidate_branches`). Cause as reported: `SessionCheckout.candidate_branches` calls `SessionListing.open_names()`, which listed `.sessions` and checked every folder each time.
+
+**Fix** (`space/session/sessions.py`): *SessionListing* lists the open sessions' folders once for each answer (`HeldForAnswer`, the same holding the session's own reads use), and `work_folders` and `open_names` both read that one listing. A session moved or removed in the middle of an answer drops the listing (`HeldSessions.moved` / `removed` call `SessionListing.forget`). A session made writes its record, and that write begins a new answer.
+
+**Measured** on a copy of Pixel's 147-folder board (`C:\dev\_et\after-1-2-1\tack\work\pixel\repo`, script `p5.py`, in process): `board.overview` answers in 0.42 to 0.52 s (Pixel measured 3.38 s in process). `is_open` runs 200 times per overview, down from Pixel's 23,147, and `open_names` still runs 153 times, now from one listing.
+
+**Test** (Flow B: the board's and the sessions' heavy specs already run every boundary here; the speed is held by counting checks, not seconds): `space/session/session_spec.py`, "a session read for a board" / "that is one of several whose branches a board reads in one answer": "should check each session folder once for the whole answer" - seen failing first (`expected: 30 to equal 5`), passing after.

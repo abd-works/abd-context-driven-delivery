@@ -37,3 +37,15 @@ The `format=python` comes from the code group (BDD behavior's), which is chosen,
 ## Tier that should catch it
 
 Unit (`session_spec.py` checks turning Stories off alone, `expect(... if practice.is_selected).to(equal([]))`, but not what fidelities and commands then hold).
+
+## Triage (Tack)
+
+**Needs the person; not fixed.** Severity, if the person decides it is not meant: wrong result (one press of Generate reaches practices the person switched off).
+
+Reproduced at the unit tier: with every practice turned off, `GuidanceSelection.fidelities` lists every practice's fidelities of the stages selected, and the commands name them all.
+
+**What the guidance says, and why it does not settle the question:**
+- The selection's own guidance says this behaviour is meant. `GuidanceSelection.fidelities`: "A filter with nothing selected filters nothing, so no stage selected means every stage, and no practice selected every practice." `space/session/session_spec.py`, "that has every practice turned off": "should cover every practice's Discovery fidelity, as no practice filter".
+- A story says the opposite for a neighbouring surface. `story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md`, scenario "Generate with no practice picked is refused": nothing is generated, and the band says to pick at least one practice.
+
+The guidance does not say "no practice on means no practice's commands run" for the chat bar's selection, and it does say the reverse in its docstring and spec, so the change is left to the person. The choices are: keep "no filter means everything" for the selection, and refuse the action commands (or have the chat bar refuse to run them) while no practice is on, as the band story does; or make the last practice impossible to turn off. The board's `is_done` for a stage with no practice on is in `space/kanban` (Mender's), whichever is chosen.

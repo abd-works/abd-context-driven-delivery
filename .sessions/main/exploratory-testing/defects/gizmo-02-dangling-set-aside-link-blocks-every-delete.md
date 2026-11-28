@@ -22,3 +22,15 @@
 **Actual** - both calls: `FileExistsError: [WinError 183] Cannot create a file when that file already exists: '...\.sessions\old-notes' -> '...\.sessions\_removing-old-notes'`. `old-notes` stays on the board, whole.
 
 **Tier that should catch it** - unit (`session_folder_spec.py`, a dangling junction made in a temp folder). The spec's left-behind case makes a real folder, which `exists()` sees.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: blocks work (the session can never be deleted from the board, and the raw `FileExistsError` names no fix).
+
+Reproduced from the report alone in `C:\dev\_et\after-1-2-1\tack\r3.py`: both deletes of `old-notes` raised `FileExistsError: [WinError 183] ... -> ...\.sessions\_removing-old-notes`, and the session stayed whole.
+
+Cause as reported: `Path.exists()` follows the link, so a dangling junction at `_removing-<name>` read as a free name.
+
+**Fix** (`space/session/session_folder.py`): `_free_name_beside` takes a name as taken while anything is there (`os.path.lexists`), the numbered names included, and `_removed_whole` answers whether anything of the folder is left by `lexists` too. With gizmo-01's fix the dangling link is removed as a link, so the leftover is cleared and the plain name is used again.
+
+**Test** (Flow A, real dangling junction): `space/session/session_folder_heavy_spec.py`, context "that is set aside where an earlier removal left a link to a folder now gone" - seen failing first with the reported `FileExistsError`, passing after. After the fix `r3.py` deletes `old-notes` and leaves `.sessions` empty.

@@ -46,3 +46,13 @@ The version rises by two each time, so every waiting page redraws twice and ends
 ## Tier that should catch it
 
 Unit (two toggles against one session record with a fake that interleaves the read and the write) or heavy (two real calls at once through the cdd server). No spec runs two toggles together.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: wrong result (a practice the person turned off comes back on while both callers were told their change was made).
+
+Reproduced in process rather than through the cdd server: two callers, each its own `Sessions(repo).named("alpha")` on its own thread, press `practice ux` and `practice ddd` while `session.json` is held, so both read the selection before either writes. Before the fix the selection ended with DDD back on (`['stories', 'ddd']`), the same lost press Cog saw over MCP. Cause as reported: `toggle` read the selected practices outside the record's held update and `select` wrote the whole list inside it.
+
+**Fix** (`space/session/practices/guidance_selection.py`): `toggle` reads the selection and works out what the press changes inside the one held `record.update` (it reads the record again there, past what the answer read before the hold), so a press another caller makes at the same moment is applied to what the first one wrote. `select` and `toggle` share the one change to the fields (`_selecting`), and the parts a press leaves are worked out in `_toggled_parts`. The ticket's stage is read before the hold, since reading it reads the board.
+
+**Test** (Flow A, real threads on the real lock of one `session.json`): `space/session/practices/guidance_selection_heavy_spec.py`, "a session's guidance selection pressed by two callers at once" - seen failing first (`expected: ['stories', 'ddd'] to equal ['stories']`), passing after; the version still rises once per press.

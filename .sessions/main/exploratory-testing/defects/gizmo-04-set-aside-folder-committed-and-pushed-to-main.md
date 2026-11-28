@@ -25,3 +25,17 @@
 and origin's main holds them.
 
 **Tier that should catch it** - heavy (`session_saves_heavy_spec.py` or `ticket_work_heavy_spec.py`: a real git repository, a delete that leaves a file aside, and a look at what main committed). No test leaves a file aside with real git underneath.
+
+## Triage (Tack)
+
+**Confirmed.** Severity: wrong result (a deleted session's leftovers, a nested repository as a gitlink among them, published on main for every clone).
+
+Reproduced from the report alone in `C:\dev\_et\after-1-2-1\tack\r4.py` before gizmo-03's fix: origin's main held `.sessions/_removing-has-git/session.json`, `session.log` and `spike` as a `160000 commit` gitlink. gizmo-03's fix means a nested repository is no longer left aside, so after it the case was reproduced again with a leftover that still stays: `r5.py` holds a file in `_removing-has-left` open from another process while `has-left` is deleted, and before this fix origin's main got `.sessions/_removing-has-left/held.txt`.
+
+The save lives in `space/session/session_saves.py`, which Tack owns, so no file outside Tack's area was needed.
+
+**Fix** (`space/session/session_folder.py`): the module that names the set-aside folder registers it with `SessionSaves.leave_out("**/_removing-*")` when it is imported, the way `space/kanban/progress_cache.py` registers the progress caches, so the sessions' own `.gitignore` lists it and the removal's save commits only that the session's files are gone. After the fix `r5.py` leaves the held file on disk and origin's main holds only `.sessions/.gitignore`.
+
+**Test** (Flow A, real clone and origin): `space/session/session_saves_heavy_spec.py`, context "that is queued while a removal has left a session's files set aside" - seen failing first (origin listed both set-aside files), passing after.
+
+**Left for the person:** a repository whose main already holds `_removing-*` files from before this fix keeps them tracked, since a `.gitignore` does not untrack; they go with a one-off `git rm -r --cached .sessions/_removing-*`. A session folder that holds a nested repository while the session is still open is committed as a gitlink by any ordinary save, not only by a removal; that is outside this defect and not changed here.
