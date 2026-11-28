@@ -24,6 +24,7 @@ type Band = {
 }
 const LOOKS = {
   connected: { glyph: '✓', color: BRAND.success, wash: BRAND.successWash },
+  busy: { glyph: '⟳', color: BRAND.warning, wash: BRAND.raised },
   reconnecting: { glyph: '⟳', color: BRAND.warning, wash: BRAND.raised },
   disconnected: { glyph: '✕', color: BRAND.error, wash: BRAND.errorWash },
   'tools-missing': { glyph: '!', color: BRAND.warning, wash: BRAND.warningWash },
@@ -96,7 +97,7 @@ function ButtonsView(elements: ElementTable, { health, view, install, actions }:
   )
 }
 
-// What is wrong, in one line: Disconnected, Tools missing, Connecting or Reconnecting, and nothing while connected.
+// What is wrong, in one line: Disconnected, Tools missing, Busy, Connecting or Reconnecting, and nothing while connected.
 function HeadlineView({ Box, Text }: ElementTable, health: ServerHealthJson) {
   const { title, detail } = headlineOf(health)
   if (!title) return null

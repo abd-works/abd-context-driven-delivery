@@ -20,3 +20,13 @@
 **Actual** - Step 2: `{"is_restarted": true, "tools": 292, "exceptions": [{"tool": "harness.diagnostics.server_health:ServerHealth", "reason": "invalid syntax (server_health.py, line 63)"}]}`; `tools/list` has 292 tools and no `server-health.report`; `server-health.report` answers `ToolNotEnrolled: server-health.report is not a tool the cdd server publishes`. Step 3, by the code: the toast reads "cdd server restarted with 292 tools"; `exceptions` is never read. (I could not draw the restart button in a plugin test without a session on the board, so the bar half is read from the code, not run.)
 
 **Tier that should catch it** - unit, a plugin test pressing `restart-button` with a `cdd.restart` answer holding exceptions; no test covers the restart button.
+
+## Triage (Splice)
+
+**Confirmed. Severity: misleading message.**
+
+- Reproduced in `C:\dev\_et\after-1-2-1\splice` (server on 8981 from a checkout copy): with `def oops(:` appended to the copy's `harness/diagnostics/server_health.py`, `cdd.restart` answered `{"is_restarted": true, "tools": 292, "exceptions": [{"tool": "harness.diagnostics.server_health:ServerHealth", "reason": "invalid syntax (server_health.py, line 62)"}]}` and `server-health.report` then answered `ToolNotEnrolled`. The line was removed and the server restarted clean (293 tools) afterwards.
+- The bar's half, which Bolt read from the code, is now played: a plugin test draws the chat bar on a board with a main session (stubbing `board.overview` and `ticket.overlay_choices`), presses `restart-button` with that captured answer, and saw "cdd server restarted with 292 tools" toasted and no failure before the fix.
+- Flow: the restart answer was run for real (Flow A, above); the bar's reading of it is held in the bar's plugin test tier with the answer captured from that run.
+- Fix: `harness/chat-ui/pane/hooks/chat-bar/chat-bar-client.ts` `restartServer` reads `exceptions`; when any toolset was left out, the failure line reads "The cdd server restarted with 292 tools, leaving out what did not load: harness.diagnostics.server_health:ServerHealth: invalid syntax (server_health.py, line 62)", with its Fix, instead of the success toast. A restart that loaded everything toasts as before. The failure context now says Restart on the chat bar, where the button is.
+- Tests: `harness/chat-ui/pane/hooks/chat-bar/restart-server.test.ts` (names the toolset and its reason on the failure line; no plain success toast; a clean restart toasts its tools and shows no failure).

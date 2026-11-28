@@ -6,7 +6,7 @@ import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
 import type { TicketData } from '@cdd/space/kanban/ticket'
 
 import type { ChatBarJson, FormatChoiceJson } from '../../types'
-import { shownAsFailure } from '../error-display/failure-client'
+import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { callTool } from '../shared/cdd-tool'
 import { debugCommandOf } from '../shared/debug-command'
@@ -300,16 +300,23 @@ async function readBoard($: EngineInterface): Promise<BoardOverviewData> {
 
 // Restart starts the cdd server again on the code in the checkout it serves, so a Python edit takes effect without an
 // install; the chat bar itself reloads from that checkout as its files change. The bar is read again on the new code.
-interface RestartData { tools: number }
+// A toolset that no longer loads, such as one whose file was left half edited, is left out of the new server: the
+// restart names each in exceptions with its reason, and the failure line shows them, so the person sees why its tools
+// are gone.
+interface RestartData { tools: number; exceptions: { tool: string; reason: string }[] }
+
+const RESTART_CONTEXT = 'Restart on the chat bar, calling cdd.restart'
 
 export async function restartServer($: EngineInterface): Promise<void> {
   $.ui.toast('Restarting the cdd server…')
   try {
     const restarted = await callTool<RestartData>($, 'cdd.restart', {})
-    $.ui.toast(`cdd server restarted with ${restarted.tools} tools`)
+    const skipped = restarted.exceptions.map(({ tool, reason }) => `${tool}: ${reason}`)
+    if (skipped.length) await showFailure($, `The cdd server restarted with ${restarted.tools} tools, leaving out what did not load: ${skipped.join('; ')}`, RESTART_CONTEXT)
+    else $.ui.toast(`cdd server restarted with ${restarted.tools} tools`)
     await refreshChatBar($)
   } catch (failure) {
-    await shownAsFailure($, 'The cdd server did not restart', 'Restart on the health panel, calling cdd.restart')(failure)
+    await shownAsFailure($, 'The cdd server did not restart', RESTART_CONTEXT)(failure)
   }
 }
 
