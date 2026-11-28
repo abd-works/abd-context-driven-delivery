@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from space.repo.repo import Repo
 from space.session.session_log import HookLog
+from space.session.session_saves import SessionSaves
 from space.work_state import COMPLETE_FOLDER
 from space.session.validation.violation_history import VIOLATION_HISTORY_FILE, ViolationHistory
 
@@ -21,6 +22,9 @@ _HOOK_LOGS_FOLDER = "logs"
 # The name a record folder takes for the moment between leaving the sessions and being deleted; its first character
 # marks a folder the sessions share, so no board lists it as a session.
 _BEING_REMOVED = "_removing-"
+# What a removal could not delete stays set aside, and is no session's record, so no save commits it; the save that
+# records the removal commits only that the session's files are gone.
+SessionSaves.leave_out(f"**/{_BEING_REMOVED}*")
 
 
 class SessionFolderHeldError(RuntimeError):
