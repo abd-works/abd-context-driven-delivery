@@ -17,6 +17,8 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     FixturesNotBuilt,
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
+    UxMapNotFound,
+    UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
@@ -279,3 +281,20 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should stop with ScreenNotOnUxMap, naming the slug"):
             expect(lambda: project_canvas(self.root, RecordedFixtures()).render({"check-out": order_screen()})).to(
                 raise_error(ScreenNotOnUxMap, contain("check-out")))
+
+    with context("when the UX practice's root holds no ux.json"):
+        with it("should stop with UxMapNotFound, naming the file and what to do"):
+            (self.root / "ux" / "ux.json").unlink()
+            expect(lambda: project_canvas(self.root, RecordedFixtures()).render()).to(
+                raise_error(UxMapNotFound, contain(str(self.root / "ux" / "ux.json"))))
+
+    with context("when the project's ux.json is empty"):
+        with it("should stop with UxMapUnreadable, naming the file"):
+            write(self.root, "ux/ux.json", "")
+            expect(lambda: project_canvas(self.root, RecordedFixtures()).render()).to(
+                raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
+
+    with context("when the UX map holds no screens"):
+        with it("should say in the summary that no story has a screen"):
+            write(self.root, "ux/ux.json", "{}")
+            expect(project_canvas(self.root, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))

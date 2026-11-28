@@ -27,3 +27,11 @@ A named error saying the UX root holds no `ux.json` and what to do (generate the
 Unit (`project_story_canvas_spec.py`): every example writes a ux.json first.
 
 ## Also seen by
+
+## Triage (Brush)
+
+- **Result:** confirmed. **Severity:** misleading message (low to medium). On the question: a project with no `ux.json` now stops with a named error rather than rendering the story map alone. The error names the missing file and both ways on (generate the UX map, or write `{}` to draw the story map with no screens), so the person chooses; a `{}` map still renders the story map alone, and its summary now says no story has a screen.
+- **Reproduced:** in `C:\dev\_et\after-1-2-1\brush\work\lern-noux` with Rivet's `render_bare.py`: raw `FileNotFoundError` with no UX folder, bare `JSONDecodeError` naming no file for an empty ux.json, and a `{}` map rendered with nothing said about the missing screens.
+- **Flow:** B (`ProjectStoryCanvas` already reads ux.json, and `project_story_canvas_heavy_spec.py` runs the render for real). Three failing unit examples first in `project_story_canvas_spec.py`.
+- **Fix:** `ProjectStoryCanvas._ux_document` stops with `UxMapNotFound` (a `FileNotFoundError`, as `StoryMapNotFound` is) when ux.json is not there and `UxMapUnreadable` when it is not a JSON object, each naming the file and what to do; `RenderedStoryCanvas` holds the UX map it drew from, and its summary says when the map links no screen to a story (`thumbnails-need-screenshots`). `story_canvas.md` (Steps, step 4) and the module docstring say so.
+- **After the fix:** the same three runs give `UxMapNotFound: ...\ux\ux.json is not there: ...`, `UxMapUnreadable: ...\ux\ux.json is not a UX map's JSON (Expecting value: line 1 column 1 (char 0)); ...`, and a summary line `The UX map links no screen to a story, ...`.
