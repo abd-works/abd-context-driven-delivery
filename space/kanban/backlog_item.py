@@ -40,7 +40,7 @@ class BacklogOrderTools:
     def move_before(self, other: BacklogItem) -> BacklogItem:
         """Move the backlog item just above other in the Backlog, as dragging it there does; the Backlog keeps that order, in .sessions/_board.json. Committed on main and pushed."""
         super().move_before(other)
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -48,7 +48,7 @@ class BacklogOrderTools:
     def move_after(self, other: BacklogItem) -> BacklogItem:
         """Move the backlog item just below other in the Backlog, as dragging it onto other's bottom edge does; the Backlog keeps that order, in .sessions/_board.json. Committed on main and pushed."""
         super().move_after(other)
-        return self
+        return self.in_answer()
 
 
 @identity("title")
@@ -85,7 +85,7 @@ class BacklogItem(BacklogOrderTools, Card):
         item = cls(file, board)
         item._idea.write(title, text)
         board.sessions.saves.later(f"sessions: add {title} to the Backlog")
-        return item
+        return item.in_answer()
 
     @classmethod
     def from_ticket(cls, ticket: Ticket) -> BacklogItem:
@@ -205,7 +205,7 @@ class BacklogItem(BacklogOrderTools, Card):
         """Write text as the backlog item's idea, under its heading in its file, which keeps its title. Committed on main and pushed."""
         self._idea.rewrite_text(text)
         self._board.sessions.saves.later(f"sessions: edit {self.title}'s text in the Backlog")
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -222,11 +222,11 @@ class BacklogItem(BacklogOrderTools, Card):
     def nest_under(self, parent: BacklogItem) -> BacklogItem:
         """Make the backlog item titled backlog_item a child of parent, as dragging it onto parent's card in the Backlog does: its file moves into parent's folder, beside the file of parent's own name that holds parent's text; a parent kept as one file becomes that folder first. The Backlog nests one level: an item with children of its own cannot become a child, a child cannot take one, and neither can an item kept with a ticket's work. Committed on main and pushed."""
         if parent.path != self._path and parent.path.parent == self._path.parent and parent._place.is_in_own_folder:
-            return self
+            return self.in_answer()
         self._refuse_nesting_under(parent)
         self._place.move_under(parent._place)
         self._moved(f"sessions: nest {self.title} under {parent.title} in the Backlog")
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -236,7 +236,13 @@ class BacklogItem(BacklogOrderTools, Card):
         if self._place.parent_file is not None:
             self._place.move_out()
             self._moved(f"sessions: take {self.title} out of its parent in the Backlog")
-        return self
+        return self.in_answer()
+
+    def in_answer(self) -> AnsweredBacklogItem:
+        """This item as every published tool that answers with it does: its text left out and its children by title, since
+        an idea can hold a plan of tens of thousands of characters, which took the answer past MCP's size limit, so the
+        agent that called the tool could not read what came of it. `board.show` sends the text."""
+        return AnsweredBacklogItem(self._path, self._board)
 
     # Its file as it lies now, which a move can have taken elsewhere.
     @property
@@ -301,3 +307,21 @@ class BacklogItem(BacklogOrderTools, Card):
         ticket = self._board.placement.open_ticket(self.title, scope, path)
         ticket.work.record(LogLine("backlog", paths=[self._path]))
         return ticket
+
+
+class AnsweredBacklogItem(BacklogItem):
+    """*AnsweredBacklogItem* is a backlog item as a tool answers with it: whole, so the board page can draw and select it
+    from the answer, but for its text and its children, each sent by its title alone (`BacklogItem.in_answer`)."""
+
+    @property
+    @data_field
+    def text(self) -> str:
+        """Empty: an idea can hold a plan of tens of thousands of characters, which took the answer past MCP's size limit.
+        `board.show` sends it."""
+        return ""
+
+    @property
+    @data_field(reference=True)
+    def children(self) -> list[BacklogItem]:
+        """The items its folder keeps with it, each by its title."""
+        return super().children

@@ -218,10 +218,6 @@ class TicketCheckoutTools:
 
 
 
-def in_answer(moved: Ticket | BacklogItem) -> Ticket | BacklogItem:
-    """What a move answers with: a ticket as `Ticket.in_answer` sends it, a backlog item as it is."""
-    return moved.in_answer() if isinstance(moved, Ticket) else moved
-
 @hosted_only
 class TicketMoveTools:
     """A ticket's published moves through the columns: Move next, Move previous, a drag into a stage, and a drag above
@@ -241,14 +237,14 @@ class TicketMoveTools:
     @noSessionLog
     def move_previous(self) -> Ticket | BacklogItem:
         """Move ticket back: from Done to its stage's In progress, from In progress to the previous column's Done. Out of Complete it reopens in Hardening, the last stage; out of Discovery it goes to the Backlog with its work, but main stays in Discovery. A ticket with children moves only with them, so it is refused."""
-        return in_answer(self.moves.move_previous())
+        return self.moves.move_previous().in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def move_to(self, stage: str, done: bool = False) -> Ticket | BacklogItem:
         """Move ticket straight into stage's In progress, or its Done when done is true, whatever its work; dragging a card does this. Out of Complete it reopens first. Into the Backlog, from any column, it becomes a backlog item that keeps its whole folder, and its children go with it, each an item of its own. Into a stage, a ticket with children moves only with them, so it is refused."""
-        return in_answer(self.moves.move_to(stage, done))
+        return self.moves.move_to(stage, done).in_answer()
 
     @mcp
     @agent_tool
