@@ -498,6 +498,8 @@ The folder a project keeps its own guidelines in, imported once as a package nam
 + unloadable: list[GuidelineUnloadable]
 ----
 + ensure_package(): str
++ forget_imports(): None
+	// forgets the package and every module imported from the folder, so the next ask imports the files as they are now; HeldProjectGuidelines.forget_imports does it for every held folder, and a cdd server restart calls that
 ---<<keeps>>--> GuidelineUnloadable
 
 ## GuidelineUnloadable : Exception

@@ -486,7 +486,9 @@ class ProjectToolsets:
 
     def restarted(self) -> ProjectToolsets:
         """A new server with the same toolsets, on the code as it is now. Every module from this checkout is imported
-        again, this one included, because a toolset enrolled by the old loader would keep the old classes."""
+        again, this one included, because a toolset enrolled by the old loader would keep the old classes; so is every
+        project's own guidelines folder, whose modules live outside the checkout."""
+        PROJECT_GUIDELINES.forget_imports()
         self._forget_checkout_modules()
         fresh = importlib.import_module(__name__)
         server = fresh.ProjectToolsets(repo=self.repo, project=self.project)

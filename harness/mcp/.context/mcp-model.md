@@ -105,6 +105,7 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 + for_project(project: Path): ProjectToolsets
 	// a project whose config.json cannot be read is served every toolset that is no guideline, and the unreadable config is recorded among the skipped tools, so its tool list, the built-in ping and restart included, still answers
 + restarted(): ProjectToolsets
+	// forgets every project's own guidelines modules (PROJECT_GUIDELINES.forget_imports) and every checkout module, then starts the same toolsets on the code as it is now
 + resolve_call_name(name: str): str
 + enrolled(name: str): AgentTool | None
 + call_seconds(name: str): float

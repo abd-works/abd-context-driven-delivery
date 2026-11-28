@@ -168,3 +168,19 @@ with description("a project's guidelines"):
 
         with it("should keep the one that does not import as unloadable, naming its module"):
             expect([str(each) for each in self.guidelines.unloadable]).to(equal([f"{self.broken.resolve()}: SyntaxError: invalid syntax (broken_domain_driven.py, line 1)"]))
+
+    with context("whose own pattern module changes after it was imported"):
+        with before.each:
+            self.root = _project(None)
+            self.roots.append(self.root)
+            self.held.of(self.root).own_classes
+            module = self.root / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
+            module.write_text(_OWN_PATTERN.replace("class Acme:", "class AcmeSecond:"), encoding="utf-8")
+
+        with it("should keep the class it imported first"):
+            expect([each.__name__ for each in self.held.of(self.root).own_classes]).to(equal(["Acme"]))
+
+        with context("with its imports forgotten, as a restart forgets them"):
+            with it("should import the module as it is now"):
+                self.held.forget_imports()
+                expect([each.__name__ for each in self.held.of(self.root).own_classes]).to(equal(["AcmeSecond"]))

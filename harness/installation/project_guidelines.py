@@ -88,6 +88,15 @@ class GuidelinesFolder:
             found += [value for value in vars(module).values() if isinstance(value, type) and value.__module__ == module.__name__ and guideline_name(value) == entry.name]
         return found
 
+    def forget_imports(self) -> None:
+        """Forget the folder's package and every module imported from it, so the folder is imported as its files are
+        now the next time it is asked: a restart of the cdd server, which runs code as it is now, calls it."""
+        with self._lock:
+            for name in [name for name in sys.modules if name == self.package or name.startswith(f"{self.package}.")]:
+                del sys.modules[name]
+            self._classes = None
+            self._unloadable = []
+
     def ensure_package(self) -> str:
         """Make the folder importable as its package, the first time it is asked, and answer the package's name: a graph
         build's worker process asks before it imports the modules its order names."""
@@ -205,6 +214,14 @@ class HeldProjectGuidelines:
         with self._lock:
             held = resolved.parent in self._folders
         return Path(INSTALLED_UNDER) / resolved.name if held else None
+
+    def forget_imports(self) -> None:
+        """Forget every guidelines folder this process imported (``GuidelinesFolder.forget_imports``), so each project's
+        own guidelines are imported again as their files are now."""
+        with self._lock:
+            folders = list(self._folders.values())
+        for folder in folders:
+            folder.forget_imports()
 
     def folder_at(self, path: Path) -> GuidelinesFolder:
         resolved = path.resolve()
