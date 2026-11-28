@@ -29,3 +29,13 @@
 - Reproduced the reading that leads to the stop in `C:\dev\_et\after-1-2-1\splice`: with `dummy.py 8984 http404` on the port, `McpAddress(8984).ping_answer(3)` answers `None`, the same as nothing listening, so `connect.py --start` (`ensure_server`) and `McpDaemon.running` read the port as free and `ServerDaemon._started` stops its holder. I did not rerun `connect.py --start` against it; Bolt's run shows the stop.
 - Where it lives: `harness/mcp/mcp_address.py` `McpAddress.ping_answer` (`text = ... if reply.status == 200 else ""`, then `None` unless `answer.get("ok")`); the stop is `harness/process/server_daemon.py` `ServerDaemon._started`. Nothing in `harness/chat-ui` or `harness/diagnostics` takes part: the chat bar never starts or pings the server's port itself.
 - Recommendation for Patch: any HTTP reply on the port means a program is answering there. Have `ping_answer` raise *PingReplyUnreadable* (naming the status and the body) for a status other than 200 and for 200 JSON without `"ok": true`, keeping `None` for a connect or read that gets no reply; unit specs with reply doubles of 404 and of 200 JSON without `ok`, and a heavy spec of `connect.py --start` against a real foreign web server that checks the server is still running afterwards.
+
+## Triage (Patch)
+
+**Confirmed, wrong result (high: another program is stopped without a word).** Agreeing with Splice's triage. Run for real in `harness/mcp/connect_foreign_port_heavy_spec.py`: with a 404 web server on the spec server's port, the old `connect.py --start` stopped the process holding the port, which in the spec was the spec's own process, so the run ended without a report.
+
+**Flow B** for `McpAddress.ping_answer` (`harness/mcp/mcp_address_heavy_spec.py` already pings a real foreign web server): examples first, seen failing, for a 404 page and for 200 JSON that does not say `ok`; and nothing listening still answers none. Splice's heavy spec of the connect script against a real foreign server is the new `connect_foreign_port_heavy_spec.py`: the start fails, names the port and status 404, and the program still answers.
+
+**Fix** - `ping_answer` answers none only when no reply comes (connect or read fails); any reply that is not a cdd server's raises *PingReplyUnreadable*, which now says why: the status, text that is not JSON, or JSON that does not say `ok`. `McpDaemon.running`, `stop` and the connect script read the port through it, so they all refuse loudly instead of stopping the program. Docs: `harness/mcp/.context/module-context.md`.
+
+(This file was copied into Patch's worktree from main, where Splice triaged it, so the triage sits with the fix; the lead's merge keeps one copy.)

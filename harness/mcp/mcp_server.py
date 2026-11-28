@@ -36,10 +36,11 @@ from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
 from harness.installation.installer import SERVER_CHANNELS
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
-from harness.installation.project_guidelines import PROJECT_GUIDELINES, ProjectGuidelines, guideline_name
+from harness.installation.context_config import MalformedContextConfigError
+from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_annotations import LongCall, Mcp  # noqa: F401 - importing the server defines Mcp, the channel install reads
+from harness.mcp.mcp_annotations import LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
 from harness.mcp.claude_plugins import ClaudePlugins
 from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, PROJECT_HEADER, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
@@ -385,6 +386,8 @@ class ProjectToolsets:
         self._prompts: dict[str, AgentTool] = {}
         self.skipped = SkippedTools("MCP", "tools")
         self._toolsets: tuple[ToolsetReference, ...] = ()
+        # The project's guidelines choice the server was started with (ProjectGuidelines.choice); none on the checkout.
+        self._guidelines_choice: tuple | None = None
 
     @property
     def tools(self) -> dict[str, AgentTool]:
@@ -417,13 +420,15 @@ class ProjectToolsets:
 
     def start(self, toolsets: Iterable[ToolsetReference]) -> None:
         """Enroll the ``@mcp`` operations of each toolset its reference names, made for this server's project, and of
-        its child toolsets. A toolset whose code or configuration is wrong is skipped and recorded, so the server still
-        serves the rest."""
+        its child toolsets: on another project than the checkout, with that project's guidelines chosen among them
+        (``_with_guidelines``). A toolset whose code or configuration is wrong is skipped and recorded, so the server
+        still serves the rest."""
         self._toolsets = tuple(toolsets)
         self._tools.clear()
         self._prompts.clear()
         self.skipped.clear()
-        for reference in self._toolsets:
+        served = self._toolsets if self.project == self.repo else self._with_guidelines(self._toolsets)
+        for reference in served:
             try:
                 toolset = reference.made()
             except AgentToolSet.LOAD_FAILURES as error:
@@ -440,27 +445,37 @@ class ProjectToolsets:
 
     def for_project(self, project: Path) -> ProjectToolsets:
         """A server with the same toolsets working on ``project``, its guidelines chosen as the project's
-        ``.context/config.json`` says: a pattern it disables is not served, and each it keeps in its own guidelines
+        ``.context/config.json`` says: a pattern it does not list is not served, and each it keeps in its own guidelines
         folder is. Toolsets keep state between calls, so each project gets objects of its own and one chat's work, or
         one project's patterns, never shows up in another's."""
         server = type(self)(repo=self.repo, project=project)
-        server.start(server._with_guidelines(self._toolsets))
+        server.start(self._toolsets)
         return server
 
     def _with_guidelines(self, toolsets: Iterable[ToolsetReference]) -> list[ToolsetReference]:
         """toolsets with this server's project's guidelines chosen among them. A reference whose class cannot be loaded
-        is kept, so starting records why; a guidelines folder that cannot be imported is recorded and its patterns
-        left out."""
+        is kept, so starting records why; a guideline of the project's own folder that cannot be imported is recorded
+        and left out. A config file that cannot be read is recorded, and every guideline left out, so the tool list
+        still answers with the rest while a call that needs the config says what to repair."""
         guidelines = PROJECT_GUIDELINES.of(self.project)
-        try:
-            guidelines.own_classes
-        except AgentToolSet.LOAD_FAILURES as error:
-            self.skipped.skip(f"guidelines of {self.project}", error)
-            return [reference for reference in toolsets if not self._left_out(reference, guidelines)]
+        self._guidelines_choice = guidelines.choice
         loaded = [reference for reference in toolsets if self._loads(reference)]
-        chosen = guidelines.toolsets([reference.toolset_class for reference in loaded])
+        classes = [reference.toolset_class for reference in loaded]
+        try:
+            chosen = guidelines.toolsets(classes)
+            unloadable = guidelines.unloadable
+        except MalformedContextConfigError as unreadable:
+            chosen, unloadable = [each for each in classes if not guideline_name(each)], [unreadable]
+        for failure in unloadable:
+            self.skipped.skip(f"guidelines of {self.project}", failure)
         unloaded = [reference for reference in toolsets if reference not in loaded]
         return [*(ToolsetReference.of(toolset_class) for toolset_class in chosen), *unloaded]
+
+    @property
+    def guidelines_changed(self) -> bool:
+        """Whether the project's guidelines choice is no longer the one the server was started with, such as after its
+        ``guidelines`` list was edited; never on the checkout, which serves every toolset it defines."""
+        return self._guidelines_choice is not None and PROJECT_GUIDELINES.of(self.project).choice != self._guidelines_choice
 
     def _loads(self, reference: ToolsetReference) -> bool:
         try:
@@ -469,15 +484,11 @@ class ProjectToolsets:
             return False
         return True
 
-    def _left_out(self, reference: ToolsetReference, guidelines: ProjectGuidelines) -> bool:
-        if not self._loads(reference):
-            return False
-        name = guideline_name(reference.toolset_class)
-        return bool(name) and not guidelines.uses(name)
-
     def restarted(self) -> ProjectToolsets:
         """A new server with the same toolsets, on the code as it is now. Every module from this checkout is imported
-        again, this one included, because a toolset enrolled by the old loader would keep the old classes."""
+        again, this one included, because a toolset enrolled by the old loader would keep the old classes; so is every
+        project's own guidelines folder, whose modules live outside the checkout."""
+        PROJECT_GUIDELINES.forget_imports()
         self._forget_checkout_modules()
         fresh = importlib.import_module(__name__)
         server = fresh.ProjectToolsets(repo=self.repo, project=self.project)
@@ -536,6 +547,12 @@ class ProjectToolsets:
             return LONG_CALL_SECONDS
         tool = self.enrolled(name)
         return LONG_CALL_SECONDS if tool is not None and LongCall.annotates(tool.callable) else CALL_SECONDS
+
+    def waits_for_news(self, name: str) -> bool:
+        """Whether the tool published as name only waits for news (``@waits_for_news``), so a restart need not wait for
+        its call."""
+        tool = self.enrolled(name)
+        return tool is not None and WaitsForNews.annotates(tool.callable)
 
     def invoke(self, mcp_name: str, arguments: dict[str, object] | None = None) -> object:
         """Call the tool or the instructions published as mcp_name on this server's project."""
@@ -715,10 +732,11 @@ class McpHost:
             return sorted(self._servers)
 
     def _server_for(self, project: Path) -> ProjectToolsets:
-        """The toolsets working on ``project``, started the first time a call names it."""
+        """The toolsets working on ``project``, started the first time a call names it, and started again once the
+        project's guidelines choice changes, so its tool list and its calls follow its list as its graph does."""
         with self._servers_lock:
             server = self._servers.get(project)
-            if server is None:
+            if server is None or server.guidelines_changed:
                 server = self._checkout_toolsets.for_project(project)
                 self._servers[project] = server
             return server
@@ -793,7 +811,8 @@ class McpHost:
             return self.restart()
         if call.request.tool == BUILTIN_LIST_TOOLS:
             return self.tools_listed_for(None)
-        with self._restart_gate.running_call():
+        entered = self._restart_gate.waiting_for_news if self._checkout_toolsets.waits_for_news(call.request.tool) else self._restart_gate.running_call
+        with entered():
             return self._answer_between_restarts(call)
 
     def _other_lane_answering(self, call: ToolCall) -> ServerLane | None:

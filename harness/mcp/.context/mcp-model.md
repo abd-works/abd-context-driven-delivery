@@ -3,7 +3,7 @@
 The *McpHost* is the one cdd server every chat talks to; it keeps one *ProjectToolsets* per project. Chats reach it over HTTP through *HttpEndpoints*, which speak MCP to them through a *ChatProtocol*, and that makes one *ChatRequest* for each request a chat sends. *McpInstallation* is the MCP channel's *RegisteredChannel*: it writes each IDE's `cdd` entry, and its *McpChannelServer* stands the server up, starts it from *CddHome*, and installs the plugins of the home's *ClaudeMarketplace* through *ClaudePlugins*.
 
 - **Purpose:** Let any chat, in any project, call the operations authors annotate `@mcp`, through one long-running server that keeps each project's toolsets apart.
-- **Seam (terms):** Mcp, LongCall, McpHost, ChatProtocol, HttpEndpoints, ProjectToolsets, ChatRequest, McpInstallation, McpChannelServer, CddHome, ClaudeMarketplace, PublishedPlugin, PublishedMods, ClaudePlugins, PluginInstall, ThrottledReporter
+- **Seam (terms):** Mcp, LongCall, WaitsForNews, McpHost, ChatProtocol, HttpEndpoints, ProjectToolsets, ChatRequest, McpInstallation, McpChannelServer, CddHome, ClaudeMarketplace, PublishedPlugin, PublishedMods, ClaudePlugins, PluginInstall, ThrottledReporter
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/process, harness/git
 
 ## McpHost
@@ -28,7 +28,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 + diagnose(): dict[str, Any]
 + from_repo(repo: Path | str, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
 + from_refs(toolset_refs: tuple[str, ...], repo: str | None = None, project: str | None = None, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
----<<keeps one per project>>--> ProjectToolsets
+---<<keeps one per project, started again once its guidelines choice changes>>--> ProjectToolsets
 ---<<resolves call name>>--> ProjectToolsets
 ---<<creates>>--> ToolCall
 ---<<answers with the data of>>--> DataClass
@@ -96,11 +96,16 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 + tools: dict[str, AgentTool]
 + prompts: dict[str, AgentTool]
 + << composition >> skipped: SkippedTools
++ guidelines_changed: bool
+	// the project's ProjectGuidelines.choice is no longer the one start chose with; never on the checkout
 ----
 + enroll(tool: AgentTool): None
 + start(toolsets: Iterable[ToolsetReference]): None
+	// on another project than the checkout, the project's guidelines are chosen among toolsets after the skipped tools are cleared, so a guideline that cannot be imported stays recorded as "guidelines of <project>"
 + for_project(project: Path): ProjectToolsets
+	// a project whose config.json cannot be read is served every toolset that is no guideline, and the unreadable config is recorded among the skipped tools, so its tool list, the built-in ping and restart included, still answers
 + restarted(): ProjectToolsets
+	// forgets every project's own guidelines modules (PROJECT_GUIDELINES.forget_imports) and every checkout module, then starts the same toolsets on the code as it is now
 + resolve_call_name(name: str): str
 + enrolled(name: str): AgentTool | None
 + call_seconds(name: str): float
@@ -116,6 +121,7 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 ---<<reads the tools published to Mcp of>>--> AgentToolSet
 ---<<reads arguments of>>--> ToolCall
 ---<<waits longer for operations annotated>>--> LongCall
+---<<lets a restart go ahead past calls of operations annotated>>--> WaitsForNews
 ---<<serves the operations annotated>>--> Mcp
 
 ## McpInstallation : RegisteredChannel
@@ -304,6 +310,13 @@ Passes a tool's progress on to its chat at most four times a second.
 ## LongCall : Annotation
 
 `@long_call` on an MCP operation: the cdd server waits `LONG_CALL_SECONDS` (600) for its answer instead of `CALL_SECONDS` (10) before telling the chat it is still running.
+
+------
+----
+
+## WaitsForNews : Annotation
+
+`@waits_for_news` on an MCP operation that holds its call open only to wait for news, until something changes or its wait runs out, such as a page's long-poll. A restart does not wait for such a call (`ProjectToolsets.waits_for_news`, `_RestartGate.waiting_for_news`); a call made while a restart runs still waits for it to end. The operation imports nothing as it runs.
 
 ------
 ----

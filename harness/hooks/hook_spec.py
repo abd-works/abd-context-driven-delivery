@@ -115,6 +115,33 @@ class _PatternInject:
 
 
 @agent_toolset
+class _MernInject:
+    pattern = "mern_domain_driven"
+    calls: list[str] = []
+
+    @hook("postToolUse")
+    def inject_rules(self, payload: HookPayload) -> dict:
+        type(self).calls.append("mern")
+        return {"additional_context": "mern rules"}
+
+
+# A workspace's own copy of the LERN pattern, kept in its guidelines folder, with a hook of its own.
+_OWN_LERN = """
+from harness.agent_tools.agent_tools import agent_toolset
+from harness.hooks.hooks import hook
+
+
+@agent_toolset
+class OwnLern:
+    pattern = "lern_domain_driven"
+
+    @hook("postToolUse")
+    def inject_rules(self, payload) -> dict:
+        return {"additional_context": "own lern rules"}
+"""
+
+
+@agent_toolset
 class _PayloadReader:
     seen: list[HookPayload] = []
 
@@ -217,12 +244,39 @@ with description("hook dispatch"):
             expect(_PatternInject.calls).to(equal([]))
             expect(out).to(equal({"permission": "allow"}))
 
-        with it("should skip a pattern when the workspace has no config.json"):
+        with it("should run a pattern CDD's own list names when the workspace lists none"):
             _PatternInject.calls = []
             with tempfile.TemporaryDirectory() as tmp:
-                out = _guidelines_dispatch(Path(tmp), [_PatternInject])
-            expect(_PatternInject.calls).to(equal([]))
+                _guidelines_dispatch(Path(tmp), [_PatternInject])
+            expect(_PatternInject.calls).to(equal(["lern"]))
+
+        with it("should skip a pattern CDD's own list leaves out when the workspace lists none"):
+            _MernInject.calls = []
+            with tempfile.TemporaryDirectory() as tmp:
+                out = _guidelines_dispatch(Path(tmp), [_MernInject])
+            expect(_MernInject.calls).to(equal([]))
             expect(out).to(equal({"permission": "allow"}))
+
+        with it("should run the workspace's own copy of a shipped pattern in place of the shipped one"):
+            _PatternInject.calls = []
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                own = root / "guidelines" / "lern_domain_driven"
+                own.mkdir(parents=True)
+                (own / "lern_domain_driven.py").write_text(_OWN_LERN, encoding="utf-8")
+                from harness.installation.context_config import ContextConfig
+
+                ContextConfig(root).save({"guidelines_folder": "guidelines"})
+                out = _guidelines_dispatch(root, [_PatternInject])
+            expect((_PatternInject.calls, out.get("additional_context"))).to(equal(([], "own lern rules")))
+
+        with it("should skip a pattern when the workspace's config.json does not parse"):
+            _PatternInject.calls = []
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / ".context").mkdir()
+                (Path(tmp) / ".context" / "config.json").write_text('{"guidelines": [', encoding="utf-8")
+                out = _guidelines_dispatch(Path(tmp), [_PatternInject])
+            expect((_PatternInject.calls, out)).to(equal(([], {"permission": "allow"})))
 
         with it("should run a pattern the workspace lists"):
             _PatternInject.calls = []
@@ -1053,3 +1107,65 @@ with description("a hook result"):
         with it("should put the description before the note it has for the agent"):
             described = HookResult(messages=HookMessages(agent_message="a note")).with_description("the handler")
             expect(described.messages.agent_message).to(equal("the handler\na note"))
+
+
+# A project that lists hooked_domain_driven, a pattern it keeps in its own guidelines folder with a postToolUse hook.
+_HOOKED_PROJECT = Path(__file__).resolve().parent / "fixtures" / "project_with_hook"
+
+
+def _edit_in(project: Path) -> HookPayload:
+    return HookPayload({
+        "hook_event_name": "postToolUse",
+        "tool_name": "Write",
+        "workspace_roots": [str(project)],
+        "tool_input": {"file_path": str(project / "src" / "cart.ts")},
+    })
+
+
+with description("a hook server answering a project that keeps its own pattern") as self:
+
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-own-pattern-hook-"))
+        self.project = self.folder / "hooked"
+        shutil.copytree(_HOOKED_PROJECT, self.project)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with an edit in the project"):
+        with it("should answer with the pattern's hook"):
+            server = HookServer(_REPO_ROOT, HandlerCatalog([], _REPO_ROOT))
+            expect(server.dispatch(_edit_in(self.project)).messages.additional_context).to(equal("the project's own pattern ran"))
+
+    with context("with the handlers an install into the project listed under the project's package"):
+        with before.each:
+            from harness.installation.project_guidelines import GuidelinesFolder
+            from harness.hooks.hooks import HookHandlersFile
+
+            package = GuidelinesFolder(self.project / "guidelines").package
+            self.handlers = HookHandlersFile(self.project / ".cursor" / HookHandlersFile.NAME)
+            self.handlers.write([{
+                "event": "postToolUse",
+                "operation": "mark_edit",
+                "ref": f"{package}.hooked_domain_driven.hooked_domain_driven:HookedDomainDriven",
+            }])
+            self.server = HookServer.from_handlers(self.handlers.path, repo=_REPO_ROOT)
+
+        with it("should skip no handler"):
+            expect(self.server.skipped.as_data).to(equal([]))
+
+        with it("should answer an edit in the project with the pattern's hook once"):
+            expect(self.server.dispatch(_edit_in(self.project)).messages.additional_context).to(equal("the project's own pattern ran"))
+
+    with context("with a project whose guidelines folder does not import"):
+        with before.each:
+            module = self.project / "guidelines" / "hooked_domain_driven" / "hooked_domain_driven.py"
+            module.write_text("def unfinished(:\n", encoding="utf-8")
+            self.server = HookServer(_REPO_ROOT, HandlerCatalog([], _REPO_ROOT))
+            self.answer = self.server.dispatch(_edit_in(self.project)).as_dict()
+
+        with it("should still allow the edit"):
+            expect(self.answer).to(equal({"permission": "allow"}))
+
+        with it("should record the project's guidelines as skipped"):
+            expect([item["tool"] for item in self.server.skipped.as_data]).to(equal([f"guidelines of {self.project.resolve()}"]))

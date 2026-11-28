@@ -5,7 +5,7 @@ import socket
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from expects import contain, expect, raise_error
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.mcp.mcp_address import LaneUnreachable, McpAddress, PingReplyUnreadable
@@ -23,6 +23,34 @@ class _PlainTextPage(BaseHTTPRequestHandler):
 
     def log_message(self, *args) -> None:
         pass
+
+
+class _NotFoundPage(_PlainTextPage):
+    """Another program's web server, which has no ``/ping`` and answers every request 404."""
+
+    def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
+        body = b"not found"
+        self.send_response(404)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class _JsonPage(_PlainTextPage):
+    """Another program's web service, answering every request with JSON that is no cdd server's ping."""
+
+    def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
+        body = b'{"status": "fine"}'
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def _serving(page: type) -> HTTPServer:
+    server = HTTPServer((McpAddress.HOST, 0), page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 class _SentCall:
@@ -47,6 +75,41 @@ with description("the cdd server's port reached") as self:
             expect(lambda: self.address.ping_answer(2.0)).to(
                 raise_error(PingReplyUnreadable, contain(f"port {self.address.port}", "hello from another program"))
             )
+
+    with context("pinged, while another program holds it and answers 404"):
+        with before.each:
+            self.page = _serving(_NotFoundPage)
+            self.address = McpAddress(self.page.server_address[1])
+
+        with after.each:
+            self.page.shutdown()
+            self.page.server_close()
+
+        with it("should refuse the reply, naming the port, the status and the text it sent"):
+            expect(lambda: self.address.ping_answer(2.0)).to(
+                raise_error(PingReplyUnreadable, contain(f"port {self.address.port}", "status 404", "not found"))
+            )
+
+    with context("pinged, while another program holds it and answers JSON that does not say ok"):
+        with before.each:
+            self.page = _serving(_JsonPage)
+            self.address = McpAddress(self.page.server_address[1])
+
+        with after.each:
+            self.page.shutdown()
+            self.page.server_close()
+
+        with it("should refuse the reply, naming the port and the text it sent"):
+            expect(lambda: self.address.ping_answer(2.0)).to(
+                raise_error(PingReplyUnreadable, contain(f"port {self.address.port}", '"status": "fine"'))
+            )
+
+    with context("pinged, while nothing listens there"):
+        with it("should answer that nothing answers"):
+            with socket.socket() as probe:
+                probe.bind((McpAddress.HOST, 0))
+                address = McpAddress(probe.getsockname()[1])
+            expect(address.ping_answer(2.0)).to(equal(None))
 
     with context("that the other lane's server is meant to answer, while nothing listens there"):
         with before.each:

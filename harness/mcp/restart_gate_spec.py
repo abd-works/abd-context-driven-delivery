@@ -58,6 +58,24 @@ with description("a restart gate") as self:
             restart.join()
             expect(self.events).to(equal(["restart started", "restart ended", "call started"]))
 
+    with context("with a call waiting for news running"):
+        with it("should start a restart without waiting for the call"):
+            waiting = _hold(self.gate.waiting_for_news, self.events, "waiting call", HOLD_SECONDS)
+            restarting = self.gate.restarting
+            with restarting():
+                self.events.append("restart started")
+            waiting.join()
+            expect(self.events).to(equal(["waiting call started", "restart started", "waiting call ended"]))
+
+    with context("with a restart running, and a call that waits for news"):
+        with it("should start the call only after the restart ends"):
+            restart = _hold(self.gate.restarting, self.events, "restart", HOLD_SECONDS)
+            waiting_for_news = self.gate.waiting_for_news
+            with waiting_for_news():
+                self.events.append("waiting call started")
+            restart.join()
+            expect(self.events).to(equal(["restart started", "restart ended", "waiting call started"]))
+
     with context("with two tool calls"):
         with it("should run them at the same time"):
             first = _hold(self.gate.running_call, self.events, "first", HOLD_SECONDS)

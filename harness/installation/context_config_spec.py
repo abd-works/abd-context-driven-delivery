@@ -12,7 +12,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from harness.installation.context_config import ContextConfig, MalformedContextConfigError
+from harness.installation.context_config import ContextConfig, GuidelinesNotAList, MalformedContextConfigError
 
 
 with description("a project's context configuration"):
@@ -30,6 +30,26 @@ with description("a project's context configuration"):
         with it("should keep its guidelines when practice folders are set"):
             self.config.update(practice_folders={"stories": "docs"})
             expect(self.config.uses_guideline("mern-domain-driven")).to(equal(True))
+
+    with context("that lists no guidelines"):
+        with it("should answer none, so CDD's own list is used"):
+            self.config.save({"practice_folders": {"bdd": "specs"}})
+            expect(self.config.guidelines()).to(equal(None))
+
+    with context("whose guidelines are an object an earlier CDD wrote, marking patterns disabled"):
+        with before.each:
+            self.config.save({"guidelines": {"mern_domain_driven": "disabled", "oss_portal_domain_driven": "disabled"}})
+
+        with it("should refuse to read them, naming the config file"):
+            expect(lambda: self.config.guidelines()).to(raise_error(GuidelinesNotAList, contain(str(self.config.path))))
+
+        with it("should refuse them as a config that cannot be read"):
+            expect(lambda: self.config.guidelines()).to(raise_error(MalformedContextConfigError))
+
+    with context("whose guidelines are one name rather than a list"):
+        with it("should refuse to read them, naming the config file"):
+            self.config.save({"guidelines": "lern_domain_driven"})
+            expect(lambda: self.config.guidelines()).to(raise_error(GuidelinesNotAList, contain(str(self.config.path))))
 
     with context("that names default formats"):
         with before.each:

@@ -42,3 +42,13 @@ Reproduced in process on a copy of Cog's sandbox repository (`C:\dev\_et\after-1
 **Suggested fix for Patch:** have *BuildOrder* carry `kept_in` from the server's graph, and `GraphBuild.carry_out` set it on the worker's graph before it builds, so the worker saves where the server would. A heavy spec in `harness/graph/graph_worker_heavy_spec.py`: a graph kept in a session folder loads apart with `saves=True`, then the project's `.context/graph.json` does not exist and the session folder's does.
 
 Nothing in `space/session`, `harness/guidance_actions` or `cdd_guidance/actions` needs to change: *CheckedGraph* only asks the session's graph to hold the whole working copy.
+
+## Triage (Patch)
+
+**Confirmed, cosmetic (as Tack triaged it).** Held first in `harness/graph/graph_worker_heavy_spec.py` ("a session's graph that a worker process saves"): a graph kept in `.sessions/checkout-flow` loaded for a chat's call, then made to hold the whole working copy apart (as a validate's checked graph does), wrote `.context/graph.json` in the project and nothing in the session folder; both examples failed before the fix.
+
+**Flow B** (the worker build boundary is covered by `graph_worker_heavy_spec.py`, which runs the real worker): the heavy examples above, then a unit example in `harness/graph/project_patterns_spec.py` that a *BuildOrder* carries the folder the graph is kept in.
+
+**Fix** - *BuildOrder* carries `kept_in` from the server's graph (`BuildOrderDocument.kept_in`), and `GraphBuild.carry_out` sets it on the worker's graph before it builds, so the worker's `save_json` writes into the session's own folder as the server's would. Docs: `harness/graph/.context/module-context.md`.
+
+(This file was copied into Patch's worktree from main, where Tack triaged it; the lead's merge keeps one copy.)

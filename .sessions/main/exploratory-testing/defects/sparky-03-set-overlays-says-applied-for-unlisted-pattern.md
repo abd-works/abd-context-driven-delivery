@@ -26,3 +26,11 @@
 The rules are rightly not applied, so the project's patterns do not leak, but the person or agent is told they were.
 
 **Tier that should catch it** - unit (`harness/graph/project_patterns_spec.py`: apply a name the project does not list and check the answer). The specs check what is applied, not what the answer says.
+
+## Triage (Patch)
+
+**Confirmed, misleading message (low).** Reproduced in process: a graph whose project is acme, told to overlay `mern_domain_driven`, answered "Applied pattern overlays: mern_domain_driven." with no rules applied; `PatternOverlays.root_of` resolved any unknown name to a folder under the process's working folder and took any folder holding `practices/` as given, and the message was built from those paths.
+
+**Flow B** (overlay choice among a project's patterns is covered by `harness/graph/project_patterns_spec.py`). Tests first, seen failing: an unlisted pattern, a name that is no pattern and a folder of another project are each applied as nothing and kept as refused; another project's own pattern folder is refused; the answer says "Applied pattern overlays: none. Not applied: mern_domain_driven. The patterns this project can use: acme_domain_driven."
+
+**Fix** - `PatternOverlays.apply` takes only a registered pattern holding practices, named by its name or its folder's path (`_pattern_called`), and keeps every other name in `refused`; `paths` are the chosen patterns' folders. `AppliedOverlays.message` names the applied patterns, then the refused ones with the patterns the project can use. `root_of` stays for the explorer's `overlay_of`. A saved graph naming an overlay its project no longer lists loads, without it. Docs: CDR 0005, `graph-model.md` and `.drawio`.

@@ -21,3 +21,11 @@
 **Actual** - 290 tools, none of `lern-domain-driven.instructions`, `cdd-web-domain-access.instructions`, `cdd-claude-mod.instructions` (a project with no config at all gets 293 with all three). In process both configs choose `[]`. The installer, overlay choices and graph read the same `ProjectGuidelines`, so an install into such a project drops those patterns too.
 
 **Tier that should catch it** - unit (`harness/installation/context_config_spec.py` / `project_guidelines_spec.py`). The spec for the old object covers a mix of `enabled` and `disabled` marks, never one with no `enabled` mark.
+
+## Triage (Patch)
+
+**Confirmed, wrong result (medium).** In the sandbox `work/legacy` (`{"guidelines": {"mern_domain_driven": "disabled", ...}}`) chose no pattern, and the server listed 290 tools without LERN, web access or claude mod. The person's decision answers the question in the report: a project's list names exactly what it uses, there are no `disabled` marks, so a `guidelines` value that is not a list is refused, naming the config file, and the mapping branch is removed rather than read some other way.
+
+**Flow B** (`ContextConfig` is covered by `harness/installation/context_config_spec.py`). Tests first, seen failing: an object of `disabled` marks and a single name are each refused with *GuidelinesNotAList* naming the file, which is a *MalformedContextConfigError*; a config with no entry answers no list.
+
+**Fix** - `ContextConfig.guidelines()` answers the list, none for no entry or `null`, and raises *GuidelinesNotAList* (a *MalformedContextConfigError*, so the cdd server records it and serves the project's other tools, as sparky-05's fix does) for any other value; the `Mapping` branch is gone. Docstrings in my modules that spoke of patterns a config "disables" now say "does not list". Docs: CDR 0005 (the old consequence about reading `enabled` marks is replaced), `installation-model.md`. A JSON `true` value is moot: no object is read any more.

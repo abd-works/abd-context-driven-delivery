@@ -22,3 +22,11 @@
 **Actual** - `uses("lern_domain_driven")` is `True`, but the dispatch answers `{'permission': 'allow'}`: the handler is never enabled. The same holds for any shipped pattern that gains a hook, in every project without a list.
 
 **Tier that should catch it** - unit (`harness/hooks/hook_spec.py`: a pattern toolset with a hook, a project with no list, CDD's list naming the pattern). The hook specs cover a project that lists or leaves out the pattern, not one with no list.
+
+## Triage (Patch)
+
+**Confirmed, wrong result (medium).** With the sparky-06 fix in, the real hook command in sandbox `work/beta` (no list, its own `lern_domain_driven` with a hook) answered `{"permission": "allow"}`: `HookHandler._pattern_enabled` asked `ContextConfig.uses_guideline`, which is false whenever a project has no list. It also ran a shipped pattern's hook beside a project's own copy of that pattern, and would have raised on a config that does not parse.
+
+**Flow B** (pattern hook gating is covered in `harness/hooks/hook_spec.py`). Tests first, seen failing: a pattern CDD's own list names runs in a workspace with no list (this replaces the old example "should skip a pattern when the workspace has no config.json", which held the defect), one CDD's list leaves out is skipped, a workspace's own copy of a shipped pattern runs in place of the shipped one, and a config that does not parse skips the pattern without failing the event.
+
+**Fix** - `ProjectGuidelines.works_with(guideline_class)`: the project uses the name and the class is the one `chosen` gives under it. `HookHandler.is_enabled` asks it for each project the event's edits fall under (a config that cannot be read counts as no pattern, as the cdd server serves it none), using `guideline_name` rather than reading `toolset.pattern`; the per-handler `ContextConfig` cache and `_config_of` are deleted. After the fix the real hook command answers `HOOK-OF-beta` and `HOOK-OF-alpha`. Docs: CDR 0005, `installation-model.md`, `hooks-model.md` and `.drawio` (the hook server reads *ProjectGuidelines*, not *ContextConfig*), `hooks-runtime-model.md`.

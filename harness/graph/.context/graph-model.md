@@ -30,6 +30,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 + save_json(): GraphSaved
 + set_overlays(overlays: list[str], call: ToolCall | None = None): AppliedOverlays
+	// its message names the patterns applied, and any refused with the patterns the project can use
 ---<<extends>>--> GraphExplorer
 ---<<makes its practices with>>--> PracticeCatalogue
 ---<<gives each practice its part through>>--> PracticeReading
@@ -340,6 +341,8 @@ The pattern overlays one graph applies. The patterns package registers its patte
 ------
 + paths: list[str]
 + patterns: list[PracticeGuidance]
++ refused: list[str]
+	// each overlay apply was asked for that names no registered pattern holding practices, by name or by its folder: a pattern the project does not list, a name that is no pattern, another project's pattern folder; none of it is applied
 + graph_overlays: list[GraphOverlay]
 + every_graph_overlay: list[GraphOverlay]
 + available: list[str]
@@ -348,6 +351,7 @@ The pattern overlays one graph applies. The patterns package registers its patte
 + apply(overlays: list[str] | tuple[str, ...]): None
 + checks_of(practice: Any, overlays: list[str] | None = None): dict[str, PracticeGraphRule]
 + root_of(overlay: str): Path
+	// what the explorer's overlay_of asks of a folder; apply chooses only registered patterns
 ---<<creates>>--> PracticeGuidance
 ---<<reads graph_overlay of>>--> GraphOverlay
 ---<<finds the folder of a pattern with>>--> class_folder

@@ -21,3 +21,13 @@
 **Actual** - Restart answers `{"is_restarted": true, "tools": 293, "exceptions": []}`; afterwards the list shows only `alpha-domain-driven.instructions` (its description now read from the edited markdown, `OWN-PATTERN-OF-alpha.`). The fresh process lists `['alpha-domain-driven.alpha_version', 'alpha-domain-driven.instructions']` and the call answers `v2`.
 
 **Tier that should catch it** - heavy (`harness/mcp/mcp_server_host_heavy_spec.py` or the project-guidelines heavy spec: serve a project, change its pattern module, restart, list). No spec restarts a host that has served a project with its own patterns.
+
+## Triage (Patch)
+
+**Confirmed, wrong result (medium).** On the sandbox server (8973), after `alpha_version` was added to alpha's pattern module, `cdd.restart` answered `is_restarted: true` and alpha still listed only `alpha-domain-driven.instructions`. `ProjectToolsets.restarted` forgot only modules under the checkout; the `cdd_project_guidelines_<digest>` package stayed in `sys.modules`, so the fresh `PROJECT_GUIDELINES` was handed the old module.
+
+**Flow A** (a server restart with a project's own pattern was never run): run for real, held in `harness/mcp/project_pattern_restart_heavy_spec.py` (serve a project, add a tool to its pattern's module, restart in process, list and call), seen failing without the fix, then a unit example in `harness/installation/project_guidelines_spec.py` ("whose own pattern module changes after it was imported").
+
+**Fix** - `GuidelinesFolder.forget_imports` forgets the folder's package and every module imported from it and its held classes; `HeldProjectGuidelines.forget_imports` does it for every held folder; `ProjectToolsets.restarted` calls `PROJECT_GUIDELINES.forget_imports()` before forgetting the checkout's modules. After the fix the restarted sandbox server lists `alpha-domain-driven.alpha_version` and answers `v2`. Docs: CDR 0005, `installation-model.md`, `mcp-model.md`.
+
+**Left as is** - the hook daemon has the same kind of staleness for a project's pattern module (its source stamp covers the checkout only); noted under sparky-06.

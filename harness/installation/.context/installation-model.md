@@ -35,6 +35,7 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 	// the Installer's own commands and the toolsets the registered channels publish, added to the last install
 + write_language_adapters(): list[Path]
 + repository_toolsets(): list[ToolsetReference]
+	// the project's guidelines chosen among the repository's toolsets; a toolset that cannot be imported raises ToolsetInstallFailed, a guideline of the project's own folder that cannot be imported raises GuidelineUnloadable
 + diagnosis_of(channels: InstallChannels, published: dict[str, list[str]]): InstallDiagnosis
 + red_report(diagnosis: InstallDiagnosis): str
 + install_latest(): int
@@ -456,6 +457,12 @@ One project's `.context/config.json`: the guidelines it uses, as its `guidelines
 + practice_folder(practice: str): str | None
 ---<<reads and writes through>>--> JsonFile
 ---<<raises>>--> MalformedContextConfigError
+---<<raises>>--> GuidelinesNotAList
+	// guidelines() for a guidelines value that is not a list (an object of enabled/disabled marks, a string); no entry or null is no list
+
+## GuidelinesNotAList : MalformedContextConfigError
+
+A project's `.context/config.json` names its `guidelines` as anything but a list. The project's list names exactly the guidelines it uses, so CDD stops and names the file rather than guess.
 
 ## ProjectGuidelines
 
@@ -466,12 +473,40 @@ The guidelines one project works with, as its `.context/config.json` says: `guid
 + root: Path
 + folder: GuidelinesFolder | None
 + own_classes: list[type]
+	// one whose module cannot be imported is left out
++ unloadable: list[GuidelineUnloadable]
++ choice: tuple
+	// its own list, CDD's list, and the folder it names, as the files say now; the error's text for a config that cannot be read; equal choices choose the same guidelines
 ----
 + uses(name: str): bool
++ works_with(guideline: type): bool
+	// the project uses the guideline's name and the class is the one chosen under it; what the hook server asks of each pattern's hook
 + chosen(shipped: Iterable[type]): list[type]
 + toolsets(shipped: Iterable[type]): list[type]
 ---<<reads>>--> ContextConfig
 ---<<imports from>>--> GuidelinesFolder
+
+## GuidelinesFolder
+
+The folder a project keeps its own guidelines in, imported once as a package named from its path (`cdd_project_guidelines_<digest>`). Each subfolder is imported on its own: one whose module cannot be imported is left out and kept in `unloadable`, so the others still load and each reader decides whether it stops (the installer) or goes on and records it (the cdd server, the hook server, a graph).
+
++ GuidelinesFolder(folder: Path)
+------
++ folder: Path
++ package: str
++ classes: list[type]
++ unloadable: list[GuidelineUnloadable]
+----
++ ensure_package(): str
++ forget_imports(): None
+	// forgets the package and every module imported from the folder, so the next ask imports the files as they are now; HeldProjectGuidelines.forget_imports does it for every held folder, and a cdd server restart calls that
+---<<keeps>>--> GuidelineUnloadable
+
+## GuidelineUnloadable : Exception
+
+A guideline in a project's guidelines folder whose module cannot be imported, naming its module's file and its cause.
+
++ GuidelineUnloadable(module_file: Path, cause: BaseException)
 
 ## JsonFile
 
