@@ -25,3 +25,12 @@ Both read `Pay & "Ship" <Fast>`; the file holds `<span>Pay &amp; &quot;Ship&quot
 Unit (`story_canvas_spec.py`): names in the specs hold no braces.
 
 ## Also seen by
+
+## Triage (Brush)
+
+- **Result:** confirmed. **Severity:** cosmetic (low).
+- **Reproduced:** in `C:\dev\_et\after-1-2-1\brush\work\lern-odd` (Story Number 06 renamed `Pay & "Ship" <Fast> {{x}}` in the story map, scenario file, shared story and ux.json): `screen_render.cjs` drew the card and the panel as `Pay & "Ship" <Fast>`.
+- **Flow:** B for the code (story canvas and card drawing have unit and heavy specs). Failing unit examples first: `design_canvas_spec.py` ("text drawn on a canvas card") and `story_canvas_spec.py` ("rendered with a story whose name holds double braces"). The real Claude Design runtime (`support.js`) is not in the repository, so the check for real used the repository's own artboard renderer, as Rivet did.
+- **Fix:** `text_on_canvas(text)` in `harness/design_canvas/canvas.py` escapes HTML and keeps each brace that another follows apart with an empty `<template></template>`, which shows nothing and splits the text, so neither a template engine that scans the source nor one that reads the page's text nodes sees `{{`. `Place.card` and the Stories panel's epic, story, scenario and step lines draw through it. The module card and model say so.
+- **After the fix:** the same render reads `Pay & "Ship" <Fast> {{x}}` on the story map's card and in the panels.
+- **Left as is:** an attribute cannot hold an element, so the story-level thumbnail's `aria-label` and `alt` (which repeat the story's name) still lose `{{x}}` in the local renderer. Escaping inside attributes depends on how Claude Design's runtime evaluates attribute expressions, which cannot be checked without it.

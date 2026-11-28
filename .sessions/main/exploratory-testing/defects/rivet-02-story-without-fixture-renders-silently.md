@@ -32,3 +32,13 @@ The cause shows only on the screen renderer's stderr, which the walk discards: `
 Heavy (`project_story_canvas_heavy_spec.py`): its project has one story, always with a shared story, so a story map with a story the bundle cannot load is never rendered.
 
 ## Also seen by
+
+## Triage (Brush)
+
+- **Result:** confirmed. **Severity:** misleading message (medium). On the question of stopping: the render now names the problem rather than stopping. A story with no shared story is a normal state while a project is being built, and stopping the whole canvas for it would hide every other story; naming the missing fixture tells the person exactly what to add.
+- **Reproduced:** in `C:\dev\_et\after-1-2-1\brush\work\lern2` (Rivet's `make_lern.py`, Story 02 has no `*.story.shared.ts`): the summary listed only Story 02's missing values and still actions; the cause was on the renderer's stderr only.
+- **Cause:** `screen_render.cjs` handed screens Node's own console, so the bundle's `console.warn('Canvas fixtures: story ... not loaded', problem)` went to stderr, which the walk discards.
+- **Flow:** B (`screen_walk_heavy_spec.py` runs the renderer for real). Failing examples first: heavy, a screen that warns while it renders (`report.warnings`); unit, the report lists warnings in walk.md and never counts them as misses (`screen_walk_spec.py`); unit, the render's summary names them (`project_story_canvas_spec.py`).
+- **Fix:** the renderer gives each screen a console whose `warn` and `error` it keeps (an error as its name and message, each line once) and returns them beside the text; `StoryCanvasWalk.walk` keeps every warning once (`ScreenWalkReport.warnings`), `walk.md` lists them, and `RenderedStoryCanvas.summary` names them. `story_canvas.md` (`stop-when-fixtures-fail`) says so.
+- **After the fix:** the same render's summary says `The screens gave 1 warning(s) ...: Canvas fixtures: story "Story Number 02" not loaded Error: Story registry: unknown story "Story Number 02"`, and walk.md ends with the same line.
+- **Not mine to change:** the bundle's own wording (`cdd_guidance/patterns/lern_domain_driven/practices/stories/model/claude_design/canvas-fixtures.ts`) could say "has no shared story" outright; that file belongs to the LERN pattern, which no fixer in this round owns.

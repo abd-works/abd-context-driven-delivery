@@ -5,10 +5,12 @@ import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before
-from expects import equal, expect, have_keys
+from expects import contain, equal, expect, have_keys, raise_error
 
-from harness.design_canvas.canvas import Artboard, DesignCanvas, artboard_stem
+from harness.design_canvas.canvas import Artboard, CanvasJsonUnreadable, DesignCanvas, Place, artboard_stem, text_on_canvas
 from harness.annotations.name import Name
+
+_LOOK = {"fill": "#000", "stroke": "#111", "color": "#fff", "size": 12, "weight": 400, "font": "Inter", "extra": ""}
 
 
 with description("Design canvas") as self:
@@ -73,3 +75,74 @@ with description("a zoomable artboard"):
 
     with it("should measure the fit from its frame against its own width and height"):
         expect("Math.min(window.innerWidth / 2400, window.innerHeight / 1200)" in self.text).to(equal(True))
+
+
+def _redrawn(project: Path) -> dict:
+    """The canvas.json a render draws again over project, placing the story map and one screen where it always does."""
+    canvas = DesignCanvas("Story Map", project)
+    canvas.add_page("story-map", "Story map")
+    canvas.add_page("screens", "Screens")
+    canvas.add(Artboard("Story map", 100, 100, "<map>", "", "", name="Main.dc.html"), {"x": 0, "y": 0, "w": 100, "h": 100, "page": "story-map"})
+    canvas.place("screens/plan.dc.html", {"x": 0, "y": 1100, "w": 390, "h": 844, "page": "screens", "title": "Plan"})
+    return json.loads(canvas.files()["project/canvas.json"])
+
+
+with description("a design canvas drawn again over a canvas.json people edited"):
+    with before.each:
+        self.project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
+        (self.project / "screens").mkdir()
+        (self.project / "screens" / "plan.dc.html").write_text("<plan>", encoding="utf-8")
+        (self.project / "person-note.dc.html").write_text("<note>", encoding="utf-8")
+        (self.project / "canvas.json").write_text(json.dumps({
+            "pages": [{"id": "story-map", "name": "Story map"}, {"id": "screens", "name": "Screens"}, {"id": "ideas", "name": "Ideas"}],
+            "boards": {"Main.dc.html": {"x": 0, "y": 0, "w": 90, "h": 90, "page": "story-map"},
+                       "screens/plan.dc.html": {"x": 55555, "y": 77, "w": 390, "h": 844, "page": "screens", "title": "Plan"},
+                       "person-note.dc.html": {"x": 1, "y": 1, "w": 100, "h": 100, "page": "ideas", "title": "My note"},
+                       "context/gone.dc.html": {"x": 5, "y": 5, "w": 10, "h": 10, "page": "screens"}},
+            "order": ["Main.dc.html", "screens/plan.dc.html", "person-note.dc.html", "context/gone.dc.html"],
+            "notes": {"n1": {"text": "person note"}},
+            "designSystems": [{"id": "abd"}],
+        }), encoding="utf-8")
+        self.redrawn = _redrawn(self.project)
+
+    with it("should keep a board where people moved it"):
+        expect({key: self.redrawn["boards"]["screens/plan.dc.html"][key] for key in ("x", "y")}).to(equal({"x": 55555, "y": 77}))
+
+    with it("should size a board as the render draws it"):
+        expect(self.redrawn["boards"]["Main.dc.html"]["w"]).to(equal(100))
+
+    with it("should keep a board people added whose artboard the project still holds"):
+        expect(self.redrawn["boards"]["person-note.dc.html"]["title"]).to(equal("My note"))
+
+    with it("should place the boards people added after the ones the render draws"):
+        expect(self.redrawn["order"]).to(equal(["Main.dc.html", "screens/plan.dc.html", "person-note.dc.html"]))
+
+    with it("should leave out a board whose artboard the project no longer holds"):
+        expect("context/gone.dc.html" in self.redrawn["boards"]).to(equal(False))
+
+    with it("should keep a page people added"):
+        expect([page["name"] for page in self.redrawn["pages"]]).to(equal(["Story map", "Screens", "Ideas"]))
+
+    with it("should keep people's notes"):
+        expect(self.redrawn["notes"]).to(equal({"n1": {"text": "person note"}}))
+
+    with it("should keep the design systems people attached"):
+        expect(self.redrawn["designSystems"]).to(equal([{"id": "abd"}]))
+
+
+with description("a design canvas drawn over a project whose canvas.json cannot be read"):
+    with it("should stop, naming the file, rather than draw over the edits it may hold"):
+        project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
+        (project / "canvas.json").write_text("{", encoding="utf-8")
+        expect(lambda: _redrawn(project)).to(raise_error(CanvasJsonUnreadable, contain(str(project / "canvas.json"))))
+
+
+with description("text drawn on a canvas card"):
+    with it("should escape the characters HTML reads as markup"):
+        expect(Place(0, 0, 10, 10).card(_LOOK, 'Pay & "Ship" <Fast>')).to(contain("<span>Pay &amp; &quot;Ship&quot; &lt;Fast&gt;</span>"))
+
+    with it("should keep double braces from reading as a template expression, so the name shows as written"):
+        expect(Place(0, 0, 10, 10).card(_LOOK, "the page shows {{Product}}")).to(contain("<span>the page shows {<template></template>{Product}}</span>"))
+
+    with it("should keep every brace of a longer run apart"):
+        expect(text_on_canvas("{{{x}}}")).to(equal("{<template></template>{<template></template>{x}}}"))

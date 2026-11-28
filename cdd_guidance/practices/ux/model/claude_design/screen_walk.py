@@ -167,14 +167,18 @@ def _cell(text: str) -> str:
 
 
 class ScreenWalkReport:
-    """What a walk found, step by step, each action whose screen stays as it was (*stills*), and each step where a
-    production view shows other text than the prototype it stands in for (*differences*). Its ``misses`` are what
-    ``CanvasVersion.publish_at`` refuses to publish over; the differences are for the person to read."""
+    """What a walk found, step by step, each action whose screen stays as it was (*stills*), each step where a
+    production view shows other text than the prototype it stands in for (*differences*), and each warning the
+    screens' scripts gave while they rendered (*warnings*, once each), such as a fixtures bundle that could not load a
+    story, which names why a screen draws no data. Its ``misses`` are what ``CanvasVersion.publish_at`` refuses to
+    publish over; the differences and the warnings are for the person to read."""
 
-    def __init__(self, steps: Sequence[WalkedStep], stills: Sequence["StillAction"] = (), differences: Sequence["ScreenDifference"] = ()) -> None:
+    def __init__(self, steps: Sequence[WalkedStep], stills: Sequence["StillAction"] = (), differences: Sequence["ScreenDifference"] = (),
+                 warnings: Sequence[str] = ()) -> None:
         self.steps = list(steps)
         self.stills = list(stills)
         self.differences = list(differences)
+        self.warnings = list(warnings)
 
     @property
     def misses(self) -> List[str]:
@@ -204,6 +208,9 @@ class ScreenWalkReport:
                       "| Story › Scenario | Screen | Step | Only in production | Only in the prototype |", "| --- | --- | --- | --- | --- |"]
             lines += [f"| {_cell(each.place)} | {_cell(each.screen)} | {_cell(each.step)} | {_cell(each.production_text)} | {_cell(each.prototype_text)} |"
                       for each in self.differences]
+        if self.warnings:
+            lines += ["", "Warnings the screens gave while they rendered, which often name why a screen draws no data:", ""]
+            lines += [f"- {_cell(warning)}" for warning in self.warnings]
         return "\n".join(lines) + "\n"
 
     def write(self, path: Path) -> Path:
@@ -261,7 +268,8 @@ class StoryCanvasWalk:
                          for played in scenario.played() for index, group in enumerate(played.groups) if group)
         rendered = self._rendered(stops)
         steps = [step for stop, text in zip(stops, rendered) for step in _checked(stop, text)]
-        return ScreenWalkReport([*unmatched, *steps], _still_actions(stops, rendered), self._differences(stops, rendered, beside or {}))
+        warnings = list(dict.fromkeys(warning for result in rendered for warning in result.get("warnings", [])))
+        return ScreenWalkReport([*unmatched, *steps], _still_actions(stops, rendered), self._differences(stops, rendered, beside or {}), warnings)
 
     def _differences(self, stops: Sequence[_Stop], rendered: Sequence[dict], beside: Mapping[str, str]) -> List["ScreenDifference"]:
         """Each step where a production view and the prototype it stands in for show other text. The prototype is
@@ -303,7 +311,7 @@ class StoryCanvasWalk:
 
 
 def _render(jobs: List[dict]) -> List[dict]:
-    """Each job rendered by screen_render.cjs: {"text": ...} or {"error": ...}."""
+    """Each job rendered by screen_render.cjs: {"text": ...}, with the screen's "warnings" when it gave any, or {"error": ...}."""
     if not jobs:
         return []
     node = shutil.which("node")

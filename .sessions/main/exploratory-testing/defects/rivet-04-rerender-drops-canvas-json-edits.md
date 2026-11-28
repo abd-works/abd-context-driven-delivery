@@ -35,3 +35,13 @@ Screen artboard files people edited (`screens/story-number-05.dc.html`) do survi
 Unit (`story_canvas_spec.py` / `design_canvas_spec.py`): a render over a project folder whose canvas.json already holds moved boards, an extra board and notes. No spec gives `DesignCanvas` a project with an existing canvas.json.
 
 ## Also seen by
+
+## Triage (Brush)
+
+- **Result:** confirmed. **Severity:** wrong result (high: a person's layout and notes are lost without a word on the next render).
+- **Reproduced:** in `C:\dev\_et\after-1-2-1\brush\work\lern` with Rivet's steps (board moved to x 55555, `person-note.dc.html` board added, a note; `publish_local.py`; `render_lern.py ... noscreens`): version-2's canvas.json had the screen back at x 0, no `person-note.dc.html` board and empty notes.
+- **Cause:** `DesignCanvas._canvas_json` wrote canvas.json only from what the render placed, with `notes: {}` and `designSystems: []`, never reading the project's own canvas.json.
+- **Flow:** B. The project folder is a boundary `CanvasProject` already reads (artboards, links, sizes) and `project_story_canvas_heavy_spec.py` renders into a real version folder; failing unit examples first in `design_canvas_spec.py` ("a design canvas drawn again over a canvas.json people edited": 6 of 8 red), then the code.
+- **Fix:** `CanvasProject.layout` reads the project's canvas.json (the one owner of that file's reading); `DesignCanvas.place` keeps a board's `x` and `y` where people moved it (its size stays the render's, so a story map that grows still fits its board), and `canvas.json` keeps the boards people added while their artboard is still in the folder, the pages they added, their notes and their design systems. A canvas.json that is not JSON stops the render with `CanvasJsonUnreadable`, naming the file, rather than being written over. `story_canvas.md` (`update-the-existing-canvas`), the module card and the model (md and drawio) say so.
+- **After the fix:** the same steps give version-2 the screen at x 55555, the `person-note.dc.html` board and the note.
+- **Known limit:** a board people moved keeps its place even when the render would now place it elsewhere (a story added before it), so a new board can land where a moved one sits; a context panel people did not move keeps its old place rather than following its moved screen.

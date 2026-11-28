@@ -376,3 +376,33 @@ with description("a Claude Design story map") as self:
             expect(self.panel).to(contain('<div class="cx-story cx-on">Choose Plan</div>'))
             expect(self.panel).to(contain('<div class="cx-scenario">See the plan catalog</div>'))
             expect(self.panel).to(contain('<div class="cx-story">Create Credentials</div>'))
+
+    with context("rendered with a screen that serves only a scenario of a story"):
+        with before.each:
+            screen = Screen("Select plan", 1)
+            screen.image = "shots/select-plan.png"
+            screen.prototype = "select-plan.dc.html"
+            screen.show_scenario("Choose Plan › See the plan catalog")
+            files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=_ux_map(screen))).render(_story_map()))
+            self.files = files
+
+        with it("puts the story panel beside the screen, opened to the scenario's story"):
+            expect(self.files.get("project/context/select-plan.dc.html", "")).to(contain('<div class="cx-story cx-on">Choose Plan</div>'))
+
+        with it("gives the story a thumbnail of the screen, opening the explorer at the scenario's first step"):
+            expect(self.files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
+
+    with context("rendered with a story whose name holds double braces"):
+        with before.each:
+            story_map = _story_map()
+            story_map.epics[0].epics[0].stories[0].name = "Show {{Product}}"
+            screen = Screen("Plan catalog", 1)
+            screen.prototype = "plan-catalog.dc.html"
+            screen.show_story("Show {{Product}}")
+            self.files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=_ux_map(screen))).render(story_map))
+
+        with it("draws the story's card with the braces kept apart, so the template shows them as written"):
+            expect(self.files["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))
+
+        with it("draws the story in its screen's panel the same way"):
+            expect(self.files["project/context/plan-catalog.dc.html"]).to(contain('<div class="cx-story cx-on">Show {<template></template>{Product}}</div>'))

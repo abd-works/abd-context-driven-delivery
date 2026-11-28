@@ -15,8 +15,11 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     FixturesNotBuilt,
+    ProjectRootNotAbsolute,
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
+    UxMapNotFound,
+    UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
@@ -65,6 +68,7 @@ class RefusedFixtures:
 class NoMisses:
     misses = []
     differences = []
+    warnings = []
 
     def write(self, path):
         Path(path).write_text("# Walk\n", encoding="utf-8")
@@ -89,6 +93,7 @@ def order_screen() -> StoryScreen:
 class MinusSignMissed:
     misses = ["Then the cart reads \u2212$5.00"]
     differences = []
+    warnings = []
 
     def write(self, path):
         Path(path).write_text("# Walk\n", encoding="utf-8")
@@ -98,6 +103,15 @@ class MinusSignMissed:
 class MinusSignWalk(QuietWalk):
     def walk(self, story_map, beside=None):
         return MinusSignMissed()
+
+
+class StoryNotLoaded(NoMisses):
+    warnings = ['Canvas fixtures: story "Order Plan" not loaded Error: Story registry: unknown story "Order Plan"']
+
+
+class StoryNotLoadedWalk(QuietWalk):
+    def walk(self, story_map, beside=None):
+        return StoryNotLoaded()
 
 
 def project_canvas(root: Path, fixtures) -> ProjectStoryCanvas:
@@ -198,6 +212,12 @@ with description("a project's story canvas rendered in one call") as self:
                                         fixtures=RecordedFixtures(), scope="ordering", walk_type=QuietWalk)
             expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain("titled exactly 'ordering-ux-mockup.version-1'"))
 
+    with context("when a screen warns while the walk renders it, as for a story the fixtures bundle could not load"):
+        with it("should name the warning in the summary, so the person sees why the screen draws no data"):
+            canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
+                                        fixtures=RecordedFixtures(), walk_type=StoryNotLoadedWalk)
+            expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain('  - Canvas fixtures: story "Order Plan" not loaded'))
+
     with context("when the walk names a value a Windows console cannot print"):
         with before.each:
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
@@ -262,3 +282,26 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should stop with ScreenNotOnUxMap, naming the slug"):
             expect(lambda: project_canvas(self.root, RecordedFixtures()).render({"check-out": order_screen()})).to(
                 raise_error(ScreenNotOnUxMap, contain("check-out")))
+
+    with context("when the UX practice's root holds no ux.json"):
+        with it("should stop with UxMapNotFound, naming the file and what to do"):
+            (self.root / "ux" / "ux.json").unlink()
+            expect(lambda: project_canvas(self.root, RecordedFixtures()).render()).to(
+                raise_error(UxMapNotFound, contain(str(self.root / "ux" / "ux.json"))))
+
+    with context("when the project's ux.json is empty"):
+        with it("should stop with UxMapUnreadable, naming the file"):
+            write(self.root, "ux/ux.json", "")
+            expect(lambda: project_canvas(self.root, RecordedFixtures()).render()).to(
+                raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
+
+    with context("when the UX map holds no screens"):
+        with it("should say in the summary that no story has a screen"):
+            write(self.root, "ux/ux.json", "{}")
+            expect(project_canvas(self.root, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
+
+    with context("when the project's root is a relative path"):
+        with it("should stop with ProjectRootNotAbsolute before building anything, naming the root"):
+            expect(lambda: ProjectStoryCanvas(project_root=Path("work/lern"), ux_root=Path("work/lern/ux"), stories_root=Path("work/lern/tests"),
+                                              fixtures=RecordedFixtures(), walk_type=QuietWalk)).to(
+                raise_error(ProjectRootNotAbsolute, contain("work")))

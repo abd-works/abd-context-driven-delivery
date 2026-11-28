@@ -9,6 +9,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
+from cdd_guidance.practices.ux.model.claude_design.fixture_screen import FixtureScreen, ScenarioSource
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
 from cdd_guidance.practices.ux.model.nodes import Screen
@@ -47,6 +48,14 @@ _BROKEN = """class Component extends DCLogic {
   renderVals() { return { lines: Missing.lines, total: '' }; }
 }"""
 
+
+# A screen whose fixtures bundle could not load its story, as the LERN bundle warns when a story has no shared story.
+_WARNS = """class Component extends DCLogic {
+  renderVals() {
+    console.warn('Canvas fixtures: story "Add Line To Cart" not loaded', new Error('Story registry: unknown story "Add Line To Cart"'));
+    return { lines: [], total: '' };
+  }
+}"""
 
 # A screen with a state for each step group of a scenario with two actions, picked by the group's position.
 _FOLLOWS_EACH_GROUP = """class Component extends DCLogic {
@@ -161,7 +170,30 @@ def _two_actions_ux_map() -> UxMap:
                      ('the Customer adds a line', 'the Customer removes a line', 'the cart holds only "Ace" at $153/mo')))
 
 
-def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = None, beside: dict = None):
+def _named_after_its_value_map() -> StoryMap:
+    """A scenario named after the plan its steps quote, as scenarios often are: "Add the Ace line"."""
+    story_map = StoryMap()
+    epic = Epic("Choose Lines", 1)
+    sub_epic = Epic("Choose Lines", 1)
+    story = Story("Add Line To Cart", 1)
+    scenario = Scenario("Add the Ace line", 1)
+    scenario.steps.extend([_step("the Customer has an empty cart", StepType.GIVEN, 1),
+                           _step("the Customer adds a line", StepType.WHEN, 2),
+                           _step('the cart holds "Ace"', StepType.THEN, 3)])
+    story.scenarios.append(scenario)
+    sub_epic.stories.append(story)
+    epic.epics.append(sub_epic)
+    story_map.epics.append(epic)
+    return story_map
+
+
+# A fixture screen that never draws a line: only its fixture bar names the scenario.
+_EMPTY_CART_SCREEN = FixtureScreen(title="Cart", head="", root_class="cart", body="<h1>Your cart</h1>",
+                                   source=ScenarioSource("Add Line To Cart", "Add the Ace line", "/cart"),
+                                   own_methods="fromFixture() { return {}; }\n", vals="").html
+
+
+def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = None, beside: dict = None, artboard: str = None):
     story_map = story_map or _story_map()
     version = CanvasVersions(root).start_next()
     project = version.folder / "project"
@@ -169,7 +201,7 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
         (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
         (version.folder / name).write_text(text, encoding="utf-8")
     (project / "shop.js").write_text(_SHOP_JS, encoding="utf-8")
-    (project / "screens" / "cart.dc.html").write_text(_artboard(logic), encoding="utf-8")
+    (project / "screens" / "cart.dc.html").write_text(artboard or _artboard(logic), encoding="utf-8")
     return StoryCanvasWalk(version).walk(story_map, beside)
 
 
@@ -207,6 +239,16 @@ with description("a walk of a story canvas's screens") as self:
             expect(report.misses).to(equal(['Add Line To Cart › Add a line, then remove one › "Atlas"',
                                             "Add Line To Cart › Add a line, then remove one › $346",
                                             "Add Line To Cart › Add a line, then remove one › (screen stays as it was after): When the Customer removes a line"]))
+
+    with context("whose fixture bar lists a scenario named after a value its screen never draws"):
+        with it("should name the value as left out, since the bar is the canvas's control and not the screen"):
+            report = _walk(self.root, "", _named_after_its_value_map(), artboard=_EMPTY_CART_SCREEN)
+            expect(report.misses[:1]).to(equal(['Add Line To Cart › Add the Ace line › "Ace"']))
+
+    with context("whose screen warns while it renders"):
+        with it("should keep the warning, naming why the screen draws no data"):
+            report = _walk(self.root, _WARNS)
+            expect(report.warnings).to(equal(['Canvas fixtures: story "Add Line To Cart" not loaded Error: Story registry: unknown story "Add Line To Cart"']))
 
     with context("whose screen fails to render"):
         with before.each:
