@@ -23,6 +23,8 @@ WHITEBOARD = "whiteboard"
 # The groups of formats a render saves itself: a draw.io file or a whiteboard, and markdown. Code goes into the module it
 # belongs to, which only the agent knows, so a render to code answers with the code.
 SAVED_GROUPS = ("diagram", "markdown")
+# The group of formats whose documents are cut at their headings, one file for each section.
+_MARKDOWN_GROUP = "markdown"
 # The format a sketch is written in: a sketch is no file its fidelity declares, yet it renders to the fidelity's own file.
 _SKETCH = "sketch"
 
@@ -44,6 +46,12 @@ class RenderedSections:
     file of the fidelity already there that holds that heading, since a folder that only groups modules is carded in its
     parent's file, else at the declared path the heading fills, under the fidelity's root. What only a file already
     there held is kept in it (*KeptDocument*)."""
+
+    @staticmethod
+    def cuts(format: Format) -> bool:
+        """Whether a render into format can be cut into sections: markdown, whose top-level headings name its pieces. A
+        drawing has no headings, so it is saved as one file."""
+        return format.group == _MARKDOWN_GROUP
 
     def __init__(self, root: Path, placement: RenderPlacement, format: Format, written: list[Path]) -> None:
         self._root = root

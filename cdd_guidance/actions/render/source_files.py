@@ -9,8 +9,10 @@ from harness.guidance.guidance import FidelityGuidance
 from harness.guidance.practice_formats import PracticeFormats
 from harness.markdown.format import Format
 
-# A saved graph, which a render reads as data, whatever the name of its file says.
+# A saved graph, which a render reads as data, whatever the name of its file says, at a fidelity that reads no json of
+# its own.
 SAVED_GRAPH_SUFFIX = ".json"
+_JSON = Format("json")
 # The programming language each extension of code is written in, such as TypeScript for a component in a ``.tsx`` file.
 _CODE_FORMATS = {suffix: Format(language.name) for language in CODE_LANGUAGES for suffix in language.suffixes}
 _SKETCH = Format("sketch")
@@ -31,7 +33,8 @@ class SourceFiles:
     """The files the paths of one render name, each in the format its name says it is in: a sketch by the ending its
     name carries (``orders-sketch.md``), code by the language its extension is written in (``CheckoutView.tsx`` is
     TypeScript), any other file by its extension. A folder holds the text files a document read
-    from it is made of. A saved graph is read as data by the render itself, so its name gives no format."""
+    from it is made of. A saved graph is read as data by the render itself, so its name gives no format; a .json file
+    is a saved graph unless the fidelity reads json as a format of its own, as the UX IA reads its map, ux.json."""
 
     def __init__(self, sources: list[Path], worked: object) -> None:
         self._sources = sources
@@ -50,10 +53,22 @@ class SourceFiles:
             self._refuse_unread(found)
         return found or None
 
+    @property
+    def sources(self) -> list[Path]:
+        """The files and folders the render's paths name."""
+        return list(self._sources)
+
+    def is_saved_graph(self, file: Path) -> bool:
+        """Whether file is a saved graph, which the render reads as data: a .json file, at a fidelity that reads no json
+        as a format of its own."""
+        formats = self._rendering_formats()
+        return file.suffix == SAVED_GRAPH_SUFFIX and not (formats is not None and _JSON in formats)
+
     def _refuse_other_than(self, named: Format) -> None:
         """Refuse when a file the call names directly is, by its name, in another format than named. A sketch is
-        markdown, so a sketch read as markdown, or markdown read as a sketch, is in the format named."""
-        files = {source: self._format_of(source) for source in self._sources if source.is_file()}
+        markdown, so a sketch read as markdown, or markdown read as a sketch, is in the format named. A .json file's name
+        says only that it holds data, which the format named reads, such as a design canvas's canvas.json."""
+        files = {source: self._format_of(source) for source in self._sources if source.is_file() and source.suffix != SAVED_GRAPH_SUFFIX}
         other = {file: format for file, format in files.items() if format and not self._is_read_as(format, named)}
         if other:
             raise SourceFormatRefused(f"the render was asked to read {named}, and these files are not in it", other)
@@ -100,7 +115,7 @@ class SourceFiles:
     def _format_of(self, file: Path) -> Format:
         """The format file's name says it is in, code by the language its extension is written in; none for a saved
         graph."""
-        if file.suffix == SAVED_GRAPH_SUFFIX:
+        if self.is_saved_graph(file):
             return Format()
         if _SKETCH.names(file):
             return _SKETCH
