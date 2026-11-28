@@ -196,7 +196,7 @@ class TicketCheckoutTools:
         """Make chat, the id of a connected chat, ticket's chat, kept in its session.json, so every command the board sends for ticket goes there and no chat named after it is looked for; an empty chat gives ticket back to the chat named after it."""
         self.session.checkout.assign_chat(chat)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -283,7 +283,7 @@ class TicketTreeTools:
         """Open a child ticket of ticket titled title, a story In progress in Discovery, working where ticket works. A title that gives no name, one too long, or the name of a ticket already there is refused, as for any new ticket, and a closed ticket takes no child. Committed on main and pushed."""
         self.tree.refuse_a_new_child()
         placement = self.board.placement
-        return placement.ticket_of(self.session.hierarchy.open_child(placement.free_name_for(title), title, scope="story"))
+        return placement.ticket_of(self.session.hierarchy.open_child(placement.free_name_for(title), title, scope="story")).in_answer()
 
     @mcp
     @agent_tool
@@ -294,7 +294,7 @@ class TicketTreeTools:
             raise NotAChildError(self.name)
         self.session.hierarchy.mark_pulled_out()
         self.forget_reads()
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -307,7 +307,7 @@ class TicketTreeTools:
             raise ParentLoopError(self.name, parent.name)
         self.session.hierarchy.set_parent(parent.session if parent is not None else None)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
 
 @hosted_only
@@ -407,7 +407,7 @@ class TicketTextTools:
         self._refuse_main("have its text edited")
         self.session.keep_text(text)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -417,7 +417,7 @@ class TicketTextTools:
         self._refuse_main("be tagged")
         self.session.add_tag(word)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
 
 @identity("name")
@@ -475,7 +475,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         opened = board.placement.open_ticket(title, scope, path)
         if parent:
             opened.session.hierarchy.set_parent(board.sessions.named(parent))
-        return opened
+        return opened.in_answer()
 
     @property
     @data_field
@@ -752,9 +752,10 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         return OverviewTicket(self._session, self._board)
 
     def in_answer(self) -> OverviewTicket:
-        """This ticket as a move, a close, an archive, or an activate answers with it: as the overview sends it, since a
-        plan kept in the idea file runs to tens of thousands of characters and took the answer past MCP's size limit, so
-        the agent that moved the ticket could not read what came of it. The board reads the board again after each of
+        """This ticket as every published tool that answers with it does, a move, a close, a tag, or a child added alike: as
+        the overview sends it, since a plan kept in the idea file runs to tens of thousands of characters, and each child
+        sent whole doubles it again, which took the answer past MCP's size limit, so the agent that called the tool could
+        not read what came of it. The board reads the board again after each of
         them, and `ticket.show` sends the text."""
         return self.in_overview()
 

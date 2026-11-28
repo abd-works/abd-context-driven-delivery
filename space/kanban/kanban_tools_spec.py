@@ -1,6 +1,7 @@
 """The session board as tools an agent calls (cdd MCP), through the MCP server, organised by story.
 
 A behavior the board app shares across its tiers keeps its sentence here, in `app/tests/kanban/**/*.spec.shared.ts`."""
+import inspect
 import json
 import re
 import shutil
@@ -1512,3 +1513,78 @@ with description("the board tools") as self:
             shared = {sentence for path in shared_files for sentence in re.findall(r"\bit\('(should .+?)',", path.read_text(encoding="utf-8"))}
             only_on_the_page = {"should leave a stage holding fewer tickets than its limit within it"}
             expect(sorted(shared - signatures - only_on_the_page)).to(equal([]))
+
+
+# A plan kept in an idea file runs to tens of thousands of characters, and a ticket sent whole sends each child whole, so
+# a card tool that answered a card whole went past MCP's answer size limit and its caller never learnt what came of it.
+LONG_PLAN = "A plan line that a robot wrote for this ticket.\n" * 1_600
+
+# Every published tool that answers a ticket or a backlog item, with the call that reaches it on a project of
+# checkout_flow's. A tool answering a card that this table leaves out fails "should answer every card tool trimmed".
+CARD_TOOL_CALLS = {
+    "ticket.create": [("ticket.create", {"title": "Order history"})],
+    "ticket.assign_chat": [("ticket.assign_chat", {"ticket": "checkout-flow"})],
+    "ticket.add_child": [("ticket.add_child", {"ticket": "checkout-flow", "title": "Gift wrap"})],
+    "ticket.pull_out": [("ticket.pull_out", {"ticket": "card-form"})],
+    "ticket.reassign_parent": [("ticket.reassign_parent", {"ticket": "card-form", "parent": "billing-report"})],
+    "ticket.edit_text": [("ticket.edit_text", {"ticket": "checkout-flow", "text": LONG_PLAN})],
+    "ticket.tag": [("ticket.tag", {"ticket": "checkout-flow", "word": "big"})],
+    "ticket.move_next": [("ticket.move_next", {"ticket": "billing-report"})],
+    "ticket.move_previous": [("ticket.move_to", {"ticket": "billing-report", "stage": "Specification"}), ("ticket.move_previous", {"ticket": "billing-report"})],
+    "ticket.move_to": [("ticket.move_to", {"ticket": "billing-report", "stage": "Specification"})],
+    "ticket.move_before": [("ticket.move_before", {"ticket": "billing-report", "other": "checkout-flow"})],
+    "ticket.close": [("ticket.close", {"ticket": "billing-report", "leaving": []})],
+    "ticket.archive": [("ticket.archive", {"ticket": "billing-report"})],
+}
+
+# Card tools whose answer needs a real git checkout, which a unit project does not have; the heavy spec named reads it.
+CARD_TOOLS_ANSWERED_IN_HEAVY = {"ticket.activate": "space/kanban/ticket_work_heavy_spec.py"}
+
+
+def checkout_flow(project: ProjectTools) -> None:
+    """checkout-flow, holding a long plan, with its child card-form; billing-report, holding a long plan too."""
+    project.ticket("checkout-flow", *DISCOVERY_DONE, title="Checkout flow")
+    (project.sessions / "checkout-flow" / "checkout-flow.md").write_text("# Checkout flow\n\n" + LONG_PLAN, encoding="utf-8")
+    project.ticket("card-form", title="Card form", parent="checkout-flow")
+    project.ticket("billing-report", *DISCOVERY_DONE, title="Billing report")
+    (project.sessions / "billing-report" / "billing-report.md").write_text("# Billing report\n\n" + LONG_PLAN, encoding="utf-8")
+
+
+def card_answer(calls: list[tuple[str, dict]]) -> dict:
+    """What the last of calls answers on a project of checkout_flow's of its own."""
+    def answered(project: ProjectTools) -> dict:
+        checkout_flow(project)
+        return [project.call(tool, **arguments) for tool, arguments in calls][-1]
+
+    return ProjectTools.answer_of(answered)
+
+
+def answers_a_card(tool) -> bool:
+    """Whether a published tool answers a ticket or a backlog item, as its return annotation names it."""
+    return bool(re.search(r"\b(Ticket|BacklogItem)\b", str(inspect.signature(tool.callable).return_annotation)))
+
+
+def is_trimmed(answer: dict) -> bool:
+    """A card as a tool answers it: no idea text, each child by its name or title alone."""
+    return answer["text"] == "" and all(len(child) == 1 for child in answer["children"])
+
+
+with description("a card tool's answer") as self:
+    with after.each:
+        OPEN_PROJECTS.close_all()
+        patch.stopall()
+
+    with before.all:
+        self.answers = {tool: card_answer(calls) for tool, calls in CARD_TOOL_CALLS.items()}
+        OPEN_PROJECTS.close_all()
+        patch.stopall()
+
+    with it("should answer every card tool trimmed, so a new one cannot send a ticket whole"):
+        published = {name for name, tool in ProjectTools.started_server().tools.items() if name.startswith("ticket.") and answers_a_card(tool)}
+        expect(published).to(equal(set(CARD_TOOL_CALLS) | set(CARD_TOOLS_ANSWERED_IN_HEAVY)))
+
+    with it("should leave the idea text out and send each child by its name alone, from every card tool"):
+        expect([tool for tool, answer in self.answers.items() if not is_trimmed(answer)]).to(equal([]))
+
+    with it("should stay well inside an MCP answer, from every card tool"):
+        expect({tool: len(json.dumps(answer)) for tool, answer in self.answers.items() if len(json.dumps(answer)) >= 40_000}).to(equal({}))
