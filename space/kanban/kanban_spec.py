@@ -846,6 +846,30 @@ with description("a ticket") as self:
             with it("should close"):
                 expect(self.closed.column.name).to(equal("Complete"))
 
+    # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
+    # moved the ticket into the other's stage first, and kept that move while answering the refusal.
+    with context("that is stacked inside its parent, beside a ticket in another stage"):
+        with before.each:
+            self.root, self.board = board_with([GENERATE_STORY_MAP])
+            self.board.sessions.create("order-history", self.root.parent, title="Order history")
+            self.board.placement.ticket("order-history").move_to("Implementation")
+
+        def stage_of(self, name: str) -> str:
+            self.board.placement.reread()
+            return self.board.placement.ticket(name).column.name
+
+        with it("should refuse a drop of it above the other, before it moves"):
+            child, other = self.board.placement.ticket("pet-visits"), self.board.placement.ticket("order-history")
+            expect(str(refusal_of(lambda: child.move_before(other)))).to(equal("'pet-visits' is not a card of its own in Implementation"))
+
+        with it("should stay in its stage after the drop is refused"):
+            refusal_of(lambda: self.board.placement.ticket("pet-visits").move_before(self.board.placement.ticket("order-history")))
+            expect(self.stage_of("pet-visits")).to(equal("Discovery"))
+
+        with it("should leave the other in its stage when the other is dropped above it"):
+            refusal_of(lambda: self.board.placement.ticket("order-history").move_before(self.board.placement.ticket("pet-visits")))
+            expect(self.stage_of("order-history")).to(equal("Implementation"))
+
     # A misspelt step was once ignored, so a person's choice silently did nothing; it is refused before anything changes.
     with context("that a close names a step leaving does not take"):
         with before.each:

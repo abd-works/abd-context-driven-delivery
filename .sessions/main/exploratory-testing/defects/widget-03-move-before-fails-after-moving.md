@@ -21,3 +21,11 @@
 **Actual** - Step 2 answers `CardNotInColumnError: 'card-form' is not a card of its own in Implementation`, yet `card-form/session.json` holds `"stage": "Implementation"`, committed on main as `sessions: card-form stage Implementation ...`. Step 3 answers the same error, yet the board now shows `Implementation: admin-report | order-history` - order-history left Discovery.
 
 **Tier that should catch it** - unit (kanban spec over `Ticket.move_before` with a stacked ticket on either side); `ticket-client.spec.ts` tests the page's guard, and the Python examples only drop cards of their own.
+
+## Triage (Mender)
+
+**Confirmed**, severity **wrong result**. Reproduced in `C:\dev\_et\after-1-2-1\mender` (cdd server 8991): `ticket.move_before card-form (stacked in checkout-flow) above admin-report` answered `CardNotInColumnError` while card-form's session.json kept `"stage": "Implementation"`, committed on main; the reverse drop moved order-history out of Discovery the same way.
+
+**Flow B** (known area: the Maintain tickets story tests and `ticket-client.spec.ts` run drops; the server tier runs `move_before` for real). Failing unit examples first in `space/kanban/kanban_spec.py`, "a ticket that is stacked inside its parent, beside a ticket in another stage" (refused before it moves; it stays in its stage; the other stays in its stage).
+
+**Fix** - `TicketMoveTools.move_before` refuses a stacked child on either side with `CardNotInColumnError` before `move_beside`, so a refused drop changes nothing. After the fix the steps answer the same refusal and card-form's session.json holds no stage; order-history stays in Discovery.

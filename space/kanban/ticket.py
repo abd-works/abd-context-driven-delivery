@@ -22,6 +22,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from space.kanban.board import (
     RequiredFidelity,
     BACKLOG_COLUMN,
+    CardNotInColumnError,
     COMPLETE_COLUMN,
     Board,
     Card,
@@ -253,7 +254,10 @@ class TicketMoveTools:
     @agent_tool
     @noSessionLog
     def move_before(self, other: Ticket) -> Ticket:
-        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused."""
+        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
+        for card in (self, other):
+            if card.is_stacked:
+                raise CardNotInColumnError(card.key, other.column.name)
         beside = self.moves.move_beside(other)
         Card.move_before(beside, other)
         return beside.in_answer()
