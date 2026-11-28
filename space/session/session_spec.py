@@ -1789,6 +1789,19 @@ with description("a session switched to without a name"):
 
 
 
+def _counting_open_checks(listing) -> list[Path]:
+    """Count each folder listing checks for an open session from now on, answering as it does."""
+    checked: list[Path] = []
+    is_open = listing.is_open
+
+    def counted(folder: Path) -> bool:
+        checked.append(folder)
+        return is_open(folder)
+
+    listing.is_open = counted
+    return checked
+
+
 with description("a session read for a board") as self:
     with after.each:
         self.home.close()
@@ -1800,6 +1813,23 @@ with description("a session read for a board") as self:
         Sessions(self.repo).switch("alpha", self.repo, create=True)
         Sessions(self.repo).create("beta", self.repo, title="Beta")
         self.beta = Sessions(self.repo).held.load(self.repo / ".sessions" / "beta")
+
+    # Exploratory testing, pixel-05: each ticket's branch, read for a board, listed every session folder again, so a
+    # board of n tickets checked n x n folders.
+    with context("that is one of several whose branches a board reads in one answer"):
+        with before.each:
+            MockGit(self.repo.resolve()).make_clone()
+            for name in ("gamma", "delta", "epsilon"):
+                Sessions(self.repo).create(name, self.repo)
+            sessions = Sessions(self.repo)
+            self.folders = len([folder for folder in sessions.folder.iterdir() if folder.is_dir()])
+            self.checked = _counting_open_checks(sessions.listing)
+            sessions.answers.begin()
+            for session in sessions.all():
+                session.checkout.branch
+
+        with it("should check each session folder once for the whole answer"):
+            expect(len(self.checked)).to(equal(self.folders))
 
     with context("that was opened without becoming current"):
         with it("should leave the current session as it was"):
