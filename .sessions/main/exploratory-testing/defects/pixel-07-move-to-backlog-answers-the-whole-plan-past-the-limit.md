@@ -27,3 +27,11 @@ The move answers without the idea text, as `move_to` into a stage does (`kanban_
 Unit (`kanban_tools_spec.py`): the "ticket whose idea file is long, moved" context checks `move_to` Specification and `move_next` only; one more example with `stage="Backlog"` (and `move_previous` from Discovery) would fail.
 
 ## Also seen by
+
+## Triage (Mender)
+
+**Confirmed**, severity **blocks work**. Reproduced in `C:\dev\_et\after-1-2-1\mender` (cdd server 8991): a ticket holding a 76,800-character plan, moved into the Backlog, answered the backlog item with its whole text. The same was true of every `backlog-item.*` tool that answers an item (create, edit_text, move_before, move_after, nest_under, leave_parent): the unit fixture measured about 79,000 characters for each.
+
+**Flow B** (known area: the server tier runs these tools through the MCP server). Failing first in "a card tool's answer" (`space/kanban/kanban_tools_spec.py`): `ticket.move_to` into the Backlog, `ticket.move_previous` out of Discovery, and every `backlog-item.*` tool that answers an item, with the published-tool check now over every tool (no prefix filter), so any new tool answering a ticket or an item must be in the table and answer trimmed.
+
+**Fix** - a backlog item has its trimmed form too: `BacklogItem.in_answer()` answers an *AnsweredBacklogItem*, the item whole (so the board page can draw and select it) but for its text, left out, and its children, by title. Every published tool answering an item answers it, and the moves answer `moved.in_answer()` on either kind of card, so the module function `in_answer(moved)` in `ticket.py`, which sent an item as it is, is gone. `kanban_tools_spec.py`'s "should show the item in the Backlog with its text" now reads the text from the board, and a new example says create answers the item with its text left out. After the fix the sandbox's move into the Backlog answers 301 characters, `text` empty.

@@ -11,8 +11,8 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.files import command
-from space.kanban.board import BACKLOG_COLUMN, Board, Card, Column
-from space.kanban.card_name import BacklogItemTakenError, CardName
+from space.kanban.board import BACKLOG_COLUMN, BacklogItemNotFoundError, Board, Card, Column
+from space.kanban.card_name import BacklogItemTakenError, CardName, TicketNameTakenError
 # Imported for real, not only for type checking: the backlog-item.start_under tool reads its parent's type to load the
 # ticket the call names.
 from space.kanban.ticket import Ticket
@@ -40,7 +40,7 @@ class BacklogOrderTools:
     def move_before(self, other: BacklogItem) -> BacklogItem:
         """Move the backlog item just above other in the Backlog, as dragging it there does; the Backlog keeps that order, in .sessions/_board.json. Committed on main and pushed."""
         super().move_before(other)
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -48,7 +48,7 @@ class BacklogOrderTools:
     def move_after(self, other: BacklogItem) -> BacklogItem:
         """Move the backlog item just below other in the Backlog, as dragging it onto other's bottom edge does; the Backlog keeps that order, in .sessions/_board.json. Committed on main and pushed."""
         super().move_after(other)
-        return self
+        return self.in_answer()
 
 
 @identity("title")
@@ -74,16 +74,18 @@ class BacklogItem(BacklogOrderTools, Card):
     @agent_tool
     @noSessionLog
     def create(cls, title: str, text: str = "", *, project: Path | str) -> BacklogItem:
-        """Add an idea to the Backlog, as the + on the board's Backlog column does: one markdown file, with title as its heading and text under it, committed on main and pushed. A title that gives no file name, or the name of an idea already in the Backlog, is refused, so no idea is written over. Run as the backlog slash command, the words after the command are the title, and any further lines its text."""
+        """Add an idea to the Backlog, as the + on the board's Backlog column does: one markdown file, with title as its heading and text under it, committed on main and pushed. A title that gives no file name, or the name of an idea already in the Backlog, a parent's child included, is refused, so no idea is written over. Run as the backlog slash command, the words after the command are the title, and any further lines its text."""
         board = Board.load(project)
         file = board.sessions.backlog_folder / f"{CardName(title).for_new_card()}.md"
-        # An idea's file is its only copy, kept as that file or inside a folder of its name once it has children.
-        if file.exists() or file.with_suffix("").exists():
-            raise BacklogItemTakenError(title, board.repo.path_from_top(file))
+        # An idea's file is its only copy, kept as that file, inside a folder of its name once it has children, or in its
+        # parent's folder as a child; every backlog-item tool names an item by its title, so a name is taken wherever it lies.
+        kept = [idea for idea in board.backlog_folder.idea_files() if idea.stem == file.stem]
+        if kept or file.with_suffix("").exists():
+            raise BacklogItemTakenError(title, board.repo.path_from_top(kept[0] if kept else file))
         item = cls(file, board)
         item._idea.write(title, text)
         board.sessions.saves.later(f"sessions: add {title} to the Backlog")
-        return item
+        return item.in_answer()
 
     @classmethod
     def from_ticket(cls, ticket: Ticket) -> BacklogItem:
@@ -107,8 +109,10 @@ class BacklogItem(BacklogOrderTools, Card):
 
     @property
     def title(self) -> str:
-        """The item's first `# ` heading, or its file name in words."""
-        return self._idea.heading or self._path.stem.replace("-", " ").replace("_", " ").capitalize()
+        """The item's first `# ` heading, or its file name in words, which is all an item another call started since
+        still has."""
+        heading = self._idea.heading if self._path.exists() else ""
+        return heading or self._path.stem.replace("-", " ").replace("_", " ").capitalize()
 
     @property
     def key(self) -> str:
@@ -171,7 +175,8 @@ class BacklogItem(BacklogOrderTools, Card):
     @agent_tool
     @noSessionLog
     def start(self, scope: str = "feature", path: str = "") -> Ticket:
-        """Start the backlog item titled backlog_item: open a ticket for it in Discovery, or bring back the ticket that was moved here, with its work. Its file goes into the ticket's session folder, text and all, and the change is committed on main and pushed. Its children start with it, each as a story ticket that is its child. scope is feature, story, or slice; path is the folder in the repository its session works on. Then run ticket.activate to open the ticket's own worktree, and do its work in a chat started there (start_session with cwd set to the ticket's worktree), not in this chat."""
+        """Start the backlog item titled backlog_item: open a ticket for it in Discovery, or bring back the ticket that was moved here, with its work. Its file goes into the ticket's session folder, text and all, and the change is committed on main and pushed. Its children start with it, each as a story ticket that is its child, and it answers the ticket as the overview sends it, its text left out and its children by name. scope is feature, story, or slice; path is the folder in the repository its session works on. Then run ticket.activate to open the ticket's own worktree, and do its work in a chat started there (start_session with cwd set to the ticket's worktree), not in this chat."""
+        self._refuse_a_half_start()
         children = self.children
         ticket = self._ticket_brought_back(self._place.ticket_folder) if self._place.holds_ticket else self._ticket_opened(scope, path)
         # An item kept inside its folder went back with the folder; a file beside it or on its own moves in now.
@@ -183,13 +188,14 @@ class BacklogItem(BacklogOrderTools, Card):
             kept_child.start()
         self._place.remove_emptied_folder()
         self._board.placement.reread()
-        return ticket
+        return ticket.in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def start_under(self, parent: Ticket) -> Ticket:
-        """Start the backlog item titled backlog_item as a child of parent, as dropping it on parent's card does: its ticket opens in Discovery, or comes back with its work, and takes parent as its parent. Committed on main and pushed."""
+        """Start the backlog item titled backlog_item as a child of parent, as dropping it on parent's card does: its ticket opens in Discovery, or comes back with its work, and takes parent as its parent. A closed parent takes no child, so it is refused with ClosedTicketTakesNoChildError before the item starts. Committed on main and pushed."""
+        parent.tree.refuse_a_new_child()
         return self.start().reassign_parent(parent)
 
     @mcp
@@ -199,7 +205,7 @@ class BacklogItem(BacklogOrderTools, Card):
         """Write text as the backlog item's idea, under its heading in its file, which keeps its title. Committed on main and pushed."""
         self._idea.rewrite_text(text)
         self._board.sessions.saves.later(f"sessions: edit {self.title}'s text in the Backlog")
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -216,11 +222,11 @@ class BacklogItem(BacklogOrderTools, Card):
     def nest_under(self, parent: BacklogItem) -> BacklogItem:
         """Make the backlog item titled backlog_item a child of parent, as dragging it onto parent's card in the Backlog does: its file moves into parent's folder, beside the file of parent's own name that holds parent's text; a parent kept as one file becomes that folder first. The Backlog nests one level: an item with children of its own cannot become a child, a child cannot take one, and neither can an item kept with a ticket's work. Committed on main and pushed."""
         if parent.path != self._path and parent.path.parent == self._path.parent and parent._place.is_in_own_folder:
-            return self
+            return self.in_answer()
         self._refuse_nesting_under(parent)
         self._place.move_under(parent._place)
         self._moved(f"sessions: nest {self.title} under {parent.title} in the Backlog")
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -230,7 +236,13 @@ class BacklogItem(BacklogOrderTools, Card):
         if self._place.parent_file is not None:
             self._place.move_out()
             self._moved(f"sessions: take {self.title} out of its parent in the Backlog")
-        return self
+        return self.in_answer()
+
+    def in_answer(self) -> AnsweredBacklogItem:
+        """This item as every published tool that answers with it does: its text left out and its children by title, since
+        an idea can hold a plan of tens of thousands of characters, which took the answer past MCP's size limit, so the
+        agent that called the tool could not read what came of it. `board.show` sends the text."""
+        return AnsweredBacklogItem(self._path, self._board)
 
     # Its file as it lies now, which a move can have taken elsewhere.
     @property
@@ -260,6 +272,23 @@ class BacklogItem(BacklogOrderTools, Card):
             else ""
         )
 
+    def _refuse_a_half_start(self) -> None:
+        """A parent starts whole or not at all: before any ticket opens, it and each of its children must still be in
+        the Backlog, and each ticket it would open must have a name no session has and no other of them takes."""
+        starting = [self, *self.children]
+        names = [item._name_opened for item in starting]
+        for item, name in zip(starting, names):
+            if name and names.count(name) > 1:
+                raise TicketNameTakenError(item.title, name)
+
+    @property
+    def _name_opened(self) -> str:
+        """The name of the ticket starting it opens, refused while a session has it; empty for an item that brings its
+        ticket back. An item another call started since this one was read is no longer in the Backlog, and is refused."""
+        if not self._path.exists():
+            raise BacklogItemNotFoundError(self.title)
+        return "" if self._place.holds_ticket else self._board.placement.free_name_for(self.title)
+
     # Its file moved: the board reads its cards again, and the move is committed on main and pushed.
     def _moved(self, saved_as: str) -> None:
         self._board.placement.reread()
@@ -279,3 +308,21 @@ class BacklogItem(BacklogOrderTools, Card):
         ticket = self._board.placement.open_ticket(self.title, scope, path)
         ticket.work.record(LogLine("backlog", paths=[self._path]))
         return ticket
+
+
+class AnsweredBacklogItem(BacklogItem):
+    """*AnsweredBacklogItem* is a backlog item as a tool answers with it: whole, so the board page can draw and select it
+    from the answer, but for its text and its children, each sent by its title alone (`BacklogItem.in_answer`)."""
+
+    @property
+    @data_field
+    def text(self) -> str:
+        """Empty: an idea can hold a plan of tens of thousands of characters, which took the answer past MCP's size limit.
+        `board.show` sends it."""
+        return ""
+
+    @property
+    @data_field(reference=True)
+    def children(self) -> list[BacklogItem]:
+        """The items its folder keeps with it, each by its title."""
+        return super().children

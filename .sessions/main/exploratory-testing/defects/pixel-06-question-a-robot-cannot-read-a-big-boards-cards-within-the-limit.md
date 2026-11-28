@@ -35,3 +35,13 @@ Is a robot meant to read the board only through the overview plus a per-card cal
 Unit (`kanban_tools_spec.py`) once the intended call is decided; a heavy spec measuring `board.show` on 150 tickets would show it is not an MCP answer.
 
 ## Also seen by
+
+## Triage (Mender)
+
+**Confirmed as described; a question for the supervisor and the person**, severity **question**. Nothing changed for it.
+
+**Recommendation** - a robot reads the board through `board.overview` plus files, and `board.show` stays the board page's read, not an MCP answer on a big board:
+- `board.show` sends every card whole for the page, which reads it over HTTP from the board's own server; on a big board it can never fit an MCP answer, and trimming it would take from the page what it draws.
+- `board.overview` is the robot's map, and it should say where each card is, still by name: each stage's tickets split into `in_progress` and `done`, a parent's children by name under it, and Complete's tickets by name (perhaps the latest few, since Complete only grows). Those are names, so the overview stays small; it is a change to `ColumnOverview` in `space/kanban/board.py`, Mender's, once agreed, with the chat bar's TypeScript reading the new lists or ignoring them.
+- A card's text is its idea file, which every card answer now names (pixel-01: `<name>.md` beside `session.session_file` under `session.root`; a backlog item's `path`). A robot with file access reads it there; no `ticket.show` or `backlog-item.show` is needed, and a plan-sized text could not come back inside the limit anyway.
+- If MCP-only robots (no file access) become real, add one paged read of a card's idea file, not a whole-card read.

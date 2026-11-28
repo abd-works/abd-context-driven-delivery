@@ -27,3 +27,11 @@ The same answer shape af30e8874 gave moves, close, archive and activate: the tic
 Unit (`kanban_tools_spec.py`) for the answer shape; the chat bar's `backlog-in-session-list.test.ts` fakes the answer, so it never sees the real size. A spec per published tool that returns a ticket, on a parent with children, would catch this and pixel-02 together.
 
 ## Also seen by
+
+## Triage (Mender)
+
+**Confirmed**, severity **blocks work**. `BacklogItem.start` returned the started ticket whole, each child whole; the unit fixture in `space/kanban/kanban_tools_spec.py` (a Backlog parent holding a 76,800-character plan, two children) measured 166,654 characters. `start_under` already answered trimmed after pixel-02, since it answers `reassign_parent`'s ticket.
+
+**Flow B** (known area: the server tier and `kanban_tools_git_heavy_spec.py` start items through the MCP server; the chat bar's `session-client.ts` reads only the answer's `name`). Failing first: `backlog-item.start` and `backlog-item.start_under` added to "a card tool's answer" (`CARD_TOOL_CALLS`), whose published-tool check now covers them too.
+
+**Fix** - `BacklogItem.start` answers `ticket.in_answer()`. Its own callers (a parent starting its children, `start_under`) act on the answered ticket, which is the same session's ticket. In the sandbox (cdd server 8991), starting a Backlog parent with two children answers 30,469 characters, `text` empty and children `[{"name": "backlog-idea-02"}, {"name": "backlog-idea-03"}]`. The rest of that size is the ticket's own progress and stage work, which pixel-03 trims.

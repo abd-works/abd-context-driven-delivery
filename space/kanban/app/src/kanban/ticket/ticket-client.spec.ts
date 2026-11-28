@@ -86,6 +86,35 @@ describe('Display Child Tickets In Parent', () => {
     expect(page.board.ticketAt('Discovery/confirm-order')?.name).toBe('confirm-order')
   })
 
+  // A parent moves only with its children, so no stage's list lights for it, nor a card in another stage.
+  it("should let a parent be dropped on no stage's list, nor above a card in another stage", async () => {
+    writeChild('confirm-order')
+    const { page } = await board.page()
+    const parent = ticketOn(page, ACTIVE).drops
+    expect([parent.acceptsInStage('Specification', false), parent.canDropAbove(ticketOn(page, 'almost-shipped'))]).toEqual([false, false])
+  })
+
+  it("should let a stacked child be dropped on another stage's list, and not on its own", async () => {
+    writeChild('confirm-order')
+    const { page } = await board.page()
+    const child = ticketOn(page, ACTIVE).childTickets[0].drops
+    expect([child.acceptsInStage('Specification', false), child.acceptsInStage('Discovery', false)]).toEqual([true, false])
+  })
+
+  describe("that a person has dragged a child's row onto another stage's list", () => {
+    async function dropped() {
+      writeChild('confirm-order')
+      const { page } = await board.page()
+      await ticketOn(page, ACTIVE).childTickets[0].drops.dropInStage('Specification', false, true)
+      return page.board.tickets.find(ticket => ticket.name === 'confirm-order')!
+    }
+
+    it('should land the child in that stage, pulled out of its parent', async () => {
+      const child = await dropped()
+      expect([child.column.name, child.isPulledOut]).toEqual(['Specification', true])
+    })
+  })
+
   it('should fold a parent to its own card and show its children again', async () => {
     writeChild('confirm-order')
     const { page } = await board.page()
