@@ -36,7 +36,8 @@ from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
 from harness.installation.installer import SERVER_CHANNELS
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
-from harness.installation.project_guidelines import PROJECT_GUIDELINES, ProjectGuidelines, guideline_name
+from harness.installation.context_config import MalformedContextConfigError
+from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_annotations import LongCall, Mcp  # noqa: F401 - importing the server defines Mcp, the channel install reads
@@ -451,18 +452,19 @@ class ProjectToolsets:
 
     def _with_guidelines(self, toolsets: Iterable[ToolsetReference]) -> list[ToolsetReference]:
         """toolsets with this server's project's guidelines chosen among them. A reference whose class cannot be loaded
-        is kept, so starting records why; a guidelines folder that cannot be imported is recorded and its patterns
-        left out."""
+        is kept, so starting records why; a guideline of the project's own folder that cannot be imported is recorded
+        and left out. A config file that cannot be read is recorded, and every guideline left out, so the tool list
+        still answers with the rest while a call that needs the config says what to repair."""
         guidelines = PROJECT_GUIDELINES.of(self.project)
-        try:
-            guidelines.own_classes
-        except AgentToolSet.LOAD_FAILURES as error:
-            self.skipped.skip(f"guidelines of {self.project}", error)
-            return [reference for reference in toolsets if not self._left_out(reference, guidelines)]
-        for unloadable in guidelines.unloadable:
-            self.skipped.skip(f"guidelines of {self.project}", unloadable)
         loaded = [reference for reference in toolsets if self._loads(reference)]
-        chosen = guidelines.toolsets([reference.toolset_class for reference in loaded])
+        classes = [reference.toolset_class for reference in loaded]
+        try:
+            chosen = guidelines.toolsets(classes)
+            unloadable = guidelines.unloadable
+        except MalformedContextConfigError as unreadable:
+            chosen, unloadable = [each for each in classes if not guideline_name(each)], [unreadable]
+        for failure in unloadable:
+            self.skipped.skip(f"guidelines of {self.project}", failure)
         unloaded = [reference for reference in toolsets if reference not in loaded]
         return [*(ToolsetReference.of(toolset_class) for toolset_class in chosen), *unloaded]
 
@@ -472,12 +474,6 @@ class ProjectToolsets:
         except AgentToolSet.LOAD_FAILURES:
             return False
         return True
-
-    def _left_out(self, reference: ToolsetReference, guidelines: ProjectGuidelines) -> bool:
-        if not self._loads(reference):
-            return False
-        name = guideline_name(reference.toolset_class)
-        return bool(name) and not guidelines.uses(name)
 
     def restarted(self) -> ProjectToolsets:
         """A new server with the same toolsets, on the code as it is now. Every module from this checkout is imported

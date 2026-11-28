@@ -21,3 +21,11 @@
 **Actual** - `{"jsonrpc":"2.0","id":2,"error":{"code":0,"message":"C:\\dev\\_et\\after-1-2-1\\sparky\\work\\malformed\\.context\\config.json is not a readable JSON object (Expecting value: line 2 column 1 (char 28)); repair it before CDD changes it"}}`. After step 4 the list answers (290 tools), so the failure is not cached.
 
 **Tier that should catch it** - unit (`harness/mcp/project_guidelines_spec.py` with an unreadable config). No spec gives the per-project server a config that does not parse.
+
+## Triage (Patch)
+
+**Confirmed, blocks work (high).** Reproduced on the sandbox server (8973): `tools/list` for `work/malformed` answered the `MalformedContextConfigError` and no tools. The cause: `_with_guidelines` caught the error from `own_classes`, then called `_left_out`, which read the config again through `ProjectGuidelines.uses` and raised outside any handler.
+
+**Flow B** (the per-project tool list is covered by `harness/mcp/project_guidelines_spec.py`). Test first, seen failing: "with a project whose config.json does not parse" - ping still listed, every pattern left out, the reason recorded naming the config file.
+
+**Fix** - `ProjectToolsets._with_guidelines` chooses the guidelines in one try: an unreadable config is recorded as `guidelines of <project>` and every guideline is left out, the other toolsets served; `_left_out` is deleted. Graph and session calls that need the config still fail with the clear message. Docs: `mcp-model.md`, CDR 0005. Whether a project's tool list follows the config once it is repaired, without a restart, is sparky-02's fix.

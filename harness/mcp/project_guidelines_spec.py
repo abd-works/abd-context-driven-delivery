@@ -65,3 +65,21 @@ with description("the guidelines the cdd server serves a project"):
         with it("should record the pattern that does not import, naming its module"):
             skipped = self.host._server_for(self.broken.resolve()).skipped.as_data
             expect([item["reason"] for item in skipped]).to(contain(f"{self.module.resolve()}: SyntaxError: invalid syntax (acme_domain_driven.py, line 1)"))
+
+    with context("with a project whose config.json does not parse"):
+        with before.all:
+            self.malformed = self.folder / "malformed"
+            (self.malformed / ".context").mkdir(parents=True)
+            self.config = self.malformed / ".context" / "config.json"
+            self.config.write_text('{ "guidelines": ["stories",', encoding="utf-8")
+            self.listed = [tool["name"] for tool in self.host.tools_listed_for(self.malformed)]
+
+        with it("should still list the built-in ping"):
+            expect(self.listed).to(contain("cdd.ping"))
+
+        with it("should leave out every pattern"):
+            expect(_LERN_INSTRUCTIONS in self.listed).to(equal(False))
+
+        with it("should record why, naming the config file"):
+            skipped = self.host._server_for(self.malformed.resolve()).skipped.as_data
+            expect([item["reason"] for item in skipped][0]).to(contain(str(self.config.resolve())))
