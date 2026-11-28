@@ -1377,6 +1377,28 @@ with description("the board tools") as self:
             with it("should stay as small as a ticket with no children"):
                 expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
 
+        # The chat bar reads the overview every turn, so the active ticket in it must not grow with the board: its
+        # parent_choices named every ticket, and its stage work, which the chat bar never reads, came too.
+        with context("whose active ticket is a parent, on a board five times as big"):
+            with before.all:
+                def active_parent_on(tickets: int) -> dict:
+                    def overview(project: ProjectTools) -> dict:
+                        for number in range(tickets):
+                            project.ticket(f"ticket-{number}", *DISCOVERY_DONE, title=f"Ticket {number}")
+                        project.ticket("child-1", title="Child 1", parent="ticket-0")
+                        project.call("sessions.switch", name="ticket-0", create=True)
+                        return project.call("board.overview")["active"]
+
+                    return ProjectTools.answer_of(overview)
+
+                self.small, self.big = active_parent_on(12), active_parent_on(60)
+
+            with it("should send the active ticket at the same size, however many tickets the board holds"):
+                expect(len(json.dumps(self.big))).to(equal(len(json.dumps(self.small))))
+
+            with it("should leave out what the chat bar never reads: the parents it could take and its stage work"):
+                expect((self.big["parent_choices"], self.big["stage_work"])).to(equal(([], [])))
+
         # A ticket's idea file can run to tens of thousands of characters, as a plan does; sent in the overview, it took
         # the chat bar's answer past MCP's size limit, and the bar never draws it.
         with context("with an active ticket whose idea file is long"):

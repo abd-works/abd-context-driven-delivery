@@ -759,7 +759,8 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
 
 class OverviewTicket(Ticket):
     """*OverviewTicket* is the active ticket as `board.overview` sends it to a reader such as the chat bar, whose MCP
-    answer is cut off past its size limit: the ticket whole but for its text, with each child by its name alone. Sent whole, each child
+    answer is cut off past its size limit, and every card tool's answer: the ticket whole but for its text, the parents
+    it could take, and its stage work, with each child by its name alone. Sent whole, each child
     would carry its own progress, stage work, and children, so a ticket two levels of children deep would triple the
     answer; `board.show` keeps sending them whole for the board, where a stacked child shows in no column."""
 
@@ -776,6 +777,20 @@ class OverviewTicket(Ticket):
     def children(self) -> list[Ticket]:
         """The tickets whose session names this one's as their parent, each by its name."""
         return self._board.reads.children_of(self)
+
+    @property
+    @data_field
+    def parent_choices(self) -> list[str]:
+        """Empty: they name every ticket on the board, so the answer grew with the board, and only the board page reads
+        them, from `board.show`, where it draws a drop."""
+        return []
+
+    @property
+    @data_field
+    def stage_work(self) -> list[StageWork]:
+        """Empty: only the board page's stage heads read it, from `board.show`; the chat bar draws each fidelity from
+        `progress`."""
+        return []
 
 
 class TicketMoves:
