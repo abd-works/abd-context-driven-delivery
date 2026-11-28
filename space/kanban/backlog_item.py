@@ -176,8 +176,8 @@ class BacklogItem(BacklogOrderTools, Card):
     @noSessionLog
     def start(self, scope: str = "feature", path: str = "") -> Ticket:
         """Start the backlog item titled backlog_item: open a ticket for it in Discovery, or bring back the ticket that was moved here, with its work. Its file goes into the ticket's session folder, text and all, and the change is committed on main and pushed. Its children start with it, each as a story ticket that is its child, and it answers the ticket as the overview sends it, its text left out and its children by name. scope is feature, story, or slice; path is the folder in the repository its session works on. Then run ticket.activate to open the ticket's own worktree, and do its work in a chat started there (start_session with cwd set to the ticket's worktree), not in this chat."""
+        self._refuse_a_half_start()
         children = self.children
-        self._refuse_a_half_start(children)
         ticket = self._ticket_brought_back(self._place.ticket_folder) if self._place.holds_ticket else self._ticket_opened(scope, path)
         # An item kept inside its folder went back with the folder; a file beside it or on its own moves in now.
         if self._path.exists():
@@ -272,11 +272,12 @@ class BacklogItem(BacklogOrderTools, Card):
             else ""
         )
 
-    def _refuse_a_half_start(self, children: list[BacklogItem]) -> None:
+    def _refuse_a_half_start(self) -> None:
         """A parent starts whole or not at all: before any ticket opens, it and each of its children must still be in
         the Backlog, and each ticket it would open must have a name no session has and no other of them takes."""
-        names = [item._name_opened for item in (self, *children)]
-        for item, name in zip((self, *children), names):
+        starting = [self, *self.children]
+        names = [item._name_opened for item in starting]
+        for item, name in zip(starting, names):
             if name and names.count(name) > 1:
                 raise TicketNameTakenError(item.title, name)
 
