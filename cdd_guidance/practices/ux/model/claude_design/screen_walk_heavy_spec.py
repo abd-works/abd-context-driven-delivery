@@ -49,6 +49,14 @@ _BROKEN = """class Component extends DCLogic {
 }"""
 
 
+# A screen whose fixtures bundle could not load its story, as the LERN bundle warns when a story has no shared story.
+_WARNS = """class Component extends DCLogic {
+  renderVals() {
+    console.warn('Canvas fixtures: story "Add Line To Cart" not loaded', new Error('Story registry: unknown story "Add Line To Cart"'));
+    return { lines: [], total: '' };
+  }
+}"""
+
 # A screen with a state for each step group of a scenario with two actions, picked by the group's position.
 _FOLLOWS_EACH_GROUP = """class Component extends DCLogic {
   scenarioStates() { return {"Add a line, then remove one": [
@@ -236,6 +244,11 @@ with description("a walk of a story canvas's screens") as self:
         with it("should name the value as left out, since the bar is the canvas's control and not the screen"):
             report = _walk(self.root, "", _named_after_its_value_map(), artboard=_EMPTY_CART_SCREEN)
             expect(report.misses[:1]).to(equal(['Add Line To Cart › Add the Ace line › "Ace"']))
+
+    with context("whose screen warns while it renders"):
+        with it("should keep the warning, naming why the screen draws no data"):
+            report = _walk(self.root, _WARNS)
+            expect(report.warnings).to(equal(['Canvas fixtures: story "Add Line To Cart" not loaded Error: Story registry: unknown story "Add Line To Cart"']))
 
     with context("whose screen fails to render"):
         with before.each:

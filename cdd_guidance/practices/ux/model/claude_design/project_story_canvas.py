@@ -87,6 +87,9 @@ class WalkReport(Protocol):
     @property
     def differences(self) -> Sequence: ...
 
+    @property
+    def warnings(self) -> Sequence[str]: ...
+
     def write(self, path: Path) -> Path: ...
 
 
@@ -106,13 +109,17 @@ class RenderedStoryCanvas:
         return self.version.changed_files()
 
     def summary(self) -> str:
-        """The render in a few lines: where it went, the walk's misses, and how to publish it: a version published
+        """The render in a few lines: where it went, the walk's misses and the warnings its screens gave, and how to publish it: a version published
         before gets exactly the files that changed since, after its live canvas.json is read for people's edits; a new
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
         lines = [f"Rendered {len(self.files)} canvas files into {self.version.folder}.",
                  f"Walk: {self.walk_file} ({len(self.walk.misses)} value(s) the screens leave out or action(s) that leave the screen as it was)."]
         lines += [f"  - {miss}" for miss in self.walk.misses]
+        if self.walk.warnings:
+            lines.append(f"The screens gave {len(self.walk.warnings)} warning(s) while the walk rendered them, which often name why a screen "
+                         "draws no data, such as a story the fixtures bundle could not load because it has no shared story:")
+            lines += [f"  - {warning}" for warning in self.walk.warnings]
         if self.walk.differences:
             lines.append(f"Production views beside their prototypes: {len(self.walk.differences)} step(s) where the text differs (see {self.walk_file}).")
             lines += [f"  - {difference.line}" for difference in self.walk.differences]

@@ -65,6 +65,7 @@ class RefusedFixtures:
 class NoMisses:
     misses = []
     differences = []
+    warnings = []
 
     def write(self, path):
         Path(path).write_text("# Walk\n", encoding="utf-8")
@@ -89,6 +90,7 @@ def order_screen() -> StoryScreen:
 class MinusSignMissed:
     misses = ["Then the cart reads \u2212$5.00"]
     differences = []
+    warnings = []
 
     def write(self, path):
         Path(path).write_text("# Walk\n", encoding="utf-8")
@@ -98,6 +100,15 @@ class MinusSignMissed:
 class MinusSignWalk(QuietWalk):
     def walk(self, story_map, beside=None):
         return MinusSignMissed()
+
+
+class StoryNotLoaded(NoMisses):
+    warnings = ['Canvas fixtures: story "Order Plan" not loaded Error: Story registry: unknown story "Order Plan"']
+
+
+class StoryNotLoadedWalk(QuietWalk):
+    def walk(self, story_map, beside=None):
+        return StoryNotLoaded()
 
 
 def project_canvas(root: Path, fixtures) -> ProjectStoryCanvas:
@@ -197,6 +208,12 @@ with description("a project's story canvas rendered in one call") as self:
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
                                         fixtures=RecordedFixtures(), scope="ordering", walk_type=QuietWalk)
             expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain("titled exactly 'ordering-ux-mockup.version-1'"))
+
+    with context("when a screen warns while the walk renders it, as for a story the fixtures bundle could not load"):
+        with it("should name the warning in the summary, so the person sees why the screen draws no data"):
+            canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
+                                        fixtures=RecordedFixtures(), walk_type=StoryNotLoadedWalk)
+            expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain('  - Canvas fixtures: story "Order Plan" not loaded'))
 
     with context("when the walk names a value a Windows console cannot print"):
         with before.each:
