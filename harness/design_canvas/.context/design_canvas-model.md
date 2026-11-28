@@ -8,7 +8,7 @@ A *DesignCanvas* is the pages, boards, and artboard files of one Claude Design c
 
 ## DesignCanvas
 
-The pages, boards and artboard files of one Claude Design canvas, and the files its project folder already holds, so a practice never reads the canvas project itself.
+The pages, boards and artboard files of one Claude Design canvas, and the files its project folder already holds, so a practice never reads the canvas project itself. Drawn again over a canvas.json people arranged, it keeps each board where they moved it and the boards, pages, notes and design systems they added.
 
 + DesignCanvas(title: str, project: Path | None = None)
 ------
@@ -21,6 +21,7 @@ The pages, boards and artboard files of one Claude Design canvas, and the files 
 + artboards_in(folder: str): list[str]
 + holds(name: str): bool
 + size_of(name: str): int | None
++ layout: dict  (the canvas.json people arranged; CanvasJsonUnreadable when it is not JSON)
 + stylesheets_linked_by(names: list[str]): list[str]
 + scripts_linked_by(names: list[str]): list[str]
 + files(): dict[str, str]

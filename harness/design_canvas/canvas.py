@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, TypedDict
 
@@ -49,9 +50,18 @@ class CanvasBoard(TypedDict, total=False):
     expand: str
 
 
+CANVAS_JSON = "canvas.json"
+
+
+class CanvasJsonUnreadable(ValueError):
+    """The project's canvas.json is there but is not a canvas's JSON, so drawing the canvas again would write over the
+    edits it may hold."""
+
+
 class CanvasProject:
     """The files a canvas's project folder (``<version>/project``) already holds: the artboards people edited there,
-    the stylesheets they link, and the images they show. A canvas drawn fresh has no folder, and holds none."""
+    the stylesheets they link, the images they show, and the canvas.json people arranged (``layout``). A canvas drawn
+    fresh has no folder, and holds none."""
 
     def __init__(self, folder: Optional[Path] = None) -> None:
         self.folder = Path(folder) if folder is not None else None
@@ -70,6 +80,21 @@ class CanvasProject:
     def size_of(self, name: str) -> Optional[int]:
         """The bytes in the project's file name; none when the project does not hold it."""
         return (self.folder / name).stat().st_size if self.holds(name) else None
+
+    @cached_property
+    def layout(self) -> dict:
+        """The canvas.json the project already holds, as people left it: their pages, the boards they moved or added,
+        their notes; empty when the project holds none. Stops with *CanvasJsonUnreadable* when it is not JSON."""
+        if not self.holds(CANVAS_JSON):
+            return {}
+        file = self.folder / CANVAS_JSON
+        try:
+            found = json.loads(file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as unreadable:
+            raise CanvasJsonUnreadable(f"{file} is not a canvas's JSON ({unreadable}); mend it or remove it, then render again.") from unreadable
+        if not isinstance(found, dict):
+            raise CanvasJsonUnreadable(f"{file} holds no canvas: its JSON is not an object; mend it or remove it, then render again.")
+        return found
 
     def stylesheets_linked_by(self, names: List[str]) -> List[str]:
         """The stylesheets the project's artboards names link, each once, in the order they are first linked."""
@@ -94,7 +119,8 @@ class CanvasProject:
 
 class DesignCanvas:
     """The pages, boards and artboard files of one Claude Design canvas, with the files its project folder already
-    holds (``project``, a *CanvasProject*)."""
+    holds (``project``, a *CanvasProject*). Drawn again over a project whose canvas.json people arranged, it keeps their
+    arrangement: each board stays where they moved it, and the boards, pages, notes and design systems they added stay."""
 
     def __init__(self, title: str, project: Optional[Path] = None) -> None:
         self.title = title
@@ -118,9 +144,11 @@ class DesignCanvas:
         self.place(artboard.name, at, artboard.text)
 
     def place(self, name: str, at: CanvasBoard, text: Optional[str] = None) -> None:
-        """Place the artboard file name (its path under ``project/``) where at says; text is its file when the canvas
-        writes it, none for an artboard the project already holds, such as a screen people edited."""
-        self._boards[name] = at
+        """Place the artboard file name (its path under ``project/``) where at says, or where the project's canvas.json
+        already has it when people moved it there; text is its file when the canvas writes it, none for an artboard the
+        project already holds, such as a screen people edited."""
+        kept = self.project.layout.get("boards", {}).get(name, {})
+        self._boards[name] = {**at, **{key: kept[key] for key in ("x", "y") if key in kept}}
         self._order.append(name)
         if text is not None:
             self._files[f"{PROJECT}/{name}"] = text
@@ -134,16 +162,19 @@ class DesignCanvas:
         return {**self._files, f"{PROJECT}/canvas.json": self._canvas_json()}
 
     def _canvas_json(self) -> str:
+        layout = self.project.layout
+        pages = self._pages + [page for page in layout.get("pages", []) if page.get("id") not in {own["id"] for own in self._pages}]
+        added = {name: board for name, board in layout.get("boards", {}).items() if name not in self._boards and self.project.holds(name)}
         return json.dumps({
             "v": 3,
             "createdOnFiles": {"v": 1, "at": FILES_CREATED_AT},
             "title": self.title,
             "launch": {"view": "canvas", "page": self._launch_page},
-            "pages": self._pages,
-            "boards": self._boards,
-            "order": self._order,
-            "notes": {},
-            "designSystems": [],
+            "pages": pages,
+            "boards": {**self._boards, **added},
+            "order": self._order + list(added),
+            "notes": layout.get("notes", {}),
+            "designSystems": layout.get("designSystems", []),
         }, indent=1, ensure_ascii=False)
 
 
