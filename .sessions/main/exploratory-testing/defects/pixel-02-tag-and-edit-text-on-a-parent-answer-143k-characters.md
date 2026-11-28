@@ -29,7 +29,7 @@ af30e8874 made moves, close, archive and activate answer "with the ticket as the
 | `ticket.pull_out` (answers the child) | 2.47 | 35,407 |
 | `ticket.create` / `ticket.edit_text` on a ticket with no children | ~1.2 | 34,000-36,000 |
 
-Each child is sent whole, 35,340 characters each; the parent also sends its 2,000-character text and `parent_choices`, a list of every ticket on the board (148 names, 3,579 characters), so even a childless ticket's answer grows with the board. A parent with a 25,000-character plan and no children would also pass the limit through `edit_text`, since the text comes back in the answer.
+Each child is sent whole, 35,340 characters each; the parent also sends its 2,000-character text and `parent_choices`, a list of every ticket on the board (148 names, 3,579 characters), so even a childless ticket's answer grows with the board. A ticket with no children passes the limit through `edit_text` as soon as the plan is long, since the text comes back in the answer: `ticket.edit_text` on `big-board-ticket-070` with a 76,800-character plan answered **113,625 characters** in 2.39 s.
 
 ## Tier that should catch it
 
