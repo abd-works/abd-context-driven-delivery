@@ -475,6 +475,8 @@ The guidelines one project works with, as its `.context/config.json` says: `guid
 + own_classes: list[type]
 	// one whose module cannot be imported is left out
 + unloadable: list[GuidelineUnloadable]
++ choice: tuple
+	// its own list, CDD's list, and the folder it names, as the files say now; the error's text for a config that cannot be read; equal choices choose the same guidelines
 ----
 + uses(name: str): bool
 + works_with(guideline: type): bool

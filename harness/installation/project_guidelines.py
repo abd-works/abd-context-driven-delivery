@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Iterable
 
 from harness.agent_tools.agent_tools import AgentToolSet
-from harness.installation.context_config import ContextConfig
+from harness.installation.context_config import ContextConfig, MalformedContextConfigError
 
 # The prefix of the package each project's guidelines folder is imported as, followed by a digest of the folder's path.
 PACKAGE_PREFIX = "cdd_project_guidelines_"
@@ -140,6 +140,17 @@ class ProjectGuidelines:
         """Each guideline the project keeps in its own folder whose module could not be imported."""
         folder = self.folder
         return folder.unloadable if folder is not None else []
+
+    @property
+    def choice(self) -> tuple:
+        """What decides which guidelines the project works with, as its files say now: its own list, CDD's list, and
+        the guidelines folder it names; the error's text when its config cannot be read. Two reads give the same choice
+        when they choose the same guidelines, so a reader that chose once, such as the cdd server's toolsets for the
+        project, compares it to know when to choose again. Each config is read again only once it changes."""
+        try:
+            return (self.config.guidelines(), self._held.cdd_config.guidelines(), self.config.load().get(self.FOLDER_KEY))
+        except MalformedContextConfigError as unreadable:
+            return (str(unreadable),)
 
     def uses(self, name: str) -> bool:
         """Whether the project uses the guideline called name: its own config's list decides, else CDD's, else every

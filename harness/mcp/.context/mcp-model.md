@@ -28,7 +28,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 + diagnose(): dict[str, Any]
 + from_repo(repo: Path | str, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
 + from_refs(toolset_refs: tuple[str, ...], repo: str | None = None, project: str | None = None, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
----<<keeps one per project>>--> ProjectToolsets
+---<<keeps one per project, started again once its guidelines choice changes>>--> ProjectToolsets
 ---<<resolves call name>>--> ProjectToolsets
 ---<<creates>>--> ToolCall
 ---<<answers with the data of>>--> DataClass
@@ -96,6 +96,8 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 + tools: dict[str, AgentTool]
 + prompts: dict[str, AgentTool]
 + << composition >> skipped: SkippedTools
++ guidelines_changed: bool
+	// the project's ProjectGuidelines.choice is no longer the one start chose with; never on the checkout
 ----
 + enroll(tool: AgentTool): None
 + start(toolsets: Iterable[ToolsetReference]): None

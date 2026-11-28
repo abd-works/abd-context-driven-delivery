@@ -83,3 +83,22 @@ with description("the guidelines the cdd server serves a project"):
         with it("should record why, naming the config file"):
             skipped = self.host._server_for(self.malformed.resolve()).skipped.as_data
             expect([item["reason"] for item in skipped][0]).to(contain(str(self.config.resolve())))
+
+    with context("with a project whose list changes while the server answers it"):
+        with before.all:
+            self.changing = self.folder / "changing"
+            shutil.copytree(_ACME, self.changing)
+            self.host.tools_listed_for(self.changing)
+            (self.changing / ".context" / "config.json").write_text(
+                '{"guidelines_folder": "guidelines", "guidelines": ["stories", "ddd", "lern_domain_driven"]}', encoding="utf-8"
+            )
+            self.listed = [tool["name"] for tool in self.host.tools_listed_for(self.changing)]
+
+        with it("should list the pattern its list now names"):
+            expect(self.listed).to(contain(_LERN_INSTRUCTIONS))
+
+        with it("should no longer list the pattern its list left"):
+            expect(_ACME_INSTRUCTIONS in self.listed).to(equal(False))
+
+        with it("should answer a call of the pattern its list now names"):
+            expect(str(self.host.dispatch(_LERN_INSTRUCTIONS, {}, self.changing))).to(contain("LERN"))

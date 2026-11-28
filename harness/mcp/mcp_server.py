@@ -386,6 +386,8 @@ class ProjectToolsets:
         self._prompts: dict[str, AgentTool] = {}
         self.skipped = SkippedTools("MCP", "tools")
         self._toolsets: tuple[ToolsetReference, ...] = ()
+        # The project's guidelines choice the server was started with (ProjectGuidelines.choice); none on the checkout.
+        self._guidelines_choice: tuple | None = None
 
     @property
     def tools(self) -> dict[str, AgentTool]:
@@ -456,6 +458,7 @@ class ProjectToolsets:
         and left out. A config file that cannot be read is recorded, and every guideline left out, so the tool list
         still answers with the rest while a call that needs the config says what to repair."""
         guidelines = PROJECT_GUIDELINES.of(self.project)
+        self._guidelines_choice = guidelines.choice
         loaded = [reference for reference in toolsets if self._loads(reference)]
         classes = [reference.toolset_class for reference in loaded]
         try:
@@ -467,6 +470,12 @@ class ProjectToolsets:
             self.skipped.skip(f"guidelines of {self.project}", failure)
         unloaded = [reference for reference in toolsets if reference not in loaded]
         return [*(ToolsetReference.of(toolset_class) for toolset_class in chosen), *unloaded]
+
+    @property
+    def guidelines_changed(self) -> bool:
+        """Whether the project's guidelines choice is no longer the one the server was started with, such as after its
+        ``guidelines`` list was edited; never on the checkout, which serves every toolset it defines."""
+        return self._guidelines_choice is not None and PROJECT_GUIDELINES.of(self.project).choice != self._guidelines_choice
 
     def _loads(self, reference: ToolsetReference) -> bool:
         try:
@@ -715,10 +724,11 @@ class McpHost:
             return sorted(self._servers)
 
     def _server_for(self, project: Path) -> ProjectToolsets:
-        """The toolsets working on ``project``, started the first time a call names it."""
+        """The toolsets working on ``project``, started the first time a call names it, and started again once the
+        project's guidelines choice changes, so its tool list and its calls follow its list as its graph does."""
         with self._servers_lock:
             server = self._servers.get(project)
-            if server is None:
+            if server is None or server.guidelines_changed:
                 server = self._checkout_toolsets.for_project(project)
                 self._servers[project] = server
             return server
