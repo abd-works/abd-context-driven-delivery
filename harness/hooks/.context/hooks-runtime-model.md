@@ -115,6 +115,8 @@ Install-time writer for hook artifacts. Same walk as markdown and MCP; only the 
 
 + HookHandlersFile(path: Path)
 ------
++ project: Path
+	// the folder holding the file's IDE folder, the project the install was into, as InstallTarget.project names it
 + handlers: list[dict]
 	// { event, operation, ref } each; a malformed file raises HooksFileUnreadable
 + refs: tuple[ToolsetReference, ...]
@@ -228,17 +230,21 @@ One annotated operation that may run for an event.
 
 ## HandlerCatalog                                                 <!-- Md -->
 
-The toolsets whose hooks the server runs.
+The toolsets whose hooks the server runs. A catalog of one project's hooks also holds the guidelines that project keeps in its own guidelines folder (harness/graph/.context/cdr/0005), the folder imported first as the project's own package, so a hook an install listed under that package loads.
 
-+ HandlerCatalog(toolsets: list[ToolsetReference | AgentToolSet], repo_root: Path | None = None)
++ HandlerCatalog(toolsets: list[ToolsetReference | AgentToolSet], repo_root: Path | None = None, project: Path | None = None)
 	// the toolsets named by their reference, or handed in made, as a spec's fake is; each is made with item.made()
 	// a toolset whose @Hooks(deploy=False) keeps it out of install is left out
+	// with a project: then each guideline class PROJECT_GUIDELINES.of(project).own_classes gives that toolsets did not already make
+	-> ProjectGuidelines.own_classes
 ------
 + << composition >> toolsets: list[AgentToolSet]
 	// skips toolsets whose class is annotated @hosted_only
 + repo_root: Path | None
++ project: Path | None
+	// the project whose hooks the catalog holds; none for a catalog of no project, as a spec's is
 + failures: list[tuple[str, BaseException]]
-	// a reference that does not load (bad reference, missing module or class, not a toolset, constructor mismatch)
+	// a reference that does not load (bad reference, missing module or class, not a toolset, constructor mismatch), and "guidelines of <project>" for a guidelines folder that does not import
 + event_names: list[str]
 ----
 + for_event(event_name: str): list[HookHandler]
@@ -262,12 +268,15 @@ The hooks of one checkout, loaded once in its hook daemon. It runs the enabled h
 + HookServer(repo_root: Path, catalog: HandlerCatalog)
 ------
 + << association >> catalog: HandlerCatalog
++ << composition >> project_catalogs: dict[Path, HandlerCatalog]
+	// the catalog of each other project an event came from, holding only that project's own guidelines, made at its first event and kept; its failures join skipped
 + << composition >> skipped: SkippedTools
 	// harness/installation's one record of what a server skipped, shared with the cdd server: skip, as_data, notice, notify
 ----
 + from_repository(toolsets: RepositoryToolsets): HookServer
-	// the toolsets the hook-handlers.json of every hook-running IDE folder lists (InstalledHookHandlers), else every class the repository defines; every module is imported either way
+	// the toolsets the hook-handlers.json of every hook-running IDE folder lists (InstalledHookHandlers), else every class the repository defines; every module is imported either way; the catalog's project is the checkout
 + from_handlers(handlers: Path, repo: Path): HookServer
+	// the catalog's project is the one the file was installed into (HookHandlersFile.project)
 	-> SkippedTools.notify()
 + handle_stdin(raw: bytes): HookResult
 	// empty or unreadable raw → permission allow
@@ -281,6 +290,7 @@ The hooks of one checkout, loaded once in its hook daemon. It runs the enabled h
 	// no event → permission allow
 	-> HookPayload.received_in(repo_root)
 	-> HandlerCatalog.for_event
+	// then, for an event whose project is not the catalog's, the handlers of that project's catalog in project_catalogs
 	-> HookHandler.is_enabled
 	-> HookHandler.invoke
 	-> HookResult.merge

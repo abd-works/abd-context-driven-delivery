@@ -1053,3 +1053,65 @@ with description("a hook result"):
         with it("should put the description before the note it has for the agent"):
             described = HookResult(messages=HookMessages(agent_message="a note")).with_description("the handler")
             expect(described.messages.agent_message).to(equal("the handler\na note"))
+
+
+# A project that lists hooked_domain_driven, a pattern it keeps in its own guidelines folder with a postToolUse hook.
+_HOOKED_PROJECT = Path(__file__).resolve().parent / "fixtures" / "project_with_hook"
+
+
+def _edit_in(project: Path) -> HookPayload:
+    return HookPayload({
+        "hook_event_name": "postToolUse",
+        "tool_name": "Write",
+        "workspace_roots": [str(project)],
+        "tool_input": {"file_path": str(project / "src" / "cart.ts")},
+    })
+
+
+with description("a hook server answering a project that keeps its own pattern") as self:
+
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-own-pattern-hook-"))
+        self.project = self.folder / "hooked"
+        shutil.copytree(_HOOKED_PROJECT, self.project)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with an edit in the project"):
+        with it("should answer with the pattern's hook"):
+            server = HookServer(_REPO_ROOT, HandlerCatalog([], _REPO_ROOT))
+            expect(server.dispatch(_edit_in(self.project)).messages.additional_context).to(equal("the project's own pattern ran"))
+
+    with context("with the handlers an install into the project listed under the project's package"):
+        with before.each:
+            from harness.installation.project_guidelines import GuidelinesFolder
+            from harness.hooks.hooks import HookHandlersFile
+
+            package = GuidelinesFolder(self.project / "guidelines").package
+            self.handlers = HookHandlersFile(self.project / ".cursor" / HookHandlersFile.NAME)
+            self.handlers.write([{
+                "event": "postToolUse",
+                "operation": "mark_edit",
+                "ref": f"{package}.hooked_domain_driven.hooked_domain_driven:HookedDomainDriven",
+            }])
+            self.server = HookServer.from_handlers(self.handlers.path, repo=_REPO_ROOT)
+
+        with it("should skip no handler"):
+            expect(self.server.skipped.as_data).to(equal([]))
+
+        with it("should answer an edit in the project with the pattern's hook once"):
+            expect(self.server.dispatch(_edit_in(self.project)).messages.additional_context).to(equal("the project's own pattern ran"))
+
+    with context("with a project whose guidelines folder does not import"):
+        with before.each:
+            module = self.project / "guidelines" / "hooked_domain_driven" / "hooked_domain_driven.py"
+            module.write_text("def unfinished(:\n", encoding="utf-8")
+            self.server = HookServer(_REPO_ROOT, HandlerCatalog([], _REPO_ROOT))
+            self.answer = self.server.dispatch(_edit_in(self.project)).as_dict()
+
+        with it("should still allow the edit"):
+            expect(self.answer).to(equal({"permission": "allow"}))
+
+        with it("should record the project's guidelines as skipped"):
+            expect([item["tool"] for item in self.server.skipped.as_data]).to(equal([f"guidelines of {self.project.resolve()}"]))
