@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import PracticeSessionOutput
     from space.session.session import Session
+    from space.session.session_record import SessionFields
 
 # How long a page's waiting read of the guidance selection waits for a change before answering it unchanged, and how
 # often it looks for a change another process wrote.
@@ -273,24 +274,44 @@ class GuidanceSelection:
 
     def toggle(self, part: SelectionPart, name: str) -> GuidanceSelection:
         """Select the stage, practice, or format group called name beside those selected, or no longer; before anyone
-        chose stages, a stage toggles beside the one the session's ticket stands in."""
-        if part == "stage":
-            self.select(_toggled([stage.name for stage in self.stages if stage.is_selected], name), None, None)
-        elif part == "practice":
-            self.select(None, _toggled([practice.key for practice in self.practices if practice.is_selected], name), None)
-        elif part == "format":
-            self.select(None, None, _toggled([group.label for group in self.formats if group.is_selected], name))
-        else:
+        chose stages, a stage toggles beside the one the session's ticket stands in. The selection is read and changed in
+        the one held write of the session's record, so a press another caller makes at the same moment is applied to
+        what this one wrote, and neither is lost."""
+        if part not in ("stage", "practice", "format"):
             raise UnknownSelectionPart(part)
+        # The ticket's stage is read before session.json is held, since reading it reads the board.
+        _ = self._chosen_stages
+
+        def toggled(fields) -> None:
+            self._session.record.read_again()
+            self._selecting(*self._toggled_parts(part, name))(fields)
+
+        self._session.record.update(toggled, f"guidance {part} {name} pressed")
+        self.changed()
         return self
 
     def select(self, stages: list[str] | None, practices: list[str] | None, formats: list[str] | None) -> None:
         """Select exactly these stages, practices, and format groups, each list in place of what was selected and a list
         left out unchanged, in one write of the session's record, raising the version once for the whole change."""
+        self._session.record.update(self._selecting(stages, practices, formats), f"guidance stages {stages}, practices {practices}, formats {formats}")
+        self.changed()
+
+    def _toggled_parts(self, part: SelectionPart, name: str) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
+        """The stages, practices, and format groups selected once name is pressed in part, as ``select`` takes them: the
+        part pressed with name taken out or put in, and the others left out."""
+        if part == "stage":
+            return _toggled([stage.name for stage in self.stages if stage.is_selected], name), None, None
+        if part == "practice":
+            return None, _toggled([practice.key for practice in self.practices if practice.is_selected], name), None
+        return None, None, _toggled([group.label for group in self.formats if group.is_selected], name)
+
+    def _selecting(self, stages: list[str] | None, practices: list[str] | None, formats: list[str] | None) -> Callable[[SessionFields], None]:
+        """The change to the session's fields that selects exactly these stages, practices, and format groups, worked out
+        from the selection as it is read now."""
         groups = {group.label: group for group in self.formats} if formats is not None else {}
         chosen_formats = self._format_fields(groups, formats or [])
 
-        def selected(fields) -> None:
+        def selected(fields: SessionFields) -> None:
             if practices is not None:
                 for output in self._outputs:
                     fields.practice(output.name).enabled = output.name in practices
@@ -299,8 +320,7 @@ class GuidanceSelection:
             for (practice, fidelity), chosen in chosen_formats.items():
                 fields.practice(practice).fidelity(fidelity).formats = chosen
 
-        self._session.record.update(selected, f"guidance stages {stages}, practices {practices}, formats {formats}")
-        self.changed()
+        return selected
 
     def _format_fields(self, groups: dict[str, FormatGroup], formats: list[str]) -> dict[tuple[str, str], list[str]]:
         """The formats each fidelity offering a group keeps chosen once exactly the groups called formats are chosen,
