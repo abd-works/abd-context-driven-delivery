@@ -21,3 +21,11 @@
 **Actual** - Step 3 exits 0 in 3.7 s with no output; the dummy web server (pid 5820) is gone, and 8923 is now held by a new cdd server (pid 61516, `/ping` -> `{"ok":true,...}`). Step 4 exits 1 with `PingReplyUnreadable: the program answering on port 8923 is no cdd server this code can read: its ping reply is not JSON: 'hello from another program'` and the dummy keeps the port. The same 404 reading makes `McpDaemon.running()`/`is_running()` answer "not running" and `McpDaemon.stop()` stop the foreign process.
 
 **Tier that should catch it** - unit for `McpAddress.ping_answer` with a reply double of status 404 and of 200 JSON without `ok` (the spec covers only 200 JSON and 200 non-JSON), heavy for `connect.py --start` against a real foreign listener. No test puts a web server that is not cdd on the port.
+
+## Triage (Splice)
+
+**Confirmed (root reproduced). Severity: wrong result. Not fixed by Splice: every part is in `harness/mcp/`, which Patch owns.**
+
+- Reproduced the reading that leads to the stop in `C:\dev\_et\after-1-2-1\splice`: with `dummy.py 8984 http404` on the port, `McpAddress(8984).ping_answer(3)` answers `None`, the same as nothing listening, so `connect.py --start` (`ensure_server`) and `McpDaemon.running` read the port as free and `ServerDaemon._started` stops its holder. I did not rerun `connect.py --start` against it; Bolt's run shows the stop.
+- Where it lives: `harness/mcp/mcp_address.py` `McpAddress.ping_answer` (`text = ... if reply.status == 200 else ""`, then `None` unless `answer.get("ok")`); the stop is `harness/process/server_daemon.py` `ServerDaemon._started`. Nothing in `harness/chat-ui` or `harness/diagnostics` takes part: the chat bar never starts or pings the server's port itself.
+- Recommendation for Patch: any HTTP reply on the port means a program is answering there. Have `ping_answer` raise *PingReplyUnreadable* (naming the status and the body) for a status other than 200 and for 200 JSON without `"ok": true`, keeping `None` for a connect or read that gets no reply; unit specs with reply doubles of 404 and of 200 JSON without `ok`, and a heavy spec of `connect.py --start` against a real foreign web server that checks the server is still running afterwards.
