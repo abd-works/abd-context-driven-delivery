@@ -22,3 +22,9 @@
 **Actual** - `work\repo-gift-wrap` is a worktree on `gift-wrap` at `a60e8d1 unrelated work on gift-wrap`, based on the old commit, not on main; the ticket now carries another person's work and none of main's.
 
 **Tier that should catch it** - unit (a `MockGit` with a branch already present, through `free_name_for`/`open_ticket`); no spec gives the git fake a pre-existing branch of a new card's name.
+
+## Triage (Mender)
+
+**Confirmed as described; a question for the person**, severity **question** (it becomes a wrong result the day someone closes the ticket with "merge into the default branch"). From the code: `CardPlacement.free_name_for` asks only `sessions.named(name)` and `sessions.folder_of(name)`, never the repository's branches, and `TicketCheckout` opens the ticket's worktree on the branch of its name when one exists. Nothing changed for it.
+
+**Recommendation** - refuse the name, as a session's name is refused: a branch of the new ticket's name, local or on origin, makes `free_name_for` raise `TicketNameTakenError` (worded for the branch, such as "a branch named gift-wrap already exists; give 'Gift wrap' another title"), before any folder, file, or branch is made. With widget-02's fix a parent's start checks every child's name first, so such a child refuses the whole start with nothing moved. Taking over the branch is right only when the branch is the ticket's own, which a ticket made a second ago never has; a fresh branch from main under the same name is not possible while the old one exists, and renaming silently would give the ticket a name the person did not choose. The check reads `board.repo`'s branches inside `space/kanban/board.py`, so it is Mender's to make once the person agrees, with a unit example on `MockGit` holding a branch of the new card's name.
