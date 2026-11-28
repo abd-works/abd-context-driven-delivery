@@ -131,3 +131,8 @@ with description("the patterns a graph overlays for a project"):
         with it("should tell a worker that builds it which project its patterns are chosen among"):
             order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(self.graph))
             expect(BuildOrder.from_text(order.text).patterns_project).to(equal(self.acme.resolve()))
+
+        with it("should tell a worker that builds it which folder the graph is kept in"):
+            self.graph.kept_in = self.acme / ".sessions" / "checkout-flow"
+            order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(self.graph))
+            expect(BuildOrder.from_text(order.text).kept_in).to(equal(self.graph.kept_in))
