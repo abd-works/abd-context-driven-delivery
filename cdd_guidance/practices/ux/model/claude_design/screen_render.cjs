@@ -7,7 +7,9 @@
 // that renders function and class components once, with hooks answering their first value, and the artboard's
 // DCLogic built with the props given, mounted, and given time to settle on a fake clock before it is drawn. The x-dc
 // template is drawn with sc-if, sc-for, x-import (a component from the global scope), and dc-import (another artboard
-// beside it). What the screen shows is its text, the values of its fields, and its aria-labels.
+// beside it). What the screen shows is its text, the values of its fields, and its aria-labels; an element marked
+// data-canvas-control, such as a fixture screen's bar with its list of scenarios, is the canvas's own control and is
+// left out with everything inside it (fixture_screen.py, CANVAS_CONTROL).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +21,7 @@ const BLOCK = new Set(['address', 'article', 'aside', 'blockquote', 'br', 'dd', 
   'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'label', 'legend', 'li', 'main', 'nav', 'ol',
   'option', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul', 'button']);
 const SILENT = new Set(['script', 'style', 'template', 'helmet', 'title', 'meta', 'link', 'head']);
+const CANVAS_CONTROL = 'data-canvas-control';
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 // How long, on the fake clock, a screen may take to settle after it mounts.
 const SETTLE_MS = 15000;
@@ -129,7 +132,7 @@ function draw(node, out) {
 }
 
 function drawHost(tag, props, out) {
-  if (SILENT.has(tag)) return;
+  if (SILENT.has(tag) || props[CANVAS_CONTROL] !== undefined) return;
   // A block element starts a line; an inline one is kept apart from its neighbours by a space, so two prices drawn
   // side by side read as two prices.
   const block = BLOCK.has(tag);

@@ -33,3 +33,13 @@ The rendered text is `Back to the story map\n← Story map\nScenario\nLoad a sce
 Unit (`screen_walk_spec.py`): a walk over a screen whose markup omits the value but whose scenario name contains it. The specs use scenario names that do not repeat the quoted value, or screens that draw it, so the leak through the bar never shows.
 
 ## Also seen by
+
+## Triage (Brush)
+
+- **Result:** confirmed. **Severity:** wrong result (high: the only gate before publishing passed screens that leave values out).
+- **Reproduced:** in `C:\dev\_et\after-1-2-1\brush\work\lern` with Rivet's `make_lern.py` and `render_lern.py`: walk.md listed `"Plan01"` as Found on `Story Number 02 › Customer orders the Plan01 plan`, and `screen_render.cjs` drew the screen as `... Load a scenario… / Customer orders the Plan01 plan / Story Number 02 / Plan`.
+- **Cause:** `screen_render.cjs` drew every element of the artboard, the fixture bar's `<select>` and its `<option>` scenario names included, so a value in a scenario's name counted as shown.
+- **Flow:** B for the renderer boundary (`screen_walk_heavy_spec.py` already runs `screen_render.cjs` for real). Failing heavy example first: a walk over a real `FixtureScreen` that never draws a line, its scenario named `Add the Ace line` (red: `"Ace"` reported found); unit example in `fixture_screen_spec.py` that the bar carries the mark.
+- **Fix:** the bar's root is marked `data-canvas-control` (`fixture_screen.py`, `CANVAS_CONTROL`), and `screen_render.cjs` leaves every element carrying that mark, with everything inside it, out of the text a screen shows. `story_canvas.md` (`walk-before-publish`) says so.
+- **After the fix:** the same render reports `"Plan01"` missing on both Story 02 scenarios. It also reports the Givens of every story as missing (`"Plan00"` before the order exists): Rivet's test screens draw only `order.plan`, so those values had passed on the bar alone. That is the walk now telling the truth.
+- **Left as is:** a screen artboard written before this change keeps its unmarked bar until the next render that hands that screen in (`ProjectStoryCanvas.render` writes only the screens it is given), so its walk can still read the bar.
