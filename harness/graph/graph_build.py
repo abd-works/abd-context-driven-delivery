@@ -123,16 +123,18 @@ class BuildTask:
 
 class BuildOrderDocument(TypedDict):
     """A build order as the server writes it for the worker: the task, the scope the worker reads (its folder, the files
-    it is limited to, and whether it stands on the whole working copy), each chosen practice's source root, the pattern
-    overlays, the graph before the step (written in, or named by the file of the worker's last answer), the
+    it is limited to, and whether it stands on the whole working copy), the folder the graph is kept in, each chosen
+    practice's source root, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
     modules that register the practices and patterns the graph holds, and the keys of the practices it holds."""
 
     task: BuildTaskDocument
     folder: str
     named: list[str] | None
     over_whole: bool
+    kept_in: str
     roots: dict[str, str]
     overlays: list[str]
+    patterns_project: str
     state: GraphDocument | None
     state_file: str
     modules: list[str]
@@ -162,8 +164,10 @@ class BuildOrder:
             "folder": "" if scope.folder is None else str(scope.folder),
             "named": None if scope.named is None else [str(path) for path in scope.named],
             "over_whole": scope.over_whole,
+            "kept_in": "" if graph.kept_in is None else str(graph.kept_in),
             "roots": {key: str(root) for key, root in graph.practices.roots_by_key.items()},
             "overlays": list(graph.overlays),
+            "patterns_project": "" if graph.patterns_project is None else str(graph.patterns_project),
             "state": before.document if isinstance(before, SavedGraph) else None,
             "state_file": str(before) if isinstance(before, Path) else "",
             "modules": sorted({type(item).__module__ for item in [*graph.practices.held.values(), *graph.applied_patterns.patterns]}),
@@ -186,6 +190,13 @@ class BuildOrder:
         return LoadScope(folder, None if named is None else [Path(path) for path in named], over_whole=bool(document.get("over_whole")))
 
     @property
+    def kept_in(self) -> Path | None:
+        """The folder the graph is kept in, a session's own folder, where the worker saves it as the server would; none
+        for a graph no session holds, which saves in the folder it loads."""
+        named = self._document.get("kept_in")
+        return Path(named) if named else None
+
+    @property
     def roots(self) -> dict[str, Path]:
         """Each chosen practice's source root, by the practice's key."""
         return {key: Path(root) for key, root in (self._document.get("roots") or {}).items()}
@@ -193,6 +204,12 @@ class BuildOrder:
     @property
     def overlays(self) -> list[str]:
         return list(self._document.get("overlays") or [])
+
+    @property
+    def patterns_project(self) -> Path | None:
+        """The project whose patterns the graph's overlays are chosen among; none for a graph no project holds."""
+        named = self._document.get("patterns_project")
+        return Path(named) if named else None
 
     @property
     def modules(self) -> list[str]:
@@ -354,8 +371,11 @@ class GraphBuild:
         the server never serialises the graph it built a second time."""
         graph = self.graph
         graph.scope = order.scope
+        graph.kept_in = order.kept_in
         held = graph.practices.held
         graph.practices.choose({held[key]: root for key, root in order.roots.items()})
+        if order.patterns_project is not None:
+            graph.use_patterns_of(order.patterns_project)
         graph.overlays = order.overlays
         graph.schema_edges.syncs = False
         with BuildReads():

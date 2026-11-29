@@ -124,6 +124,13 @@ class HookHandlersFile(_HooksJsonFile):
     NAME = "hook-handlers.json"
 
     @property
+    def project(self) -> Path:
+        """The project the install that wrote the file was into: the folder holding its IDE folder, as the install's
+        *InstallTarget* names it. A handler on a guideline the project keeps in its own guidelines folder is named
+        under that project's package, which the hook server imports from it."""
+        return self.path.resolve().parent.parent
+
+    @property
     def handlers(self) -> list[dict[str, str]]:
         return [dict(item) for item in self._file.read().get("handlers") or [] if isinstance(item, dict)]
 

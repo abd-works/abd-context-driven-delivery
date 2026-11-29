@@ -18,6 +18,7 @@ from space.repo.built_once import BuiltOnce
 from space.repo.repo import Repo
 from space.kanban.progress_cache import PROGRESS_CACHE_FILE  # registers the board's progress caches as left out of every save
 from space.session.session_saves import SessionSaves
+from space.session import session_folder  # noqa: F401 - registers the folders a removal sets aside as left out of every save
 
 _WAIT_SECONDS = 20
 # No settle: every example queues its one change before it waits, so nothing is left to gather into the commit.
@@ -92,6 +93,19 @@ with description("the saves of a real clone's session folders on main"):
 
         with it("should leave the cache out of the commit, in a project whose own .gitignore does not name it"):
             expect(_git(self.clone, "ls-files", ".sessions").splitlines()).to(equal([".sessions/.gitignore", ".sessions/checkout-flow/session.json"]))
+
+    # A delete sets the session's folder aside before it removes it, and what cannot be removed stays there for a while.
+    with context("that is queued while a removal has left a session's files set aside"):
+        with before.each:
+            left = self.folder / "_removing-pet-visits"
+            (left / "spike").mkdir(parents=True)
+            (left / "session.json").write_text("{}\n", encoding="utf-8")
+            (left / "spike" / "a.txt").write_text("x\n", encoding="utf-8")
+            self.saves.later("sessions: pet-visits removed")
+            _until(lambda: _subject(self.origin) == "sessions: pet-visits removed")
+
+        with it("should push none of the set-aside files to origin"):
+            expect(_git(self.origin, "ls-tree", "-r", "--name-only", "main", ".sessions").splitlines()).to(equal([".sessions/.gitignore", ".sessions/checkout-flow/session.json"]))
 
     # A tool call commits or merges in the same folder while the saves' thread commits: two at once fail on index.lock.
     with context("that a tool call is writing the clone's index when a change is queued"):

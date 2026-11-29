@@ -22,6 +22,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from space.kanban.board import (
     RequiredFidelity,
     BACKLOG_COLUMN,
+    CardNotInColumnError,
     COMPLETE_COLUMN,
     Board,
     Card,
@@ -195,7 +196,7 @@ class TicketCheckoutTools:
         """Make chat, the id of a connected chat, ticket's chat, kept in its session.json, so every command the board sends for ticket goes there and no chat named after it is looked for; an empty chat gives ticket back to the chat named after it."""
         self.session.checkout.assign_chat(chat)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -217,10 +218,6 @@ class TicketCheckoutTools:
 
 
 
-def in_answer(moved: Ticket | BacklogItem) -> Ticket | BacklogItem:
-    """What a move answers with: a ticket as `Ticket.in_answer` sends it, a backlog item as it is."""
-    return moved.in_answer() if isinstance(moved, Ticket) else moved
-
 @hosted_only
 class TicketMoveTools:
     """A ticket's published moves through the columns: Move next, Move previous, a drag into a stage, and a drag above
@@ -240,20 +237,23 @@ class TicketMoveTools:
     @noSessionLog
     def move_previous(self) -> Ticket | BacklogItem:
         """Move ticket back: from Done to its stage's In progress, from In progress to the previous column's Done. Out of Complete it reopens in Hardening, the last stage; out of Discovery it goes to the Backlog with its work, but main stays in Discovery. A ticket with children moves only with them, so it is refused."""
-        return in_answer(self.moves.move_previous())
+        return self.moves.move_previous().in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def move_to(self, stage: str, done: bool = False) -> Ticket | BacklogItem:
         """Move ticket straight into stage's In progress, or its Done when done is true, whatever its work; dragging a card does this. Out of Complete it reopens first. Into the Backlog, from any column, it becomes a backlog item that keeps its whole folder, and its children go with it, each an item of its own. Into a stage, a ticket with children moves only with them, so it is refused."""
-        return in_answer(self.moves.move_to(stage, done))
+        return self.moves.move_to(stage, done).in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def move_before(self, other: Ticket) -> Ticket:
-        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused."""
+        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
+        for card in (self, other):
+            if card.is_stacked:
+                raise CardNotInColumnError(card.key, other.column.name)
         beside = self.moves.move_beside(other)
         Card.move_before(beside, other)
         return beside.in_answer()
@@ -276,9 +276,10 @@ class TicketTreeTools:
     @agent_tool
     @noSessionLog
     def add_child(self, title: str) -> Ticket:
-        """Open a child ticket of ticket titled title, a story In progress in Discovery, working where ticket works. A title that gives no name, one too long, or the name of a ticket already there is refused, as for any new ticket. Committed on main and pushed."""
+        """Open a child ticket of ticket titled title, a story In progress in Discovery, working where ticket works. A title that gives no name, one too long, or the name of a ticket already there is refused, as for any new ticket, and a closed ticket takes no child. Committed on main and pushed."""
+        self.tree.refuse_a_new_child()
         placement = self.board.placement
-        return placement.ticket_of(self.session.hierarchy.open_child(placement.free_name_for(title), title, scope="story"))
+        return placement.ticket_of(self.session.hierarchy.open_child(placement.free_name_for(title), title, scope="story")).in_answer()
 
     @mcp
     @agent_tool
@@ -289,18 +290,20 @@ class TicketTreeTools:
             raise NotAChildError(self.name)
         self.session.hierarchy.mark_pulled_out()
         self.forget_reads()
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def reassign_parent(self, parent: Ticket | None = None) -> Ticket:
-        """Make parent ticket's parent, as dragging ticket onto it does, or none, so ticket is a ticket of its own (Alt-dragging it out of its parent); either way it is no longer pulled out. Committed on main and pushed."""
+        """Make parent ticket's parent, as dragging ticket onto it does, or none, so ticket is a ticket of its own (Alt-dragging it out of its parent); either way it is no longer pulled out. A closed parent is refused with ClosedTicketTakesNoChildError. Committed on main and pushed."""
+        if parent is not None:
+            parent.tree.refuse_a_new_child()
         if parent is not None and not self.session.hierarchy.can_take_parent(parent.session):
             raise ParentLoopError(self.name, parent.name)
         self.session.hierarchy.set_parent(parent.session if parent is not None else None)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
 
 @hosted_only
@@ -314,6 +317,7 @@ class TicketEnding:
     board: Board
     checkout: TicketCheckout
     board_fields: OwnedFields
+    tree: TicketTree
 
     def _refuse_main(self, action: str) -> None:
         self.session.refuse_if_main(action)
@@ -327,8 +331,9 @@ class TicketEnding:
     @agent_tool
     @noSessionLog
     def close(self, leaving: list[str] | None = None) -> Ticket:
-        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes."""
+        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes."""
         self._refuse_main("close")
+        self.tree.refuse_closing_before_children()
         chosen = Leaving(leaving or [])
         checkout = self.checkout
         checkout.refuse_edits_merge_would_overwrite(chosen)
@@ -398,7 +403,7 @@ class TicketTextTools:
         self._refuse_main("have its text edited")
         self.session.keep_text(text)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
     @mcp
     @agent_tool
@@ -408,7 +413,7 @@ class TicketTextTools:
         self._refuse_main("be tagged")
         self.session.add_tag(word)
         self.forget_reads()
-        return self
+        return self.in_answer()
 
 
 @identity("name")
@@ -466,7 +471,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         opened = board.placement.open_ticket(title, scope, path)
         if parent:
             opened.session.hierarchy.set_parent(board.sessions.named(parent))
-        return opened
+        return opened.in_answer()
 
     @property
     @data_field
@@ -593,14 +598,16 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @property
     @data_field
     def drop_targets(self) -> list[str]:
-        """The columns besides the stages a person can drop it on. The Backlog takes any ticket, which keeps its whole
-        folder there. Complete takes any ticket not closed yet, from whatever stage it reached: an open one through its
-        Close dialog, because closing it asks what to do with its work, and one not opened at once. A parent waits for
-        its children, since it moves only with them."""
+        """The columns a person can drop it on, in the board's order, so the page lights only a list the drop lands in.
+        The Backlog takes any ticket, which keeps its whole folder there. Every stage takes a ticket with no children; a
+        parent moves only with its children, so no stage takes it. Complete takes any ticket not closed yet, from
+        whatever stage it reached: an open one through its Close dialog, because closing it asks what to do with its
+        work, and one not opened at once; a parent waits for its children to close first."""
         if self.is_main:
             return []
-        closes = not self.is_closed and not any(not child.is_closed for child in self.children)
-        return [BACKLOG_COLUMN, *([COMPLETE_COLUMN] if closes else [])]
+        stages = [] if self.children else [stage.name for stage in self._board.stages]
+        closes = not self.is_closed and not self.tree.waits_for_children
+        return [BACKLOG_COLUMN, *stages, *([COMPLETE_COLUMN] if closes else [])]
 
     @property
     @data_field
@@ -748,16 +755,19 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         return OverviewTicket(self._session, self._board)
 
     def in_answer(self) -> OverviewTicket:
-        """This ticket as a move, a close, an archive, or an activate answers with it: as the overview sends it, since a
-        plan kept in the idea file runs to tens of thousands of characters and took the answer past MCP's size limit, so
-        the agent that moved the ticket could not read what came of it. The board reads the board again after each of
-        them, and `ticket.show` sends the text."""
+        """This ticket as every published tool that answers with it does, a move, a close, a tag, or a child added alike: as
+        the overview sends it, since a plan kept in the idea file runs to tens of thousands of characters, and each child
+        sent whole doubles it again, which took the answer past MCP's size limit, so the agent that called the tool could
+        not read what came of it. The board reads the board again after each of
+        them; `board.show` sends the text, and it is the ticket's idea file, `<name>.md`, beside `session.session_file`
+        under `session.root`, the repository's own folder, which every answer names."""
         return self.in_overview()
 
 
 class OverviewTicket(Ticket):
     """*OverviewTicket* is the active ticket as `board.overview` sends it to a reader such as the chat bar, whose MCP
-    answer is cut off past its size limit: the ticket whole but for its text, with each child by its name alone. Sent whole, each child
+    answer is cut off past its size limit, and every card tool's answer: the ticket whole but for its text, the parents
+    it could take, and its stage work, with each child by its name alone. Sent whole, each child
     would carry its own progress, stage work, and children, so a ticket two levels of children deep would triple the
     answer; `board.show` keeps sending them whole for the board, where a stacked child shows in no column."""
 
@@ -765,7 +775,8 @@ class OverviewTicket(Ticket):
     @data_field
     def text(self) -> str:
         """Empty: the reader draws no ticket text, and a plan kept in the idea file runs to tens of thousands of
-        characters, which took the answer past its size limit. `board.show` and `ticket.show` send it."""
+        characters, which took the answer past its size limit. `board.show` sends it, and the ticket's idea file holds it,
+        `<name>.md` beside `session.session_file` under `session.root`."""
         return ""
 
     @property
@@ -773,6 +784,20 @@ class OverviewTicket(Ticket):
     def children(self) -> list[Ticket]:
         """The tickets whose session names this one's as their parent, each by its name."""
         return self._board.reads.children_of(self)
+
+    @property
+    @data_field
+    def parent_choices(self) -> list[str]:
+        """Empty: they name every ticket on the board, so the answer grew with the board, and only the board page reads
+        them, from `board.show`, where it draws a drop."""
+        return []
+
+    @property
+    @data_field
+    def stage_work(self) -> list[StageWork]:
+        """Empty: only the board page's stage heads read it, from `board.show`; the chat bar draws each fidelity from
+        `progress`."""
+        return []
 
 
 class TicketMoves:

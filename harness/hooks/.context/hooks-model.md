@@ -108,7 +108,7 @@ The hooks of one checkout, loaded once: it runs the enabled handlers for each ev
 ---<<runs the members annotated>>--> Hook
 ---<<skips the members annotated>>--> Hooks
 ---<<loads the toolsets of>>--> RepositoryToolsets
----<<reads which guideline applies from>>--> ContextConfig
+---<<reads which guideline applies from>>--> ProjectGuidelines
 
 ## HookDaemon : ServerDaemon
 

@@ -15,7 +15,8 @@ from cdd_guidance.patterns.lern_domain_driven.lern_domain_driven import LernDoma
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 
-project_root = Path("{{project root}}")
+# The project's absolute root: the story canvas refuses a relative one (ProjectRootNotAbsolute).
+project_root = Path("{{project root}}").resolve()
 
 # One screen for each story. The fixture bar has already run the scenario's Whens up to the step group on show; the
 # markup reads each domain object the steps bound under its own name ({{ order.… }}) and keeps only its position per

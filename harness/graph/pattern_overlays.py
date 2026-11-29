@@ -18,6 +18,7 @@ from harness.annotations.class_registry import ClassRegistry
 from harness.graph.practice_rule import PracticeGraphRule, SharedPracticeGraphRule
 from harness.graph.schema_conformance import FRAMEWORK_RULES
 from harness.graph.practice_reading import rules_in
+from harness.installation.project_guidelines import PROJECT_GUIDELINES
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -100,34 +101,69 @@ class GraphOverlay:
 REGISTERED_PATTERNS: ClassRegistry[PracticeGuidance] = ClassRegistry(lambda pattern_class: pattern_class.pattern)
 
 
+def project_patterns(project: Path | str) -> ClassRegistry[PracticeGuidance]:
+    """The patterns the project at project works with: those registered in ``REGISTERED_PATTERNS`` and those kept in
+    its own guidelines folder, less each its ``.context/config.json`` does not list. The project's own are read first, since
+    importing them registers the patterns CDD ships."""
+    guidelines = PROJECT_GUIDELINES.of(project)
+    own = guidelines.own_classes
+    registry: ClassRegistry[PracticeGuidance] = ClassRegistry(lambda pattern_class: pattern_class.pattern)
+    registry.register(*guidelines.chosen([*REGISTERED_PATTERNS.classes, *own]))
+    return registry
+
+
 class PatternOverlays:
-    """The pattern overlays one graph applies. Each is a folder holding ``practices/``, named by its path or by the name
-    of a registered pattern; a pattern is its folder's name. It is made with the registry of pattern classes, the
-    process's ``REGISTERED_PATTERNS`` unless a caller hands it another; the pattern objects are this object's own, each
-    made the first time it is wanted."""
+    """The pattern overlays one graph applies. Each is a registered pattern holding ``practices/``, named by its name or
+    by its folder's path; a pattern is its folder's name. One named that is no such pattern of the registry, such as a
+    pattern the project does not list, a name that is no pattern, or another project's pattern folder, is not applied
+    and is kept in ``refused``, so the answer can say so. It is made with the registry of pattern classes, the
+    process's ``REGISTERED_PATTERNS`` unless a caller hands it another, such as a project's (``from_project``); the
+    pattern objects are this object's own, each made the first time it is wanted."""
 
     def __init__(self, overlays: list[str] | tuple[str, ...] = (), registered: ClassRegistry[PracticeGuidance] = REGISTERED_PATTERNS) -> None:
         self._registered = registered
         self._made: dict[str, PracticeGuidance] = {}
         self.paths: list[str] = []
         self.patterns: list[PracticeGuidance] = []
+        self.refused: list[str] = []
         self.apply(overlays)
+
+    @classmethod
+    def from_project(cls, project: Path | str, overlays: list[str] | tuple[str, ...] = ()) -> PatternOverlays:
+        """The overlays named, chosen among the patterns the project at project works with (``project_patterns``): a
+        pattern it does not list is neither listed nor applied, and one it keeps in its own folder is both."""
+        return cls(overlays, project_patterns(project))
 
     def apply(self, overlays: list[str] | tuple[str, ...]) -> None:
         """Apply the overlays named, each a folder or a pattern's name, in place of those applied before. The patterns
-        among them are found here, once, and kept, so asking for them reads no folder."""
-        self.paths = self._paths_of(overlays)
+        among them are found here, once, and kept, so asking for them reads no folder; each named that is no pattern of
+        the registry is kept in ``refused``."""
+        named = [str(overlay).strip() for overlay in overlays if str(overlay).strip()]
+        self.paths = self._paths_of(named)
         self.patterns = self._patterns_at(self.paths)
+        self.refused = [text for text in named if self._pattern_called(text) is None]
 
     def _paths_of(self, overlays: list[str] | tuple[str, ...]) -> list[str]:
-        """The overlay root of each overlay named, once each, in order."""
+        """The folder of each registered pattern named, once each, in order; a name that is no pattern of the registry
+        gives none."""
         paths: list[str] = []
         for overlay in overlays:
-            text = str(overlay).strip()
-            path = str(self.root_of(text)) if text else ""
+            name = self._pattern_called(str(overlay).strip())
+            path = str(self._folder_of(name)) if name is not None else ""
             if path and path not in paths:
                 paths.append(path)
         return paths
+
+    def _pattern_called(self, overlay: str) -> str | None:
+        """The registered pattern holding practices that overlay names, by its name or by its folder's path; none when
+        it names no such pattern of the registry."""
+        if overlay in self.available:
+            return overlay
+        candidate = Path(overlay)
+        if not candidate.is_dir():
+            return None
+        resolved = candidate.resolve()
+        return next((name for name in self.available if self._folder_of(name).resolve() == resolved), None)
 
     def _patterns_at(self, paths: list[str]) -> list[PracticeGuidance]:
         """The registered pattern each overlay root is, each made once by this object."""
@@ -191,8 +227,8 @@ class PatternOverlays:
         return [name for name in self.names if self._holds_practices(self._folder_of(name))]
 
     def root_of(self, overlay: str) -> Path:
-        """The overlay root a path or pattern name names: the folder itself when it holds ``practices/``, else the
-        pattern of that name, else the folder as it is."""
+        """The overlay root a path or pattern name names, as the explorer asks of a folder (``overlay_of``): the folder
+        itself when it holds ``practices/``, else the pattern of that name, else the folder as it is."""
         candidate = Path(overlay)
         if candidate.is_dir() and (candidate / "practices").is_dir():
             return candidate.resolve()

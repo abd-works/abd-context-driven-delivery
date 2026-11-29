@@ -1,13 +1,16 @@
 // Renders Claude Design screen artboards (.dc.html) to the text each one shows, for the story canvas walk
 // (screen_walk.py). Reads {"jobs": [{"artboard": <absolute path>, "props": {...}}]} on stdin and writes one result per
-// job on stdout: {"text": ...} or {"error": ...}.
+// job on stdout: {"text": ...} or {"error": ...}, with "warnings" beside the text when the screen's scripts warned or
+// logged an error while it rendered (console.warn, console.error), such as a fixtures bundle that could not load a story.
 //
 // Each job runs in a fresh browser-like context: the scripts the artboard and the components it dc-imports load
 // (resolved beside each file; the canvas's own support.js and a local React are left to the canvas), a small React
 // that renders function and class components once, with hooks answering their first value, and the artboard's
 // DCLogic built with the props given, mounted, and given time to settle on a fake clock before it is drawn. The x-dc
 // template is drawn with sc-if, sc-for, x-import (a component from the global scope), and dc-import (another artboard
-// beside it). What the screen shows is its text, the values of its fields, and its aria-labels.
+// beside it). What the screen shows is its text, the values of its fields, and its aria-labels; an element marked
+// data-canvas-control, such as a fixture screen's bar with its list of scenarios, is the canvas's own control and is
+// left out with everything inside it (fixture_screen.py, CANVAS_CONTROL).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +22,7 @@ const BLOCK = new Set(['address', 'article', 'aside', 'blockquote', 'br', 'dd', 
   'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'label', 'legend', 'li', 'main', 'nav', 'ol',
   'option', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul', 'button']);
 const SILENT = new Set(['script', 'style', 'template', 'helmet', 'title', 'meta', 'link', 'head']);
+const CANVAS_CONTROL = 'data-canvas-control';
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 // How long, on the fake clock, a screen may take to settle after it mounts.
 const SETTLE_MS = 15000;
@@ -129,7 +133,7 @@ function draw(node, out) {
 }
 
 function drawHost(tag, props, out) {
-  if (SILENT.has(tag)) return;
+  if (SILENT.has(tag) || props[CANVAS_CONTROL] !== undefined) return;
   // A block element starts a line; an inline one is kept apart from its neighbours by a space, so two prices drawn
   // side by side read as two prices.
   const block = BLOCK.has(tag);
@@ -240,8 +244,15 @@ function fakeElement() {
   };
 }
 
-function makeContext(clock) {
+// What one argument of a console.warn or console.error reads as: an error as its name and message.
+function warned(part) {
+  if (part && typeof part === 'object' && 'message' in part && 'name' in part) return `${part.name}: ${part.message}`;
+  return typeof part === 'string' ? part : (() => { try { return JSON.stringify(part); } catch (problem) { return String(part); } })();
+}
+
+function makeContext(clock, warnings) {
   const noop = () => {};
+  const keep = (...parts) => { const line = parts.map(warned).join(' '); if (!warnings.includes(line)) warnings.push(line); };
   const storage = { getItem: () => null, setItem: noop, removeItem: noop, clear: noop, key: () => null, length: 0 };
   class Observer { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
   const document = Object.assign(fakeElement(), {
@@ -250,7 +261,7 @@ function makeContext(clock) {
     documentElement: fakeElement(), readyState: 'complete', cookie: '', currentScript: null, activeElement: null,
   });
   const sandbox = {
-    console, document, localStorage: storage, sessionStorage: storage,
+    console: Object.assign(Object.create(console), { warn: keep, error: keep }), document, localStorage: storage, sessionStorage: storage,
     location: { hash: '', href: 'https://canvas.local/', search: '', pathname: '/', origin: 'https://canvas.local', reload: noop, assign: noop, replace: noop },
     history: { pushState: noop, replaceState: noop, back: noop, forward: noop, go: noop, state: null, length: 1 },
     navigator: { userAgent: 'story-canvas-walk', language: 'en', languages: ['en'], clipboard: { writeText: () => Promise.resolve() } },
@@ -429,13 +440,14 @@ function lookup(scope, expression) {
 
 async function run(job) {
   const clock = new Clock();
-  const context = makeContext(clock);
+  const warnings = [];
+  const context = makeContext(clock, warnings);
   loadScripts(context, job.artboard, new Set());
   const screen = new Screen(context, job.artboard);
   const props = Object.assign({}, job.props, { go: () => {} });
   const text = await screen.render(props, clock);
   if (clock.errors.length) throw clock.errors[0];
-  return text;
+  return warnings.length ? { text, warnings } : { text };
 }
 
 async function main() {
@@ -443,7 +455,7 @@ async function main() {
   const results = [];
   for (const job of jobs) {
     try {
-      results.push({ text: await run(job) });
+      results.push(await run(job));
     } catch (problem) {
       results.push({ error: String((problem && problem.message) || problem) });
     }

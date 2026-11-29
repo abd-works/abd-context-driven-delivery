@@ -352,3 +352,25 @@ with description("a graph built for a chat's call"):
         with it("should build in a worker that holds no practice either, and read no node"):
             self.none_held.load_files(str(self.folder), [], ["cart.py"], call=_FROM_A_CHAT)
             expect(list(self.none_held.practices.opened)).to(equal([]))
+
+
+with description("a session's graph that a worker process saves"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.session = self.root / ".sessions" / "checkout-flow"
+        self.session.mkdir(parents=True)
+        self.graph = Graph()
+        self.graph.kept_in = self.session
+        self.graph.load_files(str(self.root), ["clean_engineering"], ["src"], call=_FROM_A_CHAT)
+        self.graph.reads.hold_whole(apart=True)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should save the graph in the session's own folder"):
+        expect((self.session / "graph.json").is_file()).to(equal(True))
+
+    with it("should write no graph into the project's .context"):
+        expect((self.root / ".context" / "graph.json").exists()).to(equal(False))

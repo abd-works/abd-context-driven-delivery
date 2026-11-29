@@ -7,6 +7,7 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import (
+    CANVAS_CONTROL,
     ENTRY_CHARACTER_MILLISECONDS,
     ENTRY_FIELDS,
     FIXTURE_TRIES,
@@ -44,6 +45,10 @@ with description("a fixture-driven screen") as self:
 
         with it("should wait the named time between asks"):
             expect(self.script).to(contain(f"setTimeout(wait, {FIXTURE_WAIT_MILLISECONDS})"))
+
+    with context("with its fixture bar"):
+        with it("should mark the bar as the canvas's control, so the walk never reads its scenario names as the screen's text"):
+            expect(self.html).to(contain(f'<div {CANVAS_CONTROL} style="position: absolute;'))
 
     with context("inside the story explorer"):
         with it("should link Edit to the screen's own artboard"):

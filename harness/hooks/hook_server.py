@@ -17,7 +17,8 @@ from harness.agent_tools.tool_call import CallSession, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.hooks.hooks import Hook, HookHandlersFile, Hooks, InstalledHookHandlers, events_served
 from harness.installation.destination import SkippedTools
-from harness.installation.context_config import ContextConfig
+from harness.installation.context_config import ContextConfig, MalformedContextConfigError
+from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 logger = logging.getLogger(__name__)
@@ -301,9 +302,6 @@ class HookHandler:
     def __init__(self, tool: AgentTool, repo_root: Path) -> None:
         self.tool = tool
         self.repo_root = repo_root
-        # The project configuration of each folder an event's edits fall under, made the first time that folder is
-        # asked about and kept; each read of a guideline still reads the file, so a change to it holds at once.
-        self._configs: dict[Path, ContextConfig] = {}
 
     @property
     def label(self) -> str:
@@ -311,23 +309,24 @@ class HookHandler:
         return f"{type(self.tool.toolset).__name__}.{self.tool.name}"
 
     def is_enabled(self, payload: HookPayload | None = None) -> bool:
-        if Hooks.from_toolset_class(type(self.tool.toolset)).disabled:
+        """Whether the hook runs for payload: not when its toolset's hooks are off, and for a pattern's hook, only when
+        a project the event's edits fall under works with that pattern, as everything else chooses patterns
+        (*ProjectGuidelines*: the project's list, else CDD's, else every pattern; its own copy in place of the
+        shipped one)."""
+        toolset_class = type(self.tool.toolset)
+        if Hooks.from_toolset_class(toolset_class).disabled:
             return False
-        pattern = self._pattern_name()
-        if not pattern:
+        if not guideline_name(toolset_class):
             return True
-        return self._pattern_enabled(pattern, payload)
+        return payload is not None and any(self._works_with(root) for root in self._guideline_roots(payload))
 
-    def _pattern_name(self) -> str:
-        return self.tool.toolset.pattern.strip()
-
-    def _pattern_enabled(self, pattern: str, payload: HookPayload | None) -> bool:
-        if payload is None:
+    def _works_with(self, root: Path) -> bool:
+        """Whether the project at root works with this hook's pattern; not when its config cannot be read, as the cdd
+        server then serves it no pattern."""
+        try:
+            return PROJECT_GUIDELINES.of(root).works_with(type(self.tool.toolset))
+        except MalformedContextConfigError:
             return False
-        return any(
-            self._guideline_value(root, pattern) == "enabled"
-            for root in self._guideline_roots(payload)
-        )
 
     def _guideline_roots(self, payload: HookPayload) -> list[Path]:
         edited = payload.edited_path()
@@ -356,17 +355,9 @@ class HookHandler:
 
     def _context_parents(self, edited: Path) -> list[Path]:
         for parent in edited.resolve().parents:
-            if self._config_of(parent).exists():
+            if ContextConfig(parent).exists():
                 return [parent]
         return []
-
-    def _guideline_value(self, root: Path, pattern: str) -> str:
-        return self._config_of(root).guideline(pattern)
-
-    def _config_of(self, root: Path) -> ContextConfig:
-        if root not in self._configs:
-            self._configs[root] = ContextConfig(root)
-        return self._configs[root]
 
     def invoke(self, payload: HookPayload) -> HookResult:
         raw = self.tool.callable(payload)
@@ -382,14 +373,36 @@ class HandlerCatalog:
     toolsets load. Each toolset is named by its reference, as ``hook-handlers.json`` lists it, or handed in made, as a
     spec's fake is; one that cannot be loaded is kept in ``failures`` and the rest still serve. A toolset whose hooks
     ``@Hooks(deploy=False)`` keeps out of install is left out here too, so the hooks an install leaves out never run,
-    however the catalog was named."""
+    however the catalog was named.
+    A catalog of the hooks of one project also holds the guidelines that project keeps in its own guidelines folder
+    (harness/graph/.context/cdr/0005): the folder is imported first, as the project's own package, so a hook an install
+    listed under that package loads, and the hooks of each guideline there run as a shipped pattern's do. A folder that
+    cannot be imported is kept in ``failures`` too, and its guidelines left out."""
 
-    def __init__(self, toolsets: list[ToolsetReference | AgentToolSet], repo_root: Path | None = None) -> None:
+    def __init__(self, toolsets: list[ToolsetReference | AgentToolSet], repo_root: Path | None = None, project: Path | None = None) -> None:
         self.repo_root = repo_root
+        self.project = project.resolve() if project is not None else None
         self.failures: list[tuple[str, BaseException]] = []
         self.toolsets: list[AgentToolSet] = []
+        own = self._own_guidelines()
         self._load_items(toolsets)
+        loaded = {type(toolset) for toolset in self.toolsets}
+        self._load_items([ToolsetReference.of(guideline) for guideline in own if guideline not in loaded])
         self._handlers = self._handlers_by_event()
+
+    def _own_guidelines(self) -> list[type]:
+        """The guideline classes the catalog's project keeps in its own guidelines folder, imported now; none for a
+        catalog of no project, or one whose folder cannot be imported."""
+        if self.project is None:
+            return []
+        guidelines = PROJECT_GUIDELINES.of(self.project)
+        try:
+            own = guidelines.own_classes
+        except AgentToolSet.LOAD_FAILURES as error:
+            self.failures.append((f"guidelines of {self.project}", error))
+            return []
+        self.failures += [(f"guidelines of {self.project}", unloadable) for unloadable in guidelines.unloadable]
+        return own
 
     def _load_items(self, items: list[ToolsetReference | AgentToolSet]) -> None:
         for item in items:
@@ -455,8 +468,11 @@ class HookServer:
     def __init__(self, repo_root: Path, catalog: HandlerCatalog) -> None:
         self._repo_root = repo_root
         self._catalog = catalog
+        # The catalog of each other project an event came from, holding the guidelines it keeps in its own folder, made
+        # the first time an event of that project arrives and kept, as a module is imported once per process.
+        self._project_catalogs: dict[Path, HandlerCatalog] = {}
         self.skipped = SkippedTools("hook", "handlers")
-        self._absorb_catalog_failures()
+        self._absorb_catalog_failures(catalog)
 
     @classmethod
     def from_repository(cls, toolsets: RepositoryToolsets) -> HookServer:
@@ -465,16 +481,19 @@ class HookServer:
         so the registrations those modules make, such as how a call opens its session, hold in the hook process."""
         classes = toolsets.classes()
         installed = InstalledHookHandlers(toolsets.root).refs
-        server = cls(toolsets.root, HandlerCatalog(list(installed) or [ToolsetReference.of(toolset_class) for toolset_class in classes], toolsets.root))
+        listed = list(installed) or [ToolsetReference.of(toolset_class) for toolset_class in classes]
+        server = cls(toolsets.root, HandlerCatalog(listed, toolsets.root, toolsets.root))
         for unloadable in toolsets.unloadable:
             server.skipped.skip(str(unloadable.reference), unloadable.cause)
         return server
 
     @classmethod
     def from_handlers(cls, handlers: Path | str, *, repo: Path | str) -> HookServer:
-        """The hook server of the toolsets a ``hook-handlers.json`` lists, for the checkout at repo."""
+        """The hook server of the toolsets a ``hook-handlers.json`` lists, for the checkout at repo: the hooks of the
+        project the file was installed into, its own guidelines among them."""
         resolved = Path(repo).resolve()
-        server = cls(resolved, HandlerCatalog(list(HookHandlersFile(handlers).refs), resolved))
+        listed = HookHandlersFile(handlers)
+        server = cls(resolved, HandlerCatalog(list(listed.refs), resolved, listed.project))
         server.skipped.notify()
         return server
 
@@ -532,15 +551,26 @@ class HookServer:
             "notice": self.skipped.notice,
         }
 
-    def _absorb_catalog_failures(self) -> None:
-        for tool, error in self._catalog.failures:
+    def _absorb_catalog_failures(self, catalog: HandlerCatalog) -> None:
+        for tool, error in catalog.failures:
             self.skipped.skip(tool, error)
-        self._catalog.failures.clear()
+        catalog.failures.clear()
+
+    def _handlers_for(self, event: str, payload: HookPayload) -> list[HookHandler]:
+        """The handlers of event: the checkout's, then those of the guidelines the event's project keeps in its own
+        folder, when that project is not the one the checkout's catalog holds already."""
+        project = payload.project.resolve() if payload.project is not None else None
+        if project is None or project == self._catalog.project:
+            return self._catalog.for_event(event)
+        if project not in self._project_catalogs:
+            self._project_catalogs[project] = HandlerCatalog([], self._repo_root, project)
+            self._absorb_catalog_failures(self._project_catalogs[project])
+        return [*self._catalog.for_event(event), *self._project_catalogs[project].for_event(event)]
 
     def _invoke_enabled(self, event: str, payload: HookPayload) -> list[HookResult]:
         enabled: list[str] = []
         results: list[HookResult] = []
-        for handler in self._catalog.for_event(event):
+        for handler in self._handlers_for(event, payload):
             if not handler.is_enabled(payload):
                 continue
             enabled.append(handler.label)

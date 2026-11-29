@@ -17,6 +17,11 @@ export class CddToolFailed extends Error {
   }
 }
 
+// A cdd tool that did not finish in the server's wait answers so, flagged structuredContent.still_running, and keeps its
+// outcome for the next identical call: the server is up and busy, as while it restarts behind a running call. It is a
+// CddToolFailed carrying that sentence, so a caller that shows failures shows it, and one that can wait, waits.
+export class CddToolStillRunning extends CddToolFailed {}
+
 // The one place this mod calls cdd: a reply that is not JSON, or one flagged isError, is a CddToolFailed carrying the
 // server's own text. Every call names the folder the chat works in now as chat_folder, so the server reads the sessions
 // of that folder's branch and worktree, not of the folder the chat connected from, and names the chat as
@@ -40,5 +45,6 @@ export async function callToolText($: EngineInterface, tool: string, args: ToolA
   const result = await $.mcp.call(SERVER, tool, { ...args, chat_folder: await $.session.root(), conversation_id: await $.session.id() })
   const text = result.content[0]?.text ?? ''
   if (result.isError) throw new CddToolFailed(tool, text || `${tool} failed`)
+  if ((result as { structuredContent?: { still_running?: object } }).structuredContent?.still_running) throw new CddToolStillRunning(tool, text)
   return text
 }

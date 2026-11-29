@@ -704,14 +704,19 @@ class Inventory:
 
 
 class AppliedOverlays(Inventory):
-    """The inventory after a change of pattern overlays, with a sentence naming the overlays now applied."""
+    """The inventory after a change of pattern overlays, with a sentence naming the patterns now applied, and those
+    asked for that are no pattern the graph's project can use, with the ones it can."""
 
     @property
     @data_field
     def message(self) -> str:
-        applied = self._graph.overlays
-        label = ", ".join(Path(item).name for item in applied) if applied else "none"
-        return f"Applied pattern overlays: {label}."
+        overlays = self._graph.applied_patterns
+        label = ", ".join(pattern.pattern for pattern in overlays.patterns) or "none"
+        applied = f"Applied pattern overlays: {label}."
+        if not overlays.refused:
+            return applied
+        usable = ", ".join(overlays.available) or "none"
+        return f"{applied} Not applied: {', '.join(overlays.refused)}. The patterns this project can use: {usable}."
 
 
 @hosted_only
@@ -1336,8 +1341,10 @@ class Graph(GraphExplorer):
         # The folder a session's graph is saved in, the session's own folder; none for a graph no session holds, such as
         # the graph tool's, which saves in the folder it loads.
         self.kept_in: Path | None = None
-        # The pattern overlays this graph applies, each pattern made once.
+        # The pattern overlays this graph applies, each pattern made once, and the project whose patterns they are
+        # chosen among; none for a graph no project holds, which chooses among the patterns CDD ships.
         self.applied_patterns = PatternOverlays()
+        self.patterns_project: Path | None = None
         self.schema_edges = SchemaEdges(self)
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
@@ -1365,6 +1372,12 @@ class Graph(GraphExplorer):
         """Apply the overlays named, each a folder or a pattern's name: the graph holds the pattern each one is, and
         asks each for the GraphOverlay it owns."""
         self.applied_patterns.apply(list(overlays))
+
+    def use_patterns_of(self, project: Path | str) -> None:
+        """Choose this graph's overlays among the patterns the project at project works with: its own guidelines in,
+        those it does not list out. The overlays applied now are applied again among them."""
+        self.patterns_project = Path(project).resolve()
+        self.applied_patterns = PatternOverlays.from_project(self.patterns_project, self.applied_patterns.paths)
 
     def node(self, node_id: str) -> Node | None:
         """The node called node_id, in whichever practice holds it; none when no practice does."""

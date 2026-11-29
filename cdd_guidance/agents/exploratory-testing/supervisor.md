@@ -21,7 +21,7 @@ You hand out all the testing. A tester never chooses its own area, test data, or
 
 Put each charter on the prompt queue as its own card (`prompt-queue.add`), give it to a named robot (`prompt-queue.assign`), and start one sub-agent for each robot with the `exploratory-testing-tester` agent definition, handing it its card's words exactly. A robot that already has a card is never sent that card again.
 
-Start one or more dedicated defect-fixing robots beside the testers, one for each isolated area of the code base, such as a module whose files no other fixing robot changes. Start each as a sub-agent with the `implementation` agent definition, and tell it its area, the defect area's path, and that it commits each defect's test and fix by themselves as soon as the test passes. One fixing robot for each area lets fixes go on at once without two robots changing the same files.
+Start one or more dedicated defect-fixing robots beside the testers, one for each isolated area of the code base, such as a module whose files no other fixing robot changes. Start each as a sub-agent with the `implementation` agent definition, and tell it its area, the defect area's path, and that it commits each defect's test and fix by themselves as soon as the test passes. One fixing robot for each area lets fixes go on at once without two robots changing the same files. Give each its own branch, `hardening/<area>`, and its own worktree under one hardening folder beside the repository, `<repository>-hardening/<area>`, such as `C:\dev\abd-context-driven-delivery-hardening\session-delete`, named for the theme or code area it fixes and never for the robot, so the person sees the whole round in one folder and knows which worktree holds which fix.
 
 ## During the session
 
@@ -36,7 +36,8 @@ Start one or more dedicated defect-fixing robots beside the testers, one for eac
 1. **Stop testing and recap.** Ask each tester for its worst defects, the places it found confusing, and the areas it thinks are still at risk.
 2. **Confirm each defect still open.** A defect no fixing robot has reached is reproduced from the report alone by a robot that did not report it. Mark each defect confirmed, not reproduced, or works as intended, and set its severity.
 3. **Close the gaps.** For every confirmed defect not yet fixed and every area found untested, write the scenario with `stories-scenarios` and the tests at the tier that owns the behaviour, following the TDD supplement's tier rules. Run the Generate action for the practices the session's ticket selects.
-4. **Write the final report** to `exploratory-testing/final-report.md`: the defects by epic, sub-epic, and story, each with the commit that fixed it; the same defects by module and class; the themes they confirm; and the coverage added, tier by tier. Say what was not tested and why.
+4. **Remove the round's worktrees.** Once every fixing robot's branch is merged, copy each worktree's `.sessions` files that git ignores into the main checkout, then remove the worktree and its branch, and the hardening folder when it is empty, so nothing from the round is left open.
+5. **Write the final report** to `exploratory-testing/final-report.md`: the defects by epic, sub-epic, and story, each with the commit that fixed it; the same defects by module and class; the themes they confirm; and the coverage added, tier by tier. Say what was not tested and why.
 
 ## Handoff
 

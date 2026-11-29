@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from space.repo.repo import Repo
 from space.session.session_log import HookLog
+from space.session.session_saves import SessionSaves
 from space.work_state import COMPLETE_FOLDER
 from space.session.validation.violation_history import VIOLATION_HISTORY_FILE, ViolationHistory
 
@@ -20,6 +22,9 @@ _HOOK_LOGS_FOLDER = "logs"
 # The name a record folder takes for the moment between leaving the sessions and being deleted; its first character
 # marks a folder the sessions share, so no board lists it as a session.
 _BEING_REMOVED = "_removing-"
+# What a removal could not delete stays set aside, and is no session's record, so no save commits it; the save that
+# records the removal commits only that the session's files are gone.
+SessionSaves.leave_out(f"**/{_BEING_REMOVED}*")
 
 
 class SessionFolderHeldError(RuntimeError):
@@ -117,12 +122,13 @@ class SessionFolder:
 
 def _free_name_beside(record_folder: Path) -> Path:
     """The name record_folder takes while it is removed, free to rename onto: the folder an earlier removal left under
-    that name is removed first, and where some of it cannot be, the name takes a number."""
+    that name is removed first, and where some of it cannot be, the name takes a number. A name is taken while anything
+    is there, a link to a folder now gone included, since the rename cannot land on it."""
     aside = record_folder.with_name(f"{_BEING_REMOVED}{record_folder.name}")
-    if not aside.exists() or _removed_whole(aside):
+    if not os.path.lexists(aside) or _removed_whole(aside):
         return aside
     taken = 2
-    while aside.with_name(f"{aside.name}-{taken}").exists():
+    while os.path.lexists(aside.with_name(f"{aside.name}-{taken}")):
         taken += 1
     return aside.with_name(f"{aside.name}-{taken}")
 
@@ -132,12 +138,26 @@ def _removed_whole(folder: Path) -> bool:
     another process has open, as a file watcher does for a moment, and a file a program holds open; what it refuses
     stays, and the session it belonged to is removed all the same. The folder is removed by its extended-length path,
     since setting it aside lengthens every path in it, and Windows refuses to remove a file whose path is over 260
-    characters when it is named the ordinary way."""
+    characters when it is named the ordinary way. A folder that is a link, a junction or a symbolic link, is removed as
+    the link alone: the files of the folder it points to are no session's, and stay. A read-only file, as git writes
+    every object file of a repository kept in the folder, is made writable and removed with the rest."""
     try:
-        shutil.rmtree(_extended_length(folder))
+        if folder.is_symlink() or folder.is_junction():
+            os.unlink(folder)
+        else:
+            shutil.rmtree(_extended_length(folder), onexc=_removed_read_only)
     except OSError:
-        return not folder.exists()
+        return not os.path.lexists(folder)
     return True
+
+
+def _removed_read_only(remove, path: str, refused: BaseException) -> None:
+    """Remove path with remove once more when Windows refused it only because it is read-only; any other refusal, such
+    as a file a program holds open, stands."""
+    if not isinstance(refused, PermissionError) or os.access(path, os.W_OK):
+        raise refused
+    os.chmod(path, stat.S_IWRITE)
+    remove(path)
 
 
 # What Windows puts before a path to lift its 260 character limit.
@@ -145,5 +165,6 @@ _EXTENDED_LENGTH_PREFIX = "\\\\?\\"
 
 
 def _extended_length(folder: Path) -> Path:
-    """folder as Windows reads a path of any length; folder itself on any other system."""
-    return Path(f"{_EXTENDED_LENGTH_PREFIX}{folder.resolve()}") if os.name == "nt" else folder
+    """folder as Windows reads a path of any length; folder itself on any other system. The path is made whole without
+    following links, so a link in it is never read as the folder it points to."""
+    return Path(f"{_EXTENDED_LENGTH_PREFIX}{os.path.abspath(folder)}") if os.name == "nt" else folder

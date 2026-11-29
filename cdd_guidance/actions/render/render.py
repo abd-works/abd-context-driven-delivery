@@ -8,7 +8,7 @@ from cdd_guidance.actions.render.rendered_code import RenderedCode, RenderHasNoD
 from cdd_guidance.actions.render.rendered_file import SAVED_GROUPS, WHITEBOARD, RenderedFile, RenderedSections
 from cdd_guidance.actions.render.render_order import WorkerRender
 from cdd_guidance.actions.render.render_result import AnsweredContent, RenderResult, SavedCode, SavedFile
-from cdd_guidance.actions.render.source_files import SAVED_GRAPH_SUFFIX, SourceFiles
+from cdd_guidance.actions.render.source_files import SourceFiles
 from harness.guidance_actions import GuidanceArg, GuidanceAction, WorkedGuidance
 from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance
@@ -127,13 +127,14 @@ class Render(GuidanceAction):
         format, such as json, which a program reads and no one saves as a file, answers its content. Only code that no
         declared path places is refused."""
         sources = self.files.paths_to_read(paths)
-        source = SourceFiles(sources, worked).format_read_in(source)
+        read = SourceFiles(sources, worked)
+        source = read.format_read_in(source)
         written = worked.session_output.written if isinstance(worked, FidelityGuidance) else None
         if Format(format).group == CANVAS and isinstance(worked, FidelityGuidance) and worked.session_output.roots:
             return RenderedCanvas.of(worked, format).save(self._drawn(RenderRequest.from_files(worked, format, paths, source)))
         saved = RenderedFile.from_sources(sources, Format(source), Format(format), self._placement_of(worked), written)
         if saved is None and (Format(format).is_code or Format(format).group in SAVED_GROUPS):
-            return self._saved_by_declared_paths(worked, Format(format), sources, paths, source)
+            return self._saved_by_declared_paths(worked, Format(format), read, paths, source)
         if saved is None:
             return AnsweredContent(worked.render_files(format, paths, source))
         if not isinstance(worked, FidelityGuidance):
@@ -149,19 +150,20 @@ class Render(GuidanceAction):
         kept = worked.supplement_records(result.saved)
         return result.with_test_tiers(kept) if kept else result
 
-    def _saved_by_declared_paths(self, worked: WorkedGuidance, format: Format, sources: list[Path], paths: list[str] | str, source: str | None) -> RenderResult:
+    def _saved_by_declared_paths(self, worked: WorkedGuidance, format: Format, read: SourceFiles, paths: list[str] | str, source: str | None) -> RenderResult:
         """A render no source's declared name places, saved all the same. Code goes to the paths the fidelity declares
         for format, one file for each piece, and is refused when they cannot place it. A document or a drawing is never
         refused for its name: from a saved graph it goes to the declared path its scope names; answered as a file for
         each name, to the declared paths; else beside its source under the source's own name in format, and a render
         into the format the file is already in keeps the file and names it."""
+        sources = read.sources
         first = sources[0]
         if format.is_code:
             return self._saved_code(worked, format, sources, Format(source)).save(worked.render_files(format.name, paths, source))
-        if first.suffix == SAVED_GRAPH_SUFFIX and isinstance(worked, FidelityGuidance):
+        if read.is_saved_graph(first) and isinstance(worked, FidelityGuidance):
             saved = RenderedFile.from_graph(first, worked, format)
             return saved.save(worked.render_files(format.name, paths, source, saved.previous))
-        if isinstance(worked, FidelityGuidance) and worked.session_output.roots and worked.declared.placement.writes_by_section(first, format):
+        if isinstance(worked, FidelityGuidance) and worked.session_output.roots and RenderedSections.cuts(format) and worked.declared.placement.writes_by_section(first, format):
             sections = RenderedSections(worked.session_output.root, worked.declared.placement, format, worked.session_output.written.every_file())
             return sections.save(worked.render_files(format.name, paths, source, sections.previous))
         own = RenderedFile(self._placement_of(worked).beside_itself(first, Format(source), format), format, Format(source))
@@ -213,7 +215,7 @@ class Render(GuidanceAction):
         """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the label of the story explorer row (a step as its keyword and words, a scenario, story or epic by its name, an outline row by its example's name, cut short with … as the row shows it) and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example the anchor names, the file that holds it and the screens and interactions that show it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
         drawn_from = self._drawn_from(board, anchor)
         instructions(drawn_from)
-        rules = self.work.rules_to_follow
+        rules = self.rules_to_follow
         instructions(rules)
         tools(self.render)
         tools(self.publish_board)

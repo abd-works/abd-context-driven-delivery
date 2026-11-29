@@ -1,0 +1,11 @@
+{
+  "guidelines_folder": "guidelines",
+  "guidelines": [
+    "stories",
+    "ddd",
+    "ux",
+    "clean_engineering",
+    "bdd",
+    "acme_domain_driven"
+  ]
+}

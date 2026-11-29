@@ -20,9 +20,21 @@ class MalformedContextConfigError(JsonFileUnreadable):
         return f"{path} is not a readable JSON object ({cause}); repair it before CDD changes it"
 
 
+class GuidelinesNotAList(MalformedContextConfigError):
+    """Raised when ``.context/config.json`` names its ``guidelines`` as anything but a list, such as the object of
+    ``enabled`` and ``disabled`` marks an earlier CDD wrote, or one name. The project's list names exactly the
+    guidelines it uses, and no mark turns one off, so a value of another shape cannot say which it uses: CDD stops
+    and names the file rather than guess, which would leave the project with the wrong patterns."""
+
+    def message(self, path: Path, cause: Exception) -> str:
+        return (
+            f"{path} names its guidelines as {cause}, not a list; write them as the list of every guideline the project "
+            'uses, such as "guidelines": ["stories", "ddd", "lern_domain_driven"], or remove the entry to use CDD\'s own list'
+        )
+
+
 class ContextConfig:
-    """One project's ``.context/config.json``: the guidelines that apply to it, each ``enabled`` or ``disabled``, and
-    the folder each practice writes in. Names are matched without regard to case or to ``-`` against ``_``, so
+    """One project's ``.context/config.json``: the guidelines it uses, and the folder each practice writes in. Names are matched without regard to case or to ``-`` against ``_``, so
     ``mern-domain-driven`` and ``mern_domain_driven`` name one guideline."""
 
     def __init__(self, root: Path | str) -> None:
@@ -58,9 +70,20 @@ class ContextConfig:
         self.save(configuration)
         return configuration
 
-    def guideline(self, pattern: str) -> str:
-        """Whether the guideline named pattern is ``enabled`` or ``disabled``; empty when the project names none."""
-        return (self._value_named("guidelines", pattern) or "").casefold()
+    def guidelines(self) -> list[str] | None:
+        """The guidelines the project uses, as its ``guidelines`` list names them, such as ``["stories", "ddd",
+        "pml_lern_domain_driven"]``; none when the project lists none (no entry, or ``null``), so CDD's own are used.
+        Any other value raises *GuidelinesNotAList*, naming the file."""
+        section = self.load().get("guidelines")
+        if section is None:
+            return None
+        if not isinstance(section, list):
+            raise GuidelinesNotAList(self.path, TypeError(f"a {type(section).__name__} ({section!r})"))
+        return [str(name).strip() for name in section if str(name).strip()]
+
+    def uses_guideline(self, name: str) -> bool:
+        """Whether the project's ``guidelines`` list names the guideline called name."""
+        return self._match_key(name) in {self._match_key(each) for each in self.guidelines() or []}
 
     def practice_folder(self, practice: str) -> str | None:
         return self._value_named("practice_folders", practice)

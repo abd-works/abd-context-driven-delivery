@@ -86,11 +86,9 @@
     }
   },
   "guidance": {
-    "version": 36,
+    "version": 42,
     "stages": [
-      "discovery",
-      "specification",
-      "implementation"
+      "hardening"
     ]
   },
   "overlays": [
