@@ -99,6 +99,19 @@ with description("a walk's report") as self:
             )))
 
 
+with description("a walk's report of the warnings its screens gave while they rendered") as self:
+    with before.each:
+        self.report = ScreenWalkReport([], warnings=['Canvas fixtures: story "Order Plan" not loaded Error: Story registry: unknown story "Order Plan"'])
+
+    with it("should keep each warning, so the cause of an empty screen is named"):
+        expect(self.report.warnings).to(equal(['Canvas fixtures: story "Order Plan" not loaded Error: Story registry: unknown story "Order Plan"']))
+
+    with it("should list the warnings in walk.md"):
+        expect(self.report.markdown()).to(contain('- Canvas fixtures: story "Order Plan" not loaded Error: Story registry: unknown story "Order Plan"'))
+
+    with it("should not count a warning as a value left out"):
+        expect(self.report.misses).to(equal([]))
+
 def _stills(groups: list, texts: list, played: str = "") -> list:
     """The actions the walk finds leave the screen as it was, for a scenario of groups rendered to texts."""
     scenario = ExplorerScenario("Enter Validation Code", "Enter the code", False, "enter-code", tuple(groups))

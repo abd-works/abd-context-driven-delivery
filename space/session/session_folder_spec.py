@@ -91,3 +91,14 @@ with description("a session's folder that is removed") as self:
 
         with it("should remove the folder and the file all the same"):
             expect([self.folder.exists(), self.folder.with_name(f"_removing-{self.folder.name}").exists()]).to(equal([False, False]))
+
+    with context("that holds a read-only file, as git writes every object file of a repository"):
+        with before.each:
+            read_only = self.folder / "spike" / "object"
+            read_only.parent.mkdir()
+            read_only.write_bytes(b"")
+            read_only.chmod(0o444)
+            self.session.folder.remove()
+
+        with it("should remove the folder and the file all the same"):
+            expect([self.folder.exists(), self.folder.with_name(f"_removing-{self.folder.name}").exists()]).to(equal([False, False]))

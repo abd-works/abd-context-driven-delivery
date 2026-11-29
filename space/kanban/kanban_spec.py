@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import PropertyMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from expects import be, be_false, be_none, be_true, contain, equal, expect, raise_error
+from expects import be, be_a, be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -26,9 +26,11 @@ from space.kanban.board_practices import BoardPractices  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
-from space.kanban.backlog_item import BacklogNestingError  # noqa: E402
+from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: E402
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
+from space.kanban.story_test import refusal_of  # noqa: E402
 from space.kanban.ticket import Ticket  # noqa: E402
+from space.kanban.ticket_tree import ClosedTicketTakesNoChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
@@ -348,6 +350,34 @@ with description("a backlog item") as self:
                 board = Board(Sessions.of_project(self.sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
                 expect(board.placement.ticket("checkout-flow").drop_targets).not_to(contain("Complete"))
 
+        # A closed ticket takes no child: an open child under it was drawn twice, as its own card and inside the closed one.
+        with context("that a person drops on a closed ticket"):
+            with before.each:
+                self.sessions.session("order-history", closed=True)
+                self.board.placement.reread()
+                self.closed = self.board.placement.ticket("order-history")
+                self.refusal = refusal_of(lambda: self.board.backlog_items[0].start_under(self.closed))
+
+            with it("should refuse the start, saying a closed ticket takes no child"):
+                expect(str(self.refusal)).to(equal("order-history is closed, so it takes no child ticket; reopen it first"))
+
+            with it("should stay in the Backlog, opening no ticket"):
+                self.board.placement.reread()
+                expect(([item.title for item in self.board.backlog_items], self.board.placement.ticket("returns-and-refunds"))).to(equal((["Returns and refunds"], None)))
+
+            with it("should not offer the closed ticket to a ticket as a parent"):
+                self.sessions.session("pet-visits")
+                self.board.placement.reread()
+                expect(self.board.placement.ticket("pet-visits").parent_choices).not_to(contain("order-history"))
+
+            with it("should refuse a ticket made its child"):
+                self.sessions.session("pet-visits")
+                self.board.placement.reread()
+                expect(refusal_of(lambda: self.board.placement.ticket("pet-visits").reassign_parent(self.closed))).to(be_a(ClosedTicketTakesNoChildError))
+
+            with it("should refuse a child added to it"):
+                expect(refusal_of(lambda: self.closed.add_child("Gift wrap"))).to(be_a(ClosedTicketTakesNoChildError))
+
         with context("that has been started"):
             with before.each:
                 self.written = self.item_path.read_text(encoding="utf-8")
@@ -493,6 +523,42 @@ with description("a backlog item") as self:
 
             with it("should leave no folder behind in the Backlog"):
                 expect((self.backlog / "checkout").exists()).to(be_false)
+
+        # Every backlog-item tool names an item by its title, so two items of one title would leave one out of reach.
+        with it("should refuse a new idea whose title makes the name of a child's file"):
+            refusal = refusal_of(lambda: BacklogItem.create("Gift cards", project=self.sessions.project))
+            expect(str(refusal)).to(equal("the Backlog already keeps an idea in .sessions/_backlog/checkout/gift-cards.md; give 'Gift cards' another title"))
+
+        # A parent starts whole or not at all, so a child that cannot start leaves every item where it was.
+        with context("whose child's title makes the name of a ticket already there"):
+            with before.each:
+                self.sessions.session("gift-cards")
+                self.board.placement.reread()
+                self.refusal = refusal_of(lambda: self.board.reads.backlog_item_called("Checkout").start("feature"))
+
+            with it("should refuse the start, naming the child's taken name"):
+                expect(str(self.refusal)).to(equal("a ticket named gift-cards already exists; give 'Gift cards' another title"))
+
+            with it("should open no ticket for the parent"):
+                expect(self.board.placement.ticket("checkout")).to(be_none)
+
+            with it("should keep the parent and its child in the Backlog"):
+                self.board.placement.reread()
+                expect([child.title for child in self.board.reads.backlog_item_called("Checkout").children]).to(equal(["Gift cards"]))
+
+        with context("whose child another call started after the parent was read"):
+            with before.each:
+                parent = self.board.reads.backlog_item_called("Checkout")
+                parent.children
+                other = Board(Sessions.of_project(self.sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
+                other.reads.backlog_item_called("Gift cards").start("story")
+                self.refusal = refusal_of(lambda: parent.start("feature"))
+
+            with it("should refuse the start, naming the child no longer in the Backlog"):
+                expect(str(self.refusal)).to(equal("no backlog item titled 'Gift cards' on the board"))
+
+            with it("should open no ticket for the parent"):
+                expect(self.board.placement.ticket("checkout")).to(be_none)
 
     with context("that a person drops on a ticket moved back into the Backlog"):
         with before.each:
@@ -768,6 +834,13 @@ with description("a ticket") as self:
         with it("should take Complete as a place to drop it"):
             expect(self.ticket.drop_targets).to(contain("Complete"))
 
+        # The page lights a stage's list only where Python says the ticket can land, so a drop never meets a refusal.
+        with it("should take every column as a place to drop it, in the board's order"):
+            expect(self.ticket.drop_targets).to(equal(["Backlog", "Discovery", "Specification", "Implementation", "Hardening", "Complete"]))
+
+        with it("should leave every stage out of its parent's places to drop it, since a parent moves only with its children"):
+            expect(self.ticket.parent.drop_targets).to(equal(["Backlog"]))
+
     # (S) Person --> Close Active Session
     with context("that has been closed"):
         with before.each:
@@ -779,6 +852,58 @@ with description("a ticket") as self:
 
         with it("should have its folder in closed"):
             expect((self.root / "_complete" / "pet-visits" / "session.log").is_file()).to(be_true)
+
+    # A parent moves only with its children, so it closes only once they have; a close or a drop above a closed card
+    # that went through left each open child drawn twice, as a card of its own and inside the closed parent.
+    with context("that is the parent of an open child"):
+        with before.each:
+            self.root, board = board_with([GENERATE_STORY_MAP])
+            board.sessions.create("order-history", self.root.parent, title="Order history")
+            self.closed_other = board.placement.ticket("order-history").close()
+            self.parent = board.placement.ticket("pawplace")
+
+        with it("should refuse its close, saying a parent moves only with its children"):
+            expect(str(refusal_of(lambda: self.parent.close()))).to(equal("pawplace has child tickets; a parent moves only with its children"))
+
+        with it("should refuse a drop above a closed ticket"):
+            expect(refusal_of(lambda: self.parent.move_before(self.closed_other))).to(be_a(ParentMovesWithChildrenError))
+
+        with it("should stay open after both are refused"):
+            refusal_of(lambda: self.parent.close())
+            refusal_of(lambda: self.parent.move_before(self.closed_other))
+            expect((self.root / "pawplace" / "session.json").is_file()).to(be_true)
+
+        with context("once its child has closed"):
+            with before.each:
+                self.parent.board.placement.ticket("pet-visits").close()
+                self.closed = self.parent.board.placement.ticket("pawplace").close()
+
+            with it("should close"):
+                expect(self.closed.column.name).to(equal("Complete"))
+
+    # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
+    # moved the ticket into the other's stage first, and kept that move while answering the refusal.
+    with context("that is stacked inside its parent, beside a ticket in another stage"):
+        with before.each:
+            self.root, self.board = board_with([GENERATE_STORY_MAP])
+            self.board.sessions.create("order-history", self.root.parent, title="Order history")
+            self.board.placement.ticket("order-history").move_to("Implementation")
+
+        def stage_of(self, name: str) -> str:
+            self.board.placement.reread()
+            return self.board.placement.ticket(name).column.name
+
+        with it("should refuse a drop of it above the other, before it moves"):
+            child, other = self.board.placement.ticket("pet-visits"), self.board.placement.ticket("order-history")
+            expect(str(refusal_of(lambda: child.move_before(other)))).to(equal("'pet-visits' is not a card of its own in Implementation"))
+
+        with it("should stay in its stage after the drop is refused"):
+            refusal_of(lambda: self.board.placement.ticket("pet-visits").move_before(self.board.placement.ticket("order-history")))
+            expect(self.stage_of("pet-visits")).to(equal("Discovery"))
+
+        with it("should leave the other in its stage when the other is dropped above it"):
+            refusal_of(lambda: self.board.placement.ticket("order-history").move_before(self.board.placement.ticket("pet-visits")))
+            expect(self.stage_of("order-history")).to(equal("Implementation"))
 
     # A misspelt step was once ignored, so a person's choice silently did nothing; it is refused before anything changes.
     with context("that a close names a step leaving does not take"):

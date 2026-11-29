@@ -53,6 +53,7 @@ def _(s):
     @s.given("checkout-flow's session has chosen no overlays")
     def _(world):
         world.project.seed_session(CHECKOUT_FLOW)
+        world.project.seed_guidelines(*(name for name, _ in patterns_in_folder()))
 
     @s.when("the chat bar asks checkout-flow for its overlay choices")
     def _(world):

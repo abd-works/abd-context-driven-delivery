@@ -99,12 +99,12 @@ with description("the board tools") as self:
                 expect(Sessions(self.opened).current().name).to(equal("sign-up"))
 
             # Closing a ticket that is open asks what to do with its work, so its Close dialog lets it into Complete.
-            with it("should let the open ticket be dropped on the Backlog and on Complete"):
-                expect(self.project.ticket_json("sign-up")["drop_targets"]).to(equal(["Backlog", "Complete"]))
+            with it("should let the open ticket be dropped on the Backlog, every stage, and Complete"):
+                expect(self.project.ticket_json("sign-up")["drop_targets"]).to(equal(["Backlog", "Discovery", "Specification", "Implementation", "Hardening", "Complete"]))
 
             # A ticket not opened has no worktree or chat to wind up, so dropping it on Complete closes it at once.
-            with it("should let a ticket not opened be dropped on the Backlog and on Complete"):
-                expect(self.project.ticket_json("pet-visits")["drop_targets"]).to(equal(["Backlog", "Complete"]))
+            with it("should let a ticket not opened be dropped on the Backlog, every stage, and Complete"):
+                expect(self.project.ticket_json("pet-visits")["drop_targets"]).to(equal(["Backlog", "Discovery", "Specification", "Implementation", "Hardening", "Complete"]))
 
             # The board offers Close on an open ticket's card even while no chosen chat works on it.
             with it("should say the ticket is open"):

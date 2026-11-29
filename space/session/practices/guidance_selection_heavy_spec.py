@@ -1,0 +1,67 @@
+"""A session's guidance selection pressed by two callers at the same moment, such as the chat bar and the Files app: what
+only real threads waiting on the real lock of one session.json answer (GuidanceSelection.toggle, guidance_selection.py)."""
+
+import shutil
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from space.session import Sessions
+from space.session.spec_support.throwaway_project import ExampleHome
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+
+# How long both presses are given to start, and to read what they read, while session.json is held.
+_START_SECONDS = 0.5
+
+
+def _pressed(repo: Path, name: str) -> threading.Thread:
+    """A caller of its own, as a page of another chat or process is, pressing practice name."""
+    caller = threading.Thread(target=lambda: Sessions(repo).named("alpha").toggle_guidance("practice", name))
+    caller.start()
+    return caller
+
+
+def _pressed_while_held(session, repo: Path, names: list[str]) -> None:
+    """Press each practice of names, each by a caller of its own, while session's session.json, in repo, is held, then
+    let go and wait for every press to be done: each press reads what it reads before it waits its turn to write. The
+    hold is entered by hand, since Mamba reads every with statement of a spec as an example group."""
+    held = session.record.held()
+    held.__enter__()
+    try:
+        callers = [_pressed(repo, name) for name in names]
+        time.sleep(_START_SECONDS)
+    finally:
+        held.__exit__(None, None, None)
+    for caller in callers:
+        caller.join()
+
+
+with description("a session's guidance selection pressed by two callers at once") as self:
+    with before.each:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-twice-")).resolve()
+        (self.repo / ".git").mkdir()
+        (self.repo / "work").mkdir()
+        Sessions(self.repo).switch("alpha", self.repo / "work", create=True)
+        self.session = Sessions(self.repo).named("alpha")
+        self.session.guidance.select(None, ["stories", "ddd", "ux"], None)
+
+    with after.each:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with context("that turns UX off and DDD off while session.json is held"):
+        with before.each:
+            _pressed_while_held(self.session, self.repo, ["ux", "ddd"])
+            self.selected = Sessions(self.repo).named("alpha").guidance_selection()
+
+        with it("should keep both practices off"):
+            expect([practice.key for practice in self.selected.practices if practice.is_selected]).to(equal(["stories"]))
+
+        with it("should raise the version once for each press"):
+            expect(self.selected.version).to(equal(3))

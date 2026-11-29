@@ -4,7 +4,8 @@ format.
 ``ProjectStoryCanvas(project_root, ux_root, stories_root, fixtures, scope).render(screens)``:
 
 1. reads the story map below the Stories practice's root, with each story's scenario file, and the UX map
-   (``<ux root>/ux.json``);
+   (``<ux root>/ux.json``), stopping with *UxMapNotFound* or *UxMapUnreadable*, naming the file, when it is missing
+   or is not a JSON object;
 2. takes the working version of the UX root's design canvas (``CanvasVersions.working()``), the latest while it is
    unpublished, else a new one copied from it, or the latest itself when ``versions.json`` keeps one canvas
    (``"keep_one": true``);
@@ -39,6 +40,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanva
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.versions import CanvasVersion, CanvasVersions
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
@@ -67,6 +69,19 @@ class StoryMapNotFound(FileNotFoundError):
     """The Stories practice's root holds no markdown story map to draw the canvas from."""
 
 
+class ProjectRootNotAbsolute(ValueError):
+    """The project's root is a relative path: the pattern's fixtures builder, made from the same root, starts its build
+    in that folder with paths relative to the caller's, and would look for its script at a doubled path."""
+
+
+class UxMapNotFound(FileNotFoundError):
+    """The UX practice's root holds no ux.json, the UX map that names each story's screen."""
+
+
+class UxMapUnreadable(ValueError):
+    """The UX practice's ux.json is there but is not a UX map's JSON."""
+
+
 class NoCanvasFixtures:
     """The fixtures builder of a session that overlays no pattern able to build canvas fixtures: building stops."""
 
@@ -87,18 +102,22 @@ class WalkReport(Protocol):
     @property
     def differences(self) -> Sequence: ...
 
+    @property
+    def warnings(self) -> Sequence[str]: ...
+
     def write(self, path: Path) -> Path: ...
 
 
 @dataclass(frozen=True)
 class RenderedStoryCanvas:
-    """What one render left: the canvas version it rendered into, the files it wrote there, and the walk of its
-    screens, saved at ``walk_file``."""
+    """What one render left: the canvas version it rendered into, the files it wrote there, the walk of its
+    screens, saved at ``walk_file``, and the UX map it drew the screens from."""
 
     version: CanvasVersion
     files: list
     walk: WalkReport
     walk_file: Path
+    ux_map: UxMap
 
     @property
     def changed(self) -> List[str]:
@@ -106,13 +125,20 @@ class RenderedStoryCanvas:
         return self.version.changed_files()
 
     def summary(self) -> str:
-        """The render in a few lines: where it went, the walk's misses, and how to publish it: a version published
+        """The render in a few lines: where it went, the walk's misses and the warnings its screens gave, and how to publish it: a version published
         before gets exactly the files that changed since, after its live canvas.json is read for people's edits; a new
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
         lines = [f"Rendered {len(self.files)} canvas files into {self.version.folder}.",
                  f"Walk: {self.walk_file} ({len(self.walk.misses)} value(s) the screens leave out or action(s) that leave the screen as it was)."]
         lines += [f"  - {miss}" for miss in self.walk.misses]
+        if not self.ux_map.screens:
+            lines.append("The UX map links no screen to a story, so the story map shows no thumbnails and the explorer plays no "
+                         "screens: generate the UX map's screens, or link each story to its screen in ux.json, then render again.")
+        if self.walk.warnings:
+            lines.append(f"The screens gave {len(self.walk.warnings)} warning(s) while the walk rendered them, which often name why a screen "
+                         "draws no data, such as a story the fixtures bundle could not load because it has no shared story:")
+            lines += [f"  - {warning}" for warning in self.walk.warnings]
         if self.walk.differences:
             lines.append(f"Production views beside their prototypes: {len(self.walk.differences)} step(s) where the text differs (see {self.walk_file}).")
             lines += [f"  - {difference.line}" for difference in self.walk.differences]
@@ -150,6 +176,12 @@ class ProjectStoryCanvas:
     theme: str = ""
     walk_type: type = field(default=StoryCanvasWalk)
 
+    def __post_init__(self) -> None:
+        if not self.project_root.is_absolute():
+            raise ProjectRootNotAbsolute(
+                f"The project's root {self.project_root} is relative; give the story canvas and the pattern's fixtures builder the "
+                f"absolute root ({self.project_root.resolve()}), such as Path(...).resolve().")
+
     def render(self, screens: Optional[Mapping[str, StoryScreen]] = None) -> RenderedStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already
         there. Stops with *FixturesNotBuilt* before anything is rendered when the fixtures cannot be built."""
@@ -172,7 +204,7 @@ class ProjectStoryCanvas:
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
-        return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file))
+        return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map)
 
     def _themed(self, screen: StoryScreen) -> StoryScreen:
         """screen, and the prototype it stands beside, in the canvas's theme."""
@@ -229,7 +261,19 @@ class ProjectStoryCanvas:
         return self.ux_root / UX_MAP_FILE
 
     def _ux_document(self) -> dict:
-        return json.loads(self._ux_map_file.read_text(encoding="utf-8"))
+        """The UX map as ux.json holds it. Stops with *UxMapNotFound* when there is none and *UxMapUnreadable* when it is
+        not a JSON object, each naming the file."""
+        file = self._ux_map_file
+        if not file.is_file():
+            raise UxMapNotFound(f"{file} is not there: the story canvas draws each story's screen from the UX map. Generate the UX "
+                                "practice's map first, or write a ux.json holding {} to draw the story map with no screens.")
+        try:
+            document = json.loads(file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as unreadable:
+            raise UxMapUnreadable(f"{file} is not a UX map's JSON ({unreadable}); mend it, then render again.") from unreadable
+        if not isinstance(document, dict):
+            raise UxMapUnreadable(f"{file} holds no UX map: its JSON is not an object; mend it, then render again.")
+        return document
 
     @staticmethod
     def _check_on_ux_map(screens: Mapping[str, StoryScreen], ux_document: dict) -> None:

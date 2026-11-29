@@ -47,8 +47,8 @@ class CheckedGraph:
         self._named = to_check.graph
         self._judge_all = to_check.judge_all
         # Read now, so a path that is not there is refused before the call claims any report file.
-        self._names_paths = bool(to_check.paths)
-        self._edited = self._edited_in_checked_format(to_check.paths)
+        self._named_paths = self._from_session_root(to_check.paths)
+        self._edited = self._edited_in_checked_format()
         self._built_from = self._graph_prefixes()
         self._reports = ReportFiles(session, self._checked_fidelities)
         self._checked: SavedGraph | None = None
@@ -97,18 +97,22 @@ class CheckedGraph:
     def _other_format_files(self) -> set[str]:
         return {file for checked in self._checked_fidelities for file in checked.other_format_files}
 
-    def _edited_in_checked_format(self, edited: list[str] | None) -> list[str]:
+    def _edited_in_checked_format(self) -> list[str]:
         """The paths the call names in the checked format, from the session's root."""
         other_formats = self._other_format_files
-        return [path for path in self._from_session_root(edited) if path not in other_formats]
+        return [path for path in self._named_paths if path not in other_formats]
 
     def _graph_prefixes(self) -> list[str]:
-        """The files the graph is built from: the paths the call names in the checked format; else the folders holding
-        what each graph-backed fidelity has written, when the call names no graph, or names the session's graph and
-        paths that are all in a format it does not check, since the session's graph is still what it asks to check."""
+        """The files the graph is built from: the paths the call names in the checked format, with the folders holding
+        what each fidelity named only in formats it does not check has written, as a call listing that fidelity alone
+        checks; else the folders holding what each graph-backed fidelity has written, when the call names no graph, or
+        names the session's graph and paths that are all in a format it does not check, since the session's graph is
+        still what it asks to check."""
         if self._edited:
-            return self._edited
-        builds_written = self._named is None or (self._named is True and self._names_paths)
+            named_apart = [checked for checked in self._checked_fidelities if checked.is_named_only_in_other_formats(self._named_paths)]
+            written = self._from_session_root(self._written_by(named_apart))
+            return [*self._edited, *(folder for folder in written if folder not in self._edited)]
+        builds_written = self._named is None or (self._named is True and bool(self._named_paths))
         return self._from_session_root(self._written_outputs()) if builds_written else []
 
     def violations(self) -> list[Violation]:
@@ -266,4 +270,9 @@ class CheckedGraph:
 
     def _written_outputs(self) -> list[str]:
         """The folders holding what each listed fidelity declares in its checked format and has already written."""
-        return sorted({folder for checked in self._checked_fidelities for folder in checked.written_folders})
+        return self._written_by(self._checked_fidelities)
+
+    @staticmethod
+    def _written_by(fidelities: list[CheckedFidelity]) -> list[str]:
+        """The folders holding what each of fidelities declares in its checked format and has already written."""
+        return sorted({folder for checked in fidelities for folder in checked.written_folders})

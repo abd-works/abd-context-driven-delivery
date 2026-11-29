@@ -45,7 +45,7 @@ function appPartOf(app: AppData, opening: AppOpeningJson): Part {
 // The MCP host and the tools it loaded are one part: running with 236 tools, or down.
 function hostPartOf({ connection, toolCount }: ServerHealthJson): Part {
   const isUp = connection === 'connected'
-  const value = isUp ? `running with ${toolCount} tools` : connection === 'disconnected' ? 'down' : connection === 'tools-missing' ? `running, ${REPORT_TOOL} missing from its ${toolCount} tools` : 'connecting'
+  const value = isUp ? `running with ${toolCount} tools` : connection === 'busy' ? `running with ${toolCount} tools, still answering ${REPORT_TOOL}` : connection === 'disconnected' ? 'down' : connection === 'tools-missing' ? `running, ${REPORT_TOOL} missing from its ${toolCount} tools` : 'connecting'
   return { icon: '⬢', label: 'MCP host', value, isUp, isDown: connection === 'disconnected' }
 }
 
@@ -84,6 +84,7 @@ export function appLineOf({ label, state, error }: AppOpeningJson): string {
 
 export function headlineOf({ connection, attempt, toolCount }: ServerHealthJson): { title: string; detail: string } {
   if (connection === 'connected') return { title: '', detail: '' }
+  if (connection === 'busy') return { title: 'Busy', detail: `${SERVER} is up and still running ${REPORT_TOOL}, as while it restarts. Reading it again shortly.` }
   if (connection === 'disconnected') return { title: 'Disconnected', detail: `${SERVER} stopped.` }
   if (connection === 'tools-missing') return { title: 'Tools missing', detail: `${toolCount} loaded, ${REPORT_TOOL} is not one of them.` }
   if (attempt === 0) return { title: 'Connecting', detail: `Waiting for ${SERVER} to answer.` }

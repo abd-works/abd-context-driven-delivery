@@ -16,7 +16,7 @@ from harness.annotations.name import Name
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
 from space.session.session_saves import SERVED_SAVES, SessionSaves
-from harness.process.answer_reads import ServedAnswers
+from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
@@ -204,15 +204,17 @@ class SessionsRead:
 
 class SessionListing:
     """Which folders in a checkout's ``.sessions`` hold a session: main, the open work sessions, and the closed ones,
-    never the folders the sessions share or what a closed session left behind among the open ones."""
+    never the folders the sessions share or what a closed session left behind among the open ones. The open sessions'
+    folders are listed once for each answer, however many tickets ask for them: a board reads every ticket's branch, and
+    each branch read asks which sessions are open."""
 
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
+        # The open sessions' folders, listed once for each answer that asks.
+        self._open_folders = HeldForAnswer[list[Path]]()
 
     def work_folders(self) -> list[Path]:
-        if not self._sessions.folder.is_dir():
-            return []
-        open_folders = [folder for folder in sorted(self._sessions.folder.iterdir()) if self.is_open(folder)]
+        open_folders = self._open()
         closed = self._sessions.closed_folder
         closed_folders = sorted(folder for folder in closed.iterdir() if folder.is_dir()) if closed.is_dir() else []
         return open_folders + closed_folders
@@ -234,9 +236,20 @@ class SessionListing:
 
     def open_names(self) -> list[str]:
         """The names of the open work sessions in the repository's own .sessions."""
+        return [folder.name for folder in self._open()]
+
+    def forget(self) -> None:
+        """List the open sessions again at the next ask: a session's folder was just moved or removed."""
+        self._open_folders.drop()
+
+    def _open(self) -> list[Path]:
+        """The open sessions' folders, in name order, listed once for the answer being given."""
+        return list(self._open_folders.get(self._sessions.answers.current, self._listed_open))
+
+    def _listed_open(self) -> list[Path]:
         if not self._sessions.folder.is_dir():
             return []
-        return [folder.name for folder in self._sessions.folder.iterdir() if self.is_open(folder)]
+        return [folder for folder in sorted(self._sessions.folder.iterdir()) if self.is_open(folder)]
 
 
 class HeldSessions:
@@ -269,11 +282,13 @@ class HeldSessions:
         with self._held_lock:
             self._held.pop(Path(moved_from).resolve(), None)
             self._held[session.record_folder.resolve()] = session
+        self._sessions.listing.forget()
 
     def removed(self, session: Session) -> None:
         """Hold session no more, its folders deleted."""
         with self._held_lock:
             self._held.pop(session.record_folder.resolve(), None)
+        self._sessions.listing.forget()
 
 
 class CallSessions:

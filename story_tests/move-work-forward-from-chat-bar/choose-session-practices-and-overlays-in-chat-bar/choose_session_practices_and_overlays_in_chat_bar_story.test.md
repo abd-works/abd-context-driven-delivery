@@ -38,7 +38,7 @@ section: body
 
 #### Scenario: Offer every pattern the patterns folder holds
 
-*Given* the patterns folder holds ++cdd_claude_mod++, ++cdd_web_domain_access++, ++lern_domain_driven++ and ++mern_domain_driven++, each defining its pattern  
+*Given* the patterns folder holds ++cdd_claude_mod++, ++cdd_web_domain_access++, ++lern_domain_driven++ and ++mern_domain_driven++, each defining its pattern, and the project's config lists each of them among its guidelines  
   *And* checkout-flow's session has chosen no overlays  
 *When* the chat bar asks checkout-flow for its overlay choices  
 *Then* it receives one choice per pattern in name order, each with its ++overlay icon++  

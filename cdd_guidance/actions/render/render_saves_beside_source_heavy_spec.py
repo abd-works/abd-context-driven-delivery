@@ -27,6 +27,7 @@ _RENDER = "cdd_guidance.actions.render.render:Render"
 _SESSIONS = "space.session.sessions:Sessions"
 _GRAPH = "harness.graph.graph:Graph"
 _CALL_SECONDS = 120
+_UX_MAP = _REPO_ROOT / "cdd_guidance" / "practices" / "ux" / "model" / "_examples" / "trip" / "ordering-ux-map.json"
 _BOARD = "https://claude.ai/artifact/StoryMapBoard"
 _STORY_MAP = """\
 # (E) Manage Customer Orders
@@ -429,6 +430,19 @@ with description("Render saving what it makes beside its source, called through 
 
         with it("should fail in one line, with no traceback"):
             expect((self.failed, "Traceback" in self.answer)).to(equal((True, False)))
+
+    # Exploratory testing, cog-04: every .json source was read as a saved graph, so the UX map in its own json format,
+    # which the UX IA fidelity declares as ux/ux.json, could not be drawn.
+    with context("a UX map in its own json format rendered to drawio with no source named"):
+        with before.all:
+            _open_story_map(self)
+            (self.project.root / "ux").mkdir()
+            shutil.copyfile(_UX_MAP, self.project.root / "ux" / "ux.json")
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "drawio", "ux/ux.json", source=None, guidance="ux-ia"))
+
+        with it("should save a drawing of the map's screens"):
+            saved = Path(json.loads(self.answer)[0]["path"]) if not self.failed else None
+            expect((self.failed, saved is not None and "Catalog" in saved.read_text(encoding="utf-8"))).to(equal((False, True)))
 
     # Exploratory testing, widget-04: the drawing holds no title, so the markdown written back from it took the
     # template's, and the save wrote that over the person's file.

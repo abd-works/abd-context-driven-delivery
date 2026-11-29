@@ -11,7 +11,8 @@ import types
 from pathlib import Path
 from typing import Iterable
 
-from harness.installation.context_config import ContextConfig
+from harness.agent_tools.agent_tools import AgentToolSet
+from harness.installation.context_config import ContextConfig, MalformedContextConfigError
 
 # The prefix of the package each project's guidelines folder is imported as, followed by a digest of the folder's path.
 PACKAGE_PREFIX = "cdd_project_guidelines_"
@@ -29,28 +30,46 @@ def guideline_name(toolset_class: type) -> str:
     return str(getattr(toolset_class, "pattern", "") or "").strip()
 
 
+class GuidelineUnloadable(Exception):
+    """A guideline in a project's guidelines folder whose module cannot be imported, such as one with a syntax error. It
+    names the module's file, so the person sees which project and which guideline to repair."""
+
+    def __init__(self, module_file: Path, cause: BaseException) -> None:
+        super().__init__(f"{module_file}: {type(cause).__name__}: {cause}")
+        self.module_file = module_file
+        self.cause = cause
+
+
 class GuidelinesFolder:
     """The folder a project keeps its own guidelines in, each a subfolder laid out like a pattern CDD ships
     (``<name>/<name>.py`` defining the class whose ``pattern`` is ``name``, ``<name>.md``, ``practices/``,
     ``templates/``). The folder is imported as a package of its own, named from its path, so two projects' guidelines
     never share a module, and a pattern's rules are imported from its folder by package name, as a shipped pattern's
-    are."""
+    are. A guideline whose module cannot be imported is left out and kept in ``unloadable``, so the others still load
+    and each reader decides whether it stops or goes on, as *RepositoryToolsets* does for the checkout's toolsets."""
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder.resolve()
         self.package = PACKAGE_PREFIX + hashlib.sha1(str(self.folder).casefold().encode("utf-8")).hexdigest()[:12]
         self._classes: list[type] | None = None
+        self._unloadable: list[GuidelineUnloadable] = []
         self._lock = threading.Lock()
 
     @property
     def classes(self) -> list[type]:
         """The guideline class each subfolder's module of the same name defines, in folder name order, each imported once
         while the process runs; a subfolder with no such module, such as one that holds only what its guidelines share,
-        gives none."""
+        gives none, and one whose module cannot be imported gives none and is kept in ``unloadable``."""
         with self._lock:
             if self._classes is None:
                 self._classes = self._imported()
             return list(self._classes)
+
+    @property
+    def unloadable(self) -> list[GuidelineUnloadable]:
+        """Each guideline of the folder whose module could not be imported, with its cause."""
+        self.classes
+        return list(self._unloadable)
 
     def _imported(self) -> list[type]:
         if not self.folder.is_dir():
@@ -58,11 +77,25 @@ class GuidelinesFolder:
         self.ensure_package()
         found: list[type] = []
         for entry in sorted(self.folder.iterdir()):
-            if not entry.is_dir() or entry.name.startswith((".", "_")) or not (entry / f"{entry.name}.py").is_file():
+            module_file = entry / f"{entry.name}.py"
+            if not entry.is_dir() or entry.name.startswith((".", "_")) or not module_file.is_file():
                 continue
-            module = importlib.import_module(f"{self.package}.{entry.name}.{entry.name}")
+            try:
+                module = importlib.import_module(f"{self.package}.{entry.name}.{entry.name}")
+            except AgentToolSet.LOAD_FAILURES as cause:
+                self._unloadable.append(GuidelineUnloadable(module_file, cause))
+                continue
             found += [value for value in vars(module).values() if isinstance(value, type) and value.__module__ == module.__name__ and guideline_name(value) == entry.name]
         return found
+
+    def forget_imports(self) -> None:
+        """Forget the folder's package and every module imported from it, so the folder is imported as its files are
+        now the next time it is asked: a restart of the cdd server, which runs code as it is now, calls it."""
+        with self._lock:
+            for name in [name for name in sys.modules if name == self.package or name.startswith(f"{self.package}.")]:
+                del sys.modules[name]
+            self._classes = None
+            self._unloadable = []
 
     def ensure_package(self) -> str:
         """Make the folder importable as its package, the first time it is asked, and answer the package's name: a graph
@@ -106,9 +139,27 @@ class ProjectGuidelines:
 
     @property
     def own_classes(self) -> list[type]:
-        """The guideline classes the project keeps in its own folder, disabled or not."""
+        """The guideline classes the project keeps in its own folder, listed or not; one whose module cannot be imported
+        is left out (``unloadable``)."""
         folder = self.folder
         return folder.classes if folder is not None else []
+
+    @property
+    def unloadable(self) -> list[GuidelineUnloadable]:
+        """Each guideline the project keeps in its own folder whose module could not be imported."""
+        folder = self.folder
+        return folder.unloadable if folder is not None else []
+
+    @property
+    def choice(self) -> tuple:
+        """What decides which guidelines the project works with, as its files say now: its own list, CDD's list, and
+        the guidelines folder it names; the error's text when its config cannot be read. Two reads give the same choice
+        when they choose the same guidelines, so a reader that chose once, such as the cdd server's toolsets for the
+        project, compares it to know when to choose again. Each config is read again only once it changes."""
+        try:
+            return (self.config.guidelines(), self._held.cdd_config.guidelines(), self.config.load().get(self.FOLDER_KEY))
+        except MalformedContextConfigError as unreadable:
+            return (str(unreadable),)
 
     def uses(self, name: str) -> bool:
         """Whether the project uses the guideline called name: its own config's list decides, else CDD's, else every
@@ -117,6 +168,12 @@ class ProjectGuidelines:
             if config.guidelines() is not None:
                 return config.uses_guideline(name)
         return True
+
+    def works_with(self, guideline: type) -> bool:
+        """Whether the project works with the guideline class: it uses the guideline's name (``uses``), and the class
+        is the one it works with under that name, its own copy when it keeps one, else the shipped one (``chosen``).
+        A class that is no guideline is no question of guidelines, so the project works with it."""
+        return guideline in self.chosen([guideline]) if guideline_name(guideline) else True
 
     def chosen(self, shipped: Iterable[type]) -> list[type]:
         """The guideline classes the project works with, one for each name it uses: the project's own copy when it keeps
@@ -157,6 +214,14 @@ class HeldProjectGuidelines:
         with self._lock:
             held = resolved.parent in self._folders
         return Path(INSTALLED_UNDER) / resolved.name if held else None
+
+    def forget_imports(self) -> None:
+        """Forget every guidelines folder this process imported (``GuidelinesFolder.forget_imports``), so each project's
+        own guidelines are imported again as their files are now."""
+        with self._lock:
+            folders = list(self._folders.values())
+        for folder in folders:
+            folder.forget_imports()
 
     def folder_at(self, path: Path) -> GuidelinesFolder:
         resolved = path.resolve()

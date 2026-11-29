@@ -1,0 +1,4 @@
+{
+  "guidelines_folder": "guidelines",
+  "guidelines": ["stories", "ddd", "hooked_domain_driven"]
+}

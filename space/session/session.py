@@ -14,7 +14,7 @@ from harness.graph.graph import Graph
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.files import command, skill
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import long_call, mcp, waits_for_news
 from harness.installation.context_config import CONTEXT_FOLDER, ContextConfig
 from space.repo.repo import Repo
 from space.session.chat_injections import ChatInjections
@@ -185,6 +185,7 @@ class SessionGuidanceTools:
         """Step 8 - Check: session.show and ticket.root_files list the files under the new roots; every file Step 2 found that a practice writes must be among them. Whenever a later step finds another piece of the ticket outside the roots, such as a story test in another sub-epic, add its folder with fidelity-session-output.add_root, telling the person."""
         return "Session roots set up and confirmed."
 
+    @waits_for_news
     @long_call
     @mcp
     @agent_tool

@@ -1,6 +1,7 @@
 """The session board as tools an agent calls (cdd MCP), through the MCP server, organised by story.
 
 A behavior the board app shares across its tiers keeps its sentence here, in `app/tests/kanban/**/*.spec.shared.ts`."""
+import inspect
 import json
 import re
 import shutil
@@ -608,7 +609,12 @@ with description("the board tools") as self:
                 self.added = self.project.call("backlog-item.create", title="Gift cards", text="Sell gift cards.")
 
             with it("should show the item in the Backlog with its text"):
-                expect((self.added["title"], self.added["text"])).to(equal(("Gift cards", "Sell gift cards.")))
+                shown = next(item for item in self.project.column("Backlog")["items"] if item["title"] == "Gift cards")
+                expect(shown["text"]).to(equal("Sell gift cards."))
+
+            # The text goes only with the board: a plan as an idea's text took a create's answer past MCP's size limit.
+            with it("should answer the item by its title, its text left out"):
+                expect((self.added["title"], self.added["text"])).to(equal(("Gift cards", "")))
 
             with it("should write the title and text to one markdown file"):
                 file = self.project.sessions / "_backlog" / "gift-cards.md"
@@ -1371,6 +1377,28 @@ with description("the board tools") as self:
             with it("should stay as small as a ticket with no children"):
                 expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
 
+        # The chat bar reads the overview every turn, so the active ticket in it must not grow with the board: its
+        # parent_choices named every ticket, and its stage work, which the chat bar never reads, came too.
+        with context("whose active ticket is a parent, on a board five times as big"):
+            with before.all:
+                def active_parent_on(tickets: int) -> dict:
+                    def overview(project: ProjectTools) -> dict:
+                        for number in range(tickets):
+                            project.ticket(f"ticket-{number}", *DISCOVERY_DONE, title=f"Ticket {number}")
+                        project.ticket("child-1", title="Child 1", parent="ticket-0")
+                        project.call("sessions.switch", name="ticket-0", create=True)
+                        return project.call("board.overview")["active"]
+
+                    return ProjectTools.answer_of(overview)
+
+                self.small, self.big = active_parent_on(12), active_parent_on(60)
+
+            with it("should send the active ticket at the same size, however many tickets the board holds"):
+                expect(len(json.dumps(self.big))).to(equal(len(json.dumps(self.small))))
+
+            with it("should leave out what the chat bar never reads: the parents it could take and its stage work"):
+                expect((self.big["parent_choices"], self.big["stage_work"])).to(equal(([], [])))
+
         # A ticket's idea file can run to tens of thousands of characters, as a plan does; sent in the overview, it took
         # the chat bar's answer past MCP's size limit, and the bar never draws it.
         with context("with an active ticket whose idea file is long"):
@@ -1389,7 +1417,7 @@ with description("the board tools") as self:
                 expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
 
         # A move answers with the ticket it moved; sent with a plan's idea file, that answer went past MCP's size limit,
-        # so the agent that moved the ticket could not read what came of it. ticket.show still sends the text.
+        # so the agent that moved the ticket could not read what came of it. The board and the idea file still hold the text.
         with context("with a ticket whose idea file is long, moved"):
             with before.all:
                 def moved_with_long_text(project: ProjectTools) -> list[dict]:
@@ -1397,13 +1425,22 @@ with description("the board tools") as self:
                     (project.sessions / "pet-visits" / "pet-visits.md").write_text("# Pet visits\n\n" + "A plan line.\n" * 5_000, encoding="utf-8")
                     return [project.call("ticket.move_to", ticket="pet-visits", stage="Specification"), project.call("ticket.move_next", ticket="pet-visits")]
 
-                self.moved_to, self.moved_next = ProjectTools.answer_of(moved_with_long_text)
+                def moved_and_its_idea_file(project: ProjectTools) -> tuple[dict, dict, Path]:
+                    return (*moved_with_long_text(project), (project.root / ".sessions" / "pet-visits" / "pet-visits.md").resolve())
+
+                self.moved_to, self.moved_next, self.idea_file = ProjectTools.answer_of(moved_and_its_idea_file)
 
             with it("should leave the text out of move_to's answer"):
                 expect(self.moved_to["text"]).to(equal(""))
 
             with it("should leave the text out of move_next's answer"):
                 expect(self.moved_next["text"]).to(equal(""))
+
+            # The answer names where the text is, so the agent that moved the ticket reads it without a board read.
+            with it("should name the idea file that holds the text, under the repository's own folder"):
+                session = self.moved_next["session"]
+                idea = Path(session["root"]) / Path(session["session_file"]).parent / f"{self.moved_next['name']}.md"
+                expect(idea.as_posix()).to(equal(self.idea_file.as_posix()))
 
         # (S) Person --> Show Backlog Items In Session List: the session list offers the Backlog's items to start, a
         # parent's children under it, from the overview it reads every turn, so each item goes by its title alone.
@@ -1512,3 +1549,97 @@ with description("the board tools") as self:
             shared = {sentence for path in shared_files for sentence in re.findall(r"\bit\('(should .+?)',", path.read_text(encoding="utf-8"))}
             only_on_the_page = {"should leave a stage holding fewer tickets than its limit within it"}
             expect(sorted(shared - signatures - only_on_the_page)).to(equal([]))
+
+
+# A plan kept in an idea file runs to tens of thousands of characters, and a ticket sent whole sends each child whole, so
+# a card tool that answered a card whole went past MCP's answer size limit and its caller never learnt what came of it.
+LONG_PLAN = "A plan line that a robot wrote for this ticket.\n" * 1_600
+
+# Every published tool that answers a ticket or a backlog item, with the calls that reach it on a project of
+# checkout_flow's, the tool's own call last. A tool answering a card that this table leaves out fails "should answer
+# every card tool trimmed".
+CARD_TOOL_CALLS = {
+    "ticket.create": [("ticket.create", {"title": "Order history"})],
+    "ticket.assign_chat": [("ticket.assign_chat", {"ticket": "checkout-flow"})],
+    "ticket.add_child": [("ticket.add_child", {"ticket": "checkout-flow", "title": "Gift wrap"})],
+    "ticket.pull_out": [("ticket.pull_out", {"ticket": "card-form"})],
+    "ticket.reassign_parent": [("ticket.reassign_parent", {"ticket": "card-form", "parent": "billing-report"})],
+    "ticket.edit_text": [("ticket.edit_text", {"ticket": "checkout-flow", "text": LONG_PLAN})],
+    "ticket.tag": [("ticket.tag", {"ticket": "checkout-flow", "word": "big"})],
+    "ticket.move_next": [("ticket.move_next", {"ticket": "billing-report"})],
+    "ticket.move_previous": [("ticket.move_to", {"ticket": "billing-report", "stage": "Specification"}), ("ticket.move_previous", {"ticket": "billing-report"})],
+    "ticket.move_to": [("ticket.move_to", {"ticket": "billing-report", "stage": "Specification"})],
+    "ticket.move_to into the Backlog": [("ticket.move_to", {"ticket": "billing-report", "stage": "Backlog"})],
+    "ticket.move_previous out of Discovery": [("ticket.move_previous", {"ticket": "billing-report"}), ("ticket.move_previous", {"ticket": "billing-report"})],
+    "ticket.move_before": [("ticket.move_before", {"ticket": "billing-report", "other": "checkout-flow"})],
+    "ticket.close": [("ticket.close", {"ticket": "billing-report", "leaving": []})],
+    "ticket.archive": [("ticket.archive", {"ticket": "billing-report"})],
+    "backlog-item.start": [("backlog-item.start", {"backlog_item": "Gift cards"})],
+    "backlog-item.start_under": [("backlog-item.start_under", {"backlog_item": "Gift cards", "parent": "checkout-flow"})],
+    "backlog-item.create": [("backlog-item.create", {"title": "Loyalty points", "text": LONG_PLAN})],
+    "backlog-item.edit_text": [("backlog-item.edit_text", {"backlog_item": "Gift cards", "text": LONG_PLAN})],
+    "backlog-item.move_before": [("backlog-item.move_before", {"backlog_item": "Gift cards", "other": "Returns"})],
+    "backlog-item.move_after": [("backlog-item.move_after", {"backlog_item": "Gift cards", "other": "Returns"})],
+    "backlog-item.nest_under": [("backlog-item.nest_under", {"backlog_item": "Returns", "parent": "Gift cards"})],
+    "backlog-item.leave_parent": [("backlog-item.leave_parent", {"backlog_item": "Gift wrap"})],
+}
+
+# Card tools whose answer needs a real git checkout, which a unit project does not have; the heavy spec named reads it.
+CARD_TOOLS_ANSWERED_IN_HEAVY = {"ticket.activate": "space/kanban/ticket_work_heavy_spec.py"}
+
+
+def checkout_flow(project: ProjectTools) -> None:
+    """checkout-flow, holding a long plan, with its child card-form; billing-report, holding a long plan too; and the
+    backlog item Gift cards, holding a long plan, with its children Gift wrap and Gift tags; and the backlog item Returns."""
+    project.ticket("checkout-flow", *DISCOVERY_DONE, title="Checkout flow")
+    (project.sessions / "checkout-flow" / "checkout-flow.md").write_text("# Checkout flow\n\n" + LONG_PLAN, encoding="utf-8")
+    project.ticket("card-form", title="Card form", parent="checkout-flow")
+    project.ticket("billing-report", *DISCOVERY_DONE, title="Billing report")
+    (project.sessions / "billing-report" / "billing-report.md").write_text("# Billing report\n\n" + LONG_PLAN, encoding="utf-8")
+    gift_cards = project.sessions / "_backlog" / "gift-cards"
+    gift_cards.mkdir(parents=True)
+    (gift_cards / "gift-cards.md").write_text("# Gift cards\n\n" + LONG_PLAN, encoding="utf-8")
+    project.backlog_item("gift-cards/gift-wrap.md", "Gift wrap")
+    project.backlog_item("gift-cards/gift-tags.md", "Gift tags")
+    project.backlog_item("returns.md", "Returns")
+
+
+def card_answer(calls: list[tuple[str, dict]]) -> dict:
+    """What the last of calls answers on a project of checkout_flow's of its own."""
+    def answered(project: ProjectTools) -> dict:
+        checkout_flow(project)
+        return [project.call(tool, **arguments) for tool, arguments in calls][-1]
+
+    return ProjectTools.answer_of(answered)
+
+
+def answers_a_card(tool) -> bool:
+    """Whether a published tool answers a ticket or a backlog item, as its return annotation names it."""
+    return bool(re.search(r"\b(Ticket|BacklogItem)\b", str(inspect.signature(tool.callable).return_annotation)))
+
+
+def is_trimmed(answer: dict) -> bool:
+    """A card as a tool answers it: no idea text, each child by its name or title alone."""
+    return answer["text"] == "" and all(len(child) == 1 for child in answer["children"])
+
+
+with description("a card tool's answer") as self:
+    with after.each:
+        OPEN_PROJECTS.close_all()
+        patch.stopall()
+
+    with before.all:
+        self.answers = {tool: card_answer(calls) for tool, calls in CARD_TOOL_CALLS.items()}
+        OPEN_PROJECTS.close_all()
+        patch.stopall()
+
+    with it("should answer every card tool trimmed, so a new one cannot send a ticket whole"):
+        published = {name for name, tool in ProjectTools.started_server().tools.items() if answers_a_card(tool)}
+        called = {calls[-1][0] for calls in CARD_TOOL_CALLS.values()}
+        expect(published).to(equal(called | set(CARD_TOOLS_ANSWERED_IN_HEAVY)))
+
+    with it("should leave the idea text out and send each child by its name alone, from every card tool"):
+        expect([tool for tool, answer in self.answers.items() if not is_trimmed(answer)]).to(equal([]))
+
+    with it("should stay well inside an MCP answer, from every card tool"):
+        expect({tool: len(json.dumps(answer)) for tool, answer in self.answers.items() if len(json.dumps(answer)) >= 40_000}).to(equal({}))
