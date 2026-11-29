@@ -109,11 +109,25 @@ describe('Choose Action And Formats', () => {
     })
   })
 
-  it('should keep Run off until a format is chosen', async () => {
-    const { page, ticket } = await activeTicketPage({ isMarkdownMade: true })
-    await page.tiles.open(spot(page), true)
-    await page.tileActions.toggleFormat(barAt(page)!, 'markdown')
-    expect(page.tileActions.barOf(ticket, barAt(page)!).runOff).toBe(true)
+  // A fidelity always keeps one format chosen, so a press never leaves a tile with none. A stage head acting on the
+  // story map and the UX map has no chip chosen while the two keep no format of one group chosen.
+  describe('with no chip chosen on a stage head', () => {
+    async function headOfStoryMapAndUxMap() {
+      const { page, ticket } = await activeTicketPage({ isMarkdownMade: true })
+      await page.tiles.open(spot(page, [STORY_MAP_FIDELITY, THIRD_FIDELITY], HEAD), true)
+      return { page, ticket }
+    }
+
+    it('should keep Run off', async () => {
+      const { page, ticket } = await headOfStoryMapAndUxMap()
+      expect(page.tileActions.barOf(ticket, barAt(page, HEAD)!).runOff).toBe(true)
+    })
+
+    it('should turn Run on once a format is chosen', async () => {
+      const { page, ticket } = await headOfStoryMapAndUxMap()
+      await page.tileActions.toggleFormat(barAt(page, HEAD)!, 'markdown')
+      expect(page.tileActions.barOf(ticket, barAt(page, HEAD)!).runOff).toBe(false)
+    })
   })
 
   it('should keep Run off on a render with nothing to render', async () => {
@@ -184,23 +198,24 @@ describe('Render Fidelity Format', () => {
     const { page, chat } = await activeTicketPage({ isMarkdownMade: true })
     await page.tiles.open(spot(page), true)
     page.tileActions.chooseAction(barAt(page)!, 'render')
-    await page.tileActions.toggleFormat(barAt(page)!, 'markdown')
     await page.tileActions.toggleFormat(barAt(page)!, 'diagram')
+    await page.tileActions.toggleFormat(barAt(page)!, 'markdown')
     await page.tileActions.run(barAt(page)!)
     expect(await chat.checkIn()).toEqual([{ kind: 'command', text: '/actions-render stories-story-map session=.sessions/billing-report/session.json format=drawio,whiteboard' }])
   })
 })
 
 // A chip shows pressed only once the board read again names the formats it chose, so Run pressed the moment the chip
-// shows pressed sends those formats, not the ones chosen before the press.
+// shows pressed sends those formats, not the ones chosen before the press. The press here leaves markdown out, since
+// a fidelity always keeps one format chosen, so the diagram is chosen first.
 describe('a chip pressed on an action bar', () => {
   it('should send the formats it chose with a Run pressed as soon as it shows pressed', async () => {
     const { page, chat } = await activeTicketPage({ isMarkdownMade: true })
     await page.tiles.open(spot(page), true)
     page.tileActions.chooseAction(barAt(page)!, 'render')
-    await page.tileActions.toggleFormat(barAt(page)!, 'markdown')
-    const pressed = page.tileActions.toggleFormat(barAt(page)!, 'diagram')
-    await vi.waitFor(() => expect(barAt(page)?.choices.find(choice => choice.label === 'diagram')?.is_chosen).toBe(true), { timeout: 8_000, interval: 5 })
+    await page.tileActions.toggleFormat(barAt(page)!, 'diagram')
+    const pressed = page.tileActions.toggleFormat(barAt(page)!, 'markdown')
+    await vi.waitFor(() => expect(barAt(page)?.choices.find(choice => choice.label === 'markdown')?.is_chosen).toBe(false), { timeout: 8_000, interval: 5 })
     await page.tileActions.run(barAt(page)!)
     await pressed
     expect(await chat.checkIn()).toEqual([{ kind: 'command', text: '/actions-render stories-story-map session=.sessions/billing-report/session.json format=drawio,whiteboard' }])
@@ -213,7 +228,7 @@ describe('Send Tile Action To Chat', () => {
     await page.tiles.open(spot(page), true)
     page.tileActions.chooseAction(barAt(page)!, action)
     await page.tileActions.run(barAt(page)!)
-    expect(await chat.checkIn()).toEqual([{ kind: 'command', text: `/actions-${action} stories-story-map session=.sessions/billing-report/session.json` }])
+    expect(await chat.checkIn()).toEqual([{ kind: 'command', text: `/actions-${action} stories-story-map session=.sessions/billing-report/session.json format=markdown` }])
   })
 })
 

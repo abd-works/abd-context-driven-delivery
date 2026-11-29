@@ -109,12 +109,13 @@ function ItemTextView({ item, isSelected }: { item: BacklogItemClient; isSelecte
   )
 }
 
-// Delete removes the item's file, or its whole folder for a parent, which cannot be undone, so the person confirms it first.
+// Delete removes the item's file, or its whole folder for a parent, which cannot be undone, so the board's Delete dialog asks first.
 function DeleteItemView({ item }: { item: BacklogItemClient }) {
+  const { page } = useBoard()
   const what = item.childItems.length ? `${item.title} and its children` : item.title
-  const deleted = () => window.confirm(`Delete ${what} from the Backlog? This cannot be undone.`) && void item.delete()
+  const asked = () => page.store.change({ deleting: { title: item.title, question: `Delete ${what} from the Backlog?`, remove: () => item.delete() } })
   return (
-    <button className="file-view" aria-label="Delete" title="Delete this item from the Backlog" onClick={withoutSelecting(deleted)}>
+    <button className="file-view" aria-label="Delete" title="Delete this item from the Backlog" onClick={withoutSelecting(asked)}>
       <SessionActionIcon action="delete" />
     </button>
   )

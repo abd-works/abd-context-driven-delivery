@@ -28,4 +28,15 @@ test.describe('a backlog item a person acts on', () => {
     await (await BacklogItemsPageDriver.fromPage(page)).start('Search the catalog')
     await expect(toast(page, 'Search the catalog started in Discovery')).toBeVisible()
   })
+
+  // The board's own dialog, not the browser's confirm, which Claude's Browser pane answers Cancel without showing.
+  test("should ask in the board's Delete dialog before deleting it", async ({ page }) => {
+    await (await BacklogItemsPageDriver.fromPage(page)).add('Gift cards', 'Sell them at the till.')
+    const item = page.locator('.ticket-card[data-item="Gift cards"]')
+    await item.getByRole('button', { name: 'Delete' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Delete Gift cards' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(item).toHaveCount(0)
+  })
 })

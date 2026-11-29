@@ -26,7 +26,7 @@ function TagView({ ticket }: { ticket: TicketClient }) {
 // Delete removes the ticket and its whole session folder, which cannot be undone, so the board's Delete dialog asks first.
 function DeleteView({ ticket }: { ticket: TicketClient }) {
   const { page } = useBoard()
-  const asked = () => page.store.change({ deleting: ticket })
+  const asked = () => page.store.change({ deleting: { title: ticket.title, question: `Delete ${ticket.title} and its session folder?`, remove: () => ticket.delete() } })
   return (
     <button className="file-view" aria-label="Delete" title="Delete this ticket and its session folder" disabled={ticket.isMain} onClick={withoutSelecting(asked)}>
       <SessionActionIcon action="delete" />

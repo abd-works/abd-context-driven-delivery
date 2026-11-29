@@ -171,12 +171,17 @@ class Ux(PracticeGuidance):
         """The folder UX writes into while nobody chose a root for it: the folder under the session's root that holds
         the project's UX map (``ux.json``) or its design canvas (``design-canvas/``), the nearest first, else ``ux``.
         A project that keeps its UX work elsewhere is then read where it is, rather than in an empty ``ux`` folder.
-        Searched once for each root the session works in, since the session asks for its practices' folders often."""
+        Searched once for each root the session works in, since the session asks for its practices' folders often; a
+        root not there yet answers ``ux`` without being searched, and is searched once it is there."""
         if self.session is None:
             return self.default_workspace_folder
         root = self.session.work_root
         if not root.is_relative_to(self.session.checkout.root.resolve()):
             # A workpath outside the project, such as a home folder, holds no project's UX work to search for.
+            return self.default_workspace_folder
+        if not root.is_dir():
+            # A ticket's worktree before it is opened, or after it is removed, holds nothing to search yet; it is searched
+            # once it is there.
             return self.default_workspace_folder
         if self._default_folders is None:
             self._default_folders = {}
