@@ -1903,7 +1903,19 @@ Built in the design canvas explorer (checked 2026-11-10): `explorer.dc.html` lis
 
 ### (S) Person --> [Open A Step's Domain Term As Its Class Card](../story_tests/explore-stories-in-story-ui/navigate-the-story-tree/navigate_the_story_tree_story.test.md#story-open-a-steps-domain-term-as-its-class-card)
 
-Built (2026-11-26, commit 9a3cd7d28): a domain term in a story explorer step opens its class card below the list, read from the class model or domain model the term links to (`class_cards.py`, `explorer.dc.html`). Hardened (2026-11-26, exploratory-testing defect widget-7, commit 865e408ef): the card shows the class's name and lines as plain words, without the model's markdown marks.
+Built (2026-11-26, commit 9a3cd7d28): a domain term in a story explorer step opens its class card below the list, read from the class model or domain model the term links to (`class_cards.py`, `explorer.dc.html`). Hardened (2026-11-26, exploratory-testing defect widget-7, commit 865e408ef): the card shows the class's name and lines as plain words, without the model's markdown marks. Requested (2026-11-29, [story-explorer-class-boxes-docked-below-with-examples](../.sessions/story-explorer-class-boxes-docked-below-with-examples/story-explorer-class-boxes-docked-below-with-examples.md)); Built (2026-11-29): the card opens as a class box docked at the bottom of the story explorer, below the screen and the story tree rather than among the stories, as wide as a card, and the divider above the dock still drags its height.
+
+### (S) Person --> [Open More Class Boxes To The Right](../story_tests/explore-stories-in-story-ui/navigate-the-story-tree/navigate_the_story_tree_story.test.md#story-open-more-class-boxes-to-the-right)
+
+Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): another term, or a class a box names, opens the next box to the right of the last, as many as are opened; the boxes scroll inside the dock, so none goes past the story explorer's right-hand edge, and each closes with its × (`explorer.dc.html` `openBox`, `pickInDock`; `ClassCard.linking` in `class_cards.py`).
+
+### (S) Person --> [Read A Class Box's Language, Examples And Model](../story_tests/explore-stories-in-story-ui/navigate-the-story-tree/navigate_the_story_tree_story.test.md#story-read-a-class-boxs-language-examples-and-model)
+
+Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): a class box has three sections, in this order: Language, the class's lines above its first rule; Examples, the rows of the example tables that link the class, read from the scenario files and the markdown files they link; and Model, as the card showed it before (`ClassCard.from_section`, `example_tables.py` `ExampleTables`).
+
+### (S) Person --> [Narrow A Class Box's Examples To What Was Picked](../story_tests/explore-stories-in-story-ui/navigate-the-story-tree/navigate_the_story_tree_story.test.md#story-narrow-a-class-boxs-examples-to-what-was-picked)
+
+Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): the examples a box shows follow what was picked in the story tree: a story shows every example its steps name, a scenario outline's example shows only that row, and a step shows the examples it names, or its story's when it names none, saying so (`explorer.dc.html` `examplesOf`; each step group's `e` in `story_canvas.py`).
 
 ## (E) Play Stories In The Explorer
 

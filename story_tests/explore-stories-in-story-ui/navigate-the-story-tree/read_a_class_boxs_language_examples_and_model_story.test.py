@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import json
+
+from expects import equal, expect
+
+from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCard
+from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LinkedTermsProject
+from story_test import and_, given, scenario, story, then, when
+
+# Epic: Explore Stories In Story UI
+# Sub-epic: Navigate The Story Tree
+# Map: ../../../.context/story-map.md#e-navigate-the-story-tree
+# Scenarios: navigate_the_story_tree_story.test.md#story-read-a-class-boxs-language-examples-and-model
+# Domain tier: the class box is drawn from the explorer's data, its cards and their examples; the box's sections in the
+# page, in order, are checked in story_canvas_spec.py and clicked in story_explorer_heavy_spec.py.
+
+
+def _data_of(page: str, method: str):
+    """What the explorer page's method returns, as its data holds it."""
+    return json.loads(page.split(method + "() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+
+
+# Story: Read A Class Box's Language, Examples And Model
+# Actor: Person
+with story("Read A Class Box's Language, Examples And Model"):
+    with scenario("A class box shows the class's language, its examples and its model in that order"):
+        with given("the bookshop's class model writes Cart's definition above a rule and its members below it"):
+            self.project = LinkedTermsProject()
+        with and_("the bookshop's examples file has a cart table whose header links Cart"):
+            self.page = self.project.explorer()
+        with when("the Person opens the term Cart in a step"):
+            self.card = _data_of(self.page, "classCards")[CART_CARD]
+            self.examples = _data_of(self.page, "classExamples")[CART_CARD]
+        with then("Cart's class box shows Language, Examples and Model, in that order"):
+            expect([self.card["language"] != "", self.examples != [], self.card["model"] != ""]).to(equal([True, True, True]))
+        with and_("Language reads the definition and Model starts at the rule"):
+            expect((self.card["language"], self.card["model"].splitlines()[0])).to(equal(("A cart holds the lines a Customer picks.", "– – –")))
+            self.project.remove()
+    with scenario("A class with no rule starts its model at its first member"):
+        with given("the class model writes Line's definition and then + price: number, with no rule"):
+            self.section = ["### Line", "A line on a plan.", "+ price: number"]
+        with when("the Person opens the term Line in a step"):
+            self.card = ClassCard.from_section(self.section)
+        with then("Line's Language reads the definition and its Model starts at + price: number"):
+            expect((self.card.language, self.card.model)).to(equal(("A line on a plan.", "+ price: number")))

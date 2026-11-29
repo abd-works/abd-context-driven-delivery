@@ -17,6 +17,7 @@ from urllib.parse import quote, urlencode
 
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
+from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
 from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
@@ -186,6 +187,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         self.sources = dict(setup.sources)
         self.canvas = DesignCanvas(setup.title or (self.name if self.name and self.name != "StoryMap" else "Story Map"), setup.project)
         self.class_cards = ClassCards(setup.files_root)
+        self.example_tables = ExampleTables(self.class_cards)
 
     def blank(self) -> "ClaudeDesignStoryMap":
         """A canvas holding no story map, drawn with this canvas's setup."""
@@ -197,8 +199,11 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         super()._copy_fields(original, copy_part)
         if isinstance(original, ClaudeDesignStoryMap):
             self.class_cards = original.class_cards
+            self.example_tables = original.example_tables
         else:
-            self.class_cards = ClassCards(self._setup.files_root).read(_map_steps(original))
+            steps = _map_steps(original)
+            self.class_cards = ClassCards(self._setup.files_root).read(steps)
+            self.example_tables = ExampleTables(self.class_cards).read(steps)
 
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """The canvas files as JSON, drawn on a new canvas of canonical made with this canvas's setup, so canonical
@@ -364,6 +369,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return (template.replace("__STYLESHEETS__", "\n".join(heads))
                 .replace("__IMPORTS__", "\n".join(self._imports()))
                 .replace("__CARDS__", json.dumps(self.class_cards.shown(), ensure_ascii=False))
+                .replace("__EXAMPLES__", json.dumps(self.example_tables.shown(), ensure_ascii=False))
                 .replace("__DATA__", json.dumps(tree, ensure_ascii=False)))
 
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
@@ -377,7 +383,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:
         """A scenario as the explorer lists it: its steps grouped by the screen each group ends on, and the prototype
-        it plays, else its own or its story's screen."""
+        it plays, else its own or its story's screen. An outline's rows join the examples of each class a group that
+        fills their placeholders links, and that group names them."""
         groups, prototype = self._step_groups(story, scenario)
         if not prototype:
             prototype, image = self._screen_of(scenario, story)
@@ -389,7 +396,17 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
+            self._name_outline_rows(groups, scenario)
         return entry
+
+    def _name_outline_rows(self, groups: List[dict], scenario: "Scenario | Background") -> None:
+        """Give each group that fills the outline's placeholders and links a class the outline's rows, among that
+        class's examples, after the rows of the class's tables it names."""
+        for group in groups:
+            if "m" in group and _PLACEHOLDER.search(group["x"]):
+                named = group.setdefault("e", {})
+                for key in dict.fromkeys(group["m"].values()):
+                    named[key] = [*named.get(key, []), *self.example_tables.outline(key, scenario.name, scenario.examples)]
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
         """The scenario's steps, grouped so each group ends on a step a screen shows, with that screen's images and the
@@ -416,7 +433,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             groups[-1].take_all(waiting)
         elif waiting.lines:
             groups.append(waiting)
-        return [group.entry(self.class_cards) for group in groups], prototype
+        return [group.entry(self.class_cards, self.example_tables) for group in groups], prototype
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
         """The screens that show the scenario or its story and name none of the steps they show, so CDD derives them."""
@@ -526,15 +543,18 @@ class _StepGroup:
         self.phases += later.phases
         self.realized += later.realized
 
-    def entry(self, class_cards: ClassCards) -> dict:
+    def entry(self, class_cards: ClassCards, example_tables: ExampleTables) -> dict:
         """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``); the domain
-        terms its text names, each with the key of its class card (``m``), and its realizations (``z``), when it has
-        any."""
+        terms its text names, each with the key of its class card (``m``), the example rows its words name, by the key
+        of their class and their places among its rows (``e``), and its realizations (``z``), when it has any."""
         text = "\n".join(self.lines)
         entry = {"x": text, "i": self.images, "k": _kind_of(self.phases)}
         terms = class_cards.terms_in(text)
         if terms:
             entry["m"] = terms
+        named = example_tables.named_in(text)
+        if named:
+            entry["e"] = named
         if self.realized:
             entry["z"] = "\n\n".join(self.realized)
         return entry

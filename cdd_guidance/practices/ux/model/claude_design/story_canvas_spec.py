@@ -14,7 +14,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_canvas import (
     ClaudeDesignStoryMap,
     StoryCanvasSetup,
 )
-from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, LinkedTermsProject
+from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, LinkedTermsProject
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.nodes import Screen
@@ -230,7 +230,9 @@ with description("a Claude Design story map") as self:
             self.project = LinkedTermsProject()
             self.explorer = self.project.explorer()
             self.groups = _tree_of(self.explorer)[0]["e"][0]["s"][0]["c"][0]["t"]
+            self.outline = _tree_of(self.explorer)[0]["e"][0]["s"][0]["c"][1]["t"]
             self.cards = json.loads(self.explorer.split("classCards() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+            self.examples = json.loads(self.explorer.split("classExamples() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
         with after.all:
             self.project.remove()
@@ -258,9 +260,32 @@ with description("a Claude Design story map") as self:
                 LINE_CARD: "Line «Entity»",
             }))
 
-        with it("writes the card's text as the model's section, up to the next heading as high, each rule as a dashed line and tabs as spaces"):
-            expect(self.cards[CART_CARD]["text"]).to(equal(
-                "A cart holds the lines a Customer picks.\n\n– – –\n\n+ add(line)\n    + total"))
+        with it("writes the card's language as the section's lines above its first rule"):
+            expect(self.cards[CART_CARD]["language"]).to(equal("A cart holds the lines a Customer picks."))
+
+        with it("writes the card's model from the rule to the next heading as high, the rule as a dashed line and tabs as spaces"):
+            expect(self.cards[CART_CARD]["model"]).to(equal("– – –\n\n+ add(line)\n    + total"))
+
+        with it("links each other class of the model file the card names to that class's card"):
+            expect(self.cards[CART_CARD]["links"]).to(equal({"line": LINE_CARD}))
+
+        with it("writes the examples of each class from the tables that link it, each row with its table, columns, values and name"):
+            expect(self.examples[CART_CARD][:2]).to(equal([
+                {"t": "cart", "c": ["cart", "lines"], "v": ["empty cart", ""], "n": "empty cart"},
+                {"t": "cart", "c": ["cart", "lines"], "v": ["one Atlas line", "Line 1 · Atlas"], "n": "one Atlas line"},
+            ]))
+
+        with it("gives a step group the example rows its words name, by their class and their places among its rows"):
+            expect(self.groups[1]["e"]).to(equal({CART_CARD: [0]}))
+
+        with it("gives a step group that names no example row none"):
+            expect("e" in self.groups[0]).to(equal(False))
+
+        with it("adds an outline's rows to the examples of each class a step filling their placeholders links, titled by the outline"):
+            expect([(row["t"], row["n"]) for row in self.examples[CART_CARD][2:]]).to(equal([(OUTLINE, "one line"), (OUTLINE, "two lines")]))
+
+        with it("gives that outline's step group its rows for the class it links"):
+            expect(self.outline[0]["e"]).to(equal({CART_CARD: [2, 3]}))
 
         with it("gives a group whose steps are realized their realizations, each under its line"):
             expect(self.groups[0]["z"]).to(equal(
@@ -280,15 +305,26 @@ with description("a Claude Design story map") as self:
         with it("draws each linked term as a span naming its card"):
             expect(self.page).to(contain('<span class="sm-term" data-card="{{part.card}}">{{part.text}}</span>'))
 
-        with it("puts the class card below the scrolling list of steps, never over it"):
-            rows_end = self.page.index("</sc-for>\n</div>", self.page.index('list="{{rows}}"'))
-            expect(rows_end < self.page.index('class="sm-card-divider"') < self.page.index('class="sm-card"')).to(be(True))
+        with it("docks the class boxes below the screen and the story tree, never among the stories"):
+            panel_end = self.page.index('aria-label="Show the story map"')
+            expect(panel_end < self.page.index('class="sm-card-divider"') < self.page.index('class="sm-dock sm-panel"')).to(be(True))
 
-        with it("closes the card with its ×"):
-            expect(self.page).to(contain('onClick="{{closeCard}}">×</span>'))
+        with it("lays the boxes side by side, each as wide as a card, scrolling inside the dock so none goes past its right edge"):
+            expect(self.page).to(contain(".sm-dock{flex:0 0 auto;display:flex;gap:8px;box-sizing:border-box;padding:0 8px 8px;overflow-x:auto"))
+            expect(self.page).to(contain(".sm-card{flex:0 0 360px;width:360px;height:100%"))
 
-        with it("puts a divider above the card that drags to resize it"):
-            expect(self.page).to(contain('<div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startCardResize}}"></div>'))
+        with it("gives each box its Language, Examples and Model sections, in that order"):
+            sections = [self.page.index(f'<div class="sm-card-section">{name}') for name in ("Language", "Examples", "Model")]
+            expect(sections).to(equal(sorted(sections)))
+
+        with it("closes a box with its ×, which names the box"):
+            expect(self.page).to(contain('aria-label="Close the class box" data-card="{{box.key}}">×</span>'))
+
+        with it("draws the classes a box names as terms that open their boxes"):
+            expect(self.page).to(contain('<sc-for list="{{box.model}}" as="part"'))
+
+        with it("puts a divider above the dock that drags to resize it"):
+            expect(self.page).to(contain('<div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startDockResize}}"></div>'))
             expect(self.page).to(contain(".sm-card-divider{flex:0 0 auto;height:10px;cursor:row-resize"))
 
         with it("shows a realization toggle under a step group that has one"):
