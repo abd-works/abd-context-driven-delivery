@@ -88,7 +88,7 @@ These need a live Claude chat or Claude Design, which the robots could not reach
 
 **Baseline:** there is none. No e2e run has ever been accepted, so nothing from `v1.2.1` exists to compare with. The scheduled runs in the main checkout keep at most 6 screenshots per sub-epic, too few to compare against.
 
-So every step's screen was judged on its own, and each judged run is the person's to accept as its sub-epic's first baseline.
+So every step's screen was judged on its own. On 2026-11-29 the person accepted the three judged runs as their sub-epics' first baselines: maintain-tickets `run-2026-11-28-18-25-06`, steer-ticket-sessions `run-2026-11-28-18-26-29` and work-fidelity-outputs-on-board `run-2026-11-28-18-27-38`. Each sub-epic's `baseline.json` and accepted run are in `.sessions/local/e2e-test-results/` of the main checkout, so the next scheduled run is compared with them.
 
 **Every browser story test passes: 155 of 155.**
 
