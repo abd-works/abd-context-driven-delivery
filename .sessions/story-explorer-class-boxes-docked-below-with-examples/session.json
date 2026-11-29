@@ -1,5 +1,7 @@
 {
   "name": "story-explorer-class-boxes-docked-below-with-examples",
   "title": "Story Explorer class boxes docked below with examples",
-  "scope": "story"
+  "scope": "story",
+  "branch": "story-explorer-class-boxes-docked-below-with-examples",
+  "worktree": "C:\\dev\\abd-cdd-story-explorer-class-box"
 }

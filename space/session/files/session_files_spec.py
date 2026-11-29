@@ -1,6 +1,8 @@
 """SessionFiles - the files a session's calls name, read from its project and refused when they are not there."""
 
 import json
+import os
+import stat
 import tempfile
 from pathlib import Path
 
@@ -11,7 +13,8 @@ from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from space.session import Session, Sessions
 from space.session.session import SessionNotFoundError
 from space.session.files.file_manager import FileChangedSinceReadError, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
-from space.session.files.session_files import NamedPathNotFoundError
+from space.session.files.file_deletion import ReadOnlyDeleteRefused
+from space.session.files.session_files import NamedPathNotFoundError, RootDeleteRefused
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 # Seed: the report the debug skill writes in a session's folder, named as it names it.
@@ -323,3 +326,175 @@ with description("session.write_file, on a file that read_file read") as self:
             missing = read.invoke({"session": "checkout-flow", "path": "src/checkout.py"}, project=self.project.root)
             self.write("src/checkout.py", missing.version)
             expect((self.project.root / "src" / "checkout.py").is_file()).to(equal(True))
+
+
+# The person's answer (2026-11-26): the Files app's file menu deletes a file or a folder, after a confirmation the page
+# asks; what may be deleted is the session's rule: only what lies under its roots, never a root itself, never its own
+# session.json or a folder holding it, and nothing inside a .git folder.
+with description("session.delete_file") as self:
+    with before.each:
+        self.project = ThrowawayProject()
+        self.folder = self.project.root / ".sessions" / "checkout-flow"
+        self.folder.mkdir(parents=True)
+        (self.folder / "session.json").write_text(json.dumps({"name": "checkout-flow"}), encoding="utf-8")
+        self.cart = self.project.root / "src" / "cart.py"
+        self.cart.parent.mkdir(parents=True)
+        self.cart.write_text(CART_TEXT, encoding="utf-8")
+        self.drafts = self.project.root / "src" / "drafts"
+        self.drafts.mkdir()
+        (self.drafts / "one.md").write_text("one", encoding="utf-8")
+        (self.drafts / "two.md").write_text("two", encoding="utf-8")
+        tool = ToolsetReference.of(Session).made().tools["delete_file"]
+        self.delete = lambda path: tool.invoke({"session": "checkout-flow", "path": path}, project=self.project.root)
+
+    with after.each:
+        OPEN_PROJECTS.close_all()
+
+    with context("that names a file under the session's roots"):
+        with it("should delete the file"):
+            self.delete("src/cart.py")
+            expect(self.cart.exists()).to(equal(False))
+
+        with it("should answer the path deleted, from the project"):
+            expect(self.delete("src/cart.py")).to(equal("src/cart.py"))
+
+    with context("that names a folder"):
+        with it("should delete the folder and every file in it"):
+            self.delete("src/drafts")
+            expect(self.drafts.exists()).to(equal(False))
+
+    with context("that names a file that is not there"):
+        with it("should refuse it, naming the path"):
+            expect(lambda: self.delete("src/missing.py")).to(raise_error(NamedPathNotFoundError, contain("src/missing.py")))
+
+    with context("that names the folder the session works in"):
+        with it("should refuse to delete a root"):
+            expect(lambda: self.delete(str(self.project.root))).to(raise_error(RootDeleteRefused))
+
+    with context("that names the session's own session.json"):
+        with it("should refuse it and keep the record"):
+            expect(lambda: self.delete(".sessions/checkout-flow/session.json")).to(raise_error(SessionRecordWriteRefused))
+            expect((self.folder / "session.json").is_file()).to(equal(True))
+
+    with context("that names the folder holding the session's session.json"):
+        with it("should refuse it and keep the folder"):
+            expect(lambda: self.delete(".sessions/checkout-flow")).to(raise_error(SessionRecordWriteRefused))
+            expect((self.folder / "session.json").is_file()).to(equal(True))
+
+    with context("that names a file inside a .git folder"):
+        with it("should refuse it"):
+            (self.project.root / ".git").mkdir(exist_ok=True)
+            (self.project.root / ".git" / "config").write_text("[core]" + chr(10), encoding="utf-8")
+            expect(lambda: self.delete(".git/config")).to(raise_error(VersionControlPathRefused))
+
+    # Defect gizmo-3: a delete of a folder holding a root took the root, which a delete of the root itself refuses.
+    with context("that names a folder holding a root a person added to a practice"):
+        with before.each:
+            Sessions(self.project.root).named("checkout-flow").practice("clean_engineering").add_root("src/drafts/deep")
+            (self.drafts / "deep").mkdir()
+
+        with it("should refuse it, naming the root it holds"):
+            expect(lambda: self.delete("src/drafts")).to(raise_error(RootDeleteRefused, contain("src/drafts holds src/drafts/deep")))
+
+        with it("should keep the folder and every file in it"):
+            try:
+                self.delete("src/drafts")
+            except RootDeleteRefused:
+                pass
+            expect((self.drafts / "one.md").is_file()).to(equal(True))
+
+    # Defect gizmo-6: the refusal of a file root told the person to delete the files and folders in it.
+    with context("that names a file a person added to a practice"):
+        with it("should refuse it, saying it is a file the practice reads as a root"):
+            Sessions(self.project.root).named("checkout-flow").practice("clean_engineering").add_root("src/cart.py")
+            expect(lambda: self.delete("src/cart.py")).to(raise_error(RootDeleteRefused, contain("src/cart.py is one of the session's roots, a file")))
+
+    # Defect gizmo-8: a folder holding a nested repository's .git was deleted into a corrupt half.
+    with context("that names a folder holding a nested repository's .git folder"):
+        with before.each:
+            self.vendor = self.project.root / "src" / "vendor"
+            (self.vendor / ".git").mkdir(parents=True)
+            (self.vendor / ".git" / "HEAD").write_text("ref: refs/heads/main" + chr(10), encoding="utf-8")
+            (self.vendor / "v.md").write_text("v", encoding="utf-8")
+
+        with it("should refuse it, naming the .git folder it holds"):
+            expect(lambda: self.delete("src/vendor")).to(raise_error(VersionControlPathRefused, contain("src/vendor holds .git")))
+
+        with it("should delete nothing in it"):
+            try:
+                self.delete("src/vendor")
+            except VersionControlPathRefused:
+                pass
+            expect([(self.vendor / "v.md").is_file(), (self.vendor / ".git" / "HEAD").is_file()]).to(equal([True, True]))
+
+    # Defect gizmo-8: a folder delete stopped half-way on a read-only file and said nothing was deleted.
+    with context("that names a folder holding a read-only file"):
+        with before.each:
+            self.kept = self.drafts / "two.md"
+            os.chmod(self.kept, stat.S_IREAD)
+
+        with after.each:
+            os.chmod(self.kept, stat.S_IWRITE | stat.S_IREAD)
+
+        with it("should refuse it, naming the read-only file"):
+            expect(lambda: self.delete("src/drafts")).to(raise_error(ReadOnlyDeleteRefused, contain("src/drafts", "two.md", "read-only")))
+
+        with it("should delete nothing in it"):
+            try:
+                self.delete("src/drafts")
+            except ReadOnlyDeleteRefused:
+                pass
+            expect((self.drafts / "one.md").is_file()).to(equal(True))
+
+    with context("that names a file outside the session's roots"):
+        with it("should refuse it, keeping the file"):
+            outside = tempfile.TemporaryDirectory()
+            kept = Path(outside.name) / "kept.md"
+            kept.write_text("kept", encoding="utf-8")
+            expect(lambda: self.delete(str(kept))).to(raise_error((PathOutsideRootsError, NamedPathNotFoundError)))
+            expect(kept.is_file()).to(equal(True))
+            outside.cleanup()
+
+
+# The person's answer (2026-11-26): the Files app's All files button lists every file in the session's folders, the
+# folder it works in and each root a person added to its practices, whatever the stages, practices and formats selected.
+with description("session.all_files") as self:
+    with before.each:
+        self.project = ThrowawayProject()
+        root = self.project.root
+        for path, text in {"board/notes.txt": "notes", "board/.context/story-map.md": "# map", "story_tests/checkout/checkout_story.test.md": "# checkout", "story_tests/other/other_story.test.md": "# other", "README.md": "# shop"}.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text, encoding="utf-8")
+        self.session = _working_in(root, root / "board")
+        self.listed = lambda: [entry.path for entry in self.session.all_files()]
+
+    with after.each:
+        OPEN_PROJECTS.close_all()
+
+    with context("of a session working in one folder"):
+        with it("should list every file in that folder, a file no fidelity declares among them"):
+            expect(self.listed()).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
+
+    with context("with a folder outside it added to a practice"):
+        with it("should list every file in that folder as well, and nothing beside it"):
+            self.session.practice("stories").add_root("story_tests/checkout")
+            expect(self.listed()).to(equal(["board/.context/story-map.md", "board/notes.txt", "story_tests/checkout/checkout_story.test.md"]))
+
+    with context("with a file outside it added to a practice"):
+        with it("should list that file as well"):
+            self.session.practice("stories").add_root("README.md")
+            expect(self.listed()).to(contain("README.md"))
+
+    # Defect gizmo-5: All files listed the lock file a change to session.json leaves beside it.
+    with context("with a session.json under its folder that a change held"):
+        with it("should leave out the lock file the change left beside it"):
+            record = self.project.root / "board" / ".sessions" / "old" / "session.json"
+            record.parent.mkdir(parents=True)
+            record.write_text("{}", encoding="utf-8")
+            (record.parent / "session.json.lock").write_text("", encoding="utf-8")
+            expect(self.listed()).not_to(contain("board/.sessions/old/session.json.lock"))
+
+    with context("with a folder inside it added to a practice"):
+        with it("should list each file in it once"):
+            self.session.practice("stories").add_root("board/.context")
+            expect(self.listed()).to(equal(["board/.context/story-map.md", "board/notes.txt"]))

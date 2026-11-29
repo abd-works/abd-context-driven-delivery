@@ -16,7 +16,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import noCatalog
-from harness.chat.chat import CHATS_FOLDER
+from harness.chat.chat import CHATS_FOLDER, Chat, ChatNotConnectedError
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
@@ -44,6 +44,8 @@ _VIEWER_STATE = re.compile(r"\s*<artifact-view-context\b[^>]*>.*?(?:</artifact-v
 DECISION_MARK = "[decision required]"
 # The key under which the queue's file keeps whether the person switched the queue on for the chat.
 _IS_ON = "is_on"
+# The key under which the queue's file keeps each robot's theme, by the robot's name as the queue spells it.
+_THEMES = "themes"
 # The key under which the queue's file lists each source, such as a handoff, whose prompts were queued once.
 _QUEUED_SOURCES = "handoffs"
 # What a chat that opened a session is told once its latest handoff's next steps are on its queue.
@@ -52,6 +54,31 @@ _HANDOFF_QUEUED_NOTE = (
     "order: work through them first to last, calling prompt-queue.done with each prompt's id as you finish it; "
     "prompt-queue.show lists them.\n\n"
 )
+
+# What a chat is told as the cards another chat's queue sends it arrive: file each on its own queue, under its robot.
+_SENT_CARDS_NOTE = (
+    "**Cards sent from the prompt queue of chat {chat}.** File each card below on this chat's prompt queue, in order, "
+    "and do none of their work now: queue its text with prompt-queue.add, give it its steps with prompt-queue.set_steps, "
+    "each in the state shown, and mark it done with prompt-queue.done when it says done: yes. A card that names a robot "
+    "goes to that robot with prompt-queue.assign, and the robot keeps its theme with prompt-queue.set_theme; when this "
+    "chat works with no robots, it stays on the main chat's queue. A card that names no robot stays on the main chat's "
+    "queue, given to no robot. A line starting > goes on from the line above it: it belongs to that card's text, or that "
+    "step's, never to a card of its own. Then call prompt-queue.show and check each card stands once, where you "
+    "meant.\n\n{cards}"
+)
+# How far a card's own fields (its robot, whether it is done, its steps, its files) stand in from its number in a
+# message that sends it to another chat.
+_CARD_FIELD = "   "
+# What marks a line of a card's or a step's text that goes on from the line above it, in a message that sends cards.
+_CARRIED_ON = "> "
+
+
+def _carried_on(text: str, indent: str) -> str:
+    """text as one item of a message that sends cards: its first line as written, and each later line indented by
+    indent and marked as going on from the line above, so a pasted list or a line such as "done: yes" in it never reads
+    as a card or a field of its own."""
+    first, *rest = text.split("\n")
+    return "\n".join([first, *(f"{indent}{_CARRIED_ON}{line}" for line in rest)])
 
 
 # Where a step stands: not started, the one being worked, or finished.
@@ -207,12 +234,14 @@ class PromptSteps:
             step["state"] = "pending"
 
     def plan(self, steps: list[PromptStep]) -> None:
-        """Replace the steps with steps, in order: a step whose text is only spaces is left out, and a state that is
-        none of a step's states is refused."""
+        """Replace the steps with steps, in order, each only the person's words: a board viewer's state the Claude app
+        put in a step's text is taken out, a step left with no words is left out, and a state that is none of a step's
+        states is refused."""
         unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
         if unknown is not None:
             raise StepStateUnknown(unknown)
-        self._steps = [{"text": step["text"].strip(), "state": step["state"]} for step in steps if step["text"].strip()]
+        worded = [{"text": persons_words(step["text"]), "state": step["state"]} for step in steps]
+        self._steps = [step for step in worded if step["text"]]
 
     def add(self, text: str) -> None:
         """Add text as the last step, not started."""
@@ -355,6 +384,19 @@ class QueuedPrompt:
         self._deleted_attachments = [*self._deleted_attachments, *deleted]
         self._attachments = [file for file in self.attachments if file not in deleted] or None
 
+    def handed_over(self, place: int, theme: str) -> str:
+        """How it reads as card number place in a message that sends it to another chat: its text, then its robot with
+        the robot's theme, whether it is done, its steps each in its state, and the files queued with it, which stay
+        where they are for the other chat to read."""
+        lines = [_carried_on(f"{place}. {self._text}", _CARD_FIELD)]
+        if self._robot:
+            lines.append(f"{_CARD_FIELD}robot: {self._robot} - {theme}" if theme else f"{_CARD_FIELD}robot: {self._robot}")
+        lines.append(f"{_CARD_FIELD}done: {'yes' if self.is_done else 'no'}")
+        lines.extend(_carried_on(f"{_CARD_FIELD}- [{step['state']}] {step['text']}", f"{_CARD_FIELD}  ") for step in self.steps.listed)
+        if self.attachments:
+            lines.append(f"{_CARD_FIELD}attachments: {', '.join(self.attachments)}")
+        return "\n".join(lines)
+
     @property
     def record(self) -> dict:
         """What the queue's file keeps of it: id and text, and steps, attachments, is_done and robot only when it has
@@ -390,6 +432,31 @@ class ChatNotKnown(LookupError):
     def __init__(self, chat: str, chats_folder: Path) -> None:
         super().__init__(f"no chat {chat!r} is known: the chats folder {chats_folder} keeps no folder for it; check the chat id, or name no chat to use the calling chat's own queue")
         self.chat = chat
+
+
+class NoPromptsToSend(ValueError):
+    """A call asked to send a chat's cards to another chat and named none."""
+
+    def __init__(self, chat: str) -> None:
+        super().__init__(f"no card was named to send from the queue of chat {chat}: select the cards to send")
+        self.chat = chat
+
+
+class PromptsSentToOwnChat(ValueError):
+    """A call asked to send a chat's cards to that chat itself, where they already are."""
+
+    def __init__(self, chat: str) -> None:
+        super().__init__(f"the cards are already on the queue of chat {chat}: pick another chat to send them to")
+        self.chat = chat
+
+
+class RobotNotNamed(ValueError):
+    """A call gave a theme to a robot with no name, which no robot row shows and no card can be given to."""
+
+    def __init__(self, robot: str, theme: str) -> None:
+        super().__init__(f"{robot!r} names no robot, so the theme {theme!r} was not kept: name the robot to give its theme")
+        self.robot = robot
+        self.theme = theme
 
 
 class QueueFileUnreadable(JsonFileUnreadable):
@@ -451,9 +518,7 @@ class PromptQueue:
         """The queue of the chat whose id is chat, kept in that chat's own folder, its archive in the folder archive
         when one is given. A chat id is never a path: an empty one, or one holding a folder separator, a drive or two
         dots, is refused, so no queue is written outside the chats folder."""
-        if not chat.strip() or any(mark in chat for mark in _PATH_MARKS):
-            raise ChatIdNotAnId(chat)
-        return cls(chat, CHATS_FOLDER.path / chat / QUEUE_FILE, archive)
+        return cls(chat, _chat_folder(chat) / QUEUE_FILE, archive)
 
     @property
     def is_kept(self) -> bool:
@@ -492,6 +557,13 @@ class PromptQueue:
         messages, hand-outs and robots stay out of the way of a chat that does not use it; the queue's file keeps the
         choice, so the chat finds it as it left it."""
         return self._file.read().get(_IS_ON, False) is True
+
+    @property
+    @data_field
+    def themes(self) -> dict[str, str]:
+        """Each robot's theme, its purpose or topic in one sentence, by the robot's name as the queue spells it: the
+        band shows it beside a robot whose cards are closed. A robot nobody gave a theme has none."""
+        return dict(self._file.read().get(_THEMES, {}))
 
     @property
     @data_field(reference=True)
@@ -579,6 +651,23 @@ class PromptQueue:
 
     @mcp
     @agent_tool
+    def send_to_chat(self, prompts: list[str], to_chat: str) -> PromptQueue:
+        """Send the queued prompts whose ids are prompts, done or not, to the chat whose id is to_chat, one picked from chats.list, as one message it submits: each card's text, robot and the robot's theme, whether it is done, its steps and their states, and its files, with word to file each card on its own prompt queue with prompt-queue.add, set_steps and assign, under the card's robot, or on the main chat's queue when it names none. The sent cards then leave this queue, a copy of them kept in the chat's queue archive; their files stay where they are, for the other chat to read. A card the queue does not hold, no card at all, this chat itself, or a chat not connected is refused, and nothing is sent or taken off. Answers the queue as it then stands."""
+        with self._file.held():
+            held = self.prompts
+            sent = self._to_send(held, prompts, to_chat)
+            message = self._sent_cards_message(sent)
+            archived = self._archive(sent)
+            self._keep([item for item in held if item not in sent])
+            try:
+                Chat(_chat_folder(to_chat)).send("submit", message)
+            except (ChatNotConnectedError, OSError):
+                self._undo_send(held, archived)
+                raise
+            return self
+
+    @mcp
+    @agent_tool
     def done(self, prompt: str) -> PromptQueue:
         """Mark the prompt whose id is prompt done once its work is done: it stays in its place, drawn dim, so the person sees it finish, and the next prompt not done is the next to do. An agent working through the queue does each prompt in order, first to last, and calls this as it finishes each one."""
         return self._changing(prompt, QueuedPrompt.mark_done)
@@ -594,6 +683,21 @@ class PromptQueue:
     def assign(self, prompt: str, robot: str) -> PromptQueue:
         """Give the queued prompt whose id is prompt to the robot named robot, the sub-agent that works it in sub-agent mode: the queue keeps it, so each robot's queue comes back after a reload. An empty robot takes the prompt off its robot. A robot already on the queue is matched with no regard to case or outer spaces and keeps the spelling the queue first held, so bOLT and Bolt are one robot."""
         return self._changing(prompt, lambda found: found.assign(self._robot_as_spelled(robot)))
+
+    @mcp
+    @agent_tool
+    def set_theme(self, robot: str, theme: str) -> PromptQueue:
+        """Give the robot named robot its theme: its purpose or topic as one sentence, which the queue band shows beside the robot while its cards are closed. The lead gives it when it gives the robot its first card. A robot already on the queue is matched with no regard to case or outer spaces and keeps the spelling the queue first held; a theme given on several lines is kept as one line, a theme of only spaces takes the robot's theme off, and a robot with no name is refused."""
+        if not robot.strip():
+            raise RobotNotNamed(robot, theme)
+        sentence = " ".join(theme.split())
+        with self._file.held():
+            named = self._robot_as_spelled(robot)
+            themes = {held: said for held, said in self.themes.items() if held.casefold() != named.casefold()}
+            if sentence:
+                themes[named] = sentence
+            self._file.write({**self._file.read(), _THEMES: themes})
+            return self
 
     @mcp
     @agent_tool
@@ -681,11 +785,38 @@ class PromptQueue:
             change(self._found(held, prompt))
             return self._keep(held)
 
+    def _to_send(self, held: list[QueuedPrompt], prompts: list[str], to_chat: str) -> list[QueuedPrompt]:
+        """The prompts of held whose ids are prompts, in queue order, to send to to_chat: refused when none is named,
+        one is not held, or to_chat is this queue's own chat."""
+        if not prompts:
+            raise NoPromptsToSend(self._chat)
+        if to_chat.strip() == self._chat:
+            raise PromptsSentToOwnChat(self._chat)
+        named = {self._found(held, prompt).id for prompt in prompts}
+        return [item for item in held if item.id in named]
+
+    def _sent_cards_message(self, sent: list[QueuedPrompt]) -> str:
+        """The message that hands sent to another chat: word to file each card, then each card, numbered in order, each
+        with its robot's theme, the robot matched with no regard to case, since a queue kept before robots were matched
+        so may spell one robot two ways."""
+        themes = {robot.casefold(): theme for robot, theme in self.themes.items()}
+        cards = "\n".join(card.handed_over(place, themes.get(card.robot.casefold(), "")) for place, card in enumerate(sent, start=1))
+        return _SENT_CARDS_NOTE.format(chat=self._chat, cards=cards)
+
+    def _undo_send(self, held: list[QueuedPrompt], archived: Path | None) -> None:
+        """Put the queue back as held and take the archive's copy archived off, after a send the other chat never got:
+        cards leave the queue only once they are sent, so a retry sends each once. Its caller holds the file."""
+        self._keep(held)
+        if archived is not None:
+            archived.unlink(missing_ok=True)
+
     def _robot_as_spelled(self, robot: str) -> str:
-        """robot as the queue first spelled it: the robot of the first card whose name is robot's, with no regard to case
-        or outer spaces; robot without its outer spaces when no card has it. Its caller holds the queue's file."""
+        """robot as the queue first spelled it: the robot of the first card, else of the first theme, whose name is
+        robot's, with no regard to case or outer spaces; robot without its outer spaces when neither has it, so a robot
+        given its theme before its first card keeps one spelling. Its caller holds the queue's file."""
         named = robot.strip()
-        return next((item.robot for item in self.prompts if item.robot.casefold() == named.casefold()), named)
+        held = [*(item.robot for item in self.prompts), *self.themes]
+        return next((spelled for spelled in held if spelled.casefold() == named.casefold()), named)
 
     def _new_prompts(self, texts: list[str]) -> list[QueuedPrompt]:
         """One prompt, with an id of its own, for each of texts that holds more than spaces and a board viewer's state."""
@@ -710,16 +841,17 @@ class PromptQueue:
             prompt.delete_attachments(self._attachments_folder)
         self._archive(prompts)
 
-    def _archive(self, prompts: list[QueuedPrompt]) -> None:
+    def _archive(self, prompts: list[QueuedPrompt]) -> Path | None:
         """Keeps a JSON copy of prompts taken off the queue in the chat's queue archive, one file for each time, named
-        for when they were taken off; nothing taken off writes nothing."""
+        for when they were taken off, and answers the copy; nothing taken off writes nothing."""
         if not prompts:
-            return
+            return None
         taken_off = datetime.now(timezone.utc)
         self._archive_folder.mkdir(parents=True, exist_ok=True)
         saved = self._archive_folder / f"{taken_off.strftime('%Y%m%dT%H%M%S%fZ')}.json"
         kept = {"chat": self._chat, "taken_off": taken_off.isoformat(), "prompts": [prompt.record for prompt in prompts]}
         saved.write_text(json.dumps(kept, indent=2), encoding="utf-8")
+        return saved
 
     def _take_off_done(self) -> PromptQueue:
         """Take the done prompts off the queue into its archive and keep the rest in order. Its caller holds the file."""
@@ -764,6 +896,14 @@ class PromptQueue:
         read prompts were made from, so no other caller's change comes between that read and this write."""
         self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts]})
         return self
+
+
+def _chat_folder(chat: str) -> Path:
+    """The folder the chats folder keeps for the chat whose id is chat. A chat id is never a path: an empty one, or one
+    holding a folder separator, a drive or two dots, is refused, so nothing is read or written outside the chats folder."""
+    if not chat.strip() or any(mark in chat for mark in _PATH_MARKS):
+        raise ChatIdNotAnId(chat)
+    return CHATS_FOLDER.path / chat
 
 
 def _queue_latest_handoff(session: Session, chat: str) -> str:

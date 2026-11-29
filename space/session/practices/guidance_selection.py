@@ -16,6 +16,7 @@ from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field
 from space.session.practices.file_listing import FileListing
+from space.session.practices.practice_session_output import LastFormatLeftOut
 from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
 
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import PracticeSessionOutput
     from space.session.session import Session
-    from space.session.session_record import SessionFields
 
 # How long a page's waiting read of the guidance selection waits for a change before answering it unchanged, and how
 # often it looks for a change another process wrote.
@@ -44,15 +44,15 @@ class UnknownSelectionPart(ValueError):
         self.part = part
 
 
-class UnknownSelectionName(ValueError):
-    """A press named a stage, practice, or format group its part has none of, such as a practice by its short name. The
-    message lists the names the part has."""
+class UnknownSelectionName(LookupError):
+    """A press named a stage, practice, or format group the selection does not offer, such as the format drawio (a
+    chip stands for its group, diagram) or the stage Discovery (a stage is pressed by its name, discovery)."""
 
-    def __init__(self, part: str, name: str, names: list[str]) -> None:
-        super().__init__(f"no {part} {name!r} in the guidance selection; the {part} names are {', '.join(names)}")
+    def __init__(self, part: str, name: str, offered: list[str]) -> None:
+        super().__init__(f"the guidance selection offers no {part} {name!r}: it offers {', '.join(offered) or 'none'}")
         self.part = part
         self.name = name
-        self.names = tuple(names)
+        self.offered = offered
 
 
 class StageSelection:
@@ -285,57 +285,44 @@ class GuidanceSelection:
 
     def toggle(self, part: SelectionPart, name: str) -> GuidanceSelection:
         """Select the stage, practice, or format group called name beside those selected, or no longer; before anyone
-        chose stages, a stage toggles beside the one the session's ticket stands in. The selection is read and changed in
-        the one held write of the session's record, so a press another caller makes at the same moment is applied to
-        what this one wrote, and neither is lost. A part there is none of raises *UnknownSelectionPart*, and a name the
-        part has none of *UnknownSelectionName*, before anything is written."""
-        names = self._names_in(part)
-        if name not in names:
-            raise UnknownSelectionName(part, name, names)
-        # The ticket's stage is read before session.json is held, since reading it reads the board.
-        _ = self._chosen_stages
-
-        def toggled(fields) -> None:
-            self._session.record.read_again()
-            self._selecting(*self._toggled_parts(part, name))(fields)
-
-        self._session.record.update(toggled, f"guidance {part} {name} pressed")
-        self.changed()
+        chose stages, a stage toggles beside the one the session's ticket stands in. The selection it toggles is read
+        while session.json is held, so a press another chat or page makes at the same moment is kept beside this one."""
+        if part not in ("stage", "practice", "format"):
+            raise UnknownSelectionPart(part)
+        self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
         return self
+
+    def _toggled(self, part: SelectionPart, name: str) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
+        """The stages, practices, and format groups selected once name, of part, is toggled, None for the parts it leaves
+        as they are. A name the part does not offer is refused (*UnknownSelectionName*), so nothing is written."""
+        offered = {
+            "stage": lambda: [(stage.name, stage.is_selected) for stage in self.stages],
+            "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
+            "format": lambda: [(group.label, group.is_selected) for group in self.formats],
+        }[part]()
+        if name not in [each for each, _ in offered]:
+            raise UnknownSelectionName(part, name, [each for each, _ in offered])
+        selected = [each for each, is_selected in offered if is_selected]
+        toggled = [each for each in selected if each != name] if name in selected else [*selected, name]
+        return (toggled if part == "stage" else None, toggled if part == "practice" else None, toggled if part == "format" else None)
 
     def select(self, stages: list[str] | None, practices: list[str] | None, formats: list[str] | None) -> None:
         """Select exactly these stages, practices, and format groups, each list in place of what was selected and a list
         left out unchanged, in one write of the session's record, raising the version once for the whole change."""
-        self._session.record.update(self._selecting(stages, practices, formats), f"guidance stages {stages}, practices {practices}, formats {formats}")
-        self.changed()
+        self._select_while_held(lambda: (stages, practices, formats), f"guidance stages {stages}, practices {practices}, formats {formats}")
 
-    def _names_in(self, part: SelectionPart) -> list[str]:
-        """The names a press of part may name: each stage as a fidelity's **Stage:** names it, each practice by its key,
-        each format group the fidelities covered offer by its label."""
-        if part == "stage":
-            return list(STAGES.names)
-        if part == "practice":
-            return [output.name for output in self._outputs]
-        if part == "format":
-            return [group.label for group in self.formats]
-        raise UnknownSelectionPart(part)
+    def _select_while_held(self, choice: Callable[[], tuple[list[str] | None, list[str] | None, list[str] | None]], said: str) -> None:
+        """Select the stages, practices, and format groups choice answers, each list in place of what was selected and
+        None left unchanged, in one write of the session's record, raising the version once. choice, and the formats
+        each fidelity keeps, are worked out from session.json as the held change reads it, never from a read before."""
 
-    def _toggled_parts(self, part: SelectionPart, name: str) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
-        """The stages, practices, and format groups selected once name is pressed in part, as ``select`` takes them: the
-        part pressed with name taken out or put in, and the others left out."""
-        if part == "stage":
-            return _toggled([stage.name for stage in self.stages if stage.is_selected], name), None, None
-        if part == "practice":
-            return None, _toggled([practice.key for practice in self.practices if practice.is_selected], name), None
-        return None, None, _toggled([group.label for group in self.formats if group.is_selected], name)
-
-    def _selecting(self, stages: list[str] | None, practices: list[str] | None, formats: list[str] | None) -> Callable[[SessionFields], None]:
-        """The change to the session's fields that selects exactly these stages, practices, and format groups, worked out
-        from the selection as it is read now."""
-        groups = {group.label: group for group in self.formats} if formats is not None else {}
-        chosen_formats = self._format_fields(groups, formats or [])
-
-        def selected(fields: SessionFields) -> None:
+        def selected(fields) -> None:
+            # Read the selection again from the file the change holds: another press may have written since this
+            # answer last read it.
+            self._session.record.read_again()
+            stages, practices, formats = choice()
+            groups = {group.label: group for group in self.formats} if formats is not None else {}
+            chosen_formats = self._format_fields(groups, formats or [])
             if practices is not None:
                 for output in self._outputs:
                     fields.practice(output.name).enabled = output.name in practices
@@ -344,12 +331,14 @@ class GuidanceSelection:
             for (practice, fidelity), chosen in chosen_formats.items():
                 fields.practice(practice).fidelity(fidelity).formats = chosen
 
-        return selected
+        self._session.record.update(selected, said)
+        self.changed()
 
     def _format_fields(self, groups: dict[str, FormatGroup], formats: list[str]) -> dict[tuple[str, str], list[str]]:
         """The formats each fidelity offering a group keeps chosen once exactly the groups called formats are chosen,
         by its practice and name: a group chosen adds what each fidelity would use from it, one left out takes away
-        what each has chosen from it."""
+        what each has chosen from it. Refused when that would leave a fidelity no format chosen (*LastFormatLeftOut*),
+        as choosing its formats one by one is, so a fidelity always writes in at least one."""
         chosen: dict[tuple[str, str], list[str]] = {}
         for label, group in groups.items():
             is_chosen = label in formats
@@ -360,7 +349,10 @@ class GuidanceSelection:
                 kept = chosen.get(key, list(fidelity.session_output.chosen_formats))
                 in_group = group.in_group(fidelity)
                 wanted = fidelity.session_output.formats.wanted_from(in_group)
-                chosen[key] = [name for name in kept if name not in in_group] + (wanted if is_chosen else [])
+                left = [name for name in kept if name not in in_group] + (wanted if is_chosen else [])
+                if not left:
+                    raise LastFormatLeftOut(fidelity, kept)
+                chosen[key] = left
         return chosen
 
     def changed(self) -> None:
@@ -400,7 +392,3 @@ class GuidanceSelection:
     def _outputs(self) -> list[PracticeSessionOutput]:
         return list(self._session.own_practices.values())
 
-
-def _toggled(names: list[str], name: str) -> list[str]:
-    """The names with name taken out while it is in them, else put in."""
-    return [each for each in names if each != name] if name in names else [*names, name]

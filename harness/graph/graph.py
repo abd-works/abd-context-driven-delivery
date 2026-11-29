@@ -32,7 +32,7 @@ from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOve
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
-from harness.graph.saved_graph import GRAPH_FILE_NAME, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -57,9 +57,6 @@ class Call:
 MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
 # The fact a node keeps the fidelity it was read at under (``Node.read_at``).
 READ_AT_FIDELITY = "read_at_fidelity"
-# The fact a node keeps of where it is written in each format besides its own file's (``Node.written_at``): by the
-# format's name, the file, its first line and its last.
-WRITTEN_IN_FACT = "written_in"
 
 
 class _BracketDepth:
@@ -365,14 +362,27 @@ class Node:
             node = node.parent or (node.graph.edges.direct_parent(node) if node.practice is not None else None)
         return default
 
+    def keep_fact(self, key: str, fact: FactValue) -> None:
+        """Record one fact on this node in place of the one it held: on its parsed object's own field when the object
+        saves that fact (``graph_facts``), else among the facts the node keeps itself, so ``get_fact`` answers it
+        either way."""
+        if key in self.graph_facts:
+            setattr(self, key, fact)
+        else:
+            self.set_fact(key, fact)
+
+    def forget_fact(self, key: str) -> None:
+        """No longer record the fact key among the facts the node keeps itself, so it holds the facts a node read anew
+        holds."""
+        if key in self.data:
+            del self.data[key]
+            if self.practice is not None and self.practice.reading.in_graph is not None:
+                self.graph.build.changed()
+
     def merge_fact(self, key: str, values: list) -> None:
         """Add values to a list fact this node keeps, each once, sorted: on its parsed object's own field when the
         object saves that fact, else among the facts the node keeps itself."""
-        merged = sorted(set(self.get_fact(key) or []) | set(values))
-        if key in self.graph_facts:
-            setattr(self, key, merged)
-        else:
-            self.set_fact(key, merged)
+        self.keep_fact(key, sorted(set(self.get_fact(key) or []) | set(values)))
 
     def has_fact(self, key: str) -> bool:
         """True when this node itself records the fact."""
@@ -460,7 +470,11 @@ class Node:
         file of the format with the most detail as its source, and each other format's place as a fact
         (``written_in``), so the file view can show each of its files and a saved graph keeps them. The format is the
         one that reads location's file. A node keeps one place for each format: the first one given, which its reader
-        gives the nearest file first, moved when the same file gives it again, as a refresh of that file does."""
+        gives the nearest file first, moved when the same file gives it again, as a refresh of that file does. Its own
+        file is no other format's place: a refresh that reads a document again finds the nodes the document alone wrote
+        under the class it describes, and they stay as a fresh read leaves them."""
+        if location.file == self.source.file:
+            return
         written = Path(location.file)
         format_name = str(self.practice.formats.reading_with(written, self.graph.practices.held.values()) or "graph")
         held = dict(self.data.get(WRITTEN_IN_FACT) or {})
@@ -476,6 +490,15 @@ class Node:
         own = {str(self.file_language or "graph"): Location(self.source.file, self.source.start_line, self.source.end_line)}
         others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items()}
         return {**own, **{name: place for name, place in others.items() if name not in own}}
+
+    @property
+    def other_places(self) -> list[Location]:
+        """Each place this node is written in besides its own file, as ``places`` lists them after its own; none for a
+        node written only in its own file, which most are, found without working out its own file's format, so a save
+        or a filter that asks it of every node in a large graph stays fast."""
+        if not self.data.get(WRITTEN_IN_FACT):
+            return []
+        return list(self.places.values())[1:]
 
     @property
     def failed_rules(self) -> list[str]:
@@ -602,7 +625,7 @@ class NodeTree:
     def _holder_for(self, kind: str) -> Node:
         """The child named for kind that grouped and relationship edges of that kind sit under, made the first time."""
         node = self._node
-        holder = self._child_named(kind)
+        holder = self._holder_named(kind)
         if holder is None:
             holder = Node(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
             holder.parent = node
@@ -633,8 +656,10 @@ class NodeTree:
     def _holder(self, node: Node) -> bool:
         return node.type == node.name
 
-    def _child_named(self, name: str) -> Node | None:
-        return next((child for child in self._node.children if child.name == name), None)
+    def _holder_named(self, kind: str) -> Node | None:
+        """The child holding the edges of kind, never a part that only shares its name, such as a class's property
+        named properties, which would otherwise hold its siblings and itself."""
+        return next((child for child in self._node.children if child.name == kind and self._holder(child)), None)
 
     def _written_at_home(self, seen: set[str], path: set[str]) -> list[ExplorerEntry]:
         """The entries the node writes under it at its home place: each child, then its rules when the filter shows
@@ -1274,6 +1299,14 @@ class GraphEdges:
         """The node a direct edge of the child's practice hangs the child under; available before populate sets
         ``parent``."""
         return self._graph.practices.part_of(child.practice).edge_index.direct_parent(child)
+
+    def nearest_of_type(self, node: Node, node_type: str) -> Node | None:
+        """node when it is of node_type, else the nearest node of node_type its direct edges hang it under, as a
+        control's screen; none when no node above it is of that type."""
+        found: Node | None = node
+        while found is not None and found.type != node_type:
+            found = self.direct_parent(found)
+        return found
 
 
 @language_adapter(language="typescript")

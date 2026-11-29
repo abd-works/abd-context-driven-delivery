@@ -61,12 +61,27 @@ class OwnRecord(Protocol):
 VERSION_CONTROL_FOLDER = ".git"
 
 
+def inside_version_control(parts: tuple[str, ...]) -> bool:
+    """Whether a path of these parts lies in a .git folder or is one, in any case, as Windows reads ``.GIT`` as the same
+    folder."""
+    return any(part.casefold() == VERSION_CONTROL_FOLDER for part in parts)
+
+
+def is_link(path: Path | os.DirEntry[str]) -> bool:
+    """Whether path is a link to another file or folder: a symbolic link, or a junction, the link to a folder Windows
+    makes without the privilege a symbolic link needs. A link is followed by a read, but a delete removes the link only."""
+    return path.is_symlink() or path.is_junction()
+
+
 class VersionControlPathRefused(PermissionError):
     """A read or write aimed inside a repository's .git folder, which holds git's own record: a hook written there runs
-    on the person's next commit, and its config holds where the repository pushes. It names the path refused."""
+    on the person's next commit, and its config holds where the repository pushes; or a delete of a folder that holds
+    one, such as a nested repository's, which would leave it half deleted, as git keeps its objects read-only. It names
+    the path refused, and the .git folder it holds."""
 
-    def __init__(self, path: str) -> None:
-        super().__init__(f"{path} is inside a .git folder, which holds git's own record (its config, objects and hooks): it is neither read nor written as a file")
+    def __init__(self, path: str, held: str = "") -> None:
+        where = f"holds {held}, a .git folder" if held else "is inside a .git folder"
+        super().__init__(f"{path} {where}, which holds git's own record (its config, objects and hooks): it is neither read, written nor deleted as a file")
         self.path = path
 
 
@@ -158,11 +173,13 @@ class Folder:
 
 
 class Publication(NamedTuple):
-    """Where a file is published in Claude, which a page opens instead of the file: the link, and what is published
-    there, a ``whiteboard`` board or a ``design canvas``; no link and no kind for a file not published."""
+    """Where a file is published in Claude, which a page opens instead of the file: the link, what is published there,
+    a ``whiteboard`` board or a ``design canvas``, and the title it is published under, such as ``ux-mockup``; no link and
+    no kind for a file not published, and no title where the page names it from its path."""
 
     link: str = ""
     kind: str = ""
+    name: str = ""
 
 
 # What a file published in Claude is published as.
@@ -215,6 +232,13 @@ class FileEntry:
         """What it is published as in Claude, a ``whiteboard`` or a ``design canvas``, so a page names it so without
         working it out from the path; none for a file that is not published."""
         return self._published.kind
+
+    @property
+    @data_field
+    def published_name(self) -> str:
+        """The title it is published under in Claude, such as ``ux-mockup`` for a design canvas, so a page names it as
+        the published artifact is named; none where the page names it from its path, as a whiteboard by its file."""
+        return self._published.name
 
     @property
     @data_field
@@ -419,6 +443,15 @@ class FileManager:
         target.write_bytes(data)
         return FileText(self._relative(target), text, version_of(data))
 
+    def unfollowed(self, path: str) -> Path:
+        """The path named from the workpath, with the folders above it read through any link but not its own last part,
+        so a link names itself, not the folder it points to, as a delete must; refused as a read refuses a path outside
+        every root or inside a .git folder."""
+        named = self._workpath / path
+        if named.name in ("", ".", ".."):
+            return self._inside(path)
+        return self._within_roots(path, named.parent.resolve() / named.name)
+
     def find(self, pattern: str) -> list[Path]:
         """The files pattern names, written from the workpath, in the glob form Path.glob reads: `**/` is any number of
         folders. A pattern that stayed absolute, for a session working outside the repository, searches from its drive."""
@@ -439,11 +472,14 @@ class FileManager:
     def _inside(self, path: str) -> Path:
         """The path resolved from the workpath; a page names paths, so one outside every root is refused, and so is one
         inside a .git folder under its root, in any case, as Windows reads ``.GIT`` as the same folder."""
-        target = (self._workpath / path).resolve()
+        return self._within_roots(path, (self._workpath / path).resolve())
+
+    def _within_roots(self, path: str, target: Path) -> Path:
+        """target, the absolute path path names, once it lies under one of the roots and not inside a .git folder there."""
         root = next((root for root in self._roots if target == root or root in target.parents), None)
         if root is None:
             raise PathOutsideRootsError(path)
-        if any(part.casefold() == VERSION_CONTROL_FOLDER for part in target.relative_to(root).parts):
+        if inside_version_control(target.relative_to(root).parts):
             raise VersionControlPathRefused(path)
         return target
 

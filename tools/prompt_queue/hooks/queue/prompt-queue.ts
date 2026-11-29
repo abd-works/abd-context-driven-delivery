@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, McpToolResult, PromptSubmitAttachment } from 'claude-code'
 
 import type { PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
+import { EMPTY_TASK_NOTICE, isTaskAwaited, noticeAfterChange, personsWords } from './awaited-task'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
 
@@ -85,6 +86,10 @@ const isPlanSeen = atom({ plugin: 'prompt-queue', key: 'isPlanSeen' } as const, 
 const openSteps = atom({ plugin: 'prompt-queue', key: 'openSteps' } as const, [] as string[])
 /** The cards whose finished steps are shown rather than folded into one line. */
 const shownDoneSteps = atom({ plugin: 'prompt-queue', key: 'shownDoneSteps' } as const, [] as string[])
+/** The cards the person selected to send to another chat, done or not. */
+const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
+/** The chats the person may send the selected cards to, while the list to pick from is open; null while it is closed. */
+const chatChoices = atom({ plugin: 'prompt-queue', key: 'chatChoices' } as const, null as ChatChoice[] | null)
 /** The places of the robots whose queues are collapsed to the robot alone, so the other queues take the room. */
 const expandedAgents = atom({ plugin: 'prompt-queue', key: 'expandedAgents' } as const, [] as number[])
 
@@ -99,8 +104,23 @@ export type QueueState = {
   shownDoneSteps: string[]
   expandedAgents: number[]
   tasks: SubAgentTask[]
+  /** Each robot's theme, one sentence, by its name as the queue spells it: shown beside a robot whose cards are closed. */
+  themes: Record<string, string>
   notice: string
+  /** The cards selected to send to another chat. */
+  selected: string[]
+  /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
+  chatChoices: ChatChoice[] | null
 }
+
+/** The ids of the selected cards still on the queue, in queue order: a card taken off some other way is no longer
+ * counted as selected. */
+function selectedOn(prompts: QueuedPrompt[], chosen: string[]): string[] {
+  return prompts.filter(prompt => chosen.includes(prompt.id)).map(prompt => prompt.id)
+}
+
+/** A chat the selected cards may be sent to, as chats.list answers it: its id, and the name the app shows for it. */
+export type ChatChoice = { id: string; name: string }
 
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   return {
@@ -114,7 +134,10 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     shownDoneSteps: await read($, shownDoneSteps),
     expandedAgents: await read($, expandedAgents),
     tasks: robotsOf((await read($, queue)).prompts, await read($, tasks)),
+    themes: (await read($, queue)).themes ?? {},
     notice: await read($, notice),
+    selected: selectedOn((await read($, queue)).prompts, await read($, selected)),
+    chatChoices: await read($, chatChoices),
   }
 }
 
@@ -180,7 +203,7 @@ async function changeQueue($: EngineInterface, operation: string, args: Record<s
   try {
     const answered = await callQueue<QueueJson>($, operation, args)
     await update($, queue, () => answered)
-    await update($, notice, () => '')
+    await update($, notice, noticeAfterChange)
     return true
   } catch (thrown) {
     await showFailure($, `The queue did not change: ${reasonOf(thrown)}`, `Calling prompt-queue.${operation} on the cdd server, tried as ${SERVERS.join(' then ')}`)
@@ -396,6 +419,45 @@ export async function flushQueue($: EngineInterface): Promise<void> {
   }
 }
 
+/** A card's select box: the card is selected to send to another chat, or no longer is. */
+export async function toggleSelected($: EngineInterface, id: string): Promise<void> {
+  await update($, selected, chosen => (chosen.includes(id) ? chosen.filter(card => card !== id) : [...chosen, id]))
+}
+
+/** Send to chat: the chats connected now, this one left out since the cards are already here, open as a list to pick
+ * from; a second press closes the list. */
+export async function toggleChatChoices($: EngineInterface): Promise<void> {
+  if ((await read($, chatChoices)) !== null) {
+    await update($, chatChoices, () => null)
+    return
+  }
+  try {
+    const own = await $.session.id()
+    const answered = await callCddServer($, 'chats.list', {})
+    const listed = answered.content[0]?.text ?? '[]'
+    if (answered.isError) {
+      throw new QueueCallFailed(listed)
+    }
+    const chats = (JSON.parse(listed) as ChatChoice[]).filter(chat => chat.id !== own)
+    await update($, chatChoices, () => chats.map(chat => ({ id: chat.id, name: chat.name || chat.id })))
+  } catch (thrown) {
+    await showFailure($, `No chats to send to: ${reasonOf(thrown)}`, 'Listing the chats with chats.list on the cdd server')
+  }
+}
+
+/** A chat picked from the list: the cdd server sends it the selected cards, done or not, with word to file each on its
+ * own queue under the card's robot, and takes them off this queue, as prompt-queue.send_to_chat does. The selection and
+ * the list close once it is sent; a refused send keeps both, so the person can pick again. */
+export async function sendSelectedToChat($: EngineInterface, chat: string): Promise<void> {
+  const prompts = selectedOn((await read($, queue)).prompts, await read($, selected))
+  if (!(await changeQueue($, 'send_to_chat', { prompts, to_chat: chat }))) {
+    return
+  }
+  await update($, selected, () => [])
+  await update($, chatChoices, () => null)
+  await forgetRobotsNoCardNames($)
+}
+
 export async function toggleExpanded($: EngineInterface): Promise<void> {
   await update($, isExpanded, open => !open)
 }
@@ -596,10 +658,16 @@ export async function keepQueuedAttachments($: EngineInterface, text: string, at
   if (!queued) {
     return
   }
+  await attachAll($, queued.id, attachments)
+}
+
+/** Each item pasted in a message the mod drops kept as a file beside the queued prompt whose id is prompt: the engine
+ * sends the items with the submission it drops, and a plugin cannot send them with a prompt later. */
+async function attachAll($: EngineInterface, prompt: string, attachments: readonly PromptSubmitAttachment[]): Promise<void> {
   for (const attachment of attachments) {
     const data = attachment.id ? await mediaOf($, attachment.id) : undefined
     if (data) {
-      await changeQueue($, 'attach', { prompt: queued.id, filename: attachment.filename ?? '', media_type: data.mediaType, data: data.base64 })
+      await changeQueue($, 'attach', { prompt, filename: attachment.filename ?? '', media_type: data.mediaType, data: data.base64 })
     }
   }
 }
@@ -612,7 +680,7 @@ async function mediaOf($: EngineInterface, id: string): Promise<{ mediaType: str
   while (offset !== undefined) {
     const slice = await $.prompt.media({ id, offset })
     if (slice.base64 === undefined) {
-      await showFailure($, `An attachment was not queued: ${slice.unreadable ?? slice.deny}`, 'Queuing a draft with Alt+Enter, reading its pasted item')
+      await showFailure($, `An attachment was not queued: ${slice.unreadable ?? slice.deny}`, 'Keeping an item pasted in a message beside its card, reading the item')
       return undefined
     }
     slices.push(slice.base64)
@@ -801,23 +869,53 @@ export async function sendNow($: EngineInterface, prompt: QueuedPrompt): Promise
 }
 
 /** The steps toggle on a card: its steps show under it, or fold away again. */
-/** What + says when the prompt box is empty, since a card's new task is the prompt box's draft. */
-const EMPTY_TASK_NOTICE = 'Type the task in the prompt box, then press + to add it.'
+/** The card whose + was pressed on an empty prompt box: the next message sent becomes its task. */
+const stepAwaitedBy = atom({ plugin: 'prompt-queue', key: 'stepAwaitedBy' } as const, '')
 
 /** + on a card: the prompt box's draft becomes the prompt's last step, not started, and the box empties; the steps open.
- * A done card opens again, since it has work to run. */
+ * With the box empty, + waits for the task: the next message sent becomes it (takeAwaitedStep). */
 export async function addStep($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
   const { text } = await $.prompt.read()
   if (text.trim() === '') {
     await update($, notice, () => EMPTY_TASK_NOTICE)
+    await update($, stepAwaitedBy, () => prompt.id)
     return
   }
+  await appendStep($, prompt, text)
+  await $.prompt.fill({ text: '', mode: 'replace' })
+}
+
+/** A message sent while + waits on a card becomes that card's task instead of a prompt, with the items pasted in it kept
+ * beside the card; answers whether it did. + waits only while its hint shows and the queue is on: a wait that has ended
+ * lets the message go to the chat. The task is the person's words, never a board viewer's state, and a message that is
+ * only a viewer's state leaves + waiting. */
+export async function takeAwaitedStep($: EngineInterface, text: string, attachments: readonly PromptSubmitAttachment[]): Promise<boolean> {
+  const awaited = await read($, stepAwaitedBy)
+  const words = personsWords(text)
+  if (awaited === '' || words === '') {
+    return false
+  }
+  const isAwaited = isTaskAwaited(awaited, await read($, notice), await isQueueOn($))
+  const prompt = (await read($, queue)).prompts.find(held => held.id === awaited)
+  await update($, stepAwaitedBy, () => '')
   await update($, notice, said => (said === EMPTY_TASK_NOTICE ? '' : said))
+  if (!isAwaited || prompt === undefined) {
+    return false
+  }
+  await appendStep($, prompt, words)
+  await attachAll($, prompt.id, attachments)
+  return true
+}
+
+/** The text becomes the prompt's last step, not started, and its steps open. A done card opens again, since it has work
+ * to run. */
+async function appendStep($: EngineInterface, prompt: QueuedPrompt, text: string): Promise<void> {
+  await update($, notice, said => (said === EMPTY_TASK_NOTICE ? '' : said))
+  await update($, stepAwaitedBy, () => '')
   await changeSteps($, prompt, [...(prompt.steps ?? []), { text: text.trim(), state: 'pending' }])
   if (prompt.is_done) {
     await changeQueue($, 'reopen', { prompt: prompt.id })
   }
-  await $.prompt.fill({ text: '', mode: 'replace' })
   await update($, openSteps, open => (open.includes(prompt.id) ? open : [...open, prompt.id]))
 }
 

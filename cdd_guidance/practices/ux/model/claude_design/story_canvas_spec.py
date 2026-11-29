@@ -14,6 +14,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_canvas import (
     ClaudeDesignStoryMap,
     StoryCanvasSetup,
 )
+from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, LinkedTermsProject
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.nodes import Screen
@@ -67,6 +68,10 @@ def _outline_map() -> StoryMap:
     epic.stories.append(story)
     story_map.epics.append(epic)
     return story_map
+
+
+def _tree_of(explorer: str) -> list:
+    return json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
 
 with description("a Claude Design story map") as self:
@@ -219,6 +224,75 @@ with description("a Claude Design story map") as self:
             expect(self.explorer).to(contain("Then the cart holds Line 1 · Atlas"))
             expect(self.explorer).not_to(contain("++Atlas++"))
             expect(self.explorer).not_to(contain("**Line 1**"))
+
+    with context("rendered from steps that link their domain terms to the domain model"):
+        with before.all:
+            self.project = LinkedTermsProject()
+            self.explorer = self.project.explorer()
+            self.groups = _tree_of(self.explorer)[0]["e"][0]["s"][0]["c"][0]["t"]
+            self.cards = json.loads(self.explorer.split("classCards() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+
+        with after.all:
+            self.project.remove()
+
+        with it("gives each step group the linked terms its steps name, each with the key of its class card"):
+            expect(self.groups[1]["m"]).to(equal({"cart": CART_CARD, "line": LINE_CARD}))
+
+        with it("finds a linked term in a Given as well as a When or Then"):
+            expect(self.groups[0]["m"]).to(equal({"cart": CART_CARD}))
+
+        with it("opens the class a term is linked to most often when it links to more than one"):
+            expect(self.groups[0]["m"]["cart"]).to(equal(CART_CARD))
+
+        with it("matches whole words only, so a word holding a term is no term"):
+            expect(self.groups[1]["x"]).to(contain("carts"))
+            expect(list(self.groups[1]["m"])).to(equal(["cart", "line"]))
+
+        with it("gives epics, stories and scenarios no terms"):
+            story = _tree_of(self.explorer)[0]["e"][0]["s"][0]
+            expect(("m" in story, "m" in story["c"][0])).to(equal((False, False)))
+
+        with it("writes each class card once, by its key, with the heading as its title and stereotypes in guillemets"):
+            expect({key: card["title"] for key, card in self.cards.items()}).to(equal({
+                CART_CARD: "Cart «Aggregate Root» «Entity»",
+                LINE_CARD: "Line «Entity»",
+            }))
+
+        with it("writes the card's text as the model's section, up to the next heading as high, each rule as a dashed line and tabs as spaces"):
+            expect(self.cards[CART_CARD]["text"]).to(equal(
+                "A cart holds the lines a Customer picks.\n\n– – –\n\n+ add(line)\n    + total"))
+
+        with it("gives a group whose steps are realized their realizations, each under its line"):
+            expect(self.groups[0]["z"]).to(equal(
+                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise\nCatalog.open()\n  -> Plan.list()"))
+
+        with it("gives a group whose steps have no realization none"):
+            expect("z" in self.groups[1]).to(equal(False))
+
+    with context("drawn as the explorer's page"):
+        with before.each:
+            self.page = self.files["project/screens/explorer.dc.html"]
+
+        with it("draws each row as a block that acts as a button, so a term's click inside it reaches the row"):
+            expect(self.page).to(contain('<div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}">'))
+            expect(self.page).not_to(contain('<button type="button" class="{{row.cls}}"'))
+
+        with it("draws each linked term as a span naming its card"):
+            expect(self.page).to(contain('<span class="sm-term" data-card="{{part.card}}">{{part.text}}</span>'))
+
+        with it("puts the class card below the scrolling list of steps, never over it"):
+            rows_end = self.page.index("</sc-for>\n</div>", self.page.index('list="{{rows}}"'))
+            expect(rows_end < self.page.index('class="sm-card-divider"') < self.page.index('class="sm-card"')).to(be(True))
+
+        with it("closes the card with its ×"):
+            expect(self.page).to(contain('onClick="{{closeCard}}">×</span>'))
+
+        with it("puts a divider above the card that drags to resize it"):
+            expect(self.page).to(contain('<div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startCardResize}}"></div>'))
+            expect(self.page).to(contain(".sm-card-divider{flex:0 0 auto;height:10px;cursor:row-resize"))
+
+        with it("shows a realization toggle under a step group that has one"):
+            expect(self.page).to(contain('<sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle"'))
 
     with context("rendered from a story with no screens"):
         with it("gives that story no thumbnail"):

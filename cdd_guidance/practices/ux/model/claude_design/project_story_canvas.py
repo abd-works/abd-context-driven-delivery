@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,10 +33,11 @@ from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.story_map import StoryMap
-from cdd_guidance.practices.stories.model.story_tree import StoryTree
+from cdd_guidance.practices.stories.model.story_map_files import story_line
+from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
+from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -47,7 +47,15 @@ FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
 UX_MAP_FILE = "ux.json"
 WALK_FILE = "walk.md"
-_STORY_HEADING = re.compile(r"^#+\s+Story:\s*(.+?)\s*$")
+
+
+def _story_place(files: List[Path], name: str) -> str:
+    """``path:line`` of the first line of files that names the story called name, else the first file's first line."""
+    for file in dict.fromkeys(files):
+        line = story_line(file.read_text(encoding="utf-8"), name)
+        if line:
+            return f"{file.as_posix()}:{line}"
+    return f"{files[0].as_posix()}:1"
 
 
 class CanvasFixtures(Protocol):
@@ -195,7 +203,8 @@ class ProjectStoryCanvas:
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_document)
         ux_map = JsonUxMap().parse(ux_document)
-        setup = StoryCanvasSetup(workspace=str(version.folder), ux_map=ux_map, sources=self.sources(story_map), title=version.title)
+        setup = StoryCanvasSetup(workspace=str(version.folder), ux_map=ux_map, sources=self.sources(story_map), title=version.title,
+                                  files_root=self.project_root)
         written = json.loads(ClaudeDesignStoryMap(setup=setup).render(story_map))
         for path, text in written.items():
             target = version.folder / path
@@ -214,35 +223,32 @@ class ProjectStoryCanvas:
         return dataclasses.replace(screen, theme=self.theme, beside=beside)
 
     def story_map(self) -> StoryMap:
-        """The story map below the Stories practice's root, with each story's scenario file."""
-        story_map = MarkdownStoryMap().read_folder(self.stories_root, self.project_root)
-        if story_map is None:
-            raise StoryMapNotFound(f"{self.stories_root} holds no markdown story map to draw the story canvas from.")
+        """The story map below the Stories practice's root, with each story's scenario file, and the scenarios its story
+        files in code write merged in as the Stories practice merges them (``ProjectStoryFiles.with_code_scenarios``);
+        the story files in code are the map when no markdown map is there."""
+        read = MarkdownStoryMap().read_folder(self.stories_root, self.project_root) or StoryMap()
+        story_map = Stories().story_files(self.project_root).with_code_scenarios(read, self.stories_root)
+        if not story_map.epics:
+            raise StoryMapNotFound(f"{self.stories_root} holds no story map and no story test to draw the story canvas from.")
         return story_map
 
     def sources(self, story_map: StoryMap) -> Dict[str, str]:
-        """Where each story (``Story``) and scenario (``Story › Scenario``) starts in its scenario file, as an absolute
-        ``path:line``: a story at its ``Story:`` heading, a scenario at its own heading."""
+        """Where each story (``Story``) and scenario (``source_key``) starts in its scenario file, as an absolute
+        ``path:line``: a scenario at its own heading or call; a story at the line that names it in the first of its
+        scenarios' files that names it, else at the first line of its first scenario's file."""
         found: Dict[str, str] = {}
         for story in story_map.descendants.stories():
+            files = []
             for scenario in story.scenarios:
                 source = scenario.source
                 if source is None or not source.file:
                     continue
                 file = (self.project_root / source.file).resolve()
-                found[StoryTree.key_of(scenario)] = f"{file.as_posix()}:{source.start_line}"
-                if story.name not in found:
-                    found[story.name] = f"{file.as_posix()}:{self._story_heading_line(file, story.name)}"
+                found[source_key(story, scenario)] = f"{file.as_posix()}:{source.start_line}"
+                files.append(file)
+            if files:
+                found[story.name] = _story_place(files, story.name)
         return found
-
-    @staticmethod
-    def _story_heading_line(file: Path, name: str) -> int:
-        """The line of the story's ``Story:`` heading in its scenario file, else the file's first line."""
-        for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
-            heading = _STORY_HEADING.match(line)
-            if heading and heading.group(1) == name:
-                return number
-        return 1
 
     def _build_fixtures(self, story_map: StoryMap, out_file: Path) -> None:
         stories = [story.name for story in story_map.descendants.stories()]

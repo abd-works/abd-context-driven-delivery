@@ -237,12 +237,13 @@ class ClassViewPage:
     def _arrows_for_unlinked_classes(self, arrows: Dict[Tuple[str, str], DiagramArrow]) -> List[DiagramArrow]:
         """A class no field reaches still belongs to the model, so its first use in an operation draws it in, dashed."""
         linked = {cell_id for pair in arrows for cell_id in pair}
-        found = []
+        found: Dict[Tuple[str, str], DiagramArrow] = {}
         for cell_id in sorted(self._page_ids - linked):
             arrow = self._operation_arrow(cell_id)
+            # Two unlinked classes can each find the same operation joining them; it is drawn once.
             if arrow is not None:
-                found.append(arrow)
-        return found
+                found.setdefault((arrow.source, arrow.target), arrow)
+        return list(found.values())
 
     def _operation_arrow(self, cell_id: str) -> Optional[DiagramArrow]:
         oclass = self._writer.classes_by_cell[cell_id]
@@ -286,9 +287,13 @@ class ClassViewPage:
     def _card_node(self, cell_id: str) -> DiagramClass:
         writer = self._writer
         oclass = writer.classes_by_cell[cell_id]
+        links = writer.channel.class_links
         if cell_id in self._import_ids:
-            return writer.channel.imported_class(oclass, writer.module_labels.get(cell_id, 'other'))
+            imported = writer.channel.imported_class(oclass, writer.module_labels.get(cell_id, 'other'))
+            imported.drawn_from = links.place_of(oclass) if links is not None else None
+            return imported
         node = oclass
+        node.drawn_from = links.place_of(oclass) if links is not None else None
         node.fill_color = writer.module_fills.get(writer.module_labels.get(cell_id, ''), '')
         node.owning_module = writer.module_of[id(oclass)].name.strip() if id(oclass) in writer.module_of else ''
         return node
@@ -312,9 +317,8 @@ class ClassViewPage:
 
 
 def is_weaker_than_opposite(pair: Tuple[str, str], arrows: Dict[Tuple[str, str], DiagramArrow]) -> bool:
-    """A field drawn both ways keeps the stronger end. A dependency says what one class does to the other, so it stays."""
-    if arrows[pair].kind == 'dependency':
-        return False
+    """A field drawn both ways keeps the stronger end. A dependency is the weakest of all, so a solid line the other way
+    between the same two classes already joins them and the dotted one is left out; two dependencies both stay."""
     opposite = arrows.get((pair[1], pair[0]))
     return opposite is not None and RELATIONSHIP_STRENGTH[opposite.kind] > RELATIONSHIP_STRENGTH[arrows[pair].kind]
 

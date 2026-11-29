@@ -265,6 +265,43 @@ class CardPlacement:
         return max(widest, math.sqrt(area * PAGE_WIDTH_BIAS))
 
     def _set_positions(self, rows: List[List[str]]) -> None:
+        """Rows top to bottom, each centred on the widest, cards in a row spaced by the arrows between them; then each
+        card stood in line under the one card above it that it is joined to, where the room beside it allows."""
+        self._set_rows(rows)
+        for upper, lower in zip(rows, rows[1:]):
+            for index in range(len(lower)):
+                self._line_up(lower, index, upper)
+
+    def _line_up(self, row: List[str], index: int, upper: List[str]) -> None:
+        """Move the card at index in row so its middle is under the middle of the one card of the row above it is
+        joined to, so the arrow between them runs straight down; a card joined to several, or with a neighbour in the
+        way, stays where it is."""
+        cell_id = row[index]
+        joined = [other for other in upper if any({link.source, link.target} == {cell_id, other} for link in self._links)]
+        if len(joined) != 1:
+            return
+        card = self._by_id[cell_id]
+        wanted = round((self._by_id[joined[0]].geometry.center[0] - card.geometry.w / 2) / GRID_STEP) * GRID_STEP
+        if not self._room_for(row, index, wanted):
+            return
+        card.geometry = card.geometry.moved_to(wanted, card.geometry.y)
+
+    def _room_for(self, row: List[str], index: int, left: float) -> bool:
+        """Whether the card at index in row can stand at left, keeping the page's margin and the gap to each neighbour."""
+        width = self._by_id[row[index]].geometry.w
+        if left < PAGE_MARGIN:
+            return False
+        if index > 0:
+            before = self._by_id[row[index - 1]].geometry
+            if left < before.x + before.w + self._spacing.gap_between(row[index - 1], row[index], across=True):
+                return False
+        if index + 1 < len(row):
+            after = self._by_id[row[index + 1]].geometry
+            if left + width + self._spacing.gap_between(row[index], row[index + 1], across=True) > after.x:
+                return False
+        return True
+
+    def _set_rows(self, rows: List[List[str]]) -> None:
         """Rows top to bottom, each centred on the widest, cards in a row spaced by the arrows between them."""
         widths = [self._row_width(row) for row in rows]
         page_width = max(widths)
@@ -365,9 +402,9 @@ class _GapAxis:
 class _RouteGrid:
     """The page as grid cells: which are inside a card's clearance, and which already carry an arrow."""
 
-    def __init__(self, obstacles: Iterable[Box], width: float, height: float) -> None:
-        self.columns = int(width) // GRID_STEP
-        self.lines = int(height) // GRID_STEP
+    def __init__(self, obstacles: Iterable[Box], bounds: Tuple[int, int, int, int]) -> None:
+        # The first and last cells an arrow may use, as left, top, right, bottom.
+        self.bounds = bounds
         # Cells inside a card or its clearance, and the cells of the cards themselves, which no arrow ever enters.
         self.blocked: Set[Point] = set()
         self.inside_cards: Set[Point] = set()
@@ -417,9 +454,6 @@ class _RouteGrid:
                 for spread in range(-ARROW_SPACING_STEPS, ARROW_SPACING_STEPS + 1):
                     table.add((cell[0], cell[1] + spread) if lengthwise else (cell[0] + spread, cell[1]))
 
-    def contains(self, cell: Point) -> bool:
-        return 0 <= cell[0] < self.columns and 0 <= cell[1] < self.lines
-
 
 class _SearchedArrow(NamedTuple):
     """The arrow a search finds a way for: whose ports it may use, the cells it runs between, and how it leaves and
@@ -459,7 +493,7 @@ class _ArrowSearch:
         self._grid = grid
         self._arrow = arrow
         self._attempt = attempt
-        self._window = attempt.window if attempt.window is not None else (0, 0, grid.columns - 1, grid.lines - 1)
+        self._window = attempt.window if attempt.window is not None else grid.bounds
         self._came_from: Dict[Tuple[Point, Heading], Tuple[Point, Heading]] = {}
         self._held_vertical, self._held_horizontal = self._cells_held_against()
         # A card a person placed right against the port leaves no cell to come straight in from, so the arrow may
@@ -686,7 +720,8 @@ class ArrowRouter:
         left, top = min(x for x, _ in cells), min(y for _, y in cells)
         right, bottom = max(x for x, _ in cells), max(y for _, y in cells)
         spare = SEARCH_WINDOW_STEPS + (right - left + bottom - top) // 2
-        return (max(0, left - spare), max(0, top - spare), min(grid.columns - 1, right + spare), min(grid.lines - 1, bottom + spare))
+        first_column, first_line, last_column, last_line = grid.bounds
+        return (max(first_column, left - spare), max(first_line, top - spare), min(last_column, right + spare), min(last_line, bottom + spare))
 
     def _families(self) -> List[_InheritanceFan]:
         """One fan for each base, holding the arrows from all its subclasses."""
@@ -773,9 +808,7 @@ class ArrowRouter:
 
     def _grid_without(self, lifted: Optional[DiagramArrow]) -> _RouteGrid:
         boxes = [card.geometry for card in self._cards.values()]
-        width = max(box.x + box.w for box in boxes) + ROUTING_MARGIN
-        height = max(box.y + box.h for box in boxes) + ROUTING_MARGIN
-        grid = _RouteGrid(boxes, width, height)
+        grid = _RouteGrid(boxes, self._grid_bounds(boxes))
         for path in self._kept_paths:
             grid.claim([(x // GRID_STEP, y // GRID_STEP) for x, y in path])
         for arrow in self._arrows:
@@ -784,6 +817,13 @@ class ArrowRouter:
             if arrow is not lifted:
                 grid.claim(arrow.cells)
         return grid
+
+    def _grid_bounds(self, boxes: List[Box]) -> Tuple[int, int, int, int]:
+        """The first and last cells an arrow may use, as left, top, right, bottom: from the page's corner to
+        ROUTING_MARGIN past its last card, since a page starts at its corner."""
+        right = int(max(box.x + box.w for box in boxes) + ROUTING_MARGIN) // GRID_STEP
+        bottom = int(max(box.y + box.h for box in boxes) + ROUTING_MARGIN) // GRID_STEP
+        return (0, 0, right - 1, bottom - 1)
 
     def _assign_ports(self) -> None:
         """Give every arrow its own point on the side it uses, ordered by where the far end sits, so arrows on one side do not cross.
@@ -797,7 +837,7 @@ class ArrowRouter:
             card = self._cards[cell_id].geometry
             users.sort(key=lambda user: self._far_end_position(user, side))
             for position, (arrow, leaving) in enumerate(users):
-                point = self._port(card, side, (position + 1) / (len(users) + 1))
+                point = self._port(card, side, position, len(users))
                 if leaving:
                     arrow.exit_point = point
                 else:
@@ -837,8 +877,10 @@ class ArrowRouter:
         far_end = self._cards[arrow.target if leaving else arrow.source].geometry.center
         return far_end[0 if side in _VERTICAL_SIDES else 1]
 
-    def _port(self, card: Box, side: str, fraction: float) -> Point:
-        """On the grid along the side, so the arrow's first run stays straight wherever a person left the card."""
+    def _port(self, card: Box, side: str, position: int, count: int) -> Point:
+        """Where the arrow at position of the count sharing a side meets it: spread evenly along the side, on the grid,
+        so the arrow's first run stays straight wherever a person left the card."""
+        fraction = (position + 1) / (count + 1)
         if side in _VERTICAL_SIDES:
             along = round((card.x + card.w * fraction) / GRID_STEP) * GRID_STEP
             return (int(along), int(card.y + (card.h if side == "bottom" else 0)))

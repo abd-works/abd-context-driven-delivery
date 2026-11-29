@@ -1,7 +1,7 @@
 """Links a story map and its story files carry.
 
 A story map node links to its entry in ``story-map.md`` and to the story's own
-markdown file. A link is written only when its target file exists; otherwise the text stays plain.
+markdown file; a story to the prototype of each screen it is shown on. A link is written only when its target file exists; otherwise the text stays plain.
 """
 
 from __future__ import annotations
@@ -9,13 +9,15 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from harness.annotations.name import Name
+from harness.design_canvas.versions import ported_project
 
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TEST_SUFFIXES, StoryMapFiles, story_line
 
 if TYPE_CHECKING:
+    from harness.graph.graph import Node
     from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap, StoryNode
 
 _LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]*)\)")
@@ -41,6 +43,10 @@ class DomainTermLinks:
     def linked(self, line: str) -> str:
         """line with each underlined term the notes link written as that link; every other term as it is."""
         return self._UNDERLINED.sub(self._link_of, line)
+
+    def targets(self) -> Dict[str, str]:
+        """Each term the notes link, with the target its link names, as written (``domain-model.md#cart-entity``)."""
+        return dict(self._targets)
 
     def _link_of(self, match: re.Match) -> str:
         target = self._targets.get(match.group(1).strip())
@@ -86,20 +92,86 @@ class StoryMapLinks:
         maps = StoryMapFiles(root).markdown_below()
         self._map_file = maps[0] if maps else None
         self._base = self._map_file.parent if self._map_file is not None else root
-        self._story_files: Dict[str, Path] = {}
-        for path in StoryMapFiles(root).story_files_below():
-            stem = path.name
-            for suffix in STORY_FILE_SUFFIXES:
-                stem = stem.removesuffix(suffix)
-            self._story_files.setdefault(self._slug(stem), path)
+        files = StoryMapFiles(root)
+        self._story_files = self._by_story(files.story_files_below(), STORY_FILE_SUFFIXES)
+        self._story_tests = self._by_story(files.story_tests_below(), STORY_TEST_SUFFIXES)
+        self._holders = [*files.story_files_below(), *files.story_tests_below(), *files.shared_stories_below()]
+        self._texts: Dict[Path, str] = {}
         self._entries = self._entries_of(story_map)
 
     def story_file(self, story: "Story") -> str:
-        """Relative path to the story's own markdown file, or ``""`` when it has none."""
-        path = self._story_files.get(self._slug(story.name))
-        if path is None or not path.is_file():
+        """Relative path to the story's own scenario file, else to its acceptance test, else to the file that holds it
+        among others, at its heading when that file is markdown; ``""`` when it has none."""
+        path = self.story_path(story)
+        if path is None:
             return ""
-        return self._relative(path)
+        anchor = self._heading_anchor(path, story.name) if self._holds_among_others(path, story) else ""
+        return self.relative(path) + (f"#{anchor}" if anchor else "")
+
+    def story_path(self, story: "Story") -> Optional[Path]:
+        """The story's own scenario file, else its acceptance test, else the first story file that names it among
+        others (a sub-epic's markdown, a story test or a shared story file in code); none when no file writes it."""
+        slug = self._slug(story.name)
+        path = self._story_files.get(slug) or self._story_tests.get(slug)
+        if path is None:
+            path = next((holder for holder in self._holders if story_line(self._text_of(holder), story.name)), None)
+        return path if path is not None and path.is_file() else None
+
+    def _holds_among_others(self, path: Path, story: "Story") -> bool:
+        slug = self._slug(story.name)
+        return path not in (self._story_files.get(slug), self._story_tests.get(slug))
+
+    def _text_of(self, path: Path) -> str:
+        if path not in self._texts:
+            self._texts[path] = path.read_text(encoding="utf-8")
+        return self._texts[path]
+
+    def _heading_anchor(self, path: Path, name: str) -> str:
+        """The anchor of the markdown heading in path that names the story called name; empty when path is no markdown
+        or names it in no heading."""
+        if path.suffix.lower() != ".md":
+            return ""
+        line = story_line(self._text_of(path), name)
+        anchors = _Anchors()
+        for number, text in enumerate(self._text_of(path).splitlines(), 1):
+            heading = re.match(r"#+ (.+)$", text)
+            anchor = anchors.next(heading.group(1)) if heading else ""
+            if number == line:
+                return anchor
+        return ""
+
+    def screen_files(self, story: "Story") -> List[Tuple[str, Path]]:
+        """Each screen the story is shown on whose prototype is a file in the folder the graph reads, with that file:
+        the prototype's path in the project of the design canvas its UX map is ported to (``ported_project``). A
+        screen whose prototype is no file there, or a file outside that folder, is left out."""
+        found: List[Tuple[str, Path]] = []
+        for screen in story.screens:
+            path = self._prototype_file(screen)
+            if path is not None:
+                found.append((screen.name, path))
+        return found
+
+    def _prototype_file(self, screen: "Node") -> Optional[Path]:
+        """The file screen's prototype is kept in; none when its UX map leads to no canvas, or the file is not there or
+        not inside the folder the graph reads."""
+        prototype = str(getattr(screen, "prototype", "") or screen.get_fact("prototype") or "")
+        source = screen.source
+        if not prototype or source is None or not source.root or not source.file:
+            return None
+        top = Path(source.root).resolve()
+        project = ported_project(top / source.file, top)
+        path = (project / prototype).resolve() if project is not None else None
+        return path if path is not None and path.is_file() and top in path.parents else None
+
+    def _by_story(self, paths: List[Path], suffixes: tuple) -> Dict[str, Path]:
+        """Each of paths by the slug of the story its name, without suffixes, names; the first of each story's."""
+        found: Dict[str, Path] = {}
+        for path in paths:
+            stem = path.name
+            for suffix in suffixes:
+                stem = stem.removesuffix(suffix)
+            found.setdefault(self._slug(stem), path)
+        return found
 
     def entry_for(self, node: "StoryNode") -> str:
         """The node's ``story-map.md#anchor`` link; empty for a node the map does not hold, or with no story map."""
@@ -138,7 +210,7 @@ class StoryMapLinks:
     def _slug(self, name: str) -> str:
         return Name(unlink(name)).title_slug
 
-    def _relative(self, target: Path) -> str:
+    def relative(self, target: Path) -> str:
         """target as a path from the folder the links are written in; as it is when it sits on another drive."""
         try:
             return Path(os.path.relpath(target, self._base)).as_posix()
@@ -160,7 +232,7 @@ class StoryMapLinks:
 
     def _entries_under(self, epic: "Epic", anchors: "_Anchors") -> List[tuple]:
         """The epic's entry, then each of its stories', then each of its sub-epics' and theirs, anchored in order."""
-        target = self._relative(self._map_file)
+        target = self.relative(self._map_file)
         entries: List[tuple] = [(epic, f"{target}#{anchors.next(f'(E) {epic.name}')}")]
         for story in epic.stories:
             actor = f"{unlink(story.actors[0]).strip()} " if story.actors else ""

@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import os
-
 import time
+from functools import cache
+from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
 from harness.git.git import Git
-from space.session.files.file_manager import FileEntry, FileManager, FileText
+from space.session.files.file_deletion import FileDeletion
+from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 
 if TYPE_CHECKING:
     from space.session.session import Session
@@ -37,6 +39,23 @@ class EmptyPathNamedError(ValueError):
         super().__init__(f"an empty path names no file or folder (named {named!r}); name paths from the project's root, or absolute")
 
 
+class RootDeleteRefused(PermissionError):
+    """A delete aimed at one of the session's roots, the folder it works in, a folder a practice writes under, or a file
+    or folder a person added to a practice, or at a folder holding one: deleting it would take every file the session
+    works on there, and leave its practices reading and writing into nothing. It names the path refused, and the root it
+    holds when it is not the root itself."""
+
+    def __init__(self, path: str, root: str, is_folder: bool) -> None:
+        if root:
+            reason = f"{path} holds {root}, one of the session's roots, which is not deleted: delete the files and folders beside it"
+        elif is_folder:
+            reason = f"{path} is one of the session's roots, which is not deleted: delete the files and folders in it"
+        else:
+            reason = f"{path} is one of the session's roots, a file a practice reads as a root, which is not deleted while it is one"
+        super().__init__(reason)
+        self.path = path
+
+
 class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
@@ -53,11 +72,16 @@ class SessionFiles:
     @property
     def file_manager(self) -> FileManager:
         """The session's file manager, held in memory, reading under the session's roots: the folder each practice works
-        in, as ``session.json`` records it or by the practice's default, the folder its declared outputs sit under, and
-        each folder those outputs are written in, such as the ``story_tests`` beside the Stories root's ``.context``. A
+        in, as ``session.json`` records it or by the practice's default, the folder its declared outputs sit under,
+        each file or folder a person added to its fidelities as a root, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories root's ``.context``. A
         new one when those roots change."""
         practices = self._session.own_practices.values()
-        roots = tuple(sorted({practice.folder for practice in practices} | {practice.output_root for practice in practices} | {folder.resolve() for practice in practices for folder in practice.output_folders}))
+        roots = tuple(sorted(
+            {practice.folder for practice in practices}
+            | {practice.output_root for practice in practices}
+            | {folder.resolve() for practice in practices for folder in practice.output_folders}
+            | {root for practice in practices for root in practice.kept_roots}
+        ))
         if self._file_manager is None or self._file_manager.roots != roots:
             self._file_manager = FileManager(self._session.work_root, roots, self._session.record)
         return self._file_manager
@@ -114,11 +138,39 @@ class SessionFiles:
         and whether the session's branch changed it: in a repository the files git tracks or would track there, so what
         .gitignore leaves out, such as node_modules or a build, is left out; elsewhere every file under it but those
         folders' kind."""
-        root = self._session.work_root
-        files = self._tracked_under(root) if self._session.repo.is_clone else self._walked_under(root)
         changed = self.branch_changes.files()
         repo = self._session.repo
-        return [FileEntry(repo.path_from_top(path), True, path.resolve() in changed) for path in sorted(files) if path.is_file()]
+        return [FileEntry(repo.path_from_top(path), True, path.resolve() in changed) for path in sorted(self._files_at(self._session.work_root))]
+
+    def in_roots(self) -> list[FileEntry]:
+        """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each
+        root outside it, a file a person added as a root itself; each once, in path order, with whether the branch
+        changed it."""
+        work_root = self._session.work_root.resolve()
+        outside = [root for root in self._roots if root != work_root and work_root not in root.parents]
+        files = {Path(entry.path): entry for entry in self.under_root()}
+        changed = self.branch_changes.files()
+        repo = self._session.repo
+        for path in (file for root in outside for file in self._files_at(root)):
+            entry = FileEntry(repo.path_from_top(path), True, path.resolve() in changed)
+            files.setdefault(Path(entry.path), entry)
+        return [files[path] for path in sorted(files)]
+
+    def _files_at(self, root: Path) -> list[Path]:
+        """The file root is, or every file under the folder it is, as ``under_root`` lists a folder's files: each once,
+        under its own path, so a file reached through a link under root is left out, listed under its own path when that
+        is in a root and not at all when it lies outside every root; what a change to a session.json leaves beside it is
+        no one's work and is left out; and a root inside a .git folder lists nothing, as git lists nothing there."""
+        if inside_version_control(root.parts):
+            return []
+        if root.is_file():
+            return [root]
+        if not root.is_dir():
+            return []
+        listed = self._tracked_under(root) if self._session.repo.is_clone else self._walked_under(root)
+        record = self._session.record
+        linked = cache(is_link)
+        return [path for path in listed if path.is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
 
     def _tracked_under(self, root: Path) -> list[Path]:
         listed = Git(root).listed("ls-files", "--cached", "--others", "--exclude-standard")
@@ -139,6 +191,31 @@ class SessionFiles:
         on disk since that read is refused (*FileChangedSinceReadError*), as is the session's own session.json
         (*SessionRecordWriteRefused*), which only its record writes, and a path inside a .git folder."""
         return self._from_project.write(path, text, version)
+
+    def delete(self, named: str | Path) -> str:
+        """Delete the file or folder named, a folder with every file in it, and answer its path from the project. What
+        may be deleted lies under the session's roots: a path outside them is refused (*PathOutsideRootsError*), as is a
+        root itself (*RootDeleteRefused*), a path not there (*NamedPathNotFoundError*), and, by the file manager, the
+        session's own session.json or a folder holding it, and anything inside a .git folder."""
+        target = self._deletable(named)
+        FileDeletion(str(named), target, self._session.record).run()
+        return self._session.repo.path_from_top(target)
+
+    def _deletable(self, named: str | Path) -> Path:
+        """The path named, a link itself and not what it points to, once it lies under the session's roots and neither is
+        nor holds one of them: every path a delete removes is checked before anything is deleted."""
+        if not str(named).strip():
+            raise EmptyPathNamedError(str(named))
+        target = self._from_project.unfollowed(str(self._session.checkout.root / named))
+        if not os.path.lexists(target):
+            raise NamedPathNotFoundError(str(named), self._session.checkout.root)
+        if not self.in_root(target):
+            raise PathOutsideRootsError(str(named))
+        root = next((root for root in self._roots if root == target or (target in root.parents and root.exists())), None)
+        if root is not None:
+            held = "" if root == target else self._session.repo.path_from_top(root)
+            raise RootDeleteRefused(str(named), held, target.is_dir() and not is_link(target))
+        return target
 
     def existing(self, named: str | Path) -> Path:
         """The path named, read as the session reads every path its agent writes (``SessionPaths.path_named``), once
@@ -162,8 +239,18 @@ class SessionFiles:
 
     def in_root(self, path: Path) -> bool:
         """Whether path lies under one of the session's roots: the folders its file manager reads, its root among them."""
-        roots = (self._session.work_root, *self.file_manager.roots)
-        return any(path == root or root in path.parents for root in (Path(root).resolve() for root in roots))
+        return any(path == root or root in path.parents for root in self._roots)
+
+    @property
+    def _roots(self) -> tuple[Path, ...]:
+        """The session's roots, resolved: the folder it works in and each folder its file manager reads."""
+        return tuple(Path(root).resolve() for root in (self._session.work_root, *self.file_manager.roots))
+
+
+def _folders_between(root: Path, path: Path) -> Iterable[Path]:
+    """The folders path lies in below root, root left out: a link among them would lead the listing to a file twice, or
+    to a file outside root."""
+    return takewhile(lambda folder: folder != root, path.parents)
 
 
 # The folders a root outside a repository never lists files from: version control, dependencies, builds, caches.

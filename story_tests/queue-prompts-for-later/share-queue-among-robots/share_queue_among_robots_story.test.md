@@ -123,6 +123,29 @@ Evidence: plugin tests "switching sub-agent mode off takes every robot off the q
 
 Evidence: `prompt_queue_spec.py` "gives a card a robot already on the queue by its first spelling" and the plugin test "a card given to a robot spelled in another case stands in that robot's queue, not in a second robot's".
 
+#### Scenario: Give a card to a robot the queue holds only a theme for by the theme's spelling
+
+*Given* the lead gave the robot Gizmo the theme Files menu, and no card is given to Gizmo yet
+*When* the cdd server is asked to give ++Write the scenarios++ (a) to " gizmo"
+*Then* the queue answers ++Write the scenarios++ with the robot Gizmo, the spelling its theme holds
+
+Evidence: `prompt_queue_spec.py` "gives a card the spelling of a robot the queue holds only a theme for".
+
+#### Scenario: Keep a robot's theme as one line
+
+*Given* ++Write the scenarios++ (a) is given to ++Bolt++
+*When* the lead gives ++Bolt++ a theme written on two lines, "line one" then "line two"
+*Then* the queue keeps ++Bolt++'s theme as the one line "line one line two"
+
+#### Scenario: Refuse a theme for a robot with no name
+
+*Given* ++Bolt++ has the theme Whiteboard class diagram arrows
+*When* the lead gives a theme to a robot named only spaces
+*Then* the call is refused, saying it names no robot
+*And* the queue keeps only ++Bolt++'s theme
+
+Evidence: `prompt_queue_spec.py` "keeps a theme given on several lines as one line" and "refuses a theme for a robot with no name, keeping every theme".
+
 #### Scenario: Take a card off its robot
 
 *Given* ++Write the scenarios++ (a) is given to ++Bolt++
@@ -243,3 +266,36 @@ Built 2026-11-24 (commit b123d6925).
 *And* ++Sparky++'s queue closes, leaving the robots alone
 
 Evidence: plugin tests "pressing the open robot goes back to the main conversation" and "pressing the open robot closes its queue, leaving the robots alone".
+
+## Story: Send Queued Prompts To Another Chat
+
+Built 2026-11-26 on `ui-fixes-as-i-use-it` (`prompt-queue.send_to_chat`); scenarios written in the hardening round from Rivet's defect reports. No story of the story map holds it yet: it belongs beside Assign Queued Prompt To Robot, and the map needs the story added.
+
+#### Scenario: Take the sent cards off this queue only once the other chat has them
+
+*Given* the chat's prompt queue holds ++Write the scenarios++ (a), ++Run the unit tier++ (b) and Report the defect, and another chat, Fixes, is connected
+*But* the queue archive cannot be written, or Fixes stops being connected as the cards are sent
+*When* the lead sends ++Write the scenarios++ to Fixes
+*Then* the send is refused with the failure
+*And* Fixes has no message waiting
+*And* this queue still holds all three cards, with no copy of ++Write the scenarios++ in the queue archive
+
+Evidence: `prompt_queue_spec.py` "whose queue archive cannot be written" and "that the other chat stops being connected as the cards are sent".
+
+#### Scenario: Send a card whose text holds several lines as one card
+
+*Given* the chat's prompt queue holds a card whose text is a pasted list of several lines, one of them reading "done: yes", with the step s1, being worked, whose text also holds a second line
+*When* the lead sends the card to Fixes
+*Then* the message holds the card once: its text's first line after its number, and each later line marked > as going on from the line above
+*And* the card reads done: no, and its step's later line is marked > under the step
+*And* the message tells Fixes that a line starting > goes on from the line above it, never a card of its own
+
+Evidence: `prompt_queue_spec.py` "whose card's text and step hold several lines".
+
+#### Scenario: Send a card with its robot's theme however the queue spells the robot
+
+*Given* the chat's prompt queue holds ++Run the unit tier++ (b) given to gizmo, and keeps the theme Files menu for Gizmo, as a queue kept before robots were matched with no regard to case may
+*When* the lead sends ++Run the unit tier++ to Fixes
+*Then* the message names the card's robot as gizmo - Files menu
+
+Evidence: `prompt_queue_spec.py` "names the theme of a card's robot that the queue spells otherwise".

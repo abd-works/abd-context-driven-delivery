@@ -63,10 +63,17 @@ def _operation_in(line: str) -> Optional[Operation]:
     return operation
 
 
+# The bold line a card lists the invariants no single member governs under, one `- ` bullet each.
+INVARIANTS_LIST = "**Invariants**"
+# The line that opens a repository written inside its root's card, below the root's own lines, with the repository's
+# members after it: `**CartRepository** «Repository»`.
+REPOSITORY_IN_ROOT = re.compile(r"^\*\*([A-Za-z_]\w*)\*\*[ \t]*(?:«|<<)[ \t]*Repository[ \t]*(?:»|>>)[ \t]*$", re.MULTILINE)
+
+
 class ClassCard:
     """The members of one class card in the class-card notation: its intent and constructor above ``------``, its
     properties between ``------`` and ``----``, its operations below, each with the calls and notes written under it,
-    and the dependencies it names. A card that writes no constructor line (``writes_constructor``), as a DDD building
+    the dependencies it names, and, under **Invariants**, the invariants no single member governs. A card that writes no constructor line (``writes_constructor``), as a DDD building
     block's, starts at ``------``."""
 
     def __init__(self, body_lines: List[str], writes_constructor: bool = True) -> None:
@@ -76,9 +83,11 @@ class ClassCard:
     ## reading
 
     def read_into(self, oclass: OoadClass) -> None:
-        """Read the card onto oclass: its intent, its constructor, its properties and operations, and the
-        dependencies it names."""
-        text_lines, dependencies = Relationship.split_off(self._lines)
+        """Read the card onto oclass: its intent, its constructor, its properties and operations, the dependencies it
+        names, and the invariants its **Invariants** list names."""
+        at = next((index for index, line in enumerate(self._lines) if line.strip().lower().startswith(INVARIANTS_LIST.lower())), len(self._lines))
+        oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:] if line.strip().startswith("- ")]
+        text_lines, dependencies = Relationship.split_off(self._lines[:at])
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))
         props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
         intent, constructor_line, constructor_notes = self._read_head(head)
@@ -102,6 +111,8 @@ class ClassCard:
             stripped = line.strip()
             if stripped.startswith(NOTE) and seen_signature:
                 notes.append(stripped[2:].strip())
+            if not stripped and not seen_signature:
+                intent_lines.append("")
             if not stripped or stripped.startswith(NOTE):
                 continue
             if _SIGNATURE.match(stripped):
@@ -109,7 +120,7 @@ class ClassCard:
                 constructor_line = stripped
             elif not seen_signature:
                 intent_lines.append(stripped)
-        return "\n".join(intent_lines), constructor_line, notes
+        return _paragraphs(intent_lines), constructor_line, notes
 
     def _constructors(self, constructor_line: str, notes: List[str]) -> List[Operation]:
         constructors = self._read_operations(constructor_line) if constructor_line else []
@@ -161,6 +172,9 @@ class ClassCard:
         lines.append(OPERATIONS)
         lines.extend(self.operation_lines(oclass))
         lines.extend(line for item in oclass.dependencies for line in item.lines())
+        if oclass.invariants:
+            lines.extend(["", INVARIANTS_LIST, ""])
+            lines.extend(f"- {item}" for item in oclass.invariants)
         return lines
 
     def property_lines(self, properties: List[Property]) -> List[str]:
@@ -177,6 +191,12 @@ class ClassCard:
             lines.append(_public_line(operation.save()))
             lines.extend(_notes_under(operation.callees, operation.invariant_lines()))
         return lines
+
+
+def _paragraphs(lines: List[str]) -> str:
+    """lines as one text, each run of blank lines between them kept as one paragraph break, none at either end."""
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+    return text.strip("\n")
 
 
 def property_line(prop: Property) -> str:

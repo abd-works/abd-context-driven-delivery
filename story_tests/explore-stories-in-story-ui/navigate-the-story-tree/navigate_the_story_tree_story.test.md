@@ -95,6 +95,23 @@ section: body
 *When* the Person copies Activate Ticket's open request  
 *Then* the copied request names Activate Ticket's scenarios file and line 12
 
+#### Scenario: The open request of a scenario a story test in code writes names the line of its call
+
+Observed (`cdd_guidance/practices/ux/model/claude_design/bookshop_explorer_spec.py`). Defect widget-6.
+
+*Given* Pack Order's scenario Pack a paid order is written in ++pack_order_story.test.py++ by its `scenario` call  
+*When* the Person copies Pack a paid order's open request  
+*Then* the copied request names ++pack_order_story.test.py++ and the line of that `scenario` call
+
+#### Scenario: Each row of a scenario a shared story file and its screen spec both write opens its own file
+
+Observed (`bookshop_explorer_spec.py`). Defect widget-6.
+
+*Given* Cancel Order's scenario Cancel a submitted order is written in ++confirm-order.story.shared.ts++ and in ++confirm-order.story.ui.spec.ts++  
+*When* the Person copies the open request of each of its two rows  
+*Then* one request names ++confirm-order.story.shared.ts++ and the other ++confirm-order.story.ui.spec.ts++, each at the line of its call  
+  *And* Cancel Order's own open request names ++confirm-order.story.shared.ts++ at its `story` call
+
 ## Story: Pick An Outline Scenario's Example
 
 ### Evidence
@@ -108,3 +125,29 @@ section: body
 *Given* a scenario outline in the story tree has three examples  
 *When* the Person picks the second example  
 *Then* the design canvas screen loads the second example's values
+
+## Story: Open A Step's Domain Term As Its Class Card
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `cdd_guidance/practices/ux/model/claude_design/class_cards.py` | `ClassCard.from_section` reads the card from the class model section the term links to (commit 9a3cd7d28) |
+| `cdd_guidance/practices/ux/model/claude_design/class_cards_spec.py` | exploratory-testing defect widget-7 |
+
+#### Scenario: A step's domain term opens its class card
+
+Observed (`cdd_guidance/practices/ux/model/claude_design/story_explorer_heavy_spec.py`, commit 9a3cd7d28).
+
+*Given* Add Book To Cart's step names the domain term ++Cart++, linked to the Cart heading of the bookshop's class model  
+*When* the Person opens the term ++Cart++ in the step  
+*Then* Cart's class card shows below the story tree, with Cart's properties and operations
+
+#### Scenario: A class card shows the model's words without their markdown marks
+
+Observed (`class_cards_spec.py`). Defect widget-7: the card showed `**Cart** «Aggregate Root»` and `*Cart*`.
+
+*Given* the bookshop's class model writes the Cart heading as `**Cart** «Aggregate Root»` and its lines with `*Cart*` and `**Lines.**`  
+*When* the Person opens the term ++Cart++ in a step  
+*Then* the card's title reads Cart «Aggregate Root»  
+  *And* its lines read Cart and Lines. as plain words

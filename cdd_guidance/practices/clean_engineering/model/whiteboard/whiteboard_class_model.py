@@ -20,12 +20,13 @@ from typing import Dict, List, Optional, Tuple
 from harness.whiteboard import MAX_SIDE, Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Label, Section, UnreadableBoard, Whiteboard, WhiteboardNode
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass, UnreadableSource
-from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import PAGE_MARGIN, ArrowRouter, DiagramArrow
+from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import GRID_STEP, PAGE_MARGIN, ROUTING_MARGIN, ArrowRouter, DiagramArrow, Point
 from cdd_guidance.practices.clean_engineering.model.diagram.class_view import DEPENDENCY_LABEL, ClassView, ClassViewPage
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import (
     DiagramClass,
     DiagramCleanEngineeringModel,
     DiagramModule,
+    DiagramNode,
     ImportedClass,
     ModulesView,
 )
@@ -33,8 +34,15 @@ from cdd_guidance.practices.clean_engineering.model.diagram.geometry import MODU
 from cdd_guidance.practices.clean_engineering.model.diagram.module_layout import ModuleLayout
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
+from harness.markdown.markdown import link_words
+from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks
 
+NOTE = "// "
+"""How an invariant starts on a card, as the model document writes it."""
+MEMBER_NOTE_INDENT = "  "
+"""How far an invariant is set in under the property or operation it governs."""
 SPLIT = "– – –"
 """The short dashed line between a class card's properties and its operations."""
 RULE = "---"
@@ -72,6 +80,12 @@ ABOUT_INSET_X = 16
 ABOUT_INSET_Y = 12
 """How far in from a section's left and top edges its purpose and seam terms are written, below its title."""
 INHERITANCE = "inheritance"
+BOARD_PORT_SPACING = 2 * GRID_STEP
+"""How far apart a board spreads the ends of the arrows that share one side of a card, around the side's middle."""
+BOARD_PORT_ROOM = 12
+"""How far in from each corner of a side a board keeps the ends it spreads along it."""
+ENDS_LEFT_OPEN = 8 * GRID_STEP
+"""How much of each end of an arrow already drawn is left open for the next, past the stub a router leaves a port by."""
 KINDS = ("inheritance", "composition", "aggregation", "association", "dependency")
 
 
@@ -83,7 +97,7 @@ def _element(role: str, *names: str, parts: Tuple[str, ...] = ()) -> ElementId:
 
 def _text_box(text: str) -> Tuple[float, float]:
     """The width and height a block needs for text in the board's small words."""
-    lines = text.splitlines() or [""]
+    lines = link_words(text).splitlines() or [""]
     width = max(MIN_WIDTH, max(len(line) for line in lines) * LETTER_ROOM + TEXT_PAD)
     return (math.ceil(width / WIDTH_STEP) * WIDTH_STEP, len(lines) * LINE_ROOM + TEXT_PAD)
 
@@ -138,10 +152,10 @@ class _BoardText:
         starts = self._folded_starts()
         return [_BoardText("\n".join(self.lines[start:end])) for start, end in zip(starts, [*starts[1:], len(self.lines)])]
 
-    def members(self, part: int) -> List[str]:
+    def members(self, part: int) -> List[Tuple[str, List[str]]]:
         """The member lines of this card's own class in part (0 for the properties, 1 for the operations), without
-        their mark: the parts are parted by a dashed line, or, on a board drawn before it, by rules, the first of them
-        under the name."""
+        their mark, each with the invariants written under it: the parts are parted by a dashed line, or, on a board
+        drawn before it, by rules, the first of them under the name."""
         end = (self._folded_starts() or [len(self.lines)])[0]
         own = self.lines[self.at + 1:end]
         if own[:1] == [RULE]:
@@ -153,7 +167,23 @@ class _BoardText:
             else:
                 parts[-1].append(line)
         found = parts[part] if len(parts) > part else []
-        return [line[2:] for line in found if line[:2] in ("+ ", "- ")]
+        members: List[Tuple[str, List[str]]] = []
+        for line in found:
+            if line[:2] in ("+ ", "- "):
+                members.append((line[2:], []))
+            elif line.startswith(NOTE) and members:
+                members[-1][1].append(line[len(NOTE):].strip())
+        return members
+
+    def class_notes(self) -> List[str]:
+        """The invariants written under the dashes after this card's own class's operations: the ones no single member
+        governs."""
+        end = (self._folded_starts() or [len(self.lines)])[0]
+        own = self.lines[self.at + 1:end]
+        splits = [index for index, line in enumerate(own) if line == SPLIT]
+        if len(splits) < 2:
+            return []
+        return [line[len(NOTE):].strip() for line in own[splits[1] + 1:] if line.startswith(NOTE)]
 
 
 class _PlacedOnBoard(WhiteboardNode):
@@ -180,7 +210,14 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         for folded in self.folded:
             lines.append("")
             lines.extend(folded.own_lines())
+        lines.extend(self.place_lines())
         return "\n".join(lines)
+
+    def place_lines(self) -> List[str]:
+        """The link to where the class is described, named by its file, on a line of its own under the rest; none when
+        it is described nowhere the board can open."""
+        place = self.drawn_from
+        return [f"[{place.path.name}]({place.link})"] if place is not None else []
 
     def own_lines(self) -> List[str]:
         """Its stereotypes, its name in bold, its properties, a few dashes, then its operations: the whole card, or
@@ -188,14 +225,23 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         card, which reads as a box border, so the parts are parted by a short dashed line instead."""
         lines = [f"*{' '.join(f'«{item}»' for item in self.stereotypes)}*"] if self.stereotypes else []
         lines.append(f"**{self.name}**")
-        lines.extend(self.property_lines())
+        for line, prop in zip(self.property_lines(), self.properties):
+            lines.extend([line, *self._governed_by(prop)])
         lines.append(SPLIT)
-        lines.extend(
-            f"{'- ' if item.name.startswith('_') else '+ '}{item.name}({', '.join(parameter.save() for parameter in item.parameters)})"
-            f"{(': ' + item.return_type) if item.return_type else ''}"
-            for item in self.operations
-        )
+        for item in self.operations:
+            lines.append(
+                f"{'- ' if item.name.startswith('_') else '+ '}{item.name}({', '.join(parameter.save() for parameter in item.parameters)})"
+                f"{(': ' + item.return_type) if item.return_type else ''}"
+            )
+            lines.extend(self._governed_by(item))
+        if self.invariants:
+            lines.append(SPLIT)
+            lines.extend(f"{NOTE}{item}" for item in self.invariants)
         return lines
+
+    def _governed_by(self, member: Property | Operation) -> List[str]:
+        """The invariants member governs, each on a line of its own, set in under it."""
+        return [f"{MEMBER_NOTE_INDENT}{NOTE}{line}" for line in member.invariant_lines()]
 
     def width(self) -> int:
         return int(_text_box(self.shown_text)[0])
@@ -208,10 +254,24 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
                                 text=self.shown_text, text_align="left")
 
     def take_text(self, text: _BoardText) -> "WhiteboardClass":
-        """Become the class a card's words show: its stereotypes, properties and operations."""
+        """Become the class a card's words show: its stereotypes, properties and operations, each with the invariants
+        under it, and the invariants at the bottom that no single member governs."""
         self.stereotypes = text.stereotypes
-        self.properties = [Property.from_signature(line) or Property(name=line.strip()) for line in text.members(0)]
-        self.operations = [found for found in (Operation.from_signature(line) for line in text.members(1)) if found is not None]
+        self.properties = []
+        for line, notes in text.members(0):
+            prop = Property.from_signature(line) or Property(name=line.strip())
+            for note in notes:
+                prop.add_invariant(note)
+            self.properties.append(prop)
+        self.operations = []
+        for line, notes in text.members(1):
+            operation = Operation.from_signature(line)
+            if operation is None:
+                continue
+            for note in notes:
+                operation.add_invariant(note)
+            self.operations.append(operation)
+        self.invariants = text.class_notes()
         for part in text.folded_parts():
             self.fold(WhiteboardClass(name=part.name, sequential_order=1).take_text(part))
         return self
@@ -232,6 +292,7 @@ class WhiteboardImportedClass(ImportedClass, WhiteboardClass):
     def shown_text(self) -> str:
         lines = [f"*«from: {self.from_module}»*", f"**{self.name}**"]
         lines.extend(f"+ {item.name}{(': ' + item.type_hint) if item.type_hint else ''}" for item in self.key_properties())
+        lines.extend(self.place_lines())
         return "\n".join(lines)
 
     def card(self, element_id: str) -> BoardElement:
@@ -316,6 +377,39 @@ class WhiteboardModule(DiagramModule, _PlacedOnBoard):
         return self
 
 
+class BoardArrowRouter(ArrowRouter):
+    """The shared router, ending arrows where a board ends them: at the middle of the side each meets, the arrows
+    that share a side spread a little either way of it, so each arrow's way is found from where the board starts it
+    and none is drawn along another. A straight line joins two cards only when their middles are in line, since a
+    board ends an arrow nowhere else."""
+
+    def _port(self, card: Box, side: str, position: int, count: int) -> Point:
+        vertical = side in ("top", "bottom")
+        middle_index = (count - 1) / 2
+        room = max(0.0, (card.w if vertical else card.h) / 2 - BOARD_PORT_ROOM)
+        spacing = BOARD_PORT_SPACING if middle_index == 0 else min(BOARD_PORT_SPACING, room / middle_index)
+        middle = card.center[0] if vertical else card.center[1]
+        along = int(round((middle + (position - middle_index) * spacing) / GRID_STEP) * GRID_STEP)
+        if vertical:
+            return (along, int(card.y + (card.h if side == "bottom" else 0)))
+        return (int(card.x + (card.w if side == "right" else 0)), along)
+
+    def _shared_middle(self, source: Box, target: Box, across: bool) -> Optional[int]:
+        """The line through both cards' middles, when they are in line; else none."""
+        axis = 0 if across else 1
+        return int(source.center[axis]) if source.center[axis] == target.center[axis] else None
+
+    def _grid_bounds(self, boxes: List[Box]) -> Tuple[int, int, int, int]:
+        """ROUTING_MARGIN round every card on all four sides: a board runs on past its first card, so an arrow may go
+        round the outside of everything drawn."""
+        return (
+            int(min(box.x for box in boxes) - ROUTING_MARGIN) // GRID_STEP,
+            int(min(box.y for box in boxes) - ROUTING_MARGIN) // GRID_STEP,
+            int(max(box.x + box.w for box in boxes) + ROUTING_MARGIN) // GRID_STEP,
+            int(max(box.y + box.h for box in boxes) + ROUTING_MARGIN) // GRID_STEP,
+        )
+
+
 class _WhiteboardModuleLayout(ModuleLayout):
     """The modules layout, with room between modules stacked in a column for the title a section writes above its box."""
 
@@ -389,8 +483,9 @@ class ClassBoard(ClassView):
         for group, corner in zip(groups, corners):
             group.draw_pages_on(board, corner)
         if self.links_across_pages:
-            for arrow in self._arrows_across_pages():
-                board.add(_arrow_element(arrow, (arrow.source, arrow.target), _element("class", arrow.source), _element("class", arrow.target), parts=("across",)))
+            pages = [page for group in groups for page in group.pages]
+            for line in _LinksAcrossPages(pages).board_arrows(self._arrows_across_pages()):
+                board.add(line)
         return board
 
     def _arrows_across_pages(self) -> List[DiagramArrow]:
@@ -411,6 +506,10 @@ class _PageGroup:
         self._pages = [_ClassBoardPage(view, module) for module in modules]
         row_width = MAX_SIDE - 2 * GROUP_INSET if name else PAGE_ROW_WIDTH
         self._corners = flowed([page.size() for page in self._pages], row_width, PAGE_GAP)
+
+    @property
+    def pages(self) -> List["_ClassBoardPage"]:
+        return list(self._pages)
 
     @property
     def _inset(self) -> Tuple[float, float]:
@@ -438,18 +537,35 @@ class _PageGroup:
             page.draw_on(board, Box(corner.x + inset_x + left, corner.y + inset_y + top, 0, 0))
 
 
-class _ClassBoardPage(ClassViewPage):
+class _ClassBoardPage(ClassViewPage, DiagramNode):
     """One page of a class view on a board: its cards where the shared placement puts them and its arrows routed by
-    the shared router, the whole page in a section when it is one module's page."""
+    the shared router, the whole page in a section when it is one module's page. Once drawn, its box is where it
+    stands on the board, which a link between two other pages goes round."""
 
     def __init__(self, view: ClassBoard, module: Optional[Module] = None) -> None:
         # The board draws the links to other pages itself when it links across pages, so each page shows only its own
         # classes.
-        super().__init__(view, module, shows_imports=not view.links_across_pages)
+        ClassViewPage.__init__(self, view, module, shows_imports=not view.links_across_pages)
         self._view = view
         self._name = module.name.strip() if module is not None else ""
         self._title = view.page_title(module) if module is not None else ""
         self._laid = self.laid_out({})
+        self._drawn_paths: List[List[Point]] = []
+        DiagramNode.__init__(self, self.size()[0])
+        self.cell_id = str(_element("page", self._name))
+
+    def height(self) -> int:
+        return int(self.size()[1])
+
+    @property
+    def cards_drawn(self) -> Dict[str, WhiteboardClass]:
+        """The page's cards, by cell id, where it drew them on the board."""
+        return dict(self._laid[0])
+
+    @property
+    def drawn_paths(self) -> List[List[Point]]:
+        """The corners of each arrow inside the page, where it drew them on the board."""
+        return [list(path) for path in self._drawn_paths]
 
     @property
     def _inset(self) -> float:
@@ -467,12 +583,16 @@ class _ClassBoardPage(ClassViewPage):
     def draw_on(self, board: Whiteboard, corner: Box) -> Box:
         """Draw the page with its top-left corner at corner, and answer the box it fills."""
         cards, arrows = self._laid
-        routed = ArrowRouter(list(cards.values()), arrows).route()
+        routed = BoardArrowRouter(list(cards.values()), arrows).route()
         if not cards:
             return Box(corner.x, corner.y, 0, 0)
         # The routes are written from the cards' middles, so they are worked out before the page moves.
         lines = [self._board_arrow(arrow, cards, self._name) for arrow in routed]
+        before = next(iter(cards.values())).geometry
         filled = self._moved_to(cards, corner, self._inset)
+        after = next(iter(cards.values())).geometry
+        self._drawn_paths = [[(x + after.x - before.x, y + after.y - before.y) for x, y in arrow.path] for arrow in routed if arrow.routed]
+        self.geometry = filled
         if self._name:
             board.add(Section(_element("page", self._name), box=filled, text=self._title))
         for cell_id, card in cards.items():
@@ -504,6 +624,52 @@ class _ClassBoardPage(ClassViewPage):
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=None if arrow.straight else arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
         )
+
+
+class _LinksAcrossPages:
+    """The links between classes on different pages of a board, each routed by the shared router round every page it
+    does not join, in the lanes between and around the pages, and clear of the arrows inside the two pages it joins,
+    so it never tangles with what a page draws. A board ends every arrow on one side of a card at its middle, so the
+    ends of the arrows already drawn are left open, for a later arrow to that side to start from too."""
+
+    def __init__(self, pages: List[_ClassBoardPage]) -> None:
+        self._pages = pages
+        self._routes: List[List[Point]] = [_off_its_ends(path) for page in pages for path in page.drawn_paths]
+
+    def board_arrows(self, arrows: List[DiagramArrow]) -> List[BoardElement]:
+        return [self._board_arrow(arrow) for arrow in arrows]
+
+    def _board_arrow(self, arrow: DiagramArrow) -> BoardElement:
+        joined = [page for page in self._pages if {arrow.source, arrow.target} & set(page.cards_drawn)]
+        cards: Dict[str, DiagramNode] = {cell_id: card for page in joined for cell_id, card in page.cards_drawn.items()}
+        walls = [page for page in self._pages if page not in joined]
+        BoardArrowRouter([*cards.values(), *walls], [arrow], kept_paths=self._routes).route()
+        if arrow.routed:
+            self._routes.append(_off_its_ends(arrow.path))
+        return _arrow_element(
+            arrow, (arrow.source, arrow.target), _element("class", arrow.source), _element("class", arrow.target), parts=("across",),
+            from_side=arrow.exit_side, to_side=arrow.entry_side,
+            bends=arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
+        )
+
+
+def _off_its_ends(path: List[Point]) -> List[Point]:
+    """The corners of path with ENDS_LEFT_OPEN cut off each end, where it leaves and reaches its cards; none when it
+    is no longer than that."""
+    return list(reversed(_cut_from_start(list(reversed(_cut_from_start(path))))))
+
+
+def _cut_from_start(path: List[Point]) -> List[Point]:
+    """The corners of path with ENDS_LEFT_OPEN cut off its start."""
+    left = ENDS_LEFT_OPEN
+    for index, (start, end) in enumerate(zip(path, path[1:])):
+        length = abs(end[0] - start[0]) + abs(end[1] - start[1])
+        if length > left:
+            step = left / length
+            cut = (round(start[0] + (end[0] - start[0]) * step), round(start[1] + (end[1] - start[1]) * step))
+            return [cut, *path[index + 1:]]
+        left -= length
+    return []
 
 
 def _arrow_element(arrow: DiagramArrow, names: Tuple[str, ...], from_id: ElementId, to_id: ElementId, parts: Tuple[str, ...] = (), **route: object) -> BoardElement:
@@ -543,6 +709,8 @@ class WhiteboardCleanEngineeringModel(KeepsDocumentOnBoard, DiagramCleanEngineer
         board held stay where people put them."""
         if canonical is not self:
             self.translate_from(canonical)
+        citation = GitCitation.from_branch(written.folder) if written.folder is not None else None
+        self.class_links = ClassModelLinks(written.folder, citation) if citation is not None else None
         return self.board().drawn_over(str(written.previous))
 
     def board(self) -> Whiteboard:

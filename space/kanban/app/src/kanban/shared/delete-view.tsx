@@ -1,17 +1,17 @@
 import type { KeyboardEvent } from 'react'
 
-import { useBoard } from '../shared/board-context'
+import { useBoard } from './board-context'
 
-// The Delete dialog, which asks before a ticket and its whole session folder go, since that cannot be undone. It is the
-// board's own dialog, not the browser's confirm, which Claude's Browser pane answers No without showing.
+// The Delete dialog, which asks before a ticket or a backlog item goes, since that cannot be undone. It is the board's own
+// dialog, not the browser's confirm, which Claude's Browser pane answers Cancel without showing.
 export function DeleteDialogView() {
   const { page, state } = useBoard()
-  const ticket = state.deleting
-  if (!ticket) return null
+  const deletion = state.deleting
+  if (!deletion) return null
   const cancel = () => page.store.change({ deleting: null })
   const remove = () => {
     page.store.change({ deleting: null })
-    void ticket.delete()
+    void deletion.remove()
   }
   const pressed = (event: KeyboardEvent) => {
     if (event.key === 'Escape') cancel()
@@ -19,8 +19,8 @@ export function DeleteDialogView() {
   return (
     <div className="dialog-backdrop" onKeyDown={pressed}>
       <div role="dialog" aria-modal="true" aria-labelledby="delete-title" className="dialog">
-        <h2 id="delete-title">Delete {ticket.title}</h2>
-        <p>Delete {ticket.title} and its session folder? This cannot be undone.</p>
+        <h2 id="delete-title">Delete {deletion.title}</h2>
+        <p>{deletion.question} This cannot be undone.</p>
         <div className="dialog-actions">
           <button className="action" type="button" autoFocus onClick={cancel}>
             Cancel

@@ -171,6 +171,21 @@ def _seed_measured_project(root: Path) -> None:
     _write(root, ".context/config.json", json.dumps({"code_measures": {}}))
 
 
+# Seed: in story-review's folder, what its file menu acts on: a note to delete, a note no fidelity declares, which only All
+# files lists, and a folder of scenarios to add to Stories.
+REVIEW_NOTE = "review/.context/notes.md"
+UNDECLARED_NOTE = "review/notes.txt"
+REVIEW_SCENARIOS = "review/checkout"
+REVIEW_SCENARIO_FILE = "review/checkout/checkout_story.test.md"
+
+
+def _seed_files_to_act_on(root: Path) -> None:
+    """The seeded project, with story-review's note, its undeclared note and its folder of scenarios."""
+    _seed_project(root)
+    for path, text in ((REVIEW_NOTE, "# notes\n"), (UNDECLARED_NOTE, "a note\n"), (REVIEW_SCENARIO_FILE, "# Checkout\n")):
+        _write(root, path, text)
+
+
 # Seed: plain-work, a session in a project that is a plain folder, no git repository, with Discovery and Stories alone
 # on and its story map in markdown, as the Nov 18 demo's session had them: its story map and its sketch written under
 # .context, and a note of no fidelity beside it.
@@ -236,6 +251,12 @@ class FilesStack:
         return cls(seed=_seed_measured_project)
 
     @classmethod
+    def with_files_to_act_on(cls) -> "FilesStack":
+        """The Files app opened on the seeded project once story-review's folder holds what its file menu acts on: a
+        note to delete, a note no fidelity declares and a folder of scenarios."""
+        return cls(seed=_seed_files_to_act_on)
+
+    @classmethod
     def in_a_plain_folder(cls) -> "FilesStack":
         """The Files app opened on a project that is a plain folder, no git repository: plain-work's story map and a
         note."""
@@ -290,6 +311,18 @@ def all_session_files(page: Page) -> None:
     """Every file under the session's root listed, not only the files the session's branch changed."""
     page.get_by_role("button", name="All session files").click()
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def tab_opened_by(page: Page, entry) -> str:
+    """The address of the browser tab a press on entry opens, as a page no chat opened opens a board in Claude; the tab
+    is closed once read."""
+    with page.expect_popup(timeout=SHOWN_MILLISECONDS) as opened:
+        entry.click()
+    tab = opened.value
+    tab.wait_for_load_state(timeout=SHOWN_MILLISECONDS)
+    address = tab.url
+    tab.close()
+    return address
 
 
 def graph_view(page: Page) -> None:

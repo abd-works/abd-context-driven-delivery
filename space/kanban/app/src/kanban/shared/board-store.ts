@@ -13,6 +13,8 @@ import type { TicketClient } from '../ticket/ticket-client'
 export type Toast = { id: number; text: string; isFailure: boolean }
 export type Region = 'board' | 'details'
 export type BacklogDraft = { isOpen: boolean; title: string; text: string }
+// What the Delete dialog asks about: the name it shows, the question it asks, and the delete that runs once the person says yes.
+export type Deletion = { title: string; question: string; remove: () => Promise<unknown> }
 
 // An open action bar: on a tile or on a stage head. One ticket and place hold at most one bar, and the bar holds its
 // ticket, whose tools its controls call, its stage, and the fidelities it acts on, whose progress is read from the
@@ -58,8 +60,8 @@ export type BoardState = {
   dragged: string | null
   tiles: Tile[]
   closing: Closing | null
-  // The ticket the Delete dialog asks about, until the person deletes it or cancels.
-  deleting: TicketClient | null
+  // The ticket or backlog item the Delete dialog asks about, until the person deletes it or cancels.
+  deleting: Deletion | null
   rootChoice: RootChoice | null
   draft: BacklogDraft
   panels: SidePanel[]

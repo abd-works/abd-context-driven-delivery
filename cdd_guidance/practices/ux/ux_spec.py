@@ -236,6 +236,20 @@ with description("Ux ensure_javascript tool"):
                 self.session.practices["ux"].choose_root("screens")
                 expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "screens"))
 
+            # A ticket's worktree is not there until it is opened, and not after it is removed, yet the board reads the
+            # ticket's practices in both moments.
+            with context("while the session's root is not there"):
+                with before.each:
+                    self.session.workpath = self.project / "gift-cards"
+
+                with it("should write under ux in the session's root"):
+                    expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "ux"))
+
+                with it("should find the folder holding the design canvas once the root is there"):
+                    _ = self.session.practices["ux"].folder
+                    (self.project / "gift-cards" / "design" / "design-canvas").mkdir(parents=True)
+                    expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "design"))
+
         with context("rendering the story canvas"):
             with before.each:
                 stories = self.session.practices["stories"].folder

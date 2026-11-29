@@ -129,6 +129,8 @@ class OoadClass(OoadNode):
         # class sits, as a code file does in a class's doc comment: `Sales | custom`, `ShoppingCart`.
         self.module_path: List[str] = []
         self.bases: List[str] = []
+        # The rules the class keeps that no single property or operation governs; a member's own are on the member.
+        self.invariants: List[str] = []
         self.peer_names: List[str] = []
         self.module_helpers: List[list] = []
         # What its source says, as its parser reads it: the lines it spans and the facts they give.
@@ -196,13 +198,15 @@ class OoadClass(OoadNode):
         self.stereotypes = list(source.stereotypes)
         self.module_path = list(source.module_path)
         self.bases = list(source.bases)
+        self.invariants = list(getattr(source, "invariants", []))
         self.collaborators = list(source.collaborators)
         self.dependencies = [item.clone() for item in getattr(source, "dependencies", [])]
 
     def take_words_from(self, earlier: "OoadClass") -> None:
-        """Keep the intent and the member words it has, and take earlier's where it has none, member by member; a
-        constructor is one member whatever its format calls it."""
+        """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
+        where it has none, member by member; a constructor is one member whatever its format calls it."""
         self.intent = self.intent or earlier.intent
+        self.invariants = self.invariants or list(earlier.invariants)
         for members, earlier_members in ((self.operations, earlier.operations), (self.properties, earlier.properties)):
             had = {earlier.member_key(member): member for member in earlier_members}
             for member in members:

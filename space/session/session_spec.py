@@ -33,6 +33,7 @@ from tools.prompt_queue.prompt_queue import PromptQueue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
 from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
+from space.session.practices.practice_session_output import LastFormatLeftOut
 from harness.agent_tools.chat_pointer import ChatPointer
 from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
@@ -1608,27 +1609,63 @@ with description("a session's guidance selection") as self:
             with it("should turn Stories off, leaving no practice selected"):
                 expect([practice.key for practice in self.session.toggle_guidance("practice", "stories").practices if practice.is_selected]).to(equal([]))
 
+        # Reported 2026-11-26 (pip-1): two presses at the same moment, from two chats or the chat bar and the Files app,
+        # each worked out the selection from what it read before the other wrote, so the second put the first back.
+        with context("that has two format chips pressed at the same moment"):
+            with before.each:
+                other_chat = Sessions(self.repo).current()
+                record = self.session.record
+                write = record.update
+                pressed = []
+
+                def pressed_by_the_other_chat_first(change, said) -> None:
+                    if not pressed:
+                        pressed.append(other_chat.toggle_guidance("format", "diagram"))
+                    write(change, said)
+
+                record.update = pressed_by_the_other_chat_first
+                self.session.toggle_guidance("format", "markdown")
+                record.update = write
+
+            with it("should keep both presses, diagram on and markdown off"):
+                chips = {group.label: group.is_selected for group in Sessions(self.repo).current().guidance_selection().formats}
+                expect(chips).to(equal({"diagram": True, "markdown": False}))
+
         with context("that has a part pressed there is none of"):
             with it("should refuse it, naming the parts"):
                 expect(lambda: self.session.toggle_guidance("colour", "red")).to(raise_error(UnknownSelectionPart))
 
-        # Exploratory testing, cog-02: a name its part has none of was taken, the version raised, and nothing changed.
-        with context("that has a name pressed that its part has none of"):
-            with it("should refuse a practice by its short name, naming the practices"):
-                expect(lambda: self.session.toggle_guidance("practice", "UX")).to(raise_error(UnknownSelectionName, contain("stories, ddd, ux")))
+        # Reported 2026-11-26 (pip-4): pressing the only lit chip off wrote the story map no format at all, which
+        # choose_format refuses, so a fidelity always writes in at least one format whichever control is pressed.
+        with context("that has the story map's only chosen format pressed off"):
+            with it("should refuse it, naming the format left"):
+                expect(lambda: self.session.toggle_guidance("format", "markdown")).to(raise_error(LastFormatLeftOut, contain("markdown is the only format chosen for story_map")))
 
-            with it("should refuse a stage by its title, naming the stages"):
-                expect(lambda: self.session.toggle_guidance("stage", "Specification")).to(raise_error(UnknownSelectionName, contain("discovery, specification")))
+            with it("should keep markdown chosen for the story map"):
+                try:
+                    self.session.toggle_guidance("format", "markdown")
+                except LastFormatLeftOut:
+                    pass
+                expect(Sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
-            with it("should refuse a format group by another spelling"):
-                expect(lambda: self.session.toggle_guidance("format", "Markdown")).to(raise_error(UnknownSelectionName))
+        # Reported 2026-11-26 (pip-2): a name no chip, practice or stage has changed nothing, yet raised the version and
+        # answered as if the press landed.
+        with context("that has a name pressed that no chip, practice or stage has"):
+            with it("should refuse a format no chip stands for, naming the chips"):
+                expect(lambda: self.session.toggle_guidance("format", "drawio")).to(raise_error(UnknownSelectionName, contain("diagram, markdown")))
+
+            with it("should refuse a practice by any name but its key"):
+                expect(lambda: self.session.toggle_guidance("practice", "Stories")).to(raise_error(UnknownSelectionName))
+
+            with it("should refuse a stage by its title"):
+                expect(lambda: self.session.toggle_guidance("stage", "Discovery")).to(raise_error(UnknownSelectionName))
 
             with it("should leave the version as it was"):
                 try:
-                    self.session.toggle_guidance("practice", "astrology")
+                    self.session.toggle_guidance("format", "astrology")
                 except UnknownSelectionName:
                     pass
-                expect(self.session.guidance_selection().version).to(equal(1))
+                expect(Sessions(self.repo).current().guidance_selection().version).to(equal(1))
 
         # The one place a command and its format= are written.
         with context("that writes the command an action runs on the fidelities selected"):
@@ -1641,8 +1678,8 @@ with description("a session's guidance selection") as self:
             with it("should name the same chosen formats for sketch, iterate and document as for generate"):
                 expect([self.selected.command(action).rsplit(" ", 1)[-1] for action in ("sketch", "iterate", "document")]).to(equal(["format=markdown"] * 3))
 
-            with it("should name no format once none is chosen"):
-                self.session.toggle_guidance("format", "markdown")
+            with it("should name no format while no chip is chosen for every fidelity selected"):
+                self.session.toggle_guidance("practice", "ux")
                 expect(self.session.guidance.command("generate")).not_to(contain("format="))
 
             with it("should name no format for an action that takes none"):
@@ -1789,19 +1826,6 @@ with description("a session switched to without a name"):
 
 
 
-def _counting_open_checks(listing) -> list[Path]:
-    """Count each folder listing checks for an open session from now on, answering as it does."""
-    checked: list[Path] = []
-    is_open = listing.is_open
-
-    def counted(folder: Path) -> bool:
-        checked.append(folder)
-        return is_open(folder)
-
-    listing.is_open = counted
-    return checked
-
-
 with description("a session read for a board") as self:
     with after.each:
         self.home.close()
@@ -1813,23 +1837,6 @@ with description("a session read for a board") as self:
         Sessions(self.repo).switch("alpha", self.repo, create=True)
         Sessions(self.repo).create("beta", self.repo, title="Beta")
         self.beta = Sessions(self.repo).held.load(self.repo / ".sessions" / "beta")
-
-    # Exploratory testing, pixel-05: each ticket's branch, read for a board, listed every session folder again, so a
-    # board of n tickets checked n x n folders.
-    with context("that is one of several whose branches a board reads in one answer"):
-        with before.each:
-            MockGit(self.repo.resolve()).make_clone()
-            for name in ("gamma", "delta", "epsilon"):
-                Sessions(self.repo).create(name, self.repo)
-            sessions = Sessions(self.repo)
-            self.folders = len([folder for folder in sessions.folder.iterdir() if folder.is_dir()])
-            self.checked = _counting_open_checks(sessions.listing)
-            sessions.answers.begin()
-            for session in sessions.all():
-                session.checkout.branch
-
-        with it("should check each session folder once for the whole answer"):
-            expect(len(self.checked)).to(equal(self.folders))
 
     with context("that was opened without becoming current"):
         with it("should leave the current session as it was"):

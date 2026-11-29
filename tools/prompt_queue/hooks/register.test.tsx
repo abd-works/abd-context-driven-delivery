@@ -34,6 +34,12 @@ const CHAT = 'chat-1'
 // (prompt_queue_spec.py), so the mod is tested on what it does with the answer.
 const TALK = ['why is there no flush button?', 'yes']
 
+// The chats chats.list answers: this chat among them, which the picker leaves out, since the cards are already here.
+const CHATS = [
+  { id: CHAT, name: 'This chat', is_busy: false, folder: 'C:/work' },
+  { id: 'chat-2', name: 'Release fixes', is_busy: true, folder: 'C:/work' },
+]
+
 type Step = { text: string; state: 'pending' | 'in_progress' | 'done' }
 type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string }
 
@@ -53,6 +59,8 @@ function promptQueueTools(prompts: Prompt[]) {
   const flushes: string[] = []
   // Whether the person switched the queue on for the chat; most tests work a queue that is on.
   const switched = { isOn: true }
+  // The cards each send_to_chat sent, with the chat it sent them to, as the cdd server hands them to that chat's mailbox.
+  const sends: { prompts: string[]; to_chat: string }[] = []
   const answer = () => ({ chat: CHAT, prompts: prompts.map(answered), is_on: switched.isOn })
   const stepsOf = (args: Record<string, unknown>) => prompts[at(args.prompt)]!.steps ?? []
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
@@ -99,6 +107,13 @@ function promptQueueTools(prompts: Prompt[]) {
       prompts[at(args.prompt)]!.is_done = true
       return answer()
     },
+    send_to_chat: args => {
+      const sent = args.prompts as string[]
+      sends.push({ prompts: sent, to_chat: String(args.to_chat) })
+      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !sent.includes(prompt.id)))
+      return answer()
+    },
+    'chats.list': () => CHATS,
     add_interruption: args => {
       const goal = prompts[at(args.prompt)]!
       goal.steps = [...(goal.steps ?? []), { text: `[interruption] ${String(args.text).trim()}`, state: 'pending' }]
@@ -158,7 +173,7 @@ function promptQueueTools(prompts: Prompt[]) {
       return answer()
     },
   }
-  return { prompts, flushes, switched, call: (tool: string, args: Record<string, unknown>) => operations[tool.replace('prompt-queue.', '')]!(args) }
+  return { prompts, flushes, sends, switched, call: (tool: string, args: Record<string, unknown>) => operations[tool.replace('prompt-queue.', '')]!(args) }
 }
 
 /** The mod's stored values, kept in memory as the engine keeps them: each write raises the value's version; the queue
@@ -208,7 +223,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: { chat: CHAT, prompts: server.prompts.map(answered), is_on: false }, version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, stored, calls, refuse: (tool: string) => refused.add(tool), switchOff }
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), switchOff }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -1143,7 +1158,90 @@ test('+ with an empty prompt box says to type the task there first, instead of d
   await ui.press({ key: 'steps-a' })
   await ui.unmount()
 
-  expect(seeded.stored.notice?.value).toBe('Type the task in the prompt box, then press + to add it.')
+  expect(seeded.stored.notice?.value).toBe('Type the task in the prompt box and send it, or press + again, to add it to this card.')
+})
+
+/** + pressed on card a with the prompt box empty, which leaves + waiting for the task. */
+async function plusPressedEmpty($: TestEngine, on: TestOn) {
+  const seeded = seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt })))
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'steps-a' })
+  await ui.unmount()
+  return seeded
+}
+
+// Seen 2026-11-26: after + on an empty prompt box, the task typed and sent with Enter went to the chat as a prompt.
+test('after + on an empty prompt box, the message sent next becomes that card\'s task', async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+
+  await $.prompt.submit({ text: 'Render the map', wait: false, origin: { kind: 'composer' } })
+
+  expect(seeded.prompts[0]!.steps).toEqual([{ text: 'Render the map', state: 'pending' }])
+})
+
+test('after + on an empty prompt box, the message sent next does not reach the chat', async ($, on) => {
+  await plusPressedEmpty($, on)
+
+  const submitted = await $.prompt.submit({ text: 'Render the map', wait: false, origin: { kind: 'composer' } })
+
+  expect(submitted.drop).toBe('Added as a task')
+})
+
+test('the message that became a task clears the hint, and the message after it goes to the chat', async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+
+  await $.prompt.submit({ text: 'Render the map', wait: false, origin: { kind: 'composer' } })
+  const after = await $.prompt.submit({ text: 'Why is the map late?', wait: false, origin: { kind: 'composer' } })
+
+  expect([seeded.stored.notice?.value, after.drop, seeded.prompts[0]!.steps!.length]).toEqual(['', undefined, 1])
+})
+
+// Rivet-2, 2026-11-26: a queue change wiped the hint while + still waited, so a later answer to the agent became a task.
+test('after + on an empty prompt box, the hint stays shown while the queue changes, since + still waits', async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-clear' })
+  await ui.unmount()
+
+  expect(seeded.stored.notice?.value).toBe('Type the task in the prompt box and send it, or press + again, to add it to this card.')
+})
+
+test('after + on an empty prompt box, a message sent once the hint is gone goes to the chat', async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+  seeded.stored.notice = { value: '', version: seeded.stored.notice!.version + 1 }
+
+  const submitted = await $.prompt.submit({ text: 'yes, go ahead with option 2', wait: false, origin: { kind: 'composer' } })
+
+  expect([submitted.drop, seeded.prompts[0]!.steps ?? []]).toEqual([undefined, []])
+})
+
+// Rivet-3, 2026-11-26: the task kept the board viewer's state as its text, and the image pasted with it was lost.
+test("after + on an empty prompt box, the task sent from a board viewer is only the person's words", async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+
+  await $.prompt.submit({ text: `${VIEWER_STATE} make the header blue`, wait: false, origin: { kind: 'composer' } })
+
+  expect(seeded.prompts[0]!.steps).toEqual([{ text: 'make the header blue', state: 'pending' }])
+})
+
+test("after + on an empty prompt box, a message that is only a board viewer's state is no task, and + still waits", async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+
+  const submitted = await $.prompt.submit({ text: VIEWER_STATE, wait: false, origin: { kind: 'composer' } })
+
+  expect([submitted.drop, seeded.prompts[0]!.steps ?? [], seeded.stored.stepAwaitedBy?.value]).toEqual([undefined, [], 'a'])
+})
+
+test('after + on an empty prompt box, a message sent once the queue is switched off goes to the chat', async ($, on) => {
+  const seeded = await plusPressedEmpty($, on)
+  seeded.switchOff()
+
+  const submitted = await $.prompt.submit({ text: 'yes, go ahead with option 2', wait: false, origin: { kind: 'composer' } })
+
+  expect(submitted.drop).toBeUndefined()
 })
 
 test('+ shows on a done card with no tasks too, and its new task opens the card again so it runs', async ($, on) => {
@@ -2084,6 +2182,76 @@ test("a robot's queue is closed until the robot is pressed, the robot listed wit
   await ui.unmount()
 })
 
+const SPARKY_THEME = 'Writes the story map and its scenarios'
+
+/** The robots' queues with Sparky given its theme on the queue, the robots whose cards are open as given. */
+function themedQueue(on: TestOn, open: number[]) {
+  const seeded = groupedQueue(on)
+  const held = seeded.stored.queue!.value as Record<string, unknown>
+  seeded.stored.queue = { value: { ...held, themes: { Sparky: SPARKY_THEME } }, version: 2 }
+  seeded.stored.expandedAgents = { value: open, version: 1 }
+  return seeded
+}
+
+test("a robot whose cards are closed shows its theme beside its name", async ($, on) => {
+  themedQueue(on, [])
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
+
+  expect(robot?.text).toContain(SPARKY_THEME)
+  await ui.unmount()
+})
+
+test("a robot whose cards are open shows its name and count, not its theme", async ($, on) => {
+  themedQueue(on, [0])
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
+
+  expect(robot?.text.includes(SPARKY_THEME)).toBe(false)
+  await ui.unmount()
+})
+
+test("a closed robot's press reaches across its theme too, so a press on the theme opens its cards", async ($, on) => {
+  themedQueue(on, [])
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const press = await ui.find({ type: 'Button', key: 'collapse-agent-1' })
+  const count = await ui.find({ type: 'Text', key: 'agent-progress-1' })
+
+  expect(String(press?.props.label).length).toBeGreaterThan(`Sparky ${count?.text ?? ''} ${SPARKY_THEME}`.length + 1)
+  await ui.unmount()
+})
+
+test("a press on a themed robot opens its cards, and a second press closes them", async ($, on) => {
+  const seeded = themedQueue(on, [])
+  const opened: unknown[] = []
+
+  for (const _ of [1, 2]) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key: 'collapse-agent-1' })
+    await ui.unmount()
+    opened.push(seeded.stored.expandedAgents?.value)
+  }
+
+  expect(opened).toEqual([[0], []])
+})
+
+// The see-through press lies over the whole row, so a press on the robot's name or count opens its queue too: its blank
+// label reaches past the robot's picture, a gap, the name, a gap and the count.
+test("a robot's whole row takes the press, its robot, its name and its count", async ($, on) => {
+  groupedQueue(on)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const press = await ui.find({ type: 'Button', key: 'collapse-agent-1' })
+  const count = await ui.find({ type: 'Text', key: 'agent-progress-1' })
+  const nameAndCount = `Sparky ${count?.text ?? ''}`.length
+
+  expect(String(press?.props.label).length).toBeGreaterThan(nameAndCount + 1)
+  await ui.unmount()
+})
+
 test("a closed robot shows how many of its items are done beside it, such as 1/2", async ($, on) => {
   const seeded = groupedQueue(on, [{ description: 'Write the story map', prompts: ['Write the scenarios', 'Run the unit tier'], name: 'Sparky' }])
   seeded.stored.expandedAgents = { value: [], version: 1 }
@@ -2249,4 +2417,83 @@ test('the note on a message that is new work says to give its card steps as it i
   await $.prompt.submit({ text: 'add a release checklist', wait: false, origin: { kind: 'composer' } })
 
   expect(carried.join()).toContain('and, when its work has clear parts, give it its steps with prompt-queue.set_steps')
+})
+
+test('a card shows no mark until it is selected', async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect([await ui.find({ type: 'Text', key: 'selected-a' }), await ui.find({ type: 'Button', key: 'queue-send-to-chat' })]).toEqual([undefined, undefined])
+  await ui.unmount()
+})
+
+test('selecting a card marks it and shows send to chat', async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'select-a' })
+
+  expect([(await ui.find({ type: 'Text', key: 'selected-a' })) !== undefined, (await ui.find({ type: 'Button', key: 'queue-send-to-chat' })) !== undefined]).toEqual([true, true])
+  await ui.unmount()
+})
+
+test('selecting a selected card again leaves it unselected', async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'select-a' })
+  await ui.press({ key: 'select-a' })
+
+  expect(await ui.find({ type: 'Text', key: 'selected-a' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('send to chat lists the other chats to pick from, not this one', async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'select-a' })
+  await ui.press({ key: 'queue-send-to-chat' })
+
+  expect([(await ui.find({ type: 'Button', key: 'send-to-chat-chat-2' })) !== undefined, await ui.find({ type: 'Button', key: `send-to-chat-${CHAT}` })]).toEqual([true, undefined])
+  await ui.unmount()
+})
+
+test('picking a chat sends the selected cards, done or not, to it through the cdd server', async ($, on) => {
+  const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'b', text: 'Run the unit tier' }, { id: 'c', text: 'Report the defect' }])
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'select-c' })
+  await ui.press({ key: 'select-a' })
+  await ui.press({ key: 'queue-send-to-chat' })
+  await ui.press({ key: 'send-to-chat-chat-2' })
+
+  expect(seeded.sends).toEqual([{ prompts: ['a', 'c'], to_chat: 'chat-2' }])
+  await ui.unmount()
+})
+
+test('the sent cards leave this queue, and the selection and the chat list close', async ($, on) => {
+  const seeded = seedQueue(on, true)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'select-a' })
+  await ui.press({ key: 'queue-send-to-chat' })
+  await ui.press({ key: 'send-to-chat-chat-2' })
+
+  expect([seeded.prompts.map(prompt => prompt.id), await ui.find({ type: 'Button', key: 'queue-send-to-chat' }), await ui.find({ type: 'Button', key: 'send-to-chat-chat-2' })]).toEqual([['b'], undefined, undefined])
+  await ui.unmount()
+})
+
+test('a send the cdd server refuses keeps the cards and the selection', async ($, on) => {
+  const seeded = seedQueue(on, true)
+  seeded.refuse('prompt-queue.send_to_chat')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'select-a' })
+  await ui.press({ key: 'queue-send-to-chat' })
+  await ui.press({ key: 'send-to-chat-chat-2' })
+
+  expect([seeded.prompts.length, (await ui.find({ type: 'Text', key: 'selected-a' })) !== undefined]).toEqual([2, true])
+  await ui.unmount()
 })

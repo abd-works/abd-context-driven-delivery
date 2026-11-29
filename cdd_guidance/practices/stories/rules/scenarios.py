@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
+from cdd_guidance.practices.ddd.model.stereotypes import calls_a_repository
 from cdd_guidance.practices.stories.model.modelled_areas import MODEL_WRITTEN_FACT
 from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, NOT_ON_STORY_MAP, STORY_KIND_FACT, StoryType
 
@@ -587,3 +588,25 @@ class PersonStoriesShowThePersonActing(StepRule):
         marked = str(when.get_fact("actor") or "").strip().casefold()
         opening = _ARTICLE.sub("", _plain(self.text(when)))
         return any(marked == actor.casefold() or opening.startswith(actor.casefold()) for actor in actors)
+
+
+class RepositoriesCalledOnlyByTheFlow(StepRule):
+    """A realization's statements at the top are the flow: it loads an aggregate from its repository, calls the domain
+    operation, and stores the aggregate back, each a statement of its own. A call written under another call is what a
+    domain operation calls in turn (the step's realization_nested_calls fact), and a domain object never calls a
+    repository, its own or another aggregate's: it holds another aggregate by its id and is handed that aggregate's
+    root. A nested call on anything named a repository (``CartRepository``, ``self.cart_repository``) fails."""
+
+    slug = "repositories-called-only-by-the-flow"
+    node_types = ("Step", "Given", "When", "Then")
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        nested = [call for call in node.get_fact("realization_nested_calls") or [] if calls_a_repository(call)]
+        if not nested:
+            return []
+        said = ", ".join(repr(call) for call in nested)
+        return [Finding(node, (
+            f"Step {node.name!r} has a realization in which a domain operation calls a repository ({said}): call the "
+            "repository from the flow as a statement of its own, and hand the domain operation the aggregate it loads."
+        ))]
+

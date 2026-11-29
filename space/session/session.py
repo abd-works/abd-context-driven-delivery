@@ -112,6 +112,14 @@ class SessionFileTools:
     @mcp
     @agent_tool
     @noSessionLog
+    def all_files(self) -> list[FileEntry]:
+        """List every file in this session's folders, the folder it works in and each file or folder a person added to its practices as a root, each once with its path from the project, whatever the stages, practices and formats selected: what the Files app's All files button lists; each listed, and the session's own work when the branch changed it. What git ignores, such as node_modules, is left out."""
+        listing = self.guidance.listing([])
+        return [listing.of_folder(entry) for entry in self.session_files.in_roots()]
+
+    @mcp
+    @agent_tool
+    @noSessionLog
     def read_file(self, path: str = "") -> FileText:
         """Return the text of path, a file in this repository or under a folder this session's practices write to, such as its ticket's worktree, with its version, which write_file takes back; no text and no version when the file is gone, such as one deleted since the board listed it. A path inside a .git folder is refused."""
         return self.session_files.read(path)
@@ -123,12 +131,18 @@ class SessionFileTools:
         """Save text as the whole of path, a file in this repository or under a folder this session's practices write to, named as read_file names it; the file as saved, with its new version. version is the one read_file, or the last write_file of the file, answered; none for a file not there yet. A file changed on disk since that read is refused and left as it is: read it again and write from what it holds. A path inside a .git folder is refused."""
         return self.session_files.write(path, text, version)
 
+    @mcp
+    @agent_tool
+    def delete_file(self, path: str) -> str:
+        """Delete path, a file, or a folder with every file in it, named from the project or absolute, as the Files app's file menu asks once the person confirmed; answer the path deleted, from the project. Only what lies under the session's roots is deleted: a path outside them is refused (PathOutsideRootsError), as is a root itself or a folder holding one (RootDeleteRefused), a path not there (NamedPathNotFoundError), the session's own session.json or a folder holding it (SessionRecordWriteRefused), a path inside a .git folder or a folder holding one (VersionControlPathRefused), and a read-only file or a folder holding one (ReadOnlyDeleteRefused). Every path the delete would remove is checked before anything is deleted; a link is deleted alone, never the folder it points to; and a folder's delete the file system stops part of the way says so (FolderPartlyDeleted). Nothing is kept to undo it."""
+        return self.session_files.delete(path)
+
     @long_call
     @mcp
     @agent_tool
     @noSessionLog
     def check_changed_artifact(self, path: str) -> ChangedArtifact:
-        """Run the graph rules on path, a file just edited, named as read_file names it, with no explicit validate: Validate runs on the file alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it, saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes."""
+        """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes."""
         return ChangedArtifact(self, path).check()
 
     @long_call
