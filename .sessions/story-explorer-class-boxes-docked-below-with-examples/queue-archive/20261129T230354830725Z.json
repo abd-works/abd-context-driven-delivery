@@ -1,0 +1,10 @@
+{
+  "chat": "b6003b9b-c013-4a5e-b856-9fde4965befa",
+  "taken_off": "2026-11-29T23:03:54.830725+00:00",
+  "prompts": [
+    {
+      "id": "180b77ced931",
+      "text": "Start a session with cwd set to C:\\dev\\abd-cdd-story-explorer-class-box for the ticket story-explorer-class-boxes-docked-below-with-examples. In that session, first call sessions.switch with name story-explorer-class-boxes-docked-below-with-examples, read the latest handoff, and run session.set_up_roots if the roots are unchecked."
+    }
+  ]
+}

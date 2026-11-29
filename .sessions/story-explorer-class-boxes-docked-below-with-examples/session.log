@@ -1,2 +1,22 @@
 2026-11-29T22:26:40Z --- 1
 2026-11-29T22:26:40Z backlog C:\dev\abd-context-driven-delivery\.sessions\_backlog\story-explorer-class-boxes-docked-below-with-examples.md
+2026-11-29T22:27:47Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-133
+2026-11-29T23:03:37Z tool prompt-queue.add_all b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-141
+2026-11-29T23:03:37Z tool prompt-queue.switch_on b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-141
+2026-11-29T23:03:43Z tool prompt-queue.switch_on b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-145
+2026-11-29T23:03:54Z tool prompt-queue.remove b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-145
+2026-11-29T23:04:13Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-145
+2026-11-29T23:04:14Z tool prompt-queue.is_only_talk b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-147
+2026-11-29T23:04:23Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-176
+2026-11-29T23:04:24Z tool sessions.switch b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-179
+2026-11-29T23:04:33Z tool generate.generate b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-212
+2026-11-29T23:04:34Z generate C:\dev\abd-cdd-story-explorer-class-box stories, clean_engineering, stories, clean_engineering, stories, clean_engineering acceptance_tests, code, acceptance_tests, code, acceptance_tests, code python, python, python, python, python, python b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-212
+2026-11-29T23:05:52Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-338
+2026-11-29T23:12:03Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-338
+2026-11-29T23:12:05Z tool prompt-queue.is_only_talk b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-340
+2026-11-29T23:12:11Z tool prompt-queue.add_interruption b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-345
+2026-11-29T23:12:28Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-379
+2026-11-29T23:12:29Z tool prompt-queue.is_only_talk b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-380
+2026-11-29T23:13:15Z tool prompt-queue.show b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-430
+2026-11-29T23:13:16Z tool prompt-queue.is_only_talk b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-431
+2026-11-29T23:13:29Z tool prompt-queue.add b6003b9b-c013-4a5e-b856-9fde4965befa C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-story-explorer-class-box\b6003b9b-c013-4a5e-b856-9fde4965befa.jsonl 1-450
