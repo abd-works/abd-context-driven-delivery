@@ -28,17 +28,35 @@
           "formats": [
             "markdown",
             "python"
+          ],
+          "roots": [
+            "../../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source",
+            "../../story_tests/map-work-into-knowledge-graph/find-nodes-for-agent",
+            "../../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back"
           ]
         },
         "acceptance_tests": {
           "formats": [
             "python"
+          ],
+          "roots": [
+            "../../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source",
+            "../../story_tests/map-work-into-knowledge-graph/find-nodes-for-agent",
+            "../../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back"
           ]
         }
       }
     },
     "ddd": {
-      "enabled": false
+      "enabled": false,
+      "fidelities": {
+        "model": {
+          "roots": [
+            ".context",
+            "../../cdd_guidance/align/.context"
+          ]
+        }
+      }
     },
     "ux": {
       "enabled": false
@@ -51,6 +69,10 @@
             "drawio",
             "whiteboard",
             "markdown"
+          ],
+          "roots": [
+            ".context",
+            "../../cdd_guidance/align/.context"
           ]
         },
         "model": {
@@ -59,11 +81,21 @@
             "whiteboard",
             "markdown",
             "python"
+          ],
+          "roots": [
+            ".context",
+            "../../cdd_guidance/align/.context"
           ]
         },
         "code": {
           "formats": [
             "python"
+          ],
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
           ]
         }
       }
@@ -74,17 +106,43 @@
         "behavior": {
           "formats": [
             "python"
+          ],
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
           ]
         },
         "realization": {
           "formats": [
             "markdown",
             "python"
+          ],
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
           ]
         },
         "development": {
           "formats": [
             "python"
+          ],
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
+          ]
+        },
+        "hardening": {
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
           ]
         }
       }

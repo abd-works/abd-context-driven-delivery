@@ -6,7 +6,7 @@ import { commandOf, filledPrompt, REFUSED_WITHIN_MILLISECONDS } from '../shared/
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { chatTool, post } from '../board-chat/board'
-import { CddToolFailed, replyOf } from '../shared/cdd-tool'
+import { CddToolFailed, CddToolStillRunning, listReplyOf } from '../shared/cdd-tool'
 import { currentChatName } from '../board-chat/chat-name'
 import { awaitTurn, chatWorked, finish, forgetTurn, isChatBusy, isSubmitWaiting, submitRan, submitWaits, turnsSoFar } from '../board-chat/chat-turns'
 import { after } from '../shared/clock'
@@ -122,6 +122,8 @@ export async function keepInTouch($: EngineInterface, chat: string, isCheckIn: b
     await checkIn($, chat)
     await update($, failedCheckIns, () => 0)
   } catch (failure) {
+    // A check-in still running reached a busy cdd, which keeps its answer for the next one: it is not a failed check-in.
+    if (failure instanceof CddToolStillRunning) return
     await update($, failedCheckIns, failed => failed + 1)
     if ((await read($, failedCheckIns)) !== FAILED_CHECK_INS_SHOWN) return
     await shownAsFailure($, `This chat has not reached cdd for ${FAILED_CHECK_INS_SHOWN} check-ins`, 'The check-in every second, calling chat.check_in')(namedFailure(failure))
@@ -144,8 +146,8 @@ export async function checkIn($: EngineInterface, chat: string): Promise<void> {
 }
 
 // The commands waiting for this chat, which chat.check_in answers once it has recorded the chat's state. An answer that
-// is not the commands' JSON is the server's failure text, a CddToolFailed.
+// is not the commands' JSON list is the server's failure text, a CddToolFailed.
 async function waitingCommands($: EngineInterface, chat: string): Promise<ChatCommandData[]> {
   const answer = await post($, { chat, operation: 'check-in', body: { is_busy: await isChatBusy($), name: await currentChatName($), folder: await $.session.root() } })
-  return replyOf<ChatCommandData[]>(chatTool('check-in'), answer)
+  return listReplyOf<ChatCommandData>(chatTool('check-in'), answer)
 }
