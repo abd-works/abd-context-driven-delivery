@@ -263,8 +263,8 @@ with description("a Claude Design story map") as self:
         with it("writes the card's language as the section's lines above its first rule"):
             expect(self.cards[CART_CARD]["language"]).to(equal("A cart holds the lines a Customer picks."))
 
-        with it("writes the card's model from the rule to the next heading as high, the rule as a dashed line and tabs as spaces"):
-            expect(self.cards[CART_CARD]["model"]).to(equal("– – –\n\n+ add(line)\n    + total"))
+        with it("writes the card's model, from the rule to the next heading as high, as one section for each concept, each member with the lines set in under it, tabs as spaces"):
+            expect(self.cards[CART_CARD]["sections"]).to(equal([{"n": "Lines", "m": [{"x": "+ add(line)", "d": "    + total"}]}]))
 
         with it("links each other class of the model file the card names to that class's card"):
             expect(self.cards[CART_CARD]["links"]).to(equal({"line": LINE_CARD}))
@@ -327,8 +327,14 @@ with description("a Claude Design story map") as self:
         with it("closes a box with its ×, which names the box"):
             expect(self.page).to(contain('aria-label="Close the class box" data-card="{{box.key}}">×</span>'))
 
+        with it("draws each concept of a box's model under a heading that folds it"):
+            expect(self.page).to(contain('<div class="sm-concept sm-fold-line" role="button" title="Fold or unfold this concept" data-card="{{concept.fold}}"><span class="sm-fold">{{concept.mark}}</span>{{concept.name}}</div>'))
+
+        with it("draws each member with a mark that folds the lines set in under it"):
+            expect(self.page).to(contain('<div class="sm-member sm-fold-line" role="button" title="Fold or unfold this member" data-card="{{member.fold}}">'))
+
         with it("draws the classes a box names as terms that open their boxes"):
-            expect(self.page).to(contain('<sc-for list="{{box.model}}" as="part"'))
+            expect(self.page).to(contain('<sc-for list="{{member.parts}}" as="part"'))
 
         with it("puts a divider above the dock that drags to resize it"):
             expect(self.page).to(contain('<div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startDockResize}}"></div>'))

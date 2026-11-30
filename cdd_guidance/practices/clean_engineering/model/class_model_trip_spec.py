@@ -53,10 +53,10 @@ with description("a class model rendered to markdown") as self:
             # Cart's members in one section for each concept, its properties then its operations, with no ---- between.
             self.written = _model("ordering").replace(
                 "+ customer_id: str\n", "// Cart\n+ customer_id: str\n", 1).replace(
-                "+ << composition >> lines: list[CartLine]", "// Lines\n+ << composition >> lines: list[CartLine]", 1).replace(
+                "+ << composition >> lines: list[CartLine]", "\n// Lines\n+ << composition >> lines: list[CartLine]", 1).replace(
                 "----\n+ add(book: Book, quantity: int): CartLine", "+ add(book: Book, quantity: int): CartLine", 1).replace(
-                "+ total(): int\n", "// Price\n+ total(): int\n", 1).replace(
-                "+ check_out(payment: Payment): Order", "// Placing the order\n+ check_out(payment: Payment): Order", 1)
+                "+ total(): int\n", "\n// Price\n+ total(): int\n", 1).replace(
+                "+ check_out(payment: Payment): Order", "\n// Placing the order\n+ check_out(payment: Payment): Order", 1)
 
         with it("should write the comments back from its drawing, over the markdown the drawing was made from"):
             drawing = self.practice.render("drawio", self.written, source="markdown").content

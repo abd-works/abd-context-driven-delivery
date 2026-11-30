@@ -28,6 +28,7 @@ A cart holds the lines a Customer picks.
 
 ---
 
+// Lines
 + add(line)
 \t+ total
 

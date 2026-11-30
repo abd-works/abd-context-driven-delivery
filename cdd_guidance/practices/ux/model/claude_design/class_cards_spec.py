@@ -49,6 +49,20 @@ with description("a class card of a class written from the Clean Engineering tem
             expect(list(self.linked.links)).not_to(contain("Cart"))
 
 
+with description("a class card whose model gathers its members into one section for each concept"):
+    with it("should hold each concept with its members, each member with the lines set in under it"):
+        card = ClassCard.from_section(["### Cart", "A cart.", "---", "// Cart", "+ id: string", "\t// identity", "", "// Lines",
+                                       "+ lines: Line[]", "+ addLine(plan: Plan): Line", "\t// stores"])
+        expect(card.sections).to(equal([
+            {"n": "Cart", "m": [{"x": "+ id: string", "d": "    // identity"}]},
+            {"n": "Lines", "m": [{"x": "+ lines: Line[]", "d": ""}, {"x": "+ addLine(plan: Plan): Line", "d": "    // stores"}]},
+        ]))
+
+    with it("should hold the members of a model with no concept in one section with no name"):
+        card = ClassCard.from_section(["### Line", "---", "+ price: number"])
+        expect(card.sections).to(equal([{"n": "", "m": [{"x": "+ price: number", "d": ""}]}]))
+
+
 with description("a class card of a class written with no rule"):
     with it("should start its model at its first member line"):
         card = ClassCard.from_section(["### Line", "A line on a plan.", "+ price: number"])

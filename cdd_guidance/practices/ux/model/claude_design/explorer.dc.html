@@ -78,6 +78,13 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-card-section[role=button]{cursor:pointer}
 .sm-card-section[role=button]:hover{color:#F0BC8C}
 .sm-fold{display:inline-block;width:12px}
+.sm-model{white-space:normal}
+.sm-concept{margin-top:12px;padding:2px 0;cursor:pointer;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#E8A46B}
+.sm-concept:first-child{margin-top:0}
+.sm-concept:hover{color:#F0BC8C}
+.sm-member{padding-left:12px;cursor:pointer;white-space:pre-wrap}
+.sm-member:hover{background:rgba(232,164,107,0.08)}
+.sm-member-detail{padding-left:24px;white-space:pre-wrap;color:#9B9BA8}
 .sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
 .sm-card-none{font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
 .sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
@@ -148,7 +155,17 @@ __IMPORTS__
 </sc-if>
 <div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="model {{box.key}}"><span class="sm-fold">{{box.modelMark}}</span>Model</div>
 <sc-if value="{{box.modelOpen}}" hint-placeholder-val="{{ true }}">
-<div class="sm-card-body"><sc-for list="{{box.model}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div>
+<div class="sm-card-body sm-model">
+<sc-for list="{{box.sections}}" as="concept" hint-placeholder-count="2">
+<sc-if value="{{concept.named}}" hint-placeholder-val="{{ true }}"><div class="sm-concept sm-fold-line" role="button" title="Fold or unfold this concept" data-card="{{concept.fold}}"><span class="sm-fold">{{concept.mark}}</span>{{concept.name}}</div></sc-if>
+<sc-if value="{{concept.open}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{concept.members}}" as="member" hint-placeholder-count="3">
+<div class="sm-member sm-fold-line" role="button" title="Fold or unfold this member" data-card="{{member.fold}}"><span class="sm-fold">{{member.mark}}</span><sc-for list="{{member.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div>
+<sc-if value="{{member.showDetail}}" hint-placeholder-val="{{ false }}"><div class="sm-member-detail"><sc-for list="{{member.detail}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-if>
+</sc-for>
+</sc-if>
+</sc-for>
+</div>
 </sc-if>
 </div>
 <div class="sm-box-resize" role="separator" aria-orientation="vertical" title="Drag to widen or narrow this box" data-card="{{box.key}}" onPointerDown="{{box.startResize}}"></div>
@@ -229,10 +246,10 @@ pickInDock(event) {
 const target = event && event.target && event.target.closest ? event.target : null;
 const close = target ? target.closest('.sm-card-close') : null;
 if (close) { this.closeBox(close.getAttribute('data-card')); return; }
-const section = target ? target.closest('.sm-card-section') : null;
-if (section) { this.foldSection(section.getAttribute('data-card')); return; }
 const term = target ? target.closest('.sm-term') : null;
-if (term) this.openBox(term.getAttribute('data-card'));
+if (term) { this.openBox(term.getAttribute('data-card')); return; }
+const section = target ? target.closest('.sm-card-section, .sm-fold-line') : null;
+if (section) this.foldSection(section.getAttribute('data-card'));
 }
 exampleTables(rows) {
 // Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
@@ -455,10 +472,20 @@ const shown = examplesOf(key);
 const folded = (this.state && this.state.folded) || {};
 const open = (part) => !folded[part + ' ' + key];
 return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
-model: this.termParts(card.model, card.links), tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
+tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
 style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
+// A concept starts unfolded and a member's set-in lines start folded, so a box reads as each concept's members.
+sections: (card.sections || []).map((section, at) => {
+const conceptOpen = !folded['concept ' + at + ' ' + key];
+return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
+members: section.m.map((member, place) => {
+const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
+return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
+showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
+}) };
+}),
 languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
 });
 const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: '', t: [{ x: '', i: [] }] };

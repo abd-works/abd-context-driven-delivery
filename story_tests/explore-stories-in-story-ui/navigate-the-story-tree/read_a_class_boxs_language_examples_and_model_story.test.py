@@ -33,9 +33,9 @@ with story("Read A Class Box's Language, Examples And Model"):
             self.card = _data_of(self.page, "classCards")[CART_CARD]
             self.examples = _data_of(self.page, "classExamples")[CART_CARD]
         with then("Cart's class box shows Language, Examples and Model, in that order"):
-            expect([self.card["language"] != "", self.examples != [], self.card["model"] != ""]).to(equal([True, True, True]))
-        with and_("Language reads the definition and Model starts at the rule"):
-            expect((self.card["language"], self.card["model"].splitlines()[0])).to(equal(("A cart holds the lines a Customer picks.", "– – –")))
+            expect([self.card["language"] != "", self.examples != [], self.card["sections"] != []]).to(equal([True, True, True]))
+        with and_("Language reads the definition and Model starts at the members below the rule"):
+            expect((self.card["language"], self.card["sections"][0]["m"][0]["x"])).to(equal(("A cart holds the lines a Customer picks.", "+ add(line)")))
             self.project.remove()
     with scenario("A class with no rule starts its model at its first member"):
         with given("the class model writes Line's definition and then + price: number, with no rule"):

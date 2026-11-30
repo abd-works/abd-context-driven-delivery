@@ -300,11 +300,11 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(self.shown["style"]).to(equal("height: 240px"))
 
         with it("should show the class's language and its model in the box apart"):
-            box = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((part) => part.text).join(''), box.model.map((part) => part.text).join('')];")
-            expect(box).to(equal(["A cart holds the lines a Customer picks.", "– – –\n\n+ add(line)\n    + total"]))
+            box = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((part) => part.text).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
+            expect(box).to(equal(["A cart holds the lines a Customer picks.", "+ add(line)"]))
 
         with it("should draw a class the box's model names as a term naming that class's box"):
-            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].model.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
+            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[0].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
             expect([tuple(part) for part in parts]).to(equal([("line", LINE_CARD)]))
 
     with context("that a reader clicks one term, then another"):
@@ -346,6 +346,19 @@ with description("a story explorer whose steps link domain terms to their classe
         with it("should leave the same section of another box as it was"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'language " + CART_CARD + "')); return boxes().map((box) => box.languageOpen);")
             expect(shown).to(equal([False, True]))
+
+    with context("whose box's model has concepts and members"):
+        with it("should show each concept unfolded and each member's lines folded at first"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const concept = boxes()[0].sections[0]; return [concept.name, concept.open, concept.mark, concept.members[0].hasDetail, concept.members[0].open, concept.members[0].mark];")
+            expect(shown).to(equal(["Lines", True, "▾", True, False, "▸"]))
+
+        with it("should fold a concept when its heading is clicked"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].fold)); return boxes()[0].sections[0].open;")
+            expect(shown).to(equal(False))
+
+        with it("should unfold a member's lines when the member is clicked"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].members[0].fold)); const member = boxes()[0].sections[0].members[0]; return [member.open, member.mark, member.detail.map((part) => part.text).join('')];")
+            expect(shown).to(equal([True, "▾", "    + total"]))
 
     with context("whose box's right-hand edge is dragged"):
         with it("should open each box 360px wide"):

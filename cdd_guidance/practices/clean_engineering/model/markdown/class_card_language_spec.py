@@ -9,6 +9,7 @@ reads the constructor and members below it; a card written again from the class 
 from mamba import description, context, it, before
 from expects import equal, contain, expect
 
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import ClassCard
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import (
     MarkdownCleanEngineeringModel,
 )
@@ -111,7 +112,7 @@ with description("a class card whose members sit in one section for each concept
     with it("should not take a concept comment as an invariant of the operation above it"):
         expect([invariant.text for invariant in self.cart.operations[0].invariants]).to(equal(["stores"]))
 
-    with it("should write each concept's section once, its properties then its operations"):
-        expect(self.model.render(self.model)).to(contain(
+    with it("should write each concept's section once, its properties then its operations, a blank line before each concept after the first"):
+        expect("\n".join(ClassCard([]).lines_of(self.cart))).to(contain(
             "------\n// Lines\n+ << composition >> lines: Line[]\n\t// at most 5\n+ addLine(plan: Plan): Line\n\t// stores\n"
-            "// Price\n+ monthlyCharge: number\n// Voucher\n+ applyVoucher(voucher: AppliedVoucher): void"))
+            "\n// Price\n+ monthlyCharge: number\n\n// Voucher\n+ applyVoucher(voucher: AppliedVoucher): void"))

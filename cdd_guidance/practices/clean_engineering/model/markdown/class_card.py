@@ -225,12 +225,13 @@ class ClassCard:
 
     def section_lines(self, oclass: OoadClass, properties: List[Property]) -> List[str]:
         """The members gathered into one section for each concept, in the order the concepts first come: a `// concept`
-        line, then the concept's properties and its operations; members under no concept come first, under no line."""
+        line, then the concept's properties and its operations; members under no concept come first, under no line. A
+        blank line stands before each concept's line after the first, so each section reads apart."""
         operations = self._operations_of(oclass)
         lines: List[str] = []
         for concept in dict.fromkeys(sorted([member.concept for member in [*properties, *operations]], key=bool)):
             if concept:
-                lines.append(f"{NOTE} {concept}")
+                lines.extend(([""] if lines else []) + [f"{NOTE} {concept}"])
             lines.extend(self.property_lines([prop for prop in properties if prop.concept == concept]))
             lines.extend(line for operation in operations if operation.concept == concept for line in _operation_lines(operation))
         return lines

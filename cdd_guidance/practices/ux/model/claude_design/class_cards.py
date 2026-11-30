@@ -25,6 +25,8 @@ _RULE = re.compile(r"^\s*-{3,}\s*$")
 # A public member line, which opens a class's model when no rule does.
 _MEMBER = re.compile(r"^\s*\+\s")
 _HEADING_MARKS = re.compile(r"^\s*#+\s*")
+# The line that opens a section of a model gathered by concept, at the start of a line: `// Lines`.
+_CONCEPT_MARK = "//"
 _TAB_AS_SPACES = "    "
 
 
@@ -67,9 +69,29 @@ class ClassCard:
         found = {match.group(1): names[match.group(1).casefold()] for match in pattern.finditer(f"{self.language}\n{self.model}")}
         return ClassCard(self.title, self.language, self.model, found)
 
+    @property
+    def sections(self) -> List[Dict[str, object]]:
+        """Its model as the box folds it: one section for each concept its `// concept` lines name, each member in it
+        (``x``) with the lines set in under it (``d``); members before any concept, or in a model that names none, sit
+        in a section with no name. The rules between properties and operations are left out."""
+        sections: List[Dict[str, object]] = []
+        for line in self.model.split("\n"):
+            if not line.strip() or line.strip() == RULE_MARK:
+                continue
+            if line.startswith(_CONCEPT_MARK):
+                sections.append({"n": line[len(_CONCEPT_MARK):].strip(), "m": []})
+            elif line[:1].isspace() and sections and sections[-1]["m"]:
+                member = sections[-1]["m"][-1]
+                member["d"] = f"{member['d']}\n{line}" if member["d"] else line
+            else:
+                if not sections:
+                    sections.append({"n": "", "m": []})
+                sections[-1]["m"].append({"x": line, "d": ""})
+        return sections
+
     def shown(self) -> Dict[str, object]:
         """The card as the explorer's data holds it."""
-        return {"title": self.title, "language": self.language, "model": self.model, "links": dict(self.links)}
+        return {"title": self.title, "language": self.language, "sections": self.sections, "links": dict(self.links)}
 
 
 def _shown(lines: List[str]) -> str:
