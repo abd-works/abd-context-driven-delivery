@@ -1,6 +1,6 @@
 # Story Editor Improvements
 
-Part 2 of Integrate Stories With The Canvas Explorer, split off on 2026-11-30: playing a story's UI steps on its screen, test results kept with the canvas, and editing the story map from the canvas and the Story UI editor. Part 1, the Test button and pass or fail on each scenario, stays in Integrate Stories With The Canvas Explorer.
+Part 2 of Integrate Stories With The Canvas Explorer, split off on 2026-11-30: playing a story's UI steps on its screen, test results kept with the canvas, and editing the story map from the canvas and the Story UI editor. Part 1, running the Thens on the canvas and a Test button with pass or fail on each scenario, is a card on the chat of the ticket cached-knowledge-graph-that-filters-never-rebuild; the backlog item itself was deleted, and its full plan is in git at commit 96e283b7d.
 
 ## Epic: Build Design Canvas Screens
 
