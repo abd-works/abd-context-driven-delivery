@@ -284,6 +284,19 @@ with description("the cdd server") as self:
             second = self.chat.run(lambda session: session.call_tool("hosting-demo.read_count", arguments={}), self.worktrees.second)
             expect(_text(second)).to(equal("0"))
 
+        # The chat bar names the folder its chat works in on every call, first on its check-in when the session opens.
+        # The server holds that folder for the chat, so the chat's later calls naming none, and calls after a restart,
+        # work there, though the chat connected from the main checkout.
+        with context("with a chat connected from the main checkout whose chat bar names the first worktree"):
+            with it("should answer that chat's later calls, after a restart too, from the first worktree"):
+                async def open_restart_then_read(session):
+                    await session.call_tool("sessions.current", arguments={"chat_folder": str(self.worktrees.first), "conversation_id": "chat-bar-spec"})
+                    await session.call_tool("cdd.restart", arguments={})
+                    return await session.call_tool("sessions.current", arguments={"conversation_id": "chat-bar-spec"})
+
+                result = self.chat.run(open_restart_then_read, self.worktrees.main)
+                expect(Path(json.loads(_text(result))["root"]).resolve()).to(equal(self.worktrees.first))
+
     # A Claude Code chat sends no header: the server names its project from the process holding the connection, so a
     # chat whose headers would have come too late still connects.
     with context("that a chat connects naming no project"):

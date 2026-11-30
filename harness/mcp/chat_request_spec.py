@@ -1,5 +1,6 @@
-"""One request a chat sent the cdd server: the project a tool it calls works on, read from the request's headers. No
-Claude Code process is named and no connection is held, so the project comes from the headers alone."""
+"""One request a chat sent the cdd server: the project a tool it calls works on. No Claude Code process is named and no
+connection is held, so the project comes from the folder the chat bar names, the project held for the chat, or the
+headers."""
 import tempfile
 from pathlib import Path
 
@@ -7,16 +8,18 @@ from expects import be_none, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.mcp.mcp_address import PROJECT_HEADER
-from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatRequest, ProjectIsClaudeSettings, ProjectNotNamed
+from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatProjects, ChatRequest, ProjectIsClaudeSettings, ProjectNotNamed
 
 _SETTINGS = Path(tempfile.gettempdir()) / "claude-settings"
+_CHAT = "chat-8cc00724"
+_OTHER_CHAT = "chat-73d09a40"
 
 
 with description("a chat's request to the cdd server") as self:
     with context("that names its project"):
         with before.each:
             self.project = Path(tempfile.mkdtemp(prefix="chat-request-"))
-            self.request = ChatRequest({PROJECT_HEADER: str(self.project)}, None, _SETTINGS)
+            self.request = ChatRequest({PROJECT_HEADER: str(self.project)}, None, _SETTINGS, ChatProjects())
 
         with it("should work on that project"):
             expect(self.request.project_for("session.show")).to(equal(self.project))
@@ -26,7 +29,7 @@ with description("a chat's request to the cdd server") as self:
 
     with context("that names no project"):
         with before.each:
-            self.request = ChatRequest({}, None, _SETTINGS)
+            self.request = ChatRequest({}, None, _SETTINGS, ChatProjects())
 
         with it("should refuse a tool that needs one, naming the tool"):
             expect(lambda: self.request.project_for("session.show")).to(raise_error(ProjectNotNamed))
@@ -36,5 +39,40 @@ with description("a chat's request to the cdd server") as self:
 
     with context("that names Claude Code's own settings folder as its project"):
         with it("should refuse it"):
-            request = ChatRequest({PROJECT_HEADER: str(_SETTINGS)}, None, _SETTINGS.resolve())
+            request = ChatRequest({PROJECT_HEADER: str(_SETTINGS)}, None, _SETTINGS.resolve(), ChatProjects())
             expect(lambda: request.project_for("session.show")).to(raise_error(ProjectIsClaudeSettings))
+
+    with context("that names the folder its chat works in, as the chat bar does when its session opens"):
+        with before.each:
+            self.worktree = Path(tempfile.mkdtemp(prefix="chat-worktree-"))
+            self.held = ChatProjects()
+            self.opening = {"chat_folder": str(self.worktree), "conversation_id": _CHAT}
+
+        with it("should work on that folder though nothing else names the chat's project"):
+            request = ChatRequest({}, None, _SETTINGS, self.held)
+            expect(request.project_for("chat.check_in", self.opening)).to(equal(self.worktree))
+
+        with context("with a later call from that chat naming no folder"):
+            with before.each:
+                ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", self.opening)
+
+            with it("should work on the folder held for the chat"):
+                request = ChatRequest({}, None, _SETTINGS, self.held)
+                expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
+
+            with it("should keep the held folder over a project header naming the main checkout"):
+                checkout = Path(tempfile.mkdtemp(prefix="chat-checkout-"))
+                request = ChatRequest({PROJECT_HEADER: str(checkout)}, None, _SETTINGS, self.held)
+                expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
+
+            with it("should hold nothing for another chat"):
+                request = ChatRequest({}, None, _SETTINGS, self.held)
+                expect(lambda: request.project_for("ticket.overlay_choices", {"conversation_id": _OTHER_CHAT})).to(raise_error(ProjectNotNamed))
+
+        with context("with the chat moved to another folder"):
+            with it("should hold the folder its newest opening names"):
+                ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", self.opening)
+                moved = Path(tempfile.mkdtemp(prefix="chat-moved-"))
+                ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", {"chat_folder": str(moved), "conversation_id": _CHAT})
+                request = ChatRequest({}, None, _SETTINGS, self.held)
+                expect(request.project_for("session.show", {"conversation_id": _CHAT})).to(equal(moved))

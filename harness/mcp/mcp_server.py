@@ -26,9 +26,9 @@ if TYPE_CHECKING:
     from starlette.responses import JSONResponse
 
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ToolsetReference, names_alike
-from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
 from harness.installation.ide_layout import IdeLayout
@@ -619,6 +619,31 @@ class ProjectIsClaudeSettings(Exception):
         self.folder = folder
 
 
+class ChatProjects:
+    """The project held for each chat, in memory, by the chat's id. It is set when the chat's session opens: the chat bar
+    names the folder the chat works in (``chat_folder``) on its check-in and on every call after, and that folder is held
+    for the chat until a later call names another. Every call from the chat reads its project here first, so an answer
+    for the chat, such as its overlay choices or its session commands, never depends on guessing the folder again from
+    the chat's process, its transcript or a header. The host keeps it across a restart of its tools; a new server process
+    starts empty, and the chat bar's next call holds the folder again."""
+
+    def __init__(self) -> None:
+        self._projects: dict[str, Path] = {}
+        self._lock = threading.Lock()
+
+    def hold(self, chat_id: str, project: Path) -> None:
+        """Hold project for the chat chat_id; a call naming no chat holds nothing."""
+        if not chat_id:
+            return
+        with self._lock:
+            self._projects[chat_id] = project
+
+    def project_of(self, chat_id: str) -> Path | None:
+        """The project held for the chat chat_id; none when its session has not opened since the server started."""
+        with self._lock:
+            return self._projects.get(chat_id) if chat_id else None
+
+
 class ChatRequest:
     """One request a chat sent the cdd server, made by *McpHost* for each request: its headers and the port the caller's
     end of its connection uses. It answers which Claude Code process sent it (`process`), the chat it comes from
@@ -626,11 +651,12 @@ class ChatRequest:
     (`tool_request`). A restart imports the checkout again but keeps the host, so the host makes each request from this
     module as it is now, and the request names chats and calls with the classes the restarted tools know."""
 
-    def __init__(self, headers: Mapping[str, str], client_port: int | None, claude_settings: Path) -> None:
+    def __init__(self, headers: Mapping[str, str], client_port: int | None, claude_settings: Path, held: ChatProjects) -> None:
         self._headers = headers
         self._client_port = client_port
         # A user-level cdd entry names Claude Code's own settings folder as its project; calls naming it are refused.
         self._claude_settings = claude_settings
+        self._held = held
 
     @functools.cached_property
     def process(self) -> ClaudeChatProcess | None:
@@ -651,23 +677,40 @@ class ChatRequest:
         running = self.process.session_id if self.process is not None else ""
         return ChatPointer.from_request(running or self._headers.get(CHAT_HEADER) or "")
 
-    def project_for(self, tool: str) -> Path | None:
-        """The project the calling chat works on for tool: the folder its session works in now, read on every call. That
-        is the folder Claude Code records for the process ``X-CDD-Chat-Process`` names, else the folder the transcript of
-        the session that process runs records last, else that of the chat ``X-CDD-Chat`` names, else the
-        ``X-CDD-Project`` header. A desktop spare folder counts as no folder at any step. Headers are sent once, when the
-        chat connects, so the project header holds the folder the chat started in, such as the desktop app's spare
-        folder, which is wrong once the chat moves. Only ``cdd.ping`` and ``cdd.restart`` work without one; anything
-        else raises *ProjectNotNamed*, and a project that is Claude Code's settings folder *ProjectIsClaudeSettings*."""
+    def project_for(self, tool: str, arguments: Mapping[str, object] | None = None) -> Path | None:
+        """The project the calling chat works on for tool. A call whose arguments name the folder the chat works in
+        (``chat_folder``), as every chat bar call does, works there, and that folder is held for the chat. A call naming
+        none works on the project held for its chat. A chat with none held, such as one whose bar has not checked in
+        since the server started, works on the folder its session is found in: the folder Claude Code records for the
+        process ``X-CDD-Chat-Process`` names, else the folder the transcript of the session that process runs records
+        last, else that of the chat ``X-CDD-Chat`` names, else the ``X-CDD-Project`` header. A desktop spare folder
+        counts as no folder at any step. Only ``cdd.ping`` and ``cdd.restart`` work without a project; anything else
+        raises *ProjectNotNamed*, and a project that is Claude Code's settings folder *ProjectIsClaudeSettings*."""
         named = self._headers.get(PROJECT_HEADER)
         if tool in (BUILTIN_PING_TOOL, BUILTIN_RESTART_TOOL):
             return Path(named) if named else None
-        project = self._folder_the_chat_works_in()
+        project = self._held_project(arguments or {})
         if project is None:
             raise ProjectNotNamed(tool)
         if project.resolve() == self._claude_settings:
             raise ProjectIsClaudeSettings(tool, project)
         return project
+
+    def _held_project(self, arguments: Mapping[str, object]) -> Path | None:
+        """The folder the call's arguments name, now held for its chat, else the project held for its chat, else the
+        folder the chat is found in, which is not held: a guess made while the server cannot see the chat is never kept."""
+        chat_id = self._chat_id_of(arguments)
+        sent_folder = str(arguments.get(CHAT_FOLDER_ARGUMENT) or "").strip()
+        if sent_folder and not is_desktop_spare(Path(sent_folder)):
+            self._held.hold(chat_id, Path(sent_folder))
+            return Path(sent_folder)
+        return self._held.project_of(chat_id) or self._folder_the_chat_works_in()
+
+    def _chat_id_of(self, arguments: Mapping[str, object]) -> str:
+        """The id of the chat a call comes from: the id its arguments name, as the chat bar sends it, else the chat the
+        request names."""
+        named = next((str(arguments[key]) for key in CHAT_ID_ARGUMENTS if arguments.get(key)), "")
+        return named or (self.chat.id if self.chat is not None else "")
 
     def tool_request(self, tool: str, host: McpHost) -> ToolRequest:
         """The request a call to tool answers: this request's chat, answered by host for that chat."""
@@ -720,6 +763,12 @@ class McpHost:
         self._restart_gate = _RestartGate()
         self._home = home
         self._lanes = lanes
+        self._chat_projects = ChatProjects()
+
+    @property
+    def chat_projects(self) -> ChatProjects:
+        """The project held for each chat since its session opened; kept across a restart of the tools."""
+        return self._chat_projects
 
     @property
     def checkout_toolsets(self) -> ProjectToolsets:
@@ -1023,7 +1072,7 @@ class ChatProtocol:
         name, answered by the host for that chat."""
         resolved = self._host.checkout_toolsets.resolve_call_name(name)
         request = self._chat_request()
-        return self._host.call_sent(arguments, request.project_for(resolved), request.tool_request(resolved, self._host))
+        return self._host.call_sent(arguments, request.project_for(resolved, arguments), request.tool_request(resolved, self._host))
 
     def _chat_request(self) -> ChatRequest:
         """The request being answered, made from this module as it is now, so a restarted server names chats and calls
@@ -1032,7 +1081,7 @@ class ChatProtocol:
         request = context.request if context is not None else None
         client = getattr(request, "client", None)
         headers = request.headers if request is not None else {}
-        return importlib.import_module(__name__).ChatRequest(headers, client[1] if client else None, self._claude_settings)
+        return importlib.import_module(__name__).ChatRequest(headers, client[1] if client else None, self._claude_settings, self._host.chat_projects)
 
     async def _answer_off_loop(self, call: ToolCall) -> SentValue | _StillRunning:
         """Run the call on a worker thread, because a synchronous call on the event loop holds every other chat's

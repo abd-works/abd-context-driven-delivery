@@ -26,7 +26,7 @@ _RECORDED_FOLDER = re.compile(r'"cwd"\s*:\s*("(?:[^"\\]|\\.)*")')
 # The latest folder is near the end of the transcript, so only this much of a long transcript is read for it.
 _FOLDER_SEARCH_BYTES = 256 * 1024
 # The names a tool call's arguments may give each part of its chat, first choice first.
-_ID_ARGUMENTS = ("conversation_id", "_conversation_id")
+CHAT_ID_ARGUMENTS = ("conversation_id", "_conversation_id")
 _TRANSCRIPT_ARGUMENTS = ("transcript_path", "agent_transcript_path", "_transcript_path")
 _LINES_ARGUMENTS = ("transcript_lines", "_transcript_lines")
 # A value a JSON transcript event holds.
@@ -79,7 +79,7 @@ class ChatPointer:
         sends only its id, so its transcript is found by that id; a chat whose transcript cannot be found points at
         ``unknown``."""
         sent = _SentArguments(arguments)
-        chat_id = sent.taken(_ID_ARGUMENTS)
+        chat_id = sent.taken(CHAT_ID_ARGUMENTS)
         transcript = sent.taken(_TRANSCRIPT_ARGUMENTS)
         lines = sent.taken(_LINES_ARGUMENTS)
         if not chat_id and not transcript:
