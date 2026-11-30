@@ -11,7 +11,7 @@
       "specification",
       "implementation"
     ],
-    "version": 6
+    "version": 8
   },
   "practices": {
     "stories": {
@@ -26,8 +26,13 @@
         },
         "scenarios": {
           "formats": [
-            "python",
-            "markdown"
+            "markdown",
+            "python"
+          ]
+        },
+        "acceptance_tests": {
+          "formats": [
+            "python"
           ]
         }
       }
@@ -50,16 +55,39 @@
         },
         "model": {
           "formats": [
-            "python",
             "drawio",
             "whiteboard",
-            "markdown"
+            "markdown",
+            "python"
+          ]
+        },
+        "code": {
+          "formats": [
+            "python"
           ]
         }
       }
     },
     "bdd": {
-      "enabled": false
+      "enabled": true,
+      "fidelities": {
+        "behavior": {
+          "formats": [
+            "python"
+          ]
+        },
+        "realization": {
+          "formats": [
+            "markdown",
+            "python"
+          ]
+        },
+        "development": {
+          "formats": [
+            "python"
+          ]
+        }
+      }
     }
   }
 }
