@@ -21,15 +21,31 @@ const PERIODS = 12
 
 type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 
-// What the stubbed Claude Code answers a chat.check_in call with: a result, or a refusal of the call itself.
-type CheckInAnswer = { value: object } | { deny: string }
+// Seed: what a cdd server that is busy answers chat.check_in after its ten-second wait (debug report 2026-11-30).
+const STILL_RUNNING_MESSAGE = 'chat.check_in is still running after 10 seconds; it was not started again. Call chat.check_in again with the same arguments to get its result: an identical call waits for the run already going instead of starting another.'
+const STILL_RUNNING = { still_running: { tool: 'chat.check_in', seconds: 10, message: STILL_RUNNING_MESSAGE } }
+// Seed: the still-running answer as the chat hears it, its data in place of its text, and as the server sends it, the
+// data flagged beside the text.
+const STILL_RUNNING_AS_DATA = { content: [{ type: 'text', text: JSON.stringify(STILL_RUNNING) }], isError: false }
+const STILL_RUNNING_FLAGGED = { content: [{ type: 'text', text: STILL_RUNNING_MESSAGE }], isError: false, structuredContent: STILL_RUNNING }
+// Seed: a check-in answered with JSON that is not the list of waiting commands.
+const NOT_A_LIST = { content: [{ type: 'text', text: '{}' }], isError: false }
 
-// The cdd server answers chat.check_in with its failure text, flagged isError or not.
-const answeredWithFailureText = (isError: boolean): CheckInAnswer => ({ value: { content: [{ type: 'text', text: LANE_UNREACHABLE }], isError } })
+type CheckInReply = { content: { type: string; text: string }[]; isError: boolean; structuredContent?: object }
 
-/** A chat in FOLDER, with CDD installed there, whose chat.check_in is answered with checkIn; every other tool fails.
- * Answers each failure the bar showed, in order. */
-function chatWhoseCheckInFails(on: TestOn, checkIn: CheckInAnswer) {
+// What the stubbed Claude Code answers a chat.check_in call with: the cdd server's reply, or a refusal of the call itself.
+type CheckInAnswer = { value: CheckInReply } | { deny: string }
+
+/** A chat in FOLDER, with CDD installed there, whose cdd server answers chat.check_in with the server's failure text,
+ * flagged isError or not; every other tool fails. Answers each failure the bar showed, in order. */
+function chatWhoseCheckInFails(on: TestOn, isError: boolean) {
+  return chatWhoseCheckInAnswers(on, { value: { content: [{ type: 'text', text: LANE_UNREACHABLE }], isError } })
+}
+
+/** A chat in FOLDER, with CDD installed there, whose chat.check_in Claude Code answers with answer: the server's reply or
+ * a refusal of the call; every other tool fails. Answers each failure the bar showed, in order, and how many check-in
+ * periods have passed. */
+function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer) {
   const shown: string[] = []
   const stored: Record<string, { value: unknown; version: number }> = {}
   let periods = 0
@@ -44,7 +60,7 @@ function chatWhoseCheckInFails(on: TestOn, checkIn: CheckInAnswer) {
   on('command.register', () => ({ value: undefined }))
   on('mcp.call', (_, e) => {
     const tool = (e as { tool: string }).tool
-    if (tool === 'chat.check_in') return checkIn
+    if (tool === 'chat.check_in') return answer
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('tool.list', () => ({ value: [] }))
@@ -88,7 +104,7 @@ async function checkInFailureShown(shown: string[]): Promise<string | undefined>
 // Reported 2026-11-20: while the dev lane restarted, chat.check_in answered LaneUnreachable, and the bar showed
 // 'JSON Parse error: Unexpected identifier "chat"' instead.
 test("a check-in answered with the server's failure text shows that text, not a JSON parse error", async ($, on) => {
-  const { shown } = chatWhoseCheckInFails(on, answeredWithFailureText(false))
+  const { shown } = chatWhoseCheckInFails(on, false)
 
   await start($)
 
@@ -96,7 +112,7 @@ test("a check-in answered with the server's failure text shows that text, not a 
 })
 
 test("a check-in the server flags as failed shows the server's text, naming chat.check_in", async ($, on) => {
-  const { shown } = chatWhoseCheckInFails(on, answeredWithFailureText(true))
+  const { shown } = chatWhoseCheckInFails(on, true)
 
   await start($)
 
@@ -106,9 +122,38 @@ test("a check-in the server flags as failed shows the server's text, naming chat
 // Reported 2026-11-30 (issue 112): while the dev lane's server stopped answering and was started again, Claude Code's own
 // MCP client failed chat.check_in, and the bar showed only its words, '{} is not iterable', saying nothing of cdd.
 test("a check-in Claude Code itself fails shows as cdd not answering, with Claude Code's words after it", async ($, on) => {
-  const { shown } = chatWhoseCheckInFails(on, { deny: HOST_FAILURE })
+  const { shown } = chatWhoseCheckInAnswers(on, { deny: HOST_FAILURE })
 
   await start($)
 
   expect(await checkInFailureShown(shown)).toBe(`This chat has not reached cdd for 10 check-ins: cdd did not answer (plugin:cdd:cdd): ${HOST_FAILURE_AS_THROWN}`)
+})
+
+// Reported 2026-11-30: a check-in answered with JSON that was not a list showed '{} is not iterable'.
+test("a check-in answered with JSON that is not a list shows the server's text, naming chat.check_in", async ($, on) => {
+  const { shown } = chatWhoseCheckInAnswers(on, { value: NOT_A_LIST })
+
+  await start($)
+
+  expect(await checkInFailureShown(shown)).toBe('This chat has not reached cdd for 10 check-ins: chat.check_in failed: {}')
+})
+
+// Reported 2026-11-30: a busy server answered chat.check_in as still running, which the chat hears as its data, and
+// the bar counted each such check-in as failed.
+test('a check-in the server answers as still running, read as its data, is not a failed check-in', async ($, on) => {
+  const { shown, periodsPassed } = chatWhoseCheckInAnswers(on, { value: STILL_RUNNING_AS_DATA })
+
+  await start($)
+
+  expect(await checkInFailureShown(shown)).toBeUndefined()
+  expect(periodsPassed()).toBe(PERIODS)
+})
+
+test('a check-in the server flags as still running is not a failed check-in', async ($, on) => {
+  const { shown, periodsPassed } = chatWhoseCheckInAnswers(on, { value: STILL_RUNNING_FLAGGED })
+
+  await start($)
+
+  expect(await checkInFailureShown(shown)).toBeUndefined()
+  expect(periodsPassed()).toBe(PERIODS)
 })

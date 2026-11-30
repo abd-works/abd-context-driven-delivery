@@ -23,6 +23,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 
 # A working copy of eight classes, so one changed file is far less than a quarter of what the graph reads.
 _CLASSES = [f"item_{number}" for number in range(8)]
+# What a worker that fails writes to its errors.
+_WORKER_ERRORS = "Traceback (most recent call last):\nValueError: the class cannot be read\n"
 
 
 class _BuildRun:
@@ -54,7 +56,7 @@ class _RecordingBuild:
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.runs.append(_BuildRun(self._graph, task, state))
         if self.fails:
-            raise GraphBuildFailed(1, "Traceback (most recent call last):\nValueError: the class cannot be read\n")
+            raise GraphBuildFailed(1, _WORKER_ERRORS)
 
 
 def _working_copy() -> Path:
@@ -219,7 +221,7 @@ with description("a graph made current before it is read"):
             self.rebuilt = self.graph.current()
 
         with it("should rebuild the whole graph, saying the last refresh failed"):
-            expect(self.rebuilt).to(equal(GraphRebuilt("the last refresh failed: ValueError: the class cannot be read")))
+            expect(self.rebuilt).to(equal(GraphRebuilt.from_failure(GraphBuildFailed(1, _WORKER_ERRORS))))
 
         with it("should read the whole working copy once and save it"):
             expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.READ, None, True)]))
