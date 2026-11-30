@@ -6,7 +6,7 @@ Session `claud_design_enhancements`. Analysis and planning only: nothing here is
 |---|---|---|---|
 | **12: Integrate Stories With The Canvas Explorer** | Build Design Canvas Screens → Check Screens Against Their Scenarios; Connect Sessions Across Channels And Apps → Change Stories From Canvas And Story UI | Phase 0 for playing UI steps; the comments check for story changes | Show existing end-to-end results on the explorer tree; comment on a story, an agent updates the story code |
 
-The other design canvas increments: [Sync Design Canvas With Production](sync-design-canvas-with-production.md), [Draw Linked Models On The Canvas](draw-linked-models-on-the-canvas.md).
+The other design canvas increments: [Sync Design Canvas With Production](sync-design-canvas-with-production.md), [Consistent Linked Model Rendering Across Formats](consistent-linked-model-rendering-across-formats.md).
 
 **Outcome:** a person tests a screen against its scenarios from the explorer, and changes stories from the canvas or story-ui with the map updating, both ending in the same story code.
 
