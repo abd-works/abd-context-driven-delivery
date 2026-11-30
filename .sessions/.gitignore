@@ -3,3 +3,4 @@
 **/session.json.*.tmp
 **/*.tmp
 **/*.lock
+**/_removing-*

@@ -1,0 +1,116 @@
+2026-11-29T23:25:31Z session.check_changed_artifact NamedPathNotFoundError: nothing at C:\dev\abd-cdd-story-explorer-class-box\cdd_guidance\practices\ux\model\claude_design\story_examples.py, read from C:\dev\abd-cdd-story-explorer-class-box; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 815, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 550, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1029, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 878, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\session.py", line 132, in check_changed_artifact
+    return ChangedArtifact(self, path).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\validation\changed_artifact.py", line 46, in check
+    fidelity.actions.validate(paths=[self._path])
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 146, in __call__
+    return self.action._run_on(self.fidelity, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 121, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 909, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 79, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all))
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 51, in __init__
+    self._edited = self._edited_in_checked_format(to_check.paths)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 103, in _edited_in_checked_format
+    return [path for path in self._from_session_root(edited) if path not in other_formats]
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 265, in _from_session_root
+    return [self._session.session_files.from_root(item) for item in paths or []]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\files\session_files.py", line 158, in from_root
+    path = self.existing(named)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\files\session_files.py", line 151, in existing
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root)
+space.session.files.session_files.NamedPathNotFoundError: nothing at C:\dev\abd-cdd-story-explorer-class-box\cdd_guidance\practices\ux\model\claude_design\story_examples.py, read from C:\dev\abd-cdd-story-explorer-class-box; name paths from the project's root, or absolute
+2026-11-29T23:25:31Z session.check_changed_artifact NamedPathNotFoundError: nothing at C:\dev\abd-cdd-story-explorer-class-box\cdd_guidance\practices\ux\model\claude_design\story_examples.py, read from C:\dev\abd-cdd-story-explorer-class-box; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 815, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 550, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1029, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 878, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\session.py", line 132, in check_changed_artifact
+    return ChangedArtifact(self, path).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\validation\changed_artifact.py", line 46, in check
+    fidelity.actions.validate(paths=[self._path])
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 146, in __call__
+    return self.action._run_on(self.fidelity, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 121, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 909, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 79, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all))
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 51, in __init__
+    self._edited = self._edited_in_checked_format(to_check.paths)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 103, in _edited_in_checked_format
+    return [path for path in self._from_session_root(edited) if path not in other_formats]
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 265, in _from_session_root
+    return [self._session.session_files.from_root(item) for item in paths or []]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\files\session_files.py", line 158, in from_root
+    path = self.existing(named)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\files\session_files.py", line 151, in existing
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root)
+space.session.files.session_files.NamedPathNotFoundError: nothing at C:\dev\abd-cdd-story-explorer-class-box\cdd_guidance\practices\ux\model\claude_design\story_examples.py, read from C:\dev\abd-cdd-story-explorer-class-box; name paths from the project's root, or absolute
+2026-11-30T00:47:03Z backlog-item.create TitleTooLongError: the title 'Group attributes and operations by concept as a distinct step or core part of the knowledge graph' makes a name of 97 characters; shorten it to 64 or fewer
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 815, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 550, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1029, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 812, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\kanban\backlog_item.py", line 79, in create
+    file = board.sessions.backlog_folder / f"{CardName(title).for_new_card()}.md"
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\kanban\card_name.py", line 65, in for_new_card
+    raise TitleTooLongError(self._title, name, NAME_LENGTH_LIMIT)
+space.kanban.card_name.TitleTooLongError: the title 'Group attributes and operations by concept as a distinct step or core part of the knowledge graph' makes a name of 97 characters; shorten it to 64 or fewer
