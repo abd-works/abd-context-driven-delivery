@@ -11,6 +11,23 @@
       "specification",
       "implementation"
     ],
-    "version": 2
+    "version": 5
+  },
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": false
+    },
+    "ux": {
+      "enabled": false
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": false
+    }
   }
 }
