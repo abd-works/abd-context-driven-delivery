@@ -12,6 +12,7 @@ from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatProjects, ChatRequest,
 
 _SETTINGS = Path(tempfile.gettempdir()) / "claude-settings"
 _CHAT = "chat-8cc00724"
+_CONNECTION = {"mcp-session-id": "connection-1"}
 _OTHER_CHAT = "chat-73d09a40"
 
 
@@ -68,6 +69,18 @@ with description("a chat's request to the cdd server") as self:
             with it("should hold nothing for another chat"):
                 request = ChatRequest({}, None, _SETTINGS, self.held)
                 expect(lambda: request.project_for("ticket.overlay_choices", {"conversation_id": _OTHER_CHAT})).to(raise_error(ProjectNotNamed))
+
+        with context("with the chat's agent calling over the same connection, naming no chat"):
+            with before.each:
+                ChatRequest(_CONNECTION, None, _SETTINGS, self.held).project_for("chat.check_in", self.opening)
+
+            with it("should work on the folder held for that connection"):
+                request = ChatRequest(_CONNECTION, None, _SETTINGS, self.held)
+                expect(request.project_for("generate.generate", {})).to(equal(self.worktree))
+
+            with it("should hold nothing for another connection"):
+                request = ChatRequest({"mcp-session-id": "connection-2"}, None, _SETTINGS, self.held)
+                expect(lambda: request.project_for("generate.generate", {})).to(raise_error(ProjectNotNamed))
 
         with context("with the chat moved to another folder"):
             with it("should hold the folder its newest opening names"):

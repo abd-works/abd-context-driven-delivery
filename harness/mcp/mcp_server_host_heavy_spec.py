@@ -297,6 +297,23 @@ with description("the cdd server") as self:
                 result = self.chat.run(open_restart_then_read, self.worktrees.main)
                 expect(Path(json.loads(_text(result))["root"]).resolve()).to(equal(self.worktrees.first))
 
+            with it("should answer the chat's agent, calling over the same connection and naming no chat, from the first worktree"):
+                async def open_then_read_as_agent(session):
+                    await session.call_tool("sessions.current", arguments={"chat_folder": str(self.worktrees.first), "conversation_id": "chat-bar-spec"})
+                    return await session.call_tool("sessions.current", arguments={})
+
+                result = self.chat.run(open_then_read_as_agent, self.worktrees.main)
+                expect(Path(json.loads(_text(result))["root"]).resolve()).to(equal(self.worktrees.first))
+
+            with it("should record a session the chat opens as open in the first worktree, not the main checkout"):
+                async def open_then_switch(session):
+                    await session.call_tool("sessions.current", arguments={"chat_folder": str(self.worktrees.first), "conversation_id": "chat-bar-spec"})
+                    await session.call_tool("sessions.switch", arguments={"name": "alpha", "conversation_id": "chat-bar-spec"})
+
+                self.chat.run(open_then_switch, self.worktrees.main)
+                kept = json.loads((self.server.home.folder / "open-sessions.json").read_text(encoding="utf-8"))
+                expect(Path(kept["chat:chat-bar-spec"]["folder"]).resolve()).to(equal(self.worktrees.first))
+
     # A Claude Code chat sends no header: the server names its project from the process holding the connection, so a
     # chat whose headers would have come too late still connects.
     with context("that a chat connects naming no project"):

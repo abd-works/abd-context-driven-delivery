@@ -620,9 +620,10 @@ class ProjectIsClaudeSettings(Exception):
 
 
 class ChatProjects:
-    """The project held for each chat, in memory, by the chat's id. It is set when the chat's session opens: the chat bar
-    names the folder the chat works in (``chat_folder``) on its check-in and on every call after, and that folder is held
-    for the chat until a later call names another. Every call from the chat reads its project here first, so an answer
+    """The project held for each chat, in memory, by the chat's id and by the MCP connection the chat calls over. It is
+    set when the chat's session opens: the chat bar names the folder the chat works in (``chat_folder``) on its check-in
+    and on every call after, and that folder is held for the chat until a later call names another. The chat's agent
+    calls over the same connection and names no chat, so its calls find the folder by the connection. Every call from the chat reads its project here first, so an answer
     for the chat, such as its overlay choices or its session commands, never depends on guessing the folder again from
     the chat's process, its transcript or a header. The host keeps it across a restart of its tools; a new server process
     starts empty, and the chat bar's next call holds the folder again."""
@@ -631,17 +632,31 @@ class ChatProjects:
         self._projects: dict[str, Path] = {}
         self._lock = threading.Lock()
 
-    def hold(self, chat_id: str, project: Path) -> None:
-        """Hold project for the chat chat_id; a call naming no chat holds nothing."""
-        if not chat_id:
-            return
+    def hold(self, chat_id: str, connection: str, project: Path) -> None:
+        """Hold project for the chat chat_id and for the connection it called over; an empty id holds nothing."""
         with self._lock:
-            self._projects[chat_id] = project
+            for key in (_held_key(_CHAT_HELD, chat_id), _held_key(_CONNECTION_HELD, connection)):
+                if key:
+                    self._projects[key] = project
 
-    def project_of(self, chat_id: str) -> Path | None:
-        """The project held for the chat chat_id; none when its session has not opened since the server started."""
+    def project_of(self, chat_id: str, connection: str) -> Path | None:
+        """The project held for the chat chat_id, else for the connection; none when neither has named a folder since
+        the server started."""
         with self._lock:
-            return self._projects.get(chat_id) if chat_id else None
+            for key in (_held_key(_CHAT_HELD, chat_id), _held_key(_CONNECTION_HELD, connection)):
+                if key and key in self._projects:
+                    return self._projects[key]
+            return None
+
+
+_CHAT_HELD = "chat:"
+_CONNECTION_HELD = "connection:"
+# The header the MCP SDK's streamable HTTP transport sends on each request of one connection, naming that connection.
+MCP_CONNECTION_HEADER = "mcp-session-id"
+
+
+def _held_key(kind: str, held_id: str) -> str:
+    return f"{kind}{held_id}" if held_id else ""
 
 
 class ChatRequest:
@@ -700,11 +715,12 @@ class ChatRequest:
         """The folder the call's arguments name, now held for its chat, else the project held for its chat, else the
         folder the chat is found in, which is not held: a guess made while the server cannot see the chat is never kept."""
         chat_id = self._chat_id_of(arguments)
+        connection = str(self._headers.get(MCP_CONNECTION_HEADER) or "")
         sent_folder = str(arguments.get(CHAT_FOLDER_ARGUMENT) or "").strip()
         if sent_folder and not is_desktop_spare(Path(sent_folder)):
-            self._held.hold(chat_id, Path(sent_folder))
+            self._held.hold(chat_id, connection, Path(sent_folder))
             return Path(sent_folder)
-        return self._held.project_of(chat_id) or self._folder_the_chat_works_in()
+        return self._held.project_of(chat_id, connection) or self._folder_the_chat_works_in()
 
     def _chat_id_of(self, arguments: Mapping[str, object]) -> str:
         """The id of the chat a call comes from: the id its arguments name, as the chat bar sends it, else the chat the
