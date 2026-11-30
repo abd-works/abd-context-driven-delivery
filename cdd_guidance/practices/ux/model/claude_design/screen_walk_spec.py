@@ -142,6 +142,13 @@ with description("the walk's check that each action changes its screen") as self
         expect([still.miss for still in _still_actions([stop], [{"text": "Code"}])]).to(
             equal(["Enter Validation Code › Enter a wrong code: 999999 › (screen stays as it was after): When the Customer enters 999999"]))
 
+    with it("should check each row of an outline on its own when two rows are played by one name"):
+        scenario = ExplorerScenario("Enter Validation Code", "Enter a wrong code", False, "enter-code", ("Given a code\nWhen the Customer enters {code}", "Then it is refused"))
+        stops = [_Stop(scenario, None, lines.split("\n"), index, "Enter a wrong code: ${row.code}", row)
+                 for row in (0, 1) for index, lines in enumerate(("Given a code\nWhen the Customer enters 1", "Then it is refused"))]
+        expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Code", "Refused", "Code", "Code")])]).to(
+            equal(["When the Customer enters 1"]))
+
 
 with description("a walk's report of actions that leave the screen as it was") as self:
     with it("should name each as a miss, so publishing refuses it unless the person accepts it by name"):
@@ -171,6 +178,15 @@ with description("an outline the explorer lists with its Examples table") as sel
         outline = ExplorerScenario("Add Line To Cart", "Add a line with ${plan}", False, "cart", ("When the Customer adds ${plan}",), ("when",),
                                    (("Atlas", {"plan": "Atlas"}),))
         expect([played.name for played in outline.played()]).to(equal(["Add a line with Atlas"]))
+
+    with it("should read a placeholder the story test writes as row.<column>, or row.<column>.example, as that column"):
+        rows = (("short", {"example": "short", "ICCID": "too short ICCID"}), ("long", {"example": "long", "ICCID": "too long ICCID"}))
+        by_example = ExplorerScenario("Enter Existing Sim", "Apply a voucher to one line: ${row.example}", False, "sim", (), (), rows)
+        by_column = ExplorerScenario("Enter Existing Sim", "ICCID is rejected: ${row.iccid.example}", False, "sim", (), (), rows)
+        expect([played.name for played in [*by_example.played(), *by_column.played()]]).to(equal([
+            "Apply a voucher to one line: short", "Apply a voucher to one line: long",
+            "ICCID is rejected: too short ICCID", "ICCID is rejected: too long ICCID",
+        ]))
 
     with it("should play a scenario that is no outline as itself"):
         plain = ExplorerScenario("Add Line To Cart", "Add one more line", False, "cart", ("When the Customer adds Ace",))

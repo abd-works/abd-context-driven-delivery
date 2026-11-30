@@ -223,13 +223,14 @@ class ScreenWalkReport:
 class _Stop:
     """One render of a scenario's screen: the step group the explorer hands it, at its position in the scenario, and the
     steps whose values it shows. *played* is the scenario as the screen loads it, an outline's example row by its own
-    name."""
+    name; *row* is that play's place among the scenario's plays, which tells two rows apart when they share a name."""
 
     scenario: ExplorerScenario
     artboard: Optional[Path]
     lines: List[str]
     index: int
     played: str = ""
+    row: int = 0
 
     @property
     def name(self) -> str:
@@ -264,8 +265,8 @@ class StoryCanvasWalk:
             if self._scenario_in(stories, scenario) is None:
                 unmatched.append(WalkedStep(scenario.story, scenario.name, scenario.screen, "", error="the story map holds no scenario of this name under this story"))
                 continue
-            stops.extend(_Stop(scenario, artboard, group.split("\n"), index, played.name)
-                         for played in scenario.played() for index, group in enumerate(played.groups) if group)
+            stops.extend(_Stop(scenario, artboard, group.split("\n"), index, played.name, row)
+                         for row, played in enumerate(scenario.played()) for index, group in enumerate(played.groups) if group)
         rendered = self._rendered(stops)
         steps = [step for stop, text in zip(stops, rendered) for step in _checked(stop, text)]
         warnings = list(dict.fromkeys(warning for result in rendered for warning in result.get("warnings", [])))
@@ -386,9 +387,9 @@ def _still_actions(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[S
     state of its own, so the screen stays as it was too. A screen that did not render is reported by the value check."""
     played: dict[tuple, list] = {}
     for stop, result in zip(stops, rendered):
-        played.setdefault((stop.scenario.story, stop.name, stop.scenario.screen), []).append((stop.index, stop.lines, result))
+        played.setdefault((stop.scenario.story, stop.name, stop.scenario.screen, stop.row), []).append((stop.index, stop.lines, result))
     stills: List[StillAction] = []
-    for (story, scenario, screen), shown in played.items():
+    for (story, scenario, screen, _), shown in played.items():
         by_index = {index: result for index, _, result in shown}
         if any("error" in result for result in by_index.values()):
             continue

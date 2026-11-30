@@ -1,0 +1,128 @@
+{
+  "ddd-bounded-context": {
+    "has_output": {
+      "key": "[{\"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/bounded-context-map.drawio\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/bounded-context-map.md\", \"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/.context/bounded-context.md\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/bounded-context-map.whiteboard\"]}, 0]",
+      "value": true
+    }
+  },
+  "ux-ia": {
+    "has_output": {
+      "key": "[{\"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/.context/information-architecture.drawio\"], \"json\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/ux-map.json\", \"C:/dev/abd-cdd-story-explorer-class-box/ux/ux.json\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/.context/ux-context.md\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/.context/information-architecture.whiteboard\"]}, 0]",
+      "value": true
+    }
+  },
+  "bdd-behavior": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*.spec.js\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*_spec.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*.spec.ts\"]}, 0]",
+      "value": true
+    }
+  },
+  "stories-scenarios": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{story}/{story_snake}_story.test.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/**/story-test.js\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story_snake}_story.test.md\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_snake}_story.test.md\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{story}/{story_snake}_story.test.py\"], \"realization\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/{scope}-scenario-realization.md\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{story}/{story_snake}_story.test.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/**/story-test.ts\"]}, 0]",
+      "value": false
+    },
+    "violation_count": {
+      "key": "stories-scenarios-20261130T041320.md:1796012301263285700:1796012301290191300:1796013243418435400:1795991205393996700",
+      "value": 17
+    }
+  },
+  "ddd-model": {
+    "has_output": {
+      "key": "[{\"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/domain-model.drawio\"], \"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/{aggregate}.js\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/domain-model.md\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/{aggregate}.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/{aggregate}.ts\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/domain-model.whiteboard\"]}, 0]",
+      "value": true
+    }
+  },
+  "ux-mockup": {
+    "has_output": {
+      "key": "[{\"claude_design\": [\"C:/dev/abd-cdd-story-explorer-class-box/ux/design-canvas/{version}/project/canvas.json\"], \"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/.context/{user_goal}.drawio\"], \"html\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/{user_goal}.html\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/{epic}/.context/{user_goal}.whiteboard\"]}, 0]",
+      "value": false
+    }
+  },
+  "clean-engineering-model": {
+    "has_output": {
+      "key": "[{\"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/.context/{module}-model.drawio\"], \"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{module}.js\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/.context/{module}-model.md\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{module}.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{module}.ts\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/.context/{module}-model.whiteboard\"]}, 0]",
+      "value": false
+    },
+    "violation_count": {
+      "key": "clean-engineering-model-20261130T042244.md:1796012796411557100:1796012796439223600:1796013243418435400:1795991205393996700",
+      "value": 208
+    }
+  },
+  "bdd-realization": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*.spec.js\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/{scope}-bdd-realization.md\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*_spec.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*.spec.ts\"]}, 0]",
+      "value": true
+    }
+  },
+  "stories-acceptance-tests": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.server.spec.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.ui.spec.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.shared.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.domain.spec.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.server.spec.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{story}/{story_snake}_story.test.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.ui.spec.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/examples/{concept}.examples.js\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/**/story-test.js\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.server.spec.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.shared.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.domain.spec.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.server.spec.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{story}/{story_snake}_story.test.py\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{concept}_examples.py\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/**/story_test.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.server.spec.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.ui.spec.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.shared.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.domain.spec.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.server.spec.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{story}/{story_snake}_story.test.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/{epic_slug}.story.ui.spec.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/{epic}/examples/{concept}.examples.ts\", \"C:/dev/abd-cdd-story-explorer-class-box/story_tests/**/story-test.ts\"]}, 0]",
+      "value": true
+    }
+  },
+  "ddd-tactics": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/{aggregate}.js\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/{aggregate}.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{bounded_context}/{aggregate}/{aggregate}.ts\"]}, 0]",
+      "value": true
+    }
+  },
+  "ux-front-end-code": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*View.jsx\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*View.tsx\"]}, 0]",
+      "value": true
+    }
+  },
+  "clean-engineering-code": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{module}.js\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{module}.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/\", \"C:/dev/abd-cdd-story-explorer-class-box/{module}/{module}.ts\"]}, 0]",
+      "value": true
+    },
+    "violation_count": {
+      "key": "clean-engineering-code-20261130T043017.md:1796013243398897300:1796013243420436000:1796013243418435400:1795991205393996700",
+      "value": 282
+    }
+  },
+  "bdd-development": {
+    "has_output": {
+      "key": "[{\"javascript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*.spec.js\"], \"python\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*_spec.py\"], \"typescript\": [\"C:/dev/abd-cdd-story-explorer-class-box/**/*.spec.ts\"]}, 0]",
+      "value": false
+    },
+    "violation_count": {
+      "key": "bdd-development-20261130T031315_3.md:1796009706031111700:1796009706054641600:1796013243418435400:1795991205393996700",
+      "value": 10
+    }
+  },
+  "stories-hardening": {
+    "has_output": {
+      "key": "[{}, 0]",
+      "value": false
+    }
+  },
+  "bdd-hardening": {
+    "has_output": {
+      "key": "[{}, 0]",
+      "value": false
+    }
+  },
+  "stories-story-map": {
+    "violation_count": {
+      "key": "stories-story-map-20261130T040821.md:1796012000566366000:1796012000592586900:1796013243418435400:1795991205393996700",
+      "value": 27
+    },
+    "has_output": {
+      "key": "[{\"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/story-map.drawio\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/story-map.md\"], \"thin_slice\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/thin-slice.md\", \"C:/dev/abd-cdd-story-explorer-class-box/.context/thin-slice.drawio\", \"C:/dev/abd-cdd-story-explorer-class-box/.context/thin-slice.whiteboard\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/story-map.whiteboard\"]}, 0]",
+      "value": false
+    }
+  },
+  "clean-engineering-modules": {
+    "violation_count": {
+      "key": "clean-engineering-modules-20261130T041821.md:1796012564701278000:1796012564729288600:1796013243418435400:1795991205393996700",
+      "value": 52
+    },
+    "has_output": {
+      "key": "[{\"drawio\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/modules.drawio\"], \"markdown\": [\"C:/dev/abd-cdd-story-explorer-class-box/{module}/.context/module-context.md\"], \"whiteboard\": [\"C:/dev/abd-cdd-story-explorer-class-box/.context/modules.whiteboard\"]}, 0]",
+      "value": false
+    }
+  }
+}

@@ -70,11 +70,31 @@ _PLACEHOLDER = re.compile(r"\$\{([^}]+)\}|\{([^}]+)\}|<([^>]+)>")
 
 
 def filled(text: str, values: dict) -> str:
-    """text with each placeholder that names a column of values read as that column's value."""
+    """text with each placeholder that names a column of values read as that column's value. A story test names an
+    outline's row as ``${row.example}`` or ``${row.iccid.example}``: the row's column, or the example it holds, so
+    ``row.`` and a trailing ``.example`` read as the column too."""
     def value(match: re.Match) -> str:
-        column = next(part for part in match.groups() if part is not None).strip()
+        column = _column_of(next(part for part in match.groups() if part is not None).strip(), values)
         return str(values[column]) if column in values else match.group(0)
     return _PLACEHOLDER.sub(value, text)
+
+
+def _column_of(placeholder: str, values: dict) -> str:
+    """The column of values a placeholder names: itself, or, written as the story test's row (row.idNationality.example),
+    the column after ``row.``, without the ``.example`` its value is named by, matched to the table's heading by its
+    letters and digits whatever their case (idNationality is the column ID nationality)."""
+    if placeholder in values or not placeholder.startswith("row."):
+        return placeholder
+    field = placeholder[len("row."):]
+    for name in (field, field.removesuffix(".example")):
+        column = next((heading for heading in values if _letters(heading) == _letters(name)), None)
+        if column is not None:
+            return column
+    return placeholder
+
+
+def _letters(name: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", name.lower())
 
 
 class CanvasExplorer:

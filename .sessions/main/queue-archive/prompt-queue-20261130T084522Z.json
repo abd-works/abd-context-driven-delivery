@@ -1,0 +1,119 @@
+{
+  "prompts": [
+    {
+      "id": "d71cb2ec613d",
+      "text": "In the ticket's worktree chat (C:\\dev\\abd-cdd-story-explorer-class-box), run: /actions-generate stories-story-map clean-engineering-modules stories-scenarios clean-engineering-model stories-acceptance-tests clean-engineering-code session=.sessions/story-explorer-class-boxes-docked-below-with-examples/session.json format=drawio,whiteboard,markdown,python. Before writing any code or tests, name Flow A or Flow B for each boundary, as .claude/rules/practices/tdd.md says.",
+      "steps": [
+        {
+          "text": "[interruption] Merge ui-fixes-as-i-use-it into the ticket branch first, so the generate builds on its Story Explorer class cards",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "b7aa177804ca",
+      "text": "In the ticket's worktree chat, run /actions-validate stories-story-map clean-engineering-modules stories-scenarios clean-engineering-model stories-acceptance-tests clean-engineering-code session=.sessions/story-explorer-class-boxes-docked-below-with-examples/session.json on the generated files, fix what it finds, and run the change's own specs with PYTHONUTF8=1.",
+      "is_done": true
+    },
+    {
+      "id": "de4e2c104956",
+      "text": "In the ticket's worktree chat, commit everything in C:\\dev\\abd-cdd-story-explorer-class-box with git add -A and push the branch story-explorer-class-boxes-docked-below-with-examples without merging to main. Then report what changed, which violations remain, and which test tiers are still to run.",
+      "is_done": true
+    },
+    {
+      "id": "db7e31fcbdf6",
+      "text": "Merge ui-fixes-as-i-use-it and e2e-latest into main, and close their branches and sessions",
+      "is_done": true
+    },
+    {
+      "id": "909ad1c39df9",
+      "text": "Make a class box's Language, Examples and Model sections collapsible, and group Cart's members by concept in pml-web's domain model itself (Lines, Price, Voucher, Steps, Placing the order), not in the explorer's code",
+      "steps": [
+        {
+          "text": "[interruption] Group a class box's model by concept, such as all of Cart's Line members together, so each concept's part reads on its own",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Make render and transform keep a model's // concept comments, so a class model with members grouped under them goes to every format and back unchanged",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Let each class box be dragged wider or narrower by its right-hand edge",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] One section per concept in a class card: each // concept group holds that concept's properties and then its operations, with no ---- split, kept through every format",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Make each concept, and each property and operation in a class box's model, fold and unfold",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Put a blank line before each // concept heading in a class card, and space above each concept in a class box",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "9d6b58a7af63",
+      "text": "Bring concept sections to every generator and render: the Clean Engineering and DDD templates (markdown, Python, TypeScript, JavaScript), DDD's guidance, the JSON and sketch formats, and a TypeScript round trip",
+      "is_done": true
+    },
+    {
+      "id": "5cde6209251c",
+      "text": "Repin the dev lane to the story explorer class boxes branch",
+      "is_done": true
+    },
+    {
+      "id": "ad82b0818a97",
+      "text": "Find and fix why the validate and render calls stayed \"still running\" and never returned",
+      "steps": [
+        {
+          "text": "[interruption] In this ticket's hardening: make a graph refresh re-link and re-check only what the changed files reach, instead of the whole repository, so a validate of a few files answers without \"still running\"",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "908b35b73c9a",
+      "text": "Concept sections at the source: no concept heading for a class with one concept, a blank line before every concept heading, and whiteboard cards with one section per concept instead of a properties half and an operations half",
+      "is_done": true
+    },
+    {
+      "id": "b0ea7a357aed",
+      "text": "Finish the story explorer class boxes ticket: scenarios and story map for the later features, an e2e test of the dock, the heavy tier, then close it into Hardening",
+      "steps": [
+        {
+          "text": "Run the heavy tier",
+          "state": "done"
+        },
+        {
+          "text": "Add scenarios and story map stories for folding, width drag and concept sections",
+          "state": "done"
+        },
+        {
+          "text": "Write the dock e2e spec",
+          "state": "done"
+        },
+        {
+          "text": "Run validate on the six guidances and fix its findings",
+          "state": "done"
+        },
+        {
+          "text": "Commit and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Merge to main and close the ticket and its session",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ],
+  "is_on": true
+}

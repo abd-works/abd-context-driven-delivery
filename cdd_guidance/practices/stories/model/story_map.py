@@ -933,8 +933,9 @@ class Scenario(CodeHeld):
     def take_code_of(self, written_again: "Scenario", file: str) -> None:
         """Take the code of written_again, this scenario as the story test file writes it: each step of written_again
         gives the step of this one that says the same its body and, when this one writes no realization, its
-        realization, the steps paired by what they say, else in order when both write as many; and each example it uses
-        that this one does not. This scenario keeps its own name, steps and place."""
+        realization, the steps paired by what they say, else in order when both write as many; and, unless this one is an
+        outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
+        so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         self.code_written, self.code_file = written_again, file
         own, again = _step_lines(self.steps), _step_lines(written_again.steps)
         for step, code in _paired_steps(own, again):
@@ -942,6 +943,8 @@ class Scenario(CodeHeld):
             step.body = code.body
             if not step.call_graph:
                 step.call_graph = code.call_graph
+        if self.is_outline:
+            return
         for name, example in written_again.examples.items():
             if name not in self.examples:
                 self.examples[name] = example
@@ -1615,7 +1618,7 @@ class StoryTestScenarios:
         markdown writes, put in the place of one that writes no steps, or added after them. Two story files in code that
         write one scenario, such as a shared story and its screen spec, each keep their own."""
         for scenario in read:
-            index = next((at for at, own in enumerate(held) if _written_in_markdown(own) and _words_of(own.name) == _words_of(scenario.name)), None)
+            index = next((at for at, own in enumerate(held) if _written_in_markdown(own) and _same_scenario(own, scenario)), None)
             if index is None:
                 held.append(scenario)
             elif not held[index].steps:
@@ -1638,6 +1641,24 @@ class StoryTestScenarios:
 def _written_in_markdown(scenario: "Scenario") -> bool:
     """Whether scenario was read from a markdown file: a story map or a scenarios file, not a story file in code."""
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
+
+
+def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
+    """Whether written_again, a story test's scenario, writes own again: the same name, or, for an outline, the name the
+    story test gives each of its rows, the outline's name with the row's placeholder in it (`Name: ${row.example}`)."""
+    if _words_of(own.name) == _words_of(written_again.name):
+        return True
+    return own.is_outline and _outline_words(own.name) == _outline_words(written_again.name)
+
+
+# A row's placeholder in an outline's name: ${row.example}, {voucher} or <voucher>.
+_ROW_PLACEHOLDER = re.compile(r"\$\{[^}]*\}|\{[^}]*\}|<[^>]*>")
+
+
+def _outline_words(name: str) -> str:
+    """An outline's name with each row placeholder set aside, and a closing `: <row>` the story test adds left off."""
+    marked = _ROW_PLACEHOLDER.sub("\x00", name or "")
+    return _words_of(re.sub(r":\s*\x00\s*$", "", marked))
 
 
 def _words_of(text: str) -> str:
