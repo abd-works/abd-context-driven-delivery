@@ -9,3 +9,39 @@ Differential spec harness/graph/graph_incremental_heavy_spec.py (482bb82bc) show
 Then the plan's manifest with content hashes, loud fallback to a full build, change check (a git checkout is caught), whole graph with filters only, rules cut to those a change reaches, timings. Not built yet: the 30-edit random sequence and the same-findings validate check.
 
 The person said: it can't introduce bugs.
+
+## Live graph in the work: generate refreshes and judges, Fix is its own action
+
+Moved here on 2026-11-30 from the backlog item Judge And Fix Work From Chat Bar And Board, which is deleted. It belongs with this ticket because each story needs a cached graph that a refresh keeps exact: once refresh is cheap and correct, the graph can be live in every session, and nobody has to run validate to see violations.
+
+**Outcome:** the graph loads when a session opens and shows every violation; generate refreshes the knowledge graph and judges the rules itself; Fix is an action of its own on a rule, a file or every violation; Validate runs on its own only as a slash command; the chat bar opens the active ticket's card and tiles in a side panel.
+
+The person's notes: "better graph integration - eg load up from on session open show all violations as a result of graph no need for explicit run" (board-enhancements.md); "Validate on save: when an artifact in a session changes, run the graph rules and update the band" (mod-ideas.md). Built already: Attach Violations To Latest Graph (a graph refresh records each violation on its node).
+
+Dropped earlier as duplicates of File Manager Complete's stories: Count Fidelity Violations From Live Graph, Count Session Violations From Live Graph, Fix Graph Violations From Files App and Fix Graph Violations From Chat Bar.
+
+### Story: Load Graph And Show Violations When A Session Opens
+
+*Session*. Opening a session loads its cached graph and shows every violation the graph's rules find on the board and the chat bar, with no validate run. A file changed in the session refreshes only that file and updates the counts.
+
+### Story: Refresh Graph After Generate
+
+*Generate*. Requested 2026-11-06 ("generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph refreshes those files at once, without a separate load or Validate run. Built (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
+
+### Story: Judge Rules During Generate
+
+*Generate*. Requested 2026-11-06 ("judge validation must be part of generate, merge the two actions"): generate ends with the agent's rule-by-rule judgment of what it wrote, saved with the graph's hits, so a generate counts as generated and validated. Built (checked 2026-11-10): generate ends by calling validate, which runs the AI judgment and saves it with the graph hits (`generate.py:32-36`, `validate.py:80`). Missing: one action; validate is still a separate call, log line, and board and chat bar action.
+
+### Story: Fix Graph Violations
+
+*Agent*. Requested 2026-11-06 ("/fix is a first class action; fix rule; file; default across all rules / files"): Fix is an action of its own: on one rule, on one file, or by default on every violation of every rule in every file, reading the violations from the latest graph.
+
+### Story: Validate Fidelity On Demand
+
+*Agent*. Requested 2026-11-06 ("validate still exists as independent action"; "validate is a slash command story only now"): Validate runs on its own on any files only as the `/actions-validate` slash command, and its report is saved as today; the board and the chat bar have no Validate, since generate judges the rules. Built (checked 2026-11-10): `/actions-validate` runs and saves its report. Missing: validate is still on the board tiles (`action-bar-view.tsx:64-70`) and in the chat bar's stage actions.
+
+### Story: Open Board Side Panel From Chat Bar
+
+*Person*. Requested 2026-11-06 ("chat band -> board side panel"): the chat bar opens the active ticket's board card and tiles in a side panel beside the chat.
+
+Order: these come after the cache work above (refresh exact, manifest, filters only), since each relies on a refresh that equals a full build. The stories also sit on the story map, harness/.context/stories/story-map.md, under Connect Sessions Across Channels And Apps → Check Work In Generate, and Connect Chat Bar Board And Story UI.
