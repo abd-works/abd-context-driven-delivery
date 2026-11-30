@@ -7,12 +7,19 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
+from harness.whiteboard import Whiteboard
 
 BOOKSHOP = Path(__file__).resolve().parent / "fixtures" / "bookshop"
 
 
 def _model(module: str) -> str:
     return (BOOKSHOP / f"{module}-model.md").read_text(encoding="utf-8")
+
+
+def _card_text(board: str, name: str) -> str:
+    """The words on the whiteboard card of the class name, as the board shows them."""
+    return next(element.text for element in Whiteboard.from_text(board).shapes if f"**{name}**" in element.text)
 
 
 def _class_headings(markdown: str) -> list:
@@ -52,7 +59,7 @@ with description("a class model rendered to markdown") as self:
         with before.each:
             # Cart's members in one section for each concept, its properties then its operations, with no ---- between.
             self.written = _model("ordering").replace(
-                "+ customer_id: str\n", "// Cart\n+ customer_id: str\n", 1).replace(
+                "------\n+ customer_id: str\n", "------\n\n// Cart\n+ customer_id: str\n", 1).replace(
                 "+ << composition >> lines: list[CartLine]", "\n// Lines\n+ << composition >> lines: list[CartLine]", 1).replace(
                 "----\n+ add(book: Book, quantity: int): CartLine", "+ add(book: Book, quantity: int): CartLine", 1).replace(
                 "+ total(): int\n", "\n// Price\n+ total(): int\n", 1).replace(
@@ -95,6 +102,39 @@ with description("a class model rendered to markdown") as self:
 
         with it("should write the comments back when the markdown is written again"):
             expect(self.practice.render("markdown", self.written, source="markdown").content).to(equal(self.written))
+
+        with it("should draw each concept once on its whiteboard card, its properties then its operations, with no dashes between them"):
+            board = self.practice.render("whiteboard", self.written, source="markdown").content
+            card = _card_text(board, "Cart")
+            expect([card.count(f"concept: {name}") for name in ("Cart", "Lines", "Price", "Placing the order")]).to(equal([1, 1, 1, 1]))
+            expect(card).to(contain("// concept: Lines\n+ lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
+            expect(card).not_to(contain("– – –\n+ add"))
+
+        with it("should put a blank line before each concept on its whiteboard card"):
+            card = _card_text(self.practice.render("whiteboard", self.written, source="markdown").content, "Cart")
+            expect(card).to(contain("\n\n// concept: Lines"))
+
+        with it("should tell the properties from the operations, each with its concept, when its whiteboard's cards are read"):
+            board = self.practice.render("whiteboard", self.written, source="markdown").content
+            cart = next(oclass for module in WhiteboardCleanEngineeringModel().parse(board).modules for oclass in module.classes if oclass.name == "Cart")
+            expect([(prop.name, prop.concept) for prop in cart.properties]).to(equal([("customer_id", "Cart"), ("lines", "Lines")]))
+            expect([(op.name, op.concept) for op in cart.operations if op.name != "Cart"]).to(
+                equal([("add", "Lines"), ("total", "Price"), ("check_out", "Placing the order")]))
+
+    with context("whose class's members all serve one concept"):
+        with before.each:
+            self.written = _model("ordering").replace("------\n+ customer_id: str\n", "------\n// Cart\n+ customer_id: str\n", 1).replace(
+                "----\n+ add(book: Book, quantity: int): CartLine", "+ add(book: Book, quantity: int): CartLine", 1)
+
+        with it("should draw no concept on its whiteboard card"):
+            board = self.practice.render("whiteboard", self.written, source="markdown").content
+            expect(_card_text(board, "Cart")).not_to(contain("concept:"))
+
+        with it("should draw no concept on its drawing"):
+            expect(self.practice.render("drawio", self.written, source="markdown").content).not_to(contain("concept: Cart"))
+
+        with it("should write no concept comment in its code"):
+            expect(self.practice.render("python", self.written, source="markdown").content).not_to(contain("concept: Cart"))
 
     with context("from its whiteboard, over the markdown the whiteboard was made from"):
         with before.each:

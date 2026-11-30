@@ -112,7 +112,31 @@ with description("a class card whose members sit in one section for each concept
     with it("should not take a concept comment as an invariant of the operation above it"):
         expect([invariant.text for invariant in self.cart.operations[0].invariants]).to(equal(["stores"]))
 
-    with it("should write each concept's section once, its properties then its operations, a blank line before each concept after the first"):
+    with it("should write each concept's section once, its properties then its operations, a blank line before every concept"):
         expect("\n".join(ClassCard([]).lines_of(self.cart))).to(contain(
-            "------\n// Lines\n+ << composition >> lines: Line[]\n\t// at most 5\n+ addLine(plan: Plan): Line\n\t// stores\n"
+            "------\n\n// Lines\n+ << composition >> lines: Line[]\n\t// at most 5\n+ addLine(plan: Plan): Line\n\t// stores\n"
             "\n// Price\n+ monthlyCharge: number\n\n// Voucher\n+ applyVoucher(voucher: AppliedVoucher): void"))
+
+
+# A card whose members all serve one concept, named by a heading that adds nothing.
+ONE_CONCEPT_CARD = """# cart
+
+## **Cart**
+
+------
+// Cart
++ monthlyCharge: number
++ applyVoucher(voucher: AppliedVoucher): void
+"""
+
+
+with description("a class card whose members all serve one concept") as self:
+    with before.each:
+        self.cart = MarkdownCleanEngineeringModel().parse(ONE_CONCEPT_CARD).modules[0].classes[0]
+        self.written = "\n".join(ClassCard([]).lines_of(self.cart))
+
+    with it("should write no concept heading, since one heading tells a reader nothing"):
+        expect(self.written).not_to(contain("// Cart"))
+
+    with it("should part its properties from its operations as a card with no concepts does"):
+        expect(self.written).to(contain("------\n+ monthlyCharge: number\n----\n+ applyVoucher(voucher: AppliedVoucher): void"))

@@ -34,7 +34,8 @@ Dependencies on other aggregates are properties held by identity, `<< associatio
 #### {{Root}} <<Aggregate Root>> <<Entity>>
 
 ------
-// {{Root}}
+
+// {{Root, its own identity first: only when the class serves more than one concept; a class with one concept writes no // heading at all}}
 + {{identity}}: {{IdentityType}}
 + {{property}}: {{Type}}
 

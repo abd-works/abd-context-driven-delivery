@@ -6,7 +6,7 @@ import re
 import textwrap
 from typing import List, Optional, Tuple
 
-from cdd_guidance.practices.clean_engineering.model.concepts import concept_lines, concept_named
+from cdd_guidance.practices.clean_engineering.model.concepts import concept_lines, concept_named, concept_order
 from cdd_guidance.practices.sketch_document.sketch_outline import SketchOutline
 from harness.guidance.guidance import SketchLens
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -89,7 +89,7 @@ class SketchOoadClass(OoadClass):
         bases = f" : {', '.join(self.bases)}" if self.bases else ""
         lines = [f"{'#' * depth} {self.name}{marks}{bases}", ""]
         written = [*self.properties, *self.operations]
-        order = list(dict.fromkeys(sorted((member.concept for member in written), key=bool)))
+        order = concept_order(written)
         gathered = sorted(written, key=lambda member: order.index(member.concept))
         members = concept_lines(gathered, lambda member: member.sketch_lines(), lambda text: f"// {text}")
         if members:

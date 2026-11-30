@@ -26,6 +26,7 @@
 #   members by the concept each serves, named as its bullet names it:
 #   `# concept: {Responsibility}` above the first property and the first
 #   operation of each concept, which reads back as one section per concept.
+#   A class whose members serve one concept writes no concept comment.
 # =============================================================================
 """
 from __future__ import annotations

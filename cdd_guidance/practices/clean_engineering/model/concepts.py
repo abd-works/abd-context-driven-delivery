@@ -1,8 +1,9 @@
-"""The concept a class's member serves, as every format other than the class card writes it. A class card gathers its
-members into one section for each concept under a `// Lines` line; a drawing, a board and code keep properties and
-operations apart, so each writes a `concept: Lines` comment above the first member of each concept in each part, and
-each member after it serves that concept until the next one. Reading the comment back gives each member its concept,
-so the class card can be written again with one section for each concept."""
+"""The concept a class's member serves, as every format other than the class card writes it. A class card and a board's
+card gather the members into one section for each concept under a `// Lines` line; a drawing and code keep properties
+and operations apart, so each writes a `concept: Lines` comment above the first member of each concept in each part,
+and each member after it serves that concept until the next one. Reading the comment back gives each member its
+concept, so the class card can be written again with one section for each concept. A class whose members serve one
+concept, or none, writes no concept at all: one heading over every member tells a reader nothing."""
 
 from __future__ import annotations
 
@@ -13,14 +14,28 @@ CONCEPT = "concept:"
 Member = TypeVar("Member")
 
 
-def concept_lines(members: Iterable[Member], line_of: Callable[[Member], Sequence[str]], comment: Callable[[str], str]) -> List[str]:
+def serves_several_concepts(members: Iterable[object]) -> bool:
+    """Whether members, every member of one class, serve more than one concept, so the class writes its concepts."""
+    return len({getattr(member, "concept", "") for member in members} - {""}) > 1
+
+
+def concept_order(members: Iterable[Member]) -> List[str]:
+    """The concepts members serve, in the order each first comes; members under no concept come first, as ""."""
+    return list(dict.fromkeys(sorted((getattr(member, "concept", "") for member in members), key=bool)))
+
+
+def concept_lines(members: Iterable[Member], line_of: Callable[[Member], Sequence[str]], comment: Callable[[str], str],
+                  among: Optional[Iterable[object]] = None) -> List[str]:
     """Each member's lines, with a comment naming its concept above the first member of each concept; comment writes
-    one in the format's own way."""
+    one in the format's own way. among is every member of the class, members part of them: a class serving one concept
+    writes none."""
+    members = list(members)
+    shown = serves_several_concepts(members if among is None else among)
     lines: List[str] = []
     current = ""
     for member in members:
         concept = getattr(member, "concept", "")
-        if concept and concept != current:
+        if shown and concept and concept != current:
             lines.append(comment(f"{CONCEPT} {concept}"))
         current = concept
         lines.extend(line_of(member))

@@ -78,19 +78,21 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.model_documents = ModelDocuments(self)
         # The tools a project's choices name, by that name; a spec stands its own in for an outside tool here.
         self.measuring_tools: dict[str, type[MeasuringTool]] = dict(TOOLS)
-        self._chosen_tools: tuple[str, ChosenTools] | None = None
+        # The choices read, with the session, or the folder the graph reads from, they were read for.
+        self._chosen_tools: tuple[object, ChosenTools] | None = None
 
     @property
     def chosen_tools(self) -> ChosenTools:
-        """The tool and the limit the project it reads chose for each code measure, read once for each project: the
-        project of the session the practice works in, else the folder the graph reads the practice from. No folder
-        above that one is looked in, so a sample or a fixture kept inside a project that measures its code is not
-        measured by that project's choices."""
+        """The tool and the limit the project it reads chose for each code measure, read once for each project and
+        again after each read: the project of the session the practice works in, else the folder the graph reads the
+        practice from. Every node a limit rule measures asks, so the session's project, which is found by reading the
+        disk, is looked up only when the choices are read. No folder above that one is looked in, so a sample or a
+        fixture kept inside a project that measures its code is not measured by that project's choices."""
         session = self.practice.session
-        folder = session.checkout.root if session is not None else self.in_graph.source_root_path if self.in_graph is not None else None
-        root = str(folder) if folder is not None else ""
-        if self._chosen_tools is None or self._chosen_tools[0] != root:
-            self._chosen_tools = (root, ChosenTools.of_project(Path(root).resolve()) if root else ChosenTools(None))
+        held_for = session if session is not None else self.in_graph.source_root_path if self.in_graph is not None else None
+        if self._chosen_tools is None or self._chosen_tools[0] != held_for:
+            folder = session.checkout.root if session is not None else held_for
+            self._chosen_tools = (held_for, ChosenTools.of_project(Path(folder).resolve()) if folder else ChosenTools(None))
         return self._chosen_tools[1]
 
     metric_node_types = tuple(node_type for node_types in NODE_TYPES.values() for node_type in node_types)

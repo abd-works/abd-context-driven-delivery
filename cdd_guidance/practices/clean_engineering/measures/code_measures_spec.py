@@ -188,6 +188,28 @@ class NotInstalled(MeasuringTool):
         return self._imported("a_measuring_tool_nobody_installed", measure)
 
 
+class _CheckoutCountingLookups:
+    """A session's checkout whose project folder is found by reading the disk, as a worktree's is: it counts each time
+    its folder is asked for."""
+
+    def __init__(self, session: "_SessionCountingLookups") -> None:
+        self._session = session
+
+    @property
+    def root(self) -> Path:
+        self._session.lookups += 1
+        return self._session.folder
+
+
+class _SessionCountingLookups:
+    """A session working in folder, which counts how often its project is looked up."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.lookups = 0
+        self.checkout = _CheckoutCountingLookups(self)
+
+
 _STAND_INS = {"lizard": StandInLizard, "radon": StandInRadon}
 _READER_ALONE = {"lizard": MeasuresNothing, "radon": MeasuresNothing}
 
@@ -328,6 +350,18 @@ with description("the tools a project chooses for its code measures") as self:
 
         with it("should be no choice for a folder kept inside the project, such as a sample, which is not measured by the project's choices"):
             expect(ChosenTools.of_project(self.project / "src" / "shop").measures_code).to(be_false)
+
+    with context("asked for by a reading whose session works in a project, once for each node it measures"):
+        with before.all:
+            self.fixture = practice_from_files({**MEASURES_CHOSEN, "shop/cart.py": _CART})
+            self.session = _SessionCountingLookups(self.fixture.practice.reading.in_graph.source_root_path)
+            self.fixture.practice.session = self.session
+            reading = self.fixture.practice.reading
+            for node in [*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("OoadClass")] * 3:
+                reading.metrics_of(node)
+
+        with it("should look up the session's project once, not once for each node, since finding it reads the disk"):
+            expect(self.session.lookups).to(equal(1))
 
 
 with description("the code measures the reader keeps of the files a read names") as self:

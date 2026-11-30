@@ -113,11 +113,11 @@ class DrawIOClass(DiagramClass, DrawioVertex):
     def _property_card_lines(self) -> List[str]:
         """The properties as the card's compartment shows them, a `// concept:` line above the first of each concept."""
         own = dict(zip(map(id, self.properties), self.property_lines()))
-        return concept_lines(self.properties, lambda prop: [own[id(prop)]], lambda text: f"// {text}")
+        return concept_lines(self.properties, lambda prop: [own[id(prop)]], lambda text: f"// {text}", [*self.properties, *self.operations])
 
     def _operation_card_lines(self) -> List[str]:
         """The operations as the card's compartment shows them, a `// concept:` line above the first of each concept."""
-        return concept_lines(self.operations, lambda op: [_operation_line(op)], lambda text: f"// {text}")
+        return concept_lines(self.operations, lambda op: [_operation_line(op)], lambda text: f"// {text}", [*self.properties, *self.operations])
 
     def _member_lines(self) -> List[str]:
         own = [self.name] + self.property_lines() + self._operation_lines()

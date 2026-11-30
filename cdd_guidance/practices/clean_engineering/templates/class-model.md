@@ -30,7 +30,8 @@ The {{ClassName}} {{the states it moves through: what it is created from, its st
 + {{ClassName}}({{constructor parameters}})
 	// {{what creates it}}
 ------
-// {{ClassName}}
+
+// {{ClassName, its own identity first: only when the class serves more than one concept; a class with one concept writes no // heading at all}}
 + {{propertyName}}: {{Type}}
 	// {{an invariant this property keeps, or why it exists}}
 
