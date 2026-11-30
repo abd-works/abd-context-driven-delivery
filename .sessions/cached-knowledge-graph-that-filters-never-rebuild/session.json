@@ -1,0 +1,6 @@
+{
+  "name": "cached-knowledge-graph-that-filters-never-rebuild",
+  "title": "Cached knowledge graph that filters never rebuild",
+  "scope": "feature",
+  "workpath": "harness/graph"
+}
