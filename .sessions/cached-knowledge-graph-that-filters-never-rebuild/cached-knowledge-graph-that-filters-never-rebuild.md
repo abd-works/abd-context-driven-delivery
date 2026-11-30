@@ -45,3 +45,16 @@ Dropped earlier as duplicates of File Manager Complete's stories: Count Fidelity
 *Person*. Requested 2026-11-06 ("chat band -> board side panel"): the chat bar opens the active ticket's board card and tiles in a side panel beside the chat.
 
 Order: these come after the cache work above (refresh exact, manifest, filters only), since each relies on a refresh that equals a full build. The stories also sit on the story map, harness/.context/stories/story-map.md, under Connect Sessions Across Channels And Apps → Check Work In Generate, and Connect Chat Bar Board And Story UI.
+
+## Story explorer and canvas comment stories: done
+
+Moved here on 2026-11-30 from the backlog item Integrate Stories With The Canvas Explorer, marked done. Each was checked against its story test or commit on 2026-11-30; they are kept here as a record, not as work to do.
+
+- **Done: Comment On A Story Card** and **Done: Change Story Code From A Canvas Comment.** A comment on a design canvas's story explorer row is answered through the knowledge graph: the anchor names the story, scenario, step or example, and the graph gives the file that holds it and the screens that show it; the file is changed and the canvas rendered again (commit 4acea8442, `cdd_guidance/actions/render/canvas_comment.py`).
+- **Done another way: Give Each Map Card A Stable Node Id.** The comment's anchor finds the node by its row label and location on the graph, not by a `data-node` id on each card.
+- **Done: Test Story Explorer On Session Story Map, Play The Next Story, Hide And Show The Story Panel, Return To Story UI Map** (feature Play Stories In The Explorer), each with a story test.
+- **Done: Open The Explorer At A Story, Scenario And Step, Collapse And Reset The Story Tree, Keep The Selected Story In View, Copy A Request To Open A Story In Its File, Pick An Outline Scenario's Example** (feature Navigate The Story Tree), in the design canvas explorer (`explorer.dc.html`) with story tests.
+- **Done: Show Design Canvas Screen As Explorer Frame, Choose The Screen For A Step, Join A Step Without A Screen To The Next Step, Show A Screenshot When No Screen Runs, Keep Each Screen's Own Stylesheets** (feature Frame Design Canvas Screens In Explorer), in the design canvas explorer.
+- **Done: Invoke Story Explorer In Session Context**: the board opens the story explorer on the ticket's story map, framed by its design canvas screens.
+
+The original stories planned these again in the Story UI app; that move is not part of this record.
