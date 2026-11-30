@@ -8,9 +8,9 @@ from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project
 from story_test import given, scenario, story, then, when
 
 # Epic: Explore Stories In Story UI
-# Sub-epic: Navigate The Story Tree
-# Map: ../../../.context/story-map.md#e-navigate-the-story-tree
-# Scenarios: navigate_the_story_tree_story.test.md#story-open-more-class-boxes-to-the-right
+# Sub-epic: Read Classes In Class Boxes
+# Map: ../../../.context/story-map.md#e-read-classes-in-class-boxes
+# Scenarios: read_classes_in_class_boxes_story.test.md#story-open-more-class-boxes-to-the-right
 # Domain tier: a box opens another class from the links its card holds. Opening, keeping and closing the boxes in the
 # dock, and the dock scrolling at the explorer's right-hand edge, run in story_explorer_heavy_spec.py and were walked
 # on pml-web's Choose Lines.

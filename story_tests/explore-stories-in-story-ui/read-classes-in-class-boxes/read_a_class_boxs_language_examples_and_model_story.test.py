@@ -9,9 +9,9 @@ from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Explore Stories In Story UI
-# Sub-epic: Navigate The Story Tree
-# Map: ../../../.context/story-map.md#e-navigate-the-story-tree
-# Scenarios: navigate_the_story_tree_story.test.md#story-read-a-class-boxs-language-examples-and-model
+# Sub-epic: Read Classes In Class Boxes
+# Map: ../../../.context/story-map.md#e-read-classes-in-class-boxes
+# Scenarios: read_classes_in_class_boxes_story.test.md#story-read-a-class-boxs-language-examples-and-model
 # Domain tier: the class box is drawn from the explorer's data, its cards and their examples; the box's sections in the
 # page, in order, are checked in story_canvas_spec.py and clicked in story_explorer_heavy_spec.py.
 

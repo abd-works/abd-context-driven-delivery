@@ -7,7 +7,7 @@ import re
 from functools import cached_property
 from typing import List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_lines, serves_several_concepts
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
@@ -391,9 +391,8 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         with the body kept from the previous file. A contract writes no constructor and no private operation."""
         contract = oclass.is_contract
         groups: List[List[str]] = []
-        concept_comment = lambda text: f"{self.language.indent}{self.language.comment(text)}"
-        shown = serves_several_concepts([*oclass.properties, *oclass.operations])
-        properties = concept_lines(oclass.properties, lambda prop: prop.note_lines() + prop.lines(contract), concept_comment, [*oclass.properties, *oclass.operations])
+        comments = ConceptComments(lambda text: f"{self.language.indent}{self.language.comment(text)}", [*oclass.properties, *oclass.operations])
+        properties = comments.lines(oclass.properties, lambda prop: prop.note_lines() + prop.lines(contract))
         if properties:
             groups.append(properties)
         constructor = oclass.constructor()
@@ -405,7 +404,7 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
             if operation is constructor or (contract and operation.name.startswith("_")):
                 continue
             previous = kept.operation_body(oclass.name, operation.name)
-            above = [concept_comment(f"{CONCEPT} {operation.concept}")] if shown and operation.concept and operation.concept != concept else []
+            above = comments.above(operation.concept) if operation.concept != concept else []
             concept = operation.concept or concept
             groups.append(above + self.render_operation(oclass, operation, previous))
         return groups

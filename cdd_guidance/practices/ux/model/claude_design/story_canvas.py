@@ -396,17 +396,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
-            self._name_outline_rows(groups, scenario)
+            _name_outline_rows(groups, scenario, self.example_tables)
         return entry
-
-    def _name_outline_rows(self, groups: List[dict], scenario: "Scenario | Background") -> None:
-        """Give each group that fills the outline's placeholders and links a class the outline's rows, among that
-        class's examples, after the rows of the class's tables it names."""
-        for group in groups:
-            if "m" in group and _PLACEHOLDER.search(group["x"]):
-                named = group.setdefault("e", {})
-                for key in dict.fromkeys(group["m"].values()):
-                    named[key] = [*named.get(key, []), *self.example_tables.outline(key, scenario.name, scenario.examples)]
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
         """The scenario's steps, grouped so each group ends on a step a screen shows, with that screen's images and the
@@ -575,6 +566,17 @@ def _steps_of(scenario: "Scenario | Background") -> List[Step]:
 
 
 _PLACEHOLDER = re.compile(r"\$?\{[^}]+\}|<[^>]+>")
+
+
+def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> None:
+    """Give each group that fills the outline's placeholders and links a class the outline's rows, among that class's
+    examples in tables, after the rows of the class's tables it names."""
+    for group in groups:
+        if "m" not in group or not _PLACEHOLDER.search(group["x"]):
+            continue
+        named = group.setdefault("e", {})
+        for key in dict.fromkeys(group["m"].values()):
+            named[key] = [*named.get(key, []), *tables.outline(key, scenario.name, scenario.examples)]
 
 
 def _outline_rows(scenario: "Scenario | Background", groups: List[dict]) -> Dict[str, Dict[str, str]]:

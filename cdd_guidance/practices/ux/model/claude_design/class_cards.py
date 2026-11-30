@@ -81,17 +81,26 @@ class ClassCard:
             if line.startswith(_CONCEPT_MARK):
                 sections.append({"n": line[len(_CONCEPT_MARK):].strip(), "m": []})
             elif line[:1].isspace() and sections and sections[-1]["m"]:
-                member = sections[-1]["m"][-1]
-                member["d"] = f"{member['d']}\n{line}" if member["d"] else line
+                _set_in(sections[-1]["m"][-1], line)
             else:
-                if not sections:
-                    sections.append({"n": "", "m": []})
-                sections[-1]["m"].append({"x": line, "d": ""})
+                _open_section(sections)["m"].append({"x": line, "d": ""})
         return sections
 
     def shown(self) -> Dict[str, object]:
         """The card as the explorer's data holds it."""
         return {"title": self.title, "language": self.language, "sections": self.sections, "links": dict(self.links)}
+
+
+def _set_in(member: Dict[str, str], line: str) -> None:
+    """Add line, set in under member, to the lines member's box unfolds to."""
+    member["d"] = f"{member['d']}\n{line}" if member["d"] else line
+
+
+def _open_section(sections: List[Dict[str, object]]) -> Dict[str, object]:
+    """The section a member line goes into: the last one, or a section with no name when none is open yet."""
+    if not sections:
+        sections.append({"n": "", "m": []})
+    return sections[-1]
 
 
 def _shown(lines: List[str]) -> str:

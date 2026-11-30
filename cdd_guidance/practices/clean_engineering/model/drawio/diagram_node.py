@@ -9,7 +9,7 @@ from typing import List, Optional, Tuple
 
 from harness.drawio import CellStyle
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
-from cdd_guidance.practices.clean_engineering.model.concepts import concept_lines
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import (
     DiagramClass,
     DiagramModule,
@@ -113,11 +113,14 @@ class DrawIOClass(DiagramClass, DrawioVertex):
     def _property_card_lines(self) -> List[str]:
         """The properties as the card's compartment shows them, a `// concept:` line above the first of each concept."""
         own = dict(zip(map(id, self.properties), self.property_lines()))
-        return concept_lines(self.properties, lambda prop: [own[id(prop)]], lambda text: f"// {text}", [*self.properties, *self.operations])
+        return self._concept_comments().lines(self.properties, lambda prop: [own[id(prop)]])
 
     def _operation_card_lines(self) -> List[str]:
         """The operations as the card's compartment shows them, a `// concept:` line above the first of each concept."""
-        return concept_lines(self.operations, lambda op: [_operation_line(op)], lambda text: f"// {text}", [*self.properties, *self.operations])
+        return self._concept_comments().lines(self.operations, lambda op: [_operation_line(op)])
+
+    def _concept_comments(self) -> ConceptComments:
+        return ConceptComments(lambda text: f"// {text}", [*self.properties, *self.operations])
 
     def _member_lines(self) -> List[str]:
         own = [self.name] + self.property_lines() + self._operation_lines()

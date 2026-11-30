@@ -237,8 +237,7 @@ class ClassCard:
             lines.extend(line for operation in operations if operation.concept == concept for line in _operation_lines(operation))
         return lines
 
-    @staticmethod
-    def _operations_of(oclass: OoadClass) -> List[Operation]:
+    def _operations_of(self, oclass: OoadClass) -> List[Operation]:
         """oclass's operations a card lists below its properties: all but its constructor, and none of an interface's
         private ones."""
         return [operation for operation in oclass.operations

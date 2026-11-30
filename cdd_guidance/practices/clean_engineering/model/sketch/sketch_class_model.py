@@ -6,7 +6,7 @@ import re
 import textwrap
 from typing import List, Optional, Tuple
 
-from cdd_guidance.practices.clean_engineering.model.concepts import concept_lines, concept_named, concept_order
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, concept_named, concept_order
 from cdd_guidance.practices.sketch_document.sketch_outline import SketchOutline
 from harness.guidance.guidance import SketchLens
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -91,7 +91,7 @@ class SketchOoadClass(OoadClass):
         written = [*self.properties, *self.operations]
         order = concept_order(written)
         gathered = sorted(written, key=lambda member: order.index(member.concept))
-        members = concept_lines(gathered, lambda member: member.sketch_lines(), lambda text: f"// {text}")
+        members = ConceptComments(lambda text: f"// {text}", written).lines(gathered, lambda member: member.sketch_lines())
         if members:
             lines.extend([_FENCE, *members, _FENCE, ""])
         return lines

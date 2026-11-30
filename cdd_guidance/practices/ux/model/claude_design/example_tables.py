@@ -54,7 +54,7 @@ class ExampleTables:
     def outline(self, key: str, title: str, rows: Examples) -> List[int]:
         """An outline's own rows, its table titled by its name, among key's rows, added once; their places."""
         if (key, title) not in self._outlines:
-            self._outlines[(key, title)] = [self._add(key, title, list(example.row), [plain_words(value) for value in example.row.values()], plain_words(example.name))
+            self._outlines[(key, title)] = [self._add(key, _row(title, list(example.row), [plain_words(value) for value in example.row.values()], plain_words(example.name)))
                                             for example in rows.values()]
         return list(self._outlines[(key, title)])
 
@@ -96,7 +96,7 @@ class ExampleTables:
         naming = columns.index(NAMING_COLUMN) if NAMING_COLUMN in columns else 0
         for row in rows:
             values = [_words(cell) for cell in row]
-            self._add(key, title, columns, values, values[naming] if naming < len(values) else "")
+            self._add(key, _row(title, columns, values, values[naming] if naming < len(values) else ""))
 
     def _class_of(self, folder: Path, cells: List[str]) -> str:
         """The key of the card the first model link in cells opens; empty when none links a class."""
@@ -117,10 +117,16 @@ class ExampleTables:
                     found.append(folder / path)
         return found
 
-    def _add(self, key: str, title: str, columns: List[str], values: List[str], name: str) -> int:
+    def _add(self, key: str, row: dict) -> int:
+        """Add row to key's rows; its place among them."""
         rows = self.rows.setdefault(key, [])
-        rows.append({"t": title, "c": columns, "v": values, "n": name})
+        rows.append(row)
         return len(rows) - 1
+
+
+def _row(title: str, columns: List[str], values: List[str], name: str) -> dict:
+    """A row as the explorer holds it: its table's title, the table's columns, its values in them, and its name."""
+    return {"t": title, "c": columns, "v": values, "n": name}
 
 
 def _words(cell: str) -> str:

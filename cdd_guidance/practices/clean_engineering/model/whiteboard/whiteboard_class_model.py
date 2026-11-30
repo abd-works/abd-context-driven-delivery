@@ -170,11 +170,11 @@ class _BoardText:
                 parts[-1].append(line)
         return parts
 
-    @staticmethod
-    def _in_sections(parts: List[List[str]]) -> bool:
+    def _in_sections(self) -> bool:
         """Whether the card writes its members in one section for each concept, every member above the first dashed
         line and only the class's invariants below it; else its properties stand above the dashes and its operations
         below them."""
+        parts = self._own_parts()
         return len(parts) < 2 or (len(parts) == 2 and not any(line[:2] in ("+ ", "- ") for line in parts[1]))
 
     def member_parts(self) -> Tuple[List[Tuple[str, List[str], str]], List[Tuple[str, List[str], str]]]:
@@ -183,21 +183,26 @@ class _BoardText:
         operation told by the parameters after its name; any other card holds its properties above the dashes and its
         operations below them."""
         parts = self._own_parts()
-        if not self._in_sections(parts):
+        if not self._in_sections():
             return self._members_in(parts[0]), self._members_in(parts[1])
         every = self._members_in(parts[0])
         return [found for found in every if not _OPERATION_LINE.match(found[0])], [found for found in every if _OPERATION_LINE.match(found[0])]
 
-    @staticmethod
-    def _members_in(found: List[str]) -> List[Tuple[str, List[str], str]]:
+    def _members_in(self, found: List[str]) -> List[Tuple[str, List[str], str]]:
+        """The members found's lines write, each with the invariants under it and the concept the last `// concept:`
+        line above it names."""
         members: List[Tuple[str, List[str], str]] = []
         concept = ""
         for line in found:
             if line[:2] in ("+ ", "- "):
                 members.append((line[2:], [], concept))
-            elif line.startswith(NOTE) and concept_named(line[len(NOTE):]) is not None:
-                concept = concept_named(line[len(NOTE):])
-            elif line.startswith(NOTE) and members:
+                continue
+            if not line.startswith(NOTE):
+                continue
+            named = concept_named(line[len(NOTE):])
+            if named is not None:
+                concept = named
+            elif members:
                 members[-1][1].append(line[len(NOTE):].strip())
         return members
 
@@ -205,7 +210,7 @@ class _BoardText:
         """The invariants written under the last dashes, after this card's own class's members: the ones no single
         member governs."""
         parts = self._own_parts()
-        notes = parts[1] if self._in_sections(parts) and len(parts) == 2 else parts[2] if len(parts) > 2 else []
+        notes = parts[1] if self._in_sections() and len(parts) == 2 else parts[2] if len(parts) > 2 else []
         return [line[len(NOTE):].strip() for line in notes if line.startswith(NOTE)]
 
 
@@ -293,27 +298,23 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         """Become the class a card's words show: its stereotypes, properties and operations, each with the invariants
         under it, and the invariants at the bottom that no single member governs."""
         self.stereotypes = text.stereotypes
-        self.properties = []
         properties, operations = text.member_parts()
-        for line, notes, concept in properties:
-            prop = Property.from_signature(line) or Property(name=line.strip())
-            prop.concept = concept
-            for note in notes:
-                prop.add_invariant(note)
-            self.properties.append(prop)
-        self.operations = []
-        for line, notes, concept in operations:
-            operation = Operation.from_signature(line)
-            if operation is None:
-                continue
-            operation.concept = concept
-            for note in notes:
-                operation.add_invariant(note)
-            self.operations.append(operation)
+        self.properties = [_with_words(Property.from_signature(line) or Property(name=line.strip()), notes, concept)
+                           for line, notes, concept in properties]
+        read = [(Operation.from_signature(line), notes, concept) for line, notes, concept in operations]
+        self.operations = [_with_words(operation, notes, concept) for operation, notes, concept in read if operation is not None]
         self.invariants = text.class_notes()
         for part in text.folded_parts():
             self.fold(WhiteboardClass(name=part.name, sequential_order=1).take_text(part))
         return self
+
+
+def _with_words(member: Property | Operation, notes: List[str], concept: str) -> Property | Operation:
+    """member, with the invariants a card writes under it and the concept it serves."""
+    member.concept = concept
+    for note in notes:
+        member.add_invariant(note)
+    return member
 
 
 class WhiteboardImportedClass(ImportedClass, WhiteboardClass):

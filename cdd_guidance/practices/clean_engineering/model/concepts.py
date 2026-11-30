@@ -24,22 +24,29 @@ def concept_order(members: Iterable[Member]) -> List[str]:
     return list(dict.fromkeys(sorted((getattr(member, "concept", "") for member in members), key=bool)))
 
 
-def concept_lines(members: Iterable[Member], line_of: Callable[[Member], Sequence[str]], comment: Callable[[str], str],
-                  among: Optional[Iterable[object]] = None) -> List[str]:
-    """Each member's lines, with a comment naming its concept above the first member of each concept; comment writes
-    one in the format's own way. among is every member of the class, members part of them: a class serving one concept
-    writes none."""
-    members = list(members)
-    shown = serves_several_concepts(members if among is None else among)
-    lines: List[str] = []
-    current = ""
-    for member in members:
-        concept = getattr(member, "concept", "")
-        if shown and concept and concept != current:
-            lines.append(comment(f"{CONCEPT} {concept}"))
-        current = concept
-        lines.extend(line_of(member))
-    return lines
+class ConceptComments:
+    """The `concept:` comments one class writes, each in its format's way (comment): above the first member of each
+    concept, and none at all when the class's members (every member of it) serve one concept."""
+
+    def __init__(self, comment: Callable[[str], str], every_member: Iterable[object]) -> None:
+        self._comment = comment
+        self.shown = serves_several_concepts(every_member)
+
+    def above(self, concept: str) -> List[str]:
+        """The comment naming concept, as its first member is written; none when the class writes no concepts."""
+        return [self._comment(f"{CONCEPT} {concept}")] if self.shown and concept else []
+
+    def lines(self, members: Iterable[Member], line_of: Callable[[Member], Sequence[str]]) -> List[str]:
+        """Each of members' lines, with the comment naming its concept above the first member of each concept."""
+        lines: List[str] = []
+        current = ""
+        for member in members:
+            concept = getattr(member, "concept", "")
+            if concept != current:
+                lines.extend(self.above(concept))
+            current = concept
+            lines.extend(line_of(member))
+        return lines
 
 
 def concept_named(comment_text: str) -> Optional[str]:

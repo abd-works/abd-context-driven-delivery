@@ -8,9 +8,9 @@ from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project
 from story_test import given, scenario, story, then, when
 
 # Epic: Explore Stories In Story UI
-# Sub-epic: Navigate The Story Tree
-# Map: ../../../.context/story-map.md#e-navigate-the-story-tree
-# Scenarios: navigate_the_story_tree_story.test.md#story-narrow-a-class-boxs-examples-to-what-was-picked
+# Sub-epic: Read Classes In Class Boxes
+# Map: ../../../.context/story-map.md#e-read-classes-in-class-boxes
+# Scenarios: read_classes_in_class_boxes_story.test.md#story-narrow-a-class-boxs-examples-to-what-was-picked
 # Domain tier: the examples each step group names, which the box narrows to what was picked. The picks themselves (a
 # story, an outline's example, a step) run in story_explorer_heavy_spec.py.
 
