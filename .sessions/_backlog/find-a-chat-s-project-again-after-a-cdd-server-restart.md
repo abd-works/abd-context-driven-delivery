@@ -20,3 +20,9 @@ Reported from pml-web chat 8cc00724, in worktree `C:\dev\paradise-mobile\pml-w-d
 - Forwarding to an unreachable lane reports the failure instead of serving the fallback.
 
 **Seen again, in CDD's own chat 73d09a40:** this chat began in worktree `nostalgic-mclaren-b1ae7c`, which was then removed. Afterwards `backlog-item.create` answered success twice but wrote each item into the removed worktree's folder, recreating it, and committed and pushed nothing. So the server still named the gone worktree as the chat's project. A project folder that is no longer a git checkout should be refused, not written into.
+
+## Root cause (pml-web chat 8cc00724, 2026-11-30)
+
+- **The server's wrong answer did not last.** `ticket.overlay_choices` on port 47800 now answers [pml_lern_domain_driven] for that chat, whatever chat_folder is sent. Just after install-latest restarted the server, it answered for the wrong project and gave CDD's built-in patterns.
+- **The chat bar kept that wrong answer for good.** `loadOverlayChoices` in `harness/chat-ui/pane/hooks/chat-bar/overlay-choices-client.ts` returned early whenever the kept list was for the same session. The `overlayChoices` atom outlives /reload-plugins, so the list was never read again. **Fixed:** the bar now reads the list once after each load of the mod. Test: `overlay-choices-reload.test.ts`.
+- **Still open, the person's direction:** "should be set on session open and held in memory". Name a chat's project once, when its session opens. Hold it for the chat, and read every chat-scoped answer (overlay choices, guidance selection, session commands) from that project. Stop guessing it on each call from chat_folder, the connection, the transcript or open-sessions.json. Today the stable lane still builds that chat's session commands with `C:/dev/paradise-mobile/pml-web` paths while the chat works in the worktree `C:\dev\paradise-mobile\pml-w-domain-objects-stop-call`.

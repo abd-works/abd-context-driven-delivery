@@ -21,12 +21,18 @@ export async function currentOverlayChips($: EngineInterface, chatBar: ChatBarCl
   return { ticket: chatBar.sessionName, choices, chosen: choices.filter(choice => choice.is_chosen), isOpen: held.isOpen && choices.length > 0 }
 }
 
-// Read the overlay choices again when the bar shows another session; called from events, never a draw.
+// Whether this load of the mod has read the overlay choices yet. The atom outlives a reload, so a list read while the
+// server named the wrong project, as just after a restart, would otherwise be shown for good.
+let isReadSinceLoad = false
+
+// Read the overlay choices once after each load of the mod, and again when the bar shows another session; called from
+// events, never a draw.
 export async function loadOverlayChoices($: EngineInterface, chatBar: ChatBarClient): Promise<void> {
   const held = await read($, overlayChoices)
-  if (!chatBar.sessionName || held?.ticket === chatBar.sessionName) return
+  if (!chatBar.sessionName || (isReadSinceLoad && held?.ticket === chatBar.sessionName)) return
   const choices = await callTool<OverlayChoiceJson[]>($, 'ticket.overlay_choices', { ticket: chatBar.sessionName })
   await update($, overlayChoices, () => ({ ticket: chatBar.sessionName, choices, isOpen: false }))
+  isReadSinceLoad = true
 }
 
 // What a command adds for the overlays the session has chosen, so the action runs with them; nothing with none chosen.
