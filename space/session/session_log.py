@@ -13,6 +13,7 @@ from harness.process.log_timestamp import LogTimestamp
 from space.work_state import SESSIONS_FOLDER
 
 if TYPE_CHECKING:
+    from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance
     from harness.guidance.rule import RulesCollection
     from space.session.practices.practice_session_output import FidelitySessionOutput
@@ -27,6 +28,8 @@ _INSTRUCTIONS_FILE = Path(__file__).parent / "SESSION-LOG.md"
 _INJECTED_RULES_FILE = "injected-rules.txt"
 # The verb of the line a tool call writes first, naming the tool: every line that call writes follows it.
 _TOOL_VERB = "tool"
+# The verb of the line that says the session's graph was rebuilt whole, and why.
+_GRAPH_VERB = "graph"
 # The verb of the marker line that starts a loop: ``--- N``.
 _LOOP_VERB = "---"
 _LOOP_MARKER = re.compile(r"---\s+(\d+)(?:\s|$)")
@@ -410,6 +413,10 @@ class ChatLog:
         # A tool line names its chat only when one is known; most tool calls come from a chat the server can name.
         chat = None if self._chat.is_missing else self._chat
         self._record(LogLine(_TOOL_VERB, subject=name, paths=[Path(path) for path in paths or []], rules=self._log.injected_rules.text, chat=chat))
+
+    def graph_rebuilt(self, rebuilt: GraphRebuilt) -> None:
+        """Log that the session's graph was rebuilt whole from the working copy, and why, so a rebuild is never silent."""
+        self._record(LogLine(_GRAPH_VERB, subject=f"rebuilt the whole graph: {rebuilt.reason}", chat=self._chat))
 
     def note(self, message: str, paths: list[Path] | None = None) -> None:
         """Record a correction or decision in the current loop."""

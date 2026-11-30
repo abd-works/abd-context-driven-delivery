@@ -64,6 +64,21 @@ with description("scenarios checked against the Stories rules") as self:
             ]
             expect(set(observed)).to(equal({_CHANGE_QUANTITY}))
 
+    # CDR 0005, graph_incremental_heavy_spec: a refresh after the model of an area went kept model_written on each Then
+    # of that area, set false, where a fresh build records no such fact.
+    with context("with a domain model that is deleted, then refreshed"):
+        with before.all:
+            self.project = BookshopWorkingCopy(("stories", "ddd"))
+            self.modelled_before = [node.node_id for node in self.project.stories.nodes("Then") if node.get_fact("model_written")]
+            (self.project.root / _DOMAIN_MODEL).unlink()
+            self.project.graph.refresh([_DOMAIN_MODEL])
+
+        with it("should have held a Then of the area the model was written for"):
+            expect(self.modelled_before).not_to(be_empty)
+
+        with it("should keep no model_written fact on any Then, as a fresh build keeps none"):
+            expect([node.node_id for node in self.project.stories.nodes("Then") if node.has_fact("model_written")]).to(be_empty)
+
     with context("with steps that link their domain terms to a model document that is not there"):
         with before.all:
             self.project = BookshopWorkingCopy(("stories", "ddd"), removed=(_DOMAIN_MODEL,))

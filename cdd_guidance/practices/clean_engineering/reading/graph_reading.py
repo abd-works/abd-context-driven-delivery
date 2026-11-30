@@ -17,7 +17,8 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
+from harness.installation.context_config import ContextConfig
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.schema_conformance import EXEMPT_FACT
@@ -131,6 +132,14 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             if node.source.file not in documents and any(place[0] in documents for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())
         }
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every code file under root in a language the practice reads, every document in a ``.context`` under it (the
+        class model documents, and each module card, whose words are facts of its module), and the project's config,
+        which chooses the tools and limits of its code measures and names its test code."""
+        config = ContextConfig(root).path
+        found = {*files_read_under(root, self.practice.formats.suffixes), *context_documents(root)}
+        return sorted(found | ({config} if config.is_file() else set()))
 
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class

@@ -92,3 +92,16 @@ with description("a step that links a domain term to its heading in the domain m
 
         with it("should name no class for that link"):
             expect(_named_by(self.project, self.when)).to(equal([_BOOK]))
+
+    # CDR 0005, section 4: a refresh of the domain model alone reads none of the scenario files that link to it, so only
+    # a linker that walks the steps it kept, as well as the nodes it read now, joins them to the classes read again.
+    with context("in a scenarios file kept by a refresh of the domain model, whose linked heading has moved"):
+        with before.all:
+            self.moved = BookshopProject((".context", "story_tests"), ("stories", "ddd"))
+            model = self.moved.root / ".context/domain-model.md"
+            model.write_text(model.read_text(encoding="utf-8").replace("#### Cart <<Aggregate Root>>", "A cart holds the books chosen.\n\n#### Cart <<Aggregate Root>>"), encoding="utf-8")
+            self.moved.graph.refresh([".context/domain-model.md"])
+            self.kept_when = self.moved.node_named("When", "when the Customer adds ++Book++ ++Tiny Tales++ to the ++Cart++", _ADD_BOOK)[0]
+
+        with it("should name each class its links name, read again at its new line"):
+            expect(_named_by(self.moved, self.kept_when)).to(equal([_BOOK, _CART]))

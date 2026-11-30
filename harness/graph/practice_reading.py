@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import functools
 import importlib
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
+from harness.graph.saved_graph import GRAPH_FILE_NAME
+from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCatalogue, PracticesNotRegistered
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.node_metric import NodeMetric
     from harness.graph.practice_rule import PracticeGraphRule
@@ -92,6 +93,14 @@ class PracticeReading:
         them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
         return []
 
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
+        hash, so a change to any of them, made inside CDD or not, is found. A practice names each document it keeps in a
+        ``.context`` folder too, which a scan of code never enters. Naming a file the read then finds nothing in costs
+        a hash; leaving one out leaves its change unseen, so a practice names every file it may read. A practice that
+        reads no files from the working copy names none."""
+        return []
+
     metric_node_types: tuple[str, ...] = ()
     """Node types whose nodes can hold a metric, a fact one of the practice's limit rules reads; none for a practice
     with no such rule."""
@@ -155,6 +164,20 @@ def rules_in(module_path: str) -> dict[str, PracticeGraphRule]:
     if isinstance(by_slug, dict):
         return dict(by_slug)
     return {rule.slug: rule for rule in getattr(module, "RULES", ()) if getattr(rule, "slug", "")}
+
+
+def files_read_under(root: Path, suffixes: set[str] | frozenset[str] | None = None) -> list[Path]:
+    """Every file under root a full read may read, with one of suffixes when given: those a scan of code lists, and
+    those in each folder's ``.context``, but never the graph a folder saves there, which a read makes and does not
+    read. Each is named from root resolved, sorted."""
+    found = scanned_files(Path(root).resolve(), set(suffixes) if suffixes is not None else None, entering_context=True)
+    return [path for path in found if not (path.name == GRAPH_FILE_NAME and path.parent.name == CONTEXT_FOLDER)]
+
+
+def context_documents(root: Path) -> list[Path]:
+    """Every markdown document in a ``.context`` folder under root: the model documents, module cards, bounded
+    contexts, and story maps practices read."""
+    return [path for path in files_read_under(root, {".md"}) if CONTEXT_FOLDER in path.parts]
 
 
 # A practice that names no reading of its own takes part in the graph with this one. harness/guidance sits below this

@@ -11,7 +11,8 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
-from harness.graph.saved_graph import SavedGraph, SavedGraphFile, SavedGraphOutdated
+from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
@@ -95,6 +96,52 @@ with description("a saved graph"):
         with it("should answer its violations by practice"):
             expect(len(SavedGraph.from_text(self.text).violations(["clean_engineering"]))).to(equal(len(_violations(self.graph))))
 
+    with context("saved with the manifest of what it was made from"):
+        with before.all:
+            files = [self.root / "src" / "cart.ts", self.root / "src" / "till.ts"]
+            self.manifest = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, "code", {"clean_engineering": self.root.as_posix()}, []), files)
+            self.saved = SavedGraph.from_graph(self.graph).with_manifest(self.manifest)
+            self.file = SavedGraphFile(self.root / "kept", lambda message: None)
+            self.file.save(self.saved)
+
+        with it("should keep the manifest beside the practices in its document"):
+            expect(json.loads(self.saved.text)["manifest"]).to(equal(self.manifest.record))
+
+        with it("should read back with the same manifest"):
+            expect(SavedGraph.from_text(self.saved.text).manifest.record).to(equal(self.manifest.record))
+
+        with it("should read back from its file with the same manifest"):
+            expect(self.file.read().manifest.record).to(equal(self.manifest.record))
+
+        with it("should keep the manifest it is saved with over the one an older save kept"):
+            newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, "newer code", {"clean_engineering": self.root.as_posix()}, []), [])
+            self.file.save(SavedGraph.from_graph(self.graph).with_manifest(newer))
+            expect(self.file.read().manifest.graph_key.code).to(equal("newer code"))
+
+    with context("saved with no manifest"):
+        with it("should read back with none"):
+            expect(SavedGraph.from_text(self.text).manifest).to(be_none)
+
+    with context("with a manifest that cannot be read"):
+        with before.all:
+            self.broken = {**json.loads(self.text), "manifest": {"graph": "not a key"}}
+
+        with it("should be refused by name"):
+            expect(lambda: SavedGraph.from_document(self.broken, "graph.json")).to(raise_error(GraphManifestUnreadable))
+
+        with it("should refuse its file with the reason, so the next load rebuilds the whole graph and says why"):
+            saved = self.root / "broken" / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True)
+            saved.write_text(json.dumps(self.broken), encoding="utf-8")
+            expect(SavedGraphFile(self.root / "broken", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("the saved graph's manifest cannot be read")))
+
+    with context("in the shape saved before it kept its manifest"):
+        with before.all:
+            self.old = {"version": 7, "overlays": [], "practices": {"clean_engineering": {"source_root": ".", "nodes": [], "edges": []}}}
+
+        with it("should be refused by name"):
+            expect(lambda: SavedGraph.from_document(self.old, "graph.json")).to(raise_error(SavedGraphOutdated))
+
     with context("in the shape that kept nodes as lists"):
         with before.all:
             self.old = {"overlays": [], "practices": {"clean_engineering": {"source_root": ".", "nodes": [["id", "Cart", "OoadClass"]]}}}
@@ -102,11 +149,11 @@ with description("a saved graph"):
         with it("should be refused by name"):
             expect(lambda: SavedGraph.from_document(self.old, "graph.json")).to(raise_error(SavedGraphOutdated))
 
-        with it("should read as no saved graph, so the next load reads the folder"):
+        with it("should refuse its file with the shape it is in, so the next load rebuilds the whole graph and says why"):
             saved = self.root / "old" / ".context" / "graph.json"
             saved.parent.mkdir(parents=True)
             saved.write_text(json.dumps(self.old), encoding="utf-8")
-            expect(SavedGraphFile(self.root / "old", lambda message: None).read()).to(be_none)
+            expect(SavedGraphFile(self.root / "old", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape None, not {SAVED_SHAPE_VERSION}")))
 
     with context("in the shape saved before an edge kept facts"):
         with before.all:
@@ -123,11 +170,77 @@ with description("a saved graph"):
         with it("should be refused by name"):
             expect(lambda: SavedGraph.from_document(self.old, "graph.json")).to(raise_error(SavedGraphOutdated))
 
-        with it("should read as no saved graph, so the next load reads the folder again"):
+        with it("should refuse its file with the shape it is in, so the next load rebuilds the whole graph and says why"):
             saved = self.root / "story-model" / ".context" / "graph.json"
             saved.parent.mkdir(parents=True)
             saved.write_text(json.dumps(self.old), encoding="utf-8")
-            expect(SavedGraphFile(self.root / "story-model", lambda message: None).read()).to(be_none)
+            expect(SavedGraphFile(self.root / "story-model", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 5, not {SAVED_SHAPE_VERSION}")))
+
+    with context("in a folder where no graph is saved"):
+        with it("should refuse to be read, saying no graph is saved there"):
+            expect(SavedGraphFile(self.root / "nothing-saved", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("no graph is saved")))
+
+    with context("in a file that is not JSON"):
+        with before.all:
+            self.unreadable = self.root / "not-json" / ".context" / "graph.json"
+            self.unreadable.parent.mkdir(parents=True)
+            self.unreadable.write_text("{ not json", encoding="utf-8")
+            self.file = SavedGraphFile(self.root / "not-json", lambda message: None)
+
+        with it("should refuse to be read, saying it cannot be read"):
+            expect(self.file.read).to(raise_error(SavedGraphUnusable, contain("the saved graph cannot be read")))
+
+        with it("should be written over by the next save, which holds the graph made from the folder"):
+            self.file.save(SavedGraph.from_graph(self.graph))
+            expect(sorted(self.file.read().practices)).to(equal(["clean_engineering"]))
+
+    with context("asked for the practices a load reads"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "asked", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.source_root = Path(self.file.read().practices["clean_engineering"].source_root)
+
+        with it("should answer the saved graph when it holds each of them on the same root, with the same overlays"):
+            expect(sorted(self.file.holding({"clean_engineering": self.source_root}, []).practices)).to(equal(["clean_engineering"]))
+
+        with it("should refuse a practice it does not hold, naming it"):
+            expect(lambda: self.file.holding({"ddd": self.source_root}, [])).to(raise_error(SavedGraphUnusable, contain("the saved graph holds no ddd")))
+
+        with it("should refuse a practice read from another root, naming both"):
+            other = self.root / "elsewhere"
+            expect(lambda: self.file.holding({"clean_engineering": other}, [])).to(
+                raise_error(SavedGraphUnusable, contain(f"the saved graph read clean_engineering from {self.source_root.resolve().as_posix()}, not {other.resolve().as_posix()}"))
+            )
+
+        with it("should refuse other overlays, naming both"):
+            expect(lambda: self.file.holding({"clean_engineering": self.source_root}, ["lern_domain_driven"])).to(
+                raise_error(SavedGraphUnusable, contain("the saved graph applied no overlay, not lern_domain_driven"))
+            )
+
+    with context("asked whether it was made for a graph key"):
+        with before.all:
+            self.key = GraphKey(SAVED_SHAPE_VERSION, "code", {"clean_engineering": self.root.as_posix()}, [])
+            self.kept = SavedGraphFile(self.root / "keyed", lambda message: None)
+            self.kept.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
+            self.unkept = SavedGraphFile(self.root / "unkeyed", lambda message: None)
+            self.unkept.save(SavedGraph.from_graph(self.graph))
+
+        with it("should answer the saved graph made under the same key"):
+            expect(self.kept.kept_for(self.key).manifest.graph_key.code).to(equal("code"))
+
+        with it("should refuse a graph made by other code, saying so"):
+            other = GraphKey(SAVED_SHAPE_VERSION, "other code", {"clean_engineering": self.root.as_posix()}, [])
+            expect(lambda: self.kept.kept_for(other)).to(raise_error(SavedGraphUnusable, contain("the saved graph was made by other code")))
+
+        with it("should refuse a graph saved with no manifest, saying so"):
+            expect(lambda: self.unkept.kept_for(self.key)).to(raise_error(SavedGraphUnusable, contain("the saved graph keeps no manifest of the files it was made from")))
+
+        with it("should give the reason as a rebuild of the whole graph"):
+            try:
+                self.unkept.kept_for(self.key)
+            except SavedGraphUnusable as unusable:
+                self.refused = unusable
+            expect(self.refused.rebuilt.progress).to(equal("Rebuilding the whole graph: the saved graph keeps no manifest of the files it was made from"))
 
 
 

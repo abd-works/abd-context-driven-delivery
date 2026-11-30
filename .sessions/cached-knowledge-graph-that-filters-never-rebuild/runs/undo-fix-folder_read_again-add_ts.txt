@@ -1,0 +1,5 @@
+fix taken out: folder_read_again; edit: add_ts; 6 s
+  clean_engineering nodes: only held 1, only built 1
+    clean_engineering:Module:src/customer: facts differ: public_source_files: held 1, built 2
+    only held: ["clean_engineering:Module:src/customer", "Module", "src/customer", 1, 1, "{\"card_dependencies\": [], \"card_seam_terms\": [], \"child_parent_in_context\": false, \"dependencies\": [], \"described_in\": \"src/customer/.context/module-context.md\", \"file_import_cycles\": [], \"forwards_to_module\":
+    only built: ["clean_engineering:Module:src/customer", "Module", "src/customer", 1, 1, "{\"card_dependencies\": [], \"card_seam_terms\": [], \"child_parent_in_context\": false, \"dependencies\": [], \"described_in\": \"src/customer/.context/module-context.md\", \"file_import_cycles\": [], \"forwards_to_module\":

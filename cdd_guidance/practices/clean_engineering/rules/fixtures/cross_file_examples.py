@@ -32,6 +32,17 @@ CART_HOLDS_WHAT_IT_IS_HANDED = {
         "    def total(self, sku: str) -> int:\n        return self.prices.price(sku)\n"
     ),
 }
+# A cart that builds one class per call and looks another up by name: two dependencies it should own.
+CART_BUILDS_ONE_AND_LOOKS_UP_ANOTHER = {
+    "shop/price_list.py": _PRICE_LIST,
+    "shop/depot.py": _DEPOT,
+    "shop/cart.py": _CART_HEAD + (
+        "    def total(self, sku: str) -> int:\n        return PriceList(\"usd\").price(sku)\n\n"
+        "    def park(self) -> bool:\n        return Depot.named(\"north\").open()\n"
+    ),
+}
+# The price list of that cart with a line added, which a refresh reads again.
+PRICE_LIST_IN_CENTS = _PRICE_LIST + "\n# priced in cents\n"
 CART_IS_HANDED_A_PARAMETER = {
     "shop/price_list.py": _PRICE_LIST,
     "shop/cart.py": _CART_HEAD + "    def total(self, prices: PriceList, sku: str) -> int:\n        return prices.price(sku)\n",

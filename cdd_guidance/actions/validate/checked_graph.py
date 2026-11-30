@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable
 from harness.graph.violation import Violation
 
 from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
@@ -239,10 +239,14 @@ class CheckedGraph:
         return [self._built_at(self._reports.graph_file())]
 
     def _session_saved(self) -> list[Path]:
-        """The session's saved graph, read from the file its graph saves in; none when nothing is saved there."""
+        """The session's saved graph, read from the file its graph saves in; none when nothing that can be used is saved
+        there, so the graph is built from what the fidelities wrote instead."""
         saved_file = self._session.graph.saved_file
-        self._checked = saved_file.read()
-        return [saved_file.path] if self._checked is not None else []
+        try:
+            self._checked = saved_file.read()
+        except SavedGraphUnusable:
+            return []
+        return [saved_file.path]
 
     def _read_named(self) -> list[Path]:
         """The graph files the call names, one path or several, each read as the graph it holds: one file is checked as

@@ -2759,9 +2759,13 @@ Requested (2026-11-06, "story UI -> board/chat integration"): an increment that 
 
 ## (E) Check Work In Generate
 
+### (S:system) Session --> Load Graph And Show Violations When A Session Opens
+
+Requested (`board-enhancements.md`, "better graph integration - eg load up from on session open show all violations as a result of graph no need for explicit run"; moved here on 2026-11-30 from the deleted backlog item Judge And Fix Work From Chat Bar And Board): opening a session loads its cached knowledge graph, refreshing only the files changed since the graph was saved (`SessionGraph.current()`, CDR 0005), and every violation the graph's rules find shows on the board and the chat bar, with no validate run. A file changed in the session afterwards refreshes only that file and updates the counts. The board's tiles and the chat bar's dots count those violations as Count Fidelity Violations From Live Graph and Count Session Violations From Live Graph say; this story is the load that gives them a graph to count from. Not built (checked 2026-11-30): a session's graph is opened only when a tool first asks for it (`SessionGraph.graph`), and the counts come from the latest validation report (`FidelityProgress.violation_count`, `space/kanban/ticket.py`).
+
 ### (S) Generate --> [Refresh Graph After Generate](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-refresh-graph-after-generate)
 
-Requested (2026-11-06, "generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph rebuilds those files at once, without a separate load or Validate run. Built today (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
+Requested (2026-11-06, "generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph refreshes those files at once, without a separate load or Validate run. Built today (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
 
 ### (S) Knowledge Graph --> [Attach Violations To Latest Graph](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-attach-violations-to-latest-graph)
 

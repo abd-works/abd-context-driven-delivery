@@ -148,14 +148,17 @@ class ServingProcess:
     def __init__(self, home: CddHome, address: McpAddress) -> None:
         self.home = home
         self.address = address
+        # The server's log, where it says when it answers and when it ends, beside what it writes to its output.
+        self.log = CappedLogFile(home.log_path)
 
     def claim_port(self) -> socket.socket | None:
         """A listening socket on the server port, or ``None`` when another server already holds it."""
         return ExclusivePort(self.address.HOST, self.address.port).claim()
 
     def publish(self, source: Path) -> None:
-        """Write the address and pid for tools that look for the server without calling it."""
+        """Write the address and pid for tools that look for the server without calling it, and log that it answers."""
         self.home.state_file.write({"url": self.address.url, "port": self.address.port, "pid": os.getpid(), "source": str(source)})
+        self.log.write_line(f"the cdd server, pid {os.getpid()}, answers on port {self.address.port}, serving {source}")
 
     def end_with_owner(self) -> None:
         """When ``CDD_SERVER_OWNER`` names the process this server belongs to, end this server once that process has
@@ -165,7 +168,10 @@ class ServingProcess:
             return
         threading.Thread(target=self._end_after, args=(owner,), name="cdd-server-owner", daemon=True).start()
 
-    def withdraw(self) -> None:
+    def withdraw(self, reason: str) -> None:
+        """Log that this server ended and why, and withdraw its address when it is still the one published. A server
+        the operating system ends at once, as a stop does on Windows, logs nothing here; the stop logs it instead."""
+        self.log.write_line(f"the cdd server, pid {os.getpid()}, on port {self.address.port} ended: {reason}")
         if self.is_this_process():
             self.home.state_path.unlink(missing_ok=True)
 
@@ -176,6 +182,6 @@ class ServingProcess:
     def _end_after(self, owner: RunningProcess) -> None:
         while owner.alive:
             time.sleep(OWNER_CHECK_SECONDS)
-        self.withdraw()
+        self.withdraw(f"the process it belongs to, pid {owner.pid}, ended")
         # The server's threads would keep the process alive past its owner; nothing is left to clean up after withdraw.
         os._exit(0)

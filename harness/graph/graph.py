@@ -36,6 +36,8 @@ from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValu
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.graph_manifest import GraphManifest
+    from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 class GraphFailure(Exception):
@@ -1341,6 +1343,9 @@ class Graph(GraphExplorer):
         # The folder a session's graph is saved in, the session's own folder; none for a graph no session holds, such as
         # the graph tool's, which saves in the folder it loads.
         self.kept_in: Path | None = None
+        # What the nodes the graph holds were read from (CDR 0005 §2), saved with them; none when that is not known,
+        # as for a graph read only in part, or read whole by a load that was not made current.
+        self.manifest: GraphManifest | None = None
         # The pattern overlays this graph applies, each pattern made once, and the project whose patterns they are
         # chosen among; none for a graph no project holds, which chooses among the patterns CDD ships.
         self.applied_patterns = PatternOverlays()
@@ -1449,6 +1454,12 @@ class Graph(GraphExplorer):
             self.overlays = list(overlays or [])
             return self.reads.edited_files(_builds_apart(call))
 
+    def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
+        """Make the graph hold the whole working copy as it is now before it is read: every practice it holds read
+        from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
+        saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
+        return self.reads.current(_builds_apart(call))
+
     @mcp
     @agent_tool
     def refresh(self, paths: list[str], call: ToolCall | None = None) -> GraphLoaded:
@@ -1465,9 +1476,12 @@ class Graph(GraphExplorer):
     def save_json(self) -> GraphSaved:
         """Write the serialized graph and answer with the path written. A session's graph is written into the session's own folder (``.sessions/<session>/graph.json``), never the project's ``.context``; a graph no session holds is written into the loaded folder's ``.context``. Name the path it answers when you render from the graph, so the render draws this graph and not an older one saved elsewhere.
 
-        Practices already on disk that are not part of this load stay in the file.
+        Practices already on disk that are not part of this load stay in the file. The graph is saved with the manifest of the files it was read from when it knows them, so the next session that opens it reads again only the files changed since.
         """
-        return GraphSaved("" if self.scope.folder is None else str(self.saved_file.save(SavedGraph.from_graph(self))))
+        if self.scope.folder is None:
+            return GraphSaved("")
+        saved = SavedGraph.from_graph(self)
+        return GraphSaved(str(self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))))
 
     @property
     def saved_file(self) -> SavedGraphFile:

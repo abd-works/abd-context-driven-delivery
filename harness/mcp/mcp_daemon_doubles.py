@@ -16,6 +16,7 @@ class RecordingProcess:
     """A process that records that it was asked to stop."""
 
     def __init__(self) -> None:
+        self.pid = 0
         self.stopped = False
 
     def stop(self, wait_seconds: float) -> None:

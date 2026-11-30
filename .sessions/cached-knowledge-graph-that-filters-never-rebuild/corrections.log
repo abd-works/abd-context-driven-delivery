@@ -1,0 +1,7 @@
+2026-11-30 — prompt queue for the approved CDR 0005 plan
+Mistake: queued the whole plan as one card ("Build CDR 0005 ...") with the ten build steps as that card's steps.
+Correction: the person wanted each step of the plan as its own card on the queue. Replaced the one card with ten cards, one per CDR 0005 build step, in plan order.
+Source of the behaviour: the prompt.submit hook's guidance says new work goes on as "a card of its own" with its parts given as steps (set_steps), which reads as one card per request.
+2026-11-30 — robots for dependent and decision cards
+Mistake: started a new robot (Rivet) for card ff8fa897faf2, whose stories wait on Bolt's cache cards, and let the queue's handouts put the two [decision required] cards on robots of their own (Gizmo, Pixel).
+Correction: the person asked why so many agents and to put dependent tasks together. Moved ff8fa897faf2 to Bolt, right after a47a3fba1e59 (the last cache card it waits on), and took the decision cards off any robot. Rule: a card that waits on another robot's card goes to that robot, after it; a decision card goes to no robot.

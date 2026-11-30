@@ -14,6 +14,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# The folder beside the code where a folder keeps its documents: model documents, module cards, story maps.
+CONTEXT_FOLDER = ".context"
+
 SKIPPED_FOLDERS = frozenset(
     {
         ".codeql",
@@ -52,13 +55,15 @@ def skips_folder(name: str) -> bool:
     return name.startswith(".") and not name.startswith(".examples")
 
 
-def scanned_files(root: Path, suffixes: set[str] | None = None) -> list[Path]:
-    """Every file under ``root`` outside skipped folders, sorted; only ``suffixes`` when given."""
+def scanned_files(root: Path, suffixes: set[str] | None = None, entering_context: bool = False) -> list[Path]:
+    """Every file under ``root`` outside skipped folders, sorted; only ``suffixes`` when given. With entering_context,
+    each folder's ``.context`` is entered too, where a practice keeps the documents it reads, such as model documents,
+    module cards, and story maps."""
     found: list[Path] = []
     if not root.is_dir():
         return found
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [name for name in dirnames if not skips_folder(name)]
+        dirnames[:] = [name for name in dirnames if (entering_context and name == CONTEXT_FOLDER) or not skips_folder(name)]
         found.extend(
             Path(dirpath) / name
             for name in filenames

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from harness.process.log_timestamp import LogTimestamp
+
 # The size a log reaches before its lines move to the previous file. A session's log of a week's work is well under a
 # megabyte, so the cap is only reached by a log that is written far more than it is read.
 LOG_SIZE_LIMIT_BYTES = 4 * 1024 * 1024
@@ -40,6 +42,15 @@ class CappedLogFile:
         except PermissionError:
             return False
         return True
+
+    def write_line(self, text: str) -> None:
+        """Add one line to the log, stamped with the time it was written, such as a server's start or stop. A log whose
+        folder is not there takes no line: the folder may be a worktree that is being removed as its server stops."""
+        if not self.path.parent.is_dir():
+            return
+        self.roll_when_full()
+        with open(self.path, "a", encoding="utf-8") as log:
+            log.write(f"{LogTimestamp.now()} {text}\n")
 
     def last_lines(self, count: int) -> str:
         """The log's last count lines, as a server that did not start reports them; ``(no log)`` when there is none."""

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, files_read_under
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -25,7 +25,7 @@ from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, StoryMapFiles, is_story_map_file
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -146,6 +146,21 @@ class StoriesReading(PracticeReading):
     def _story_files(self, on_file=None):
         """The story maps and story tests under the practice's root, each node naming its file from the root."""
         return self.practice.story_files(self.root, on_file)
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file in the folders root's story files sit in (root and, for a project's ``.context``, the story_tests
+        beside it), in a ``.context`` or not, with an ending a story map, a scenarios file, or a story test in a code
+        format the practice reads may have; each story map saved as JSON there; and the nearest story map at or above
+        root, which a map kept above it is read from."""
+        files = StoryMapFiles(root)
+        readers = self.practice.story_files(root).code_readers
+        code = {Path(ending).suffix for reader in readers for ending in reader.story_file_suffixes}
+        code |= {suffix for reader in readers if isinstance(reader, ScriptStoryMap) for suffix in reader.language.suffixes}
+        suffixes = {*STORY_MAP_SUFFIXES, *self.practice.formats.suffixes, *code}
+        found = {path for folder in files.story_folders() for path in files_read_under(folder, suffixes)}
+        found |= {path for folder in files.story_folders() for path in files_read_under(folder, {".json"}) if path.name == STORY_GRAPH_FILE}
+        nearest = files.nearest()
+        return sorted(found | ({nearest} if nearest is not None else set()))
 
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link

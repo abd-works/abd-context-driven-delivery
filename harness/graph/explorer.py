@@ -15,20 +15,31 @@ from harness.markdown.markdown import link_words
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+    from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.graph.node_filter import Filter
     from harness.guidance.guidance import PracticeGuidance
 
 
 class GraphLoaded:
-    """What a load did: the saved graph read back, the working copies scanned, or the edited files read."""
+    """What a load did: the saved graph read back, the working copies scanned, or the edited files read; and, when it
+    rebuilt the whole graph, why, so a rebuild is never silent."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, rebuilt: GraphRebuilt | None = None) -> None:
         self._message = message
+        self._rebuilt = rebuilt
 
     @property
     @data_field
     def message(self) -> str:
-        return self._message
+        if self._rebuilt is None:
+            return self._message
+        return f"{self._message} Rebuilt the whole graph: {self._rebuilt.reason}."
+
+    @property
+    @data_field
+    def rebuilt_because(self) -> str:
+        """Why the load rebuilt the whole graph; empty when it did not."""
+        return "" if self._rebuilt is None else self._rebuilt.reason
 
 
 class GraphSaved:

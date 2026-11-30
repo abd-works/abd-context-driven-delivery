@@ -22,7 +22,7 @@ from harness.graph.saved_graph import NodeIdentity
 from harness.graph.saved_graph import FactValue
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, context_documents
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.markdown.markdown import MarkdownText
 from harness.graph.model_node import schema_sync_paused
@@ -217,6 +217,12 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         """DDD's own graph rules, then the rules of the practice it extends, whose part it holds."""
         extended = self.practice.working_set.extended
         return {**super().own_graph_checks(), **(extended.reading.graph_checks if extended is not None else {})}
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every document in a ``.context`` under root: each bounded context's ``bounded-context.md``, the domain models
+        and bounded-context maps, and the module cards whose words are facts of each context and aggregate. Its classes
+        come from Clean Engineering's reading of the code, whose files that practice names."""
+        return context_documents(root)
 
     def read_working_copy(self) -> None:
         """Read the practice's folder; a folder not written yet, such as a session's code root, holds no contexts.

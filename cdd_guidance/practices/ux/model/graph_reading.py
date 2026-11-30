@@ -20,7 +20,7 @@ from harness.graph.model_node import schema_sync_paused
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.practice_node_types import PracticeNodeTypes
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, files_read_under
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -85,6 +85,11 @@ class UxReading(PracticeReading):
     def root(self) -> Path:
         """The folder the practice reads its UX maps from."""
         return Path(self.in_graph.source_root)
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file under root, in a ``.context`` or not, with an ending one of the practice's map formats reads: each
+        is read to see whether it holds a UX map."""
+        return files_read_under(root, {suffix for format in _UxMapFiles(self)._formats for suffix in format.map_file_suffixes})
 
     def read_working_copy(self) -> None:
         """Read each UX map file under the root, or among the edited files, onto the graph, then link every screen and

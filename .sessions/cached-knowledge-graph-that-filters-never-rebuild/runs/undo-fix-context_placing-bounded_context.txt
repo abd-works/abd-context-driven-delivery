@@ -1,0 +1,5 @@
+fix taken out: context_placing; edit: bounded_context; 7 s
+  ddd edges: only held 0, only built 4
+    only built: ["belongsTo", "ddd:Aggregate:src/account-credentials", "ddd:BoundedContext:src:onboarding"]
+    only built: ["belongsTo", "ddd:Aggregate:src/customer", "ddd:BoundedContext:src:onboarding"]
+    only built: ["owns", "ddd:BoundedContext:src:onboarding", "ddd:Aggregate:src/account-credentials"]

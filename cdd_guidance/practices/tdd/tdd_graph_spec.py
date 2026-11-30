@@ -12,9 +12,22 @@ from cdd_guidance.practices.bdd.rules.rule_examples import spec_fixture
 from cdd_guidance.practices.stories.rules.rule_examples import stories_fixture
 from cdd_guidance.practices.tdd.rules import BY_SLUG
 from cdd_guidance.practices.tdd.rules.rule_examples import SPEC_REACHING_A_PROCESS, assert_tdd_example_pair
-from harness.graph.rule_fixture import RulePair
+from cdd_guidance.practices.bdd.bdd import Bdd
+from harness.graph.rule_fixture import RuleFixture, RulePair
 
 _STORY_EXAMPLES = Path(__file__).resolve().parent / "practices" / "stories" / "model" / "typescript" / "_examples"
+# A spec whose first describe holds its example inside a context, a level deeper than the second describe's example: its
+# parse lists the second describe's example first, its source the first describe's.
+_SPEC_OPENING_WITH_A_DEEPER_EXAMPLE = """
+with description("a cart"):
+    with context("that is empty"):
+        with it("should total nothing"):
+            pass
+
+with description("a till"):
+    with it("should open"):
+        pass
+"""
 
 def story_pair(slug: str) -> RulePair:
     root = _STORY_EXAMPLES / slug
@@ -35,6 +48,24 @@ with description("a test file TDD checks in the graph") as self:
             fixture = spec_fixture(SPEC_REACHING_A_PROCESS, filename="widget_heavy_spec.py")
             spec = next(iter(fixture.practice.reading.in_graph.nodes("Spec")))
             expect((spec.get_fact("tier"), fixture.hits(BY_SLUG["unit-tier-fakes-every-boundary"]))).to(equal(("heavy", [])))
+
+    # CDR 0005, graph_incremental_heavy_spec: the subject was taken from the first example in the order the graph held
+    # the examples, which was the parse's order in a fresh build and the source's for a spec a refresh kept, so a refresh
+    # of any other file flipped it; the build now puts the nodes in source order before TDD's overlay reads them.
+    with context("that is a BDD spec whose first describe holds its example deeper than the next describe does"):
+        with before.all:
+            self.fixture = RuleFixture(Bdd, {"widget_spec.py": _SPEC_OPENING_WITH_A_DEEPER_EXAMPLE.strip() + "\n", "gadget_spec.py": "with description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n"})
+            self.subject = lambda: next(spec for spec in self.fixture.practice.reading.in_graph.nodes("Spec") if spec.source.file == "widget_spec.py").get_fact("subject")
+
+        with it("should take the describe its file opens with as its subject"):
+            expect(self.subject()).to(equal("a cart"))
+
+        with context("that is kept by a refresh of another spec"):
+            with before.all:
+                self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "gadget_spec.py")])
+
+            with it("should keep the subject a fresh build gives it"):
+                expect(self.subject()).to(equal("a cart"))
 
     with context("that is a Stories acceptance test"):
         with it("should be flagged for reaching a real socket, and pass once it uses a fake"):

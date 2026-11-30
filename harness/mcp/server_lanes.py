@@ -67,7 +67,7 @@ class ServerLane:
         main, and stop its server, which still runs the removed feature's code; answer what was done, or nothing."""
         said = self.home.return_to_main_when_feature_gone()
         if said:
-            self.daemon.stop()
+            self.daemon.stop("the worktree of the feature it served is gone")
         return said
 
     def tools_for(self, project: Path) -> list[dict[str, Any]]:
