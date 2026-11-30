@@ -2,5 +2,101 @@
   "name": "one-model-many-formats",
   "title": "One Model Many Formats",
   "scope": "feature",
-  "workpath": "harness/graph"
+  "workpath": "harness/graph",
+  "practices": {
+    "stories": {
+      "fidelities": {
+        "scenarios": {
+          "roots": [
+            "../../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source",
+            "../../story_tests/map-work-into-knowledge-graph/find-nodes-for-agent",
+            "../../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back"
+          ],
+          "formats": [
+            "markdown"
+          ]
+        },
+        "acceptance_tests": {
+          "roots": [
+            "../../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source",
+            "../../story_tests/map-work-into-knowledge-graph/find-nodes-for-agent",
+            "../../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back"
+          ]
+        }
+      }
+    },
+    "clean_engineering": {
+      "fidelities": {
+        "code": {
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
+          ]
+        },
+        "model": {
+          "roots": [
+            ".context",
+            "../../cdd_guidance/align/.context"
+          ]
+        },
+        "modules": {
+          "roots": [
+            ".context",
+            "../../cdd_guidance/align/.context"
+          ]
+        }
+      }
+    },
+    "ddd": {
+      "fidelities": {
+        "model": {
+          "roots": [
+            ".context",
+            "../../cdd_guidance/align/.context"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "fidelities": {
+        "behavior": {
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
+          ]
+        },
+        "realization": {
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
+          ]
+        },
+        "development": {
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
+          ]
+        },
+        "hardening": {
+          "roots": [
+            ".",
+            "../../cdd_guidance/align",
+            "../../cdd_guidance/practices/clean_engineering/reading",
+            "../../cdd_guidance/practices/ddd/reading"
+          ]
+        }
+      }
+    }
+  },
+  "guidance": {
+    "version": 2
+  }
 }
