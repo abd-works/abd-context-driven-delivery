@@ -2,5 +2,7 @@
   "name": "one-model-many-formats",
   "title": "One Model Many Formats",
   "scope": "feature",
-  "workpath": "harness/graph"
+  "workpath": "harness/graph",
+  "branch": "one-model-many-formats",
+  "worktree": "C:\\dev\\abd-cdd-one-model-many-formats"
 }
