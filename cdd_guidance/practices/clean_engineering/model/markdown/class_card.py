@@ -12,6 +12,9 @@ members under its heading, read onto a class and written from one.
     - recalculate()                     a private operation, read as `_recalculate`
     ---<<runs>>--> Git                  a dependency on another class
 
+A card may instead gather its members into one section for each concept they serve: a `// Lines` comment at the start
+of a line, then that concept's properties and its operations, with no ``----`` between them.
+
 A sketch writes a class's members more loosely, in a fence under its heading (*SketchFence*).
 """
 
@@ -36,6 +39,8 @@ OPERATIONS = "----"
 CALL = "->"
 NOTE = "//"
 _RELATIONSHIP_KINDS = {"composition", "aggregation", "association"}
+# A member line that declares an operation: its name, after any mark, is followed by its parameters.
+_OPERATION_LINE = re.compile(r"^[+\-#~]?\s*(?:\{static\}\s*)?(?:<<[^>]*>>\s*)?[A-Za-z_]\w*\s*\(")
 
 
 def _property_in(line: str) -> Optional[Property]:
@@ -89,13 +94,17 @@ class ClassCard:
         oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:] if line.strip().startswith("- ")]
         text_lines, dependencies = Relationship.split_off(self._lines[:at])
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))
-        props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
         intent, constructor_line, constructor_notes = self._read_head(head)
         oclass.intent = intent
-        oclass.properties = self._read_properties(props_text)
+        if any(_names_a_concept(line) for line in members.splitlines()):
+            properties, operations = self._read_sections(members)
+        else:
+            props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
+            properties, operations = self._read_properties(props_text), self._read_operations(ops_text)
+        oclass.properties = properties
         for prop in oclass.properties:
             prop.arrow.derive()
-        oclass.operations = self._constructors(constructor_line, constructor_notes) + self._read_operations(ops_text)
+        oclass.operations = self._constructors(constructor_line, constructor_notes) + operations
         for relationship in dependencies:
             oclass.arrows.place(relationship)
 
@@ -129,11 +138,35 @@ class ClassCard:
                 constructor.add_invariant(note)
         return constructors
 
+    def _read_sections(self, text: str) -> Tuple[List[Property], List[Operation]]:
+        """The properties and operations of members gathered into one section for each concept: each `// concept` line
+        opens a section, and each member line in it is an operation when its name is followed by its parameters, else a
+        property; the notes and calls under a member are its own."""
+        props: List[Property] = []
+        ops: List[Operation] = []
+        concept, last = "", None
+        for line in text.splitlines():
+            stripped = line.strip()
+            if _names_a_concept(line):
+                concept, last = stripped[len(NOTE):].strip(), None
+                continue
+            if not stripped or stripped.startswith("#") or re.fullmatch(r"-{4}", stripped):
+                continue
+            if stripped.startswith((NOTE, CALL, "→")):
+                (_note_on_operation if isinstance(last, Operation) else _note_on_property)(last, stripped)
+                continue
+            last = _operation_in(stripped) if _OPERATION_LINE.match(stripped) else _property_in(stripped)
+            if last is None:
+                continue
+            last.concept = concept
+            (ops if isinstance(last, Operation) else props).append(last)
+        return props, ops
+
     def _read_properties(self, text: str) -> List[Property]:
         props: List[Property] = []
         for line in text.splitlines():
             stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
+            if not stripped or stripped.startswith("#") or _names_a_concept(line):
                 continue
             if stripped.startswith((NOTE, CALL)):
                 _note_on_property(props[-1] if props else None, stripped)
@@ -147,7 +180,7 @@ class ClassCard:
         ops: List[Operation] = []
         for line in text.splitlines():
             stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
+            if not stripped or stripped.startswith("#") or _names_a_concept(line):
                 continue
             if stripped.startswith((NOTE, CALL, "→")):
                 _note_on_operation(ops[-1] if ops else None, stripped)
@@ -168,9 +201,13 @@ class ClassCard:
             for operation in constructors:
                 lines.extend(_notes_under(operation.callees, operation.invariant_lines()))
         lines.append(PROPERTIES)
-        lines.extend(self.property_lines(oclass.properties if properties is None else properties))
-        lines.append(OPERATIONS)
-        lines.extend(self.operation_lines(oclass))
+        properties = oclass.properties if properties is None else properties
+        if any(member.concept for member in [*properties, *self._operations_of(oclass)]):
+            lines.extend(self.section_lines(oclass, properties))
+        else:
+            lines.extend(self.property_lines(properties))
+            lines.append(OPERATIONS)
+            lines.extend(self.operation_lines(oclass))
         lines.extend(line for item in oclass.dependencies for line in item.lines())
         if oclass.invariants:
             lines.extend(["", INVARIANTS_LIST, ""])
@@ -184,13 +221,31 @@ class ClassCard:
     def operation_lines(self, oclass: OoadClass) -> List[str]:
         """Each of oclass's operations but its constructor, with the calls and invariants under it; an interface's
         private operations are no part of it."""
+        return [line for operation in self._operations_of(oclass) for line in _operation_lines(operation)]
+
+    def section_lines(self, oclass: OoadClass, properties: List[Property]) -> List[str]:
+        """The members gathered into one section for each concept, in the order the concepts first come: a `// concept`
+        line, then the concept's properties and its operations; members under no concept come first, under no line."""
+        operations = self._operations_of(oclass)
         lines: List[str] = []
-        for operation in oclass.operations:
-            if _builds(oclass, operation) or (is_interface_name(oclass.name) and operation.name.startswith("_")):
-                continue
-            lines.append(_public_line(operation.save()))
-            lines.extend(_notes_under(operation.callees, operation.invariant_lines()))
+        for concept in dict.fromkeys(sorted([member.concept for member in [*properties, *operations]], key=bool)):
+            if concept:
+                lines.append(f"{NOTE} {concept}")
+            lines.extend(self.property_lines([prop for prop in properties if prop.concept == concept]))
+            lines.extend(line for operation in operations if operation.concept == concept for line in _operation_lines(operation))
         return lines
+
+    @staticmethod
+    def _operations_of(oclass: OoadClass) -> List[Operation]:
+        """oclass's operations a card lists below its properties: all but its constructor, and none of an interface's
+        private ones."""
+        return [operation for operation in oclass.operations
+                if not (_builds(oclass, operation) or (is_interface_name(oclass.name) and operation.name.startswith("_")))]
+
+
+def _operation_lines(operation: Operation) -> List[str]:
+    """An operation's line, with the calls and invariants under it."""
+    return [_public_line(operation.save()), *_notes_under(operation.callees, operation.invariant_lines())]
 
 
 def _paragraphs(lines: List[str]) -> str:
@@ -244,6 +299,12 @@ def _without_access(line: str) -> Tuple[str, Optional[str]]:
         return line, None
     kind = marked.group(1).lower()
     return line[marked.end():].strip(), kind if kind in _RELATIONSHIP_KINDS else None
+
+
+def _names_a_concept(line: str) -> bool:
+    """Whether line is a `//` comment written at the start of the line, between members, naming the concept the members
+    below it serve (``// Lines``), rather than a note set in under the member above it."""
+    return line.startswith(NOTE)
 
 
 def _note_on_property(prop: Optional[Property], stripped: str) -> None:

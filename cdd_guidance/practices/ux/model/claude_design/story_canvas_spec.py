@@ -311,11 +311,18 @@ with description("a Claude Design story map") as self:
 
         with it("lays the boxes side by side, each as wide as a card, scrolling inside the dock so none goes past its right edge"):
             expect(self.page).to(contain(".sm-dock{flex:0 0 auto;display:flex;gap:8px;box-sizing:border-box;padding:0 8px 8px;overflow-x:auto"))
-            expect(self.page).to(contain(".sm-card{flex:0 0 360px;width:360px;height:100%"))
+            expect(self.page).to(contain(".sm-box{display:flex;height:100%;flex-grow:0;flex-shrink:0}"))
 
         with it("gives each box its Language, Examples and Model sections, in that order"):
-            sections = [self.page.index(f'<div class="sm-card-section">{name}') for name in ("Language", "Examples", "Model")]
+            sections = [self.page.index(f'data-card="{part} {{{{box.key}}}}"') for part in ("language", "examples", "model")]
             expect(sections).to(equal(sorted(sections)))
+
+        with it("folds each section from its heading, which shows whether it is folded"):
+            expect(self.page).to(contain('<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="model {{box.key}}"><span class="sm-fold">{{box.modelMark}}</span>Model</div>'))
+            expect(self.page).to(contain('<sc-if value="{{box.modelOpen}}" hint-placeholder-val="{{ true }}">'))
+
+        with it("puts a handle on each box's right-hand edge that drags its width"):
+            expect(self.page).to(contain('<div class="sm-box-resize" role="separator" aria-orientation="vertical" title="Drag to widen or narrow this box" data-card="{{box.key}}" onPointerDown="{{box.startResize}}"></div>'))
 
         with it("closes a box with its ×, which names the box"):
             expect(self.page).to(contain('aria-label="Close the class box" data-card="{{box.key}}">×</span>'))

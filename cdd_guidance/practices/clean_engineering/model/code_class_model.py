@@ -7,6 +7,7 @@ import re
 from functools import cached_property
 from typing import List, Optional
 
+from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_lines
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
@@ -390,17 +391,22 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         with the body kept from the previous file. A contract writes no constructor and no private operation."""
         contract = oclass.is_contract
         groups: List[List[str]] = []
-        properties = [line for prop in oclass.properties for line in prop.note_lines() + prop.lines(contract)]
+        concept_comment = lambda text: f"{self.language.indent}{self.language.comment(text)}"
+        properties = concept_lines(oclass.properties, lambda prop: prop.note_lines() + prop.lines(contract), concept_comment)
         if properties:
             groups.append(properties)
         constructor = oclass.constructor()
         if not contract and (constructor is not None or oclass.properties):
             groups.append(oclass.constructor_lines(constructor, self._constructor_body(oclass, constructor, kept)))
+        # The operations name their concepts afresh, as the properties above them do: a reader takes each part apart.
+        concept = ""
         for operation in oclass.operations:
             if operation is constructor or (contract and operation.name.startswith("_")):
                 continue
             previous = kept.operation_body(oclass.name, operation.name)
-            groups.append(self.render_operation(oclass, operation, previous))
+            above = [concept_comment(f"{CONCEPT} {operation.concept}")] if operation.concept and operation.concept != concept else []
+            concept = operation.concept or concept
+            groups.append(above + self.render_operation(oclass, operation, previous))
         return groups
 
     def render_operation(self, oclass: CodeClass, operation: CodeOperation, previous: CodeBody) -> List[str]:

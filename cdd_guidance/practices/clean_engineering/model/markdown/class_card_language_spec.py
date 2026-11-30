@@ -72,3 +72,46 @@ with description("a class card that opens with its language") as self:
 
         with it("should write the language under the heading, above the members, as it was read"):
             expect(self.written).to(contain(f"Cart\n\n{LANGUAGE}\n\n+ Cart("))
+
+
+# A card whose members are gathered into one section for each concept they serve: a comment naming the concept, written at
+# the start of a line, then that concept's properties and its operations, with no ---- between them.
+CONCEPT_CARD = """# cart
+
+## **Cart**
+
+------
+// Lines
++ << composition >> lines: Line[]
+	// at most 5
++ addLine(plan: Plan): Line
+	// stores
+// Price
++ monthlyCharge: number
+// Voucher
++ applyVoucher(voucher: AppliedVoucher): void
+"""
+
+
+with description("a class card whose members sit in one section for each concept") as self:
+    with before.each:
+        self.model = MarkdownCleanEngineeringModel().parse(CONCEPT_CARD)
+        self.cart = self.model.modules[0].classes[0]
+
+    with it("should read each section's properties as properties and its operations as operations"):
+        expect(([prop.name for prop in self.cart.properties], [op.name for op in self.cart.operations])).to(
+            equal((["lines", "monthlyCharge"], ["addLine", "applyVoucher"])))
+
+    with it("should give each member the concept of the section it sits in"):
+        expect([member.concept for member in [*self.cart.properties, *self.cart.operations]]).to(equal(["Lines", "Price", "Lines", "Voucher"]))
+
+    with it("should not take a concept comment as a note on the property above it"):
+        expect(self.cart.properties[0].notes()).to(equal(["at most 5"]))
+
+    with it("should not take a concept comment as an invariant of the operation above it"):
+        expect([invariant.text for invariant in self.cart.operations[0].invariants]).to(equal(["stores"]))
+
+    with it("should write each concept's section once, its properties then its operations"):
+        expect(self.model.render(self.model)).to(contain(
+            "------\n// Lines\n+ << composition >> lines: Line[]\n\t// at most 5\n+ addLine(plan: Plan): Line\n\t// stores\n"
+            "// Price\n+ monthlyCharge: number\n// Voucher\n+ applyVoucher(voucher: AppliedVoucher): void"))

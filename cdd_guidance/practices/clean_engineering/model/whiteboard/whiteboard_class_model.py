@@ -38,6 +38,7 @@ from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import link_words
 from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks
+from cdd_guidance.practices.clean_engineering.model.concepts import concept_lines, concept_named
 
 NOTE = "// "
 """How an invariant starts on a card, as the model document writes it."""
@@ -168,9 +169,12 @@ class _BoardText:
                 parts[-1].append(line)
         found = parts[part] if len(parts) > part else []
         members: List[Tuple[str, List[str]]] = []
+        concept = ""
         for line in found:
             if line[:2] in ("+ ", "- "):
-                members.append((line[2:], []))
+                members.append((line[2:], [], concept))
+            elif line.startswith(NOTE) and concept_named(line[len(NOTE):]) is not None:
+                concept = concept_named(line[len(NOTE):])
             elif line.startswith(NOTE) and members:
                 members[-1][1].append(line[len(NOTE):].strip())
         return members
@@ -225,15 +229,13 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         card, which reads as a box border, so the parts are parted by a short dashed line instead."""
         lines = [f"*{' '.join(f'«{item}»' for item in self.stereotypes)}*"] if self.stereotypes else []
         lines.append(f"**{self.name}**")
-        for line, prop in zip(self.property_lines(), self.properties):
-            lines.extend([line, *self._governed_by(prop)])
+        own = dict(zip(map(id, self.properties), self.property_lines()))
+        lines.extend(concept_lines(self.properties, lambda prop: [own[id(prop)], *self._governed_by(prop)], lambda text: f"{NOTE}{text}"))
         lines.append(SPLIT)
-        for item in self.operations:
-            lines.append(
-                f"{'- ' if item.name.startswith('_') else '+ '}{item.name}({', '.join(parameter.save() for parameter in item.parameters)})"
-                f"{(': ' + item.return_type) if item.return_type else ''}"
-            )
-            lines.extend(self._governed_by(item))
+        lines.extend(concept_lines(self.operations, lambda item: [
+            f"{'- ' if item.name.startswith('_') else '+ '}{item.name}({', '.join(parameter.save() for parameter in item.parameters)})"
+            f"{(': ' + item.return_type) if item.return_type else ''}",
+            *self._governed_by(item)], lambda text: f"{NOTE}{text}"))
         if self.invariants:
             lines.append(SPLIT)
             lines.extend(f"{NOTE}{item}" for item in self.invariants)
@@ -258,16 +260,18 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         under it, and the invariants at the bottom that no single member governs."""
         self.stereotypes = text.stereotypes
         self.properties = []
-        for line, notes in text.members(0):
+        for line, notes, concept in text.members(0):
             prop = Property.from_signature(line) or Property(name=line.strip())
+            prop.concept = concept
             for note in notes:
                 prop.add_invariant(note)
             self.properties.append(prop)
         self.operations = []
-        for line, notes in text.members(1):
+        for line, notes, concept in text.members(1):
             operation = Operation.from_signature(line)
             if operation is None:
                 continue
+            operation.concept = concept
             for note in notes:
                 operation.add_invariant(note)
             self.operations.append(operation)

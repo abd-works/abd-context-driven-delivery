@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Iterator
 
+from cdd_guidance.practices.clean_engineering.model.concepts import carry_concepts, concept_above, concept_named
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     MODULE_FUNCTION_HOLDER,
     Module,
@@ -148,6 +149,11 @@ class CFamilyParse:
         oclass.operations = self._methods_from_body() + self._bodiless_members()
         self._prepend_constructors(oclass)
         oclass.properties = self._fields_from_body()
+        lines = self._text.split("\n")
+        for operation in oclass.operations:
+            operation.concept = concept_above(lines, getattr(operation, "line", None), "//") or ""
+        carry_concepts(oclass.properties)
+        carry_concepts(oclass.operations)
         self._derive_member_relationships(oclass)
         self._load_body_facts(oclass)
 
@@ -458,7 +464,11 @@ class CFamilyParse:
             seen.add(match.group("name"))
             field = self._field(match, len(fields) + 1)
             for note in self._comments_above(outside[cursor : match.start()]):
-                field.take_note(note)
+                named = concept_named(note)
+                if named is not None:
+                    field.concept = named
+                else:
+                    field.take_note(note)
             fields.append(field)
             cursor = match.end()
         return fields

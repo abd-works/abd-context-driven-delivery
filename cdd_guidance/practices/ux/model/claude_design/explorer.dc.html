@@ -64,7 +64,10 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-dock{flex:0 0 auto;display:flex;gap:8px;box-sizing:border-box;padding:0 8px 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
 .sm-card-divider::before{content:'';flex:1;height:3px;border-radius:2px;background:#3A3A40}
 .sm-card-divider:hover::before{background:#E8A46B}
-.sm-card{flex:0 0 360px;width:360px;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
+.sm-box{display:flex;height:100%;flex-grow:0;flex-shrink:0}
+.sm-box-resize{flex:0 0 6px;cursor:col-resize;touch-action:none;border-radius:3px}
+.sm-box-resize:hover{background:#E8A46B}
+.sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
 .sm-card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .sm-card-title{flex:1 1 auto;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
 .sm-card-close{cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
@@ -72,6 +75,9 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#C8C8D0}
 .sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#E8A46B}
 .sm-card-head+.sm-card-section{margin-top:0;padding-top:0;border-top:0}
+.sm-card-section[role=button]{cursor:pointer}
+.sm-card-section[role=button]:hover{color:#F0BC8C}
+.sm-fold{display:inline-block;width:12px}
 .sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
 .sm-card-none{font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
 .sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
@@ -124,19 +130,28 @@ __IMPORTS__
 <div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startDockResize}}"></div>
 <div class="sm-dock sm-panel" style="{{dockStyle}}" onClick="{{pickInDock}}">
 <sc-for list="{{boxes}}" as="box" hint-placeholder-count="2">
+<div class="sm-box" style="{{box.style}}">
 <div class="sm-card" data-box="{{box.key}}">
 <div class="sm-card-head"><span class="sm-card-title">{{box.title}}</span><span class="sm-card-close" role="button" title="Close" aria-label="Close the class box" data-card="{{box.key}}">×</span></div>
-<div class="sm-card-section">Language</div>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="language {{box.key}}"><span class="sm-fold">{{box.languageMark}}</span>Language</div>
+<sc-if value="{{box.languageOpen}}" hint-placeholder-val="{{ true }}">
 <sc-if value="{{box.hasLanguage}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body"><sc-for list="{{box.language}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-if>
 <sc-if value="{{box.noLanguage}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">No language written for this class</div></sc-if>
-<div class="sm-card-section">Examples<span class="sm-card-scope">{{box.scope}}</span></div>
+</sc-if>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="examples {{box.key}}"><span class="sm-fold">{{box.examplesMark}}</span>Examples<span class="sm-card-scope">{{box.scope}}</span></div>
+<sc-if value="{{box.examplesOpen}}" hint-placeholder-val="{{ true }}">
 <sc-for list="{{box.tables}}" as="table" hint-placeholder-count="1">
 <div class="sm-ex-title">{{table.title}}</div>
 <div class="sm-ex-grid" style="{{table.grid}}"><sc-for list="{{table.cells}}" as="cell" hint-placeholder-count="4"><div class="{{cell.cls}}">{{cell.text}}</div></sc-for></div>
 </sc-for>
 <sc-if value="{{box.noExamples}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">{{box.examplesNote}}</div></sc-if>
-<div class="sm-card-section">Model</div>
+</sc-if>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="model {{box.key}}"><span class="sm-fold">{{box.modelMark}}</span>Model</div>
+<sc-if value="{{box.modelOpen}}" hint-placeholder-val="{{ true }}">
 <div class="sm-card-body"><sc-for list="{{box.model}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div>
+</sc-if>
+</div>
+<div class="sm-box-resize" role="separator" aria-orientation="vertical" title="Drag to widen or narrow this box" data-card="{{box.key}}" onPointerDown="{{box.startResize}}"></div>
 </div>
 </sc-for>
 </div>
@@ -187,11 +202,35 @@ if (open.indexOf(key) < 0) this.setState({ boxes: open.concat([key]) });
 closeBox(key) {
 this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key) });
 }
+boxWidth(key) {
+return ((this.state && this.state.widths) || {})[key] || 360;
+}
+startBoxResize(key, event) {
+// A box's right-hand edge drags its width, no narrower than 240px; the boxes to its right move along, inside the dock.
+if (event && event.preventDefault) event.preventDefault();
+const startX = event.clientX;
+const startWidth = this.boxWidth(key);
+const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.max(240, startWidth + (moved.clientX - startX)) }) });
+const stop = () => {
+window.removeEventListener('pointermove', move);
+window.removeEventListener('pointerup', stop);
+};
+window.addEventListener('pointermove', move);
+window.addEventListener('pointerup', stop);
+}
+foldSection(section) {
+// A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.
+const folded = (this.state && this.state.folded) || {};
+this.setState({ folded: Object.assign({}, folded, { [section]: !folded[section] }) });
+}
 pickInDock(event) {
-// A click on a box's close mark closes that box; a click on a class a box names opens that class's box to the right.
+// A click on a box's close mark closes that box; a click on a section's heading folds or unfolds that section; a click
+// on a class a box names opens that class's box to the right.
 const target = event && event.target && event.target.closest ? event.target : null;
 const close = target ? target.closest('.sm-card-close') : null;
 if (close) { this.closeBox(close.getAttribute('data-card')); return; }
+const section = target ? target.closest('.sm-card-section') : null;
+if (section) { this.foldSection(section.getAttribute('data-card')); return; }
 const term = target ? target.closest('.sm-term') : null;
 if (term) this.openBox(term.getAttribute('data-card'));
 }
@@ -413,9 +452,14 @@ return { tables: this.exampleTables(rows), where: where };
 const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
 const card = cards[key];
 const shown = examplesOf(key);
+const folded = (this.state && this.state.folded) || {};
+const open = (part) => !folded[part + ' ' + key];
 return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 model: this.termParts(card.model, card.links), tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
-examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where };
+examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
+languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
+style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
+languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
 });
 const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: '', t: [{ x: '', i: [] }] };
 const step = scen.t[st.t] || scen.t[0] || { x: '', i: [] };

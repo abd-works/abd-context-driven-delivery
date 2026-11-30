@@ -13,6 +13,7 @@ import tokenize
 from pathlib import Path
 from typing import Iterator, List, Optional
 
+from cdd_guidance.practices.clean_engineering.model.concepts import carry_concepts, concept_above, concept_named
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     MODULE_FUNCTION_HOLDER,
     UnreadableSource,
@@ -85,7 +86,11 @@ class PythonProperty(CodeProperty):
         while start > 0 and lines[start - 1].strip().startswith("#"):
             start -= 1
         for line in lines[start:first]:
-            self.take_note(line.strip().lstrip("#"))
+            named = concept_named(line.strip().lstrip("#"))
+            if named is not None:
+                self.concept = named
+            else:
+                self.take_note(line.strip().lstrip("#"))
         self.arrow.derive()
 
     def lines(self, contract: bool) -> List[str]:
@@ -393,6 +398,11 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         lines = self._text.split("\n")
         for prop in oclass.properties:
             prop.take_comments_above(lines)
+        functions = [child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        for operation, child in zip(oclass.operations, functions):
+            operation.concept = concept_above(lines, min([child.lineno, *(item.lineno for item in child.decorator_list)]), "#") or ""
+        carry_concepts(oclass.properties)
+        carry_concepts(oclass.operations)
         return oclass
 
     def _stereotypes_above(self, node: ast.ClassDef) -> list[str]:

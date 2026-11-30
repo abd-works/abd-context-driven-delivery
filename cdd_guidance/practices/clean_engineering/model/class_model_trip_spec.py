@@ -48,6 +48,38 @@ with description("a class model rendered to markdown") as self:
         with it("should write the file as the person wrote it: front matter, descriptions, group headings, notes and calls"):
             expect(self.back).to(equal(self.written))
 
+    with context("whose members a person gathered under concept comments"):
+        with before.each:
+            # Cart's members in one section for each concept, its properties then its operations, with no ---- between.
+            self.written = _model("ordering").replace(
+                "+ customer_id: str\n", "// Cart\n+ customer_id: str\n", 1).replace(
+                "+ << composition >> lines: list[CartLine]", "// Lines\n+ << composition >> lines: list[CartLine]", 1).replace(
+                "----\n+ add(book: Book, quantity: int): CartLine", "+ add(book: Book, quantity: int): CartLine", 1).replace(
+                "+ total(): int\n", "// Price\n+ total(): int\n", 1).replace(
+                "+ check_out(payment: Payment): Order", "// Placing the order\n+ check_out(payment: Payment): Order", 1)
+
+        with it("should write the comments back from its drawing, over the markdown the drawing was made from"):
+            drawing = self.practice.render("drawio", self.written, source="markdown").content
+            expect(self.practice.render("markdown", drawing, source="drawio", previous=self.written).content).to(equal(self.written))
+
+        with it("should write the comments back from its drawing alone"):
+            drawing = self.practice.render("drawio", self.written, source="markdown").content
+            expect(self.practice.render("markdown", drawing, source="drawio").content).to(
+                contain("// Lines\n+ << composition >> lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
+
+        with it("should write the comments back from its whiteboard"):
+            board = self.practice.render("whiteboard", self.written, source="markdown").content
+            expect(self.practice.render("markdown", board, source="whiteboard", previous=self.written).content).to(equal(self.written))
+
+        with it("should write the comments back from its code"):
+            code = self.practice.render("python", self.written, source="markdown").content
+            back = self.practice.render("markdown", code, source="python").content
+            expect(back).to(contain("// Lines\n+ << composition >> lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
+            expect(back).to(contain("// Price\n+ total(): int"))
+
+        with it("should write the comments back when the markdown is written again"):
+            expect(self.practice.render("markdown", self.written, source="markdown").content).to(equal(self.written))
+
     with context("from its whiteboard, over the markdown the whiteboard was made from"):
         with before.each:
             self.written = _model("fulfilment")

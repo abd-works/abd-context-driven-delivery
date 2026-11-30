@@ -330,6 +330,40 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); return explorer.renderVals().boxesOpen;")
             expect(shown).to(equal(False))
 
+    with context("whose box's sections are folded"):
+        with it("should open each box with its Language, Examples and Model sections unfolded"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
+            expect(shown).to(equal([True, True, True, "▾"]))
+
+        with it("should fold only the section whose heading is clicked"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'examples " + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
+            expect(shown).to(equal([True, False, True, "▸"]))
+
+        with it("should unfold a folded section when its heading is clicked again"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const fold = () => explorer.renderVals().pickInDock(click('sm-card-section', 'model " + CART_CARD + "')); fold(); fold(); return boxes()[0].modelOpen;")
+            expect(shown).to(equal(True))
+
+        with it("should leave the same section of another box as it was"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'language " + CART_CARD + "')); return boxes().map((box) => box.languageOpen);")
+            expect(shown).to(equal([False, True]))
+
+    with context("whose box's right-hand edge is dragged"):
+        with it("should open each box 360px wide"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].style;")
+            expect(shown).to(equal("width: 360px; flex-basis: 360px"))
+
+        with it("should make the box wider by as much as its edge is dragged right"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); boxes()[0].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 640 }); return boxes()[0].style;")
+            expect(shown).to(equal("width: 500px; flex-basis: 500px"))
+
+        with it("should keep the box no narrower than 240px"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); boxes()[0].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 0 }); return boxes()[0].style;")
+            expect(shown).to(equal("width: 240px; flex-basis: 240px"))
+
+        with it("should widen only the box whose edge is dragged"):
+            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); boxes()[1].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 540 }); listeners.pointerup(); return boxes().map((box) => box.style);")
+            expect(shown).to(equal(["width: 360px; flex-basis: 360px", "width: 400px; flex-basis: 400px"]))
+
     with context("whose dock's divider is dragged"):
         with it("should make the dock taller by as much as the divider is dragged up"):
             style = _clicked(self.explorer, "explorer.renderVals().startDockResize({ clientY: 500, preventDefault() {} }); listeners.pointermove({ clientY: 400 }); return explorer.renderVals().dockStyle;")
