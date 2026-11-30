@@ -199,7 +199,12 @@ class DeclaredOutputs:
         """The code formats the fidelity writes as a folder for each module, such as Clean Engineering's ``{module}/``:
         each code format one of whose declared paths is a folder. A file it declares in that folder beside it, such as
         ``{module}/{module}.py``, says where a render writes."""
-        return [label for label in self.outputs if Format(label).is_code and any(name.endswith("/") for name in self.paths_in(label))]
+        return list(self._code_folders)
+
+    @functools.cached_property
+    def _code_folders(self) -> tuple[str, ...]:
+        """code_folders, worked out once: a page asks every fidelity about every file it lists."""
+        return tuple(label for label in self.outputs if Format(label).is_code and any(name.endswith("/") for name in self.paths_in(label)))
 
     def includes(self, path: str, format: str = "") -> bool:
         """Whether path, written from the project's root or absolute, is a file one of the outputs names, in format when

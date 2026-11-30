@@ -4,11 +4,11 @@ Grouped by cause from every `install-failures.md` under `.sessions/` (CDD checko
 
 ## 1. Installer started under the wrong Python (3.11 from another tool's venv)
 
-- **Seen:** 2 times, both 2026-11-27, on `babac3c18`: `/install-latest` from the CDD main chat; `/harness:installation:install` from the pml-web chat.
+- **Seen:** 3 times. 2026-11-27 on `babac3c18`: `/install-latest` from the CDD main chat; `/harness:installation:install` from the pml-web chat. 2026-11-30 on `1efac2585`: `/harness:installation:install` from the pml-web chat again. The code fix below has not landed, so it keeps coming back.
 - **Signature:** `SyntaxError: invalid syntax` at `type CollectionEntry = object` (`harness/agent_tools/agent_tools.py:25`) while importing `harness.hooks`.
 - **Cause:** the bare `python` on PATH is `C:\Users\thoma\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe` (3.11.15). CDD needs 3.12+. The slash commands tell the chat to run `python …install.py`, and `install-latest.py` passes on `sys.executable`.
-- **Fix that worked:** run with the interpreter `~/.cdd/runtime.json` pins, `C:\dev\abd-context-driven-delivery\.venv\Scripts\python.exe`. Held both times.
-- **Recurring, so propose a code fix:** have `scripts/install.py` and `install-latest.py` check `sys.version_info >= (3, 12)` before any import and re-exec under `runtime.json`'s `python` (or fail with that path in the message), and have the install commands name that interpreter instead of bare `python`.
+- **Fix that worked:** run with the interpreter `~/.cdd/runtime.json` pins, `C:\dev\abd-context-driven-delivery\.venv\Scripts\python.exe`. Held all three times.
+- **Code fix (2026-11-30):** `scripts/supported_python.py` runs first in `scripts/install.py`, before any CDD import. Under a Python older than 3.12 it runs the script again under the checkout's `.venv` or `runtime.json`'s `python`, or stops with exit code 3 naming where it looked. `install-latest.py` runs `install.py`, so it gets the same check. The installed commands now name the installing Python by full path instead of bare `python`, which also covers the `-c` commands that import CDD directly. It reaches a project's commands after the runtime is pinned to a commit with the fix and that project is installed again. Watch for this theme coming back after that.
 
 ## 2. Windows file locks while copying into the runtime or plugin folders
 

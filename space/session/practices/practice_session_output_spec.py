@@ -14,7 +14,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from space.session.practices.practice_session_output import LastFormatLeftOut, OutputRootRefused
-from space.session.spec_support.session_roots_examples import REFUND_AGGREGATE, REFUND_DOMAIN, REFUND_STORIES, RETURN_PARCEL_STORIES, RefundOrderSession
+from space.session.spec_support.session_roots_examples import REFUND_AGGREGATE, REFUND_CODE, REFUND_DOMAIN, REFUND_POLICY, REFUND_STORIES, RETURN_PARCEL_STORIES, RefundOrderSession
 
 
 with description("a practice's root in a session") as self:
@@ -252,3 +252,41 @@ with description("a fidelity's chosen formats in a session") as self:
         with it("should keep a format chosen for it in the session's record"):
             self.ia.choose_format("drawio", True)
             expect(self.refund.output("ux", "ia").fields.formats).to(contain("drawio"))
+
+
+class _WatchedPath(Path):
+    """A file whose real path is asked of the file system each time ``resolve`` runs, counted: on Windows each ask is a
+    call to the operating system, which the Files app made for every file of every fidelity."""
+
+    resolved: list[str] = []
+
+    def resolve(self, strict: bool = False) -> Path:
+        _WatchedPath.resolved.append(self.name)
+        return Path(self).resolve(strict)
+
+
+# Reported 2026-11-30: the Files app sat on "Filtering by the new selection" for minutes on pml-web, whose 2,748 files
+# root_files asks each of 17 fidelities about; a fidelity writing code asked the file system for every file's real path
+# before looking at its extension, so a markdown or JSON file under .sessions cost a call for each fidelity.
+with description("a file a fidelity that writes a folder of code for each module holds") as self:
+    with before.each:
+        self.refund = RefundOrderSession()
+        self.code = self.refund.output("clean_engineering", "code")
+        _WatchedPath.resolved = []
+
+    with after.each:
+        self.refund.close()
+
+    with context("in no format it writes as code, under its root"):
+        with before.each:
+            self.held = self.code.written.holds(_WatchedPath(self.refund.repo / REFUND_CODE / "notes.md"))
+
+        with it("should not be held"):
+            expect(self.held).to(equal(False))
+
+        with it("should be answered from its extension, without asking the file system for its real path"):
+            expect(_WatchedPath.resolved).to(equal([]))
+
+    with context("of production code under its root"):
+        with it("should be held"):
+            expect(self.code.written.holds(self.refund.repo / REFUND_POLICY)).to(equal(True))

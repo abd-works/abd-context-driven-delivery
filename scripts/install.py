@@ -388,4 +388,8 @@ def _write_runtime_adapters(installer: Installer, server: McpInstallation) -> No
 
 
 if __name__ == "__main__":
+    # Before anything imports CDD, whose code an older Python cannot read: under one, run again under a supported Python.
+    from supported_python import ensure_supported
+
+    ensure_supported(_REPO)
     raise SystemExit(main())

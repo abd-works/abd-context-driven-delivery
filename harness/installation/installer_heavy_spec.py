@@ -644,8 +644,13 @@ with description("an agent toolset") as self:
                     expect(path is not None).to(equal(True))
                     text = path.read_text(encoding="utf-8")
                     expect(text).to(contain("Shell tool"))
-                    expect(text).to(contain("python -c"))
+                    expect(text).to(contain(f"{Path(sys.executable).as_posix()} -c"))
                     expect(text).to(contain(".clean()"))
+
+                with it("should run the install script with the Python that installed it, not whatever python is first on PATH"):
+                    text = InstalledTree(self.tree).command_path("install").read_text(encoding="utf-8")
+                    script = (_REPO_ROOT / "scripts" / "install.py").resolve()
+                    expect(text).to(contain(f'{Path(sys.executable).as_posix()} "{script}"'))
 
                 with it("should not enroll install or clean as MCP operations"):
                     names = [op.mcp_name for op in self.mcp.mcp_operations]

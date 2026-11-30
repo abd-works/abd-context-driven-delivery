@@ -7,7 +7,9 @@ Install annotated toolsets into the IDE path — skills, commands, rules, MCP, a
 Use slash **`/install`** (command — not a skill, not MCP). Deployed **commands** and **skills**:
 
 - ``@agent_instructions`` with ``@mcp``: short docstring in the slash/skill file; MCP invoke tail (full instructions stay on the MCP prompt).
-- ``@agent_tool`` **without** ``@mcp``: Shell invoke tail — ``scripts/{deploy_name}.py`` when present, else ``python -c`` via ``ToolsetReference.parsed(...).made()`` (e.g. ``/install`` → ``scripts/install.py``).
+- ``@agent_tool`` **without** ``@mcp``: Shell invoke tail — ``scripts/{deploy_name}.py`` when present, else ``-c`` via ``ToolsetReference.parsed(...).made()`` (e.g. ``/install`` → ``scripts/install.py``). The tail names the Python that ran the install by its full path, not a bare ``python``, because the first ``python`` on PATH can be an older one another tool's virtual environment put there, and CDD's code does not import under a Python older than 3.12.
+
+``scripts/install.py`` checks the Python it runs under before it imports any of CDD (``scripts/supported_python.py``). Under one older than 3.12 it runs again, with the same arguments, under the checkout's ``.venv`` or the interpreter ``~/.cdd/runtime.json`` pins, and when neither is there it stops with exit code 3 and a message naming the places it looked.
 - ``@agent_tool`` **with** ``@mcp``: MCP invoke tail on the same skill/command file (no Shell tail).
 
 Every full install also re-deploys the Installer toolset last so the slash commands stay current.

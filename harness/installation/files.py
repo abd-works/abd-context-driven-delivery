@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Protocol
 
@@ -197,13 +198,22 @@ class FileInstallation(Installation):
     def _shell_command(self, tool: AgentTool) -> str:
         """The command a slash command or skill without MCP runs: the repository's own script for the operation, or a
         Python one-liner that makes the toolset and calls it."""
+        python = self._python()
         script = self.repo / "scripts" / f"{tool.deploy_name}.py" if self.repo is not None else None
         if script is not None and script.is_file():
-            return f'python "{script.resolve()}"'
+            return f'{python} "{script.resolve()}"'
         call = f'ToolsetReference.parsed("{tool.toolset.reference}").made().{tool.name}()'
         code = f"from harness.agent_tools.agent_tools import ToolsetReference; print({call})"
         escaped = code.replace("\\", "\\\\").replace('"', '\\"')
-        return f'python -c "{escaped}"'
+        return f'{python} -c "{escaped}"'
+
+    def _python(self) -> str:
+        """The Python running this install, which is one CDD supports. A bare ``python`` runs whatever comes first on
+        PATH, which can be an older Python another tool's virtual environment put there, and CDD's code fails to import
+        under it. The path is written with forward slashes, which PowerShell, cmd, and Git Bash all read, and quoted
+        only when it holds a space."""
+        path = Path(sys.executable).as_posix()
+        return f'"{path}"' if " " in path else path
 
     def _needs_shell_invoke(self, tool: AgentTool) -> bool:
         """``@agent_tool`` on skill/command without ``@mcp`` gets a Shell/python tail."""

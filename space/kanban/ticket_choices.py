@@ -14,7 +14,9 @@ from space.session.files.file_manager import FileEntry
 from space.session.practices.practice_session_output import publication_of
 
 if TYPE_CHECKING:
-    from space.kanban.ticket import TicketWork
+    from pathlib import Path
+
+    from space.kanban.ticket import FidelityProgress, TicketWork
     from space.session import Session
 
 
@@ -57,10 +59,13 @@ class TicketChoices:
         progress = self.work.progress
         repo = session.repo.root
         listing = session.guidance.listing(linked or [])
-        return [
-            listing.of_root(entry.belonging_to([each.fidelity.slug for each in progress if each.holds(repo / entry.path)]).linked(publication_of(repo / entry.path)))
-            for entry in session.session_files.under_root()
-        ]
+        return [listing.of_root(self._root_file(entry, repo / entry.path, progress)) for entry in session.session_files.under_root()]
+
+    @staticmethod
+    def _root_file(entry: FileEntry, file: Path, progress: list[FidelityProgress]) -> FileEntry:
+        """entry with the fidelities whose file it is and the link it is published at. file is made once and asked of
+        every fidelity, so the path text, its parts and its hash, which each fidelity's check reads, are worked out once."""
+        return entry.belonging_to([each.fidelity.slug for each in progress if each.holds(file)]).linked(publication_of(file))
 
     @mcp
     @agent_tool

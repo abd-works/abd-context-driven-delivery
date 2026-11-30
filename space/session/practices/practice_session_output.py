@@ -573,11 +573,13 @@ class WrittenFiles:
         return practice is None or practice.claims(file)
 
     def _writes_code_to(self, file: Path) -> bool:
-        """Whether file is production code in a format this fidelity writes as a folder per module, under its root."""
-        roots = [root.resolve() for root in self._output.roots]
-        if not any(root in file.resolve().parents for root in roots) or not self._is_production_code(file.as_posix()):
+        """Whether file is production code in a format this fidelity writes as a folder per module, under its root. Its
+        extension is looked at first: a page asks every fidelity about every file under the session's root, and finding
+        a file's real path asks the file system, so a file in no format it writes as code is answered without it."""
+        if not any(file.suffix in code_extensions(label) for label in self._fidelity.declared.code_folders()):
             return False
-        return any(file.suffix in code_extensions(label) for label in self._fidelity.declared.code_folders())
+        roots = [root.resolve() for root in self._output.roots]
+        return any(root in file.resolve().parents for root in roots) and self._is_production_code(file.as_posix())
 
     def every_file(self) -> list[Path]:
         """Every file this fidelity declares that is in the session's checkout, worked on by the session or not: what a

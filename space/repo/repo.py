@@ -151,8 +151,9 @@ class Repo:
 
     def path_from_top(self, path: Path | str) -> str:
         """path as written from the repository's top, empty for the top itself, or as it is when it lies outside the
-        repository, where a session may work."""
-        given = Path(path)
+        repository, where a session may work. A Path given is used as it is, not copied, so the hash it has already
+        worked out for the lookup is kept: a page asks this of every file for every fidelity."""
+        given = path if isinstance(path, Path) else Path(path)
         if given not in self._from_top:
             self._from_top[given] = self._written_from_top(given)
         return self._from_top[given]
