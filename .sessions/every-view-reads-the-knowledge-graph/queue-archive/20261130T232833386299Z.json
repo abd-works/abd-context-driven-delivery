@@ -1,0 +1,37 @@
+{
+  "chat": "be66369c-b061-423b-b975-f083fd78c8f3",
+  "taken_off": "2026-11-30T23:28:33.386299+00:00",
+  "prompts": [
+    {
+      "id": "d6bd8524bf7d",
+      "text": "Files app link callouts, folds and anchors from the graph (refactor 3 of .sessions/every-view-reads-the-knowledge-graph/view-inventory.md, section 2): SessionFile.callouts takes term links from step names edges and the target node's Source, story -> scenario links from the story's places, and a new links edge for plain doc -> doc markdown links; code folds use SessionFile.folds (already sent, never read) instead of code-outline.ts; heading folds and the three TS heading-anchor copies use node ranges. Failing spec first for each; unit tier only; commit only your own files to branch every-view-reads-the-knowledge-graph and push.",
+      "steps": [
+        {
+          "text": "Term-link callouts from names edges and target Source (failing spec first)",
+          "state": "pending"
+        },
+        {
+          "text": "Story to scenario callouts from the story's places",
+          "state": "pending"
+        },
+        {
+          "text": "Add a links edge for plain doc-to-doc markdown links",
+          "state": "pending"
+        },
+        {
+          "text": "Code folds from SessionFile.folds, drop code-outline.ts",
+          "state": "pending"
+        },
+        {
+          "text": "Heading folds and anchors from node ranges",
+          "state": "pending"
+        },
+        {
+          "text": "Run unit specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ]
+}

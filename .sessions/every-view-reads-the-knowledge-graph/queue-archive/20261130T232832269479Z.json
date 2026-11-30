@@ -1,0 +1,37 @@
+{
+  "chat": "be66369c-b061-423b-b975-f083fd78c8f3",
+  "taken_off": "2026-11-30T23:28:32.269479+00:00",
+  "prompts": [
+    {
+      "id": "d14b06143079",
+      "text": "Read each node's own file and line instead of walking files (refactor 2 of .sessions/every-view-reads-the-knowledge-graph/view-inventory.md, sections 2, 3, 7, 8): StoryMapLinks (stories/model/markdown/links.py), ClassModelLinks (clean_engineering/model/diagram/class_links.py, matches by name), canvas_comment.py node -> markdown file/line, NodeSpans._heading_above (space/session/files/node_spans.py), and Violation._lines_around (harness/graph/violation.py) all take the node's Source instead. Failing spec first for each; unit tier only; touch only those files and their specs; commit only your own files to branch every-view-reads-the-knowledge-graph and push.",
+      "steps": [
+        {
+          "text": "StoryMapLinks takes the story node's Source (failing spec first)",
+          "state": "pending"
+        },
+        {
+          "text": "ClassModelLinks takes the class node's Source",
+          "state": "pending"
+        },
+        {
+          "text": "canvas_comment markdown file/line from node Source",
+          "state": "pending"
+        },
+        {
+          "text": "NodeSpans heading span from node Source",
+          "state": "pending"
+        },
+        {
+          "text": "Violation source lines from graph.source",
+          "state": "pending"
+        },
+        {
+          "text": "Run unit specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}
