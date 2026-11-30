@@ -47,6 +47,7 @@ export class {ClassName} {
   }
 
   /** @returns {{Type}} */
+  // concept: {Responsibility}
   get {property}() {
     // {must / never / always / before / after about this property}
     return this.#{field}[0];

@@ -422,4 +422,64 @@ The `claude_design` format: one prototype page per screen (`screens/<slug>.dc.ht
 
 ## ClaudeDesignStoryMap
 
-The Claude Design story canvas — the story map, the story explorer, and the screens each story is shown on — is a Stories *DiagramStoryMap* drawn in `claude_design/story_canvas.py`, described in `claude_design/story_canvas.md`. It holds the UX map it is drawn with as a *ClaudeDesignUxMap*, which places the screens, and its *DesignCanvas*, which answers what the canvas project already holds.
+The Claude Design story canvas — the story map, the story explorer, and the screens each story is shown on — is a Stories *DiagramStoryMap* drawn in `claude_design/story_canvas.py`, described in `claude_design/story_canvas.md`. It holds the UX map it is drawn with as a *ClaudeDesignUxMap*, which places the screens, and its *DesignCanvas*, which answers what the canvas project already holds. Its story explorer opens a class box for each domain term a step links, from its *ClassCards*, and shows each box's examples from its *ExampleTables*.
+
+## ClassCard
+
+One class as its model file writes it, which a story explorer class box shows (`claude_design/class_cards.py`): its heading as the title, with « » around its stereotypes; its language, the lines above the section's first rule; and its model, from the rule to the next heading as high. A section with no rule starts its model at its first member line, and one with neither is all language. Each line is read as plain words, without markdown's marks.
+
++ ClassCard(title: str, language: str, model: str, links: dict[str, str] = {})
+------
++ title: str
++ language: str
+	// the definition and the terms the class owns
++ model: str
+	// the rule as a short dashed line, the members, tabs as spaces
++ links: dict[str, str]
+	// each other class of its model file it names, in each spelling it writes, with that class's card key
++ name: str
+	// the title without its stereotypes
+----
++ from_section(lines: list[str]): ClassCard
+	// a section's lines, its heading first
++ linking(others: dict[str, ClassCard]): ClassCard
+	// this card with the other classes it names as whole words, in any case
++ shown(): dict
+	// `{title, language, model, links}`, as the explorer's data holds it
+
+## ClassCards
+
+The class card each domain term a step links opens, by the key the explorer names it with: the model file from the project's root, `#` and the heading's anchor. The first link into a model file reads every class it writes at that heading's level, so a class a box names opens its own box. A term linked to more than one class opens the one it is linked to most often.
+
++ ClassCards(root: Path = None)
+------
++ root: Path
+	// the folder the steps name their files from
+----
++ read(steps: Iterable[Step]): ClassCards
+	// the terms each step's line as read links
++ terms_in(text: str): dict[str, str]
+	// each linked term text names as a whole word, longest first, with its card key
++ key_for(folder: Path, target: str): str
+	// the card key a link to target opens from folder, reading its model file the first time; empty when none
++ shown(): dict[str, dict]
+	// each card once, by its key
+
+## ExampleTables
+
+The examples a story explorer class box shows (`claude_design/example_tables.py`), read from the markdown tables of each scenario file and of the markdown files it links: a table whose header row or first row links a class's heading holds that class's examples, a row each, named by its `example` column, else its first. A step group names the rows its words say; an outline's rows join the examples of each class a step that fills their placeholders links.
+
++ ExampleTables(cards: ClassCards)
+	-> ClassCards.key_for(folder, target)
+------
++ rows: dict[str, list[dict]]
+	// each class's rows by its card key: table title (t), columns (c), values (v), name (n)
+----
++ read(steps: Iterable[Step]): ExampleTables
+	// the tables of each step's file and of the markdown files it links, each file once
++ named_in(text: str): dict[str, list[int]]
+	// the rows whose names text says as whole words, by class, at their places
++ outline(key: str, title: str, rows: Examples): list[int]
+	// an outline's own rows among key's, titled by the outline, added once
++ shown(): dict[str, list[dict]]
+

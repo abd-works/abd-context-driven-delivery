@@ -9,6 +9,7 @@ from typing import List, Optional, Tuple
 
 from harness.drawio import CellStyle
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import (
     DiagramClass,
     DiagramModule,
@@ -107,22 +108,29 @@ class DrawIOClass(DiagramClass, DrawioVertex):
         return f'{CLASS_STYLE}{fill}{module}'
 
     def _operation_lines(self) -> List[str]:
-        return [
-            f"{('- ' if op.name.startswith('_') else '+ ')}"
-            f"{op.name}({', '.join(parameter.save() for parameter in op.parameters)})"
-            f"{(': ' + op.return_type if op.return_type else '')}"
-            for op in self.operations
-        ]
+        return [_operation_line(op) for op in self.operations]
+
+    def _property_card_lines(self) -> List[str]:
+        """The properties as the card's compartment shows them, a `// concept:` line above the first of each concept."""
+        own = dict(zip(map(id, self.properties), self.property_lines()))
+        return self._concept_comments().lines(self.properties, lambda prop: [own[id(prop)]])
+
+    def _operation_card_lines(self) -> List[str]:
+        """The operations as the card's compartment shows them, a `// concept:` line above the first of each concept."""
+        return self._concept_comments().lines(self.operations, lambda op: [_operation_line(op)])
+
+    def _concept_comments(self) -> ConceptComments:
+        return ConceptComments(lambda text: f"// {text}", [*self.properties, *self.operations])
 
     def _member_lines(self) -> List[str]:
         own = [self.name] + self.property_lines() + self._operation_lines()
         return own + [line for item in self.folded for line in item._member_lines()]
 
     def _properties_html(self) -> str:
-        return ''.join(f'{html.escape(line)}<br/>' for line in self.property_lines()) or '<br/>'
+        return ''.join(f'{html.escape(line)}<br/>' for line in self._property_card_lines()) or '<br/>'
 
     def _operations_html(self) -> str:
-        return ''.join(f'{html.escape(line)}<br/>' for line in self._operation_lines()) or '<br/>'
+        return ''.join(f'{html.escape(line)}<br/>' for line in self._operation_card_lines()) or '<br/>'
 
     def _stereotype_html(self) -> str:
         """The class's stereotypes as `<<Mark>>`s in small italics above its name, where parse reads them back."""
@@ -222,3 +230,10 @@ class DrawIOModule(DiagramModule, DrawioVertex):
             return terms
         items = (item.strip() for item in re.findall('<li[^>]*>(?:<[^>]+>)*([^<]+)', label_html, re.IGNORECASE))
         return [item for item in items if item and 'stack' not in item.lower()]
+
+
+def _operation_line(op) -> str:
+    """An operation as a card's compartment shows it: its mark, name, parameters and return type."""
+    return (f"{('- ' if op.name.startswith('_') else '+ ')}"
+            f"{op.name}({', '.join(parameter.save() for parameter in op.parameters)})"
+            f"{(': ' + op.return_type if op.return_type else '')}")

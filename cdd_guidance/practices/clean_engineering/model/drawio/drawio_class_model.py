@@ -55,6 +55,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import (
 )
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.concepts import with_concepts
 from harness.drawio import CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.practice_formats import Written
 
@@ -301,8 +302,7 @@ class _ClassDiagramReader:
                 continue
             oclass = DrawIOClass(name=_plain_class_name(name), sequential_order=1)
             oclass.stereotypes = marks_in(heading)
-            oclass.properties = [Property.from_signature(line) or Property(name=line.strip()) for line in _card_lines(properties)]
-            oclass.operations = [found for found in (Operation.from_signature(line) for line in _card_lines(operations)) if found is not None]
+            oclass.properties, oclass.operations = _card_properties(properties), _card_operations(operations)
             folded.append(oclass)
         return folded
 
@@ -575,13 +575,43 @@ def _class_card_members(card_html: str) -> Tuple[Optional[str], List[str], List[
     stereotypes = marks_in(sections[0])
     if len(sections) < 3:
         return (name, stereotypes, [], [])
-    props = [Property.from_signature(line) or Property(name=line.strip()) for line in _card_lines(sections[1])]
-    ops = [operation for operation in (Operation.from_signature(line) for line in _card_lines(sections[2])) if operation is not None]
-    return (name, stereotypes, props, ops)
+    return (name, stereotypes, _card_properties(sections[1]), _card_operations(sections[2]))
 
 
 # A class card's own parts: its heading, its properties, its operations. Each class folded into it adds three more.
 _CARD_PARTS = 3
+
+
+def _card_properties(section: str) -> List[Property]:
+    """The properties a card's compartment shows, each with the concept the `// concept:` line above it names."""
+    found: List[Property] = []
+    for concept, line in _card_members(section):
+        prop = Property.from_signature(line) or Property(name=line.strip())
+        prop.concept = concept
+        found.append(prop)
+    return found
+
+
+def _card_operations(section: str) -> List[Operation]:
+    """The operations a card's compartment shows, each with the concept the `// concept:` line above it names."""
+    found: List[Operation] = []
+    for concept, line in _card_members(section):
+        operation = Operation.from_signature(line)
+        if operation is not None:
+            operation.concept = concept
+            found.append(operation)
+    return found
+
+
+def _card_members(section: str) -> List[Tuple[str, str]]:
+    """Each member line of a compartment, without its mark, with the concept the `// concept:` line above it names."""
+    raw = [
+        line.strip()
+        for line in re.findall(r'(?:^|>|<br\s*/?>)\s*((?:[+\-]|//)\s*.+?)(?=<br\s*/?>|</)', section, flags=re.IGNORECASE)
+        if line.strip()
+    ]
+    marked = with_concepts(raw, lambda line: line[2:] if line.startswith("//") else None)
+    return [(concept, re.sub(r"^[+\-]\s*", "", line)) for concept, line in marked if not line.startswith("//")]
 
 
 def _card_lines(section: str) -> List[str]:

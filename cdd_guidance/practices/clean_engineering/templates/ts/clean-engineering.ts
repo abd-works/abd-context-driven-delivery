@@ -49,6 +49,7 @@ export class {ClassName} { // or: export class {ClassName} implements I{ClassNam
 
   constructor(private readonly {collaborator}: {Collaborator}) {}
 
+  // concept: {Responsibility}
   get {property}(): {Type} {
     // {must / never / always / before / after about this property}
     return this.{field}[0];

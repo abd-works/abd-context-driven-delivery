@@ -1,7 +1,9 @@
-"""The project the story explorer's class-card specs render: a domain model holding Cart and Line, and a story map whose
-Choose Plan steps link cart and line to them, as a scenarios file read from ``stories/`` links them, one step linking
-cart to Line. Its Given and When are realized; its Thens are not. The project sits in a folder of its own, which goes
-when the project does."""
+"""The project the story explorer's class-box specs render: a domain model holding Cart and Line, Cart's members naming
+line; a story map whose Choose Plan steps link cart and line to them, as a scenarios file read from ``stories/`` links
+them, one step linking cart to Line and one naming the cart example ``empty cart``; the examples file that scenarios
+file links, whose cart table links Cart; and an outline whose step links cart and fills its rows' ``lines``. The first
+scenario's Given and When are realized; its Thens are not. The project sits in a folder of its own, which goes when the
+project does."""
 
 from __future__ import annotations
 
@@ -12,7 +14,7 @@ from pathlib import Path
 
 from cdd_guidance.practices.source_code.call_graph import CallGraph
 from cdd_guidance.practices.stories.model.markdown.markup import MarkdownStep
-from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, StepType, Story, StoryMap
+from cdd_guidance.practices.stories.model.story_map import Epic, Example, Scenario, StepType, Story, StoryMap
 from cdd_guidance.practices.stories.model.story_map_files import source_at
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
 from cdd_guidance.practices.ux.model.nodes import Screen
@@ -26,6 +28,7 @@ A cart holds the lines a Customer picks.
 
 ---
 
+// Lines
 + add(line)
 \t+ total
 
@@ -33,6 +36,26 @@ A cart holds the lines a Customer picks.
 
 A line on a plan.
 """
+
+SCENARIOS_FILE = """# Story: Choose Plan
+
+Shared with every story: [examples](choose-plan.examples.md).
+"""
+
+EXAMPLES_FILE = """# Examples
+
+## Examples
+
+### cart
+
+| [cart](../domain/domain-model.md#cart-aggregate-root-entity) | lines |
+| --- | --- |
+| ++empty cart++ |  |
+| ++one Atlas line++ | Line 1 · Atlas |
+"""
+
+OUTLINE = "Pick a cart"
+OUTLINE_ROWS = {"one line": "Line 1", "two lines": "Line 1, Line 2"}
 
 CART_CARD = "domain/domain-model.md#cart-aggregate-root-entity"
 LINE_CARD = "domain/domain-model.md#line-entity"
@@ -49,6 +72,9 @@ class LinkedTermsProject:
         self.root = Path(self._folder.name).resolve()
         (self.root / "domain").mkdir()
         (self.root / "domain" / "domain-model.md").write_text(DOMAIN_MODEL, encoding="utf-8")
+        (self.root / "stories").mkdir()
+        (self.root / "stories" / "choose-plan.md").write_text(SCENARIOS_FILE, encoding="utf-8")
+        (self.root / "stories" / "choose-plan.examples.md").write_text(EXAMPLES_FILE, encoding="utf-8")
 
     def remove(self) -> None:
         self._folder.cleanup()
@@ -62,8 +88,14 @@ class LinkedTermsProject:
             self._step("*When* the Customer opens My Paradise", StepType.WHEN, 2, "Catalog.open()\n  -> Plan.list()"),
             self._step(f"*Then* the ++[cart]({_CART})++ holds a ++[line]({_LINE})++ and no carts", StepType.THEN, 3),
             self._step(f"*Then* the ++[cart]({_LINE})++ is still empty", StepType.THEN, 4),
+            self._step(f"*Then* the ++[cart]({_CART})++ is no longer an ++empty cart++", StepType.THEN, 5),
         ]
         story.scenarios.append(scenario)
+        outline = Scenario(OUTLINE, 2)
+        outline.steps = [self._step(f"*Given* the ++[cart]({_CART})++ holds {{lines}}", StepType.GIVEN, 6)]
+        for name, lines in OUTLINE_ROWS.items():
+            outline.examples[name] = Example(name, {"example": name, "lines": lines})
+        story.scenarios.append(outline)
         sub_epic.stories.append(story)
         epic.epics.append(sub_epic)
         story_map.epics.append(epic)

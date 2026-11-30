@@ -28,8 +28,10 @@ class CardSection:
         a `**Name** «Repository»` line below them writes inside it, with the members that follow that line."""
         cards = [DomainClass.from_heading(section[0].strip()[len(CARD):])]
         bodies: list[list[str]] = [[]]
-        for line in (raw.strip() for raw in section[1:] if raw.strip()):
-            in_root = REPOSITORY_IN_ROOT.match(line)
+        # Each line keeps how far it is set in: a note set in under a member is its own, while a `//` line at the start of
+        # a line names the concept of the members below it.
+        for line in (raw.rstrip() for raw in section[1:] if raw.strip()):
+            in_root = REPOSITORY_IN_ROOT.match(line.strip())
             if in_root is None:
                 bodies[-1].append(line)
                 continue

@@ -89,6 +89,9 @@ class Property(InvariantHolder, OoadNode):
         self.invariants: List[Invariant] = []
         # A derived property can ask collaborators for its value, written under it as `-> Sessions.saved`.
         self.callees: List[str] = []
+        # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when the card
+        # gathers its members under no concept.
+        self.concept = ""
         # The line its parser read it from, and whether it is a static field, which the class's instances do not hold.
         self.line: int | None = None
         self.is_static = False
@@ -138,6 +141,7 @@ class Property(InvariantHolder, OoadNode):
         cloned.relationship = self.relationship.clone() if self.relationship is not None else None
         cloned.invariants = [item.clone() for item in self.invariants]
         cloned.callees = list(self.callees)
+        cloned.concept = self.concept
         return cloned
 
     def take_note(self, text: str) -> None:
@@ -172,11 +176,14 @@ class Property(InvariantHolder, OoadNode):
         return name_with_type(self.name, self.type_hint)
 
     def as_record(self) -> dict:
-        return {
+        record = {
             "name": self.name,
             "typeHint": self.type_hint,
             "description": self.description,
         }
+        if self.concept:
+            record["concept"] = self.concept
+        return record
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Property)
@@ -192,6 +199,7 @@ class Property(InvariantHolder, OoadNode):
         self.relationship = source_relationship.clone() if source_relationship is not None else None
         self.invariants = [item.clone() for item in getattr(source, "invariants", [])]
         self.callees = list(getattr(source, "callees", []))
+        self.concept = getattr(source, "concept", "") or ""
 
 
 class FieldArrow:

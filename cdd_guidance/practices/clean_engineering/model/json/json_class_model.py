@@ -25,6 +25,7 @@ class JsonProperty(Property):
     def from_record(cls, record: JsonRecord) -> "JsonProperty":
         loaded = cls(record["name"], type_hint=record.get("typeHint", ""))
         loaded.description = record.get("description", "")
+        loaded.concept = record.get("concept", "")
         return loaded
 
 
@@ -34,6 +35,7 @@ class JsonOperation(Operation):
         loaded = cls(record["name"], return_type=record.get("returnType", ""))
         loaded.take_parameters(record.get("parameters", []))
         loaded.description = record.get("description", "")
+        loaded.concept = record.get("concept", "")
         return loaded
 
 

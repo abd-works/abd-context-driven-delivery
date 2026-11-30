@@ -61,17 +61,40 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-real-toggle:hover{color:#A9C8EE}
 .sm-real{display:block;margin:4px 0 2px;padding:6px 8px;border-left:2px solid #7FA7D9;background:#141418;white-space:pre-wrap;color:#B8C4D6;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;cursor:text;user-select:text}
 .sm-card-divider{flex:0 0 auto;height:10px;cursor:row-resize;margin:0 8px;display:flex;align-items:center;touch-action:none}
+.sm-dock{flex:0 0 auto;display:flex;gap:8px;box-sizing:border-box;padding:0 8px 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
 .sm-card-divider::before{content:'';flex:1;height:3px;border-radius:2px;background:#3A3A40}
 .sm-card-divider:hover::before{background:#E8A46B}
-.sm-card{flex:0 0 auto;box-sizing:border-box;margin:0 8px 8px;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
+.sm-box{display:flex;height:100%;flex-grow:0;flex-shrink:0}
+.sm-box-resize{flex:0 0 6px;cursor:col-resize;touch-action:none;border-radius:3px}
+.sm-box-resize:hover{background:#E8A46B}
+.sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
 .sm-card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .sm-card-title{flex:1 1 auto;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
 .sm-card-close{cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
 .sm-card-close:hover{color:#E8E8ED}
 .sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#C8C8D0}
+.sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#E8A46B}
+.sm-card-head+.sm-card-section{margin-top:0;padding-top:0;border-top:0}
+.sm-card-section[role=button]{cursor:pointer}
+.sm-card-section[role=button]:hover{color:#F0BC8C}
+.sm-fold{display:inline-block;width:12px}
+.sm-model{white-space:normal}
+.sm-concept{margin-top:12px;padding:2px 0;cursor:pointer;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#E8A46B}
+.sm-concept:first-child{margin-top:0}
+.sm-concept:hover{color:#F0BC8C}
+.sm-member{padding-left:12px;cursor:pointer;white-space:pre-wrap}
+.sm-member:hover{background:rgba(232,164,107,0.08)}
+.sm-member-detail{padding-left:24px;white-space:pre-wrap;color:#9B9BA8}
+.sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
+.sm-card-none{font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
+.sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
+.sm-ex-grid{display:grid;gap:1px;background:#2A2A2A;border:1px solid #2A2A2A;border-radius:3px;overflow-x:auto;font:11px/15px 'JetBrains Mono',ui-monospace,monospace}
+.sm-ex-h{padding:2px 6px;background:#202024;color:#E8A46B;font-weight:600;white-space:nowrap}
+.sm-ex-v{padding:2px 6px;background:#141418;color:#C8C8D0}
 </style>
 </helmet>
-<div style="width: 100%; min-width: 1100px; height: 100vh; min-height: 700px; box-sizing: border-box; display: flex; background: #0B0B0B">
+<div style="width: 100%; min-width: 1100px; height: 100vh; min-height: 700px; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0B0B">
+<div style="display: flex; flex: 1 1 auto; min-height: 0">
 <div style="position: relative; flex: 1 1 auto; min-width: 0; height: 100%; background: #0B0B0B; overflow: auto">
 __IMPORTS__
 <sc-if value="{{showShot}}" hint-placeholder-val="{{ true }}">
@@ -104,17 +127,51 @@ __IMPORTS__
 <div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if></span></div><sc-if value="{{row.canCopy}}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-copy" title="{{row.copyTitle}}" aria-label="{{row.copyTitle}}" data-location="{{row.copyLocation}}" data-title="{{row.copyName}}" onClick="{{copyFromButton}}">{{row.copyLabel}}</button></sc-if></div>
 </sc-for>
 </div>
-<sc-if value="{{cardOpen}}" hint-placeholder-val="{{ false }}">
-<div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startCardResize}}"></div>
-<div class="sm-card" style="{{cardStyle}}">
-<div class="sm-card-head"><span class="sm-card-title">{{cardTitle}}</span><span class="sm-card-close" role="button" title="Close" aria-label="Close the class card" onClick="{{closeCard}}">×</span></div>
-<div class="sm-card-body">{{cardText}}</div>
-</div>
-</sc-if>
 </div>
 </sc-if>
 <sc-if value="{{panelHidden}}" hint-placeholder-val="{{ false }}">
 <button type="button" class="sm-btn" aria-label="Show the story map" onClick="{{showPanel}}" style="height: 100%; padding: 8px; border-radius: 0">«</button>
+</sc-if>
+</div>
+<sc-if value="{{boxesOpen}}" hint-placeholder-val="{{ false }}">
+<div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startDockResize}}"></div>
+<div class="sm-dock sm-panel" style="{{dockStyle}}" onClick="{{pickInDock}}">
+<sc-for list="{{boxes}}" as="box" hint-placeholder-count="2">
+<div class="sm-box" style="{{box.style}}">
+<div class="sm-card" data-box="{{box.key}}">
+<div class="sm-card-head"><span class="sm-card-title">{{box.title}}</span><span class="sm-card-close" role="button" title="Close" aria-label="Close the class box" data-card="{{box.key}}">×</span></div>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="language {{box.key}}"><span class="sm-fold">{{box.languageMark}}</span>Language</div>
+<sc-if value="{{box.languageOpen}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{box.hasLanguage}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body"><sc-for list="{{box.language}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-if>
+<sc-if value="{{box.noLanguage}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">No language written for this class</div></sc-if>
+</sc-if>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="examples {{box.key}}"><span class="sm-fold">{{box.examplesMark}}</span>Examples<span class="sm-card-scope">{{box.scope}}</span></div>
+<sc-if value="{{box.examplesOpen}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{box.tables}}" as="table" hint-placeholder-count="1">
+<div class="sm-ex-title">{{table.title}}</div>
+<div class="sm-ex-grid" style="{{table.grid}}"><sc-for list="{{table.cells}}" as="cell" hint-placeholder-count="4"><div class="{{cell.cls}}">{{cell.text}}</div></sc-for></div>
+</sc-for>
+<sc-if value="{{box.noExamples}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">{{box.examplesNote}}</div></sc-if>
+</sc-if>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="model {{box.key}}"><span class="sm-fold">{{box.modelMark}}</span>Model</div>
+<sc-if value="{{box.modelOpen}}" hint-placeholder-val="{{ true }}">
+<div class="sm-card-body sm-model">
+<sc-for list="{{box.sections}}" as="concept" hint-placeholder-count="2">
+<sc-if value="{{concept.named}}" hint-placeholder-val="{{ true }}"><div class="sm-concept sm-fold-line" role="button" title="Fold or unfold this concept" data-card="{{concept.fold}}"><span class="sm-fold">{{concept.mark}}</span>{{concept.name}}</div></sc-if>
+<sc-if value="{{concept.open}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{concept.members}}" as="member" hint-placeholder-count="3">
+<div class="sm-member sm-fold-line" role="button" title="Fold or unfold this member" data-card="{{member.fold}}"><span class="sm-fold">{{member.mark}}</span><sc-for list="{{member.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div>
+<sc-if value="{{member.showDetail}}" hint-placeholder-val="{{ false }}"><div class="sm-member-detail"><sc-for list="{{member.detail}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-if>
+</sc-for>
+</sc-if>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<div class="sm-box-resize" role="separator" aria-orientation="vertical" title="Drag to widen or narrow this box" data-card="{{box.key}}" onPointerDown="{{box.startResize}}"></div>
+</div>
+</sc-for>
+</div>
 </sc-if>
 </div>
 </x-dc>
@@ -138,21 +195,71 @@ try { window.localStorage.setItem('design-canvas.explorer-width', String(this.pa
 window.addEventListener('mousemove', move);
 window.addEventListener('mouseup', stop);
 }
-cardHeight() {
-return (this.state && this.state.cardHeight) || 240;
+dockHeight() {
+return (this.state && this.state.dockHeight) || 240;
 }
-startCardResize(event) {
-// The divider drags the class card's top edge: up makes the card taller and the list of steps shorter.
+startDockResize(event) {
+// The divider drags the dock's top edge: up makes the class boxes taller and the screen and the story tree shorter.
 if (event && event.preventDefault) event.preventDefault();
 const startY = event.clientY;
-const startHeight = this.cardHeight();
-const move = (moved) => this.setState({ cardHeight: Math.max(80, Math.min(window.innerHeight - 160, startHeight + (startY - moved.clientY))) });
+const startHeight = this.dockHeight();
+const move = (moved) => this.setState({ dockHeight: Math.max(80, Math.min(window.innerHeight - 160, startHeight + (startY - moved.clientY))) });
 const stop = () => {
 window.removeEventListener('pointermove', move);
 window.removeEventListener('pointerup', stop);
 };
 window.addEventListener('pointermove', move);
 window.addEventListener('pointerup', stop);
+}
+openBox(key) {
+// A class box opens to the right of those already open, as many as are opened; a class already open stays where it is.
+const open = (this.state && this.state.boxes) || [];
+if (open.indexOf(key) < 0) this.setState({ boxes: open.concat([key]) });
+}
+closeBox(key) {
+this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key) });
+}
+boxWidth(key) {
+return ((this.state && this.state.widths) || {})[key] || 360;
+}
+startBoxResize(key, event) {
+// A box's right-hand edge drags its width, no narrower than 240px; the boxes to its right move along, inside the dock.
+if (event && event.preventDefault) event.preventDefault();
+const startX = event.clientX;
+const startWidth = this.boxWidth(key);
+const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.max(240, startWidth + (moved.clientX - startX)) }) });
+const stop = () => {
+window.removeEventListener('pointermove', move);
+window.removeEventListener('pointerup', stop);
+};
+window.addEventListener('pointermove', move);
+window.addEventListener('pointerup', stop);
+}
+foldSection(section) {
+// A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.
+const folded = (this.state && this.state.folded) || {};
+this.setState({ folded: Object.assign({}, folded, { [section]: !folded[section] }) });
+}
+pickInDock(event) {
+// A click on a box's close mark closes that box; a click on a section's heading folds or unfolds that section; a click
+// on a class a box names opens that class's box to the right.
+const target = event && event.target && event.target.closest ? event.target : null;
+const close = target ? target.closest('.sm-card-close') : null;
+if (close) { this.closeBox(close.getAttribute('data-card')); return; }
+const term = target ? target.closest('.sm-term') : null;
+if (term) { this.openBox(term.getAttribute('data-card')); return; }
+const section = target ? target.closest('.sm-card-section, .sm-fold-line') : null;
+if (section) this.foldSection(section.getAttribute('data-card'));
+}
+exampleTables(rows) {
+// Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
+const tables = [];
+rows.forEach((row) => {
+let table = tables.find((one) => one.title === row.t);
+if (!table) { table = { title: row.t, columns: row.c, cells: row.c.map((column) => ({ text: column, cls: 'sm-ex-h' })) }; tables.push(table); }
+row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
+});
+return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
 }
 termParts(text, terms) {
 // A step's text as plain words and the domain terms it links, longest term first, whole words only.
@@ -219,6 +326,9 @@ return CanvasFixtures.scenarios(story).filter((name) => pattern.test(name)).map(
 classCards() {
 return __CARDS__;
 }
+classExamples() {
+return __EXAMPLES__;
+}
 tree() {
 return __DATA__;
 }
@@ -252,7 +362,9 @@ return { g: g, c: c, t: t, i: 0, hash: hash, open: opened(g, c, { e0: true }) };
 const fresh = linked && (!this.state || this.state.hash !== hash);
 const st = fresh ? linked : Object.assign({ g: first, c: scenarioOf(first, 0), t: 0, i: 0, open: startOpen() }, this.state || {});
 const withOpen = (keys) => { const o = Object.assign({}, st.open); keys.forEach((k) => { o[k] = true; }); return o; };
-const go = (g, c, t, x) => this.setState({ g: g, c: c, t: t, x: x || null, i: 0, hash: hash, open: opened(g, c, st.open) });
+// What a reader picked narrows the examples a class box shows (scope): a story all its examples, a scenario its own, an
+// outline's row only that row, and a step the examples it names. Moving to a step picks that step.
+const go = (g, c, t, x, scope) => this.setState({ g: g, c: c, t: t, x: x || null, i: 0, hash: hash, open: opened(g, c, st.open), scope: scope || { kind: 'step', g: g, c: c, t: t } });
 const toggle = (key) => () => this.setState({ hash: hash, open: Object.assign({}, st.open, { [key]: !st.open[key] }) });
 const chev = (open) => ({ mark: '›', markCls: open ? 'sm-chev sm-open' : 'sm-chev' });
 const camel = (stem) => stem.split('-').map((part, k) => (k ? part.charAt(0).toUpperCase() + part.slice(1) : part)).join('');
@@ -267,7 +379,7 @@ const filled = (text, values) => (values ? text.replace(/\$\{([^}]+)\}|\{([^}]+)
 const rows = [];
 // A step row draws its linked terms and its realization toggle. A click on a term shows that term's class card and a
 // click on the toggle or the realization opens or closes it; neither selects the step. The open state is per row.
-const stepRow = (row, tp, key) => {
+const stepRow = (row, tp, key, place) => {
 const pick = row.pick;
 const realized = () => (this.state && this.state.realized) || {};
 return Object.assign(row, {
@@ -287,7 +399,8 @@ return;
 const term = target ? target.closest('.sm-term') : null;
 if (term) {
 event.stopPropagation();
-this.setState({ hash: hash, card: term.getAttribute('data-card') });
+this.setState({ hash: hash, scope: place });
+this.openBox(term.getAttribute('data-card'));
 return;
 }
 pick(event);
@@ -306,14 +419,14 @@ const g = storyAt.get(s);
 const from = rows.length;
 (() => {
 const sk = 's' + g;
-rows.push(Object.assign({ label: s.n, is_story: true, ...copyOf(s.f, s.n), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? toggle(sk)() : go(g, scenarioOf(g, 0), 0)) }, chev(st.open[sk])));
+rows.push(Object.assign({ label: s.n, is_story: true, ...copyOf(s.f, s.n), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...copyOf(sc.f, s.n + ' › ' + sc.n), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0)) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...copyOf(sc.f, s.n + ' › ' + sc.n), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
-this.outlineRows(s.n, sc.n).forEach((ex) => rows.push({ label: ex.label, is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti)));
+this.outlineRows(s.n, sc.n).forEach((ex) => rows.push({ label: ex.label, is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name, { kind: 'example', g: g, c: ci, x: ex.name }) }));
+sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
 });
 })();
 rows.slice(from).forEach((row) => { row.indent = indent(depth); });
@@ -322,7 +435,59 @@ rows.slice(from).forEach((row) => { row.indent = indent(depth); });
 T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
 rows.forEach((row) => { if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); });
 const cards = this.classCards();
-const card = (this.state && this.state.card && cards[this.state.card]) || null;
+const examples = this.classExamples();
+// The examples a class box shows: those of the story, scenario, outline row or step the reader picked that the steps
+// name for the box's class, as the story's tables write them. A step that names none of its own shows its story's.
+const examplesOf = (key) => {
+const scope = st.scope && S[st.scope.g] ? st.scope : { kind: 'story', g: st.g };
+const story = S[scope.g];
+const table = examples[key] || [];
+const named = (groups) => groups.reduce((all, tp) => all.concat((tp.e && tp.e[key]) || []), []);
+const inStory = () => named(story.c.reduce((all, sc) => all.concat(sc.t), []));
+const rowLabel = (c, x) => { const row = x ? this.outlineRows(story.n, (story.c[c] || { n: '' }).n).find((r) => r.name === x) : null; return row ? row.label : null; };
+let places = [];
+let where = 'in ' + story.n;
+if (scope.kind === 'scenario' && story.c[scope.c]) {
+places = named(story.c[scope.c].t);
+where = 'in ' + story.c[scope.c].n;
+} else if (scope.kind === 'example' && story.c[scope.c]) {
+const label = rowLabel(scope.c, scope.x);
+places = named(story.c[scope.c].t).filter((i) => table[i] && table[i].t === story.c[scope.c].n && table[i].n === label);
+where = 'for ' + (label || scope.x);
+} else if (scope.kind === 'step' && story.c[scope.c] && story.c[scope.c].t[scope.t]) {
+// A step that fills an outline's placeholders names the outline's row on show, not all of its rows.
+const label = rowLabel(scope.c, scope.g === st.g && scope.c === st.c ? exampleOf(scope.g, scope.c) : null);
+places = named([story.c[scope.c].t[scope.t]]).filter((i) => !table[i] || table[i].t !== story.c[scope.c].n || label === null || table[i].n === label);
+where = 'in this step';
+if (!places.length) { places = inStory(); where = 'in ' + story.n + ', since this step names none'; }
+} else {
+places = inStory();
+}
+const rows = places.filter((i, k) => places.indexOf(i) === k).map((i) => table[i]).filter(Boolean);
+return { tables: this.exampleTables(rows), where: where };
+};
+const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
+const card = cards[key];
+const shown = examplesOf(key);
+const folded = (this.state && this.state.folded) || {};
+const open = (part) => !folded[part + ' ' + key];
+return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
+examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
+languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
+style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
+// A concept starts unfolded and a member's set-in lines start folded, so a box reads as each concept's members.
+sections: (card.sections || []).map((section, at) => {
+const conceptOpen = !folded['concept ' + at + ' ' + key];
+return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
+members: section.m.map((member, place) => {
+const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
+return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
+showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
+}) };
+}),
+languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
+});
 const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: '', t: [{ x: '', i: [] }] };
 const step = scen.t[st.t] || scen.t[0] || { x: '', i: [] };
 const imgs = step.i;
@@ -362,12 +527,11 @@ img: imgs[idx] || '',
 manyImgs: !scen.p && imgs.length > 1,
 thumbs: imgs.map((u, k) => ({ num: k + 1, cls: 'sm-tab' + (k === idx ? ' sm-tab-on' : ''), pick: () => this.setState({ i: k, hash: hash }) })),
 rows: rows,
-cardOpen: Boolean(card),
-cardTitle: card ? card.title : '',
-cardText: card ? card.text : '',
-cardStyle: 'height: ' + this.cardHeight() + 'px',
-closeCard: () => this.setState({ card: null, hash: hash }),
-startCardResize: (event) => this.startCardResize(event),
+boxes: boxes,
+boxesOpen: boxes.length > 0,
+dockStyle: 'height: ' + this.dockHeight() + 'px',
+pickInDock: (event) => this.pickInDock(event),
+startDockResize: (event) => this.startDockResize(event),
 copyFromButton: (event) => { const button = event && event.currentTarget; if (button) this.copyOpenRequest(button.getAttribute('data-location'), button.getAttribute('data-title')); },
 panelOpen: !st.hidden,
 panelWidthClass: 'sm-w-' + this.panelWidth(),

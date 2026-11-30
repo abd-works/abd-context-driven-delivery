@@ -38,8 +38,11 @@ from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import link_words
 from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks
+from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_named, concept_order, serves_several_concepts
 
 NOTE = "// "
+_OPERATION_LINE = re.compile(r"^[\w$]+\s*\(")
+"""A member line that is an operation: its name, then its parameters; a property's name is followed by its type."""
 """How an invariant starts on a card, as the model document writes it."""
 MEMBER_NOTE_INDENT = "  "
 """How far an invariant is set in under the property or operation it governs."""
@@ -152,10 +155,9 @@ class _BoardText:
         starts = self._folded_starts()
         return [_BoardText("\n".join(self.lines[start:end])) for start, end in zip(starts, [*starts[1:], len(self.lines)])]
 
-    def members(self, part: int) -> List[Tuple[str, List[str]]]:
-        """The member lines of this card's own class in part (0 for the properties, 1 for the operations), without
-        their mark, each with the invariants written under it: the parts are parted by a dashed line, or, on a board
-        drawn before it, by rules, the first of them under the name."""
+    def _own_parts(self) -> List[List[str]]:
+        """The lines of this card's own class below its name, cut at each dashed line, or, on a board drawn before it,
+        at each rule, the first of them under the name."""
         end = (self._folded_starts() or [len(self.lines)])[0]
         own = self.lines[self.at + 1:end]
         if own[:1] == [RULE]:
@@ -166,24 +168,50 @@ class _BoardText:
                 parts.append([])
             else:
                 parts[-1].append(line)
-        found = parts[part] if len(parts) > part else []
-        members: List[Tuple[str, List[str]]] = []
+        return parts
+
+    def _in_sections(self) -> bool:
+        """Whether the card writes its members in one section for each concept, every member above the first dashed
+        line and only the class's invariants below it; else its properties stand above the dashes and its operations
+        below them."""
+        parts = self._own_parts()
+        return len(parts) < 2 or (len(parts) == 2 and not any(line[:2] in ("+ ", "- ") for line in parts[1]))
+
+    def member_parts(self) -> Tuple[List[Tuple[str, List[str], str]], List[Tuple[str, List[str], str]]]:
+        """The properties and the operations of this card's own class, each line without its mark, with the invariants
+        written under it and the concept it serves. A card in concept sections holds both in each section, an
+        operation told by the parameters after its name; any other card holds its properties above the dashes and its
+        operations below them."""
+        parts = self._own_parts()
+        if not self._in_sections():
+            return self._members_in(parts[0]), self._members_in(parts[1])
+        every = self._members_in(parts[0])
+        return [found for found in every if not _OPERATION_LINE.match(found[0])], [found for found in every if _OPERATION_LINE.match(found[0])]
+
+    def _members_in(self, found: List[str]) -> List[Tuple[str, List[str], str]]:
+        """The members found's lines write, each with the invariants under it and the concept the last `// concept:`
+        line above it names."""
+        members: List[Tuple[str, List[str], str]] = []
+        concept = ""
         for line in found:
             if line[:2] in ("+ ", "- "):
-                members.append((line[2:], []))
-            elif line.startswith(NOTE) and members:
+                members.append((line[2:], [], concept))
+                continue
+            if not line.startswith(NOTE):
+                continue
+            named = concept_named(line[len(NOTE):])
+            if named is not None:
+                concept = named
+            elif members:
                 members[-1][1].append(line[len(NOTE):].strip())
         return members
 
     def class_notes(self) -> List[str]:
-        """The invariants written under the dashes after this card's own class's operations: the ones no single member
-        governs."""
-        end = (self._folded_starts() or [len(self.lines)])[0]
-        own = self.lines[self.at + 1:end]
-        splits = [index for index, line in enumerate(own) if line == SPLIT]
-        if len(splits) < 2:
-            return []
-        return [line[len(NOTE):].strip() for line in own[splits[1] + 1:] if line.startswith(NOTE)]
+        """The invariants written under the last dashes, after this card's own class's members: the ones no single
+        member governs."""
+        parts = self._own_parts()
+        notes = parts[1] if self._in_sections() and len(parts) == 2 else parts[2] if len(parts) > 2 else []
+        return [line[len(NOTE):].strip() for line in notes if line.startswith(NOTE)]
 
 
 class _PlacedOnBoard(WhiteboardNode):
@@ -220,24 +248,37 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         return [f"[{place.path.name}]({place.link})"] if place is not None else []
 
     def own_lines(self) -> List[str]:
-        """Its stereotypes, its name in bold, its properties, a few dashes, then its operations: the whole card, or
-        its part of the card of a class it is folded into. A board draws a line of three hyphens as a rule across the
-        card, which reads as a box border, so the parts are parted by a short dashed line instead."""
+        """Its stereotypes, its name in bold, then its members: the whole card, or its part of the card of a class it is
+        folded into. A class serving several concepts writes one section for each, a blank line and the concept's
+        `// concept:` line, then its properties and its operations; any other writes its properties, a few dashes, then
+        its operations. A board draws a line of three hyphens as a rule across the card, which reads as a box border, so
+        the parts are parted by a short dashed line instead."""
         lines = [f"*{' '.join(f'«{item}»' for item in self.stereotypes)}*"] if self.stereotypes else []
         lines.append(f"**{self.name}**")
-        for line, prop in zip(self.property_lines(), self.properties):
-            lines.extend([line, *self._governed_by(prop)])
-        lines.append(SPLIT)
-        for item in self.operations:
-            lines.append(
-                f"{'- ' if item.name.startswith('_') else '+ '}{item.name}({', '.join(parameter.save() for parameter in item.parameters)})"
-                f"{(': ' + item.return_type) if item.return_type else ''}"
-            )
-            lines.extend(self._governed_by(item))
+        own = dict(zip(map(id, self.properties), self.property_lines()))
+        property_lines = lambda props: [line for prop in props for line in (own[id(prop)], *self._governed_by(prop))]
+        operation_lines = lambda operations: [line for item in operations for line in self._operation_lines(item)]
+        members = [*self.properties, *self.operations]
+        if serves_several_concepts(members):
+            for concept in concept_order(members):
+                if concept:
+                    lines.extend(["", f"{NOTE}{CONCEPT} {concept}"])
+                lines.extend(property_lines([prop for prop in self.properties if prop.concept == concept]))
+                lines.extend(operation_lines([item for item in self.operations if item.concept == concept]))
+        else:
+            lines.extend(property_lines(self.properties))
+            lines.append(SPLIT)
+            lines.extend(operation_lines(self.operations))
         if self.invariants:
             lines.append(SPLIT)
             lines.extend(f"{NOTE}{item}" for item in self.invariants)
         return lines
+
+    def _operation_lines(self, item: Operation) -> List[str]:
+        """An operation's line, marked private when its name says so, with the invariants it governs under it."""
+        signature = f"{item.name}({', '.join(parameter.save() for parameter in item.parameters)})"
+        returned = f": {item.return_type}" if item.return_type else ""
+        return [f"{'- ' if item.name.startswith('_') else '+ '}{signature}{returned}", *self._governed_by(item)]
 
     def _governed_by(self, member: Property | Operation) -> List[str]:
         """The invariants member governs, each on a line of its own, set in under it."""
@@ -257,24 +298,23 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         """Become the class a card's words show: its stereotypes, properties and operations, each with the invariants
         under it, and the invariants at the bottom that no single member governs."""
         self.stereotypes = text.stereotypes
-        self.properties = []
-        for line, notes in text.members(0):
-            prop = Property.from_signature(line) or Property(name=line.strip())
-            for note in notes:
-                prop.add_invariant(note)
-            self.properties.append(prop)
-        self.operations = []
-        for line, notes in text.members(1):
-            operation = Operation.from_signature(line)
-            if operation is None:
-                continue
-            for note in notes:
-                operation.add_invariant(note)
-            self.operations.append(operation)
+        properties, operations = text.member_parts()
+        self.properties = [_with_words(Property.from_signature(line) or Property(name=line.strip()), notes, concept)
+                           for line, notes, concept in properties]
+        read = [(Operation.from_signature(line), notes, concept) for line, notes, concept in operations]
+        self.operations = [_with_words(operation, notes, concept) for operation, notes, concept in read if operation is not None]
         self.invariants = text.class_notes()
         for part in text.folded_parts():
             self.fold(WhiteboardClass(name=part.name, sequential_order=1).take_text(part))
         return self
+
+
+def _with_words(member: Property | Operation, notes: List[str], concept: str) -> Property | Operation:
+    """member, with the invariants a card writes under it and the concept it serves."""
+    member.concept = concept
+    for note in notes:
+        member.add_invariant(note)
+    return member
 
 
 class WhiteboardImportedClass(ImportedClass, WhiteboardClass):

@@ -133,6 +133,9 @@ class Operation(InvariantHolder, OoadNode):
         self.callees: List[str] = []
         self._parameters = ModelChildren(self, "parameters")
         self.invariants: List = []
+        # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when the card
+        # gathers its members under no concept.
+        self.concept = ""
         # The class that declares it, once kept (keep_owner).
         self._declared_by = ""
         self._start_modifiers()
@@ -263,6 +266,7 @@ class Operation(InvariantHolder, OoadNode):
         self.callees = list(source.callees)
         self.parameters = [parameter.clone() for parameter in source.parameters]
         self.invariants = [item.clone() for item in source.invariants]
+        self.concept = source.concept
         self._copy_source_from(source)
         self._copy_measures_from(source)
 
@@ -304,12 +308,15 @@ class Operation(InvariantHolder, OoadNode):
         return f"{prefix}{self.name}({params}){suffix}"
 
     def as_record(self) -> dict:
-        return {
+        record = {
             "name": self.name,
             "parameters": [parameter.save() for parameter in self.parameters],
             "returnType": self.return_type,
             "description": self.description,
         }
+        if self.concept:
+            record["concept"] = self.concept
+        return record
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Operation)
