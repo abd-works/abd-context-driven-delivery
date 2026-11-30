@@ -11,11 +11,26 @@
       "specification",
       "implementation"
     ],
-    "version": 5
+    "version": 6
   },
   "practices": {
     "stories": {
-      "enabled": true
+      "enabled": true,
+      "fidelities": {
+        "story_map": {
+          "formats": [
+            "drawio",
+            "whiteboard",
+            "markdown"
+          ]
+        },
+        "scenarios": {
+          "formats": [
+            "python",
+            "markdown"
+          ]
+        }
+      }
     },
     "ddd": {
       "enabled": false
@@ -24,7 +39,24 @@
       "enabled": false
     },
     "clean_engineering": {
-      "enabled": true
+      "enabled": true,
+      "fidelities": {
+        "modules": {
+          "formats": [
+            "drawio",
+            "whiteboard",
+            "markdown"
+          ]
+        },
+        "model": {
+          "formats": [
+            "python",
+            "drawio",
+            "whiteboard",
+            "markdown"
+          ]
+        }
+      }
     },
     "bdd": {
       "enabled": false
