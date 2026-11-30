@@ -22,6 +22,10 @@
 #   under the calling operation. `-> ClassName` alone is not an interaction.
 #   State an invariant or a sequence with `#`. Leave every other line
 #   uncommented.
+# Concepts (model): a class with more than one responsibility gathers its
+#   members by the concept each serves, named as its bullet names it:
+#   `# concept: {Responsibility}` above the first property and the first
+#   operation of each concept, which reads back as one section per concept.
 # =============================================================================
 """
 from __future__ import annotations
@@ -49,6 +53,7 @@ class {ClassName}:  # or class {ClassName}(I{ClassName}):
     """
     # {must / never / always / before / after that stays true of the object}
 
+    # concept: {Responsibility}
     @property
     def {property}(self) -> {Type}:
         # {must / never / always / before / after about this property}

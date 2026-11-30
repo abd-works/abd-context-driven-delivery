@@ -6,6 +6,7 @@ import re
 import textwrap
 from typing import List, Optional, Tuple
 
+from cdd_guidance.practices.clean_engineering.model.concepts import concept_lines, concept_named
 from cdd_guidance.practices.sketch_document.sketch_outline import SketchOutline
 from harness.guidance.guidance import SketchLens
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -87,7 +88,10 @@ class SketchOoadClass(OoadClass):
         marks = "".join(f" <<{item}>>" for item in self.stereotypes)
         bases = f" : {', '.join(self.bases)}" if self.bases else ""
         lines = [f"{'#' * depth} {self.name}{marks}{bases}", ""]
-        members = [line for member in [*self.properties, *self.operations] for line in member.sketch_lines()]
+        written = [*self.properties, *self.operations]
+        order = list(dict.fromkeys(sorted((member.concept for member in written), key=bool)))
+        gathered = sorted(written, key=lambda member: order.index(member.concept))
+        members = concept_lines(gathered, lambda member: member.sketch_lines(), lambda text: f"// {text}")
         if members:
             lines.extend([_FENCE, *members, _FENCE, ""])
         return lines
@@ -226,6 +230,8 @@ class _SketchCards:
         self._lines = written if self._uml else [line.strip() for line in written if line.strip() and line.strip() != "Fidelity:"]
         self._classes: list[SketchOoadClass] = []
         self._current: SketchOoadClass | None = None
+        # The concept the last `// concept:` line of the card being read named, which the members after it serve.
+        self._concept = ""
 
     def classes(self) -> list[SketchOoadClass]:
         """Every card the text writes, in order."""
@@ -241,6 +247,9 @@ class _SketchCards:
         if self._closes_card(stripped):
             self._current = None
             return index + 1
+        if stripped.startswith("//") and self._current is not None and concept_named(stripped[2:]) is not None:
+            self._concept = concept_named(stripped[2:])
+            return index + 1
         if stripped.startswith(("//", "#")):
             return index + 1
         headed = _CLASS.match(stripped)
@@ -248,7 +257,12 @@ class _SketchCards:
             self._start_card(self._class_headed(headed))
             return index + 1
         if self._current is not None:
-            return self._current.read_member(self._lines, index)
+            held = {id(member) for member in [*self._current.properties, *self._current.operations]}
+            following = self._current.read_member(self._lines, index)
+            for member in [*self._current.properties, *self._current.operations]:
+                if id(member) not in held:
+                    member.concept = self._concept
+            return following
         return index + 1
 
     def _read_uml_line(self, index: int) -> int:
@@ -273,6 +287,7 @@ class _SketchCards:
 
     def _start_card(self, oclass: SketchOoadClass) -> None:
         self._current = oclass
+        self._concept = ""
         self._classes.append(oclass)
 
     def _closes_card(self, stripped: str) -> bool:
@@ -423,7 +438,7 @@ class _Nest:
                 callee = stripped[2:].strip()
                 if callee:
                     arrows.append(callee)
-            elif stripped.startswith("//"):
+            elif stripped.startswith("//") and concept_named(stripped[2:]) is None:
                 notes.append(stripped[2:].strip())
             else:
                 break

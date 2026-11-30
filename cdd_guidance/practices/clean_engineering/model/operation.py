@@ -308,12 +308,15 @@ class Operation(InvariantHolder, OoadNode):
         return f"{prefix}{self.name}({params}){suffix}"
 
     def as_record(self) -> dict:
-        return {
+        record = {
             "name": self.name,
             "parameters": [parameter.save() for parameter in self.parameters],
             "returnType": self.return_type,
             "description": self.description,
         }
+        if self.concept:
+            record["concept"] = self.concept
+        return record
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Operation)

@@ -176,11 +176,14 @@ class Property(InvariantHolder, OoadNode):
         return name_with_type(self.name, self.type_hint)
 
     def as_record(self) -> dict:
-        return {
+        record = {
             "name": self.name,
             "typeHint": self.type_hint,
             "description": self.description,
         }
+        if self.concept:
+            record["concept"] = self.concept
+        return record
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Property)

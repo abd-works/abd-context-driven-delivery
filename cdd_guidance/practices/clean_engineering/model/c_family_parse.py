@@ -144,14 +144,24 @@ class CFamilyParse:
         self._read_members(oclass)
         return oclass
 
+    def _read_operation_concepts(self, oclass: OoadClass) -> None:
+        """Give each operation the concept a `// concept:` comment right above its header names, finding each header in
+        turn through the class's text, since a method's own line is where the comment sits."""
+        lines = self._class_body.split("\n")
+        at = 0
+        for operation in oclass.operations:
+            header = re.compile(r"^\s*(?:(?:public|private|protected|static|async|get|set|abstract)\s+)*" + re.escape(operation.name) + r"\s*[(<]")
+            found = next((index for index in range(at, len(lines)) if header.match(lines[index])), None)
+            if found is not None:
+                operation.concept = concept_above(lines, found + 1, "//") or ""
+                at = found + 1
+
     def _read_members(self, oclass: OoadClass) -> None:
         """The operations and fields the class body declares, measured once the class holds them."""
         oclass.operations = self._methods_from_body() + self._bodiless_members()
         self._prepend_constructors(oclass)
         oclass.properties = self._fields_from_body()
-        lines = self._text.split("\n")
-        for operation in oclass.operations:
-            operation.concept = concept_above(lines, getattr(operation, "line", None), "//") or ""
+        self._read_operation_concepts(oclass)
         carry_concepts(oclass.properties)
         carry_concepts(oclass.operations)
         self._derive_member_relationships(oclass)

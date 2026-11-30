@@ -34,14 +34,18 @@ Dependencies on other aggregates are properties held by identity, `<< associatio
 #### {{Root}} <<Aggregate Root>> <<Entity>>
 
 ------
+// {{Root}}
 + {{identity}}: {{IdentityType}}
 + {{property}}: {{Type}}
+
+// {{Responsibility, as its bullet names it}}
 + << composition >> {{member}}: {{Member}}
-+ << association >> {{otherRootId}}: {{IdentityType}}
-	// held by identity — {{OtherRoot}} lives in {{OtherAggregate}}
-----
 + {{domainOperation}}({{parameters}}): {{ReturnType}}
 	-> {{Member}}.{{operation}}
+
+// {{Responsibility, as its bullet names it}}
++ << association >> {{otherRootId}}: {{IdentityType}}
+	// held by identity — {{OtherRoot}} lives in {{OtherAggregate}}
 + {{operationNeedingAnotherAggregate}}({{otherRoot}}: {{OtherRoot}}, {{parameters}}): {{ReturnType}}
 	-> {{OtherRoot}}.{{operation}}
 	// {{what crosses and why}}

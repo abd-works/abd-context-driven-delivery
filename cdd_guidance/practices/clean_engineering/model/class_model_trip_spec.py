@@ -77,6 +77,22 @@ with description("a class model rendered to markdown") as self:
             expect(back).to(contain("// Lines\n+ << composition >> lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
             expect(back).to(contain("// Price\n+ total(): int"))
 
+        with it("should write the comments back from its TypeScript"):
+            code = self.practice.render("typescript", self.written, source="markdown").content
+            back = self.practice.render("markdown", code, source="typescript").content
+            expect(back).to(contain("// Lines\n+ << composition >> lines: CartLine[]\n+ add(book: Book, quantity: number): CartLine"))
+            expect(back).to(contain("// Price\n+ total(): number"))
+
+        with it("should write the comments back from its JSON"):
+            record = self.practice.render("json", self.written, source="markdown").content
+            back = self.practice.render("markdown", record, source="json").content
+            expect(back).to(contain("// Lines\n+ << composition >> lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
+
+        with it("should write the comments back from its sketch"):
+            sketch = self.practice.render("sketch", self.written, source="markdown").content
+            back = self.practice.render("markdown", sketch, source="sketch").content
+            expect(back).to(contain("// Lines\n+ << composition >> lines\n+ add(book, quantity): CartLine"))
+
         with it("should write the comments back when the markdown is written again"):
             expect(self.practice.render("markdown", self.written, source="markdown").content).to(equal(self.written))
 

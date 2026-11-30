@@ -30,13 +30,17 @@ The {{ClassName}} {{the states it moves through: what it is created from, its st
 + {{ClassName}}({{constructor parameters}})
 	// {{what creates it}}
 ------
+// {{ClassName}}
 + {{propertyName}}: {{Type}}
 	// {{an invariant this property keeps, or why it exists}}
+
+// {{Responsibility, as its bullet names it}}
 + << {{composition | aggregation | association}} >> {{collaborator}}: {{Type}}
-----
 + {{operationName}}({{parameters}}): {{ReturnType}}
 	-> {{Collaborator}}.{{operation}}
 	// {{constraint or outcome — use -> named failures when a rule rejects the act}}
+
+// {{Responsibility, as its bullet names it}}
 + {{stateChangingOperation}}({{parameters}}): {{ReturnType | DomainEvent}}
 	-> {{EventPublisher | Repository}}.{{publish | save | update}}
 	// state change on this resource; submit the domain event when other aggregates or contexts must react
