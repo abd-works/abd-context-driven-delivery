@@ -60,9 +60,7 @@
 
 *Story Designer*. Intended (story_map.stories.md, Request AI Story Mutation; story_map.modules.md ai-mutation): no ai-mutation module exists.
 
-#### Story: Review Proposed Map Changes
-
-*Story Designer*. Intended (story_map.stories.md, Review Proposed Graph Changes): no proposal view exists.
+Review Proposed Map Changes moved on 2026-11-30 to Record Every Change To The Graph ([record-every-change-to-the-graph.md](record-every-change-to-the-graph.md)), where previewing a change before it is applied and recording it after are one delta.
 
 #### Story: Apply AI Change To Story Map
 
