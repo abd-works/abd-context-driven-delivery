@@ -115,7 +115,8 @@ class ConnectDisconnectedClasses(ProductionCodeRule):
 
 
 class MergeOneClassPackages(ProductionCodeRule):
-    """A package, a folder with no module card of its own, that holds one class and no folder. A package groups
+    """A package, a folder with no module card of its own, that holds one class, no folder, and no file beside its
+    source but a README; a folder that keeps a document or template beside its class is more than the class. A package groups
     cohesive classes; one class alone is unused (delete), part of a bigger package (merge), or not fully modelled,
     which needs a reading."""
 

@@ -23,6 +23,7 @@ from harness.installation.install_target import is_temporary
 from harness.installation.files import CommandInstallation, FileInstallation, RulesInstallation, SkillInstallation, command
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_diagnostics import Deployed, InstallDiagnosis
+from harness.installation.install_ignores import InstallIgnores
 from harness.installation.install_lock import InstallLock
 from harness.installation.install_target import InstallTarget
 from harness.installation.install_record import InstallRecord, LastInstall
@@ -194,7 +195,7 @@ class InstallRun:
             print(installer.red_report(self.diagnosis), file=sys.stderr)
 
     def _save_installed_files(self) -> None:
-        """Tidy the folder this run wrote into and save its record."""
+        """Tidy the folder this run wrote into, save its record, and leave the files kept for this machine out of git."""
         installer = self._installer
         if self._replace:
             # Only after a full wipe and republish do the enrolled MCP names hold the whole catalog; a partial install
@@ -202,6 +203,7 @@ class InstallRun:
             self._remove_skills_naming_missing_mcp()
         installer.record.prune_empty_skill_folders()
         installer.record.save()
+        InstallIgnores(installer.path).write()
         installer.last_install.remember(installer.target)
 
     def _install_all(self, toolsets: Iterable[ToolsetReference | AgentToolSet]) -> None:

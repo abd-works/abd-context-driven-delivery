@@ -25,6 +25,7 @@ from harness.installation.data_class import (  # noqa: E402
     identity,
     language_adapter,
 )
+from harness.installation.home_path import HomePath  # noqa: E402
 from harness.installation.ide_layout import IdeLayout  # noqa: E402
 from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.repository_toolsets import RepositoryToolsets  # noqa: E402
@@ -308,7 +309,7 @@ with description("a language adapter"):
                 expect(all("from 'node:" in line for line in imports)).to(be_true)
 
             with it("should start cdd from the checkout it was installed from"):
-                expect(self.connection).to(contain(f"const SOURCE_ROOT = {json.dumps(str(_REPO))}"))
+                expect(self.connection).to(contain(f"const SOURCE_ROOT = {HomePath(_REPO).typescript}"))
 
             with it("should raise the text of an answer the server marks as an error"):
                 expect(self.connection).to(contain("if (result.isError || text === undefined) throw new CddToolError(tool, text ?? 'no result')"))

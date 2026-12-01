@@ -52,6 +52,12 @@ GUIDANCE_PARAMETER = (
     "A list runs this action once per slug. A module:Class ref is that slug after lookup. "
     "Any other string is text this action runs once."
 )
+# What every guidance action tells the agent before it acts: an agent working through a queue of prompts or an agent
+# workflow puts the action's instructions on that queue, so the work runs in the queue's order and is tracked there.
+QUEUE_INSTRUCTIONS = (
+    "If you are using an active agent queuing system or agent workflow, queue these instructions using that tool "
+    '(for example /queue "these instructions").'
+)
 _TOOLSET_REF = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
 _GUIDANCE_SLUG = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")
 # One word written the way a slug or a name is, in any case, with hyphens or underscores: sent alone it is meant as a
@@ -685,6 +691,7 @@ class GuidanceAction:
     """
 
     parameter_notes = {"guidance": GUIDANCE_PARAMETER}
+    instructions_note = QUEUE_INSTRUCTIONS
     injects_rules: ClassVar[bool] = True
     """Whether the action hands the agent its listed Guidance's rules after it returns; an action that only records
     what exists, such as Document, sets it false."""
