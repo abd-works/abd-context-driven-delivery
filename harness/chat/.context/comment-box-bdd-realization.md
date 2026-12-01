@@ -115,51 +115,58 @@ it should close, sending nothing again, when Enter is pressed on unchanged words
   -> onClose()
 ```
 
-### a Comment button
+### something a person comments on
 
-#### on a subject with no comment
-
-```
-it should read Comment
--> CommentButtonView({ target, composing, handling })
-```
+#### with no comment on it
 
 ```
-it should open a new comment box headed with the subject when pressed
--> CommentButtonView.onClick()
+it should show no marker
+-> CommentableView({ target, composing, handling, children })
+```
+
+```
+it should offer Add comment when right-clicked
+-> CommentableView.onContextMenu()
+```
+
+```
+it should open a new comment box headed with what it is when Add comment is chosen
+-> CommentableView.onContextMenu()
+-> Add comment
   -> CommentComposerView({ heading: target.heading, actions: composing })
 ```
 
 ```
-it should close the box when pressed again
--> CommentButtonView.onClick()
--> CommentButtonView.onClick()
-```
-
-```
-it should keep and send what is written in its box
--> CommentButtonView.onClick()
+it should keep and send what is written in the box
+-> CommentableView.onContextMenu()
+-> Add comment
 -> CommentComposerView.onKeyDown(Enter)
   -> CommentComposing.addAndSend(text)
 ```
 
-#### on a subject with a comment sent
+#### with a comment sent
 
 ```
-it should show the comment's state
--> CommentButtonView({ target: { heading, comment }, composing, handling })
+it should show a marker by the comment's state
+-> CommentableView({ target: { heading, comment }, composing, handling, children })
   -> STATE_WORDS[comment.state]
 ```
 
 ```
-it should open the comment, not a new box, when pressed
--> CommentButtonView.onClick()
+it should open the comment when its marker is pressed
+-> comment marker onClick()
   -> CommentCardView({ comment: target.comment, actions: handling })
+```
+
+```
+it should offer Open comment beside Add comment when right-clicked
+-> CommentableView.onContextMenu()
 ```
 
 #### that is off
 
 ```
-it should not open
--> CommentButtonView({ target, composing, handling, disabled: true })
+it should open no menu when right-clicked
+-> CommentableView({ target, composing, handling, disabled: true, children })
+-> CommentableView.onContextMenu()
 ```

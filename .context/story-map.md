@@ -523,7 +523,7 @@ Requested (2026-11-23, after the person deleted share-read-only-projects-in-the-
 
 ### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-comment-on-ticket)
 
-Requested (2026-12-01): a comment button on a ticket, as on a violation in its report, that sends the person's comment to the chat with the ticket and its context: its name, title, stage, text and session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`).
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a ticket's card, as on a violation in its report, offers Add comment, which sends the person's comment to the chat with the ticket and its context: its name, title, stage, text and session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`).
 
 ### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-tag-ticket-session)
 
@@ -747,7 +747,7 @@ Requested (2026-11-21, "we need a way to accept violations so we dont see them a
 
 #### (S) Person --> [Comment On Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-comment-on-report-violation)
 
-Requested (2026-12-01): a comment button on each violation of the board's report, beside Fix, False and Accept, that sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
 
 #### (S) Board App --> [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band)
 

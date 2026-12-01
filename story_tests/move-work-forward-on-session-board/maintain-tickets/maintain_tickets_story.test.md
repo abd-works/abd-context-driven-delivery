@@ -436,7 +436,7 @@ Gift cards.delete()
 
 ## Story: Comment On Ticket
 
-Requested (2026-12-01): a comment button on a ticket, as on a violation in its report, that sends the person's comment to the chat with the ticket and its context. The comment box is the one the Files app comments on lines with: Enter adds the comment and sends it, Add keeps it unsent, and a sent comment shows its state until the chat has worked on it.
+Requested (2026-12-01): a right-click on a ticket's card, as on a violation in its report and on lines in the Files app, offers Add comment, which sends the person's comment to the chat with the ticket and its context; a comment made shows as a marker dot by its state. The comment box is the one the Files app comments on lines with: Enter adds the comment and sends it, Add keeps it unsent, and a sent comment shows its state until the chat has worked on it.
 
 #### Scenario: Comment on a ticket and send it to the chat
 
@@ -449,7 +449,7 @@ Board.show()
   -> checkout-flow.prompts
      -> TicketPrompts.comment_subject
   <- ticket checkout-flow, and what it is: its name, title, stage, and text
-Board page: details bar, CommentButtonView -> CommentComposerView, Add and send
+Board page: right-click checkout-flow's card, CommentableView -> Add comment -> CommentComposerView, Add and send
   -> TicketComments.composingOn(subject).addAndSend('Split out the refunds')
      -> FileComments.add_about(subject.anchor, subject.about, 'Split out the refunds')
      -> FileComments.send(subject.anchor, the ticket's chat)
@@ -480,7 +480,7 @@ TicketComments.composingOn(subject).add('Split out the refunds')
 *When* the Person sends that comment
 
 ```realization
-Board page: CommentButtonView, the comment's state -> CommentCardView, Send
+Board page: the comment's marker on checkout-flow's card -> CommentCardView, Send
   -> TicketComments.send('ticket checkout-flow')
      -> FileComments.send('ticket checkout-flow', the ticket's chat)
 ```

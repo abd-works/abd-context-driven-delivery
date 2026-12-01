@@ -213,7 +213,7 @@ FidelityProgress.report()
   -> ReportRule.violation_prompts
      -> ViolationPrompts.comment_subject
   <- the violation's CommentSubject: stories-story-map violation verb-noun-format at .context/story-map.md:6, and what it is
-Board page: CommentButtonView -> CommentComposerView, Enter
+Board page: right-click the violation, CommentableView -> Add comment -> CommentComposerView, Enter
   -> TicketComments.composingOn(subject).addAndSend('Rename it to Place Order')
      -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
      -> FileComments.send(subject.anchor, the ticket's chat)
@@ -231,7 +231,7 @@ Board page: CommentButtonView -> CommentComposerView, Enter
 *When* the Person comments Rename it to Place Order on that violation and only adds it
 
 ```realization
-Board page: CommentButtonView -> CommentComposerView, Add
+Board page: right-click the violation, CommentableView -> Add comment -> CommentComposerView, Add
   -> TicketComments.composingOn(subject).add('Rename it to Place Order')
      -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
 ```
