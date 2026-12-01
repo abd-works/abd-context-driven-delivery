@@ -31,6 +31,13 @@ body{margin:0}
 .sm-copy{flex-shrink:0;align-self:center;margin-left:2px;padding:2px 6px;border:1px solid transparent;border-radius:4px;background:transparent;color:#4A4A52;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
 .sm-line:hover .sm-copy{color:#9B9BA8;border-color:#2A2A2A}
 .sm-copy:hover{color:#E5531A!important;border-color:#E5531A!important}
+.sm-test{flex-shrink:0;align-self:center;margin-left:2px;padding:2px 6px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#9B9BA8;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
+.sm-test:hover{color:#E5531A;border-color:#E5531A}
+.sm-result{flex-shrink:0;align-self:center;margin-left:4px;font:600 12px/1 'JetBrains Mono',ui-monospace,monospace;color:#6B6B76;white-space:nowrap}
+.sm-result-none{font-size:10px;font-weight:400}
+.sm-result-pass,.sm-check-pass{color:#5FB878}
+.sm-result-fail,.sm-check-fail{color:#E5484D}
+.sm-check{display:block;margin-top:2px;white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace}
 .sm-resize{width:6px;flex-shrink:0;cursor:col-resize;background:#0B0B0B;border-left:1px solid #2A2A2A}
 .sm-resize:hover{background:#E5531A}
 .sm-w-260{width:260px}.sm-w-280{width:280px}.sm-w-300{width:300px}.sm-w-320{width:320px}.sm-w-340{width:340px}.sm-w-360{width:360px}.sm-w-380{width:380px}.sm-w-400{width:400px}.sm-w-420{width:420px}.sm-w-440{width:440px}.sm-w-460{width:460px}.sm-w-480{width:480px}.sm-w-500{width:500px}.sm-w-520{width:520px}.sm-w-540{width:540px}.sm-w-560{width:560px}.sm-w-580{width:580px}.sm-w-600{width:600px}.sm-w-620{width:620px}.sm-w-640{width:640px}.sm-w-660{width:660px}.sm-w-680{width:680px}.sm-w-700{width:700px}.sm-w-720{width:720px}.sm-w-740{width:740px}.sm-w-760{width:760px}.sm-w-780{width:780px}.sm-w-800{width:800px}.sm-w-820{width:820px}.sm-w-840{width:840px}.sm-w-860{width:860px}.sm-w-880{width:880px}.sm-w-900{width:900px}.sm-w-920{width:920px}.sm-w-940{width:940px}.sm-w-960{width:960px}.sm-w-980{width:980px}.sm-w-1000{width:1000px}
@@ -124,7 +131,7 @@ __IMPORTS__
 </div>
 <div style="display: flex; flex-direction: column; gap: 0; padding: 8px; overflow-y: auto; flex: 1 1 auto; min-height: 0">
 <sc-for list="{{rows}}" as="row" hint-placeholder-count="12">
-<div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if></span></div><sc-if value="{{row.canCopy}}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-copy" title="{{row.copyTitle}}" aria-label="{{row.copyTitle}}" data-location="{{row.copyLocation}}" data-title="{{row.copyName}}" onClick="{{copyFromButton}}">{{row.copyLabel}}</button></sc-if></div>
+<div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if><sc-for list="{{row.checks}}" as="check" hint-placeholder-count="0"><span class="{{check.cls}}">{{check.text}}</span></sc-for></span></div><sc-if value="{{row.canTest}}" hint-placeholder-val="{{ false }}"><span class="{{row.resultCls}}" title="{{row.resultTitle}}">{{row.resultMark}}</span><button type="button" class="sm-test" title="{{row.testTitle}}" aria-label="{{row.testTitle}}" onClick="{{row.test}}">Test</button></sc-if><sc-if value="{{row.canCopy}}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-copy" title="{{row.copyTitle}}" aria-label="{{row.copyTitle}}" data-location="{{row.copyLocation}}" data-title="{{row.copyName}}" onClick="{{copyFromButton}}">{{row.copyLabel}}</button></sc-if></div>
 </sc-for>
 </div>
 </div>
@@ -323,6 +330,72 @@ return CanvasFixtures.scenarios(story).filter((name) => name.indexOf(prefix) ===
 const pattern = new RegExp('^' + template.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$');
 return CanvasFixtures.scenarios(story).filter((name) => pattern.test(name)).map((name) => ({ name: name, label: name.match(pattern).slice(1).join(' · ') }));
 }
+canvasTests() {
+// The fixtures' test build, CanvasTests, whose real expect runs the Thens on stores of its own, so a test never changes
+// a screen. It is loaded on the first Test only: it is half again the size of the screens' bundle.
+if (typeof CanvasTests !== 'undefined') return Promise.resolve(CanvasTests);
+if (!this.testBuild) {
+const missing = 'This canvas has no test build (fixtures/canvas-tests.js): render the canvas again to build it';
+this.testBuild = new Promise((resolve, reject) => {
+const script = document.createElement('script');
+script.src = '../fixtures/canvas-tests.js';
+script.onload = () => (typeof CanvasTests !== 'undefined' ? resolve(CanvasTests) : reject(new Error(missing)));
+script.onerror = () => reject(new Error(missing));
+document.head.appendChild(script);
+});
+this.testBuild.catch(() => { this.testBuild = null; });
+}
+return this.testBuild;
+}
+testOf(story, scenario) {
+return ((this.state && this.state.tests) || {})[story + ' › ' + scenario] || { mark: 'no result', title: 'Not tested yet: press Test to run its Thens on this canvas', thens: [] };
+}
+keepTest(story, scenario, result) {
+this.setState({ tests: Object.assign({}, (this.state && this.state.tests) || {}, { [story + ' › ' + scenario]: result }) });
+}
+async testScenario(story, scenario) {
+// An outline is tested row by row, each row's Thens named with the row they ran on.
+this.keepTest(story, scenario, { mark: '…', title: 'Testing', thens: [] });
+let result;
+try {
+const tests = await this.canvasTests();
+const rows = this.outlineRows(story, scenario);
+const thens = [];
+for (const name of (rows.length ? rows.map((row) => row.name) : [scenario])) {
+(await tests.test(story, name)).forEach((then) => thens.push(Object.assign({ example: rows.length ? name : '' }, then)));
+}
+const failed = thens.filter((then) => !then.passed).length;
+result = !thens.length ? { mark: 'no result', title: 'This scenario has no Then to test', thens: thens }
+: { mark: failed ? '✗' : '✓', title: failed ? failed + ' of ' + thens.length + ' Thens failed' : 'All ' + thens.length + ' Thens passed', thens: thens };
+} catch (problem) {
+result = { mark: 'no result', title: problem && problem.message ? problem.message : String(problem), thens: [] };
+}
+this.keepTest(story, scenario, result);
+}
+async testStory(story) {
+for (const scenario of story.c) if (!scenario.b) await this.testScenario(story.n, scenario.n);
+}
+storyTest(story) {
+// A story fails when one of its scenarios fails, passes when every one passed, and has no result otherwise.
+const marks = story.c.filter((scenario) => !scenario.b).map((scenario) => this.testOf(story.n, scenario.n).mark);
+if (marks.indexOf('✗') >= 0) return { mark: '✗', title: 'A scenario failed' };
+if (marks.indexOf('…') >= 0) return { mark: '…', title: 'Testing' };
+if (marks.length && marks.every((mark) => mark === '✓')) return { mark: '✓', title: 'Every scenario passed' };
+return { mark: 'no result', title: 'Not every scenario has been tested' };
+}
+testControls(shown, label, run) {
+const cls = shown.mark === '✓' ? 'sm-result sm-result-pass' : shown.mark === '✗' ? 'sm-result sm-result-fail' : 'sm-result sm-result-none';
+return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, resultCls: cls, testTitle: 'Run the Thens of ' + label + ' on this canvas', test: run };
+}
+checksOf(story, scenario, at) {
+// Each Then a test ran, under the step group that holds its line (keywords aside), or under the last group when none does.
+const said = (line) => line.replace(/^\s*(Given|When|Then|And|But)\s+/, '').trim();
+const groupOf = (then) => { const found = scenario.t.findIndex((group) => group.x.split('\n').some((line) => said(line) === said(then.step))); return found >= 0 ? found : scenario.t.length - 1; };
+return this.testOf(story, scenario.n).thens.filter((then) => groupOf(then) === at).map((then) => ({
+cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
+text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
+}));
+}
 classCards() {
 return __CARDS__;
 }
@@ -419,21 +492,21 @@ const g = storyAt.get(s);
 const from = rows.length;
 (() => {
 const sk = 's' + g;
-rows.push(Object.assign({ label: s.n, is_story: true, ...copyOf(s.f, s.n), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
+rows.push(Object.assign({ label: s.n, is_story: true, ...copyOf(s.f, s.n), ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...copyOf(sc.f, s.n + ' › ' + sc.n), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...copyOf(sc.f, s.n + ' › ' + sc.n), ...(sc.b ? {} : this.testControls(this.testOf(s.n, sc.n), sc.n, () => this.testScenario(s.n, sc.n))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
 this.outlineRows(s.n, sc.n).forEach((ex) => rows.push({ label: ex.label, is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name, { kind: 'example', g: g, c: ci, x: ex.name }) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
+sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(s.n, sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
 });
 })();
 rows.slice(from).forEach((row) => { row.indent = indent(depth); });
 });
 };
 T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
-rows.forEach((row) => { if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); });
+rows.forEach((row) => { if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
 const cards = this.classCards();
 const examples = this.classExamples();
 // The examples a class box shows: those of the story, scenario, outline row or step the reader picked that the steps

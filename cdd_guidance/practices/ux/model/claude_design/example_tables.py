@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict, Iterable, List, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
-from cdd_guidance.practices.stories.model.story_map import Examples
+from cdd_guidance.practices.stories.model.story_map import Example, Examples
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 
 if TYPE_CHECKING:
@@ -46,8 +46,7 @@ class ExampleTables:
     def outline(self, key: str, title: str, rows: Examples) -> List[int]:
         """An outline's own rows, its table titled by its name, among key's rows, added once; their places."""
         if (key, title) not in self._outlines:
-            self._outlines[(key, title)] = [self._add(key, "", _row(title, list(example.row), [plain_words(value) for value in example.row.values()], plain_words(example.name)))
-                                            for example in rows.values()]
+            self._outlines[(key, title)] = [self._add(key, "", _row(title, *_cells(_written(example)), plain_words(example.name))) for example in rows.values()]
         return list(self._outlines[(key, title)])
 
     def shown(self) -> Dict[str, List[dict]]:
@@ -79,6 +78,12 @@ def _cells(row: dict) -> Tuple[List[str], List[str]]:
     table, is no column of the table."""
     shown = {column: value for column, value in row.items() if column != _GROUP}
     return list(shown), [plain_words(str(value)).replace("++", "").strip() for value in shown.values()]
+
+
+def _written(example: Example) -> dict:
+    """An outline row's cells as its table writes them: a row that names its example in a column of its own, such as
+    ``scenario``, keeps its columns as written; any other is named under ``example``."""
+    return example.cells() if example.is_named_by_its_row else example.row
 
 
 def _row(title: str, columns: List[str], values: List[str], name: str) -> dict:

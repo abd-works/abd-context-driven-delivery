@@ -397,15 +397,15 @@ with description("a story explorer whose steps link domain terms to their classe
     with context("whose box shows the examples of what the reader picked"):
         with it("should show the examples a step names when its term is clicked in it"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in this step", [["cart", ["empty cart", ""]]]]))
+            expect(shown).to(equal(["in this step", [["Cart", ["empty cart", "cart", "none"]]]]))
 
         with it("should show the story's examples of a step that names none of its own, saying so"):
             shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in Choose Plan, since this step names none", [["cart", ["empty cart", ""]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+            expect(shown).to(equal(["in Choose Plan, since this step names none", [["Cart", ["empty cart", "cart", "none", "one Atlas line", "cart", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should show every example of the story when the story is picked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('Choose Plan').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in Choose Plan", [["cart", ["empty cart", ""]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+            expect(shown).to(equal(["in Choose Plan", [["Cart", ["empty cart", "cart", "none", "one Atlas line", "cart", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should show only the outline's row picked when an outline's example is picked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")

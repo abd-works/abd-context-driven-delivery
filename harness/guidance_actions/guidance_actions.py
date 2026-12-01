@@ -476,8 +476,6 @@ class WorkList:
             # being told: the chosen formats are the session's choice, which every chat and page of the session reads.
             writer.format = named.format
         self._formats.append((writer, named.format))
-        if self._session is not None:
-            self._session.take_up(practice.key)
         self._worked_at[practice] = fidelity
         return practice
 

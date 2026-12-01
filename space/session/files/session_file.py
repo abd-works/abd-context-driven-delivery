@@ -446,8 +446,8 @@ class SessionFile:
 
     @cached_property
     def _whole(self) -> SavedGraph:
-        is_held = bool(self._in_this_file(SavedGraph.from_graph(self._session.graph)))
-        return self._session.session_graph.holding(self._session.paths.path_named(self._path), is_held)
+        """The session's whole graph, made current first, so this file is in it as it is now."""
+        return self._session.session_graph.as_saved()
 
     @cached_property
     def _last_validate(self) -> SavedGraph | None:

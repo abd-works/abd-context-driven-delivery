@@ -526,7 +526,7 @@ practice, node id, and subject are that rule's, its node's, and its practice's. 
 - `ExplorerEntry` — one node at one place in the explorer tree, with the entries below it there and its `label`, what the tree shows for it there.
 - `PlaceLabels` — the labels of the entries one place holds, decided together: a folder by its path from the folder above, entries sharing a label with their file, a link by its words.
 - `FilteredNode` — a node `return_nodes` matched, with its practice, ancestors, children, and rules.
-- `NodeSource` — a node's file, text, lines, owning class, and `files`, each file it is written in, one for each format; the opened node also lists every class, operation, and property the loaded graph holds, each as its own `NodeSource`, so a call in it can be opened. The practices name those types in their `PracticeGuidance.class_types` and `member_types`.
+- `NodeSource` — a node's file, text, lines, owning class, and `files`, each file it is written in, one for each format, and for a node read from a markdown file its `heading_folds`, each heading's section by its anchor (*MarkdownText.sections*), which the source view folds by; the opened node also lists every class, operation, and property the loaded graph holds, each as its own `NodeSource`, so a call in it can be opened. The practices name those types in their `PracticeGuidance.class_types` and `member_types`.
 - `GraphLoaded`, `GraphSaved`, `Overlay` — the message, path, or overlay root a tool answers with.
 
 ## graph.json

@@ -135,7 +135,16 @@ The scenarios a story map's stories take from the story tests that specify them:
 
 ## OpenedStoryMap / UnopenedStoryMap
 
-Where a story map was opened in a session: its file, the session's stories, its acceptance tests, and `save()`, which writes the map back and answers it. *UnopenedStoryMap* is a map read any other way: no file, no stories, and every save refused with StoryMapEditRefused.
+Where a story map was opened in a session: its file, the session's stories, `shown()`, the map as the session's knowledge graph holds its file, and `save()`, which writes the map back and answers what `shown()` answers. *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every save refused with StoryMapEditRefused.
+
+## GraphStoryMap
+
+The story map one Stories file holds, made from the knowledge graph's Stories nodes rather than by reading the file again: what the Story UI is sent. Each node sits at the path a read of that file by itself gives it, so an edit, which still goes through the map read from the file, finds the node shown.
+
++ GraphStoryMap(tree: StoryTree, path: Path, project: Path)
+----
++ story_map(): StoryMap
+	// the epics, sub-epics, stories, scenarios, steps and example rows the file holds, from the nodes' child lists and facts; each story's acceptance tests from its places (`StoryTree.story_tests`); on a story map file, the increments of the thin slice beside it from the `increments` and `stories` edges
 
 ## Epic : StoryNode
 

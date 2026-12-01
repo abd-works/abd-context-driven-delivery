@@ -308,6 +308,9 @@ with description("a Claude Design story map") as self:
         with it("adds an outline's rows to the examples of each class a step filling their placeholders links, titled by the outline"):
             expect([(row["t"], row["n"]) for row in self.examples[CART_CARD][2:]]).to(equal([(OUTLINE, "one line"), (OUTLINE, "two lines")]))
 
+        with it("writes an outline's row in the columns its table writes, its name once, under the column that names it"):
+            expect(self.examples[CART_CARD][2]).to(equal({"t": OUTLINE, "c": ["scenario", "lines"], "v": ["one line", "Line 1"], "n": "one line"}))
+
         with it("gives that outline's step group its rows for the class it links"):
             expect(self.outline[0]["e"]).to(equal({CART_CARD: [2, 3]}))
 

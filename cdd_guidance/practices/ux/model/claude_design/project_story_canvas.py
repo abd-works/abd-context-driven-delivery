@@ -30,6 +30,7 @@ import dataclasses
 import json
 import sys
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
@@ -194,7 +195,7 @@ class ProjectStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already
         there. Stops with *FixturesNotBuilt* before anything is rendered when the fixtures cannot be built."""
         screens = {slug: self._themed(screen) for slug, screen in (screens or {}).items()}
-        story_map = StoryCanvasGraph(self.graph).drawn_on(StoryMap())
+        story_map = self.story_graph.drawn_on(StoryMap())
         ux_document = self._ux_document()
         self._check_on_ux_map(screens, ux_document)
         version = CanvasVersions.in_practice_root(self.ux_root, self.scope).working()
@@ -213,6 +214,12 @@ class ProjectStoryCanvas:
         walk_file = report.write(version.folder / WALK_FILE)
         return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map)
 
+    @cached_property
+    def story_graph(self) -> StoryCanvasGraph:
+        """The story map of the knowledge graph this canvas draws, with the screens, class cards and examples its parts
+        open, read once for every drawing of this render."""
+        return StoryCanvasGraph(self.graph)
+
     def _themed(self, screen: StoryScreen) -> StoryScreen:
         """screen, and the prototype it stands beside, in the canvas's theme."""
         if not self.theme:
@@ -224,7 +231,7 @@ class ProjectStoryCanvas:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
         with each story's and scenario's place for the explorer's open request (``sources``)."""
         setup = StoryCanvasSetup(workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
-                                 title=version.title if version is not None else "", story_graph=StoryCanvasGraph(self.graph))
+                                 title=version.title if version is not None else "", story_graph=self.story_graph)
         canvas = ClaudeDesignStoryMap(setup=setup).drawn_from_graph()
         canvas.sources = self.sources(canvas)
         return canvas

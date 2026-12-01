@@ -3,14 +3,15 @@ DocumentGraph, the one reader of a single document into a graph of its own."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import threading
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Graph
+from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -77,49 +78,37 @@ class DocumentGraph:
 
 
 class SessionGraph:
-    """*SessionGraph* is a session's knowledge graph of the practices it works on, opened on its root, made again only
-    when that set changes or the root moves, and saved in the session's work folder (``saved_file``), whose one owner it
-    is. It says when it read each file a viewer or a page showed, so a file changed since is read again before it is
-    answered, and it holds the *DocumentGraph* a viewer reads one file into on its own. Calls from several chats reach
-    the one session at once; it is made under the reentrant lock its *SessionPractices* make the practices under, so a
-    session never holds two."""
+    """*SessionGraph* is a session's knowledge graph: one whole graph of every practice the session has, switched on or
+    off, opened on its root, made once and kept until the root or work folder moves (``forget``), and saved in the
+    session's work folder (``saved_file``), whose one owner it is. Before it is read it is made current (``current``):
+    only the files changed since it was read are read again, so a file a viewer shows or a page lists is always as it is
+    now. A view never builds it: a practice switched off, a stage, a format, a node filter, or the files a page lists
+    only narrow it (``viewed``, the filter its views keep its nodes with). It holds the *DocumentGraph* a viewer reads
+    one file into on its own. Calls from several chats reach the one session at once; it is made under the reentrant
+    lock its *SessionPractices* make the practices under, so a session never holds two."""
 
     def __init__(self, session: Session, practices: SessionPractices) -> None:
         self._session = session
         self._practices = practices
         self._graph: Graph | None = None
-        self._graph_practices: frozenset[str] = frozenset()
-        self._opened_at = 0.0
         # The graph a viewer reads one file into on its own, and the practices it was made with.
         self._alone: tuple[list[str], DocumentGraph] | None = None
         self._alone_lock = threading.Lock()
-        # When the knowledge graph last read each file a viewer showed, by its modification time, and the graph it read
-        # them into.
-        self._held_reads: tuple[Graph | None, dict[Path, float]] = (None, {})
-        self._held_lock = threading.Lock()
-        # When the graph last read each file a page lists, for the graph view.
-        self._listed_reads: dict[Path, float] = {}
-        self._listed_lock = threading.Lock()
 
     @property
     def graph(self) -> Graph:
-        """The graph of the practices the session holds (``SessionPractices.held``), opened on its root and made again
-        when that set changes."""
+        """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
+        switching a practice on or off never makes it again."""
         with self._practices.lock:
-            held = frozenset(self._practices.held)
-            if self._graph is None or held != self._graph_practices:
-                self._graph = self._graph_of(held)
-                self._graph_practices = held
-                self._opened_at = time.time()
+            if self._graph is None:
+                self._graph = self._graph_made()
             return self._graph
 
-    def _graph_of(self, held: frozenset[str]) -> Graph:
-        """A graph of only the practices the session holds, created for it and saved in its work folder: a practice
-        switched off for it is read into it only once an action works on it, and a graph saved anywhere else is not the
-        session's."""
+    def _graph_made(self) -> Graph:
+        """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
+        anywhere else is not the session's."""
         session = self._session
-        every = self._practices.every
-        graph = Graph(every[key].guidance for key in every if key in held)
+        graph = Graph(output.guidance for output in self._practices.every.values())
         graph.kept_in = session.work_folder
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_saved(session.work_root)
@@ -135,6 +124,25 @@ class SessionGraph:
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt
+
+    def viewed(self, listed: list[str], node_filter: FilterRequest | None = None) -> FilterRequest | None:
+        """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
+        filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
+        chooses any) and to the files listed, each named from the project, which the filter names as the graph names its
+        files, from its folder, a file above it with ``..``. None when the view keeps no node: no file is listed, or no
+        practice it would show is switched on."""
+        practices = self._shown_practices(node_filter or {})
+        if not listed or not practices:
+            return None
+        folder = self.graph.folder
+        paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
+        chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths")}
+        return {**chosen, "practices": practices, "paths": paths}
+
+    def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
+        """The practices a view shows: those switched on, kept to those node_filter chooses when it chooses any."""
+        chosen = list(node_filter.get("practices") or ([node_filter["practice"]] if node_filter.get("practice") else []))
+        return [key for key in self._practices.working if not chosen or key in chosen]
 
     def overlay(self, overlays: list[str]) -> None:
         """Lay overlays on the graph at once when it has been made; a graph made later reads them from the session."""
@@ -154,13 +162,6 @@ class SessionGraph:
         return Path(self._session.work_folder) / GRAPH_FILE_NAME
 
     @property
-    def last_read(self) -> float:
-        """When the graph read the files it holds, for one no viewer has shown since: when it was opened, or when the
-        graph it opened was saved, whichever is earlier."""
-        saved = self.saved_file
-        return min(self._opened_at, saved.stat().st_mtime) if saved.is_file() else self._opened_at
-
-    @property
     def alone(self) -> DocumentGraph:
         """The graph a viewer reads one file into on its own, with its own instance of each practice the session works
         on, made again when that set changes."""
@@ -170,40 +171,8 @@ class SessionGraph:
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 
-    def holding(self, path: Path, is_held: bool) -> SavedGraph:
-        """The file at path in the knowledge graph holding the whole working copy, so the rules that link files and
-        practices hold. The file is read into the graph when the graph holds nothing of it (is_held false) or it changed
-        since the graph last read it: since a viewer last showed it, or, before that, since the graph was opened or
-        saved."""
-        graph = self.graph
-        graph.reads.hold_whole()
-        modified = path.stat().st_mtime if path.is_file() else -1.0
-        with self._held_lock:
-            held, reads = self._held_reads
-            if held is not graph:
-                reads = {}
-                self._held_reads = (graph, reads)
-            is_current = is_held and modified <= reads.get(path, self.last_read)
-            reads[path] = max(modified, time.time())
-        if not is_current:
-            graph.refresh([str(path)])
-        return SavedGraph.from_graph(graph)
-
-    def listed(self, paths: list[Path]) -> None:
-        """The graph read the files at paths now, the files a page lists for its graph view."""
-        read_at = time.time()
-        with self._listed_lock:
-            self._listed_reads = {path: read_at for path in paths}
-
-    def as_it_is_now(self, path: Path) -> None:
-        """Read the listed file at path into the graph again when it changed since the graph read it, so the lines a
-        node covers are the file's lines as it is now. A file the graph view never listed, or one that has gone, is left
-        as the graph holds it."""
-        modified = path.stat().st_mtime if path.is_file() else -1.0
-        with self._listed_lock:
-            read_at = self._listed_reads.get(path)
-            is_current = read_at is None or modified <= read_at
-            if not is_current:
-                self._listed_reads[path] = max(modified, time.time())
-        if not is_current:
-            self.graph.refresh([str(path)])
+    def as_saved(self) -> SavedGraph:
+        """The session's whole graph made current (``current``), as it saves, so the rules that link files and practices
+        hold for a file a viewer shows."""
+        self.current()
+        return SavedGraph.from_graph(self.graph)

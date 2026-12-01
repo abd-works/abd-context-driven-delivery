@@ -1,9 +1,11 @@
 """Heavy mamba spec: the story runtime the LERN pattern ships, bundled for real with esbuild into canvas fixtures and
 run in Node, replays a scenario's Givens and its first action and hands a screen what the steps bound; its test build,
-bundled with a real expect, runs the scenario's Thens and answers each passed or with its failing assertion's message."""
+bundled with a real expect, runs the scenario's Thens and answers each passed or with its failing assertion's message,
+and the story explorer's Test button loads that build into the page and marks the scenario and each Then with it."""
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -14,7 +16,10 @@ from expects import equal, expect
 
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.fixtures import LernCanvasFixtures
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.story_runtime import StoryRuntimeContract
+from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
+from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
+from cdd_guidance.practices.ux.model.ux_map import UxMap
 
 _REPO = Path(__file__).resolve().parents[7]
 # An esbuild the repository already installs for one of its apps; the throwaway workspace borrows its node_modules.
@@ -90,6 +95,59 @@ vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), sandbox);
 """
 
 
+# Runs the rendered explorer's Component in one page with the screens' bundle loaded, as the canvas loads it, presses
+# the scenario's Test button, and answers each script the press adds to the page from the canvas's fixtures folder.
+PRESS_TEST = """
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const fixtures = path.dirname(process.argv[1]);
+const added = [];
+const document = { createElement() { return {}; }, head: { appendChild(script) {
+  added.push(script.src);
+  setTimeout(() => {
+    const file = path.join(fixtures, path.basename(script.src));
+    if (!fs.existsSync(file)) { script.onerror(); return; }
+    vm.runInContext(fs.readFileSync(file, 'utf8'), page);
+    script.onload();
+  }, 0);
+} } };
+const window = { location: { hash: '' }, localStorage: { getItem() { return null; } } };
+class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
+const page = vm.createContext({ console, document, window, DCLogic });
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), page);
+const explorer = vm.runInContext(fs.readFileSync(0, 'utf8') + '; new Component();', page);
+(async () => {
+  await explorer.renderVals().rows.find((row) => row.is_scenario).test();
+  const rows = explorer.renderVals().rows;
+  const scenario = rows.find((row) => row.is_scenario);
+  console.log(JSON.stringify({ added, story: rows.find((row) => row.is_story).resultMark, scenario: [scenario.resultMark, scenario.resultTitle],
+    checks: rows.reduce((all, row) => all.concat(row.checks.map((check) => check.text)), []) }));
+})();
+"""
+
+
+def _place_order_map() -> StoryMap:
+    """The shared story's scenario as the story map writes it, for the explorer to list."""
+    story_map = StoryMap()
+    epic = Epic("Order", 1)
+    story = Story("Place Order", 1)
+    scenario = Scenario("Customer places an order", 1)
+    for line, (text, kind) in enumerate([("the Ace plan is in the catalog", StepType.GIVEN), ("the customer orders the Ace plan", StepType.WHEN),
+                                         ("the order holds the Ace plan", StepType.THEN), ("the catalog holds the Ace plan once", StepType.THEN),
+                                         ("the order holds the Atlas plan", StepType.THEN)], start=1):
+        scenario.steps.append(Step(text, kind, line))
+    story.scenarios.append(scenario)
+    epic.stories.append(story)
+    story_map.epics.append(epic)
+    return story_map
+
+
+def _explorer_code() -> str:
+    files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=UxMap.create())).render(_place_order_map()))
+    return re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+
+
 def link_folder(link: Path, target: Path) -> None:
     if os.name == "nt":
         import _winapi
@@ -118,6 +176,8 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         tests = subprocess.run(["node", "-e", RUN_TESTS, str(bundle), str(bundle.with_name("canvas-tests.js"))],
                                capture_output=True, text=True, check=True)
         self.tests = json.loads(tests.stdout.strip().splitlines()[-1])
+        pressed = subprocess.run(["node", "-e", PRESS_TEST, str(bundle)], input=_explorer_code(), capture_output=True, text=True, check=True)
+        self.pressed = json.loads(pressed.stdout.strip().splitlines()[-1])
 
     with after.all:
         # Remove the link first, so the cleanup never reaches into the repository's own node_modules.
@@ -162,3 +222,17 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
     with context("the screens' bundle, built with the no-op expect"):
         with it("refuses to test the Thens, which its expect would pass whatever they hold"):
             expect([self.tests["screensCanTest"], self.tests["refused"]]).to(equal([False, "CanvasBuiltWithoutExpect"]))
+
+    with context("the story explorer's Test button, pressed on a scenario"):
+        with it("loads the test build beside the screens' bundle"):
+            expect(self.pressed["added"]).to(equal(["../fixtures/canvas-tests.js"]))
+
+        with it("marks the scenario failed, saying how many of its Thens failed"):
+            expect(self.pressed["scenario"]).to(equal(["✗", "1 of 3 Thens failed"]))
+
+        with it("marks its story failed"):
+            expect(self.pressed["story"]).to(equal("✗"))
+
+        with it("shows each Then passed or failed, the failing one with its assertion's message"):
+            expect(self.pressed["checks"]).to(equal(["✓ Then the order holds the Ace plan", "✓ And the catalog holds the Ace plan once",
+                                                     "✗ And the order holds the Atlas plan: expected { plan: 'Ace' } to deeply equal { plan: 'Atlas' }"]))
