@@ -18,3 +18,15 @@
 2026-12-01T18:23:49Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1587
 2026-12-01T18:45:47Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1874
 2026-12-01T18:53:06Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1874
+2026-12-01T18:53:31Z tool call-outcomes.close_month
+2026-12-01T18:53:31Z tool call-outcomes.close_month
+2026-12-01T18:55:16Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1918
+2026-12-01T19:02:29Z move Implementation
+2026-12-01T19:02:29Z in-progress Implementation
+2026-12-01T21:40:00Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1918
+2026-12-01T21:40:08Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1924
+2026-12-01T21:53:27Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1924
+2026-12-01T21:53:36Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1941
+2026-12-01T21:53:57Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1942
+2026-12-01T21:54:46Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1987
+2026-12-01T21:54:48Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1988
