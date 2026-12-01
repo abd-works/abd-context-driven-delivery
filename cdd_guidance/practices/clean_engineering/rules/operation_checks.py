@@ -385,6 +385,7 @@ class EliminateDuplication(PracticeGraphRule):
 
     slug = "eliminate-duplication"
     node_types = ("Operation",)
+    reads_facts = frozenset({"duplicate_of", "near_copy_of", SAME_BODY_ELSEWHERE})
     scope = SCOPE_ALL
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:

@@ -242,7 +242,7 @@ def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> 
     """Each entry of the trees answered for paths and node_filter, in tree order, as its branch answers it once the
     page opens it, with the names of the entries above it from its tree's root down."""
     session = session_of(world)
-    pending = [(entry, []) for entry in reversed(list(world.data_of(session.graph_trees(paths=paths, node_filter=node_filter))))]
+    pending = [(entry, []) for entry in reversed(list(world.data_of(session.graph_trees(paths=paths, node_filter=node_filter))["trees"]))]
     while pending:
         entry, above = pending.pop()
         if entry["children_left_out"]:

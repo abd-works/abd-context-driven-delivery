@@ -30,12 +30,6 @@ class NodeSpans:
         span starts at that heading, which the graph keeps on the node, not at the first scenario below it."""
         return dict(self._spans)
 
-    def file_of(self, node_id: str) -> Path | None:
-        """The file whose lines the node node_id was read from, while it is there; none for a node the graph does not
-        hold or one read from no lines."""
-        node = self._graph.node(node_id)
-        return self._lines_file(node) if node is not None and node.source is not None else None
-
     def collect(self, node_id: str) -> NodeSpans:
         """Widen the spans with the lines node_id covers in its file and the lines of the nodes it is made of, wherever
         they sit, such as a story map's story and its scenarios in their own file, which its own line alone does not

@@ -422,8 +422,8 @@ class GraphBuild:
     def _carry_out(self, step: BuildStep) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
         a refresh first drops the nodes read from the files in scope, then checks the node rules again only on the nodes
-        its change reaches (*RuleReach*), and every rule over a whole practice everywhere, since such a rule can change
-        its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the ones its practices read; its parsed objects never add schema
+        its change reaches (*RuleReach*), and a rule over a whole practice everywhere when the change reaches the facts
+        it reads, since such a rule can change its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the ones its practices read; its parsed objects never add schema
         edges of their own. A check only runs the rules on what the graph holds."""
         self.changed()
         if step is BuildStep.CHECK:
@@ -468,13 +468,13 @@ class GraphBuild:
     def _check(self, reach: RuleReach | None = None) -> None:
         """Put every open practice's nodes in source order, as a fresh build reads them, and run its graph rules: a rule
         that reports the first of two nodes then reports the same node whichever build read them. After a refresh, the
-        node rules run again only on the nodes its change reached."""
+        node rules run again only on the nodes its change reached, and the checks over a whole practice only when it
+        reached what they read."""
         opened = self.graph.practices.opened.values()
         for practice in opened:
             practice.reading.in_graph.put_in_source_order()
-        reached = reach.reached() if reach is not None else None
         for practice in opened:
-            practice.reading.in_graph.rule_run.check(reached)
+            practice.reading.in_graph.rule_run.check(reach)
 
     def _read_working_copy(self, reach: RuleReach | None = None) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own;

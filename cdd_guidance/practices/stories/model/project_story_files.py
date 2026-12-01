@@ -59,12 +59,15 @@ class ProjectStoryFiles:
 
     def with_code_scenarios(self, model: StoryMap, root: Path) -> StoryMap:
         """model, the story map read below root, with the scenarios of every story file in code below root merged in
-        (``take_code_scenarios``); when model holds no epic, the map those story files are themselves
-        (``story_map_of``), so a project that writes its scenarios in code alone has its stories read too."""
+        (``take_code_scenarios``) and each story only those story files hold placed under the epics their folders name
+        (``_take_stories_only_code_holds``), as a read of those files alone places them; when model holds no epic, the
+        map those story files are themselves (``story_map_of``), so a project that writes its scenarios in code alone
+        has its stories read too."""
         code = self.code_story_files_in(root)
         if not model.epics:
             return self.story_map_of(code)
         self.take_code_scenarios(model, code, self.project)
+        self._take_stories_only_code_holds(model, [path.resolve() for path in code if self.reader_of(path) is not None])
         return model
 
     def code_story_files_in(self, root: Path) -> list[Path]:

@@ -294,6 +294,18 @@ _FLEET_JAVASCRIPT = {
 }
 
 
+# A lamp whose switch_on calls its bulb's light on lines 14 and 15, below a doc string of two lines and a comment, and
+# whose constructor builds the bulb on line 8: the lines each edge is named on, numbered as the file's lines are.
+_LAMP = {
+    "desk/lamp.py": (
+        "class Bulb:\n    def light(self) -> int:\n        return 1\n\n\n"
+        "class Lamp:\n    def __init__(self) -> None:\n        self.bulb = Bulb()\n\n"
+        "    def switch_on(self) -> int:\n        \"\"\"Light the bulb,\n        twice over.\"\"\"\n        # light it once\n"
+        "        self.bulb.light()\n        return self.bulb.light(\n        )\n"
+    ),
+}
+
+
 def _classes_related(fixture, kind: str, source: str) -> list[str]:
     """The classes an edge of kind leads to from the class called source."""
     edges = fixture.practice.reading.in_graph.edge_index.of(kind)
@@ -328,6 +340,11 @@ def _invoke_facts(fixture, caller: str, called: str) -> dict:
     found = next(edge for edge in edges if edge.parent.name == caller and f"{edge.child.get_fact('owner')}.{edge.child.name}" == called)
     return dict(found.facts)
 
+
+def _named_on(fixture, kind: str, parent: str, child: str) -> list[int]:
+    """The lines of its parent's file the edge of kind from the node called parent to the node called child is named on."""
+    edges = fixture.practice.reading.in_graph.edge_index.of(kind)
+    return next(edge for edge in edges if edge.parent.name == parent and edge.child.name == child).named_on
 
 def _class_named(fixture, name: str):
     return next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == name)
@@ -544,6 +561,16 @@ with description("the edges Clean Engineering reads between classes of the code"
 
             with it("should count on the class each other call it could not join"):
                 expect(_class_named(self.fixture, "Car").get_fact("unresolved_calls_otherwise")).to(equal(1))
+
+    with context("with a member that calls another on lines below its doc string"):
+        with before.all:
+            self.fixture = practice_from_files(_LAMP)
+
+        with it("should keep on the invokes edge each line of the caller's file that calls the member"):
+            expect(_named_on(self.fixture, "invokes", "switch_on", "light")).to(equal([14, 15]))
+
+        with it("should keep on the dependsOn edge each line of the class's file that names the class it reaches"):
+            expect(_named_on(self.fixture, "dependsOn", "Lamp", "Bulb")).to(equal([8]))
 
     with context("with TypeScript classes"):
         with before.all:

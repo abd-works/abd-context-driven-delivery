@@ -42,6 +42,26 @@ class GraphLoaded:
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 
+class ExplorerTrees:
+    """The explorer trees a view of a graph made current answers: each practice's tree, kept by the view's filter, and,
+    when making the graph current read it whole again, why, so a rebuild is never silent."""
+
+    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None) -> None:
+        self._trees = trees
+        self._rebuilt = rebuilt
+
+    @property
+    @data_field
+    def trees(self) -> list[ExplorerEntry]:
+        return list(self._trees)
+
+    @property
+    @data_field
+    def rebuilt_because(self) -> str:
+        """Why the graph was read whole again before the trees were kept; empty when it was not."""
+        return "" if self._rebuilt is None else self._rebuilt.reason
+
+
 class GraphSaved:
     """Where a graph was saved; no path when no folder is loaded."""
 

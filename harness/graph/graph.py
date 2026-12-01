@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
     from harness.graph.graph_manifest import GraphManifest
     from harness.graph.graph_rebuilt import GraphRebuilt
+    from harness.graph.rule_reach import RuleReach
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 class GraphFailure(Exception):
@@ -431,9 +432,13 @@ class Node:
             self._rules = GraphRulesCollection.from_node(self)
         return self._rules
 
-    def forget_rules(self) -> None:
-        """Make this node's rules fresh when next read, with no violation found yet."""
+    def forget_rules(self, keeping: frozenset[str] = frozenset()) -> None:
+        """Make this node's rules fresh, with no violation found yet but those the rules of keeping found here, which no
+        check finds again."""
+        kept = [violation for violation in self._rules.violations if violation.rule in keeping] if self._rules is not None else []
         self._rules = None
+        for violation in kept:
+            self.rules.restore(violation)
 
     @property
     def file_language(self) -> str | None:
@@ -1124,37 +1129,40 @@ class PracticeRuleRun:
         labels.update(schema.rule_label(node.type, slug) for node in failing for slug in node.failed_rules)
         return labels
 
-    def check(self, reached: set[int] | None = None) -> None:
+    def check(self, reach: RuleReach | None = None) -> None:
         """Run every graph rule the practice checks, over the whole practice, then node by node, and record each
         violation on the node it was found on. A practice names the rules it checks itself (``practice.reading.checks()``),
         with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``).
-        After a refresh, reached names the ids of the nodes its change reaches (*RuleReach*): each of those is checked
-        again from nothing, and every other node keeps what the node rules found on it before, since nothing they read
-        there changed. What the checks over the whole practice found is found again everywhere."""
+        After a refresh, reach says what its change reached (*RuleReach*): each node it reached is checked again from
+        nothing, and every other node keeps what the node rules found on it before, since nothing they read there
+        changed. A check over the whole practice runs again only when the change reached what it reads, and finds again
+        everywhere what it found; every node keeps what the others found."""
         practice = self._part.practice
         checks = list(practice.reading.checks().values())
         if not checks:
             return
         context = RuleCheckContext(practice)
-        whole = {check.slug for check in checks if _checks_whole_practice(check)}
-        if reached is not None:
-            self._forget_found(reached, whole)
-        for index, check in enumerate(checks, start=1):
-            report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(checks)}")
+        whole = [check for check in checks if _checks_whole_practice(check)]
+        run = [check for check in whole if reach is None or reach.reaches(check, practice)]
+        if reach is not None:
+            self._forget_found(reach.reached, {check.slug for check in run}, frozenset(check.slug for check in whole if check not in run))
+        for index, check in enumerate(run, start=1):
+            report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
-        both = {check.slug for check in checks if check.slug in whole and type(check).check is not PracticeGraphRule.check}
-        self._check_each_node(context, reached, both)
+        both = {check.slug for check in run if type(check).check is not PracticeGraphRule.check}
+        self._check_each_node(context, reach.reached if reach is not None else None, both)
 
-    def _forget_found(self, reached: set[int], whole: set[str]) -> None:
-        """Forget every violation on the nodes reached and the practice's root, and on every other node those of the
-        checks over the whole practice, so each check finds them again."""
-        self._part.root.forget_rules()
+    def _forget_found(self, reached: set[int], run: set[str], kept: frozenset[str]) -> None:
+        """Forget every violation on the nodes reached and the practice's root but those of the checks over the whole
+        practice that do not run again (kept), and on every other node those of the checks over the whole practice that
+        run again (run), so each check finds them again."""
+        self._part.root.forget_rules(kept)
         for node in self._part.nodes():
             if id(node) in reached:
-                node.forget_rules()
+                node.forget_rules(kept)
             else:
-                node.rules.forget_found(whole)
+                node.rules.forget_found(run)
 
     def offer_overlay_types(self, overlays: list[GraphOverlay]) -> None:
         """Offer the node and relationship types the overlays' schemas give the practice in the explorer's filter, before

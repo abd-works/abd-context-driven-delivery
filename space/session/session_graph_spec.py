@@ -36,8 +36,9 @@ BOARD_FILE = "work/kanban/board.py"
 BOARD_TEXT = "class Board:\n    def reread(self) -> None:\n        return None\n"
 # Seconds past now a changed file is stamped, so its change is later than the graph's read on any clock.
 A_MOMENT_LATER = 5
-# The node the graph reads for the folder both files sit in: a package, read from no file's lines.
-KANBAN_PACKAGE = "clean_engineering:Package:work/kanban"
+# The node the graph reads for the folder both files sit in: a package, read from no file's lines, named from the
+# session's root, work/, which the session's whole graph is read from.
+KANBAN_PACKAGE = "clean_engineering:Package:kanban"
 
 
 def _session_with_code():
@@ -88,7 +89,7 @@ with description("a session's graph"):
 
     with context("asked for the trees of both code files"):
         with it("should answer the Clean Engineering tree holding both classes"):
-            trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+            trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees
             names = _flattened(_opened_down_to(self.session, trees, [TICKET_FILE, BOARD_FILE]))
             expect(names).to(contain("Ticket", "Board"))
 
@@ -118,16 +119,52 @@ with description("a session's graph"):
             with it("should write no other graph line"):
                 expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(1))
 
+    # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
+    # file list, or a node filter only narrows it.
+    with context("asked for the trees again once the graph is current"):
+        with before.each:
+            self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+            build = self.session.graph.build
+            carried_out = build.run
+            self.builds = []
+            build.run = lambda task, state=None: self.builds.append(task) or carried_out(task, state)
+
+        with context("with another practice switched on"):
+            with before.each:
+                self.session.own_practices["stories"].enable(True)
+                self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+
+            with it("should build nothing"):
+                expect(self.builds).to(equal([]))
+
+        with context("with only the ticket code listed"):
+            with before.each:
+                self.trees = self.session.graph_trees([TICKET_FILE]).trees
+
+            with it("should build nothing"):
+                expect(self.builds).to(equal([]))
+
+            with it("should hold only the ticket code's class"):
+                names = _flattened(_opened_down_to(self.session, self.trees, [TICKET_FILE]))
+                expect((names.count("Ticket"), names.count("Board"))).to(equal((1, 0)))
+
+        with context("with a node filter"):
+            with before.each:
+                self.session.graph_trees([TICKET_FILE, BOARD_FILE], {"violations": True})
+
+            with it("should build nothing"):
+                expect(self.builds).to(equal([]))
+
     with context("asked for the trees of no file"):
         with it("should answer no tree"):
-            expect(self.session.graph_trees([])).to(equal([]))
+            expect(self.session.graph_trees([]).trees).to(equal([]))
 
     with context("asked for the trees of both code files with every practice turned off"):
         with before.each:
             self.session.own_practices["clean_engineering"].enable(False)
 
         with it("should answer no tree, since no practice reads the files"):
-            expect(self.session.graph_trees([TICKET_FILE, BOARD_FILE])).to(equal([]))
+            expect(self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees).to(equal([]))
 
     with context("asked for the lines of a node it no longer holds"):
         with it("should answer none"):
@@ -154,9 +191,8 @@ with description("a session's graph"):
             self.session.graph_trees([TICKET_FILE, BOARD_FILE])
             shutil.rmtree(Path(self.session.checkout.root) / "work" / "kanban")
 
-        with it("should refuse, naming the folder that is not there"):
-            ranges = lambda: self.session.graph_node_ranges(KANBAN_PACKAGE, [TICKET_FILE, BOARD_FILE])
-            expect(ranges).to(raise_error(NamedPathNotFoundError, contain("work/kanban")))
+        with it("should answer none, since the graph made current no longer holds it"):
+            expect(self.session.graph_node_ranges(KANBAN_PACKAGE, [TICKET_FILE, BOARD_FILE])).to(equal([]))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines above.
     with context("asked for the lines of an operation whose file gained two lines above it since the graph read it"):
@@ -179,14 +215,13 @@ with description("a session's graph"):
 
     with context("asked for the lines of a class whose file has gone since the graph read it"):
         with before.each:
-            trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+            trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees
             _opened_down_to(self.session, trees, [TICKET_FILE, BOARD_FILE])
             self.ticket_class = next(member.node_id for member in self.session.graph_members() if member.name == "Ticket")
             (Path(self.session.checkout.root) / TICKET_FILE).unlink()
 
-        with it("should refuse, naming the file that is not there"):
-            ranges = lambda: self.session.graph_node_ranges(self.ticket_class, [TICKET_FILE, BOARD_FILE])
-            expect(ranges).to(raise_error(NamedPathNotFoundError, contain("kanban/ticket.py")))
+        with it("should answer none, since the graph made current no longer holds it"):
+            expect(self.session.graph_node_ranges(self.ticket_class, [TICKET_FILE, BOARD_FILE])).to(equal([]))
 
     with context("asked, as the viewer asks, for a file that has gone since a page listed it"):
         with before.each:
