@@ -140,6 +140,33 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 *When* the Person opens the term Cart in that step  
 *Then* Cart's ++class box++ shows Choose Plan's cart examples, in Choose Plan, since this step names none
 
+## Story: Narrow A Class Box's Model To What Was Picked
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| the pml-web chat's request (2026-12-01) | a filter toggle: when on, each class box shows only the data and operations the story or step clicked uses; when off, everything |
+| `cdd_guidance/practices/ux/model/claude_design/story_explorer_heavy_spec.py` | the filter on and off (observed) |
+
+#### Scenario: With the filter on, a class box shows only the members the picked step uses
+
+*Given* Choose Plan's first step group is realized as Catalog.open, Plan.list and Cart.add  
+*When* the Person picks that step, opens the term Cart and switches the filter to in scope only  
+*Then* Cart's ++class box++ shows only its member add  
+
+#### Scenario: With the filter on, a step that uses none of a class's members says so
+
+*Given* Choose Plan's Then steps name the cart but call none of its members  
+*When* the Person picks those steps with the filter on  
+*Then* Cart's ++class box++ shows no member, saying no member of Cart is used in this step  
+
+#### Scenario: With the filter off, a class box shows every member
+
+*Given* the filter was switched to in scope only  
+*When* the Person switches it off again  
+*Then* Cart's ++class box++ shows every member of its model  
+
 ## Story: Fold A Class Box's Sections, Concepts And Members
 
 ### Evidence
