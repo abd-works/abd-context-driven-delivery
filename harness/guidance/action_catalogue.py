@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Iterator, Protocol
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Protocol
 
 from harness.installation.files import Skill
 from harness.annotations.annotation import Annotation, annotation_kinds
 from harness.annotations.class_folder import class_folder
 from harness.annotations.class_registry import ClassRegistry
+
+if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
 
 # What an action does on a fidelity's stage, beside its place among the stage's actions: every fidelity goes through it
 # (``STEP``, as generate and validate do), it takes the formats a person picks (``TAKES_FORMATS``, as every action that
@@ -77,8 +80,9 @@ class ActionRunner(Protocol):
     def works_on_fidelities(self, action: Action) -> bool:
         """Whether action works on the guidance a caller names, so it can run on a fidelity."""
 
-    def run(self, action: Action, fidelity: WorkedFidelity, arguments: dict[str, Any]) -> Any:
-        """Run action on fidelity, in the session its practice works in, with arguments."""
+    def run(self, action: Action, fidelity: WorkedFidelity, arguments: dict[str, Any], call: ToolCall | None = None) -> Any:
+        """Run action on fidelity, in the session its practice works in, with arguments, for call: the tool call it was
+        started inside, which says where a graph build it starts runs; none in process."""
 
 
 class Action:
@@ -116,9 +120,9 @@ class Action:
         no fidelity's stage, such as repair."""
         return OnStage.recorded_on(self.operation)
 
-    def _run_on(self, fidelity: WorkedFidelity, **arguments: Any) -> Any:
-        """Run this action on fidelity with arguments, through the runner its catalogue holds."""
-        return self._catalogue._registered_runner.run(self, fidelity, arguments)
+    def _run_on(self, fidelity: WorkedFidelity, call: ToolCall | None, **arguments: Any) -> Any:
+        """Run this action on fidelity with arguments, for call, through the runner its catalogue holds."""
+        return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
 
     def __repr__(self) -> str:
         return f"Action({self._name!r}, {self._toolset_class.__name__})"
@@ -132,7 +136,9 @@ class ActionsNotRegistered(LookupError):
 
 
 class FidelityAction:
-    """One action held for one fidelity, which a caller runs as ``fidelity.actions.generate(format="drawio")``."""
+    """One action held for one fidelity, which a caller runs as ``fidelity.actions.generate(format="drawio")``; a tool
+    that starts it inside its own call passes that call (``call=``), so a graph build the action starts runs where the
+    call says, in a worker process for a call that answers a chat."""
 
     def __init__(self, action: Action, fidelity: WorkedFidelity) -> None:
         self.action = action
@@ -142,8 +148,8 @@ class FidelityAction:
     def name(self) -> str:
         return self.action.name
 
-    def __call__(self, **arguments: Any) -> Any:
-        return self.action._run_on(self.fidelity, **arguments)
+    def __call__(self, call: ToolCall | None = None, **arguments: Any) -> Any:
+        return self.action._run_on(self.fidelity, call, **arguments)
 
 
 class FidelityActions:

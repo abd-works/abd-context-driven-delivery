@@ -899,10 +899,12 @@ class FidelityActionRunner:
         """Whether action is a guidance action whose operation takes the guidance a caller names."""
         return issubclass(action.toolset_class, GuidanceAction) and "guidance" in inspect.signature(action.operation).parameters
 
-    def run(self, action: Action, fidelity: FidelityGuidance, arguments: dict[str, Any]) -> Any:
-        """Run action on fidelity. A ``format`` the operation does not take is the format the fidelity works in."""
+    def run(self, action: Action, fidelity: FidelityGuidance, arguments: dict[str, Any], call: ToolCall | None = None) -> Any:
+        """Run action on fidelity, made for call, the tool call it was started inside, so a graph build it starts runs
+        in a worker process when that call answers a chat. A ``format`` the operation does not take is the format the
+        fidelity works in."""
         practice = fidelity.practice_guidance
-        made = action.toolset_class(session=practice.session if practice is not None else None)
+        made = action.toolset_class(session=practice.session if practice is not None else None, call=call)
         taken = inspect.signature(action.operation).parameters
         format = "" if "format" in taken else str(arguments.pop("format", "") or "")
         made.work.take_fidelity(fidelity, format)
