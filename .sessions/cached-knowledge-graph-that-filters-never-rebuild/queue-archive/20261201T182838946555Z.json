@@ -1,0 +1,10 @@
+{
+  "chat": "3b127888-ea8b-48fd-afbf-ff4a46dc116b",
+  "taken_off": "2026-12-01T18:28:38.946555+00:00",
+  "prompts": [
+    {
+      "id": "7098389731b7",
+      "text": "Ticket scope as a graph edge (Widget's follow-up from 75a7d12b6518): the session graph reads the ticket's idea file as a node with a scopes edge to each story it names, and StoryMap.scope answers from that edge instead of matching story names; open_in_session picks the map file the graph read, not a declared-path glob. Starts after Bolt's a47a3fba1e59, since it touches the session graph refresh."
+    }
+  ]
+}

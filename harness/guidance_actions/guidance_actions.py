@@ -469,6 +469,10 @@ class WorkList:
             self._formats.append((None, ""))
             return self._made(self._held(named_entry))
         practice = named.practice
+        if self._session is not None:
+            # The session's graph holds every practice it has, this one among them: made here when it is not yet, it
+            # gives each the graph to work in.
+            _ = self._session.graph
         fidelity = named.guidance if named.guidance is not practice else practice.fidelities.current
         writer = fidelity if fidelity is not None else practice
         if named.format:

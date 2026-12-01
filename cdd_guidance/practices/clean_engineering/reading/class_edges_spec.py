@@ -334,11 +334,11 @@ def _invoked_by_folder(fixture, folder: str) -> list[str]:
     return sorted(f"{edge.child.get_fact('owner')}.{edge.child.name}" for edge in edges if edge.parent.name == folder and edge.parent.type in ("Module", "Package"))
 
 
-def _invoke_facts(fixture, caller: str, called: str) -> dict:
-    """The facts the invokes edge from the operation caller to the member called, as `Class.member`, keeps."""
+def _joined(fixture, caller: str, called: str) -> list[str]:
+    """How the invokes edge from the operation caller to the member called, as `Class.member`, was joined."""
     edges = fixture.practice.reading.in_graph.edge_index.of("invokes")
     found = next(edge for edge in edges if edge.parent.name == caller and f"{edge.child.get_fact('owner')}.{edge.child.name}" == called)
-    return dict(found.facts)
+    return list(found.facts.get("joined", []))
 
 
 def _named_on(fixture, kind: str, parent: str, child: str) -> list[int]:
@@ -441,7 +441,7 @@ with description("the edges Clean Engineering reads between classes of the code"
                 expect(_invoked(self.fixture, "wander", "Car")).to(equal([]))
 
             with it("should join a call to the one operation of that name the classes in reach declare, marked as joined by a guess"):
-                expect(_invoke_facts(self.fixture, "honk", "Passenger.board")).to(equal({"joined": ["by a guess: one class in reach declares the name"]}))
+                expect(_joined(self.fixture, "honk", "Passenger.board")).to(equal(["by a guess: one class in reach declares the name"]))
 
             with it("should join a call on each item of a list it writes to the operation of every class the items are"):
                 expect(_invoked(self.fixture, "inspect", "Car")).to(equal(["Brakes.record", "Inspection.record", "Lights.record"]))
@@ -551,7 +551,7 @@ with description("the edges Clean Engineering reads between classes of the code"
                 expect(_invoked(self.fixture, "hooks", "Car")).to(equal(["Car.drive", "_module.wax"]))
 
             with it("should mark no call joined by its receiver's class"):
-                expect(_invoke_facts(self.fixture, "fill", "Pump.pour")).to(equal({}))
+                expect(_joined(self.fixture, "fill", "Pump.pour")).to(equal([]))
 
             with it("should count on the class each call it could not join whose receiver is an object from outside the code, a built-in one the code assigns with no hint included"):
                 expect(_class_named(self.fixture, "Car").get_fact("unresolved_calls_on_outside_objects")).to(equal(4))

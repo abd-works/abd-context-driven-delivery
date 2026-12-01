@@ -400,11 +400,18 @@ class Example(StoryNode):
         }
 
     @property
+    def table_cells(self) -> Dict[str, Any]:
+        """Its cells as its table writes them: a row that names it in a column of its own, such as `scenario`, keeps
+        its columns as written; any other is named under `example`, before its cells. The heading its table is written
+        under, when it has one, stays among them under `group`, which a table writes above itself, not as a column."""
+        cells = self.cells()
+        return cells if self.is_named_by_its_row else {"example": self.name, **cells}
+
+    @property
     @data_field(key="fields")
     def row(self) -> Dict[str, str]:
-        """Its row of its table: its name under `example`, then its fields, each as text."""
-        cells: Dict[str, Any] = {"example": self.name, **self.cells()}
-        return {column: "" if value is None else str(value) for column, value in cells.items()}
+        """Its row of its table, as its table writes it (``table_cells``), each cell as text."""
+        return {column: "" if value is None else str(value) for column, value in self.table_cells.items()}
 
     @mcp
     @agent_tool
@@ -499,9 +506,8 @@ class Examples(dict):
     def table(self) -> List[Dict[str, str]]:
         records: List[Dict[str, Any]] = []
         columns: List[str] = []
-        for name, example in self.items():
-            cells: Dict[str, Any] = {"example": name}
-            cells.update(example.cells())
+        for example in self.values():
+            cells = example.table_cells
             for key in cells:
                 if key not in columns:
                     columns.append(key)

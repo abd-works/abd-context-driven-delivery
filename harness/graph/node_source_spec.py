@@ -29,3 +29,33 @@ with description("a node's source"):
     with context("that is read from a code file, whose comments open with #"):
         with it("should fold no heading"):
             expect(source_of("space/kanban/ticket.py", CODE_TEXT, 1).heading_folds).to(equal([]))
+
+
+# Seed: Lamp.switch_on, on lines 10 to 16 of desk/lamp.py, calls Bulb.light on lines 14 and 15, and Lamp reaches the
+# class Bulb on line 8, as the graph's invokes and dependsOn edges keep those lines (named_on).
+BULB = SimpleNamespace(node_id="desk/lamp.py::Bulb", name="Bulb", type="OoadClass")
+LIGHT = SimpleNamespace(node_id="desk/lamp.py::Bulb.light", name="light", type="Operation")
+CODE = SimpleNamespace(key="clean_engineering")
+
+
+def node_reaching(name: str, type: str, edges: dict[str, list]) -> SimpleNamespace:
+    """A node of desk/lamp.py whose graph holds edges, by their kind, from it."""
+    graph = SimpleNamespace(edges=SimpleNamespace(from_parent=lambda kind, parent: edges.get(kind, [])))
+    source = SimpleNamespace(file="desk/lamp.py", text="", start_line=1, end_line=16)
+    return SimpleNamespace(node_id=f"desk/lamp.py::{name}", name=name, type=type, source=source, graph=graph, practice=CODE)
+
+
+def edge_to(child: SimpleNamespace, lines: list[int]) -> SimpleNamespace:
+    return SimpleNamespace(child=child, named_on=lines)
+
+
+with description("a node's source that reaches other nodes"):
+    with context("that is an operation calling another on two lines"):
+        with it("should reach the operation it calls on each line its invokes edge keeps"):
+            switch_on = NodeSource(node_reaching("Lamp.switch_on", "Operation", {"invokes": [edge_to(LIGHT, [14, 15])]}))
+            expect([(reach.node_id, reach.kind, reach.line) for reach in switch_on.reaches]).to(equal([(LIGHT.node_id, "call", 14), (LIGHT.node_id, "call", 15)]))
+
+    with context("that is a class reaching another class"):
+        with it("should reach the class on each line its dependsOn edge keeps"):
+            lamp = NodeSource(node_reaching("Lamp", "OoadClass", {"dependsOn": [edge_to(BULB, [8])]}))
+            expect([(reach.node_id, reach.kind, reach.line) for reach in lamp.reaches]).to(equal([(BULB.node_id, "class", 8)]))

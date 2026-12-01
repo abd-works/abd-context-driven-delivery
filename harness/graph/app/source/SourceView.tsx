@@ -142,17 +142,16 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
   );
 }
 
-// The callouts the source shows: the page's own, then, while the code may open calls, each call and class its code
-// reaches among the graph's members; and the callouts inside an open one, the calls its own code reaches.
+// The callouts the source shows: the page's own, then, while the code may open calls, each call and class the graph's
+// edges reach from its lines, its own and its members'; and the callouts inside an open one, those its own lines reach.
 function useSourceCallouts(source: NodeSourceData, language: string, callouts: SourceCallout[], opensCalls: boolean): { shown: SourceCallout[]; within: CalloutsWithin } {
   const members = source.members ?? NO_MEMBERS;
-  const owner = members.find((member) => member.node_id === source.node_id)?.owner ?? '';
-  const catalog = useMemo(() => new CallCatalog(members, owner), [members, owner]);
+  const catalog = useMemo(() => new CallCatalog([source, ...members]), [source, members]);
   const isCode = !PROSE_LANGUAGES.has(language);
   const shown = useMemo(() => {
-    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.file, startLine: source.start_line || 1, text: source.text ?? '', language }, [source.node_id]) : [];
+    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.file, startLine: source.start_line || 1, text: source.text ?? '' }, [source.node_id]) : [];
     return [...callouts, ...own];
-  }, [catalog, callouts, opensCalls, isCode, source, language]);
+  }, [catalog, callouts, opensCalls, isCode, source]);
   const within = useMemo(() => calloutsWithin(catalog), [catalog]);
   return { shown, within };
 }
@@ -229,10 +228,10 @@ function ViolationPlaceView({ rule, place, source, fixes }: { rule: string; plac
   );
 }
 
-// The callouts inside an open callout, among catalog's members: the calls and classes its code reaches; none for a
-// section a link opens, whose own file holds its callouts, or for a missing one.
+// The callouts inside an open callout, among catalog's members: the calls and classes the graph's edges reach from its
+// lines; none for a section a link opens, whose own file holds its callouts, or for a missing one.
 export function calloutsWithin(catalog: CallCatalog): CalloutsWithin {
-  return (callout, stack) => (callout.kind === 'section' || callout.kind === 'missing' ? [] : catalog.calloutsIn({ file: callout.path, startLine: callout.startLine, text: callout.text, language: languageFor(callout.path) }, stack));
+  return (callout, stack) => (callout.kind === 'section' || callout.kind === 'missing' ? [] : catalog.calloutsIn({ file: callout.path, startLine: callout.startLine, text: callout.text }, stack));
 }
 
 function languageFor(file: string): string {

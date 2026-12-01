@@ -38,12 +38,12 @@ const listOf = <Item>(list: unknown): Item[] => (Array.isArray(list) ? (list as 
 
 // How the graph explorer's source view reads a session's file: the whole file as one source, from its first line, so
 // each line the editor shows is that line of the file, with the members of the session's graph, from which a call opens
-// in place, in this file or another, none until the graph view read them; and the heading folds the session answered
-// for a markdown file, by which the source view folds it.
+// in place, in this file or another, on the lines its members' edges reach it, none until the graph view read them; and
+// the heading folds the session answered for a markdown file, by which the source view folds it.
 export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []): NodeSourceData {
   const lines = file.text.split('\n').length
   const headingFolds = file.folds.filter(fold => fold.kind === 'section').map(fold => ({ anchor: fold.name, start_line: fold.range.start_line, end_line: fold.range.end_line }))
-  return { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, owner: '', file: file.path, files: [file.path], text: file.text, start_line: 1, end_line: lines, members, heading_folds: headingFolds }
+  return { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, owner: '', file: file.path, files: [file.path], text: file.text, start_line: 1, end_line: lines, members, heading_folds: headingFolds, reaches: [] }
 }
 
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane

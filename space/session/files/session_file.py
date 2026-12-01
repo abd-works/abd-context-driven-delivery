@@ -11,6 +11,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
+from harness.graph.edge import Edge
 from harness.graph.explorer import NodeSource
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated
@@ -22,7 +23,7 @@ from harness.markdown.markdown import MarkdownText
 from space.session.files.file_comments import PROCESSED, FileComment
 from space.session.files.file_manager import FileText
 from space.session.files.file_range import LineSpan, Range
-from space.session.files.file_steps import FileStep, StepCallout, StoryTestCode
+from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
 
@@ -305,8 +306,8 @@ class SessionFile:
 
     @property
     def _fold_kinds(self) -> dict[str, FoldKind]:
-        """The node types a file folds on, as the graph's source view does: each practice's classes fold whole, its
-        operations and properties as a block (harness/graph/app/source/call-expansion.ts)."""
+        """The node types a file folds on, as each practice's reading names them: its classes fold whole, its operations
+        and properties as a block."""
         readings = [output.guidance.reading for output in self._session.session_practices.every.values()]
         members: dict[str, FoldKind] = {kind: "block" for reading in readings for kind in reading.member_types}
         return {**members, **{kind: "class" for reading in readings for kind in reading.class_types}}
@@ -322,21 +323,19 @@ class SessionFile:
         graph = self._session.graph
         steps = (node for practice in graph.practices.opened.values() for node in practice.reading.steps())
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
-        code = StoryTestCode(self.text, self.language, [node.source.start_line for node in nodes])
-        found = [FileStep(node.source.start_line, self._step_callouts(graph, code, node)) for node in nodes]
+        found = [FileStep(node.source.start_line, self._step_callouts(graph, node)) for node in nodes]
         return sorted((step for step in found if step.callouts), key=lambda step: step.line)
 
-    def _step_callouts(self, graph: Graph, code: StoryTestCode, node: Node) -> list[StepCallout]:
-        """A callout for each thing the step node invokes, then each it observes, on the line of its code naming it."""
-        line = node.source.start_line
-        reached = [*(("call", target) for target in self._sources(graph, "invokes", node)), *(("example", target) for target in self._sources(graph, "observes", node))]
-        return [StepCallout(kind, code.line_naming(line, target.name), target) for kind, target in reached]
+    def _step_callouts(self, graph: Graph, node: Node) -> list[StepCallout]:
+        """A callout for each thing the step node invokes, then each it observes, on the first line its edge keeps
+        (``named_on``), the step's own line when the edge keeps none; each with its source and the class it belongs to
+        as its practice names it (``owner_of``)."""
+        reached = [*(("call", edge) for edge in self._shown_edges(graph, "invokes", node)), *(("example", edge) for edge in self._shown_edges(graph, "observes", node))]
+        return [StepCallout(kind, (edge.named_on or [node.source.start_line])[0], NodeSource(edge.child, owner=edge.child.practice.reading.owner_of(edge.child))) for kind, edge in reached]
 
-    def _sources(self, graph: Graph, kind: str, node: Node) -> list[NodeSource]:
-        """What node reaches by kind that the file view's filters show, each with its source and the class it belongs
-        to as its practice names it (``owner_of``)."""
-        reached = (edge.child for edge in graph.edges.from_parent(kind, node) if edge.child.source is not None and self._shown.shows(kind, edge.child))
-        return [NodeSource(child, owner=child.practice.reading.owner_of(child)) for child in reached]
+    def _shown_edges(self, graph: Graph, kind: str, node: Node) -> list[Edge]:
+        """The edges of kind from node to what the file view's filters show."""
+        return [edge for edge in graph.edges.from_parent(kind, node) if edge.child.source is not None and self._shown.shows(kind, edge.child)]
 
     def _holds(self, source: Source) -> bool:
         """Whether source, named from its own root, sits in this file."""

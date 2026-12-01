@@ -24,6 +24,7 @@ from cdd_guidance.practices.stories.model.story_recording import StorySource, im
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
+from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, StoryMapFiles, is_story_map_file
@@ -416,6 +417,7 @@ class StoryLinks:
         self.clean = clean
         self.graph = tree.stories.graph
         self.imported_files = ImportedFiles(Path(self.stories.in_graph.source_root), self.graph.scope.folder)
+        self.lines = StepLines(tree)
 
     @cached_property
     def modules(self) -> set:
@@ -471,7 +473,7 @@ class StoryLinks:
         matched = [member for member in matched if self._is_tested_code(member)]
         epic = self.tree.epic_of(step) if matched else None
         for operation in matched:
-            self.graph.edges.relate("invokes", step, operation)
+            self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
             self.graph.edges.relate("invokedBy", operation, step)
             module = self._module_of(operation)
             if module is not None and epic is not None:

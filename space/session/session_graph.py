@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Graph
-from harness.graph.node_filter import FilterRequest
+from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -138,6 +138,11 @@ class SessionGraph:
         paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths")}
         return {**chosen, "practices": practices, "paths": paths}
+
+    def offered(self, practices: list[str], node_types: list[str], practices_before: list[str] | None = None) -> FilterChoices:
+        """The choices a view's node filter offers on the session's graph (*FilterChoices*), of the practices switched
+        on when it chooses none, so a practice switched off offers nothing."""
+        return FilterChoices(self.graph, practices, node_types, practices_before, shown=self._practices.working)
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those switched on, kept to those node_filter chooses when it chooses any."""

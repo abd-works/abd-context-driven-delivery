@@ -114,13 +114,18 @@ class StorySource:
     def exported_names(self) -> list[str]:
         return _EXPORT_CONST.findall(self.text)
 
+    @cached_property
+    def domain_class_names(self) -> list[str]:
+        """The domain classes the file names, found once: every story a story map file holds records them."""
+        return _DOMAIN_CLASS.findall(self.text)
+
     @property
     def facts(self) -> dict:
         """Facts a story file owns: they sit on the Story node, and its scenarios, steps, and examples read them through
         get_fact."""
         return {
             "export_names": list(self.exported_names),
-            "domain_class_names": _DOMAIN_CLASS.findall(self.text),
+            "domain_class_names": list(self.domain_class_names),
             "imported_modules": dict(self.imported_modules),
         }
 

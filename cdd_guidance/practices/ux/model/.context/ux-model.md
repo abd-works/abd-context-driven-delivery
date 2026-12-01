@@ -107,8 +107,6 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + show_scenario(scenario: Scenario | str): None
 + show_step(step: Step | str): None
 	// the node, or its key; each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
-+ lists(node: Story | Scenario | Step): bool
-	// true for a node it shows, or one with that node's key drawn on another graph
 + attach_domain_term(term: str): None
 
 ## StoryLink
@@ -126,7 +124,6 @@ A story, scenario, or step a screen shows: the Stories node once it is on the sc
 	// finds the node its target or key names in Stories' StoryTree and holds it from then on
 + found_in(written: WrittenStoryNodes, story_tree: StoryTree, written_in): Story | Scenario | Step | None
 	// the node it names, through the nodes by file a run of links shares
-+ names(node: Story | Scenario | Step): bool
 
 ## Region : UxNode
 
@@ -426,7 +423,7 @@ The Claude Design story canvas — the story map, the story explorer, and the sc
 
 ## StoryCanvasGraph
 
-The story map a design canvas draws, read from the Stories nodes of the session's knowledge graph (`claude_design/story_canvas_graph.py`), and what the canvas asks the graph about each part it draws: the node it was drawn from, the screens it is shown on (`shownOn`), where each story and scenario is written (the node's *Source*), and the class cards and example tables its steps open. The canvas reads every link it shows from the graph's edges, never from the files the graph was read from.
+The story map a design canvas draws, read from the Stories nodes of the session's knowledge graph (`claude_design/story_canvas_graph.py`), and what the canvas asks the graph about each part it draws: the node it was drawn from, the screens it is shown on (`shownOn`), where each story and scenario is written (the node's *Source*), and the class cards and example tables its steps open. The canvas reads every link it shows from the graph's edges, never from the files the graph was read from. Its scenarios, backgrounds, steps and outline rows are made in the canvas's classes by the Stories practice's *GraphStoryParts*, the one maker the Story UI's map uses too, which also keeps the node each part was made from (`node_of`).
 
 + StoryCanvasGraph(graph: Graph)
 ------

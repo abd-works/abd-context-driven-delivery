@@ -18,7 +18,7 @@ from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_des
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.story_runtime import StoryRuntimeContract
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
+from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 
 _REPO = Path(__file__).resolve().parents[7]
@@ -144,7 +144,7 @@ def _place_order_map() -> StoryMap:
 
 
 def _explorer_code() -> str:
-    files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=UxMap.create())).render(_place_order_map()))
+    files = GraphCanvas.of(_place_order_map(), UxMap.create()).files()
     return re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
 
 

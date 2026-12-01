@@ -327,7 +327,7 @@ The text the explorer's source view shows.
 + calls: list[Call]
 + language: str
 + text: str
-	// the lines start..end with /* call:name */ after each call; folds and inlining are built in app/source/call-expansion.ts
+	// the lines start..end with /* call:name */ after each call; what a call opens in place comes from the graph's edges (NodeSource.reaches), never these marks
 ----
 + whole_file(relative, root): Source
 + align_to_label(label): None
@@ -526,7 +526,7 @@ practice, node id, and subject are that rule's, its node's, and its practice's. 
 - `ExplorerEntry` — one node at one place in the explorer tree, with the entries below it there and its `label`, what the tree shows for it there.
 - `PlaceLabels` — the labels of the entries one place holds, decided together: a folder by its path from the folder above, entries sharing a label with their file, a link by its words.
 - `FilteredNode` — a node `return_nodes` matched, with its practice, ancestors, children, and rules.
-- `NodeSource` — a node's file, text, lines, owning class, and `files`, each file it is written in, one for each format, and for a node read from a markdown file its `heading_folds`, each heading's section by its anchor (*MarkdownText.sections*), which the source view folds by; the opened node also lists every class, operation, and property the loaded graph holds, each as its own `NodeSource`, so a call in it can be opened. The practices name those types in their `PracticeGuidance.class_types` and `member_types`.
+- `NodeSource` — a node's file, text, lines, owning class, and `files`, each file it is written in, one for each format, each member it calls and class it reaches on each line its `invokes` or `dependsOn` edge keeps (`reaches`, a *ReachedOn* each, from the edge's `named_on`), and for a node read from a markdown file its `heading_folds`, each heading's section by its anchor (*MarkdownText.sections*), which the source view folds by; the opened node also lists every class, operation, and property the loaded graph holds, each as its own `NodeSource`, so a call in it can be opened. The practices name those types in their `PracticeGuidance.class_types` and `member_types`.
 - `GraphLoaded`, `GraphSaved`, `Overlay` — the message, path, or overlay root a tool answers with.
 
 ## graph.json

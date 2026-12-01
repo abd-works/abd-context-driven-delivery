@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from harness.graph.node_filter import Filter
 from harness.graph.saved_graph import SavedGraph, SavedNode
 from harness.markdown.format import Format
 from space.session.files.session_file import FileTooLongToShowError
@@ -66,8 +67,8 @@ class _CrossingEdge(NamedTuple):
 
 
 class CalloutAlignment:
-    """The callouts of a session's files against the edges of its knowledge graph, read from exactly the files it is
-    given, as the Files app's graph view reads them. A callout is what a link to a heading of another file opens in
+    """The callouts of a session's files against the edges of its knowledge graph, kept to the files it is given, as the
+    Files app's graph view keeps them. A callout is what a link to a heading of another file opens in
     place (``session.file`` callouts), in a markdown file or in a story test's steps; an edge matches it when it joins a
     node on the callout's line, or one within a node on that line, with a node in the file the callout opens, in
     either direction: a story test's ``# Map:`` header sits on its story, so the edge to one of the story's scenarios
@@ -95,16 +96,20 @@ class CalloutAlignment:
         return [gap for gaps in by_file for gap in gaps] + self._unshown()
 
     def _read_graph(self) -> None:
-        """Read the files into the session's graph and keep each edge whose nodes sit in two files, each node with its
-        file named from the project."""
+        """Make the session's whole graph current, never reading it again for the files given, and keep each edge whose
+        nodes sit in two of those files, in a practice switched on, each node with its file named from the project: the
+        files given only narrow the graph (*Filter*)."""
         session = self._session
+        session.session_graph.current(self._call)
         graph = session.graph
-        graph.load_files(str(session.checkout.root.resolve()), session.session_practices.working, self._files, graph.overlays, self._call)
-        practices = list(SavedGraph.from_graph(graph).practices.values())
+        given = Filter(graph, {"paths": self._files})
+        working = session.session_practices.working
+        practices = [practice for key, practice in SavedGraph.from_graph(graph).practices.items() if key in working]
         nodes: dict[str, PlacedNode] = {}
         for practice in practices:
             root = Path(practice.source_root) if practice.source_root else session.checkout.root
-            nodes.update({node.node_id: PlacedNode(node, session.paths.from_project(root / node.file)) for node in practice.nodes if node.file})
+            placed = (PlacedNode(node, session.paths.from_project(root / node.file)) for node in practice.nodes if node.file)
+            nodes.update({each.node.node_id: each for each in placed if given.lists(each.file)})
         for placed in nodes.values():
             self._nodes_in.setdefault(placed.file, []).append(placed)
         edges = (edge for practice in practices for edge in practice.edges if edge.kind != _BACK_EDGE and edge.parent in nodes and edge.child in nodes)

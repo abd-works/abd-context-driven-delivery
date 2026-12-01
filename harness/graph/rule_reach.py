@@ -31,14 +31,14 @@ class RuleReach:
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
-        # Each open practice's nodes as they were, by its key.
-        self._held_before = {key: practice.reading.in_graph.nodes() for key, practice in graph.practices.opened.items()}
+        # Each open practice's nodes as they were.
+        self._held_before = {practice: practice.reading.in_graph.nodes() for practice in graph.practices.opened.values()}
         self._records_before = {id(node): self._record(node) for nodes in self._held_before.values() for node in nodes}
         self._edges_before = self._edges()
         # The edges as they were: their nodes stay alive, so no node read now takes the id of one dropped.
         self._keys_before = {self._key(edge) for edge in self._edges_before}
-        # What changed in each practice a check over the whole of it asked about, by the practice's key.
-        self._changed_in: dict[str, _PracticeChange] = {}
+        # What changed in each practice a check over the whole of it asked about.
+        self._changed_in: dict[PracticeGuidance, _PracticeReach] = {}
 
     @cached_property
     def reached(self) -> set[int]:
@@ -56,23 +56,23 @@ class RuleReach:
         moved."""
         if check.reads_facts is None:
             return True
-        changed = self._changed_in.get(practice.key)
+        changed = self._changed_in.get(practice)
         if changed is None:
-            changed = self._changed_in[practice.key] = self._change_of(practice)
+            changed = self._changed_in[practice] = self._change_of(practice)
         return changed.reaches(check)
 
-    def _change_of(self, practice: PracticeGuidance) -> _PracticeChange:
+    def _change_of(self, practice: PracticeGuidance) -> _PracticeReach:
         """What changed in practice: the types of its nodes that came, went or moved, or now hang below another node, and
         the names of the facts that changed on its nodes, with every fact a node that came or went holds."""
         now = practice.reading.in_graph.nodes()
         held_now = {id(node) for node in now}
-        came_or_went = [node for node in self._held_before.get(practice.key, []) if id(node) not in held_now]
+        came_or_went = [node for node in self._held_before.get(practice, []) if id(node) not in held_now]
         came_or_went += [node for node in now if id(node) not in self._records_before]
-        changed = _PracticeChange({node.type for node in came_or_went}, {fact for node in came_or_went for fact in node.facts})
+        hung_again = {edge.child.type for edge in self._changed_edges if edge.display == "direct"}
+        changed = _PracticeReach({node.type for node in came_or_went} | hung_again, {fact for node in came_or_went for fact in node.facts})
         for node in now:
             if id(node) in self._moved and id(node) in self._records_before:
                 changed.take(node, self._changed_facts(node))
-        changed.types |= {edge.child.type for edge in self._changed_edges if edge.display == "direct"}
         return changed
 
     @cached_property
@@ -131,7 +131,7 @@ class RuleReach:
         return json.dumps([source.file, source.start_line, source.end_line, node.facts], sort_keys=True, default=str)
 
 
-class _PracticeChange:
+class _PracticeReach:
     """What a refresh changed in one practice, as a check over the whole of it reads: the types of the nodes that came,
     went or moved, and the names of the facts that changed."""
 

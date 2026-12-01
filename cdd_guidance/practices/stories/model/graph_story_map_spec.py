@@ -58,6 +58,18 @@ _SCENARIOS = """# Sub-epic: Take Orders
 | red paper |
 | a box |
 
+#### Scenario Outline: Gift an order to a named friend
+
+*Given* a Customer with an open order
+*When* the Customer gifts the order to ${friend}
+*Then* the order ships to ${friend}
+
+##### Examples
+
+| scenario | friend |
+| --- | --- |
+| to a neighbour | Sam |
+
 ## Story: Cancel Order
 
 #### Scenario Outline: Cancel an open order for a reason
@@ -184,6 +196,10 @@ with description("a story map shown from the knowledge graph") as self:
             expect([[example.row for example in scenario.example_rows] for story in self.shown.descendants.stories() for scenario in story.scenarios]).to(
                 equal([[example.row for example in scenario.example_rows] for story in self.read.descendants.stories() for scenario in story.scenarios])
             )
+
+        with it("should show a row its table names by its scenario column with its name in that column alone"):
+            gift = _stories(self.shown)["Gift Order"].scenarios[1]
+            expect([example.row for example in gift.example_rows]).to(equal([{"scenario": "to a neighbour", "friend": "Sam"}]))
 
         with it("should show no increment, since a scenarios file keeps none"):
             expect(self.shown.increments).to(equal([]))

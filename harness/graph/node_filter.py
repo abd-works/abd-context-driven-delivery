@@ -36,11 +36,14 @@ class FilterRequest(TypedDict, total=False):
 class FilterChoices:
     """The choices the explorer's filter offers once practices and node types are chosen: the node types the chosen
     practices hold, those chosen, and the relationships and rules of the chosen ones, or of every offered one when none
-    is chosen. Made for one question and kept by no one, so no choice stays on the graph between calls."""
+    is chosen. A view that shows only some of the graph's practices, as a session's graph view shows those switched on,
+    names them (``shown``), and choosing no practice offers those; else every practice the graph opened. Made for one
+    question and kept by no one, so no choice stays on the graph between calls."""
 
-    def __init__(self, graph: Graph, practices: list[str], node_types: list[str], practices_before: list[str] | None = None) -> None:
+    def __init__(self, graph: Graph, practices: list[str], node_types: list[str], practices_before: list[str] | None = None, shown: list[str] | None = None) -> None:
         self._graph = graph
         self._practices = list(practices)
+        self._shown = list(shown) if shown is not None else None
         self._node_types = self._chosen(list(node_types), practices_before)
 
     def _chosen(self, node_types: list[str], before: list[str] | None) -> list[str]:
@@ -64,7 +67,7 @@ class FilterChoices:
     @property
     @data_field
     def offered_node_types(self) -> list[str]:
-        """Every node type the chosen practices hold, or every loaded practice's when none is chosen."""
+        """Every node type the chosen practices hold, or every shown practice's when none is chosen."""
         found: list[str] = []
         for key in self._scope():
             for node_type in self._node_types_of(key):
@@ -111,7 +114,10 @@ class FilterChoices:
         return sorted(found)
 
     def _scope(self) -> list[str]:
-        return list(self._practices) if self._practices else list(self._graph.practices.opened)
+        """The practices chosen, else those the view shows."""
+        if self._practices:
+            return list(self._practices)
+        return list(self._shown) if self._shown is not None else list(self._graph.practices.opened)
 
     def _parts(self) -> list:
         opened = self._graph.practices.opened

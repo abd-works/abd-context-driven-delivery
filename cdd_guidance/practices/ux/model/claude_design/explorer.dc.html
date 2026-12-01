@@ -335,10 +335,11 @@ canvasTests() {
 // a screen. It is loaded on the first Test only: it is half again the size of the screens' bundle.
 if (typeof CanvasTests !== 'undefined') return Promise.resolve(CanvasTests);
 if (!this.testBuild) {
-const missing = 'This canvas has no test build (fixtures/canvas-tests.js): render the canvas again to build it';
+const build = __TESTS_SCRIPT__;
+const missing = 'This canvas has no test build (' + build + '): render the canvas again to build it';
 this.testBuild = new Promise((resolve, reject) => {
 const script = document.createElement('script');
-script.src = '../fixtures/canvas-tests.js';
+script.src = '../' + build;
 script.onload = () => (typeof CanvasTests !== 'undefined' ? resolve(CanvasTests) : reject(new Error(missing)));
 script.onerror = () => reject(new Error(missing));
 document.head.appendChild(script);

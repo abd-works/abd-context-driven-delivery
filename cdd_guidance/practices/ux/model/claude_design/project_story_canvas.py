@@ -230,9 +230,9 @@ class ProjectStoryCanvas:
     def drawn(self, ux_map: UxMap, version: Optional[CanvasVersion] = None) -> ClaudeDesignStoryMap:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
         with each story's and scenario's place for the explorer's open request (``sources``)."""
-        setup = StoryCanvasSetup(workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
-                                 title=version.title if version is not None else "", story_graph=self.story_graph)
-        canvas = ClaudeDesignStoryMap(setup=setup).drawn_from_graph()
+        setup = StoryCanvasSetup(self.story_graph, workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
+                                 title=version.title if version is not None else "")
+        canvas = ClaudeDesignStoryMap(setup).drawn_from_graph()
         canvas.sources = self.sources(canvas)
         return canvas
 

@@ -55,6 +55,7 @@ from space.kanban.graph_view_examples import (
     WITH_LISTED,
     WITH_STORY,
     node_id_of,
+    node_id_under,
     seed_checkout_flow_with_graph_files,
     session_of,
 )
@@ -120,7 +121,9 @@ def _(s):
 
     @s.when("the Person switches the file bar to the graph view")
     def _(world):
-        world.names = names_in(world, [STORY_TEST, RESTORE_TEST])
+        # Delete Ticket's story tests in code are its with-block test and Remove Tickets' shared story test, which both
+        # write a ticket is deleted; the session's whole graph places that scenario's Python in the shared one.
+        world.names = names_in(world, [STORY_TEST, SHARED_STORY, RESTORE_TEST])
 
     @s.then("the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket from the story test's folders, with its scenario")
     def _(world):
@@ -140,7 +143,7 @@ def _(s):
 
     @s.and_("the Files app lists the story map with Delete Ticket's and Restore Ticket's story tests")
     def _(world):
-        world.listed = [STORY_MAP, STORY_TEST, RESTORE_TEST]
+        world.listed = [STORY_MAP, STORY_TEST, SHARED_STORY, RESTORE_TEST]
 
     @s.when("the Person switches the file bar to the graph view")
     def _(world):
@@ -153,7 +156,7 @@ def _(s):
     @s.then("Delete Ticket is the story map's story, holding the scenario its story test holds")
     def _(world):
         ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "Delete Ticket", world.listed), paths=world.listed))
-        expect([found["path"] for found in ranges]).to(equal([STORY_MAP, STORY_TEST]))
+        expect([found["path"] for found in ranges]).to(equal([STORY_MAP, SHARED_STORY]))
 
     @s.then("Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets")
     def _(world):
@@ -338,8 +341,11 @@ def _(s):
 
     @s.when("the Person selects the Given step a ticket on the board")
     def _(world):
+        # The listed map's Delete Ticket holds the scenarios its story tests in code write too, each with a Given of
+        # the same words: the one selected is the markdown scenario's.
         listed = [STORY_MAP, SCENARIOS]
-        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "given a ticket on the board", listed), paths=listed))
+        given = node_id_under(world, "given a ticket on the board", "a ticket is deleted", listed)
+        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=given, paths=listed))
         world.lines = [(found["path"], found["start_line"]) for found in ranges]
 
     @s.then("the scenarios file opens at the Given's own line")

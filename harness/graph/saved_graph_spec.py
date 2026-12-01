@@ -68,7 +68,7 @@ with description("a saved graph"):
             expect(_edges(self.restored)).to(equal(_edges(self.graph)))
 
         with it("should hold the same facts on each edge"):
-            expect(_dependency_facts(self.restored)).to(equal({"reached": ["handed in as a parameter"], "through": ["charge"]}))
+            expect(_dependency_facts(self.restored)).to(equal({"reached": ["handed in as a parameter"], "through": ["charge"], "named_on": ["4"]}))
 
         with it("should hold the same violations at the same places"):
             expect(_violations(self.restored)).to(equal(_violations(self.graph)))

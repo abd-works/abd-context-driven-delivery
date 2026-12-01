@@ -1,0 +1,79 @@
+"""GraphStoryParts. The scenarios, backgrounds, steps and example rows a view of the knowledge graph's Stories nodes
+shows, each made from its node's name and own facts in the classes of one story map format, and the node each part was
+made from: what the Story UI's map (*GraphStoryMap*) and the design canvas (*StoryCanvasGraph*) both draw."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypeVar
+
+from cdd_guidance.practices.source_code.call_graph import CallGraph
+from cdd_guidance.practices.stories.model.story_map import Background, Example, Scenario, Step, StepType, Story, StoryNode
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+
+    from cdd_guidance.practices.stories.model.story_tree import StoryTree
+
+Part = TypeVar("Part", bound=StoryNode)
+
+# The fact a story node keeps of what is written about it under its heading.
+_DESCRIPTION_FACT = "description_text"
+
+
+class GraphStoryParts:
+    """The parts of the story map the Stories nodes of tree hold, made in the classes story_class, a format's story,
+    names for its scenarios and backgrounds and theirs for their steps. Each part says what its own node's facts say,
+    never a fact of a node above it, since a description or a row is no node's but its own; and each part made is kept
+    with its node (``node_of``), so a view asks this object, never the part, where the part came from."""
+
+    def __init__(self, tree: StoryTree, story_class: type = Story) -> None:
+        self.tree = tree
+        self._story_class = story_class
+        # Each part made, by its id, with the node it was made from; the part is kept so its id stays its own.
+        self._nodes: Dict[int, Tuple[StoryNode, Node]] = {}
+
+    def made(self, part: Part, node: Node) -> Part:
+        """part, made from node and kept with it, saying the description node keeps."""
+        part.description_text = str(node.facts.get(_DESCRIPTION_FACT) or "")
+        self._nodes[id(part)] = (part, node)
+        return part
+
+    def node_of(self, part: StoryNode) -> Optional[Node]:
+        """The node part was made from; none for a part this object did not make."""
+        held = self._nodes.get(id(part))
+        return held[1] if held is not None and held[0] is part else None
+
+    def scenario(self, node: Node, order: int) -> Scenario:
+        """The scenario node is, at order among its story's, with its steps and its outline's own example rows."""
+        scenario_class = self._story_class.scenario_class
+        scenario = self.made(scenario_class(node.name, order), node)
+        scenario.is_outline = bool(node.facts.get("is_outline"))
+        scenario.steps = self._steps(scenario_class.step_class, node)
+        for edge in self.tree.stories.graph.edges.from_parent("examples", node):
+            if edge.child.facts.get("outline_row"):
+                scenario.examples[edge.child.name] = self._example(edge.child)
+        return scenario
+
+    def background(self, node: Node) -> Background:
+        """The background node is, with its steps."""
+        background_class = self._story_class.background_class
+        background = self.made(background_class(node.name), node)
+        background.steps = self._steps(background_class.step_class, node)
+        return background
+
+    def _steps(self, step_class: type, owner: Node) -> List[Step]:
+        return [self._step(step_class, node, place) for place, node in enumerate(self.tree.steps(owner), start=1)]
+
+    def _step(self, step_class: type, node: Node, order: int) -> Step:
+        phase = self.tree.step_phase(node)
+        step = self.made(step_class(self.tree.step_text(node), StepType(phase) if phase else None, order), node)
+        step.keyword = str(node.facts.get("keyword") or "")
+        step.call_graph = CallGraph().read(str(node.facts.get("realization") or ""))
+        chained = self.tree.stories.graph.edges.from_parent("ands", node)
+        step.ands = [self._step(step_class, edge.child, place) for place, edge in enumerate(chained, start=1)]
+        return step
+
+    def _example(self, node: Node) -> Example:
+        """The example row node is, holding the row it saved, which is the row its table writes (``Example.row``): a
+        column of it names the example, so its table writes it again as it was saved."""
+        return self.made(Example(node.name, dict(node.facts.get("row") or {})), node)

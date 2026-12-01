@@ -1,0 +1,65 @@
+"""Specs for where a step's code names what it invokes or observes: the line an edge from the step keeps, so a view
+opens it under the line that names it (release-1-2-fixes report, section 7, item 13; scenario Follow Story Steps To
+Code)."""
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.stories.model.step_lines import StepFile
+
+# A Python story test: its Given on line 3 calls its seed ticket_on_board on line 6, below a comment naming it; its When on
+# line 8 calls delete on line 10; its Then on line 12, whose words name delete, observes CHECKOUT_TICKET on line 14.
+PYTHON_STORY = "\n".join(
+    [
+        '"""Delete Ticket: delete takes a ticket off the board."""',
+        "",
+        '@s.given("a ticket on the board")',
+        "def _(world):",
+        "    # ticket_on_board seeds it",
+        "    world.ticket = ticket_on_board(world)",
+        "",
+        '@s.when("the Person deletes it")',
+        "def _(world):",
+        "    world.ticket.delete(world.board)",
+        "",
+        '@s.then("delete leaves no ticket")',
+        "def _(world):",
+        "    assert ticket_left(world) == CHECKOUT_TICKET",
+    ]
+)
+PYTHON_STEPS = [3, 8, 12]
+
+# A TypeScript story test: its When on line 1 calls delete on line 3, below a comment naming it.
+TYPESCRIPT_STORY = "\n".join(["when('the Person deletes it', () => {", "  // delete takes it off the board", "  ticket.delete(board)", "})"])
+
+# A scenarios file: its When on line 1, whose realization calls Ticket.delete on line 3.
+MARKDOWN_STEPS = "\n".join(["*When* the Person deletes it", "", "    Ticket.delete(board)", "", "*Then* no ticket is left"])
+
+
+with description("the lines a story test's steps are written on") as self:
+    with context("in Python"):
+        with before.each:
+            self.file = StepFile(PYTHON_STORY, ".py", PYTHON_STEPS)
+
+        with it("should find what the Given calls on the line that calls it, not on the comment above"):
+            expect(self.file.line_naming(3, "ticket_on_board")).to(equal(6))
+
+        with it("should find what the When calls on the line that calls it"):
+            expect(self.file.line_naming(8, "delete")).to(equal(10))
+
+        with it("should find what the Then observes on the line that compares it"):
+            expect(self.file.line_naming(12, "CHECKOUT_TICKET")).to(equal(14))
+
+        with it("should keep a name only the step's words hold on the step's own line"):
+            expect(self.file.line_naming(12, "delete")).to(equal(12))
+
+        with it("should keep a name only a later step calls on the step's own line"):
+            expect(self.file.line_naming(3, "delete")).to(equal(3))
+
+    with context("in TypeScript"):
+        with it("should find what the step calls on the line that calls it, not on the comment above"):
+            expect(StepFile(TYPESCRIPT_STORY, ".ts", [1]).line_naming(1, "delete")).to(equal(3))
+
+    with context("in a scenarios file"):
+        with it("should find what the step's realization calls on the line that calls it"):
+            expect(StepFile(MARKDOWN_STEPS, ".md", [1, 5]).line_naming(1, "delete")).to(equal(3))

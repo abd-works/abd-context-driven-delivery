@@ -343,9 +343,9 @@ Every edit answers the **story map**, not the node it changed (`standard-mutatio
 <<language_adapter typescript>> <<agent_toolset>>: one row of a scenario's examples table, edited through the story map like every other node (decided 2026-11-12, implementation: the Story UI's example rows edit through the model, not a copy of it).
 
 + row: dict[str, str]  <<data_field key="fields">>
-	// its row of its table: its name under `example`, then its fields, each as text
+	// its row as its table writes it (table_cells), each cell as text: its name under the column that names it, `example` added first only when no column of its own does; the page names each cell by the example's name, not by a column
 + segment_prefix = "example:"
-+ naming_columns = ("example", "name")
++ naming_columns = ("example", "name", "scenario")
 ----
 + edit_field(field: str, value: str) -> StoryMap  <<mcp>> <<agent_tool>>
 	// the column that names it (`example`, or `name` while it says its name) renames it; a column its row does not have is refused with StoryMapEditRefused

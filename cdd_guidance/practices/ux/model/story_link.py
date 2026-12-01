@@ -8,7 +8,7 @@ from typing import Optional, Sequence, Union
 
 from harness.graph.graph import Node
 
-from cdd_guidance.practices.stories.model.story_tree import LINKED_TYPES, StoryTree, WrittenStoryNodes
+from cdd_guidance.practices.stories.model.story_tree import StoryTree, WrittenStoryNodes
 
 # An association written as a markdown link: its key as the link's text, and the file and heading it is written at.
 _WRITTEN_LINK = re.compile(r"^\[(?P<key>[^\]]+)\]\((?P<target>[^)\s]+)\)$")
@@ -69,7 +69,3 @@ class StoryLink:
         if self.target:
             return written.node_written_at(self.kind, self.target, self.key, written_in)
         return next(iter(story_tree.nodes_keyed(self.kind, self._key)), None)
-
-    def names(self, node: Node) -> bool:
-        """True when this link holds node, or names a node with node's key, such as a copy drawn on another graph."""
-        return node is self.node or (node.type in LINKED_TYPES[self.kind] and StoryTree.key_of(node) == self.key)

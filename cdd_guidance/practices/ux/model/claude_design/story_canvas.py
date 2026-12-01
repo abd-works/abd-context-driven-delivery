@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 from urllib.parse import quote, urlencode
 
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
-from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
 from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
@@ -31,10 +30,8 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramStory,
     DiagramStoryMap,
 )
-from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story, StoryMap, StoryNode
-from harness.graph.graph import Graph
+from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story, StoryNode
 from cdd_guidance.practices.ux.model.nodes import Screen
-from harness.guidance.practice_formats import Written
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
@@ -146,27 +143,25 @@ def source_key(story: "Story", scenario: "Scenario | Background") -> str:
 
 
 class StoryCanvasSetup:
-    """What a story canvas is drawn with besides its story map: the canvas root (``workspace``), whose ``project``
-    folder holds what people already made on the canvas; the UX map whose screens it shows, the one the caller holds;
-    and where each story (``Story``) and scenario (``Story › Scenario``) sits in the story code (``sources``, its
-    ``path:line``), which the explorer offers to copy as an "open in the file viewer" request; the canvas's *title*,
-    the name its version is published under (``ux-mockup``), so the canvas names itself as its file does; and
-    *story_graph*, the knowledge graph's story map the canvas is drawn from (*StoryCanvasGraph*), which says which screens
-    show each story, scenario and step, and which class cards and example tables its steps open. A canvas drawn with no
-    graph, from a story map read on its own, finds each part's screens by the screens that list it, and opens no class
-    card."""
+    """What a story canvas is drawn with: *story_graph*, the knowledge graph's story map the canvas is drawn from
+    (*StoryCanvasGraph*), which says which screens show each story, scenario and step, and which class cards and example
+    tables its steps open; the canvas root (``workspace``), whose ``project`` folder holds what people already made on
+    the canvas; the UX map whose screens it shows, the one the caller holds; where each story (``Story``) and scenario
+    (``Story › Scenario``) sits in the story code (``sources``, its ``path:line``), which the explorer offers to copy as
+    an "open in the file viewer" request; and the canvas's *title*, the name its version is published under
+    (``ux-mockup``), so the canvas names itself as its file does."""
 
-    def __init__(self, workspace: Optional[str] = None, ux_map: Optional[UxMap] = None, sources: Optional[Dict[str, str]] = None,
-                 title: str = "", story_graph: Optional["StoryCanvasGraph"] = None) -> None:
-        self.title = title
+    def __init__(self, story_graph: "StoryCanvasGraph", workspace: Optional[str] = None, ux_map: Optional[UxMap] = None,
+                 sources: Optional[Dict[str, str]] = None, title: str = "") -> None:
         self.story_graph = story_graph
+        self.title = title
         self.ux_map = ux_map
         self.sources = dict(sources or {})
         self.project = Path(workspace) / "project" if workspace else None
 
 
 class ClaudeDesignStoryMap(DiagramStoryMap):
-    """Claude Design canvas I/O. IS the format-typed tree root; render writes the canvas files."""
+    """Claude Design canvas I/O. IS the format-typed tree root, drawn from the knowledge graph; files writes the canvas."""
 
     epic_class = ClaudeDesignEpic
     story_map_page = "story-map"
@@ -180,23 +175,14 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     explorer_width = 1880
     explorer_height = 948
 
-    def __init__(self, graph: Optional[Graph] = None, setup: Optional["StoryCanvasSetup"] = None) -> None:
+    def __init__(self, setup: StoryCanvasSetup) -> None:
         """A canvas drawn with what setup gives it; the canvas keeps setup's UX map as a Claude Design map, which places
         the screens."""
-        super().__init__(graph)
-        setup = setup or StoryCanvasSetup()
-        # What every canvas this one renders is drawn with: the same UX map, sources, and project.
-        self._setup = setup
+        super().__init__()
+        self.story_graph = setup.story_graph
         self.screen_map = self._screen_map(setup.ux_map)
         self.sources = dict(setup.sources)
-        self.canvas = DesignCanvas(setup.title or (self.name if self.name and self.name != "StoryMap" else "Story Map"), setup.project)
-        self.story_graph = setup.story_graph
-        self.class_cards = self.story_graph.class_cards if self.story_graph is not None else ClassCards()
-        self.example_tables = self.story_graph.example_tables if self.story_graph is not None else ExampleTables(self.class_cards)
-
-    def blank(self) -> "ClaudeDesignStoryMap":
-        """A canvas holding no story map, drawn with this canvas's setup."""
-        return type(self)(setup=self._setup)
+        self.canvas = DesignCanvas(setup.title or "Story Map", setup.project)
 
     def drawn_from_graph(self) -> "ClaudeDesignStoryMap":
         """This canvas holding the story map of the knowledge graph its setup names (``StoryCanvasSetup.story_graph``), drawn
@@ -205,20 +191,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
 
     def shown_on(self, node: StoryNode) -> List[Screen]:
         """The screens of the canvas's UX map a step, scenario or story is shown on: its ``shownOn`` edges on the
-        knowledge graph the canvas is drawn from; for a canvas drawn with no graph, the screens that list it."""
-        screens = self.screen_map.screens
-        if self.story_graph is not None:
-            return self.story_graph.shown_on(node, screens)
-        return [screen for screen in screens if screen.lists(node)]
-
-    def render(self, canonical: StoryMap, written: Written = Written()) -> str:
-        """The canvas files as JSON, drawn on a new canvas of canonical made with this canvas's setup, so canonical
-        keeps its own."""
-        drawn = self.copy_of(canonical)
-        return json.dumps(drawn.files(), indent=1, ensure_ascii=False)
-
-    def parse(self, text: str, file: str = "") -> "ClaudeDesignStoryMap":
-        raise NotImplementedError("A Claude Design canvas is rendered from the story map; it is not read back.")
+        knowledge graph the canvas is drawn from."""
+        return self.story_graph.shown_on(node, self.screen_map.screens)
 
     # -- canvas ---------------------------------------------------------------------------
 
@@ -374,8 +348,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         heads += [f'<script src="../{script}"></script>' for script in self._fixture_scripts()]
         return (template.replace("__STYLESHEETS__", "\n".join(heads))
                 .replace("__IMPORTS__", "\n".join(self._imports()))
-                .replace("__CARDS__", json.dumps(self.class_cards.shown(), ensure_ascii=False))
-                .replace("__EXAMPLES__", json.dumps(self.example_tables.shown(), ensure_ascii=False))
+                .replace("__CARDS__", json.dumps(self.story_graph.class_cards.shown(), ensure_ascii=False))
+                .replace("__EXAMPLES__", json.dumps(self.story_graph.example_tables.shown(), ensure_ascii=False))
+                .replace("__TESTS_SCRIPT__", json.dumps(self.tests_script))
                 .replace("__DATA__", json.dumps(tree, ensure_ascii=False)))
 
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
@@ -402,7 +377,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
-            _name_outline_rows(groups, scenario, self.example_tables)
+            _name_outline_rows(groups, scenario, self.story_graph.example_tables)
         return entry
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
@@ -437,10 +412,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         of its class card (``m``), and the example rows its steps observe, by the key of their class and their places
         among its rows (``e``), when it has any."""
         entry = group.entry()
-        terms = self.class_cards.terms_in(entry["x"])
+        terms = self.story_graph.class_cards.terms_in(entry["x"])
         if terms:
             entry["m"] = terms
-        named = self.example_tables.named_by(self.story_graph.nodes_of(group.steps) if self.story_graph is not None else [])
+        named = self.story_graph.example_tables.named_by(self.story_graph.nodes_of(group.steps))
         if named:
             entry["e"] = named
         return entry
@@ -492,6 +467,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return [name for name in self.canvas.project.artboards_in(self.screens_folder) if name != explorer]
 
     fixture_scripts = ("fixtures/canvas-fixtures.js",)
+    tests_script = "fixtures/canvas-tests.js"
+    """The fixtures' test build, beside their bundle, which the explorer's Test button loads to run the scenarios' Thens;
+    a pattern's fixtures builder writes it under this name."""
 
     def _fixture_scripts(self) -> List[str]:
         """A pattern's fixtures bundle, when the canvas has one: a screen inside the explorer loads its fixtures from it."""

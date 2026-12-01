@@ -31,6 +31,15 @@ export function listAnswered<Item>(tool: string, answer: unknown): Item[] {
   throw new Error(`${tool} answered no list: ${saidBy(answer)}`)
 }
 
+// The trees graph_trees answered, and why the session's graph was read whole again before they were kept, empty when
+// it was not: none is no tree, and anything without its list of trees is that tool's failure, as listAnswered says.
+export function treesAnswered(answer: unknown): { trees: ExplorerEntryData[]; rebuiltBecause: string } {
+  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '' }
+  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown }
+  if (!Array.isArray(answered.trees)) throw new Error(`session.graph_trees answered no trees: ${saidBy(answer)}`)
+  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause: typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '' }
+}
+
 // The choices graph_filter_choices answered: none offers nothing, and anything without its lists of node types, those
 // offered, connectors and rules is that tool's failure, so the node filter never draws a list it was not given.
 export function choicesAnswered(answer: unknown): FilterChoicesData {
@@ -112,8 +121,9 @@ export class FilesGraph {
     this.store.change(({ graph }) => ({ graph: { ...graph, readFor, isReading: true, log: [], problem: '' } }))
     void this.followProgress(readFor)
     try {
-      const trees = listAnswered<ExplorerEntryData>('session.graph_trees', await this.session.graphTrees(paths, this.nodeFilter))
+      const { trees, rebuiltBecause } = treesAnswered(await this.session.graphTrees(paths, this.nodeFilter))
       this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, trees, branches: {}, isReading: false } } : {}))
+      if (rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${rebuiltBecause}`)
       await this.readOpenBranches(readFor)
     } catch (failure) {
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: [], isReading: false, problem: `The graph did not read: ${reasonOf(failure)}` } }))

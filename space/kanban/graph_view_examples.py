@@ -260,6 +260,14 @@ def opened_entry_named(world, name: str, paths: list[str]) -> tuple[dict, list[s
     return found
 
 
+def node_id_under(world, name: str, holder: str, paths: list[str]) -> str:
+    """The id of the first node named name below the node named holder in the trees answered for paths."""
+    found = next((entry for entry, above in opened_entries(world, paths) if entry["name"] == name and holder in above), None)
+    if found is None:
+        raise AssertionError(f"no node named {name} below {holder} in the trees of {paths}")
+    return found["node_id"]
+
+
 def node_id_of(world, name: str, paths: list[str]) -> str:
     """The id of the node named name in the trees answered for paths, opening each branch as the page opens it."""
     return opened_entry_named(world, name, paths)[0]["node_id"]

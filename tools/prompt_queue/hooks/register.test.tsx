@@ -1619,10 +1619,24 @@ test("the hand-out tells each robot to put its own task list on its card with pr
   expect([asked[0]?.includes('task list of your own plan'), asked[0]?.includes('prompt-queue.set_steps')]).toEqual([true, true])
 })
 
-test("the hand-out starts every robot in one message, so they all run at the same time", async ($, on) => {
+// Asked 2026-12-01: four background Agent calls in one message all failed with an empty error and started no robot;
+// started one per message, each ran at once, and background robots run side by side anyway.
+test("the hand-out starts each new robot with one Agent call per message, since a background robot runs beside the others", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect(asked[0]).toContain('all in one message')
+  expect([asked[0]?.includes('one Agent call per message'), asked[0]?.includes('runs alongside the others'), asked[0]?.includes('all in one message')]).toEqual([true, true, false])
+})
+
+test("the hand-out lets messages to robots already running go together", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain('SendMessage calls to robots already running may go together in one message')
+})
+
+test("the hand-out says an Agent call that returned an error started no robot, to start it again alone, and to say it runs only once it launched", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(['started no robot', 'again, alone in its own message', 'Never tell the person a robot is running until its Agent call returned a launched agent'].map(words => asked[0]?.includes(words))).toEqual([true, true, true])
 })
 
 test("the hand-out has each robot name its card id in every report", async ($, on) => {
@@ -1729,6 +1743,67 @@ test("a sub-agent started for a card is remembered as the card's robot", async (
   const { seeded } = await agentStarted($, on, 'Robot 20: run the tests', 'Card [b]: Run the unit tier')
 
   expect(seeded.stored.robotAgents?.value).toEqual({ Bolt: 's1' })
+})
+
+/** This chat's Agent call starting a robot for card [b]: the engine starts the sub-agent the call asks for, and the call
+ * answers as given. The queue's stored state after it. */
+async function agentCalled($: TestEngine, on: TestOn, answer: Record<string, unknown>) {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 's1' }))
+  // The only tool call the test makes is the Agent call, so the engine's answer to every call is the Agent tool's.
+  on('tool.call', async (_, e) => {
+    const call = e as unknown as { tool_use_id: string; description: string; prompt: string }
+    await $.agent.spawn({ tool_use_id: call.tool_use_id, description: call.description, prompt: call.prompt } as never)
+    return answer as never
+  })
+  await $.tool.call({ tool: 'Agent', description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', run_in_background: true } as never)
+  return seeded
+}
+
+// Asked 2026-12-01: the queue showed a robot while no robot ran, after Agent calls that failed with an empty error.
+test('an Agent call that returned an error starts no robot: the robot gets no sub-agent', async ($, on) => {
+  const seeded = await agentCalled($, on, { isError: true, result: 'Error calling tool (Agent): ', text: 'Error calling tool (Agent): ' })
+
+  expect(seeded.stored.robotAgents?.value ?? {}).toEqual({})
+})
+
+test('an Agent call that returned an error hands out no card, so the robot is handed its card again', async ($, on) => {
+  const seeded = await agentCalled($, on, { isError: true, result: 'Error calling tool (Agent): ', text: 'Error calling tool (Agent): ' })
+
+  expect(seeded.stored.sentCards?.value ?? {}).toEqual({})
+})
+
+test('an Agent call that returned a launched agent starts its robot', async ($, on) => {
+  const seeded = await agentCalled($, on, { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' })
+
+  expect([seeded.stored.robotAgents?.value, seeded.stored.sentCards?.value]).toEqual([{ Bolt: 's1' }, { Bolt: 'b' }])
+})
+
+test('a robot whose sub-agent has not started says so beside its name', async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const sparky = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-robot-1' }))
+  const bolt = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-robot-2' }))
+  await ui.unmount()
+
+  expect([sparky.includes('not started'), bolt.includes('not started')]).toEqual([false, true])
+})
+
+// Asked 2026-12-01: the handoff's cards came onto the queue for the lead, given to no robot, and play then showed them
+// under Sparky: play grouped them into a robot nobody asked for.
+test('playing in sub-agent mode groups no card into a robot: work given to no robot stays the chat\'s own', async ($, on) => {
+  const grouped: string[] = []
+  on('model.complete', (_, e) => {
+    grouped.push((e as { prompt: string }).prompt)
+    return { value: { isAnswered: true, text: JSON.stringify([{ description: 'Lead steps', prompts: ['Read the handoff'] }]), usage: NO_USAGE } }
+  })
+  const { seeded } = await handOut($, on, [...ROBOT_CARDS, { id: 'h', text: 'Read the handoff' }])
+
+  expect([grouped, seeded.prompts.find(prompt => prompt.id === 'h')?.robot]).toEqual([[], undefined])
 })
 
 test("the hand-out asks that each robot's sub-agent be started with its card's id, so the task and the robot share one name", async ($, on) => {

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from bisect import bisect_left
 import functools
 import threading
 import html
@@ -144,6 +145,8 @@ class MarkdownText:
         self._text = text
         # Its headings, found once: the text never changes, and every section read of it asks for them.
         self._found_headings: list[tuple[int, int, int, str]] | None = None
+        # The line, counted from 1, each of its headings sits on, in their order, counted once with them.
+        self._heading_lines: list[int] | None = None
 
     @property
     def text(self) -> str:
@@ -248,15 +251,28 @@ class MarkdownText:
     def section_lines(self, line: int) -> tuple[int, int] | None:
         """The lines, counted from 1, of the section whose heading sits on line: its heading through its last line with
         text before the next heading as high or higher; none when no heading sits on line."""
-        found = next((index for index, item in enumerate(self.headings()) if self._text.count("\n", 0, item[0]) + 1 == line), None)
-        return self._section_lines(found) if found is not None else None
+        lines = self._lines_of_headings()
+        found = bisect_left(lines, line)
+        return self._section_lines(found) if found < len(lines) and lines[found] == line else None
 
     def _section_lines(self, found: int) -> tuple[int, int]:
         headings = self.headings()
         start, _heading_end, level, _heading = headings[found]
         end = next((position for position, _e, next_level, _h in headings[found + 1 :] if next_level <= level), len(self._text))
-        first = self._text.count("\n", 0, start) + 1
+        first = self._lines_of_headings()[found]
         return first, first + self._text[start:end].rstrip().count("\n")
+
+    def _lines_of_headings(self) -> list[int]:
+        """The line each heading sits on, in order, counted in one pass over the text, so a document read section by
+        section, such as a story map whose every node asks for its own section, does not count its lines again."""
+        if self._heading_lines is None:
+            lines, line, counted_to = [], 1, 0
+            for start, _end, _level, _heading in self.headings():
+                line += self._text.count("\n", counted_to, start)
+                counted_to = start
+                lines.append(line)
+            self._heading_lines = lines
+        return self._heading_lines
 
     def _child_blocks(self, parent_heading: str) -> list[tuple[str, str]]:
         wanted = parent_heading.casefold()

@@ -112,14 +112,12 @@ class MarkdownScenario(Scenario):
 
 def _example_tables(examples: "Examples") -> List[tuple]:
     """The examples as tables, in the order each first appears: (group, headers, each example's cells), one per group
-    and set of columns. A row that names its example in a column of its own keeps its columns as written, and its
-    group is the heading above its table, not a column."""
+    and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is the heading
+    above its table, not a column."""
     tables: Dict[tuple, tuple] = {}
-    for name, example in examples.items():
-        cells = example.cells()
+    for example in examples.values():
+        cells = example.table_cells
         group = str(cells.pop("group", None) or "")
-        if not example.is_named_by_its_row:
-            cells = {"example": name, **cells}
         tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append(cells)
     return list(tables.values())
 

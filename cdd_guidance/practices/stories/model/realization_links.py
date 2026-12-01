@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings
 
 if TYPE_CHECKING:
@@ -43,6 +44,7 @@ class RealizationLinks:
         self.graph = tree.stories.graph
         stories_root = Path(tree.stories.in_graph.source_root)
         self.headings = [ModelHeadings(stories_root, model) for model in models]
+        self.lines = StepLines(tree)
 
     def link(self) -> None:
         for step in self.tree.every_step():
@@ -57,7 +59,7 @@ class RealizationLinks:
         operations = linked.operations_called_by_any(calls)
         step.set_fact(REALIZATION_REACH_FACT, REALIZATION_REACHES_MODEL if operations else REALIZATION_REACHES_NONE)
         for operation in operations:
-            self.graph.edges.relate("invokes", step, operation)
+            self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
             self.graph.edges.relate("invokedBy", operation, step)
 
 

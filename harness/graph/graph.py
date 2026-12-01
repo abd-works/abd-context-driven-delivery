@@ -14,10 +14,9 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
-from harness.graph.edge import Display, Edge, EdgeFacts, EdgeIndex, EdgeType
+from harness.graph.edge import Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.file_lines import FileLines, PathKind
-from harness.markdown.markdown import MarkdownText
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -260,13 +259,14 @@ class Source:
 
     def _call_end(self, lines: list[str], start: int) -> int:
         if PurePosixPath(self.file or "").suffix.lower() in MARKDOWN_SUFFIXES:
-            return self._section_end(lines, start)
+            return self._section_end(start)
         return self._code_call_end(lines, start)
 
-    def _section_end(self, lines: list[str], start: int) -> int:
+    def _section_end(self, start: int) -> int:
         """In markdown, where prose's apostrophes and links are no code: the last line of the section a heading on start
-        opens, or start's own line for a step or any other line."""
-        section = MarkdownText("\n".join(lines)).section_lines(start + 1)
+        opens, or start's own line for a step or any other line. The file's document is parsed once a build
+        (``FileLines.document``), so a file of many headings is not scanned again for each node read from it."""
+        section = FileLines(self._full_path()).document.section_lines(start + 1)
         return section[1] if section is not None else start + 1
 
     def _code_call_end(self, lines: list[str], start: int) -> int:
@@ -1145,7 +1145,8 @@ class PracticeRuleRun:
         whole = [check for check in checks if _checks_whole_practice(check)]
         run = [check for check in whole if reach is None or reach.reaches(check, practice)]
         if reach is not None:
-            self._forget_found(reach.reached, {check.slug for check in run}, frozenset(check.slug for check in whole if check not in run))
+            kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
+            self._forget_found(reach.reached, {check.slug for check in run}, kept)
         for index, check in enumerate(run, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):

@@ -7,6 +7,8 @@ from enum import Enum
 from pathlib import Path
 from types import TracebackType
 
+from harness.markdown.markdown import MarkdownText
+
 
 class PathKind(Enum):
     FILE = "file"
@@ -15,25 +17,30 @@ class PathKind(Enum):
 
 
 _READ: ContextVar[dict[str, tuple[PathKind, list[str]]] | None] = ContextVar("harness_graph_file_lines", default=None)
+_DOCUMENTS: ContextVar[dict[str, MarkdownText] | None] = ContextVar("harness_graph_file_documents", default=None)
 
 
 class BuildReads:
     """While a graph build runs (``with BuildReads():``) each path is looked at and read from disk once, and every
     node's *Source* there answers from those lines; when the build ends they are dropped, so the next build, such as a
-    refresh after the file changed, reads it as it is then. A build nested inside another shares its lines."""
+    refresh after the file changed, reads it as it is then. A build nested inside another shares its lines. A markdown
+    file's lines are parsed into one document once too (``FileLines.document``)."""
 
     def __init__(self) -> None:
         self._token: Token | None = None
+        self._documents_token: Token | None = None
 
     def __enter__(self) -> BuildReads:
         if _READ.get() is None:
             self._token = _READ.set({})
+            self._documents_token = _DOCUMENTS.set({})
         return self
 
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         if self._token is not None:
             _READ.reset(self._token)
-            self._token = None
+            _DOCUMENTS.reset(self._documents_token)
+            self._token = self._documents_token = None
 
 
 class FileLines:
@@ -51,6 +58,21 @@ class FileLines:
     def lines(self) -> list[str]:
         """The lines at the path."""
         return self._at()[1]
+
+    @property
+    def document(self) -> MarkdownText:
+        """The lines at the path as one markdown document. Inside a build it is parsed once, so every node read from a
+        markdown file finds its section in the headings one scan found."""
+        kept = _DOCUMENTS.get()
+        if kept is None:
+            return self._parsed()
+        key = str(self.path)
+        if key not in kept:
+            kept[key] = self._parsed()
+        return kept[key]
+
+    def _parsed(self) -> MarkdownText:
+        return MarkdownText("\n".join(self.lines))
 
     @property
     def kind(self) -> PathKind:

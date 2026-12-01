@@ -19,7 +19,9 @@ from __future__ import annotations
 import keyword
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, NamedTuple
+from typing import TYPE_CHECKING, Iterable, NamedTuple
+
+from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES, MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.function_text import closing_bracket, python_function, script_function
@@ -193,7 +195,7 @@ class CodeSpan(NamedTuple):
 
     @staticmethod
     def code_of(text: str) -> str:
-        """The code of text: without the calls the source view marks, doc strings, or comments."""
+        """The code of text: without the calls the source view marks, doc strings, or comments, each line where it was."""
         return _NOT_CODE.sub(_code_kept, _CALL_MARKER.sub("", text))
 
 
@@ -254,13 +256,36 @@ class SpanReach:
     joined by a guess, since one class in reach alone declares the name its receiver of no known class is called by;
     each class of the code it creates, calls, reads, or names as a value, with how it reaches that class; and, by cause,
     how many of its calls name an operation some class of the code declares on a receiver whose class the read cannot
-    tell, which are joined to nothing, so a rule can tell a call the read cannot see from one the code does not make."""
+    tell, which are joined to nothing, so a rule can tell a call the read cannot see from one the code does not make.
+    It keeps where its code names each member it reaches, so an edge to the member keeps the lines that call it
+    (``named_on``)."""
 
-    def __init__(self) -> None:
+    def __init__(self, code: str = "") -> None:
         self.members: list["Node"] = []
         self.guessed: list["Node"] = []
         self.classes: list[tuple["Node", str]] = []
         self.unresolved_calls: dict[str, int] = {cause: 0 for cause in UNRESOLVED_CALLS_FACTS}
+        self._code = code
+        # Where the code names each of members, by its place there; a member not yet placed has none.
+        self._named_at: list[int] = []
+
+    def place_named(self, start: int, end: int) -> None:
+        """Place each member found since the last one placed where the code from start to end first names it, else at
+        start, as a constructor its class's name calls is."""
+        for member in self.members[len(self._named_at):]:
+            named = _named(member.name).search(self._code, start, max(start, end))
+            self._named_at.append(named.start() if named is not None else start)
+
+    def named_on(self, member: "Node", first_line: int) -> EdgeFacts:
+        """The fact of the lines the code names member on, numbered from first_line, the line the code starts on."""
+        placed = (at for found, at in zip(self.members, self._named_at) if found is member)
+        return _lines_fact(self._code, placed, first_line)
+
+    def class_named_on(self, reached: "Node", first_line: int) -> EdgeFacts:
+        """The fact of the lines the code names the class reached on, numbered from first_line; none when its name is
+        written nowhere, as for a class reached only through what a call answers."""
+        named = _named(reached.name).finditer(self._code)
+        return _lines_fact(self._code, (found.start() for found in named), first_line)
 
     def reach_class(self, reached: "Node", reach: str) -> None:
         """Keep that the span reaches the class reached the way reach says; a class named outright is looked up."""
@@ -1553,11 +1578,11 @@ class _SpanCalls:
             self.expressions.name_locals_in(code)
 
     def reach(self) -> SpanReach:
-        """The members its code calls and the properties it reads, in the order the code names them, the classes it
-        reaches and how, and the calls it could not join."""
-        found = SpanReach()
+        """The members its code calls and the properties it reads, in the order the code names them, each placed where
+        the code names it, the classes it reaches and how, and the calls it could not join."""
+        found = SpanReach(self.code)
         self._reach_through_receivers(found)
-        found.members.extend(self._called_by_name(found))
+        self._reach_called_by_name(found)
         return found
 
     def walk(self, chain: _Chain, found: SpanReach | None) -> _Read:
@@ -1605,6 +1630,7 @@ class _SpanCalls:
                 self.walk(chain, found)
             elif chain is not None and masked[head.start()] != " ":
                 self._name_value(found, chain.head, masked, head.start())
+            found.place_named(head.start(), chain.end if chain is not None else head.end())
 
     def _name_value(self, found: SpanReach, head: str, masked: str, start: int) -> None:
         """Keep the class or the module function a bare name names, when it names it as a value and not as a type: a
@@ -1618,35 +1644,39 @@ class _SpanCalls:
         if function is not None:
             found.members.append(function)
 
-    def _called_by_name(self, found: SpanReach) -> "Iterator[Node]":
-        """Each module function its code calls by name alone, the constructor of each class it builds by its name, and
-        the constructor of the class it extends for a brace language's `super(...)`. A script's element names a
-        component it renders, `<Boundary>`: a function component is called, and a class component is built on each
-        render and its `render` called."""
+    def _reach_called_by_name(self, found: SpanReach) -> None:
+        """Keep each module function its code calls by name alone, the constructor of each class it builds by its name,
+        and the constructor of the class it extends for a brace language's `super(...)`, each where the code calls it. A
+        script's element names a component it renders, `<Boundary>`: a function component is called, and a class
+        component is built on each render and its `render` called."""
         if self.file.is_script:
-            yield from self._rendered(found)
-        for name in dict.fromkeys(_BARE_CALL.findall(self.code)):
-            if name == "super":
-                base = self.members.base_of(self.owner)
-                constructor = self.members.member_of(base, "constructor") if base is not None else None
-                yield from [constructor] if constructor is not None else []
-                continue
-            function = self.file.function_named(name)
-            if function is not None:
-                yield function
-            elif _is_class_name(name):
-                yield from self.file.constructors_of(name)
+            for element in _ELEMENT.finditer(self.code):
+                found.members.extend(self._rendered(found, element.group(1)))
+                found.place_named(element.start(1), element.end(1))
+        for call in _BARE_CALL.finditer(self.code):
+            found.members.extend(self._called_by(call.group(1)))
+            found.place_named(call.start(1), call.end(1))
 
-    def _rendered(self, found: SpanReach) -> "Iterator[Node]":
-        """The component each element of a script's code renders: a function component, or a class component's
-        `render`, the class built on each render."""
-        for name in dict.fromkeys(_ELEMENT.findall(self.code)):
-            component = self.file.class_named(name)
-            if component is not None:
-                found.reach_class(component, self.creates)
-            rendered = self.members.member_of(component, "render") if component is not None else self.file.function_named(name)
-            if rendered is not None:
-                yield rendered
+    def _called_by(self, name: str) -> "list[Node]":
+        """What a call by name alone reaches: the constructor of the class it extends for `super`, the module function of
+        that name, else the constructor of the class of that name."""
+        if name == "super":
+            base = self.members.base_of(self.owner)
+            constructor = self.members.member_of(base, "constructor") if base is not None else None
+            return [constructor] if constructor is not None else []
+        function = self.file.function_named(name)
+        if function is not None:
+            return [function]
+        return list(self.file.constructors_of(name)) if _is_class_name(name) else []
+
+    def _rendered(self, found: SpanReach, name: str) -> "list[Node]":
+        """What the element called name renders: a function component, or a class component's `render`, the class built
+        on each render."""
+        component = self.file.class_named(name)
+        if component is not None:
+            found.reach_class(component, self.creates)
+        rendered = self.members.member_of(component, "render") if component is not None else self.file.function_named(name)
+        return [rendered] if rendered is not None else []
 
 
 def _chain_at(code: str, start: int) -> "_Chain | None":
@@ -1696,15 +1726,29 @@ def _top_level_parts(written: str, separators: str = ",") -> list[str]:
     return parts
 
 
+def _named(name: str) -> re.Pattern:
+    """Where code writes name whole, no other name running on from it."""
+    return re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
+
+
+def _lines_fact(code: str, positions: "Iterable[int]", first_line: int) -> EdgeFacts:
+    """The fact of the lines of code the positions sit on, numbered from first_line, the line code starts on; none when
+    no position is given."""
+    lines = sorted({first_line + code.count("\n", 0, at) for at in positions})
+    return {NAMED_ON_FACT: [str(line) for line in lines]} if lines else {}
+
+
 def _code_kept(found: re.Match) -> str:
     """What of a string or a comment is code: a string on one line, kept whole; each expression a triple-quoted
-    f-string interpolates (`self.title` in a page's template); nothing of a doc string or a comment."""
+    f-string interpolates (`self.title` in a page's template); nothing of a doc string or a comment. Each line break
+    what is dropped held stays, so every line of the code stays the line of the text it was."""
     if found.group(1):
         return found.group(1)
     text = found.group(0)
+    breaks = "\n" * text.count("\n")
     if text[:3] in ('"' * 3, "'" * 3) and found.string[found.start() - 1:found.start()].lower() == "f":
-        return " ".join(_INTERPOLATED.findall(text))
-    return ""
+        return " ".join(_INTERPOLATED.findall(text)) + breaks
+    return breaks
 
 
 def _blanked(written: re.Match) -> str:

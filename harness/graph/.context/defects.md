@@ -7,6 +7,6 @@ Historical fixes for the knowledge graph explorer under `harness/graph/app`. Tes
 - **Folder control would not accept a directory.** Choose folder writes the path and loads that working copy via `load_working_copy`.
 - **Last folder forgotten on restart.** Stored in `cdd-graph-folder` and loaded on open.
 - **Source canvas ate the mouse wheel.** Monaco scrollbar uses `handleMouseWheel: false` and `alwaysConsumeMouseWheel: false` in `app/source/SourceView.tsx`.
-- **Class fold missing on a variable of a class type.** `variableTypes` in `app/source/call-expansion.ts` records each variable's class and folds that class under the line.
+- **Class fold missing on a variable of a class type.** The class a member reaches through a variable of its type opens under each line its class's `dependsOn` edge keeps (`named_on`, `NodeSource.reaches`), which `app/source/call-expansion.ts` *CallCatalog* reads.
 - **Violations switch ignored rule failures.** Turning it on sends `return_nodes` with `violations: true`.
 - **Scenario and step order.** Stories, backgrounds, scenarios, and steps (given, when, then, and and/but) follow their source lines: `NodeTree.populate` sorts them by line, and `NodeTree.serialize` keeps that order. `graph_spec.py` checks it ("should list the steps in source order").

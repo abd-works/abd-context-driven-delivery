@@ -17,6 +17,10 @@ End = TypeVar("End")
 # What an edge keeps about the relationship it records, by name, each a list of plain words, such as how one class
 # reaches the class it depends on (``reached``) and the members it reaches it through (``through``).
 EdgeFacts = dict[str, list[str]]
+# The fact an edge keeps of where its parent's file names its child: each line, counted from 1 and written as words like
+# every fact, such as the lines an operation calls another on. Any kind of edge whose parent names its child on lines of
+# its file keeps it under this one name, so a view places the child on those lines whatever the kind.
+NAMED_ON_FACT = "named_on"
 
 
 class EdgeRecord(TypedDict):
@@ -90,6 +94,11 @@ class Edge(Generic[End]):
         for name, values in facts.items():
             kept = self.facts.setdefault(name, [])
             kept.extend(value for value in dict.fromkeys(values) if value not in kept)
+
+    @property
+    def named_on(self) -> list[int]:
+        """The lines of its parent's file that name its child, in order; none when the edge keeps no such lines."""
+        return sorted({int(line) for line in self.facts.get(NAMED_ON_FACT, [])})
 
     @property
     def kind(self) -> str:

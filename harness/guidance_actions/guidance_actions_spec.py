@@ -249,7 +249,7 @@ with description("a guidance action"):
             self.ux = Ux()
             # The session's graph holds every practice, switched on or off, so its practices are every one it has.
             every = {"stories": SimpleNamespace(guidance=Stories()), "ux": SimpleNamespace(guidance=self.ux)}
-            session = SimpleNamespace(name="sign-up", practices=every, own_practices=every, overlays=[])
+            session = SimpleNamespace(name="sign-up", practices=every, own_practices=every, overlays=[], graph=None)
             self.action = GuidanceAction(session)
 
         with it("should work on the slug of a fidelity of the practice switched off, sent alone, at that fidelity"):

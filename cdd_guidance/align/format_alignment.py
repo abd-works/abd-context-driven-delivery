@@ -534,7 +534,7 @@ class FormatAlignment:
     @agent_tool
     @noSessionLog
     def diagnose_alignment(self, call: ToolCall | None = None) -> AlignmentDiagnosis:
-        """Return every gap between this session's formats, changing no file: for each fidelity its selected stages and practices cover, a chosen format whose file is not there; two formats of one document the knowledge graph reads differently, naming the nodes and edges one holds and the other lacks; and, in its markdown files, a callout whose target is not there, a callout no edge of the graph matches, and an edge to another file that no callout shows. Each gap says in plain words what is wrong, and names the source file when align_formats closes it. The session's graph reads the files of the chosen formats, as session.graph_trees does."""
+        """Return every gap between this session's formats, changing no file: for each fidelity its selected stages and practices cover, a chosen format whose file is not there; two formats of one document the knowledge graph reads differently, naming the nodes and edges one holds and the other lacks; and, in its markdown files, a callout whose target is not there, a callout no edge of the graph matches, and an edge to another file that no callout shows. Each gap says in plain words what is wrong, and names the source file when align_formats closes it. The session's whole graph, made current, is narrowed to the files of the chosen formats, as session.graph_trees narrows it."""
         return SessionAlignment(self._session, call).diagnose()
 
     @long_call

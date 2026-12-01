@@ -144,7 +144,21 @@ The story map one Stories file holds, made from the knowledge graph's Stories no
 + GraphStoryMap(tree: StoryTree, path: Path, project: Path)
 ----
 + story_map(): StoryMap
-	// the epics, sub-epics, stories, scenarios, steps and example rows the file holds, from the nodes' child lists and facts; each story's acceptance tests from its places (`StoryTree.story_tests`); on a story map file, the increments of the thin slice beside it from the `increments` and `stories` edges
+	// the epics, sub-epics, stories, scenarios, steps and example rows the file holds, from the nodes' child lists and facts, each part made by GraphStoryParts; each story's acceptance tests from its places (`StoryTree.story_tests`); on a story map file, the increments of the thin slice beside it from the `increments` and `stories` edges
+
+## GraphStoryParts
+
+The parts of a story map a view of the knowledge graph's Stories nodes shows, made in one format's classes, each saying what its own node's facts say, and the node each was made from. *GraphStoryMap* and the UX practice's *StoryCanvasGraph* both make their scenarios, backgrounds, steps and example rows here, so a part shown in the Story UI and drawn on the canvas is made one way.
+
++ GraphStoryParts(tree: StoryTree, story_class: type = Story)
+	// story_class names the scenario and background classes, and theirs the step classes
+----
++ made(part: StoryNode, node: Node): StoryNode
+	// part, kept with node and given the description node keeps
++ node_of(part: StoryNode): Node | None
++ scenario(node: Node, order: int): Scenario
+	// with its steps, each step's keyword, chained steps and realization, and its outline's own example rows from their saved `row`
++ background(node: Node): Background
 
 ## Epic : StoryNode
 
@@ -318,6 +332,10 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// a field map by default
 + scope: StoryNode | None
 	// the node that shares this example: a background, a scenario, a sub-epic, an epic, or the story map
++ table_cells: dict
+	// its cells as its table writes them: a row that names it in a column of its own, such as `scenario`, keeps its columns as written; any other is named under `example` first; the heading its table sits under stays under `group`. The markdown format writes tables from it and the story explorer's example tables read it
++ row: dict[str, str]  <<data_field key="fields">>
+	// table_cells, each cell as text; the graph keeps it as the example's `row` fact
 ----
 + cells(): dict
 + clone(): Example

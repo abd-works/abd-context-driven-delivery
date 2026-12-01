@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional
 
-from cdd_guidance.practices.source_code.call_graph import CallGraph
-from cdd_guidance.practices.stories.model.story_map import Background, Example, Scenario, Step, StepType, Story, StoryMap, StoryNode
+from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
+from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
@@ -25,8 +25,6 @@ SHOWN_ON = "shownOn"
 """The edge a story, scenario or step records to each screen or control it is shown on."""
 _SCREEN = "Screen"
 _ACTORS = "actors"
-# The column of an example's row that names it, which the drawn example's row writes again from its name.
-_NAMING_COLUMN = "example"
 
 
 class StoryMapNotOnGraph(LookupError):
@@ -36,14 +34,15 @@ class StoryMapNotOnGraph(LookupError):
 class StoryCanvasGraph:
     """The Stories nodes of graph as a design canvas draws them. ``drawn_on(canvas)`` gives the canvas, a story map of
     the canvas's own format, the graph's epics, sub-epics, stories, backgrounds, scenarios, steps and outline rows, each
-    from its node's name and saved facts, and keeps which node each drawn part came from, so the canvas asks this object,
-    never the part, which screens show it and which classes its steps name."""
+    from its node's name and saved facts (the scenarios, backgrounds, steps and rows made by *GraphStoryParts*, in the
+    canvas's classes), and keeps which node each drawn part came from, so the canvas asks this object, never the part,
+    which screens show it and which classes its steps name."""
 
     def __init__(self, graph: Graph) -> None:
         self.graph = graph
         self.tree = StoryTree.of_graph(graph)
-        # Each drawn part, by its id, with the node it was drawn from; the part is kept so its id stays its own.
-        self._nodes: Dict[int, Tuple[StoryNode, Node]] = {}
+        # The parts drawn, each with its node; made again in the canvas's own classes when a canvas is drawn on.
+        self._parts = GraphStoryParts(self.tree)
 
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""
@@ -51,14 +50,14 @@ class StoryCanvasGraph:
         if not epics:
             raise StoryMapNotOnGraph("The knowledge graph holds no story map to draw the story canvas from: it reads no Stories "
                                      "practice, or the practice's root holds no story map and no story test.")
+        self._parts = GraphStoryParts(self.tree, canvas.epic_class.story_class)
         for order, epic in enumerate(epics, start=1):
             canvas.epics.append(self._epic(canvas.epic_class, epic, order))
         return canvas
 
     def node_of(self, part: StoryNode) -> Optional[Node]:
         """The node part was drawn from; none for a part this object did not draw."""
-        held = self._nodes.get(id(part))
-        return held[1] if held is not None and held[0] is part else None
+        return self._parts.node_of(part)
 
     def nodes_of(self, parts: List[StoryNode]) -> List[Node]:
         """The node each of parts was drawn from, leaving out a part this object did not draw."""
@@ -102,12 +101,8 @@ class StoryCanvasGraph:
         above = self.graph.edges.direct_parent(node)
         return above is not None and self.tree.is_epic(above)
 
-    def _drawn(self, part: StoryNode, node: Node) -> StoryNode:
-        self._nodes[id(part)] = (part, node)
-        return part
-
     def _epic(self, epic_class: type, node: Node, order: int):
-        epic = self._drawn(epic_class(node.name, order), node)
+        epic = self._parts.made(epic_class(node.name, order), node)
         for place, sub in enumerate(self.tree.sub_epics(node), start=1):
             epic.epics.append(self._epic(epic_class, sub, place))
         for place, story in enumerate(self.tree.stories_under(node), start=1):
@@ -115,40 +110,10 @@ class StoryCanvasGraph:
         return epic
 
     def _story(self, story_class: type, node: Node, order: int) -> Story:
-        story = self._drawn(story_class(node.name, order), node)
+        story = self._parts.made(story_class(node.name, order), node)
         story.actors = list(node.get_fact(_ACTORS) or [])
-        for background in self._below(node, "background"):
-            story.backgrounds.append(self._background(story_class.background_class, background))
+        for edge in self.graph.edges.from_parent("background", node):
+            story.backgrounds.append(self._parts.background(edge.child))
         for place, scenario in enumerate(self.tree.scenarios(node), start=1):
-            story.scenarios.append(self._scenario(story_class.scenario_class, scenario, place))
+            story.scenarios.append(self._parts.scenario(scenario, place))
         return story
-
-    def _background(self, background_class: type, node: Node) -> Background:
-        background = self._drawn(background_class(node.name), node)
-        background.steps = self._steps(background_class.step_class, node)
-        return background
-
-    def _scenario(self, scenario_class: type, node: Node, order: int) -> Scenario:
-        scenario = self._drawn(scenario_class(node.name, order), node)
-        scenario.steps = self._steps(scenario_class.step_class, node)
-        for example in self._below(node, "examples"):
-            if example.get_fact("outline_row"):
-                row = dict(example.get_fact("row") or {})
-                row.pop(_NAMING_COLUMN, None)
-                scenario.examples[example.name] = Example(example.name, row)
-        return scenario
-
-    def _steps(self, step_class: type, owner: Node) -> List[Step]:
-        return [self._step(step_class, node, place) for place, node in enumerate(self.tree.steps(owner), start=1)]
-
-    def _step(self, step_class: type, node: Node, order: int) -> Step:
-        phase = self.tree.step_phase(node)
-        step = self._drawn(step_class(self.tree.step_text(node), StepType(phase) if phase else None, order), node)
-        step.keyword = str(node.get_fact("keyword") or "")
-        step.call_graph = CallGraph().read(str(node.get_fact("realization") or ""))
-        step.ands = [self._step(step_class, extra, place) for place, extra in enumerate(self._below(node, "ands"), start=1)]
-        return step
-
-    def _below(self, node: Node, kind: str) -> List[Node]:
-        return [edge.child for edge in self.graph.edges.from_parent(kind, node)]
-
