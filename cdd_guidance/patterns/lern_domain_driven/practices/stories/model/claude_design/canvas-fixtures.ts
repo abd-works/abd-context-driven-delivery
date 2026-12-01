@@ -114,6 +114,112 @@ export function actions(story: string, scenario: string): number {
   return (whens.get(key(story, scenario)) ?? []).length;
 }
 
+/** True in the test build (build-canvas-fixtures.mjs --test), whose `expect` is real; the normal bundle's does nothing. */
+declare const __CANVAS_TEST_BUILD__: boolean;
+
+/** Whether test() can run the Thens: only a test build carries a real expect, so the normal bundle would pass them all. */
+export const canTest: boolean = typeof __CANVAS_TEST_BUILD__ !== 'undefined' && __CANVAS_TEST_BUILD__;
+
+/** A Then, or an And after it, run on the canvas: whether it passed, and the failing assertion's message when it did not. */
+export type ThenResult = { step: string; passed: boolean; message: string };
+
+/** A describe the running host was given: its hooks, its tests, and the describes inside it, in order. */
+type Suite = { name: string; beforeEach: Step[]; beforeAll: Step[]; afterAll: Step[]; suites: Suite[]; tests: Array<{ name: string; fn: Step }> };
+
+class CanvasBuiltWithoutExpect extends Error {
+  constructor() {
+    super('Canvas fixtures: this bundle was built without a real expect, so its Thens cannot be tested; build it with --test');
+    this.name = 'CanvasBuiltWithoutExpect';
+  }
+}
+
+function suiteNamed(name: string): Suite {
+  return { name, beforeEach: [], beforeAll: [], afterAll: [], suites: [], tests: [] };
+}
+
+/** The story as the running host keeps it: every describe, hook and test, as vitest would be handed them, to run later. */
+function storySuites(story: string): Suite {
+  const root = suiteNamed('');
+  const open = [root];
+  const current = () => open[open.length - 1];
+  installStoryHost({
+    describe(name, build) {
+      const suite = suiteNamed(name);
+      current().suites.push(suite);
+      open.push(suite);
+      try {
+        build();
+      } finally {
+        open.pop();
+      }
+    },
+    it(name, fn) { current().tests.push({ name, fn }); },
+    beforeEach(step) { current().beforeEach.push(step); },
+    beforeAll(step) { current().beforeAll.push(step); },
+    afterAll(step) { current().afterAll.push(step); },
+  });
+  withStory(story, domainRepositories()).run();
+  return root;
+}
+
+/** The describes from the root down to the scenario's, or none when the story has no such scenario. */
+function pathTo(suite: Suite, scenario: string, above: Suite[] = []): Suite[] {
+  const path = [...above, suite];
+  if (above.length > 1 && suite.name === scenario) return path;
+  for (const inner of suite.suites) {
+    const found = pathTo(inner, scenario, path);
+    if (found.length) return found;
+  }
+  return [];
+}
+
+function messageOf(problem: unknown): string {
+  return problem instanceof Error ? problem.message : String(problem);
+}
+
+function emptyStores(): void {
+  for (const repository of Object.values(domainRepositories()) as Array<{ _reset?: () => void }>) repository._reset?.();
+  for (const held of RESETTABLES as Array<{ _reset?: () => void }>) held._reset?.();
+}
+
+/** Each test of *suite* and the describes inside it, from empty stores and every beforeEach above it, as vitest runs it. */
+async function runTests(suite: Suite, hooks: Step[], results: ThenResult[]): Promise<void> {
+  const each = [...hooks, ...suite.beforeEach];
+  for (const test of suite.tests) {
+    try {
+      emptyStores();
+      for (const step of each) await step();
+      await test.fn();
+      results.push({ step: test.name, passed: true, message: '' });
+    } catch (problem) {
+      results.push({ step: test.name, passed: false, message: messageOf(problem) });
+    }
+  }
+  for (const inner of suite.suites) await runTests(inner, each, results);
+}
+
+/**
+ * Run the scenario's Thens as vitest runs them, through a second story host that runs each beforeEach and it body
+ * instead of recording it: each Then from empty stores, after the Givens and the Whens before it. Answers each Then,
+ * passed or with the failing assertion's message. Only a test build can (`canTest`).
+ */
+export async function test(story: string, scenario: string): Promise<ThenResult[]> {
+  if (!canTest) throw new CanvasBuiltWithoutExpect();
+  const path = pathTo(storySuites(story), scenario);
+  if (!path.length) throw new Error(`Canvas fixtures: no scenario "${scenario}" in story "${story}"`);
+  const scenarioSuite = path[path.length - 1];
+  const hooks = path.slice(0, -1).flatMap(suite => suite.beforeEach);
+  const results: ThenResult[] = [];
+  try {
+    for (const suite of path) for (const step of suite.beforeAll) await step();
+    await runTests(scenarioSuite, hooks, results);
+  } catch (problem) {
+    return scenarioSuite.tests.map(each => ({ step: each.name, passed: false, message: messageOf(problem) }));
+  }
+  for (const suite of [...path].reverse()) for (const step of suite.afterAll) await step();
+  return results;
+}
+
 /**
  * Empty every repository, then run the scenario's Givens and its first `actions` Whens, and bind what the next When
  * enters, so a screen before that action shows the values the Customer enters. Returns the repositories they filled.
@@ -122,8 +228,7 @@ export function actions(story: string, scenario: string): number {
 export async function load(story: string, scenario: string, actions = 0): Promise<ReturnType<typeof domainRepositories>> {
   const steps = givens.get(key(story, scenario));
   if (!steps) throw new Error(`Canvas fixtures: no scenario "${scenario}" in story "${story}"`);
-  for (const repository of Object.values(domainRepositories()) as Array<{ _reset?: () => void }>) repository._reset?.();
-  for (const held of RESETTABLES as Array<{ _reset?: () => void }>) held._reset?.();
+  emptyStores();
   for (const step of steps) await step();
   for (const action of (whens.get(key(story, scenario)) ?? []).slice(0, actions)) await action();
   // A step library from before Whens named what they enter has no bindEntered: its screens show what the Givens bound.

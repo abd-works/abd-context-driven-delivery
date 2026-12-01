@@ -517,7 +517,7 @@ practice, node id, and subject are that rule's, its node's, and its practice's. 
 + found_by: GraphRule
 	// the data return_nodes sends and the saved graph keeps
 + is_under(prefixes): bool
-+ in_file(location, file): Violation
++ quoted_from(location, source): Violation
 
 ## Explorer answers
 

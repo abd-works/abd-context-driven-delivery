@@ -7,27 +7,9 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { DrawioLink, headingLineOf } from './drawio-link'
+import { DrawioLink } from './drawio-link'
 
 const STORY_MAP = ['# Story Map', '', '## (E) Register Agent Toolsets', '', '### (S) Author --> Register Agent Toolsets', '', '## (E) Register Agent Toolsets'].join('\n')
-
-describe('a heading a link names by its anchor', () => {
-  it('should be found on its line, counted from 1', () => {
-    expect(headingLineOf(STORY_MAP, 'e-register-agent-toolsets')).toBe(3)
-  })
-
-  it('should be found with its punctuation dropped, as GitHub writes the anchor', () => {
-    expect(headingLineOf(STORY_MAP, 's-author----register-agent-toolsets')).toBe(5)
-  })
-
-  it('should be the second heading of a repeated name when the anchor ends in -1', () => {
-    expect(headingLineOf(STORY_MAP, 'e-register-agent-toolsets-1')).toBe(7)
-  })
-
-  it('should be the first line when no heading has the anchor', () => {
-    expect(headingLineOf(STORY_MAP, 'e-nowhere')).toBe(1)
-  })
-})
 
 describe('a link in a diagram of a project', () => {
   const project = mkdtempSync(join(tmpdir(), 'cdd-drawio-link-'))
@@ -52,9 +34,9 @@ describe('a link in a diagram of a project', () => {
   describe('that names a heading of the story map beside the diagram', () => {
     const link = new DrawioLink('.context/story-map.drawio', 'story-map.md#s-author----register-agent-toolsets', project)
 
-    it('should open the Files app on the story map at that heading, for the ticket and chat named', () => {
+    it('should open the Files app on the story map at that heading, named by its anchor, for the ticket and chat named', () => {
       const page = new URLSearchParams(link.pageOf('ui-fixes', 'chat-1').slice(2))
-      expect([page.get('files'), page.get('file'), page.get('line'), page.get('chat'), page.get('project')]).toEqual(['ui-fixes', '.context/story-map.md', '5', 'chat-1', project])
+      expect([page.get('files'), page.get('file'), page.get('anchor'), page.get('line'), page.get('chat'), page.get('project')]).toEqual(['ui-fixes', '.context/story-map.md', 's-author----register-agent-toolsets', null, 'chat-1', project])
     })
 
     it('should list the main ticket\'s files when no ticket is named', () => {

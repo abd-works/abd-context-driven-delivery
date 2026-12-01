@@ -194,8 +194,7 @@ class ProjectStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already
         there. Stops with *FixturesNotBuilt* before anything is rendered when the fixtures cannot be built."""
         screens = {slug: self._themed(screen) for slug, screen in (screens or {}).items()}
-        story_graph = StoryCanvasGraph(self.graph)
-        story_map = story_graph.drawn_on(StoryMap())
+        story_map = StoryCanvasGraph(self.graph).drawn_on(StoryMap())
         ux_document = self._ux_document()
         self._check_on_ux_map(screens, ux_document)
         version = CanvasVersions.in_practice_root(self.ux_root, self.scope).working()
@@ -204,10 +203,7 @@ class ProjectStoryCanvas:
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_document)
         ux_map = JsonUxMap().parse(ux_document)
-        setup = StoryCanvasSetup(workspace=str(version.folder), ux_map=ux_map, title=version.title, story_graph=story_graph)
-        canvas = ClaudeDesignStoryMap(setup=setup).drawn_from_graph()
-        canvas.sources = self.sources(canvas)
-        written = canvas.files()
+        written = self.drawn(ux_map, version).files()
         for path, text in written.items():
             target = version.folder / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -223,6 +219,15 @@ class ProjectStoryCanvas:
             return screen
         beside = dataclasses.replace(screen.beside, theme=self.theme) if screen.beside is not None else None
         return dataclasses.replace(screen, theme=self.theme, beside=beside)
+
+    def drawn(self, ux_map: UxMap, version: Optional[CanvasVersion] = None) -> ClaudeDesignStoryMap:
+        """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
+        with each story's and scenario's place for the explorer's open request (``sources``)."""
+        setup = StoryCanvasSetup(workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
+                                 title=version.title if version is not None else "", story_graph=StoryCanvasGraph(self.graph))
+        canvas = ClaudeDesignStoryMap(setup=setup).drawn_from_graph()
+        canvas.sources = self.sources(canvas)
+        return canvas
 
     def sources(self, canvas: ClaudeDesignStoryMap) -> Dict[str, str]:
         """Where each story (``Story``) and scenario (``source_key``) of canvas, drawn from the graph, starts in its

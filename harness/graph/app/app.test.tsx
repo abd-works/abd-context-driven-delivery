@@ -537,7 +537,7 @@ it('should open a call inside an open call, one shade deeper', async () => {
 
 it('should open a call inside a method whose own block is still folded at its full height', async () => {
   const text = 'class AppServer:\n    def restart(self) -> bool:\n        if not self.stop():\n            return False\n        return True\n\n    def stop(self) -> bool:\n        return True';
-  const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number): NodeSourceData => ({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), members: [] });
+  const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number): NodeSourceData => ({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), files: [], heading_folds: [], members: [] });
   const appServer = { ...member('app-server', 'AppServer', '', 1, 8), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5), member('stop', 'stop', 'AppServer', 7, 8)] };
   foldMarks.hidden = [4];
   render(<SourceView source={appServer} violation={null} rules={[]} activeRule="" language="python" />);
@@ -549,7 +549,7 @@ it('should open a call inside a method whose own block is still folded at its fu
 });
 
 it('should never open a class a comment or a docstring names', async () => {
-  const app = { node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, members: [] };
+  const app = { node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, files: [], heading_folds: [], members: [] };
   const story = { ...longLine, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app] };
   render(<SourceView source={story} violation={null} rules={[]} activeRule="" />);
   const editor = await screen.findByTestId('source-editor');
@@ -558,7 +558,7 @@ it('should never open a class a comment or a docstring names', async () => {
 });
 
 it('should show the source code without the marks the graph puts after its calls', () => {
-  const marked = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, members: [] };
+  const marked = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, files: [], heading_folds: [], members: [] };
   const [callout] = new CallCatalog([marked]).calloutsIn({ file: '', startLine: 1, text: 'credentials.save();', language: 'typescript' });
   expect(callout.text).toBe('save() {\n  stored();\n}');
 });
@@ -575,7 +575,7 @@ it('should number a step from its line in the file', async () => {
         start_line: 93,
         end_line: 95,
         owner: '',
-        members: [],
+        files: [], heading_folds: [], members: [],
       }}
       violation={null}
       rules={[]}
@@ -598,7 +598,7 @@ const longLine = {
   start_line: 1,
   end_line: 3,
   owner: '',
-  members: [] as NodeSourceData[],
+  files: [], heading_folds: [], members: [] as NodeSourceData[],
 };
 
 function turnWheel(editor: HTMLElement, wheel: WheelEventInit): WheelEvent {
@@ -652,7 +652,7 @@ const storyMap = {
   start_line: 1,
   end_line: 4,
   owner: '',
-  members: [],
+  files: [], heading_folds: [], members: [],
 };
 const deleteTicketScenarios: SourceCallout = {
   id: 'story_tests/remove_tickets_story.test.md:3',
@@ -1330,7 +1330,7 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
       text: storySource.text,
       start_line: 1,
       end_line: storySource.text.split('\n').length,
-      members: [
+      files: [], heading_folds: [], members: [
         { node_id: 'op-1', name: 'register', type: 'Operation', owner: 'AccountCredentials', text: registerText, file: 'register.ts', start_line: 1, end_line: 4 },
         { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  this.notify();\n}', file: 'credentials.ts', start_line: 1, end_line: 3 },
         { node_id: 'notify', name: 'notify', type: 'Operation', owner: 'Credentials', text: 'notify() {\n  sent();\n}', file: 'credentials.ts', start_line: 5, end_line: 7 },

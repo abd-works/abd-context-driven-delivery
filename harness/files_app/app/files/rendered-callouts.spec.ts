@@ -186,7 +186,7 @@ describe('Open A Linked File At Its Heading', () => {
   })
 
   it('should show the heading drawn from that line, whatever marks its callouts add', () => {
-    expect(shownHeading(page(5))?.textContent).toBe('Book <<Entity>>')
+    expect(shownHeading(page(8))?.textContent).toBe('Story: Add Book To Cart')
   })
 
   it('should open at no line for an anchor no section has, or no anchor, and show no heading', () => {

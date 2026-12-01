@@ -81,6 +81,13 @@ export function memberFoldLines(file: SessionFileData): number[] {
   return [...new Set(members.map(member => member.start_line))].sort((first, second) => first - second)
 }
 
+// The line a link opens the file at for anchor, the name a markdown link gives a heading: the first line of the section
+// the session folds under that name (session.file folds of kind section); 0, no line, for no anchor or one no section has.
+export function headingLineOf(file: SessionFileData, anchor: string): number {
+  if (!anchor) return 0
+  return file.folds.find(fold => fold.kind === 'section' && fold.name === anchor)?.range.start_line ?? 0
+}
+
 // Whether the file is a story test whose steps reach code: its callouts are its steps' own, so a class it names, in a
 // docstring or a step's code, opens nothing of its own.
 export function isStoryTest(file: SessionFileData): boolean {

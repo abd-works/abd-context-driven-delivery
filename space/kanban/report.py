@@ -6,6 +6,8 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from harness.graph.graph import Source
+from harness.graph.location import Location
 from harness.graph.saved_graph import SavedGraph, SavedGraphOutdated
 from harness.graph.violation import UNKNOWN_LOCATION, Violation
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
@@ -497,12 +499,20 @@ class ReportFile:
         """A finding names the judged file by its name alone, or no file; one that names another file keeps that file's path."""
         named = finding.location
         location = judged_file if named in ("", UNKNOWN_LOCATION) or Path(named).name == Path(judged_file).name else named
-        return finding.in_file(location, self._file_in_repository(location))
+        return finding.quoted_from(location, Source.from_root("", Location(str(self._file_in_repository(location)), finding.line)))
 
     def _violation_of(self, hit: Violation) -> Violation:
-        """A hit as the saved graph names it, from the workpath, named from the project with the lines around it."""
-        file = self._workpath / hit.location
-        return hit.in_file(self._repo.path_from_top(file), file)
+        """A hit as the saved graph names it, at its node's Source: the node's file under the folder its practice read
+        it from, which the saved graph keeps, named from the project with the lines around it."""
+        root = self._source_root_of(hit)
+        return hit.quoted_from(self._repo.path_from_top(root / hit.location), Source.from_root(str(root), Location(hit.location, hit.line, hit.end_line)))
+
+    def _source_root_of(self, hit: Violation) -> Path:
+        """The folder the practice that found hit read its node's file from, as the saved graph keeps it; the workpath
+        for a practice saved with none."""
+        saved = self._checked_graph.practices.get(hit.practice)
+        root = saved.root_in(self._workpath) if saved is not None else self._workpath
+        return Path(root).resolve()
 
     def _file_in_repository(self, location: str) -> Path:
         """The file location names, a path from the project; the repository's top, which is no file, for a location

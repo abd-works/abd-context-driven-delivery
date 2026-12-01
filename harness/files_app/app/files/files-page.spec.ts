@@ -1074,6 +1074,26 @@ describe('Open A File At A Line From A Link', () => {
   })
 })
 
+// A link in a diagram names a heading of the file it opens by its anchor (drawio-link.ts); the page opens the file at that
+// heading, found by the session's section folds of the file, as a link followed in the page is.
+describe('Open A File At A Heading From A Link', () => {
+  const HEADING_LINK = `${STAGE_LINK}&file=.context%2Fstories-story-map.md&anchor=s-author----register-agent-toolsets`
+
+  it('should read the anchor its link names', () => {
+    expect(new FilesLink(HEADING_LINK).anchor).toBe('s-author----register-agent-toolsets')
+  })
+
+  it('should read no anchor from a link that names no file', () => {
+    expect(new FilesLink(`${STAGE_LINK}&anchor=s-author`).anchor).toBe('')
+  })
+
+  it('should open the file the link names at that anchor', async () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink(HEADING_LINK))
+    await started(page)
+    expect([page.state.openPath, page.state.openAnchor]).toEqual(['.context/stories-story-map.md', 's-author----register-agent-toolsets'])
+  })
+})
+
 // The board's details link the folder a ticket's session works in, as they link its session folder.
 describe('Browse The Folder A Session Works In', () => {
   it('should read the workpath folder its link names', () => {

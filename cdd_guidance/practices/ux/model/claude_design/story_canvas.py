@@ -437,11 +437,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         of its class card (``m``), and the example rows its steps observe, by the key of their class and their places
         among its rows (``e``), when it has any."""
         entry = group.entry()
-        steps = self.story_graph.nodes_of(group.steps) if self.story_graph is not None else []
-        terms = self.class_cards.terms_of(steps, entry["x"])
+        terms = self.class_cards.terms_in(entry["x"])
         if terms:
             entry["m"] = terms
-        named = self.example_tables.named_by(steps)
+        named = self.example_tables.named_by(self.story_graph.nodes_of(group.steps) if self.story_graph is not None else [])
         if named:
             entry["e"] = named
         return entry

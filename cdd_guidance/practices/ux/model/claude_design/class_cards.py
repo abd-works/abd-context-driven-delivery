@@ -83,13 +83,12 @@ class ClassCards:
         """The class of every card, in the order each was first taken."""
         return list(self._classes.values())
 
-    def terms_of(self, steps: Iterable[Node], text: str) -> Dict[str, str]:
-        """Each term steps name a class by that text says as a whole word, longest first, with the key of the card it
-        opens."""
-        terms = {term for step in steps for term, _ in self._terms_of(step) if term in self._named}
-        if not terms:
+    def terms_in(self, text: str) -> Dict[str, str]:
+        """Each term a step names a class by that text says as a whole word, longest first, with the key of the card it
+        opens: a term linked once is a term wherever a step says it, as a reader knows it once it is defined."""
+        if not self._named:
             return {}
-        pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(terms, key=len, reverse=True)) + r")(?!\w)")
+        pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(self._named, key=len, reverse=True)) + r")(?!\w)")
         return {found.group(0): self._named[found.group(0)].most_common(1)[0][0] for found in pattern.finditer(text)}
 
     def shown(self) -> Dict[str, Dict[str, object]]:

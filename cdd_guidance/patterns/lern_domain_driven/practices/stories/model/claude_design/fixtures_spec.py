@@ -6,7 +6,9 @@ from pathlib import Path
 from mamba import description, context, it, before, after
 from expects import contain, equal, expect
 
+from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design import fixtures as fixtures_module
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.fixtures import LernCanvasFixtures
+from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.story_runtime import StoryRuntimeContract
 
 
 with description("LERN canvas fixtures") as self:
@@ -54,8 +56,39 @@ with description("LERN canvas fixtures") as self:
         with it("hands a screen what the scenario's steps bound, such as a cart that is never stored"):
             expect(self.fixtures.entry(["Choose Plan"])).to(contain("export function bindings(): Record<string, unknown>"))
 
+        with it("lets a canvas run a scenario's Thens, each from empty repositories, only from a bundle built with a real expect"):
+            entry = self.fixtures.entry(["Choose Plan"])
+            expect(entry).to(contain("export async function test(story: string, scenario: string): Promise<ThenResult[]>"))
+            expect(entry).to(contain("if (!canTest) throw new CanvasBuiltWithoutExpect();"))
+
         with it("resets the other test state it is given with the repositories"):
             fixtures = LernCanvasFixtures(self.fixtures.workspace, resettables=["src/payment/payment#paymentGateway"])
             entry = fixtures.entry(["Choose Plan"])
             expect(entry).to(contain("import { paymentGateway as resettable0 } from '../../src/payment/payment';"))
             expect(entry).to(contain("const RESETTABLES: unknown[] = [resettable0];"))
+
+    with context("a workspace with the story runtime, built for a canvas"):
+        with before.each:
+            root = Path(self.folder.name)
+            (root / "test-utils" / "story-test").mkdir(parents=True)
+            (root / "test-utils" / "story-test" / "story-test.ts").write_text(
+                StoryRuntimeContract.template().read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "test-utils" / "story-test" / "repositories.ts").write_text(
+                "export function domainRepositories() { return {}; }", encoding="utf-8")
+            self.runs = []
+            self.real_run = fixtures_module.subprocess.run
+            fixtures_module.subprocess.run = lambda args, **options: self.runs.append(args)
+            self.out = root / "project" / "fixtures" / "canvas-fixtures.js"
+            self.fixtures.build(["Choose Plan"], self.out)
+
+        with after.each:
+            fixtures_module.subprocess.run = self.real_run
+
+        with it("bundles the screens' fixtures with the no-op expect, keeping them small"):
+            expect(self.runs[0][-2:]).to(equal([str(self.fixtures.workspace / ".temp" / "canvas-fixtures" / "canvas-fixtures.ts"), str(self.out.resolve())]))
+
+        with it("bundles the Thens' test build beside them with a real expect, for the explorer's Test button"):
+            expect(self.runs[1][-2:]).to(equal([str(self.out.resolve().with_name("canvas-tests.js")), "--test"]))
+
+        with it("puts the real expect beside the build script, where the test build reaches it"):
+            expect((self.fixtures.workspace / ".temp" / "canvas-fixtures" / "canvas-expect.mjs").is_file()).to(equal(True))

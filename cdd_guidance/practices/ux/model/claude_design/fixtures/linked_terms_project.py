@@ -45,9 +45,9 @@ DOMAIN_MODEL = f"""# Domain Model - Plans
 
 ------
 // Lines
-+ << composition >> lines: Line[]
-+ add(line: Line): Line
++ add(line)
 \t// the total grows by the line's price
++ << composition >> lines: Line[]
 
 #### Line <<Entity>>
 

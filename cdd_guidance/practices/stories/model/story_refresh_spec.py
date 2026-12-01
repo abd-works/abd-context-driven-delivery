@@ -7,6 +7,36 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject
 
 _PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
+_THIN_SLICE = """# Thin slicing
+
+## Increments
+
+### Increment 1: Browse
+
+**Stories in this increment:**
+
+- *Search Books*
+- *View Book*
+
+### Increment 2: Buy
+
+**Stories in this increment:**
+
+- *Add Book To Cart*
+"""
+
+
+class _SlicedBookshop(BookshopProject):
+    """The Bookshop project with a thin slice beside its story map."""
+
+    def _load(self, files: tuple[str, ...], practices: tuple[str, ...]) -> None:
+        (self.root / ".context" / "thin-slice.md").write_text(_THIN_SLICE, encoding="utf-8")
+        super()._load(files, practices)
+
+
+def _deliveries(held) -> set[tuple[str, str]]:
+    """Each increment the graph holds with each story it delivers, by name."""
+    return {(parent.rsplit(":", 1)[-1], child.rsplit(":", 1)[-1]) for parent, kind, child in held[1] if kind == "stories" and ":Increment:" in parent}
 
 
 def _refreshed(paths: list[str]):
@@ -47,3 +77,19 @@ with description("a graph that holds a story map with its scenarios and story te
 
         with it("should hold the edges it held"):
             expect(self.held_after[1] ^ self.held_before[1]).to(equal(set()))
+
+    with context("with a thin slice beside its story map"):
+        with before.all:
+            project = _SlicedBookshop()
+            self.held_before = project.held()
+            project.graph.refresh([".context/story-map.md"])
+            self.held_after = project.held()
+
+        with it("should hold each increment with the stories it delivers"):
+            expect(_deliveries(self.held_before)).to(
+                equal({("Browse", "Search Books"), ("Browse", "View Book"), ("Buy", "Add Book To Cart")})
+            )
+
+        with context("that is refreshed with the story map, which nobody changed"):
+            with it("should hold the edges it held"):
+                expect(self.held_after[1] ^ self.held_before[1]).to(equal(set()))

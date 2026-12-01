@@ -45,11 +45,18 @@ _SCENARIOS = """# Sub-epic: Take Orders
 
 ## Story: Gift Order
 
-#### Scenario: Gift an order to a friend
+#### Scenario Outline: Gift an order to a friend
 
 *Given* a Customer with an open order
-*When* the Customer marks the order as a gift
-*Then* the order is wrapped
+*When* the Customer marks the order as a gift in ${wrapping}
+*Then* the order is wrapped in ${wrapping}
+
+##### Examples
+
+| wrapping |
+| --- |
+| red paper |
+| a box |
 
 ## Story: Cancel Order
 
@@ -67,6 +74,18 @@ _SCENARIOS = """# Sub-epic: Take Orders
 | changed mind | the Customer changed their mind |
 | found cheaper | the book is cheaper elsewhere |
 | late | the order is late |
+
+#### Scenario Outline: Refund a cancelled order by its payment
+
+*Given* a cancelled order paid by ${method}
+*When* the refund runs
+*Then* the Customer is refunded by ${method}
+
+##### Examples
+
+| method |
+| --- |
+| card |
 """
 
 _STORY_TEST = """from story_test import given, scenario, story, when
@@ -159,6 +178,11 @@ with description("a story map shown from the knowledge graph") as self:
         with it("should show each example row's fields as its table holds them"):
             expect([example.row for example in self.scenario.example_rows]).to(
                 equal([example.row for example in _first_scenario(self.read, "Cancel Order").example_rows])
+            )
+
+        with it("should show each outline's own rows, though two outlines of the file name a row alike"):
+            expect([[example.row for example in scenario.example_rows] for story in self.shown.descendants.stories() for scenario in story.scenarios]).to(
+                equal([[example.row for example in scenario.example_rows] for story in self.read.descendants.stories() for scenario in story.scenarios])
             )
 
         with it("should show no increment, since a scenarios file keeps none"):

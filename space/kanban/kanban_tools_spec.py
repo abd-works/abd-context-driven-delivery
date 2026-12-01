@@ -315,6 +315,33 @@ with description("the board tools") as self:
                     report = self.report
                     expect(report["rules"][0]["violations"][0]["source"][0]["text"]).to(equal("pets line 10"))
 
+            # A practice can read its files from a folder of its own below the session's root, such as its .context; the
+            # saved graph keeps that folder, and each hit names its node's file from it.
+            with context("with a practice read from a folder below the session's root"):
+                with before.all:
+                    def below(project: ProjectTools) -> dict:
+                        pet_visits_reports(project)
+                        practice_root = project.root / ".context"
+                        (practice_root / "docs").mkdir(parents=True)
+                        (practice_root / "docs" / "map.md").write_text("".join(f"practice line {number}\n" for number in range(1, 21)), encoding="utf-8")
+                        (project.root / "docs").mkdir()
+                        (project.root / "docs" / "map.md").write_text("".join(f"project line {number}\n" for number in range(1, 21)), encoding="utf-8")
+                        practice = saved_practice("clean_engineering", "node-1", "docs/map.md", 12, ("domain-nouns-only", "Name the story with a verb"))
+                        practice.source_root = str(practice_root)
+                        reports = project.sessions / "pet-visits" / "validation-reports"
+                        (reports / "clean-engineering-modules-20261031T041200.json").write_text(json.dumps(saved_graph(practice)), encoding="utf-8")
+                        return modules_report(project)
+
+                    self.report = ProjectTools.answer_of(below)
+
+                with it("should name the violation's file from the project's root, through the practice's folder"):
+                    report = self.report
+                    expect(report["rules"][0]["violations"][0]["location"]).to(equal(".context/docs/map.md"))
+
+                with it("should show the source lines of the node's file in the practice's folder"):
+                    report = self.report
+                    expect(report["rules"][0]["violations"][0]["source"][0]["text"]).to(equal("practice line 10"))
+
             with it("should return exactly the fields a Violation marks as its data"):
                 report = self.report
                 expect(set(report["rules"][0]["violations"][0])).to(equal(set(DataClass(Violation).fields)))

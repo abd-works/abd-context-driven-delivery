@@ -22,6 +22,8 @@ export const WORKPATH_FOLDER_QUERY = 'workpath-folder'
 export const SESSION_QUERY = 'session'
 export const FILE_QUERY = 'file'
 export const LINE_QUERY = 'line'
+// The heading of the link's file to open at, by the anchor a markdown link names it by, such as a diagram's link to a story.
+export const ANCHOR_QUERY = 'anchor'
 export const FILES_QUERY = 'files'
 export const FIDELITY_QUERY = 'fidelity'
 

@@ -1,5 +1,6 @@
 """Heavy mamba spec: the story runtime the LERN pattern ships, bundled for real with esbuild into canvas fixtures and
-run in Node, replays a scenario's Givens and its first action and hands a screen what the steps bound."""
+run in Node, replays a scenario's Givens and its first action and hands a screen what the steps bound; its test build,
+bundled with a real expect, runs the scenario's Thens and answers each passed or with its failing assertion's message."""
 
 import json
 import os
@@ -30,13 +31,16 @@ export function domainRepositories() { return { planRepository }; }
 """
 
 SHARED_STORY = """
+import { expect } from 'vitest';
 import { ctx, scenario, shareStory } from '../../test-utils/story-test/story-test';
 
 shareStory('Place Order', () => {
   scenario('Customer places an order', ({ given, when, then }) => {
     given('the Ace plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Ace' }); });
     when('the customer orders the Ace plan', () => { ctx.order = { plan: 'Ace' }; });
-    then('the order holds the Ace plan', () => {});
+    then('the order holds the Ace plan', () => { expect(ctx.order).toEqual({ plan: 'Ace' }); })
+      .and('the catalog holds the Ace plan once', () => { expect((ctx.planRepository as any).all()).toEqual([{ name: 'Ace' }]); })
+      .and('the order holds the Atlas plan', () => { expect(ctx.order).toEqual({ plan: 'Atlas' }); });
   });
   scenario('Customer registers credentials', ({ when, then }) => {
     when('the customer registers valid credentials', () => { ctx.registered = ctx.credentials; },
@@ -70,6 +74,22 @@ const fixtures = sandbox.CanvasFixtures;
 """
 
 
+RUN_TESTS = """
+const fs = require('fs');
+const vm = require('vm');
+const sandbox = { console };
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), sandbox);
+(async () => {
+  const thens = await sandbox.CanvasTests.test('Place Order', 'Customer places an order');
+  let refused = null;
+  try { await sandbox.CanvasFixtures.test('Place Order', 'Customer places an order'); } catch (problem) { refused = problem.name; }
+  console.log(JSON.stringify({ thens, canTest: sandbox.CanvasTests.canTest, screensCanTest: sandbox.CanvasFixtures.canTest, refused }));
+})();
+"""
+
+
 def link_folder(link: Path, target: Path) -> None:
     if os.name == "nt":
         import _winapi
@@ -95,6 +115,9 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         bundle = LernCanvasFixtures(root).build(["Place Order"], root / "out" / "canvas-fixtures.js")
         run = subprocess.run(["node", "-e", RUN_BUNDLE, str(bundle)], capture_output=True, text=True, check=True)
         self.result = json.loads(run.stdout.strip().splitlines()[-1])
+        tests = subprocess.run(["node", "-e", RUN_TESTS, str(bundle), str(bundle.with_name("canvas-tests.js"))],
+                               capture_output=True, text=True, check=True)
+        self.tests = json.loads(tests.stdout.strip().splitlines()[-1])
 
     with after.all:
         # Remove the link first, so the cleanup never reaches into the repository's own node_modules.
@@ -124,3 +147,18 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
 
         with it("binds it again when the When runs, so its action applies it"):
             expect(self.result["applied"]).to(equal({"email": "sam@example.com"}))
+
+    with context("a scenario's Thens run by the test build, with a real expect"):
+        with it("passes a Then whose assertion holds"):
+            expect(self.tests["thens"][0]).to(equal({"step": "Then the order holds the Ace plan", "passed": True, "message": ""}))
+
+        with it("runs each Then from empty repositories, after the Givens and the Whens before it"):
+            expect(self.tests["thens"][1]["passed"]).to(equal(True))
+
+        with it("fails a Then whose assertion does not hold, with the assertion's own message"):
+            expect(self.tests["thens"][2]).to(equal({"step": "And the order holds the Atlas plan", "passed": False,
+                                                     "message": "expected { plan: 'Ace' } to deeply equal { plan: 'Atlas' }"}))
+
+    with context("the screens' bundle, built with the no-op expect"):
+        with it("refuses to test the Thens, which its expect would pass whatever they hold"):
+            expect([self.tests["screensCanTest"], self.tests["refused"]]).to(equal([False, "CanvasBuiltWithoutExpect"]))

@@ -34,7 +34,7 @@ class DeleteUnusedClasses(ProductionCodeRule):
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [
             Finding(node, f"Class '{node.name}': no use — delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of {_WAYS} reaches it.")
-            for node in CodeUse(context).unused_classes()
+            for node in context.worked_out(CodeUse).unused_classes()
         ]
 
 
@@ -50,7 +50,7 @@ class DeleteUnusedOperations(ProductionCodeRule):
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [
             Finding(node, f"{_KIND[node.type]} '{node.name}': no use — delete it with its specs. Nothing calls it, on its class or on a class of its family, and none of {_WAYS} reaches it.")
-            for node in CodeUse(context).unused_operations()
+            for node in context.worked_out(CodeUse).unused_operations()
         ]
 
 
@@ -65,7 +65,7 @@ class CheckUseTheGraphCannotSee(ProductionCodeRule):
     scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
-        use = CodeUse(context)
+        use = context.worked_out(CodeUse)
         listed = [*use.classes_unseen_calls_may_use(), *use.operations_unseen_calls_may_reach()]
         return [Finding(node, self._said(node, use)) for node in listed]
 
@@ -91,7 +91,7 @@ class MakeModuleOnlyOperationsPrivate(ProductionCodeRule):
         return [
             Finding(node, f"Operation '{node.name}': public on a class its module shows other modules, but only code inside the module calls it. "
                 "Make it private to the module, or say which other module should call it.")
-            for node in CodeUse(context).operations_called_only_in_their_module()
+            for node in context.worked_out(CodeUse).operations_called_only_in_their_module()
         ]
 
 
@@ -106,7 +106,7 @@ class ConnectDisconnectedClasses(ProductionCodeRule):
     scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
-        return [Finding(node, self._said(node.name, family)) for node, family in CodeUse(context).disconnected_classes()]
+        return [Finding(node, self._said(node.name, family)) for node, family in context.worked_out(CodeUse).disconnected_classes()]
 
     def _said(self, name: str, family: list) -> str:
         joined = f"joined to other classes only by inheritance ({', '.join(sorted(member.name for member in family))})" if family else "joined to no other class"
@@ -128,7 +128,7 @@ class MergeOneClassPackages(ProductionCodeRule):
         return [
             Finding(package, f"Package '{package.name}': holds only the class {held.name}. Merge it into the package or module it belongs "
                 "with, delete it if nothing uses it, or model the classes it is missing.")
-            for package, held in CodeUse(context).one_class_packages()
+            for package, held in context.worked_out(CodeUse).one_class_packages()
         ]
 
 

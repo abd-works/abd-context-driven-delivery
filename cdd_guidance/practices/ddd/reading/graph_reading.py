@@ -384,8 +384,10 @@ class _WorkingCopyRead:
         self._read_contexts(marked)
         if not marked and not described.read_contexts():
             self._read_contexts([(".", self._unmarked_context(), ".")])
-        for folder, held in sorted(self._members_by_folder(bool(marked)).items()):
+        members = self._members_by_folder(bool(marked))
+        for folder, held in sorted(members.items()):
             self._read_aggregate_folder(folder, held)
+        self._renew_bare_classes(set(members))
         self._place_folder_aggregates()
         described.read()
         self._renew_kept_blocks()
@@ -467,6 +469,15 @@ class _WorkingCopyRead:
         aggregate = self._aggregate(folder, held) if held else self._in_graph.node(self._aggregate_id(folder))
         if aggregate is not None:
             aggregate.set_fact("bare_classes", self._domain.bare_in(folder, self._in_graph.nodes()))
+
+    def _renew_bare_classes(self, read: set[str]) -> None:
+        """Give each aggregate a refresh kept, of a folder whose classes were not read now, the classes of its folder
+        that are no building block as the folder holds them now: a refresh of a file deleted from the folder reads no
+        class of it, yet the deleted file's classes are gone from it."""
+        for aggregate in self._in_graph.nodes("Aggregate"):
+            folder = aggregate.source.file
+            if folder not in read and (self._root / folder).is_dir():
+                aggregate.set_fact("bare_classes", self._domain.bare_in(folder, self._in_graph.nodes()))
 
     def _place_folder_aggregates(self) -> None:
         """Put each aggregate a folder holds under the bounded context around its folder now, and under no other: the

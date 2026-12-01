@@ -63,6 +63,11 @@ def blocks_of(fixture: RuleFixture, kind: str) -> list:
     return fixture.practice.reading.in_graph.nodes(kind)
 
 
+def cart_aggregate(graph: Graph):
+    """The aggregate DDD's part of graph reads from the cart's folder."""
+    return next(node for node in graph.practices.named("ddd").reading.in_graph.nodes("Aggregate") if node.name == "cart")
+
+
 def cart_root(graph: Graph):
     """The Cart root DDD's part of graph holds."""
     return next(node for node in graph.practices.named("ddd").reading.in_graph.nodes("EntityRoot") if node.name == "Cart")
@@ -117,6 +122,24 @@ with description("DDD's reading of a working copy into the graph"):
             selling = next(node for node in reading.in_graph.nodes("BoundedContext") if node.name == "Selling")
             owned = sorted(edge.child.name for edge in reading.graph.edges.from_parent("owns", selling) if edge.child.type == "Aggregate")
             expect(owned).to(equal(["cart", "invoice"]))
+
+    # CDR 0005, graph_incremental_heavy_spec (delete a Python file): a refresh of a deleted file read no class of its
+    # folder, so the folder's aggregate kept the deleted class among the classes that are no building block.
+    with context("whose aggregate's folder holds a class that is no building block, whose file is deleted, then refreshed"):
+        with before.all:
+            self.deleted = RuleFixture(Ddd, {**_SALES, "src/cart/cart_note.ts": "export class CartNote {\n  text() { return 1; }\n}\n"})
+            note = self.deleted.root / "src/cart/cart_note.ts"
+            self.bare_before = cart_aggregate(self.deleted.practice.reading.graph).get_fact("bare_classes")
+            note.unlink()
+            self.deleted.practice.reading.graph.refresh([str(note)])
+            self.fresh = RuleFixture(Ddd, _SALES)
+
+        with it("should have held that class among the aggregate's classes that are no building block"):
+            expect(self.bare_before).to(equal(["CartNote"]))
+
+        with it("should hold it there no longer, as a fresh build does not"):
+            bare = cart_aggregate(self.deleted.practice.reading.graph).get_fact("bare_classes")
+            expect(bare).to(equal(cart_aggregate(self.fresh.practice.reading.graph).get_fact("bare_classes")))
 
     # CDR 0005, graph_incremental_heavy_spec run in workers: a root a refresh kept as a plain node, as a worker or a
     # saved graph holds it, kept the facts its class held before, though the code read again beside it changed them.

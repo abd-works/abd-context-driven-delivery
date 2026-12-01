@@ -18,6 +18,10 @@ export const INDENT = 'data-indent'
 const MARK_OPEN = ''
 const MARK_CLOSE = ''
 const MARKED_LINE = new RegExp(`${MARK_OPEN}(\\d+)${MARK_CLOSE}`, 'g')
+// The mark of the line a link opened the page at, which the page scrolls to: one more character of that area.
+const SHOWN_LINE_MARK = '\uE002'
+// The attribute the element marking that line carries.
+export const SHOWN_LINE = 'data-shown-line'
 
 const TAG = /<\/?([A-Za-z][\w:-]*)[^<>]*>/g
 const FRONT_MATTER_RULE = '---'
@@ -76,7 +80,11 @@ class PageLines {
   private closes = ''
   private indented = 0
 
-  constructor(private readonly first: number, private readonly marks: ReadonlySet<number>) {}
+  constructor(
+    private readonly first: number,
+    private readonly marks: ReadonlySet<number>,
+    private readonly shownLine: number = 0,
+  ) {}
 
   read(lines: string[]): string {
     lines.forEach((line, index) => this.take(line, this.first + index))
@@ -88,7 +96,8 @@ class PageLines {
     const fence = FENCE.exec(line)
     if (this.closes) return this.takeFenced(line, fence)
     if (fence) return this.openFence(line, fence)
-    const text = this.marks.has(number) ? withMark(line, number) : line
+    const marked = this.marks.has(number) ? withMark(line, number) : line
+    const text = number === this.shownLine ? `${marked.trimEnd()}${SHOWN_LINE_MARK}` : marked
     if (LIST_ITEM.test(line)) this.inList = true
     else if (line.trim() && !line.startsWith(' ')) this.inList = false
     this.shown.push(this.inList ? text : withLevel(text))
@@ -120,30 +129,18 @@ function withLevel(line: string): string {
 const markShown = (_found: string, line: string): string => `<button type="button" class="${RENDERED_CALLOUT_MARK}" ${CALLOUT_LINE}="${line}"></button>`
 
 // The markup of text, a markdown file's or the lines of one from firstLine on, cleaned by DOMPurify so no script or
-// event handler it holds runs in the page, with a mark at the end of each of markedLines, numbered as the file's are.
-export function markdownPage(text: string, markedLines: number[] = [], firstLine: number = 1): string {
+// event handler it holds runs in the page, with a mark at the end of each of markedLines, numbered as the file's are, and
+// on shownLine, the line a link opened the page at, an element the page scrolls to (shownHeading).
+export function markdownPage(text: string, markedLines: number[] = [], firstLine: number = 1, shownLine: number = 0): string {
   const lines = text.split(/\r?\n/)
   const { facts, pageStarts } = firstLine === 1 ? frontMatterOf(lines) : { facts: [], pageStarts: 0 }
-  const page = new PageLines(firstLine + pageStarts, new Set(markedLines)).read(lines.slice(pageStarts))
+  const page = new PageLines(firstLine + pageStarts, new Set(markedLines), shownLine).read(lines.slice(pageStarts))
   const drawn = DOMPurify.sanitize(pages.parse(page) as string)
-  return `${factsShown(facts)}${drawn.replace(MARKED_LINE, markShown)}`
+  return `${factsShown(facts)}${drawn.replace(MARKED_LINE, markShown).replace(SHOWN_LINE_MARK, `<span ${SHOWN_LINE}></span>`)}`
 }
 
-// The anchor a link names a heading by, as GitHub writes it from the words the heading shows and as the session reads it
-// (harness/markdown heading_anchor): lower case, its punctuation dropped, each space a hyphen, so `Book <<Entity>>` is
-// `book-entity`.
-export const anchorOf = (heading: string): string => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, '').replace(/ /g, '-')
-
-// The words a drawn heading shows: its text and its links' words, without the marks of its callouts.
-function wordsOf(heading: Element): string {
-  const words = heading.cloneNode(true) as Element
-  words.querySelectorAll(`.${RENDERED_CALLOUT_MARK}`).forEach(mark => mark.remove())
-  return words.textContent ?? ''
-}
-
-// The heading of a drawn page whose anchor a link names, which a file a link opens is scrolled to; none for no anchor or
-// one no heading has.
-export function headingAnchored(page: Element, anchor: string): HTMLElement | null {
-  if (!anchor) return null
-  return [...page.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')].find(heading => anchorOf(wordsOf(heading)) === anchor) ?? null
+// The heading drawn from the line a link opened the page at, which the page scrolls to; none when the page was opened
+// at no line, or at a line that is no heading. The line is the session's: the start of the section its anchor names.
+export function shownHeading(page: Element): HTMLElement | null {
+  return page.querySelector(`[${SHOWN_LINE}]`)?.closest<HTMLElement>('h1, h2, h3, h4, h5, h6') ?? null
 }
