@@ -120,7 +120,8 @@ type Opened = 'none' | 'menu' | 'new' | 'comment'
 // Something a page shows that a person comments on as they comment on lines in the Files app: a right-click opens a menu
 // with Add comment, which opens the comment box under it; a comment already on it shows as a marker by its state, which
 // opens the comment. Presses inside stay here, so the thing it wraps, such as a ticket's card, does not act on them.
-export function CommentableView({ target, composing, handling, disabled, children }: { target: CommentTarget; composing: CommentComposing; handling: CommentHandling; disabled?: boolean; children: ReactNode }) {
+// onMenu tells the page the menu opened, so a page that reads its comments only when asked can read them then.
+export function CommentableView({ target, composing, handling, disabled, onMenu, children }: { target: CommentTarget; composing: CommentComposing; handling: CommentHandling; disabled?: boolean; onMenu?: () => void; children: ReactNode }) {
   const [opened, setOpened] = useState<Opened>('none')
   const close = () => setOpened('none')
   const { comment } = target
@@ -131,6 +132,7 @@ export function CommentableView({ target, composing, handling, disabled, childre
         if (disabled) return
         event.preventDefault()
         event.stopPropagation()
+        onMenu?.()
         setOpened('menu')
       }}
     >

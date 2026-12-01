@@ -47,7 +47,7 @@ function ViolationView({ panel, rule, violation, isOff }: { panel: ReportPanel; 
   const { page } = useBoard()
   const hasSource = violation.source.length > 0
   return (
-    <SubjectCommentView ticket={panel.ticket} subject={promptsOf(rule, violation)?.comment_subject}>
+    <SubjectCommentView ticket={panel.ticket} subject={promptsOf(rule, violation)?.comment_subject} isShown>
       <article className={isCandidate(violation) ? 'violation is-candidate' : 'violation'}>
         <div className="violation-head">
           <div className="violation-words">
