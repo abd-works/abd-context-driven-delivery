@@ -11,7 +11,7 @@ The scripts are the command lines a person, a slash command, or a cloud session 
 
 *RepositoryNames* (`names_exist/names_exist.py`) checks that every name the code calls or imports still exists, so a rename finished in one place and not another, or an import a merge dropped, fails before the line runs. *PythonNames* reports names a file uses that nothing defines or imports (ruff's undefined-name checks), imports of the repository's own modules that name a module or name no longer there, and members no code the repository can reach defines at all; *TypeScriptNames* runs the TypeScript compiler over each TypeScript project and each Claude Code mod and reports its errors that say a name, property, export or module does not exist. A line that names a missing member on purpose, as a spec of that failure does, says so with `# noqa: names-exist`. Its heavy spec holds the whole repository to having none.
 
-`cloud-setup.sh` builds the virtual environment, with the code measures (lizard) and the checks (ruff) extras, and installs CDD for a cloud session.
+`cloud-setup.sh` builds the virtual environment, with the checks (ruff) extra, and installs CDD for a cloud session.
 
 - **Purpose:** Give each job a person or a command runs from a terminal one entry point: install, test, start or ping a service, and probe the installed tools.
 - **Seam (terms):** the command lines themselves (`python scripts/install.py`, `scripts/test.ps1 -Suite unit|heavy|e2e`, `scripts/start_*.py`, `scripts/ping_*.py`, `scripts/sanity_mcp.py`, `scripts/exercise_hooks.py`, `scripts/names_exist/names_exist.py`, the diagnostics scripts), their JSON or text reports, and their exit codes: 0 when everything answered or passed, 1 when anything did not.

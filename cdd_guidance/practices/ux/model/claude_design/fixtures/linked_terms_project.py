@@ -97,6 +97,7 @@ Cart.create()
 ```realization
 Catalog.open()
   -> Plan.list()
+  -> Cart.add(line)
 ```
 
 *Then* the {_CART} holds a {_LINE} and no carts

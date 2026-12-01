@@ -458,7 +458,7 @@ with description("the code measures the reader keeps of the files a read names")
             self.hits = self.fixture.hits(BY_SLUG["limit-paths-through-a-function"])
 
         with it("should have the measure's rule report which tool, which measure, and how to install it"):
-            expect(self.hits).to(contain(contain("'lizard'", "'paths_through'", "is not installed", 'pip install -e ".[measures]"')))
+            expect(self.hits).to(contain(contain("'lizard'", "'paths_through'", "is not installed", '(or, from a CDD checkout: pip install -e .)')))
 
         with it("should say, as the fix, to install the tool the config names, with the command"):
             expect(self.hits).to(contain(contain("Fix: install lizard, the tool .context/config.json names for this measure, with: pip install")))

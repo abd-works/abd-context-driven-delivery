@@ -1,0 +1,21 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "d1dd4827f776",
+      "text": "Consider splitting the graph refactors across multiple bots",
+      "steps": [
+        {
+          "text": "[interruption] Put the seven-step graph refactor plan from view-inventory.md on the queue",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Keep this work in step with cached-knowledge-graph-that-filters-never-rebuild: use its branch, and send the instructions as a handoff to that ticket's chat",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    }
+  ]
+}

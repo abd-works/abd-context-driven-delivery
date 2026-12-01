@@ -41,7 +41,10 @@ python scripts/install.py --ide Claude     # or Cursor, "VS Code", Kilo
 ```
 python -m venv .venv && .venv/bin/pip install -e .     # Windows: .venv\Scripts\pip
 PYTHONUTF8=1 .venv/bin/mamba --format documentation path/to/thing_spec.py
+PYTHONUTF8=1 PYTHONPATH=cdd_guidance/practices/stories/templates/py .venv/bin/python -m story_test path/to/thing_story.test.py
 ```
+
+Run a story test (`*_story.test.py`) through `story_test`, never through `mamba` alone: `story_test` turns each story and scenario into Mamba examples and keeps the file's `from __future__` import first, so plain `mamba` stops on that import with a `SyntaxError`.
 
 Run a spec file with `PYTHONUTF8=1` (PowerShell: `$env:PYTHONUTF8 = "1"`), as `scripts/test.ps1` does: Mamba reads each spec file with the system's encoding, so on Windows without it the spec's own text, such as a `—` or a byte-order mark, reads as Windows-1252 and examples fail that pass in the suite.
 

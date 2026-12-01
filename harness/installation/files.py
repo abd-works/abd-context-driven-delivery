@@ -10,6 +10,7 @@ from typing import Protocol
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, InstalledName, InvokeLine
 from harness.annotations.name import Name
 from harness.installation.destination import Installation
+from harness.installation.home_path import HomePath
 from harness.markdown.front_matter import FrontMatter
 from harness.annotations.annotation import Annotatable, Destination, annotation_kinds
 
@@ -197,11 +198,13 @@ class FileInstallation(Installation):
 
     def _shell_command(self, tool: AgentTool) -> str:
         """The command a slash command or skill without MCP runs: the repository's own script for the operation, or a
-        Python one-liner that makes the toolset and calls it."""
+        Python one-liner that makes the toolset and calls it. A script under the person's home folder, as the cdd
+        runtime under ``~/.cdd`` is, is named from $HOME, so a project that commits the command reads the same on every
+        machine it is installed on."""
         python = self._python()
         script = self.repo / "scripts" / f"{tool.deploy_name}.py" if self.repo is not None else None
         if script is not None and script.is_file():
-            return f'{python} "{script.resolve()}"'
+            return f"{python} {HomePath(script).shell_argument}"
         call = f'ToolsetReference.parsed("{tool.toolset.reference}").made().{tool.name}()'
         code = f"from harness.agent_tools.agent_tools import ToolsetReference; print({call})"
         escaped = code.replace("\\", "\\\\").replace('"', '\\"')

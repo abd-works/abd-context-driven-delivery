@@ -160,6 +160,43 @@ with describe(PromptQueue):
         with it("takes nothing off"):
             expect([prompt.text for prompt in self.flushed.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
+    with context("that the chat hands its queue off with its session, two robots working it"):
+        with before.each:
+            first, second = (prompt.id for prompt in self.queue.prompts)
+            self.queue.switch_on()
+            self.queue.assign(first, "Bolt")
+            self.queue.set_theme("Bolt", "Writes the scenarios")
+            self.queue.done(first)
+            self.queue.assign(second, "Spark")
+            self.queue.set_steps(second, [{"text": "Run the specs", "state": "done"}, {"text": "Fix the failures", "state": "in_progress"}])
+            self.before_handoff = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.section = self.queue.hand_off()
+            self.copies = sorted((self.folder / "queue-archive").glob("prompt-queue-*.json"))
+
+        with it("keeps a copy of the whole queue file as it stood in the chat's queue archive"):
+            expect([json.loads(saved.read_text(encoding="utf-8")) for saved in self.copies]).to(equal([self.before_handoff]))
+
+        with it("takes no card off the queue, not even a done one"):
+            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
+
+        with it("names the copy in the handoff's prompt queue section"):
+            expect(self.section).to(contain("## Prompt Queue", str(self.copies[0])))
+
+        with it("tells the next chat how to rebuild the queue with the queue's own tools"):
+            expect(self.section).to(contain("prompt-queue.switch_on", "prompt-queue.add", "prompt-queue.set_steps", "prompt-queue.assign", "prompt-queue.set_theme"))
+
+        with it("gives each robot a section of its own, with its theme"):
+            expect(self.section).to(contain("### Robot Bolt - Writes the scenarios", "### Robot Spark"))
+
+        with it("lists each robot's cards by their place in the queue, whole, with each step in its state"):
+            expect(self.section).to(contain("1. Write the scenarios", "2. Run the unit tier", "- [done] Run the specs", "- [in_progress] Fix the failures"))
+
+        with it("says where each card stands, down to the step being worked"):
+            expect(self.section).to(contain("stands at: [done]", "stands at: [step 2 of 2: Fix the failures]"))
+
+    with it("hands off a queue with no robots as one section for the main chat's cards"):
+        expect(self.queue.hand_off()).to(contain("### Main chat", "stands at: [waiting]"))
+
     with it("keeps a copy of a prompt remove takes off, as JSON in the chat's queue archive"):
         self.queue.remove(self.queue.prompts[1].id)
         archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]

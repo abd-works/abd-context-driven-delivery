@@ -24,6 +24,7 @@ from harness.annotations.annotation import annotation_kinds
 from harness.annotations.name import Name
 from harness.installation.destination import InstallPlace
 from harness.installation.data_class import DataClass, SourceFile
+from harness.installation.home_path import HomePath
 from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -905,10 +906,12 @@ class LanguageAdapters(InstallPlace):
         return self._template(_FILES_FILE).replace("__FILE_MANAGER__", path)
 
     def _connection(self) -> str:
-        """The connection starts cdd from this checkout with the Python running this install."""
+        """The connection starts cdd from this checkout with the Python running this install. Each is named from Node's
+        home folder when it lies under the person's, as the cdd runtime under ``~/.cdd`` does, so a project that
+        commits the connection reads the same on every machine it is installed on."""
         source_root = self.repo or Path.cwd().resolve()
         text = self._template(_CONNECTION_FILE)
-        return text.replace("__SOURCE_ROOT__", json.dumps(str(source_root))).replace("__PYTHON__", json.dumps(sys.executable))
+        return text.replace("__SOURCE_ROOT__", HomePath(source_root).typescript).replace("__PYTHON__", HomePath(Path(sys.executable)).typescript)
 
     def _template(self, file_name: str) -> str:
         note = _NOTE.format(source="the installer")

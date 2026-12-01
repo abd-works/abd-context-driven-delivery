@@ -53,6 +53,46 @@
       "subject": "Operation `create`",
       "accepted_at": "2026-11-22T14:45:40Z",
       "reason": "Specs make one practice at a chosen fidelity with the practices it works with; a session makes them all with create_all."
+    },
+    {
+      "rule": "merge-one-class-packages",
+      "file": "cdd_guidance/actions/diagnose",
+      "message": "Package 'diagnose': holds only the class Diagnose. Merge it into the package or module it belongs with, delete it if nothing uses it, or model the classes it is missing.",
+      "node_id": "clean_engineering:Package:cdd_guidance/actions/diagnose",
+      "subject": "Package `diagnose`",
+      "accepted_at": "2026-12-01T17:38:51Z"
+    },
+    {
+      "rule": "merge-one-class-packages",
+      "file": "cdd_guidance/actions/document",
+      "message": "Package 'document': holds only the class Document. Merge it into the package or module it belongs with, delete it if nothing uses it, or model the classes it is missing.",
+      "node_id": "clean_engineering:Package:cdd_guidance/actions/document",
+      "subject": "Package `document`",
+      "accepted_at": "2026-12-01T17:39:08Z"
+    },
+    {
+      "rule": "merge-one-class-packages",
+      "file": "cdd_guidance/actions/grill_context",
+      "message": "Package 'grill_context': holds only the class GrillContext. Merge it into the package or module it belongs with, delete it if nothing uses it, or model the classes it is missing.",
+      "node_id": "clean_engineering:Package:cdd_guidance/actions/grill_context",
+      "subject": "Package `grill_context`",
+      "accepted_at": "2026-12-01T17:39:20Z"
+    },
+    {
+      "rule": "merge-one-class-packages",
+      "file": "cdd_guidance/actions/improvement",
+      "message": "Package 'improvement': holds only the class Improvement. Merge it into the package or module it belongs with, delete it if nothing uses it, or model the classes it is missing.",
+      "node_id": "clean_engineering:Package:cdd_guidance/actions/improvement",
+      "subject": "Package `improvement`",
+      "accepted_at": "2026-12-01T17:39:24Z"
+    },
+    {
+      "rule": "put-logic-on-the-owning-resource",
+      "file": "cdd_guidance/actions/partition/partition.py",
+      "message": "Class 'Partition' looks up a 'PartitionIndex' by name (in verify_segment_completeness). Read whether 'Partition' should hold the PartitionIndex it means, handed to it (association), or own it as a part it builds once and keeps (composition).",
+      "node_id": "clean_engineering:OoadClass:cdd_guidance/actions/partition/partition.py:Partition",
+      "subject": "OoadClass `Partition`",
+      "accepted_at": "2026-12-01T17:41:07Z"
     }
   ]
 }

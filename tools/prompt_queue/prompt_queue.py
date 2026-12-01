@@ -55,6 +55,21 @@ _HANDOFF_QUEUED_NOTE = (
     "prompt-queue.show lists them.\n\n"
 )
 
+# The opening of a handoff's Prompt Queue section: the copy of the queue file it keeps, and how the next chat takes the
+# queue back up exactly where it was left, before each robot's part.
+_HANDOFF_SECTION = (
+    "## Prompt Queue\n\n"
+    "This chat worked through its prompt queue with {robots} robots. The queue file as it was left is copied to "
+    "`{copy}`; the cards below hold all of it.\n\n"
+    "To pick the queue up exactly where it was left:\n"
+    "1. Switch your chat's queue on with prompt-queue.switch_on.\n"
+    "2. Queue every card below in the order of its number, across all the parts: its whole text with prompt-queue.add, "
+    "its steps each in the state shown with prompt-queue.set_steps, its robot with prompt-queue.assign, and "
+    "prompt-queue.done when it says done: yes. A line starting > goes on from the line above it.\n"
+    "3. Give each robot its theme with prompt-queue.set_theme, then check the queue with prompt-queue.show.\n"
+    "4. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at; the "
+    "main chat works the cards given to no robot. Mark each step and card done on the queue as it finishes.\n\n"
+)
 # What a chat is told as the cards another chat's queue sends it arrive: file each on its own queue, under its robot.
 _SENT_CARDS_NOTE = (
     "**Cards sent from the prompt queue of chat {chat}.** File each card below on this chat's prompt queue, in order, "
@@ -398,6 +413,20 @@ class QueuedPrompt:
         return "\n".join(lines)
 
     @property
+    def handed_off_state(self) -> str:
+        """Where it stands, as a handoff names it: done, waiting on the person's decision, at the step being worked
+        (the first not done) with that step's text, or waiting to start."""
+        if self.is_done:
+            return "[done]"
+        if not self.is_waiting:
+            return DECISION_MARK
+        steps = self.listed_steps
+        place = next((number for number, step in enumerate(steps, start=1) if step["state"] != "done"), 0)
+        if not place:
+            return "[waiting]"
+        return f"[step {place} of {len(steps)}: {steps[place - 1]['text']}]"
+
+    @property
     def record(self) -> dict:
         """What the queue's file keeps of it: id and text, and steps, attachments, is_done and robot only when it has
         them, the keys the stable and dev lanes' servers both read; and, once it has left the queue, the files deleted
@@ -651,6 +680,19 @@ class PromptQueue:
 
     @mcp
     @agent_tool
+    def hand_off(self) -> str:
+        """Hand this chat's queue off with its session's handoff: keep a copy of the whole queue file as it stands in the queue archive of the session the call works in, taking no card off, and answer the handoff's Prompt Queue section. The section says how the next chat rebuilds the queue exactly as it was left with the queue's own tools, names the copy, then gives each robot a part of its own, with its theme and each of its cards: its place in the queue, its whole text, whether it is done, where it stands down to the step being worked, and each step in its state; cards given to no robot are the main chat's part. Paste the section into the handoff whole."""
+        with self._file.held():
+            copy = self._copy_whole_file()
+            held = self.prompts
+            themes = {robot.casefold(): theme for robot, theme in self.themes.items()}
+        places = {card.id: place for place, card in enumerate(held, start=1)}
+        robots = list(dict.fromkeys(card.robot for card in held))
+        parts = [self._robot_part(robot, themes.get(robot.casefold(), ""), [(places[card.id], card) for card in held if card.robot == robot]) for robot in robots]
+        return _HANDOFF_SECTION.format(copy=copy, robots=len([robot for robot in robots if robot])) + "\n\n".join(parts) + "\n"
+
+    @mcp
+    @agent_tool
     def send_to_chat(self, prompts: list[str], to_chat: str) -> PromptQueue:
         """Send the queued prompts whose ids are prompts, done or not, to the chat whose id is to_chat, one picked from chats.list, as one message it submits: each card's text, robot and the robot's theme, whether it is done, its steps and their states, and its files, with word to file each card on its own prompt queue with prompt-queue.add, set_steps and assign, under the card's robot, or on the main chat's queue when it names none. The sent cards then leave this queue, a copy of them kept in the chat's queue archive; their files stay where they are, for the other chat to read. A card the queue does not hold, no card at all, this chat itself, or a chat not connected is refused, and nothing is sent or taken off. Answers the queue as it then stands."""
         with self._file.held():
@@ -702,7 +744,7 @@ class PromptQueue:
     @mcp
     @agent_tool
     def set_steps(self, prompt: str, steps: list[PromptStep]) -> PromptQueue:
-        """Give the queued prompt whose id is prompt the steps planned for it, in order, each its text and its state: pending, in_progress, or done. They replace any steps it had, so the agent's task list for the prompt is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused."""
+        """Give the queued prompt whose id is prompt the steps planned for it, in order, each its text and its state: pending, in_progress, or done. Plan a card as its major steps, five at most: a goal that needs more is several cards, one for each major part, so the queue shows where the work stands at a glance. They replace any steps it had, so the agent's task list for the prompt is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused."""
         unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
         if unknown is not None:
             raise StepStateUnknown(unknown)
@@ -859,9 +901,20 @@ class PromptQueue:
         self._take_off([item for item in held if item.is_done])
         return self._keep([item for item in held if not item.is_done])
 
-    def _copy_whole_file(self) -> None:
+    def _robot_part(self, robot: str, theme: str, cards: list[tuple[int, QueuedPrompt]]) -> str:
+        """One robot's part of a handoff's Prompt Queue section: its name and theme, where to restart it, then each of
+        its cards by its place in the queue, whole, with where it stands; the main chat's part for cards given to no
+        robot."""
+        heading = f"### Robot {robot}" + (f" - {theme}" if theme else "") if robot else "### Main chat (no robot)"
+        restart = (f"Restart {robot} as a sub-agent on its first card not done, at the step it stood on." if robot
+            else "Work these on the main chat, from the first card not done.")
+        listed = [f"{card.handed_over(place, theme)}\n{_CARD_FIELD}stands at: {card.handed_off_state}" for place, card in cards]
+        return "\n".join([heading, "", restart, "", *listed])
+
+    def _copy_whole_file(self) -> Path:
         """Keeps a copy of the queue's file, every field it holds, in the chat's queue archive, named for when it was
-        copied; a second copy in the same second gets a number after the time rather than replacing the first."""
+        copied, and answers the copy; a second copy in the same second gets a number after the time rather than
+        replacing the first."""
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self._archive_folder.mkdir(parents=True, exist_ok=True)
         saved = self._archive_folder / f"{WHOLE_FILE_COPY}{stamp}.json"
@@ -870,6 +923,7 @@ class PromptQueue:
             copies += 1
             saved = self._archive_folder / f"{WHOLE_FILE_COPY}{stamp}-{copies}.json"
         saved.write_text(json.dumps(self._file.read(), indent=2), encoding="utf-8")
+        return saved
 
     def _found(self, held: list[QueuedPrompt], prompt: str) -> QueuedPrompt:
         """The prompt of held whose id is prompt, refusing an id the queue does not hold."""

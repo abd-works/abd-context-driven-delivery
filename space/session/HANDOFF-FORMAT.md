@@ -61,5 +61,10 @@ Say how the next agent puts finished work in front of the person. Pick the steps
 
 Never list a merge to main as a next step, a question to ask, or an outstanding item for a ticket's branch: the dev lane is where a ticket's work runs. Merge a ticket's branch to main only when the person asked for that merge in their own words, and say so with their words when the handoff carries it.
 
+## Prompt Queue
+Include this section whenever the chat's prompt queue is switched on (queue mode), with robots or without. Call `prompt-queue.hand_off` and paste the section it answers whole, in place of this heading. It copies the queue file into the session's `queue-archive/`, says how the next chat rebuilds the queue with the queue's own tools, and gives each robot a part of its own: its name, its theme, where to restart it, and every one of its cards with its whole text, its steps in their states, and the step it stands at. Do not summarise or shorten it: the next chat rebuilds the queue and restarts each robot from that section alone, exactly where it was left.
+
+Then make the first steps of Approach for Next Agent: rebuild the queue as the Prompt Queue section says, and restart each robot on its own cards, by name.
+
 ## Correction trend
 Include this section only if the corrections document was found. Compare this session's correction count (from the session block / conversation) to the previous session's count. State the trend in 1–2 sentences (e.g. "Session 2026-09-14 needed 5 corrections across 2 epics — roughly 2–3 per story. The previous session needed ~12. Trend is sharply down."). Optionally append the Corrections CLI cheat sheet (`list`, `add-correction`, `new-session`). If corrections cannot be found after the search order above, omit this section.
