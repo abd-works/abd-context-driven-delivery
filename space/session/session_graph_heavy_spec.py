@@ -52,4 +52,4 @@ with description("a session's graph, read for a chat's page"):
             self.session = _session_with_every_practice_off()
 
         with it("should answer no tree for the files listed, since no practice reads them"):
-            expect(self.session.graph_trees([TICKET_FILE], call=FROM_A_CHAT)).to(equal([]))
+            expect(self.session.graph_trees([TICKET_FILE], call=FROM_A_CHAT).trees).to(equal([]))
