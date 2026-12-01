@@ -20,8 +20,12 @@
 .comment-state.is-not_sent { color: var(--warning); }
 .comment-state.is-sent { color: var(--select, var(--progress, var(--accent))); }
 .comment-state.is-processed { color: var(--success, var(--done)); }
-.comment-button-place { display: contents; }
-.comment-button-place > .comment-box { grid-column: 1 / -1; flex-basis: 100%; }
-.comment-button.is-not_sent { color: var(--warning); }
-.comment-button.is-sent { color: var(--select, var(--progress, var(--accent))); }
-.comment-button.is-processed { color: var(--success, var(--done)); }
+.commentable { position: relative; }
+.comment-place:empty { display: none; }
+.comment-menu { position: absolute; z-index: 30; right: var(--space-xs, 8px); display: grid; min-width: 10rem; padding: var(--space-2xs, 4px) 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.comment-menu button { text-align: left; padding: var(--space-2xs, 4px) var(--space-xs, 8px); background: none; border: none; color: var(--text); font: inherit; cursor: pointer; }
+.comment-menu button:hover, .comment-menu button:focus { background: var(--raised, var(--bg)); }
+/* A dot beside what a comment is on, by its state, as the Files app marks a comment's first line. */
+.comment-marker { position: absolute; top: var(--space-2xs, 4px); right: var(--space-2xs, 4px); width: 10px; height: 10px; padding: 0; border: none; border-radius: 50%; background: var(--warning); cursor: pointer; }
+.comment-marker.is-sent { background: var(--select, var(--progress, var(--accent))); }
+.comment-marker.is-processed { background: var(--success, var(--done)); }

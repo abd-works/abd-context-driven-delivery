@@ -418,7 +418,7 @@ test.describe('Tag Ticket Session', () => {
   })
 })
 
-// The comment box on the ticket's details is the one the Files app comments with; the comment is kept in checkout-flow's
+// A right-click on the ticket's card offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's
 // session and sent by Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
 test.describe('Comment On Ticket', () => {
   let chat: FakeChat
@@ -430,7 +430,6 @@ test.describe('Comment On Ticket', () => {
 
   test.afterAll(() => chat.stop())
 
-  const ticketComment = (page: Page) => page.locator('.details-bar .ticket-comment')
 
   test('Comment on a ticket and send it to the chat', async ({ page }) => {
     let before = 0
@@ -444,8 +443,9 @@ test.describe('Comment On Ticket', () => {
       before = chat.received.length
     })
     await step(page, 'When the Person comments Split out the refunds on checkout-flow and sends it', async () => {
-      await ticketComment(page).getByRole('button', { name: 'Comment' }).click()
-      const box = ticketComment(page).getByRole('group', { name: 'New comment' })
+      await card(page, 'checkout-flow').locator('.commentable').first().click({ button: 'right' })
+      await card(page, 'checkout-flow').getByRole('menuitem', { name: 'Add comment' }).click()
+      const box = card(page, 'checkout-flow').getByRole('group', { name: 'New comment' })
       await expect(box).toContainText('Comment on ticket checkout-flow')
       await box.getByRole('textbox', { name: 'Comment' }).fill('Split out the refunds')
       await box.getByRole('button', { name: 'Add and send' }).click()
@@ -459,7 +459,7 @@ test.describe('Comment On Ticket', () => {
       for (const part of ['ticket checkout-flow', 'Checkout flow', 'Pay for the basket.', 'session=.sessions/checkout-flow/session.json']) expect(message).toContain(part)
     })
     await step(page, 'And checkout-flow shows the comment as sent', async () => {
-      await expect(ticketComment(page).getByRole('button', { name: 'Comment, sent' })).toBeVisible()
+      await expect(card(page, 'checkout-flow').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
     })
   })
 })

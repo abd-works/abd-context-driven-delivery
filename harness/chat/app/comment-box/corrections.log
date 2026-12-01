@@ -1,0 +1,3 @@
+2026-12-01 Comment on violations and tickets
+Mistake: commenting on a violation or a ticket was a Comment button beside Fix / False / Accept and in the ticket's details bar.
+Correction (the person: "you right click on a violation or ticket and get the comment options, then a text entry with button"; "its supposed to work like the file viewer does!"): commenting works as the Files app's does. A right-click on the violation or the ticket's card opens a menu with Add comment (and Open comment once there is one), which opens the comment box under it; a comment already made shows as a marker dot by its state, which opens it. CommentButtonView replaced by CommentableView.

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 
 import './comment-box.css'
 
@@ -111,24 +111,49 @@ export function CommentCardView({ comment, actions, place, onClose }: { comment:
   )
 }
 
-// What a Comment button comments on: the anchor that names it, the heading its new comment's box shows, and the comment
-// already on it, when there is one. A subject holds one comment at a time, as Python keeps it.
+// What a page lets a person comment on: the heading its new comment's box shows, and the comment already on it, when there
+// is one. A subject holds one comment at a time, as Python keeps it.
 export type CommentTarget = { heading: string; comment?: ShownComment }
 
-// The Comment button a page puts beside something it shows, such as a violation or a ticket: pressed, it opens the box
-// to write a new comment; once the subject has a comment, the button shows that comment's state and opens it instead.
-export function CommentButtonView({ target, composing, handling, disabled, title }: { target: CommentTarget; composing: CommentComposing; handling: CommentHandling; disabled?: boolean; title?: string }) {
-  const [isOpen, setOpen] = useState(false)
-  const close = () => setOpen(false)
+type Opened = 'none' | 'menu' | 'new' | 'comment'
+
+// Something a page shows that a person comments on as they comment on lines in the Files app: a right-click opens a menu
+// with Add comment, which opens the comment box under it; a comment already on it shows as a marker by its state, which
+// opens the comment. Presses inside stay here, so the thing it wraps, such as a ticket's card, does not act on them.
+export function CommentableView({ target, composing, handling, disabled, children }: { target: CommentTarget; composing: CommentComposing; handling: CommentHandling; disabled?: boolean; children: ReactNode }) {
+  const [opened, setOpened] = useState<Opened>('none')
+  const close = () => setOpened('none')
   const { comment } = target
-  const label = comment ? `Comment, ${STATE_WORDS[comment.state]}` : 'Comment'
   return (
-    <span className="comment-button-place">
-      <button className={`ghost-button comment-button${comment ? ` is-${comment.state}` : ''}`} aria-expanded={isOpen} disabled={disabled} title={title ?? 'Comment, and send it to the chat'} onClick={() => setOpen(!isOpen)}>
-        {label}
-      </button>
-      {isOpen && comment ? <CommentCardView key={`${comment.anchor}-${comment.text}`} comment={comment} actions={handling} onClose={close} /> : null}
-      {isOpen && !comment ? <CommentComposerView heading={target.heading} actions={composing} onDone={close} /> : null}
-    </span>
+    <div
+      className="commentable"
+      onContextMenu={event => {
+        if (disabled) return
+        event.preventDefault()
+        event.stopPropagation()
+        setOpened('menu')
+      }}
+    >
+      {children}
+      {comment ? (
+        <button className={`comment-marker is-${comment.state}`} aria-label={`Comment, ${STATE_WORDS[comment.state]}`} title={`${comment.text} (${STATE_WORDS[comment.state]})`} onClick={event => { event.stopPropagation(); setOpened('comment') }} />
+      ) : null}
+      <div className="comment-place" onClick={event => event.stopPropagation()}>
+        {opened === 'menu' ? (
+          <div className="comment-menu" role="menu" onKeyDown={event => event.key === 'Escape' && close()}>
+            <button role="menuitem" autoFocus onClick={() => setOpened('new')}>
+              Add comment
+            </button>
+            {comment ? (
+              <button role="menuitem" onClick={() => setOpened('comment')}>
+                Open comment
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {opened === 'new' ? <CommentComposerView heading={target.heading} actions={composing} onDone={close} /> : null}
+        {opened === 'comment' && comment ? <CommentCardView key={`${comment.anchor}-${comment.text}`} comment={comment} actions={handling} onClose={close} /> : null}
+      </div>
+    </div>
   )
 }

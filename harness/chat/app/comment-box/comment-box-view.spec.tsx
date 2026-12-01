@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { CommentButtonView, CommentCardView, CommentComposerView, type CommentComposing, type CommentHandling, type ShownComment } from './comment-box-view'
+import { CommentableView, CommentCardView, CommentComposerView, type CommentComposing, type CommentHandling, type ShownComment } from './comment-box-view'
 
 // What a page was asked to do with its comments, in order.
 class FakeComments implements CommentComposing, CommentHandling {
@@ -174,35 +174,38 @@ describe('a comment box', () => {
   })
 })
 
-describe('a Comment button', () => {
+describe('something a person comments on', () => {
   let comments: FakeComments
+  const shown = () => screen.getByText('checkout-flow')
+  const menuItem = (name: string) => screen.getByRole('menuitem', { name })
+  const draw = (props: Record<string, unknown>) =>
+    render(createElement(CommentableView, { target: { heading: 'Comment on ticket checkout-flow' }, composing: comments, handling: comments, ...props }, createElement('span', null, 'checkout-flow')))
 
   beforeEach(() => {
     comments = new FakeComments()
   })
 
-  describe('on a subject with no comment', () => {
-    beforeEach(() => {
-      render(createElement(CommentButtonView, { target: { heading: 'Comment on ticket checkout-flow' }, composing: comments, handling: comments }))
+  describe('with no comment on it', () => {
+    beforeEach(() => draw({}))
+
+    it('should show no marker', () => {
+      expect(screen.queryByRole('button', { name: /^Comment,/ })).toBeNull()
     })
 
-    it('should read Comment', () => {
-      expect(button('Comment').textContent).toBe('Comment')
+    it('should offer Add comment when right-clicked', () => {
+      fireEvent.contextMenu(shown())
+      expect(menuItem('Add comment')).toBeTruthy()
     })
 
-    it('should open a new comment box headed with the subject when pressed', () => {
-      fireEvent.click(button('Comment'))
+    it('should open a new comment box headed with what it is when Add comment is chosen', () => {
+      fireEvent.contextMenu(shown())
+      fireEvent.click(menuItem('Add comment'))
       expect(screen.getByRole('group', { name: 'New comment' }).textContent).toContain('Comment on ticket checkout-flow')
     })
 
-    it('should close the box when pressed again', () => {
-      fireEvent.click(button('Comment'))
-      fireEvent.click(button('Comment'))
-      expect(screen.queryByRole('group', { name: 'New comment' })).toBeNull()
-    })
-
-    it('should keep and send what is written in its box', async () => {
-      fireEvent.click(button('Comment'))
+    it('should keep and send what is written in the box', async () => {
+      fireEvent.contextMenu(shown())
+      fireEvent.click(menuItem('Add comment'))
       type(WORDS)
       press('Enter')
       await settle()
@@ -210,25 +213,29 @@ describe('a Comment button', () => {
     })
   })
 
-  describe('on a subject with a comment sent', () => {
-    beforeEach(() => {
-      render(createElement(CommentButtonView, { target: { heading: 'Comment on ticket checkout-flow', comment: SENT_ON_TICKET }, composing: comments, handling: comments }))
-    })
+  describe('with a comment sent', () => {
+    beforeEach(() => draw({ target: { heading: 'Comment on ticket checkout-flow', comment: SENT_ON_TICKET } }))
 
-    it("should show the comment's state", () => {
+    it("should show a marker by the comment's state", () => {
       expect(button('Comment, sent').className).toContain('is-sent')
     })
 
-    it('should open the comment, not a new box, when pressed', () => {
+    it('should open the comment when its marker is pressed', () => {
       fireEvent.click(button('Comment, sent'))
-      expect([screen.queryByRole('group', { name: 'Comment on ticket checkout-flow' }) !== null, screen.queryByRole('group', { name: 'New comment' })]).toEqual([true, null])
+      expect(screen.getByRole('group', { name: 'Comment on ticket checkout-flow' })).toBeTruthy()
+    })
+
+    it('should offer Open comment beside Add comment when right-clicked', () => {
+      fireEvent.contextMenu(shown())
+      expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Add comment', 'Open comment'])
     })
   })
 
   describe('that is off', () => {
-    it('should not open', () => {
-      render(createElement(CommentButtonView, { target: { heading: 'Comment on ticket checkout-flow' }, composing: comments, handling: comments, disabled: true }))
-      expect(button('Comment').disabled).toBe(true)
+    it('should open no menu when right-clicked', () => {
+      draw({ disabled: true })
+      fireEvent.contextMenu(shown())
+      expect(screen.queryByRole('menu')).toBeNull()
     })
   })
 })

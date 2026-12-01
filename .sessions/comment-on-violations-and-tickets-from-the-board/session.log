@@ -13,3 +13,6 @@
 2026-12-01T18:08:14Z tool validate.validate space\session\files\file_comments.py, space\kanban\report.py, harness\chat\app\comment-box\comment-box-view.tsx, space\kanban\app\src\kanban\ticket\ticket-comments.ts, space\kanban\app\src\kanban\ticket\subject-comment-view.tsx 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1368
 2026-12-01T18:08:42Z tool call-outcomes.close_month
 2026-12-01T18:08:42Z tool call-outcomes.close_month
+2026-12-01T18:15:18Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1576
+2026-12-01T18:21:22Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1578
+2026-12-01T18:23:49Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-1587

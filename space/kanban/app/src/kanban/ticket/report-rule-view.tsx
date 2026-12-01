@@ -47,32 +47,33 @@ function ViolationView({ panel, rule, violation, isOff }: { panel: ReportPanel; 
   const { page } = useBoard()
   const hasSource = violation.source.length > 0
   return (
-    <article className={isCandidate(violation) ? 'violation is-candidate' : 'violation'}>
-      <div className="violation-head">
-        <div className="violation-words">
-          {hasSource ? null : <ViolationLocationView panel={panel} rule={rule} violation={violation} />}
-          {isCandidate(violation) ? (
-            <span className="candidate-tag" title={CANDIDATE_TITLE}>
-              Candidate
-            </span>
-          ) : null}
-          <div className="violation-message">{violation.message}</div>
+    <SubjectCommentView ticket={panel.ticket} subject={promptsOf(rule, violation)?.comment_subject}>
+      <article className={isCandidate(violation) ? 'violation is-candidate' : 'violation'}>
+        <div className="violation-head">
+          <div className="violation-words">
+            {hasSource ? null : <ViolationLocationView panel={panel} rule={rule} violation={violation} />}
+            {isCandidate(violation) ? (
+              <span className="candidate-tag" title={CANDIDATE_TITLE}>
+                Candidate
+              </span>
+            ) : null}
+            <div className="violation-message">{violation.message}</div>
+          </div>
+          <div className="violation-actions">
+            <button className="fix-button" aria-label={`Fix ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.board)} onClick={() => void panel.report.fixViolation(rule, violation)}>
+              Fix
+            </button>
+            <button className="ghost-button false-button" aria-label={`False ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send this' : falseTitleOn(page.board)} onClick={() => void panel.report.reportFalseViolation(rule, violation)}>
+              False
+            </button>
+            <button className="ghost-button accept-button" aria-label={`Accept ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={ACCEPT_TITLE} onClick={() => void panel.report.acceptViolation(rule, violation)}>
+              Accept
+            </button>
+          </div>
         </div>
-        <div className="violation-actions">
-          <button className="fix-button" aria-label={`Fix ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.board)} onClick={() => void panel.report.fixViolation(rule, violation)}>
-            Fix
-          </button>
-          <button className="ghost-button false-button" aria-label={`False ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send this' : falseTitleOn(page.board)} onClick={() => void panel.report.reportFalseViolation(rule, violation)}>
-            False
-          </button>
-          <button className="ghost-button accept-button" aria-label={`Accept ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={ACCEPT_TITLE} onClick={() => void panel.report.acceptViolation(rule, violation)}>
-            Accept
-          </button>
-          <SubjectCommentView ticket={panel.ticket} subject={promptsOf(rule, violation)?.comment_subject} />
-        </div>
-      </div>
-      {hasSource ? <ViolationSourceView panel={panel} rule={rule} violation={violation} /> : null}
-    </article>
+        {hasSource ? <ViolationSourceView panel={panel} rule={rule} violation={violation} /> : null}
+      </article>
+    </SubjectCommentView>
   )
 }
 

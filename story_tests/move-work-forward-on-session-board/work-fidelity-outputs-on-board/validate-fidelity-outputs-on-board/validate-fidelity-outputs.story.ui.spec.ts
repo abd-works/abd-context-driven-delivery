@@ -139,7 +139,7 @@ test.describe('with a chat connected', () => {
 
   const sentSince = (before: number) => chat.received.slice(before).map(command => command.text)
 
-  // The comment box is the one the Files app comments with; the comment is kept in checkout-flow's session and sent by
+  // A right-click on the violation offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's session and sent by
   // Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
   test.describe('Comment On Report Violation', () => {
     test('Comment on a violation and send it to the chat', async ({ page }) => {
@@ -154,7 +154,8 @@ test.describe('with a chat connected', () => {
         await expect(page.getByRole('combobox', { name: 'Chat to send commands to' })).toHaveValue(chat.id)
       })
       await step(page, 'When the Person comments Rename it to Place Order on that violation and sends it', async () => {
-        await opened.locator('.violation-actions').getByRole('button', { name: 'Comment' }).click()
+        await opened.locator('.violation').first().click({ button: 'right' })
+        await opened.getByRole('menuitem', { name: 'Add comment' }).click()
         const box = opened.getByRole('group', { name: 'New comment' })
         await expect(box).toContainText('stories-story-map violation verb-noun-format at .context/story-map.md:6')
         await box.getByRole('textbox', { name: 'Comment' }).fill('Rename it to Place Order')
@@ -169,7 +170,7 @@ test.describe('with a chat connected', () => {
         for (const part of ['verb-noun-format', 'stories-story-map', STORY_MAP_REPORT, '.context/story-map.md:6', 'Handle Payment', 'session=.sessions/checkout-flow/session.json']) expect(message).toContain(part)
       })
       await step(page, 'And the violation shows the comment as sent', async () => {
-        await expect(opened.locator('.violation-actions').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
+        await expect(opened.getByRole('button', { name: 'Comment, sent' })).toBeVisible()
       })
     })
   })
@@ -272,7 +273,7 @@ test.describe('Accept Report Violation', () => {
     await step(page, "Given checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb", async () => {
       await openBoard(page)
       opened = await openStoryMapReport(page)
-      await expect(opened.locator('.violation-actions').getByRole('button')).toHaveText(['Fix', 'False', 'Accept', 'Comment'])
+      await expect(opened.locator('.violation-actions').getByRole('button')).toHaveText(['Fix', 'False', 'Accept'])
     })
     await step(page, 'When the Person accepts that violation', async () => {
       await opened.getByRole('button', { name: 'Accept .context/story-map.md:6' }).click()
