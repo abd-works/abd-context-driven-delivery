@@ -70,6 +70,53 @@ def _flattened(opened: list) -> list[str]:
     return [name for name, below in opened for name in [name, *_flattened(below)]]
 
 
+def _read_once(read):
+    """What read answers on a session of its own, in a cdd home of its own, closed after: each context that reads the
+    whole graph reads it once for its examples, which keeps each example within the unit tier's budget."""
+    home = ExampleHome()
+    try:
+        return read(_session_with_code())
+    finally:
+        home.close()
+
+
+def _counting_builds(session) -> list:
+    """The builds session's graph runs from now on, each task appended to the list answered as it runs."""
+    build = session.graph.build
+    carried_out = build.run
+    builds: list = []
+    build.run = lambda task, state=None: builds.append(task) or carried_out(task, state)
+    return builds
+
+
+def _builds_after(change):
+    """The builds a view's change runs once the whole graph is current: change takes the session after its trees of
+    both code files were read, and answers what the example reads, beside the builds."""
+
+    def read(session):
+        session.graph_trees([TICKET_FILE, BOARD_FILE])
+        builds = _counting_builds(session)
+        answered = change(session)
+        return builds, answered
+
+    return _read_once(read)
+
+
+def _ranges_once_gone(node_id_of, gone: str):
+    """The lines graph_node_ranges answers for the node node_id_of finds, once the file or folder gone, from the
+    session's root, is removed after the graph read it."""
+
+    def read(session):
+        trees = session.graph_trees([TICKET_FILE, BOARD_FILE]).trees
+        _opened_down_to(session, trees, [TICKET_FILE, BOARD_FILE])
+        node_id = node_id_of(session)
+        target = Path(session.checkout.root) / gone
+        shutil.rmtree(target) if target.is_dir() else target.unlink()
+        return session.graph_node_ranges(node_id, [TICKET_FILE, BOARD_FILE])
+
+    return _read_once(read)
+
+
 with description("a session's graph"):
     # The first graph a process reads imports every practice's graph reading, which later reads use as it is; read
     # once here, so the first example does not pay for that import.
@@ -88,10 +135,11 @@ with description("a session's graph"):
         self.home.close()
 
     with context("asked for the trees of both code files"):
+        with before.all:
+            self.names = _read_once(lambda session: _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE])))
+
         with it("should answer the Clean Engineering tree holding both classes"):
-            trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees
-            names = _flattened(_opened_down_to(self.session, trees, [TICKET_FILE, BOARD_FILE]))
-            expect(names).to(contain("Ticket", "Board"))
+            expect(self.names).to(contain("Ticket", "Board"))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below.
     with context("made current with no graph saved"):
@@ -122,35 +170,28 @@ with description("a session's graph"):
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.
     with context("asked for the trees again once the graph is current"):
-        with before.each:
-            self.session.graph_trees([TICKET_FILE, BOARD_FILE])
-            build = self.session.graph.build
-            carried_out = build.run
-            self.builds = []
-            build.run = lambda task, state=None: self.builds.append(task) or carried_out(task, state)
-
         with context("with another practice switched on"):
-            with before.each:
-                self.session.own_practices["stories"].enable(True)
-                self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+            with before.all:
+                switched_on = lambda session: session.own_practices["stories"].enable(True) and session.graph_trees([TICKET_FILE, BOARD_FILE])  # noqa: E731
+                self.builds, _ = _builds_after(switched_on)
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
 
         with context("with only the ticket code listed"):
-            with before.each:
-                self.trees = self.session.graph_trees([TICKET_FILE]).trees
+            with before.all:
+                ticket_only = lambda session: _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE]))  # noqa: E731
+                self.builds, self.names = _builds_after(ticket_only)
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
 
             with it("should hold only the ticket code's class"):
-                names = _flattened(_opened_down_to(self.session, self.trees, [TICKET_FILE]))
-                expect((names.count("Ticket"), names.count("Board"))).to(equal((1, 0)))
+                expect((self.names.count("Ticket"), self.names.count("Board"))).to(equal((1, 0)))
 
         with context("with a node filter"):
-            with before.each:
-                self.session.graph_trees([TICKET_FILE, BOARD_FILE], {"violations": True})
+            with before.all:
+                self.builds, _ = _builds_after(lambda session: session.graph_trees([TICKET_FILE, BOARD_FILE], {"violations": True}))
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
@@ -167,8 +208,11 @@ with description("a session's graph"):
             expect(self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees).to(equal([]))
 
     with context("asked for the lines of a node it no longer holds"):
+        with before.all:
+            self.ranges = _read_once(lambda session: session.graph_node_ranges("no-such-node", [TICKET_FILE]))
+
         with it("should answer none"):
-            expect(self.session.graph_node_ranges("no-such-node", [TICKET_FILE])).to(equal([]))
+            expect(self.ranges).to(equal([]))
 
     # The graph is read once, in a session and a cdd home of the context's own, and the example reads what it answered:
     # a read in the example's setup ran over the unit tier's budget for one example.
@@ -187,12 +231,11 @@ with description("a session's graph"):
             expect(self.lines).to(equal({TICKET_FILE: (1, 6), BOARD_FILE: (1, 3)}))
 
     with context("asked for the lines of that folder once it has gone since the graph read it"):
-        with before.each:
-            self.session.graph_trees([TICKET_FILE, BOARD_FILE])
-            shutil.rmtree(Path(self.session.checkout.root) / "work" / "kanban")
+        with before.all:
+            self.ranges = _ranges_once_gone(lambda session: KANBAN_PACKAGE, "work/kanban")
 
         with it("should answer none, since the graph made current no longer holds it"):
-            expect(self.session.graph_node_ranges(KANBAN_PACKAGE, [TICKET_FILE, BOARD_FILE])).to(equal([]))
+            expect(self.ranges).to(equal([]))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines above.
     with context("asked for the lines of an operation whose file gained two lines above it since the graph read it"):
@@ -214,14 +257,12 @@ with description("a session's graph"):
             expect(self.lines).to(equal([(TICKET_FILE, 7, 8)]))
 
     with context("asked for the lines of a class whose file has gone since the graph read it"):
-        with before.each:
-            trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees
-            _opened_down_to(self.session, trees, [TICKET_FILE, BOARD_FILE])
-            self.ticket_class = next(member.node_id for member in self.session.graph_members() if member.name == "Ticket")
-            (Path(self.session.checkout.root) / TICKET_FILE).unlink()
+        with before.all:
+            ticket_class = lambda session: next(member.node_id for member in session.graph_members() if member.name == "Ticket")  # noqa: E731
+            self.ranges = _ranges_once_gone(ticket_class, TICKET_FILE)
 
         with it("should answer none, since the graph made current no longer holds it"):
-            expect(self.session.graph_node_ranges(self.ticket_class, [TICKET_FILE, BOARD_FILE])).to(equal([]))
+            expect(self.ranges).to(equal([]))
 
     with context("asked, as the viewer asks, for a file that has gone since a page listed it"):
         with before.each:

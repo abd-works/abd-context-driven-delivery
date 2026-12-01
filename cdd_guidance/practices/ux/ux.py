@@ -212,17 +212,19 @@ class Ux(PracticeGuidance):
         made current first, with the screens each story is shown on and the classes and examples its steps name, the UX
         map (ux.json) in the UX practice's root, the fixtures bundle the session's stack pattern builds,
         the screens already in the working version, the story map and the story explorer, then the walk of the screens
-        (walk.md). Stops, rendering nothing, when the fixtures cannot be built. Returns where it rendered and what the
-        walk found missing."""
+        (walk.md). Stops, rendering nothing and reading no graph, when the fixtures cannot be built. Returns where it
+        rendered and what the walk found missing."""
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 
         if self.session is None:
             raise UxOutsideSession("Ux works in no session, so it knows no project roots to render the story canvas from.")
         root = self.session.checkout.root
+        fixtures = self._canvas_fixtures(root)
+        fixtures.check()
         self.session.session_graph.current(call)
         canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
-                                    graph=self.session.graph, fixtures=self._canvas_fixtures(root))
+                                    graph=self.session.graph, fixtures=fixtures)
         return canvas.render().summary()
 
     def _canvas_fixtures(self, workspace: Path) -> object:

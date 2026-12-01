@@ -43,6 +43,7 @@ class LernCanvasFixtures:
         self.workspace = Path(workspace)
         self.story_test_folder = story_test_folder or LernDomainDriven.story_test_folder
         self.resettables = list(resettables)
+        self.runtime = StoryRuntimeContract(self.workspace, self.story_test_folder)
 
     def shared_story_files(self) -> List[Path]:
         return sorted((self.workspace / self.tests_folder).rglob(self.shared_story_glob))
@@ -66,13 +67,18 @@ class LernCanvasFixtures:
                 .replace("__RESETTABLES__", ", ".join(f"resettable{index}" for index in range(len(self.resettables))))
                 .replace("__STORIES__", json.dumps(list(story_names), ensure_ascii=False)))
 
+    def check(self) -> None:
+        """Stop with *StoryRuntimeMissing*, a *FixturesNotBuilt*, naming each piece missing, when the workspace's step
+        library lacks the story runtime contract (StoryRuntimeContract)."""
+        self.runtime.check()
+
     def build(self, story_names: Iterable[str], out_file: str | Path) -> Path:
         """Write the entry beside the workspace's sources and bundle it twice with esbuild: to *out_file* for the
         screens, with a no-op expect, and to ``tests_bundle`` beside it as the test build, whose real expect runs the
         scenarios' Thens for the explorer's Test button and adds about half again to the bundle. Stops first, naming
         what is missing, when the workspace's step library lacks the story runtime contract (StoryRuntimeContract): a
         bundle built without it skips every action and hands the screens nothing."""
-        StoryRuntimeContract(self.workspace, self.story_test_folder).check()
+        self.check()
         work = self.workspace / self.work_folder
         work.mkdir(parents=True, exist_ok=True)
         entry = work / "canvas-fixtures.ts"

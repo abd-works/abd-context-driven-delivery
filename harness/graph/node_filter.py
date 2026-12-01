@@ -36,14 +36,13 @@ class FilterRequest(TypedDict, total=False):
 class FilterChoices:
     """The choices the explorer's filter offers once practices and node types are chosen: the node types the chosen
     practices hold, those chosen, and the relationships and rules of the chosen ones, or of every offered one when none
-    is chosen. A view that shows only some of the graph's practices, as a session's graph view shows those switched on,
-    names them (``shown``), and choosing no practice offers those; else every practice the graph opened. Made for one
-    question and kept by no one, so no choice stays on the graph between calls."""
+    is chosen. Choosing no practice offers those the graph's views show (``graph.practices.shown``: a session's graph
+    shows the practices switched on). Made for one question and kept by no one, so no choice stays on the graph between
+    calls."""
 
-    def __init__(self, graph: Graph, practices: list[str], node_types: list[str], practices_before: list[str] | None = None, shown: list[str] | None = None) -> None:
+    def __init__(self, graph: Graph, practices: list[str], node_types: list[str], practices_before: list[str] | None = None) -> None:
         self._graph = graph
         self._practices = list(practices)
-        self._shown = list(shown) if shown is not None else None
         self._node_types = self._chosen(list(node_types), practices_before)
 
     def _chosen(self, node_types: list[str], before: list[str] | None) -> list[str]:
@@ -114,10 +113,11 @@ class FilterChoices:
         return sorted(found)
 
     def _scope(self) -> list[str]:
-        """The practices chosen, else those the view shows."""
+        """The practices chosen, else every open one the graph's views show."""
         if self._practices:
             return list(self._practices)
-        return list(self._shown) if self._shown is not None else list(self._graph.practices.opened)
+        shown = self._graph.practices.shown
+        return [key for key in self._graph.practices.opened if key in shown]
 
     def _parts(self) -> list:
         opened = self._graph.practices.opened

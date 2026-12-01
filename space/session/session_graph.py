@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Graph
-from harness.graph.node_filter import FilterChoices, FilterRequest
+from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -83,9 +83,11 @@ class SessionGraph:
     session's work folder (``saved_file``), whose one owner it is. Before it is read it is made current (``current``):
     only the files changed since it was read are read again, so a file a viewer shows or a page lists is always as it is
     now. A view never builds it: a practice switched off, a stage, a format, a node filter, or the files a page lists
-    only narrow it (``viewed``, the filter its views keep its nodes with). It holds the *DocumentGraph* a viewer reads
-    one file into on its own. Calls from several chats reach the one session at once; it is made under the reentrant
-    lock its *SessionPractices* make the practices under, so a session never holds two."""
+    only narrow it (``viewed``, the filter its views keep its nodes with). The graph's own views, the Graph app's,
+    show only the practices switched on too: the session's practices switch them on (``graph.practices.switched_on_by``).
+    It holds the *DocumentGraph* a viewer reads one file into on its own. Calls from several chats reach the one session
+    at once; it is made under the reentrant lock its *SessionPractices* make the practices under, so a session never
+    holds two."""
 
     def __init__(self, session: Session, practices: SessionPractices) -> None:
         self._session = session
@@ -109,6 +111,7 @@ class SessionGraph:
         anywhere else is not the session's."""
         session = self._session
         graph = Graph(output.guidance for output in self._practices.every.values())
+        graph.practices.switched_on_by = self._practices
         graph.kept_in = session.work_folder
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_saved(session.work_root)
@@ -139,15 +142,11 @@ class SessionGraph:
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths")}
         return {**chosen, "practices": practices, "paths": paths}
 
-    def offered(self, practices: list[str], node_types: list[str], practices_before: list[str] | None = None) -> FilterChoices:
-        """The choices a view's node filter offers on the session's graph (*FilterChoices*), of the practices switched
-        on when it chooses none, so a practice switched off offers nothing."""
-        return FilterChoices(self.graph, practices, node_types, practices_before, shown=self._practices.working)
-
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
-        """The practices a view shows: those switched on, kept to those node_filter chooses when it chooses any."""
+        """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),
+        kept to those node_filter chooses when it chooses any."""
         chosen = list(node_filter.get("practices") or ([node_filter["practice"]] if node_filter.get("practice") else []))
-        return [key for key in self._practices.working if not chosen or key in chosen]
+        return [key for key in self.graph.practices.shown if not chosen or key in chosen]
 
     def overlay(self, overlays: list[str]) -> None:
         """Lay overlays on the graph at once when it has been made; a graph made later reads them from the session."""

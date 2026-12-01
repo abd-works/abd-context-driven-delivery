@@ -64,6 +64,10 @@ def _story_place(files: List[Path], name: str) -> str:
 class CanvasFixtures(Protocol):
     """What builds a pattern's fixtures bundle: every story's scenarios, run through the real domain, in one script."""
 
+    def check(self) -> None:
+        """Stop with *FixturesNotBuilt*, saying what is missing, when the bundle cannot be built; nothing otherwise. It
+        reads no story and no graph, so a render that is going to stop stops before it reads them."""
+
     def build(self, story_names: Sequence[str], out_file: Path) -> Path: ...
 
 
@@ -95,11 +99,15 @@ class NoCanvasFixtures:
     def __init__(self, overlays: Sequence[str]) -> None:
         self.overlays = list(overlays)
 
-    def build(self, story_names: Sequence[str], out_file: Path) -> Path:
+    def check(self) -> None:
         chosen = ", ".join(self.overlays) or "none"
         raise FixturesNotBuilt(
             f"No pattern the session overlays builds canvas fixtures (overlays: {chosen}). Overlay the project's stack "
             "pattern, such as lern_domain_driven, so the screens draw each scenario's fixture through the real domain.")
+
+    def build(self, story_names: Sequence[str], out_file: Path) -> Path:
+        self.check()
+        return out_file
 
 
 class WalkReport(Protocol):
@@ -193,7 +201,8 @@ class ProjectStoryCanvas:
 
     def render(self, screens: Optional[Mapping[str, StoryScreen]] = None) -> RenderedStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already
-        there. Stops with *FixturesNotBuilt* before anything is rendered when the fixtures cannot be built."""
+        there. Stops with *FixturesNotBuilt* before anything is read or rendered when the fixtures cannot be built."""
+        self.fixtures.check()
         screens = {slug: self._themed(screen) for slug, screen in (screens or {}).items()}
         story_map = self.story_graph.drawn_on(StoryMap())
         ux_document = self._ux_document()

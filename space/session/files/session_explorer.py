@@ -63,7 +63,7 @@ class SessionExplorer:
     @noSessionLog
     def graph_filter_choices(self, practices: list[str], node_types: list[str], practices_before: list[str] | None = None) -> FilterChoices:
         """Return the node types the graph view's node filter offers and those it chooses, with the connectors and rules of the chosen ones, as graph.filter_choices answers them on this session's graph, of the practices switched on when practices names none."""
-        return self.session_graph.offered(practices, node_types, practices_before)
+        return self.graph.filter_choices(practices, node_types, practices_before)
 
     @long_call
     @mcp

@@ -689,8 +689,8 @@ class NodeTree:
 
 
 class Inventory:
-    """Every open practice as the explorer's inventory shows it, with the pattern overlays applied and those available,
-    read from the graph."""
+    """Every open practice the graph's views show (``graph.practices.shown``) as the explorer's inventory shows it, with
+    the pattern overlays applied and those available, read from the graph."""
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
@@ -698,7 +698,8 @@ class Inventory:
     @property
     @data_field
     def practices(self) -> dict[str, PracticeInventory]:
-        return {key: PracticeInventory(practice) for key, practice in self._graph.practices.opened.items()}
+        shown = self._graph.practices.shown
+        return {key: PracticeInventory(practice) for key, practice in self._graph.practices.opened.items() if key in shown}
 
     @property
     @data_field
@@ -817,10 +818,11 @@ class GraphExplorer:
     @mcp
     @agent_tool
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
-        """Return the explorer tree of each practice the filter names, or of every loaded practice when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them. Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
+        """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them. Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
         wanted = Filter(self, filter)
         opened = self.practices.opened
-        named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else list(opened.values())
+        shown = self.practices.shown
+        named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
         return [tree.opened() for practice in named if (tree := practice.reading.in_graph.root.tree.serialize().kept_by(wanted)) is not None]
 
     @mcp
@@ -1458,11 +1460,12 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def load_practice_roots(self, call: ToolCall | None = None) -> GraphLoaded:
-        """Read each practice this graph holds from the files under the folders its session names for it (its session
-        roots: the practice's folder and every folder added to one of its fidelities), with the overlays the graph
+        """Read each practice this graph's views show from the files under the folders its session names for it (its
+        session roots: the practice's folder and every folder added to one of its fidelities), with the overlays the graph
         applies: the Graph app's whole load, with no folder or practice named by the caller. It holds the nodes
         ``load_files`` gives for the same files, each node's file named from the project's root. A session's graph holds
-        only the practices its session works on, so a practice turned off is never read. A practice no session works in
+        every practice the session has, and shows only those switched on (``graph.practices.shown``), so a practice
+        turned off is not read here and offers no tree, no roots, and no filter choice. A practice no session works in
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
         return self.reads.practice_roots(_builds_apart(call))
 

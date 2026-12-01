@@ -6,7 +6,7 @@ LERN's part of the Claude Design channel: the fixtures bundle a canvas screen ru
 
 ## The story runtime it needs
 
-The bundle replays each scenario through the project's own step library, `test-utils/story-test/`, by installing a story host that records each scenario's Givens and Whens instead of running them. The LERN pattern ships that runtime as `templates/test-utils/story-test/story-test.ts`; copy it into the step library folder when the project has none. `build` checks the contract first (`StoryRuntimeContract` in `story_runtime.py`) and stops with `StoryRuntimeMissing`, naming each missing piece, before it writes anything:
+The bundle replays each scenario through the project's own step library, `test-utils/story-test/`, by installing a story host that records each scenario's Givens and Whens instead of running them. The LERN pattern ships that runtime as `templates/test-utils/story-test/story-test.ts`; copy it into the step library folder when the project has none. `check` checks the contract (`StoryRuntimeContract` in `story_runtime.py`) and stops with `StoryRuntimeMissing`, a `FixturesNotBuilt`, naming each missing piece; `build` runs it before it writes anything, and the UX practice's `render_story_canvas` runs it before it reads the knowledge graph, so a render that cannot build its fixtures stops at once:
 
 - `story-test.ts` exports `installStoryHost`, `withStory`, and `storyBindings`; with `bindEntered` too (the pattern's runtime has it), a When's screen shows what the When enters.
 - The host's `it(name, fn, steps)` is given `{ whens }`, the When steps that Then runs before its body. Without them a screen past an action would show the Givens alone.

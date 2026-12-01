@@ -55,6 +55,9 @@ class RecordedFixtures:
     def __init__(self) -> None:
         self.stories = []
 
+    def check(self):
+        pass
+
     def build(self, story_names, out_file):
         self.stories = list(story_names)
         Path(out_file).parent.mkdir(parents=True, exist_ok=True)
@@ -63,6 +66,11 @@ class RecordedFixtures:
 
 
 class RefusedFixtures:
+    """A fixtures builder whose check passes and whose build fails, as a bundler that stops part way does."""
+
+    def check(self):
+        pass
+
     def build(self, story_names, out_file):
         raise RuntimeError("story-test.ts: no export storyBindings")
 

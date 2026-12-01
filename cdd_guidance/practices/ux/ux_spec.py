@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from expects import be, be_true, contain, equal, expect, raise_error
+from expects import be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -266,6 +266,12 @@ with description("Ux ensure_javascript tool"):
             with it("should stop with the pattern's runtime check when the project's step library lacks the story runtime"):
                 self.session.choose_overlays(["lern_domain_driven"])
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt, contain("story-test.ts")))
+
+            with it("should stop before it makes the session's graph current, so a render that stops reads no graph"):
+                made_current = []
+                self.session.session_graph.current = lambda call=None: made_current.append(call)
+                expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt))
+                expect(made_current).to(equal([]))
 
 
 with description("Ux contexts instruction"):
