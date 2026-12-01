@@ -100,7 +100,10 @@ from harness.mcp.spec_support import ThrowawayMachine
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_target import InstallTarget
 from harness.installation.files import Skill
-from harness.installation.install_diagnostics import InstallDiagnosis
+from harness.installation.home_path import HomePath
+from harness.installation.install_diagnostics import InstallDiagnosis, InstallDiagnostics
+from harness.installation.install_lock import InstallLock
+from harness.installation.install_record import InstallRecord
 from harness.installation.installer import SERVER_CHANNELS, InstallChannels, InstallRun
 
 
@@ -649,8 +652,12 @@ with description("an agent toolset") as self:
 
                 with it("should run the install script with the Python that installed it, not whatever python is first on PATH"):
                     text = InstalledTree(self.tree).command_path("install").read_text(encoding="utf-8")
-                    script = (_REPO_ROOT / "scripts" / "install.py").resolve()
-                    expect(text).to(contain(f'{Path(sys.executable).as_posix()} "{script}"'))
+                    script = HomePath(_REPO_ROOT / "scripts" / "install.py")
+                    expect(text).to(contain(f"{Path(sys.executable).as_posix()} {script.shell_argument}"))
+
+                with it("should leave the files it keeps for this machine out of git"):
+                    lines = (self.tree / ".gitignore").read_text(encoding="utf-8").splitlines()
+                    expect(lines).to(contain(InstallRecord.NAME, InstallLock.NAME, InstallDiagnostics.NAME))
 
                 with it("should not enroll install or clean as MCP operations"):
                     names = [op.mcp_name for op in self.mcp.mcp_operations]

@@ -141,9 +141,9 @@ class SessionFileTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def check_changed_artifact(self, path: str) -> ChangedArtifact:
+    def check_changed_artifact(self, path: str, call: ToolCall | None = None) -> ChangedArtifact:
         """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes."""
-        return ChangedArtifact(self, path).check()
+        return ChangedArtifact(self, path, call).check()
 
     @long_call
     @mcp
@@ -301,10 +301,10 @@ class SessionLogTools:
     @skill
     @agent_instructions
     def handoff_session(self, next_focus: str = "") -> str:
-        """Write a compact handoff for this session so the next agent can continue, then commit and push it. Tailor it to {{next_focus}} when provided. Pass the same session argument to every session tool this calls. The caller hands the sub-agent the conversation's outcome, open work, corrections and decisions in the prompt, since the sub-agent cannot read this chat."""
+        """Write a compact handoff for this session so the next agent can continue, then commit and push it. Tailor it to {{next_focus}} when provided. Pass the same session argument to every session tool this calls. The caller hands the sub-agent the conversation's outcome, open work, corrections and decisions in the prompt, since the sub-agent cannot read this chat. When the chat's prompt queue is switched on, the caller also passes the chat's id, so the handoff carries that queue and its robots."""
         """Step 1 - Read the handoff format once via read_handoff_format."""
         tools(self.read_handoff_format)
-        """Step 2 - Draft the handoff markdown from what the caller passed in that format, tailored to {{next_focus}} when provided."""
+        """Step 2 - Draft the handoff markdown from what the caller passed in that format, tailored to {{next_focus}} when provided. When the chat's prompt queue is switched on, call prompt-queue.hand_off with chat set to that chat's id and paste the section it answers whole as the handoff's Prompt Queue section: it copies the queue file and gives each robot its own part, so the next chat rebuilds the queue and restarts each robot exactly where it was left."""
         """Step 3 - Write the handoff markdown to a file and call write_handoff with paths set to that file. Do not pass the handoff body."""
         tools(self.write_handoff)
         """Step 4 - Commit and push the handoff on the current branch with repo.push_commit (message: "Handoff: {session}"). Report the handoff path and the pushed commit."""

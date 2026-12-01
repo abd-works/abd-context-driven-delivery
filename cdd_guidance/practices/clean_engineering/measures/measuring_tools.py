@@ -44,8 +44,8 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.clean_engineering.measures.read_facts import MeasuredReading
 
-# How the optional dependency group that holds the outside tools is installed, after the tool's own requirement.
-_INSTALL = '   (or, from a CDD checkout: pip install -e ".[measures]")'
+# How a CDD checkout installs every outside tool with its dependencies, after the tool's own requirement.
+_INSTALL = '   (or, from a CDD checkout: pip install -e .)'
 # What marks a class as abstract in the code of either language family.
 _ABSTRACT = re.compile(r"\bABC\b|\bProtocol\b|@abstractmethod|\babstract\s+class\b|^\s*(?:export\s+)?interface\s", re.MULTILINE)
 _DECIMALS = 2

@@ -38,6 +38,10 @@ if TYPE_CHECKING:
 
 # The fact a folder's module or package keeps: whether any of its source is production code.
 PRODUCTION_FACT = "holds_production_code"
+# The files a folder keeps beside its source code, by name: documents, templates, data. A README, which only says
+# what the folder holds, and a hidden file are left out.
+OTHER_FILES_FACT = "keeps_other_files"
+_README = "readme"
 # The module card a Module is read from, by its path from the source root: the node sits at its folder, and the card
 # is the file whose text its facts and its rules come from.
 CARD_FACT = "described_in"
@@ -626,6 +630,7 @@ class CodeFolders:
         module = Module(name=folder.name, sequential_order=1)
         module.source_facts.load_folder(folder)
         module.set_fact(PRODUCTION_FACT, any(not self._test_code.is_test_code(f"{relative}/{name}".lstrip("/")) for name in sources))
+        module.set_fact(OTHER_FILES_FACT, self._other_files(folder, filenames, sources))
         if module.has_module_context:
             module.type = "Module"
             module.set_fact(CARD_FACT, f"{relative}/.context/module-context.md".lstrip("/"))
@@ -634,3 +639,8 @@ class CodeFolders:
         else:
             return None
         return module
+
+    def _other_files(self, folder: Path, names: list[str], sources: list[str]) -> list[str]:
+        """The files of the folder that are not its source code, a README, or hidden; names can hold folders too."""
+        kept = (name for name in names if name not in sources and not name.startswith(".") and Path(name).stem.lower() != _README)
+        return sorted(name for name in kept if (folder / name).is_file())

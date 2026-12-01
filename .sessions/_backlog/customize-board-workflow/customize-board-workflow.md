@@ -59,6 +59,10 @@ Requested on 2026-11-10: the board displays itself from the customized workflow,
 
 *Board App*. Requested (2026-11-10): the board records the stage each ticket is in, when it entered and left each stage, which todo list steps are done and which column policies it meets, and shows that status on the ticket card and in its details. Built today (checked 2026-11-10): the session log records timestamped move, done and in-progress lines per stage (`StageMarks`, `ticket.py:447-479`), and the card shows its column, done or in progress, and its age. Missing: when it left each stage, todo steps, and policies met.
 
+#### Story: Scope Ticket Stories Through Graph Edges
+
+*Session*. Requested (2026-12-01), moved from the cached-knowledge-graph ticket (Widget's follow-up to refactor 5 of every-view-reads-the-knowledge-graph): the session graph reads a ticket's idea file as a node with a `scopes` edge to each story it names, so the Story UI and the board answer a ticket's scope from that edge. Today `StoryMap.scope` matches the names `IdeaFile.stories` finds by a regex over `Story:` headings, and `open_in_session` picks the story map file by a declared-path glob instead of the file the graph read the map from.
+
 #### Story: Show Stage Practices From Customized Workflow
 
 *Board App*. Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.

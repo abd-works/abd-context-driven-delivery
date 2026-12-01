@@ -1,5 +1,7 @@
 {
   "name": "comment-on-violations-and-tickets-from-the-board",
   "title": "Comment on violations and tickets from the board",
-  "scope": "feature"
+  "scope": "feature",
+  "branch": "comment-on-violations-and-tickets-from-the-board",
+  "worktree": "C:\\dev\\abd-cdd-comment-on-violations-an"
 }

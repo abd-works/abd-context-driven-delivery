@@ -265,6 +265,10 @@ MAIN_PRICING = MAIN.replace("from shop.till import Till", "from shop.pricing imp
 MAIN_WITH_A_BOOK = MAIN.replace("from shop.till import Till", "from shop.pricing import Book\nfrom shop.till import Till").replace(
     '    return Till(Cart()).ring("book")', '    Book("Dune")\n    return Till(Cart()).ring("book")'
 )
+# Interaction: the coupons package's README, which only says what is in the folder, and the coupon rules document the
+# package keeps beside its one class.
+COUPONS_README = "# coupons\n\nThe coupon a till takes off a line.\n"
+COUPON_RULES = "# Coupon rules\n\nA coupon takes its value off one line, once.\n"
 # Each situation the use rules meet beside their failing and repaired shops: the shop's files without it and with it.
 SITUATIONS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     "example code nothing in production imports": (
@@ -286,6 +290,10 @@ SITUATIONS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     "a class extending a class from outside the code read": (
         shop_with({}),
         shop_with({"shop/formatter.py": SHOP_FORMATTER, "orders/start.py": MAIN_WITH_FORMATTER}),
+    ),
+    "a one-class package that keeps a document beside its class": (
+        shop_with({"shop/coupons/coupon.py": COUPON, "shop/till.py": TILL_WITH_PACKAGED_COUPON, "orders/start.py": MAIN_WITH_PACKAGED_COUPON, "shop/coupons/README.md": COUPONS_README}),
+        shop_with({"shop/coupons/coupon.py": COUPON, "shop/till.py": TILL_WITH_PACKAGED_COUPON, "orders/start.py": MAIN_WITH_PACKAGED_COUPON, "shop/coupons/README.md": COUPONS_README, "shop/coupons/coupon-rules.md": COUPON_RULES}),
     ),
 }
 

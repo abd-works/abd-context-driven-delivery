@@ -576,6 +576,12 @@ with description("a guidance action"):
             expect(seen).to(contain("Validate.validate"))
             expect(seen).to(contain("Validate.create_rule"))
 
+        with it("should tell the agent on every action CDD ships to queue its instructions in an active agent queue"):
+            from harness.guidance_actions.guidance_actions import QUEUE_INSTRUCTIONS
+
+            told = [docstring for _, guidance_tools, _, _ in self.shipped for _, docstring in guidance_tools]
+            expect([QUEUE_INSTRUCTIONS in docstring for docstring in told]).to(equal([True] * len(told)))
+
 def _call_taking_action():
     """A guidance action with a tool that takes the call it serves, as any toolset's tool can."""
     from harness.agent_tools import agent_tool, agent_toolset

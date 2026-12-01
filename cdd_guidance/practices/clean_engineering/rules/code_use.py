@@ -14,6 +14,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
+from cdd_guidance.practices.clean_engineering.reading.code_read import OTHER_FILES_FACT
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_UNTYPED_VALUES, OTHERWISE, UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.source_code.code_reach import CodeReach
 from cdd_guidance.practices.source_code.script_imports import ClassReference
@@ -116,13 +117,15 @@ class CodeUse:
         return [(node, self._family(node)) for node in used if not any(self._related(member) or id(member) in self._reached_classes for member in [node, *self._family(node)])]
 
     def one_class_packages(self) -> list[tuple[Node, Node]]:
-        """Each package, a folder with no module card of its own, that holds no folder and one production class, with
-        that class."""
+        """Each package, a folder with no module card of its own, that holds no folder, keeps no file beside its source
+        but a README, and holds one production class, with that class. A document or template kept beside the class
+        is part of what the folder is for, so the folder is more than the class."""
         found = []
         for package in self._context.nodes("Package"):
             held = self._context.targets(package, "owns")
             classes = [node for node in held if node in self._class_set]
-            if len(classes) == 1 and not any(node.type in _FOLDER_TYPES for node in held):
+            keeps_other_files = bool(package.get_fact(OTHER_FILES_FACT)) if package.has_fact(OTHER_FILES_FACT) else False
+            if len(classes) == 1 and not keeps_other_files and not any(node.type in _FOLDER_TYPES for node in held):
                 found.append((package, classes[0]))
         return found
 

@@ -170,3 +170,21 @@ with story("Report One-Class Package"):
             self.listed = self.pair.repaired.hits(self.pair.rule)
         with then("merge-one-class-packages lists nothing"):
             expect(self.listed).to(equal([]))
+    with scenario("List a one-class package whose only other file is its README"):
+        with given("the coupons package holds only Coupon"):
+            self.shop, _ = situation("a one-class package that keeps a document beside its class")
+        with and_("a README saying what the folder holds"):
+            expect(self.shop.root.joinpath("shop/coupons/README.md").is_file()).to(equal(True))
+        with when("the graph rules run"):
+            self.listed = self.shop.hits(BY_SLUG["merge-one-class-packages"])
+        with then("merge-one-class-packages lists coupons"):
+            expect(_named(self.listed)).to(equal(["coupons"]))
+    with scenario("Pass a one-class package that keeps a document beside its class"):
+        with given("the coupons package holds only Coupon and its README"):
+            _, self.shop = situation("a one-class package that keeps a document beside its class")
+        with and_("the coupon rules document beside Coupon"):
+            expect(self.shop.root.joinpath("shop/coupons/coupon-rules.md").is_file()).to(equal(True))
+        with when("the graph rules run"):
+            self.listed = self.shop.hits(BY_SLUG["merge-one-class-packages"])
+        with then("merge-one-class-packages lists nothing"):
+            expect(self.listed).to(equal([]))
