@@ -14,6 +14,21 @@
           "roots": [
             "story_tests"
           ]
+        },
+        "acceptance_tests": {
+          "roots": [
+            "story_tests"
+          ]
+        },
+        "hardening": {
+          "roots": [
+            "story_tests"
+          ]
+        },
+        "story_map": {
+          "roots": [
+            ".context/story-map.md"
+          ]
         }
       }
     }
