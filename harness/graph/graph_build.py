@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, TypedDict
 
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import WorkerProcess
 from harness.graph.file_lines import BuildReads
 from harness.graph.load_scope import LoadScope
@@ -356,12 +357,27 @@ class GraphBuild:
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a
-        worker process carries out a task that runs apart."""
-        if task.apart:
-            answer = self._answer.next_file()
-            WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
-            self._answer.keep(answer)
+        worker process carries out a task that runs apart, and every task while a chat's call is being answered on this
+        thread, whatever the task asked: a build holds the interpreter while it reads, and the cdd server answers every
+        chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
+        anyone (defect #113)."""
+        if task.apart or self._answers_a_chat:
+            self._run_apart(task, state)
             return
+        self._run_in_process(task, state)
+
+    @property
+    def _answers_a_chat(self) -> bool:
+        """Whether the call being answered on this thread is a chat's, which the cdd server marks as it answers it."""
+        call = CALLS_BEING_ANSWERED.current
+        return call is not None and call.request.answers_a_chat
+
+    def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
+        answer = self._answer.next_file()
+        WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+        self._answer.keep(answer)
+
+    def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
         with BuildReads():
             self._build(task, state)
 

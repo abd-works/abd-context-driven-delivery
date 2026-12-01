@@ -3,5 +3,7 @@
   "title": "Comment on violations and tickets from the board",
   "scope": "feature",
   "branch": "comment-on-violations-and-tickets-from-the-board",
-  "worktree": "C:\\dev\\abd-cdd-comment-on-violations-an"
+  "worktree": "C:\\dev\\abd-cdd-comment-on-violations-an",
+  "stage": "Implementation",
+  "stage_mark": "in-progress"
 }

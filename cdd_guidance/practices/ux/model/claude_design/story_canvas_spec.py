@@ -289,7 +289,7 @@ with description("a Claude Design story map") as self:
 
         with it("gives a group whose steps are realized their realizations, each under its line"):
             expect(self.groups[0]["z"]).to(equal(
-                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise\nCatalog.open()\n  -> Plan.list()"))
+                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise\nCatalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"))
 
         with it("gives a group whose steps have no realization none"):
             expect("z" in self.groups[1]).to(equal(False))

@@ -415,6 +415,25 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
             expect(shown).to(equal([True, "No examples of Line in Choose Plan, since this step names none"]))
 
+    # The person's request (2026-12-01, from the pml-web chat): a filter toggle; when on, each class box shows only what
+    # is in scope for the story or step clicked, the rows, properties and operations it uses; when off, everything.
+    with context("whose filter shows only what is in scope"):
+        with it("should start off, showing every member of a class"):
+            shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals(); return [shown.scopedOnly, boxes()[0].sections.map((s) => s.members.length)];")
+            expect(shown).to(equal([False, [1]]))
+
+        with it("should show only the members the picked step names in its words or its realization, once switched on"):
+            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
+            expect(shown).to(equal([["+ add(line)"]]))
+
+        with it("should hide a member the picked step does not use, and say so"):
+            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
+            expect(shown).to(equal([0, True, "No member of Cart used in this step"]))
+
+        with it("should show every member again once switched off"):
+            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.length);")
+            expect(shown).to(equal([1]))
+
     with context("whose step group has a realization"):
         with it("should show a closed realization toggle under the group"):
             shown = _clicked(self.explorer, "const step = steps()[0]; return [step.hasRealization, step.realizationToggle, step.realizationOpen];")

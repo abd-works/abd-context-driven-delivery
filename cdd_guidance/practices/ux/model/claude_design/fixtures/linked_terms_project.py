@@ -85,7 +85,7 @@ class LinkedTermsProject:
         scenario = Scenario("See the plan catalog", 1)
         scenario.steps = [
             self._step(f"*Given* the Customer has a ++[cart]({_CART})++", StepType.GIVEN, 1, "Cart.create()"),
-            self._step("*When* the Customer opens My Paradise", StepType.WHEN, 2, "Catalog.open()\n  -> Plan.list()"),
+            self._step("*When* the Customer opens My Paradise", StepType.WHEN, 2, "Catalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"),
             self._step(f"*Then* the ++[cart]({_CART})++ holds a ++[line]({_LINE})++ and no carts", StepType.THEN, 3),
             self._step(f"*Then* the ++[cart]({_LINE})++ is still empty", StepType.THEN, 4),
             self._step(f"*Then* the ++[cart]({_CART})++ is no longer an ++empty cart++", StepType.THEN, 5),

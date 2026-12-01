@@ -1,4 +1,4 @@
-# Review AI Changes In Files App
+# Review AI Changes In FIles App
 
 Review what the AI changed in a file, turn by turn, the way other IDEs let a person accept or reject an agent's edits, without committing to git.
 
