@@ -1,8 +1,8 @@
 """The code measures taken with the real tools, lizard and radon, on real files: each limit rule against its failing
 and its repaired example, code in each language, and a validate in a session whose project chose the tools.
 
-Heavy: every example runs the outside measuring tool, which needs the ``measures`` dependency group installed
-(``pip install -e ".[measures]"``). The rules one object decides, with the tool stood in for, are in
+Heavy: every example runs the outside measuring tool, which CDD installs with its dependencies
+(``pip install -e .``). The rules one object decides, with the tool stood in for, are in
 code_measures_spec.py."""
 import json
 import shutil

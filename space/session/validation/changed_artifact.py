@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from harness.installation.data_class import data_field
 
 if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
@@ -21,9 +22,12 @@ class ChangedArtifact:
     file no shown fidelity declares, or one outside the session's roots, is checked by none of them: nothing is there to
     check, so nothing is written."""
 
-    def __init__(self, session: Session, path: str) -> None:
+    def __init__(self, session: Session, path: str, call: ToolCall | None = None) -> None:
         self._session = session
         self._path = path
+        # The call that asked for the check, which says where the graph build each validate starts runs: in a worker
+        # process for a call that answers a chat, so the cdd server keeps answering every other chat; none in process.
+        self._call = call
         # The fidelities whose graph rules ran on the file, set by check.
         self._checked: list[FidelityGuidance] = []
 
@@ -44,7 +48,7 @@ class ChangedArtifact:
         """Run the graph rules of each fidelity that declares the file on it, as Validate runs them on the file alone."""
         declaring = self._declaring()
         for fidelity in declaring:
-            fidelity.actions.validate(paths=[self._path])
+            fidelity.actions.validate(paths=[self._path], call=self._call)
         self._checked = declaring
         return self
 

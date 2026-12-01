@@ -1,0 +1,33 @@
+{
+  "chat": "be66369c-b061-423b-b975-f083fd78c8f3",
+  "taken_off": "2026-11-30T23:28:35.798449+00:00",
+  "prompts": [
+    {
+      "id": "0af262d9678a",
+      "text": "Story editor (Story UI) reads the knowledge graph (refactor 5 of .sessions/every-view-reads-the-knowledge-graph/view-inventory.md, section 4): the tree comes from the Stories nodes' child lists and facts instead of StoryMap.load re-parsing the file (edits still go through the model object); story -> acceptance tests from the story node's places, not name matching; increments and ticket scope as graph edges (check whether increment nodes exist; add ticket -> story). Failing spec first for each; unit tier only; touch only cdd_guidance/practices/stories (story_map.py, opened_story_map.py, app) and space/session/idea_file.py; commit only your own files to branch every-view-reads-the-knowledge-graph and push.",
+      "steps": [
+        {
+          "text": "Story UI tree from Stories nodes and child lists (failing spec first)",
+          "state": "pending"
+        },
+        {
+          "text": "Story to acceptance tests from the story's places",
+          "state": "pending"
+        },
+        {
+          "text": "Check increment nodes; read increments from the graph",
+          "state": "pending"
+        },
+        {
+          "text": "Add ticket to story link; scope from the graph",
+          "state": "pending"
+        },
+        {
+          "text": "Run unit specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    }
+  ]
+}

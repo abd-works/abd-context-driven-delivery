@@ -1919,6 +1919,10 @@ Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); B
 
 Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): the examples a box shows follow what was picked in the story tree: a story shows every example its steps name, a scenario outline's example shows only that row, and a step shows the examples it names, or its story's when it names none, saying so (`explorer.dc.html` `examplesOf`; each step group's `e` in `story_canvas.py`).
 
+### (S) Person --> [Narrow A Class Box's Model To What Was Picked](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-narrow-a-class-boxs-model-to-what-was-picked)
+
+Requested (2026-12-01, from the pml-web chat); Built (2026-12-01): a filter in the story explorer's header; when on, each class box's model shows only the members the story, scenario, outline row or step picked names in its steps' words or realizations, or as a column of its examples, and says so when it uses none; when off, every member.
+
 ### (S) Person --> [Fold A Class Box's Sections, Concepts And Members](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-fold-a-class-boxs-sections-concepts-and-members)
 
 Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): each of a box's sections, each concept of its model and each member fold by their heading or line; concepts start open, members start folded to their line, and a member with nothing set in under it has no mark (`explorer.dc.html` `foldSection`).
