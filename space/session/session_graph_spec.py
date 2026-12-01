@@ -172,7 +172,7 @@ with description("a session's graph"):
     with context("asked for the trees again once the graph is current"):
         with context("with another practice switched on"):
             with before.all:
-                switched_on = lambda session: session.own_practices["stories"].enable(True) and session.graph_trees([TICKET_FILE, BOARD_FILE])  # noqa: E731
+                switched_on = lambda session: session.own_practices["stories"].enable(True) and session.graph_trees([TICKET_FILE, BOARD_FILE])
                 self.builds, _ = _builds_after(switched_on)
 
             with it("should build nothing"):
@@ -180,7 +180,7 @@ with description("a session's graph"):
 
         with context("with only the ticket code listed"):
             with before.all:
-                ticket_only = lambda session: _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE]))  # noqa: E731
+                ticket_only = lambda session: _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE]))
                 self.builds, self.names = _builds_after(ticket_only)
 
             with it("should build nothing"):
@@ -258,7 +258,7 @@ with description("a session's graph"):
 
     with context("asked for the lines of a class whose file has gone since the graph read it"):
         with before.all:
-            ticket_class = lambda session: next(member.node_id for member in session.graph_members() if member.name == "Ticket")  # noqa: E731
+            ticket_class = lambda session: next(member.node_id for member in session.graph_members() if member.name == "Ticket")
             self.ranges = _ranges_once_gone(ticket_class, TICKET_FILE)
 
         with it("should answer none, since the graph made current no longer holds it"):
