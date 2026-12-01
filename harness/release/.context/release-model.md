@@ -89,13 +89,15 @@ The record's file holds something that is no record of test runs. It is left as 
 
 The folder a run's tier works in: a detached git worktree of the checkout, holding the files of the commit the run records, so a tier never tests a folder that goes on changing under it.
 
-+ RunWorktree(record: TestRunRecord, run: TestRun)
++ RunWorktree(record: TestRunRecord, run: TestRun, git: Git | None = None, hook_daemon: Callable[[Path], HookDaemon] = HookDaemon, say: Callable[[str], None] | None = None, wait: Callable[[float], None] = time.sleep)
 ------
 + folder: Path
 ----
 + made(): Iterator[Path]
-	// the folder while the tier runs, removed after; one a killed run left is removed first
+	// the folder while the tier runs, its hook daemon stopped and the folder removed after; what runs before left is removed first, and while a process still holds a file in the tier's own folder the tier works in a folder beside it
+	-> HookDaemon.stop
 ---<<runs git worktree through>>--> Git
+---<<stops the worktree's daemon through>>--> HookDaemon
 
 ## TestRunner
 
