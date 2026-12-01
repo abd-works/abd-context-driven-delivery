@@ -362,11 +362,7 @@ class ModelDocuments:
             relative = file.relative_to(self._root).as_posix()
             report_progress(f"clean_engineering · model · {relative}")
             text = self._text_of(file)
-            model = self._model_described_by(text)
-            lines = CardLines(text)
-            for oclass in self._classes_of(model):
-                lines.place(oclass)
-            self._models[relative] = model
+            self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
             self._read_now.append(relative)
 
     def described_now(self) -> list[tuple[str, OoadClass]]:
@@ -384,6 +380,14 @@ class ModelDocuments:
     def _model_described_by(self, text: str) -> CleanEngineeringModel:
         """The class model a document's text describes, read in the practice's model document format."""
         return self._format().parse(text)
+
+    def model_of(self, relative: str) -> CleanEngineeringModel | None:
+        """The class model the document at relative, its path from the source root, describes, as the graph's read
+        holds it, each class at its card's lines; none for a file that is no model document the practice reads. A graph
+        read back from a saved file reads the documents under its source root the first time it is asked."""
+        if not self._read:
+            self.read()
+        return self._models.get(relative)
 
     def described_member(self, owner: str, name: str) -> Operation | Property | None:
         """The operation or property a document describes as owner.name; none when none does. A graph read back from a

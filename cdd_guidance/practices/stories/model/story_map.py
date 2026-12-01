@@ -1054,15 +1054,16 @@ NOT_ON_STORY_MAP = "not_on_story_map"
 # The facts a story's node keeps of the actors it serves and of its kind: user, system or technical.
 ACTORS_FACT = "actors"
 STORY_KIND_FACT = "story_type"
-# The fact a story's or epic's node keeps of each heading it is written under in a markdown scenarios file other than
-# the place it was read from: a story's ``Story:`` heading, the ``Sub-epic:`` heading a sub-epic's scenarios file opens
-# with. A view opens that file at the heading from the fact, without reading the file again to look for the name.
+# The fact a story's or epic's node keeps of each heading it is written under in a scenarios file other than the place
+# it was read from: a story's ``Story:`` heading in markdown or its story call in a story test in code, the
+# ``Sub-epic:`` heading a sub-epic's scenarios file opens with. A view opens that file at the heading from the fact,
+# without reading the file again to look for the name.
 HEADED_IN_FACT = "headed_in"
 
 
 class Headings(list):
-    """The headings a story or an epic is written under in markdown scenarios files, each the Source of its line, once
-    each, in the order they were read."""
+    """The headings a story or an epic is written under in scenarios files, a markdown heading or a story test's story
+    call, each the Source of its line, once each, in the order they were read."""
 
     def add(self, file: str, line: int) -> None:
         """Keep the heading on line of file, unless it is already kept or names no line."""
@@ -1471,11 +1472,6 @@ class StoryMap(StoryNode, FormatAdapter):
             self.epics.append(copy_part(epic, self.epic_class))
         StoryCopies(original, self).copy_increments(lambda increment: copy_part(increment, self.increment_class))
 
-    def draws_links_from(self, files: List[Path]) -> bool:
-        """Whether this format draws a render of files with links, so the render draws the map the knowledge graph
-        holds of them; a format that draws none says no."""
-        return False
-
     def placed_in(self, file: str, text: str) -> "StoryMap":
         """This map, read from text, the file called file: it keeps the text as one of its sources, and each epic and
         everything under it names the file."""
@@ -1665,11 +1661,14 @@ class StoryTestScenarios:
     def take(self, stories: List["Story"], file: str) -> None:
         """Merge the scenarios of each of stories, read from the story test file, into every Story of the same name,
         each scenario only the story test writes keeping it as its source; the story's backgrounds are the story test's
-        when the map gives it none."""
+        when the map gives it none. The line of file that writes the story itself, its story call, is kept among the
+        story's headings, so a view opens the story there from its node."""
         for read, story in self._same_named(stories, file):
             if not story.backgrounds:
                 story.backgrounds = list(read.backgrounds)
             story.scenarios = self._merged(list(story.scenarios), read.scenarios, file)
+            if read.source is not None and read.source.file == file:
+                story.headings.add(file, read.source.start_line)
 
     def drop(self) -> None:
         """Take every story's scenarios and backgrounds away, leaving the map: at a fidelity whose scenarios come from

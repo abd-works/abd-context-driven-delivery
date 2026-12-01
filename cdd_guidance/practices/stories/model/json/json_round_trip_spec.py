@@ -8,7 +8,8 @@ from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 from cdd_guidance.practices.stories.model.json.nodes import JsonParseError, JsonStoryMap
-from cdd_guidance.practices.stories.model.node_links import LinkTarget, NodeLinks
+from cdd_guidance.practices.stories.model.node_links import NodeLinks
+from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 

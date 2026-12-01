@@ -8,23 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-
-@dataclass(frozen=True)
-class LinkTarget:
-    """One place a part links to: the file, the anchor of its heading there when the file is markdown and the part is
-    one of several written in it, and the line, counted from 1, that heading or the part's first mention sits on."""
-
-    path: Path
-    anchor: str = ""
-    line: int = 1
-
-    def record(self) -> Dict[str, Any]:
-        """This place as JSON data: the file's path, its anchor when it has one, and its line."""
-        return {"path": self.path.as_posix(), **({"anchor": self.anchor} if self.anchor else {}), "line": self.line}
-
-    @classmethod
-    def from_record(cls, record: Dict[str, Any]) -> "LinkTarget":
-        return cls(Path(record["path"]), str(record.get("anchor") or ""), int(record.get("line") or 1))
+from harness.guidance.link_target import LinkTarget
 
 
 @dataclass(frozen=True)

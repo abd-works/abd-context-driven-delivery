@@ -1060,31 +1060,43 @@ with description("Render asked for a path, in a session") as self:
 
     # Exploratory testing, r3-widget-05 and widget-09: a .md file with no source named was read in the format the
     # fidelity works in, Python for a class model, and refused as Python that does not parse.
+    # A class diagram in a session is drawn from the session's knowledge graph, which the render reads first, so one
+    # render serves the examples that only read what it saved.
     with context("that is a class model in markdown, with no source named, at a fidelity that works in Python"):
-        with before.each:
-            model = self.project.root / "src" / "ordering" / ".context" / "ordering-model.md"
+        with before.all:
+            self.modelled = ThrowawayProject()
+            model = self.modelled.root / "src" / "ordering" / ".context" / "ordering-model.md"
             model.parent.mkdir(parents=True)
             model.write_text(_CLASS_MODEL, encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="drawio", paths=["src/ordering/.context/ordering-model.md"])
+            self.modelled_results = Render().for_call(ToolCall({}, self.modelled.root)).render(
+                "clean-engineering-model", format="drawio", paths=["src/ordering/.context/ordering-model.md"])
+
+        with after.all:
+            self.modelled.close()
 
         with it("should read the file as the markdown its name says it is"):
-            expect(Path(self.results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
+            expect(Path(self.modelled_results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
 
         with it("should save the drawing beside the model, under the name the fidelity declares for the module"):
-            expect(Path(self.results[0].path)).to(equal(self.project.root / "src" / "ordering" / ".context" / "ordering-model.drawio"))
+            expect(Path(self.modelled_results[0].path)).to(equal(self.modelled.root / "src" / "ordering" / ".context" / "ordering-model.drawio"))
 
     # The dev lane's server, 2026-11-22: a render read a module card's `**Purpose:**` line as Python, because the files
     # it read in the format the fidelity works in were named by a folder, a sketch's name, or a source the call named.
     with context("that is a module's .context folder of markdown, with no source named, at a fidelity that works in Python"):
-        with before.each:
-            folder = self.project.root / "src" / "ordering" / ".context"
+        with before.all:
+            self.foldered = ThrowawayProject()
+            folder = self.foldered.root / "src" / "ordering" / ".context"
             folder.mkdir(parents=True)
             (folder / "ordering-model.md").write_text(_CLASS_MODEL, encoding="utf-8")
             (folder / "module-context.md").write_text(_MODULE_CARD.format(module="ordering"), encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="drawio", paths=["src/ordering/.context"])
+            self.foldered_results = Render().for_call(ToolCall({}, self.foldered.root)).render(
+                "clean-engineering-model", format="drawio", paths=["src/ordering/.context"])
+
+        with after.all:
+            self.foldered.close()
 
         with it("should read the folder's files as the markdown their names say they are"):
-            expect(Path(self.results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
+            expect(Path(self.foldered_results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
 
     with context("that is a sketch, with no source named, at a fidelity that works in Python"):
         with before.each:

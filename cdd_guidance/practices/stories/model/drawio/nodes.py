@@ -26,7 +26,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     ThinSliceSurface,
 )
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
-from cdd_guidance.practices.stories.model.node_links import LinkTarget
+from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap, StoryType
 from harness.annotations.name import Name
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio

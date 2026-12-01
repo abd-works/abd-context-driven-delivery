@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
-from cdd_guidance.practices.stories.model.node_links import LinkTarget
+from harness.guidance.link_target import LinkTarget
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Story, StoryNode

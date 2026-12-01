@@ -33,6 +33,7 @@ How Clean Engineering takes part in the graph: it reads the code, then the model
 + class_types: tuple[str, ...]
 + code_index: CodeIndex
 + model_documents: ModelDocuments
+	// model_of(relative): the class model a document describes, as the read holds it; a drawing of the document draws it (GraphClassModel)
 ----
 + read_working_copy(): None
 ---<<creates>>--> CodeIndex

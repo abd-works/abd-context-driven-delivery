@@ -5,7 +5,7 @@ Every chat shares the cdd server's one interpreter. Laying out a class diagram r
 page, and for a large model that is minutes of CPU-bound Python: run in the server, it holds the interpreter while every
 other chat's calls time out. So for a chat's call the server reads the files to render, which is quick, and writes what
 to draw as a *RenderOrder*: the text it read and, for a format that draws links, the model the session's knowledge graph
-holds of the files, each part carrying its links, written in the practice's JSON format. A worker process makes the same
+holds of the files, each part carrying its links, as its practice hands it over (``PracticeFormats.drawn_order``). A worker process makes the same
 fidelity, reads that model back, draws the diagram, and writes what it drew back, which the server then saves beside
 the source as it saves any render. The worker never opens or builds a graph.
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import TypedDict
 
@@ -24,8 +25,6 @@ from harness.markdown.format import Format
 
 # The module a worker process runs, which draws one order.
 WORKER_MODULE = "cdd_guidance.actions.render.render_worker"
-# The format a model drawn from the knowledge graph crosses to the worker in, which every practice that draws links reads.
-_DRAWN_FORMAT = Format("json")
 class RenderFailed(RuntimeError):
     """The worker process drawing a render exited with an error. The message says what failed in one line, the last
     line the worker wrote, which is the error it raised; ``errors`` holds everything it wrote."""
@@ -73,7 +72,7 @@ class RenderOrder:
             "source": request.source,
             "previous": request.previous,
             "folder": request.folder,
-            "drawn": formats.adapter(_DRAWN_FORMAT).render(request.drawn) if request.drawn is not None else "",
+            "drawn": formats.drawn_order(request.drawn) if request.drawn is not None else "",
         })
 
     @classmethod
@@ -94,10 +93,10 @@ class RenderOrder:
         """The render the order asks for, at fidelity, the fidelity the worker made from the order's slug, drawing the
         model the order hands over when it hands one."""
         document = self._document
-        drawn = fidelity.practice_guidance.formats.parse(_DRAWN_FORMAT, document["drawn"]) if document["drawn"] else None
-        return RenderRequest(
-            Format(document["format"]), document["content"], Format(document["source"]), document["previous"], document["folder"], fidelity, drawn,
-        )
+        request = RenderRequest(Format(document["format"]), document["content"], Format(document["source"]), document["previous"], document["folder"], fidelity)
+        if not document["drawn"]:
+            return request
+        return replace(request, drawn=fidelity.practice_guidance.formats.drawn_from_order(document["drawn"], request))
 
     @property
     def text(self) -> str:

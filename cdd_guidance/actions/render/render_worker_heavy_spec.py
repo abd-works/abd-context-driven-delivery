@@ -157,3 +157,48 @@ with description("a story map drawn in a worker process for a chat's call in a s
 
     with it("should say nothing of a drawing drawn without links"):
         expect(self.results[0].unlinked).to(equal(""))
+
+
+_SHOP_MODEL = """# Shop model
+
+## sales
+
+### Order <<Aggregate Root>>
+
+------
++ number: str
+
+### OrderLine <<Entity>>
+
+------
++ quantity: int
+"""
+
+
+with description("a class diagram of a model document drawn in a worker process for a chat's call in a session"):
+    # The server ties each class of the model the graph's reading holds for the document to its node by its place, and
+    # hands the worker those places; the worker reads the document as the reading does and never opens a graph.
+    with before.all:
+        from space.session.spec_support.throwaway_project import ThrowawayProject
+
+        self.project = ThrowawayProject()
+        document = self.project.root / "shop" / ".context" / "shop-model.md"
+        document.parent.mkdir(parents=True)
+        document.write_text(_SHOP_MODEL, encoding="utf-8")
+        call = ToolCall({}, self.project.root, ToolRequest(answers_a_chat=True))
+        with _CountedRoutes() as counted:
+            self.results = Render().for_call(call).render(_MODEL, format="drawio", paths=["shop/.context/shop-model.md"], source="markdown")
+        self.routes_here = counted.routes
+        self.drawing = Path(self.results[0].path).read_text(encoding="utf-8")
+
+    with after.all:
+        self.project.close()
+
+    with it("should route its arrows in a worker process"):
+        expect(self.routes_here).to(equal(0))
+
+    with it("should link each class card to its heading, as its node in the graph places it"):
+        expect(self.drawing).to(contain('link="shop-model.md#order-aggregate-root"'))
+
+    with it("should say nothing of a class drawn without a link"):
+        expect(self.results[0].unlinked).to(equal(""))

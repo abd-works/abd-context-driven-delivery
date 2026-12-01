@@ -8,7 +8,8 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.actions.render.render_order import RenderOrder
-from cdd_guidance.practices.stories.model.node_links import LinkTarget, NodeLinks
+from cdd_guidance.practices.stories.model.node_links import NodeLinks
+from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.guidance.practice_formats import RenderRequest
@@ -54,3 +55,80 @@ with description("a render order a worker process draws") as self:
         with it("should hand the worker no drawn model"):
             request = RenderRequest(Format("drawio"), _MAP_TEXT, Format("markdown"), fidelity=self.fidelity)
             expect(_crossed(request).drawn).to(equal(None))
+
+
+_SHOP_DOCUMENT = ".context/shop-model.md"
+_SHOP_MODEL = """# Shop model
+
+## sales
+
+### Order <<Aggregate Root>>
+
+------
++ number: str
+
+### OrderLine <<Entity>>
+
+------
++ quantity: int
+"""
+_ORDER_CODE = '''class Order:
+    """An order a customer places."""
+
+    def add_line(self, product: str) -> None:
+        self.product = product
+'''
+
+
+def _places(model) -> list:
+    return [(oclass.name, oclass.node_place) for oclass in model.every_class()]
+
+
+with description("a render order for a class diagram the server drew from the knowledge graph") as self:
+    with before.all:
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+
+        self.fidelity = CleanEngineering(fidelity="model").fidelities.current
+
+    with context("of a model document"):
+        with before.all:
+            from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+            from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+            from harness.graph.rule_fixture import RuleFixture
+
+            fixture = RuleFixture(CleanEngineering, {_SHOP_DOCUMENT: _SHOP_MODEL})
+            self.drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / _SHOP_DOCUMENT])
+            self.crossed = _crossed(RenderRequest(Format("drawio"), _SHOP_MODEL, Format("markdown"), fidelity=self.fidelity, drawn=self.drawn))
+
+        with it("should hand the worker the document read as the graph's reading reads it, each class at its node's place"):
+            expect(_places(self.crossed.drawn)).to(equal(_places(self.drawn)))
+
+    with context("of code"):
+        with before.all:
+            from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+            from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+            from harness.graph.rule_fixture import RuleFixture
+
+            fixture = RuleFixture(CleanEngineering, {"shop/order.py": _ORDER_CODE})
+            self.drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / "shop/order.py"])
+            self.crossed = _crossed(RenderRequest(Format("drawio"), _ORDER_CODE, Format("python"), fidelity=self.fidelity, drawn=self.drawn))
+
+        with it("should hand the worker the classes the code's nodes hold, each at its node's place"):
+            expect(_places(self.crossed.drawn)).to(equal(_places(self.drawn)))
+
+
+with description("a render order for a domain model the server drew from the knowledge graph") as self:
+    with before.all:
+        from cdd_guidance.practices.ddd.ddd import Ddd
+        from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+        from harness.graph.rule_fixture import RuleFixture
+
+        model = (Path(__file__).resolve().parents[2] / "practices" / "ddd" / "model" / "_examples" / "expected" / "domain-model.md").read_text(encoding="utf-8")
+        fixture = RuleFixture(Ddd, {".context/domain-model.md": model})
+        self.drawn = GraphDomainMap(fixture.practice.reading).drawn([fixture.root / ".context/domain-model.md"])
+        fidelity = Ddd(fidelity="model").fidelities.current
+        self.crossed = _crossed(RenderRequest(Format("drawio"), model, Format("markdown"), fidelity=fidelity, drawn=self.drawn))
+
+    with it("should hand the worker the document read as the DDD reading reads it, each class card at its building block's place"):
+        cards = lambda drawn: [(oclass.name, oclass.node_place) for aggregate in drawn.every_aggregate for oclass in aggregate.classes]
+        expect(cards(self.crossed.drawn)).to(equal(cards(self.drawn)))

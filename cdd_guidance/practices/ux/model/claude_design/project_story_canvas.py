@@ -35,7 +35,6 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.story_map import StoryMap
-from cdd_guidance.practices.stories.model.story_map_files import story_line
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
@@ -50,15 +49,6 @@ FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
 UX_MAP_FILE = "ux.json"
 WALK_FILE = "walk.md"
-
-
-def _story_place(files: List[Path], name: str) -> str:
-    """``path:line`` of the first line of files that names the story called name, else the first file's first line."""
-    for file in dict.fromkeys(files):
-        line = story_line(file.read_text(encoding="utf-8"), name)
-        if line:
-            return f"{file.as_posix()}:{line}"
-    return f"{files[0].as_posix()}:1"
 
 
 class CanvasFixtures(Protocol):
@@ -247,20 +237,17 @@ class ProjectStoryCanvas:
 
     def sources(self, canvas: ClaudeDesignStoryMap) -> Dict[str, str]:
         """Where each story (``Story``) and scenario (``source_key``) of canvas, drawn from the graph, starts in its
-        scenario file, as an absolute ``path:line``: a scenario where its node is written, at its own heading or call; a
-        story at the line that names it in the first of its scenarios' files that names it, else at the first line of its
-        first scenario's file."""
+        scenario file, as an absolute ``path:line``, each from its node (``StoryCanvasGraph.place_of``): a scenario at its
+        own heading or call, a story at the heading or story call that names it."""
         found: Dict[str, str] = {}
         for story in canvas.descendants.stories():
-            files = []
             for scenario in story.scenarios:
                 place = canvas.story_graph.place_of(scenario)
-                if not place:
-                    continue
-                found[source_key(story, scenario)] = place
-                files.append(Path(place.rsplit(":", 1)[0]))
-            if files:
-                found[story.name] = _story_place(files, story.name)
+                if place:
+                    found[source_key(story, scenario)] = place
+            place = canvas.story_graph.place_of(story)
+            if place:
+                found[story.name] = place
         return found
 
     def _build_fixtures(self, story_map: StoryMap, out_file: Path) -> None:

@@ -1,0 +1,128 @@
+"""GraphClassModel. The class model a drawing of Clean Engineering files draws, read from the knowledge graph, each class
+carrying the place its node gives it (``OoadClass.node_place``), which its card links to: its heading in the model
+document that describes it, else the code that declares it. Nothing is matched by a class's name."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.guidance.link_target import HeadingTargets, LinkTarget
+
+from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
+from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
+from cdd_guidance.practices.clean_engineering.model.property import Property
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
+
+_CLASS = "OoadClass"
+_OPERATION = "Operation"
+
+
+class GraphClassModel:
+    """The class model the graph reading holds of the files a drawing is made of. One model document draws the model the
+    reading holds for it (``ModelDocuments.model_of``), already read with the graph, each class tied to its node by the
+    line its card starts on, the place the node keeps of it in that document. Code draws the classes the code's nodes
+    hold, each with the properties, operations and parameters their nodes hold, and no more: what a model document
+    writes beyond them is drawn from the document."""
+
+    def __init__(self, reading: GraphReading) -> None:
+        self._reading = reading
+        self._edges = reading.graph.edges
+        self._root = Path(reading.in_graph.source_root).resolve()
+        self._headings = HeadingTargets()
+        # Each class node by every place it is written at, its file named as the graph names it and the line, made once.
+        self._by_place: dict[tuple[str, int], Node] | None = None
+
+    def drawn(self, paths: list[Path]) -> CleanEngineeringModel | None:
+        """The class model the files at paths draw, each class carrying its node's place; none when the graph holds no
+        class of them."""
+        files = [self._named(path) for path in paths]
+        document = self._reading.model_documents.model_of(files[0]) if len(files) == 1 else None
+        if document is not None:
+            return self._document_drawn(files[0], document)
+        return self._code_drawn(files)
+
+    def _document_drawn(self, file: str, document: CleanEngineeringModel) -> CleanEngineeringModel:
+        """A copy of the model the reading holds for the document at file, each class at the place its node keeps of
+        its card there; a class no node is written at stays without a place."""
+        drawn = document.clone()
+        for oclass in self._classes_of(drawn):
+            node = self._node_at(file, oclass.line)
+            oclass.node_place = self.place_of(node) if node is not None else None
+        return drawn
+
+    def _code_drawn(self, files: list[str]) -> CleanEngineeringModel | None:
+        """The classes the code files declare, each in the module of the folder that holds it; none when the graph holds
+        no class declared in them."""
+        nodes = [node for node in self._reading.in_graph.nodes(_CLASS) if self._holds(files, node.source.file)]
+        if not nodes:
+            return None
+        drawn = CleanEngineeringModel(name="", sequential_order=1)
+        modules: dict[str, Module] = {}
+        for order, node in enumerate(nodes, start=1):
+            folder = self._edges.direct_parent(node)
+            name = folder.name if folder is not None else ""
+            if name not in modules:
+                modules[name] = Module(name=name, sequential_order=len(modules) + 1)
+            modules[name].classes = [*modules[name].classes, self._class_of(node, order)]
+        drawn.modules = list(modules.values())
+        return drawn
+
+    def _class_of(self, node: Node, order: int) -> OoadClass:
+        """The class node holds: its stereotypes and bases, its properties, and its operations with their parameters."""
+        oclass = OoadClass(name=node.name, sequential_order=order)
+        oclass.stereotypes = list(node.get_fact("stereotypes") or [])
+        oclass.bases = list(node.get_fact("bases") or [])
+        oclass.properties = [
+            Property(edge.child.name, place, str(edge.child.get_fact("value_type") or ""))
+            for place, edge in enumerate(self._edges.from_parent("properties", node), start=1)
+        ]
+        operations = [edge.child for edge in self._edges.from_parent("owns", node) if edge.child.type == _OPERATION]
+        oclass.operations = [self._operation_of(operation, place) for place, operation in enumerate(operations, start=1)]
+        oclass.node_place = self.place_of(node)
+        return oclass
+
+    def _operation_of(self, node: Node, order: int) -> Operation:
+        operation = Operation(node.name, order, str(node.get_fact("return_type") or ""))
+        parameters = self._edges.from_parent("hasParameter", node)
+        operation.parameters = [Parameter(edge.child.name, place, str(edge.child.get_fact("type_hint") or "")) for place, edge in enumerate(parameters, start=1)]
+        return operation
+
+    def place_of(self, node: Node) -> LinkTarget:
+        """Where node's class is described: its heading in a model document the reading reads, else the line of the code
+        it is declared on."""
+        described = next((place for place in node.places.values() if self._reading.model_documents.model_of(place.file) is not None), None)
+        if described is not None:
+            return self._headings.at(self._root / described.file, described.line)
+        return LinkTarget(self._root / node.source.file, "", node.source.start_line or 1)
+
+    def _node_at(self, file: str, line: int | None) -> Node | None:
+        """The class node written at line of file; none when no class node is."""
+        if self._by_place is None:
+            self._by_place = {
+                (_posix(place.file), place.line): node
+                for node in self._reading.in_graph.nodes(_CLASS)
+                for place in node.places.values()
+            }
+        return self._by_place.get((file, line)) if line else None
+
+    def _classes_of(self, model: CleanEngineeringModel) -> list[OoadClass]:
+        return [oclass for module in model.modules for oclass in module.classes]
+
+    def _holds(self, files: list[str], file: str | None) -> bool:
+        """Whether file, named as the graph names it, is one of files or sits under one of them."""
+        written = _posix(file)
+        return bool(written) and any(written == path or written.startswith(f"{path}/") for path in files)
+
+    def _named(self, path: Path) -> str:
+        """path as the graph names a file: from its source root, with forward slashes."""
+        return _posix(os.path.relpath(Path(path).resolve(), self._root))
+
+
+def _posix(file: str | None) -> str:
+    return (file or "").replace("\\", "/")

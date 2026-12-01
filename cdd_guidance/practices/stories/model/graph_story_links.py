@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from harness.design_canvas.versions import ported_project
-from harness.markdown.markdown import MarkdownText
+from harness.guidance.link_target import HeadingTargets, LinkTarget
 
-from cdd_guidance.practices.stories.model.node_links import LinkTarget, NodeLinks
+from cdd_guidance.practices.stories.model.node_links import NodeLinks
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
 if TYPE_CHECKING:
@@ -32,8 +32,8 @@ class GraphStoryLinks:
     def __init__(self, tree: StoryTree) -> None:
         self._tree = tree
         self._root = Path(tree.stories.root).resolve()
-        # The anchor of each heading of a markdown file a link names, by its line, read once for each file.
-        self._anchors: Dict[Path, Dict[int, str]] = {}
+        # The headings of each markdown file a link names, read once for each file.
+        self._headings = HeadingTargets()
         # How many stories have a heading in each markdown scenarios file, counted once from every story's headings.
         self._stories_headed: Optional[Dict[str, int]] = None
 
@@ -52,14 +52,15 @@ class GraphStoryLinks:
         return self._heading(file, node.source.start_line)
 
     def _story_file(self, story: Node) -> Optional[LinkTarget]:
-        """The markdown scenarios file whose heading names story, at that heading when the file holds other stories
-        too; else the first story test in code that writes its scenarios; none when no file but the map writes it."""
+        """The scenarios file whose heading names story, a markdown ``Story:`` heading or a story test's story call, at
+        that heading's line, with its anchor when the file is markdown and holds other stories too; else the first story
+        test in code that writes its scenarios; none when no file but the map writes it."""
         headed = self._tree.stories.headings_of(story)
         if headed:
             place = headed[0]
-            if self._stories_headed_in(place.file) > 1:
+            if place.file.lower().endswith(_MARKDOWN) and self._stories_headed_in(place.file) > 1:
                 return self._heading(place.file, place.line)
-            return LinkTarget(self._root / place.file)
+            return LinkTarget(self._root / place.file, line=place.line)
         tests = self._tree.story_tests(story)
         return LinkTarget(self._root / tests[0]) if tests else None
 
@@ -73,12 +74,8 @@ class GraphStoryLinks:
         return self._stories_headed.get(file, 0)
 
     def _heading(self, file: str, line: int) -> LinkTarget:
-        """The heading on line of the markdown file, by the anchor its file gives it."""
-        path = self._root / file
-        if path not in self._anchors:
-            text = path.read_text(encoding="utf-8") if path.is_file() else ""
-            self._anchors[path] = {section.start_line: section.anchor for section in MarkdownText(text).sections()}
-        return LinkTarget(path, self._anchors[path].get(line, ""), line)
+        """The heading on line of the markdown file, named as the graph names it."""
+        return self._headings.at(self._root / file, line)
 
     def _screens(self, story: Node) -> Tuple[Tuple[str, Path], ...]:
         """Each screen story's ``shownOn`` edges lead to, or to a control of, once each, with the file its prototype is

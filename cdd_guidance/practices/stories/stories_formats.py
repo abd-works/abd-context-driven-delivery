@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderRequest, Written
 
 
@@ -16,10 +15,6 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, path_from
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Story, StoryMap
-
-
-# The group of formats a person draws: a drawing the graph reads from the markdown beside it, never from itself.
-_DIAGRAMS = "diagram"
 
 
 class PracticeOutsideSession(Exception):
@@ -94,20 +89,11 @@ class StoriesFormats(PracticeFormats):
         tests fidelities declare them, and the step library folder a pattern names for the script formats."""
         return {**super().adapter_settings, "tests_root": STORY_TESTS_FOLDER, "story_test_folder": self._practice.story_test_folder}
 
-    def drawn_from_graph(self, paths: list[str] | str, request: RenderRequest) -> StoryMap | None:
-        """The story map the session's knowledge graph holds of the files at paths, made current first, each epic and
-        story carrying the links its node gives it (*GraphStoryMap*), for a format that draws links of those files;
-        none in no session, for a format that draws none, for a drawing read back, which the graph reads from the
-        markdown beside it rather than from the drawing, or when the graph holds no node of the files."""
-        session = self._practice.session
-        if session is None or request.format not in self or request.source_format.group == _DIAGRAMS:
-            return None
-        files = [session.paths.path_named(str(entry)) for entry in ([paths] if isinstance(paths, str) else paths)]
-        if not self.adapter(request.format).draws_links_from(files):
-            return None
-        session.session_graph.current(CALLS_BEING_ANSWERED.current)
-        tree = StoryTree.of_graph(session.graph)
-        drawn = GraphStoryMap(tree, files, session.checkout.root).story_map() if tree is not None else None
+    def drawn_in(self, graph: Any, files: list[Path]) -> StoryMap | None:
+        """The story map graph's Stories nodes hold of files, each epic and story carrying the links its node gives it
+        (*GraphStoryMap*); none when graph reads no Stories, or holds no node of the files."""
+        tree = StoryTree.of_graph(graph)
+        drawn = GraphStoryMap(tree, files, self._practice.session.checkout.root).story_map() if tree is not None else None
         return drawn if drawn is not None and drawn.epics else None
 
     def read(self, paths: list[str] | str, request: RenderRequest) -> Any:

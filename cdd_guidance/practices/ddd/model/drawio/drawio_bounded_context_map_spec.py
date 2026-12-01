@@ -278,14 +278,17 @@ with description("DrawIOBoundedContextMap"):
                 )
 
 
-with description("an aggregate view drawn in a folder that holds its domain model"):
+with description("an aggregate view drawn from the knowledge graph in the folder that holds its domain model"):
     with before.all:
         from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import class_name_in
+        from cdd_guidance.practices.ddd.ddd import Ddd
+        from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+        from harness.graph.rule_fixture import RuleFixture
         from harness.guidance.practice_formats import Written
 
-        folder = Path(tempfile.mkdtemp())
-        (folder / "domain-model.md").write_text(_MODEL, encoding="utf-8")
-        xml = DrawIOBoundedContextMap().render(MarkdownBoundedContextMap().parse(_MODEL), Written(folder=folder))
+        fixture = RuleFixture(Ddd, {".context/domain-model.md": _MODEL})
+        drawn = GraphDomainMap(fixture.practice.reading).drawn([fixture.root / ".context/domain-model.md"])
+        xml = DrawIOBoundedContextMap().render(drawn, Written(folder=fixture.root / ".context"))
         self.links = {class_name_in(holder.get("label", "")): holder.get("link", "") for holder in ET.fromstring(xml).iter("UserObject") if holder.get("link")}
 
     with it("should link each class card to its class's heading in the domain model"):
