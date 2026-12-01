@@ -122,6 +122,9 @@ class ServedCheckout:
         keeps its folders open on Windows, so they outlive the removal empty and the copy writes into them. Answers
         where they went."""
         target = self._home.pinned_checkout / ide_folder / "language-adapters"
+        # An install run from the runtime itself wrote them there already; removing the target would remove the source.
+        if target.resolve() == written.resolve():
+            return target
         shutil.rmtree(target, ignore_errors=True)
         shutil.copytree(written, target, dirs_exist_ok=True)
         return target
