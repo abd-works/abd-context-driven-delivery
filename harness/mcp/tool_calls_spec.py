@@ -314,7 +314,7 @@ with description("a tool's progress reports passed on to its caller"):
 
 
 # The budget a run may hold its thread for before the chat that asked is told; a held run outlives it.
-BUDGET_SECONDS = 0.03
+BUDGET_SECONDS = 0.004
 
 
 def _chat_call() -> ToolCall:
@@ -340,7 +340,7 @@ class Told:
 def _held_past_budget(calls: _ToolCalls, work: HeldWork, call: ToolCall) -> None:
     """Run call until it has held its thread past the budget, then let it finish."""
     async def hold():
-        await calls.run(call, SHORT_SECONDS, None)
+        await calls.run(call, BUDGET_SECONDS, None)
         await anyio.sleep(BUDGET_SECONDS * 3)
         work.released.set()
         await _until_every_run_ended(calls)
