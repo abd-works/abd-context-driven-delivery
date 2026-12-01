@@ -79,9 +79,13 @@ class DiagramClass(OoadClass, DiagramNode):
         return CELL_WIDTH
 
     def height(self) -> int:
-        member_count = len(self.properties) + len(self.operations)
-        folded = sum(CLASS_TITLE_HEIGHT + (len(item.properties) + len(item.operations)) * LINE_HEIGHT + 2 * SECTION_PAD for item in self.folded)
-        return max(CELL_MIN_HEIGHT, CLASS_TITLE_HEIGHT + member_count * LINE_HEIGHT + 2 * SECTION_PAD + folded)
+        folded = sum(CLASS_TITLE_HEIGHT + item.member_line_count() * LINE_HEIGHT + 2 * SECTION_PAD for item in self.folded)
+        return max(CELL_MIN_HEIGHT, CLASS_TITLE_HEIGHT + self.member_line_count() * LINE_HEIGHT + 2 * SECTION_PAD + folded)
+
+    def member_line_count(self) -> int:
+        """How many lines the card's members take: one for each member; a format that writes more lines among them, such
+        as a concept's name, counts its own."""
+        return len(self.properties) + len(self.operations)
 
     def property_lines(self) -> List[str]:
         """Each property as its card writes it, with the relationship written on it when no arrow can show it."""

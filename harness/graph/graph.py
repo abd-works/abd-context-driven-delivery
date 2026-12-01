@@ -29,6 +29,7 @@ from harness.graph.graph_rules_collection import GraphRulesCollection
 from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOverlays
+from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
@@ -1123,27 +1124,37 @@ class PracticeRuleRun:
         labels.update(schema.rule_label(node.type, slug) for node in failing for slug in node.failed_rules)
         return labels
 
-    def check(self) -> None:
+    def check(self, reached: set[int] | None = None) -> None:
         """Run every graph rule the practice checks, over the whole practice, then node by node, and record each
         violation on the node it was found on. A practice names the rules it checks itself (``practice.reading.checks()``),
-        with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``)."""
+        with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``).
+        After a refresh, reached names the ids of the nodes its change reaches (*RuleReach*): each of those is checked
+        again from nothing, and every other node keeps what the node rules found on it before, since nothing they read
+        there changed. What the checks over the whole practice found is found again everywhere."""
         practice = self._part.practice
         checks = list(practice.reading.checks().values())
         if not checks:
             return
         context = RuleCheckContext(practice)
+        whole = {check.slug for check in checks if _checks_whole_practice(check)}
+        if reached is not None:
+            self._forget_found(reached, whole)
         for index, check in enumerate(checks, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(checks)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
-        self._check_each_node(context)
+        both = {check.slug for check in checks if check.slug in whole and type(check).check is not PracticeGraphRule.check}
+        self._check_each_node(context, reached, both)
 
-    def renew(self) -> None:
-        """Forget every node's rules, its root's among them, so each is made fresh when next read and the next check
-        finds each violation again."""
-        self._part.graph.build.changed()
-        for node in [self._part.root, *self._part.nodes()]:
-            node.forget_rules()
+    def _forget_found(self, reached: set[int], whole: set[str]) -> None:
+        """Forget every violation on the nodes reached and the practice's root, and on every other node those of the
+        checks over the whole practice, so each check finds them again."""
+        self._part.root.forget_rules()
+        for node in self._part.nodes():
+            if id(node) in reached:
+                node.forget_rules()
+            else:
+                node.rules.forget_found(whole)
 
     def offer_overlay_types(self, overlays: list[GraphOverlay]) -> None:
         """Offer the node and relationship types the overlays' schemas give the practice in the explorer's filter, before
@@ -1156,19 +1167,30 @@ class PracticeRuleRun:
             # A kind no edge was recorded under is listed after the ones the tree shows.
             part.edge_index.offer(EdgeType(kind, EdgeType.from_kind(kind, "relationship").order, display))
 
-    def _check_each_node(self, context: RuleCheckContext) -> None:
-        """A node another practice's class covers skips that practice's checks, which already ran on the class."""
+    def _check_each_node(self, context: RuleCheckContext, reached: set[int] | None, both: set[str]) -> None:
+        """Run the node rules on every node, or, after a refresh, on the nodes reached, and on every other node only the
+        rules of both, which check each node as well as the whole practice, so their findings there were forgotten. A
+        node another practice's class covers skips that practice's checks, which already ran on the class."""
         covering = self._covering_classes()
         nodes = self._part.nodes()
+        checked = nodes if reached is None else [node for node in nodes if id(node) in reached]
         key = self._part.practice.key
-        for index, node in enumerate(nodes, start=1):
-            report_progress(f"{key} · rules · {index}/{len(nodes)} · {node.type} {node.name}")
-            skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
-            for rule in node.rules:
-                if not rule.runs or rule.slug in skipped:
-                    continue
-                for finding in rule.check(context):
-                    rule.record(finding)
+        for index, node in enumerate(checked, start=1):
+            report_progress(f"{key} · rules · {index}/{len(checked)} · {node.type} {node.name}")
+            self._check_node(node, context, covering, None)
+        if reached is not None and both:
+            for node in nodes:
+                if id(node) not in reached:
+                    self._check_node(node, context, covering, both)
+
+    def _check_node(self, node: Node, context: RuleCheckContext, covering: list, only: set[str] | None) -> None:
+        """Run on node each rule that runs there, or only the rules of only when given, and record what each finds."""
+        skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
+        for rule in node.rules:
+            if not rule.runs or rule.slug in skipped or (only is not None and rule.slug not in only):
+                continue
+            for finding in rule.check(context):
+                rule.record(finding)
 
     def _inside(self, node: Node, spans: dict[str, list[tuple[int, int]]]) -> bool:
         """Whether node's lines overlap one of the class spans of its file."""
@@ -1191,6 +1213,11 @@ class PracticeRuleRun:
             found.append((frozenset(other.reading.checks()), spans))
         return found
 
+
+def _checks_whole_practice(check: PracticeGraphRule) -> bool:
+    """Whether check runs over the whole practice (``check_practice``), whose findings on a node can change when any
+    node of the practice changes."""
+    return type(check).check_practice is not PracticeGraphRule.check_practice
 
 class PracticeRestore:
     """What one practice takes back from saved records, which its part of the graph makes once and keeps

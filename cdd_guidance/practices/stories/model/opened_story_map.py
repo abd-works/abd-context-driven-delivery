@@ -3,7 +3,6 @@ format chosen for the fidelity that declares the file, beside it."""
 
 from __future__ import annotations
 
-import functools
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -14,7 +13,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
-    from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
 
 
 class StoryMapEditRefused(Exception):
@@ -78,17 +77,30 @@ class OpenedStoryMap:
         return f"saving would rewrite {self.file}, a {self.fidelity.name} file, beyond the edit: its text is not laid out as {self.own_format} writes a story map"
 
     def save(self) -> StoryMap:
-        """Write the map to its file and the formats chosen beside it, then answer the map. An edit its file cannot take
-        is refused with StoryMapEditRefused, and nothing is written."""
+        """Write the map to its file and the formats chosen beside it, then answer the map as the session's knowledge
+        graph now holds it (``shown``). An edit its file cannot take is refused with StoryMapEditRefused, and nothing is
+        written."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         self._write_formats()
-        return self._story_map
+        return self.shown()
+
+    def shown(self) -> StoryMap:
+        """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
+        changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows. Its edits
+        still go through the map read from the file."""
+        # The story map's module imports this one, so the map made from the graph is imported when it is shown.
+        from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+
+        self._session.session_graph.current()
+        shown = GraphStoryMap(self._stories.reading.story_tree, self._path, self._session.checkout.root).story_map()
+        shown.opened = self
+        return shown
 
     def _write_formats(self) -> list[Path]:
         """Write the map to its own file, then to each other format chosen for its fidelity, beside it with that format's
-        extension; refresh the session's graph with the files written. An edit its own format would not read back, such
-        as a scenario on a story map, is refused before anything is written."""
+        extension; the session's graph reads them when the map is next shown. An edit its own format would not read
+        back, such as a scenario on a story map, is refused before anything is written."""
         own = self._rendered(self.own_format)
         if not self._reads_back(own):
             raise StoryMapEditRefused(self._story_map, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back")
@@ -98,7 +110,6 @@ class OpenedStoryMap:
         for chosen in self.fidelity.session_output.chosen_formats:
             if Format(chosen) != self.own_format:
                 written.append(self._write(Format(chosen), self._path.with_suffix(Format(chosen).extension)))
-        self._session.graph.refresh([str(path) for path in written])
         self._read_back = own
         return written
 
@@ -106,16 +117,6 @@ class OpenedStoryMap:
     def session_stories(self) -> list[str]:
         """The stories the session names: the part of the map its ticket covers."""
         return self._session.stories
-
-    def acceptance_tests_of(self, story: "Story") -> list[str]:
-        """The acceptance-test files the session's Stories practice declares that hold story, as paths from the
-        project."""
-        return [file for file, names in self._acceptance_tests.items() if story.name in names]
-
-    @functools.cached_property
-    def _acceptance_tests(self) -> dict[str, list[str]]:
-        """The session's story tests with the stories each holds, read once for the map."""
-        return self._stories.story_tests(self._session.checkout.root)
 
     def _write(self, format: Format, path: Path) -> Path:
         path.write_text(self._rendered(format, path), encoding="utf-8")
@@ -149,7 +150,7 @@ class OpenedStoryMap:
 
 class UnopenedStoryMap:
     """Where a story map read any other way than through its tools was opened: nowhere. It names no file, covers no
-    session's stories, finds no acceptance tests, and refuses every save."""
+    session's stories, is shown as it was read, and refuses every save."""
 
     file = ""
     refusal = "it was opened from no file"
@@ -161,8 +162,8 @@ class UnopenedStoryMap:
     def session_stories(self) -> list[str]:
         return []
 
-    def acceptance_tests_of(self, story: "Story") -> list[str]:
-        return []
+    def shown(self) -> StoryMap:
+        return self._story_map
 
     def save(self) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)

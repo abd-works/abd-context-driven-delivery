@@ -16,6 +16,8 @@ from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.session import Session
     from space.session.practices.session_practices import SessionPractices
 
@@ -124,6 +126,15 @@ class SessionGraph:
         if session.overlays:
             graph.overlays = session.overlays
         return graph
+
+    def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
+        """Make the session's graph hold its working copy as it is now before it is read (``Graph.current``): only the
+        files changed since it was read are read again. When the whole graph had to be read again, write a ``graph`` line
+        in the session log, pointing at the chat whose call read it, so a rebuild is never silent, and answer why."""
+        rebuilt = self.graph.current(call)
+        if rebuilt is not None:
+            self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
+        return rebuilt
 
     def overlay(self, overlays: list[str]) -> None:
         """Lay overlays on the graph at once when it has been made; a graph made later reads them from the session."""

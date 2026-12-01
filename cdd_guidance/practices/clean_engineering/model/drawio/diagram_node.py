@@ -33,6 +33,21 @@ MODULE_CHILD_STYLE = (
 )
 
 
+CONCEPT_LINE = "// "
+"""How a card's compartment starts the line naming a concept, `// concept: Lines`."""
+
+
+def _parted(lines: List[str]) -> List[str]:
+    """A compartment's lines with a blank line before each concept's name but the first line's, so each concept's
+    members read apart from the ones above them, as a blank line parts them on the class card and the board."""
+    parted: List[str] = []
+    for line in lines:
+        if parted and line.startswith(CONCEPT_LINE):
+            parted.append("")
+        parted.append(line)
+    return parted
+
+
 MEMBER_CHARACTER_WIDTH = 5.5
 CARD_TEXT_PADDING = 18
 CARD_MIN_WIDTH = 200
@@ -113,17 +128,21 @@ class DrawIOClass(DiagramClass, DrawioVertex):
     def _property_card_lines(self) -> List[str]:
         """The properties as the card's compartment shows them, a `// concept:` line above the first of each concept."""
         own = dict(zip(map(id, self.properties), self.property_lines()))
-        return self._concept_comments().lines(self.properties, lambda prop: [own[id(prop)]])
+        return _parted(self._concept_comments().lines(self.properties, lambda prop: [own[id(prop)]]))
 
     def _operation_card_lines(self) -> List[str]:
         """The operations as the card's compartment shows them, a `// concept:` line above the first of each concept."""
-        return self._concept_comments().lines(self.operations, lambda op: [_operation_line(op)])
+        return _parted(self._concept_comments().lines(self.operations, lambda op: [_operation_line(op)]))
 
     def _concept_comments(self) -> ConceptComments:
-        return ConceptComments(lambda text: f"// {text}", [*self.properties, *self.operations])
+        return ConceptComments(lambda text: f"{CONCEPT_LINE}{text}", [*self.properties, *self.operations])
+
+    def member_line_count(self) -> int:
+        """The lines of both compartments, the concepts' names and the blank lines parting them among the members."""
+        return len(self._property_card_lines()) + len(self._operation_card_lines())
 
     def _member_lines(self) -> List[str]:
-        own = [self.name] + self.property_lines() + self._operation_lines()
+        own = [self.name] + self._property_card_lines() + self._operation_card_lines()
         return own + [line for item in self.folded for line in item._member_lines()]
 
     def _properties_html(self) -> str:

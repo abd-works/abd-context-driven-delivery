@@ -14,6 +14,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCata
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
+    from harness.graph.location import Location
     from harness.graph.node_metric import NodeMetric
     from harness.graph.practice_rule import PracticeGraphRule
 
@@ -119,6 +120,12 @@ class PracticeReading:
         """Whether node, one of this practice's, is used from where something else declares it, so it is no part of
         the node above it and that node's lines open without it; none is, unless the practice says."""
         return False
+
+    def headings_of(self, node: Node) -> list[Location]:
+        """Each heading node, one of this practice's, is written under in a file other than the place it was read from,
+        such as a story's heading in its scenarios file, so a view opens that file at the heading without reading it
+        again; none, unless the practice keeps them."""
+        return []
 
     def owner_of(self, node: Node) -> str:
         """The class node, one of this practice's operations or properties, belongs to, as a file view names it: its

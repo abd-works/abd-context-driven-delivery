@@ -3,7 +3,7 @@ import type { editor as monaco } from 'monaco-editor';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CallCatalog } from './call-expansion';
 import { LINE_HEIGHT, useCallouts, type CalloutsWithin, type GoToFile, type SourceCallout } from './source-callouts';
-import { foldMarkdownHeadings, useOpenAround, type SourceLines } from './source-folding';
+import { foldMarkdownHeadings, keepHeadingFolds, useOpenAround, type SourceLines } from './source-folding';
 import type { NodeSourceData } from '@cdd/harness/graph/graph';
 import { FixButton } from './FixButton';
 import type { ViolationFixes } from './violation-prompt';
@@ -29,7 +29,7 @@ export type SourceEditorInstance = Parameters<OnMount>[0];
 // whether long lines wrap, or scroll sideways (shift+wheel or a sideways swipe, since the page, not the editor, scrolls
 // up and down); and the editor and its Monaco once made, so the page can add its own gutter marks (each with the class
 // SOURCE_MARK) and menu actions, such as the Files app's comments, and bind its shortcuts. The file folds as Monaco folds
-// its language, by its classes, functions and blocks, and markdown by its headings. The callouts on the lines expandLines
+// its language, by its classes, functions and blocks, and markdown by the heading folds the session read for its source. The callouts on the lines expandLines
 // names open as the page asks, such as a node selected in the graph through a connector.
 type SourceHostProps = {
   openAround?: SourceLines[];
@@ -97,7 +97,11 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
   useCallouts(editor, shown, within, editorLineOf, expandLines, onGoToFile);
   useOpenAround(editor, openAround, text);
   useLineMarks(editor, origin, text, violation, openAround);
+  useEffect(() => {
+    if (editor) keepHeadingFolds(editor.getModel(), source.heading_folds, origin);
+  }, [editor, source.heading_folds, origin]);
   const onMount: OnMount = (made, monacoApi) => {
+    keepHeadingFolds(made.getModel(), source.heading_folds, origin);
     foldMarkdownHeadings(monacoApi);
     made.onDidContentSizeChange((size) => setContentHeight(size.contentHeight));
     made.getDomNode()?.addEventListener('wheel', (event) => scrollSideways(made, event), { passive: false });

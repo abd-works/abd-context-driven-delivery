@@ -1,9 +1,10 @@
 """A class model taken from the markdown a person wrote to another format and back, through the adapters one practice
 keeps: the Bookshop's three models, each written after `templates/class-model.md`."""
 
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from expects import contain, equal, expect
+from expects import be_above, contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -20,6 +21,16 @@ def _model(module: str) -> str:
 def _card_text(board: str, name: str) -> str:
     """The words on the whiteboard card of the class name, as the board shows them."""
     return next(element.text for element in Whiteboard.from_text(board).shapes if f"**{name}**" in element.text)
+
+
+def _drawing_card(drawing: str, name: str) -> ET.Element:
+    """The cell of the class name's card on a drawing, whose value holds the card's words as HTML."""
+    return next(cell for cell in ET.fromstring(drawing).iter("mxCell") if f"<b>{name}</b>" in (cell.get("value") or ""))
+
+
+def _card_height(drawing: str, name: str) -> float:
+    """How tall the class name's card is drawn."""
+    return float(_drawing_card(drawing, name).find("mxGeometry").get("height"))
 
 
 def _class_headings(markdown: str) -> list:
@@ -112,7 +123,19 @@ with description("a class model rendered to markdown") as self:
 
         with it("should put a blank line before each concept on its whiteboard card"):
             card = _card_text(self.practice.render("whiteboard", self.written, source="markdown").content, "Cart")
-            expect(card).to(contain("\n\n// concept: Lines"))
+            expect([card.count(f"\n\n// concept: {name}\n") for name in ("Cart", "Lines", "Price", "Placing the order")]).to(equal([1, 1, 1, 1]))
+
+        with it("should part each concept of its properties from the one above it with a blank line on its drawing"):
+            card = _drawing_card(self.practice.render("drawio", self.written, source="markdown").content, "Cart").get("value")
+            expect(card).to(contain("// concept: Cart<br/>+ customer_id: str<br/><br/>// concept: Lines<br/>+ lines: list[CartLine]"))
+
+        with it("should part each concept of its operations from the one above it with a blank line on its drawing"):
+            card = _drawing_card(self.practice.render("drawio", self.written, source="markdown").content, "Cart").get("value")
+            expect(card).to(contain("CartLine<br/><br/>// concept: Price<br/>+ total(): int<br/><br/>// concept: Placing the order<br/>+ check_out"))
+
+        with it("should draw its drawing's card tall enough for the concept lines and the blank lines between them"):
+            plain = _card_height(self.practice.render("drawio", _model("ordering"), source="markdown").content, "Cart")
+            expect(_card_height(self.practice.render("drawio", self.written, source="markdown").content, "Cart")).to(be_above(plain))
 
         with it("should tell the properties from the operations, each with its concept, when its whiteboard's cards are read"):
             board = self.practice.render("whiteboard", self.written, source="markdown").content

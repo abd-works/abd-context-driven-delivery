@@ -32,8 +32,7 @@ OnFile = Optional[Callable[[str], None]]
 class ProjectStoryFiles:
     """The story maps and story tests of one project, read by the Stories practice's formats: a folder's story map
     (``story_map_in``), the story map of files being edited (``story_map_of``), the map an edit to one file writes back
-    (``opened``), each story test with the stories it holds (``story_tests``), and the sources a story test brings
-    (``sources_of``). Every node names its file as a path from project."""
+    (``opened``), and the sources a story test brings (``sources_of``). Every node names its file as a path from project."""
 
     def __init__(self, formats, project: Path, on_file: OnFile = None) -> None:
         self._formats = formats
@@ -44,16 +43,6 @@ class ProjectStoryFiles:
     def code_readers(self) -> list[CodeStoryMap]:
         """The code formats the practice reads story tests in."""
         return [reader for reader in (self._formats.adapter(name) for name in self._formats) if isinstance(reader, CodeStoryMap)]
-
-    def story_tests(self, written: list[Path]) -> dict[str, list[str]]:
-        """Each story test among the written files, by its path from the project, with the names of the stories it
-        holds."""
-        held = {}
-        for path in sorted({file.resolve() for file in written}):
-            reader = self.reader_of(path)
-            if reader is not None:
-                held[path_from(self.project, path)] = [story.name for story in reader.story_file(path_from(self.project, path), path.read_text(encoding="utf-8"), self.project).stories]
-        return held
 
     def take_code_scenarios(self, model: StoryMap, paths: list[Path], code_project: Path) -> None:
         """Give each story of model the scenarios the story files in code among paths hold, each file named from the

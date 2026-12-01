@@ -110,6 +110,17 @@ class StoryTree:
             return []
         return [step for background in self._below(story, "background", ("Background",)) for step in self.steps(background)]
 
+    def story_tests(self, story: Node) -> list[str]:
+        """The story tests in code that write story's scenarios, as the graph names their files: each file the places of
+        the story, its scenarios and its backgrounds name (``Node.places``) that the practice reads as a story test in
+        code, in the order first found. A story whose scenarios only markdown writes has none."""
+        nodes = [story, *self.scenarios(story), *self._below(story, "background", ("Background",))]
+        files = (place.file for node in nodes for place in node.places.values())
+        return list(dict.fromkeys(file for file in files if file and self._is_story_test(file)))
+
+    def _is_story_test(self, file: str) -> bool:
+        return self.stories.practice.story_files(self.stories.root).reader_of(Path(file)) is not None
+
     def area_of(self, node: Node) -> Node:
         """The nearest sub-epic or epic above node; for a node under none, the topmost node above it, its story."""
         above = node

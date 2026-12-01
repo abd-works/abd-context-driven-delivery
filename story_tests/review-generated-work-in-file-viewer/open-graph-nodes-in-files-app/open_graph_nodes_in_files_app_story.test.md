@@ -174,7 +174,7 @@ Requested by the person on 2026-11-16: a story or sub-epic selected in code open
 
 #### Scenario: A code file opens with its classes open and their members folded
 
-Requested 2026-11-16 by the person: "Default on open for code is classes opened and members collapsed." Only the page folds: `harness/files_app/app/files/code-outline.spec.ts`.
+Requested 2026-11-16 by the person: "Default on open for code is classes opened and members collapsed." The page folds the members the session's folds give it (`session.file` folds): `harness/files_app/app/files/source-of-file.spec.ts`.
 
 *Given* no node is selected, and ticket.py holds the class Ticket with its operations activate and close  
 *When* the Person views ticket.py  

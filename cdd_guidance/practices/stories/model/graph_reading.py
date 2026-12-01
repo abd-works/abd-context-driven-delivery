@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
+from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -20,7 +21,7 @@ from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDE
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_recording import StorySource, imported_files
-from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT
+from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.term_links import TermLinks
@@ -93,6 +94,14 @@ class StoriesReading(PracticeReading):
         """An example is: a scenario uses it from where the story declares it, such as the examples module a story test
         imports its fixtures from or the Examples table of a markdown story."""
         return node.type == EXAMPLE_TYPE
+
+    def headings_of(self, node: Node) -> list[Location]:
+        """The headings a story or an epic is written under in markdown scenarios files other than the one it was read
+        from (its own HEADED_IN_FACT, never one of the story above it): a story's ``Story:`` heading, a sub-epic's
+        ``Sub-epic:`` heading, each one line."""
+        if not node.has_fact(HEADED_IN_FACT):
+            return []
+        return [Location(file, line) for file, line in node.get_fact(HEADED_IN_FACT) or []]
 
     @cached_property
     def story_tree(self) -> StoryTree:

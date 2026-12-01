@@ -129,3 +129,49 @@ with description("the steps and examples of a story map read into the graph") as
 
     with it("should take a scenario as part of the story above it"):
         expect(self.reading.is_used_from_elsewhere(self.read.nodes("Scenario")[0])).to(equal(False))
+
+
+_THIN_SLICE = """# Thin slicing
+
+## Increments
+
+### Increment 1: First Sales
+
+**Stories in this increment:**
+
+- *Place Order*
+
+### Increment 2: Change Of Mind
+
+**Stories in this increment:**
+
+- *Cancel Order*
+"""
+
+
+with description("a story map read into the graph with a thin slice beside it") as self:
+    with before.all:
+        self.reading = RuleFixture(Stories, {"story-map.md": _STORY_MAP, "thin-slice.md": _THIN_SLICE}).practice.reading
+        self.edges = self.reading.graph.edges
+
+    with it("should hold each increment under the story map, in the order the thin slice gives them"):
+        expect([edge.child.name for edge in self.edges.from_parent("increments", self.reading.in_graph.root)]).to(equal(["First Sales", "Change Of Mind"]))
+
+    with it("should name the thin slice as where each increment was read"):
+        expect({node.source.file for node in self.reading.in_graph.nodes("Increment")}).to(equal({"thin-slice.md"}))
+
+    with it("should relate each increment to the stories it delivers"):
+        expect([(edge.child.name, [story.child.name for story in self.edges.from_parent("stories", edge.child)]) for edge in self.edges.from_parent("increments", self.reading.in_graph.root)]).to(
+            equal([("First Sales", ["Place Order"]), ("Change Of Mind", ["Cancel Order"])])
+        )
+
+    with it("should keep each story under its sub-epic"):
+        expect([self.edges.direct_parent(story).name for story in self.reading.in_graph.nodes("Story")]).to(equal(["Take Orders", "Take Orders"]))
+
+    with context("kept in the project's .context folder"):
+        with before.all:
+            reading = RuleFixture(Stories, {".context/story-map.md": _STORY_MAP, ".context/thin-slice.md": _THIN_SLICE}).practice.reading
+            self.kept_files = {node.source.file for node in reading.in_graph.nodes("Increment")}
+
+        with it("should name the thin slice from the project, as each story names the story map"):
+            expect(self.kept_files).to(equal({".context/thin-slice.md"}))

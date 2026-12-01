@@ -4,29 +4,25 @@ the graph says which file holds it and which screens and interactions show it.""
 
 from __future__ import annotations
 
-import re
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
-from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles
 from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
 from harness.design_canvas.versions import DESIGN_CANVAS_FOLDER, CanvasVersion, CanvasVersions
+from harness.graph.graph import MARKDOWN_SUFFIXES
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+    from harness.graph.location import Location
 
 # The record each design canvas keeps of the links its versions were published at.
 VERSIONS_FILE = "versions.json"
 # The fidelity of Stories that writes each kind of node: the story map writes epics and stories, scenarios the rest.
 STORY_MAP = "story_map"
 SCENARIOS = "scenarios"
-_HEADING = re.compile(r"^#+\s*(?:Story|Scenario(?: Outline)?|Background)\s*:\s*(.+?)\s*$", re.IGNORECASE)
-_STORY_FILE_ENDINGS = ("_story.test.md", "_story.spec.md")
-# A placeholder an outline's step or scenario names: ``{lines}`` in markdown, ``${row.example}`` in a story test.
-_PLACEHOLDER = re.compile(r"\$?\{[^}]+\}|<[^>\s]+>")
 
 
 class CanvasCommentNeedsAnchor(ValueError):
@@ -69,11 +65,10 @@ class CanvasComment:
     nodes the anchor names (*StoryTree.nodes_labelled*), the file of each to change, with the story test that holds it in
     code, and the places on the UX map that show it (*ShownPlaces*)."""
 
-    def __init__(self, version: CanvasVersion, anchor: str, graph: "Graph", stories_root: Path, work_root: Path) -> None:
+    def __init__(self, version: CanvasVersion, anchor: str, graph: "Graph", work_root: Path) -> None:
         self.version = version
         self.anchor = anchor
         self._graph = graph
-        self._stories_root = stories_root
         self._work_root = work_root.resolve()
         self._tree = StoryTree.of_graph(graph)
 
@@ -145,34 +140,33 @@ class CanvasComment:
         return f" of {' in '.join(parts)}" if parts else ""
 
     def _written_in(self, node: "Node") -> str:
-        """The markdown file that writes node, from the work root, with the line it is written on: its story's own
-        scenarios file, or the story map for an epic and for a story with no file of its own."""
-        story = node if node.type == "Story" else self._tree.story_of(node)
-        files = StoryMapFiles(self._stories_root)
-        file = self._story_file(files, story.name) if story is not None else None
-        if file is None:
-            maps = files.markdown_below()
-            file = maps[0] if maps else None
-        if file is None:
+        """The markdown file that writes node, from the work root, with the line it is written on, as the graph keeps
+        them: the heading a story or sub-epic is written under in its scenarios file, else the markdown place node was
+        read from or is written again in, such as a scenario's heading or a step's line, else the story map's line for
+        an epic or a story with no scenarios file; empty when no markdown file writes it."""
+        place = next((place for place in self._places_of(node) if Path(place.file).suffix.lower() in MARKDOWN_SUFFIXES), None)
+        if place is None:
             return ""
-        line = _line_holding(file, node, self._tree)
-        return f"{self._from_root(file)}#L{line}" if line else self._from_root(file)
+        root = node.source.root if node.source is not None and node.source.root else self._source_root
+        written = self._from_root(Path(root) / place.file)
+        return f"{written}#L{place.line}" if place.line else written
 
-    @staticmethod
-    def _story_file(files: StoryMapFiles, story: str) -> Optional[Path]:
-        wanted = _letters(story)
-        for path in files.story_files_below():
-            stem = next((path.name[: -len(ending)] for ending in _STORY_FILE_ENDINGS if path.name.endswith(ending)), path.stem)
-            if _letters(stem) == wanted:
-                return path
-        return None
+    def _places_of(self, node: "Node") -> List["Location"]:
+        """Where node is written, its headings in other files first: its practice's headings (``headings_of``), then
+        its own file and each other format it is written in (``Node.places``)."""
+        headings = node.practice.reading.headings_of(node) if node.practice is not None else []
+        return [*headings, *node.places.values()] if node.source is not None else list(headings)
+
+    @property
+    def _source_root(self) -> Path:
+        """The folder the graph names Stories' files from."""
+        return Path(self._tree.stories.in_graph.source_root)
 
     def _code_file(self, node: "Node") -> str:
         """The file the graph read node from, from the work root, when it is not markdown: the story test in code."""
         if node.source is None or not node.source.file or node.source.file.endswith(".md"):
             return ""
-        source_root = Path(self._tree.stories.in_graph.source_root)
-        return self._from_root(source_root / node.source.file)
+        return self._from_root(self._source_root / node.source.file)
 
     def _from_root(self, path: Path) -> str:
         resolved = path.resolve()
@@ -181,39 +175,3 @@ class CanvasComment:
         except ValueError:
             return resolved.as_posix()
 
-
-def _letters(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", name.lower())
-
-
-def _line_holding(file: Path, node: "Node", tree: StoryTree) -> int:
-    """The line of file that writes node: the heading of its story, scenario or background, the step's line under its
-    scenario's heading, the example's row under it; 0 when none does."""
-    lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
-    if node.type in ("Story", "Scenario", "Background", *EPIC_TYPES):
-        return _heading_line(lines, node.name)
-    scenario = tree.scenario_of(node) if node.type != EXAMPLE_TYPE else tree.stories.graph.edges.direct_parent(node)
-    start = _heading_line(lines, scenario.name) if scenario is not None else 0
-    words = _fixed_words(tree.step_text(node)) if node.type in STEP_TYPES else node.name
-    for number in range(max(start, 1), len(lines) + 1):
-        if number > start and start and _HEADING.match(lines[number - 1]):
-            break
-        if words and words in plain_words(lines[number - 1]):
-            return number
-    return start
-
-
-def _heading_line(lines: List[str], name: str) -> int:
-    """The line of the heading that names name; a name a story test fills with an outline's row, such as
-    ``Pay later: ${row.example}``, is matched by the words before its placeholder, as the markdown outline is headed."""
-    wanted = _fixed_words(name)
-    for number, line in enumerate(lines, start=1):
-        found = _HEADING.match(line)
-        if found and _fixed_words(found.group(1)) == wanted:
-            return number
-    return 0
-
-
-def _fixed_words(text: str) -> str:
-    """text's plain words before the first placeholder an outline fills, without the punctuation that leads to it."""
-    return _PLACEHOLDER.split(plain_words(text))[0].strip().rstrip(":·-").strip()

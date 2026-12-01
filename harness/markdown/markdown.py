@@ -12,7 +12,7 @@ import stat
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Generic, Iterator, Literal, TypeAlias, TypeVar, get_args, get_origin, get_type_hints
+from typing import Any, Callable, ClassVar, Generic, Iterator, Literal, NamedTuple, TypeAlias, TypeVar, get_args, get_origin, get_type_hints
 
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
@@ -119,6 +119,14 @@ def heading_anchor(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", shown.strip().lower()).replace(" ", "-")
 
 
+class HeadingSection(NamedTuple):
+    """One heading's section of a markdown document: the anchor a link names it by, and its lines, counted from 1."""
+
+    anchor: str
+    start_line: int
+    end_line: int
+
+
 def _section_heading(label: str) -> str:
     if label.casefold() in {"context", "contexts", "overview"}:
         return "Overview"
@@ -220,8 +228,22 @@ class MarkdownText:
         """The lines, counted from 1, of the section under the heading a link names by anchor, such as
         ``story-delete-ticket`` for ``## Story: Delete Ticket``: its heading through its last line with text before the
         next heading as high or higher; none when no heading has that anchor."""
-        found = next((index for index, item in enumerate(self.headings()) if heading_anchor(item[3]) == anchor), None)
-        return self._section_lines(found) if found is not None else None
+        found = next((section for section in self.sections() if section.anchor == anchor), None)
+        return (found.start_line, found.end_line) if found is not None else None
+
+    def sections(self) -> list[HeadingSection]:
+        """Each heading's section, in the order written: the anchor a link names it by, unique in the document as
+        GitHub makes it (the second ``## Register`` is ``register-1``), and its lines from its heading through its last
+        line with text before the next heading as high or higher. A viewer folds and finds headings by these, so every
+        reader of the document agrees where a section is and what it is called."""
+        seen: dict[str, int] = {}
+        found: list[HeadingSection] = []
+        for index, (_start, _end, _level, heading) in enumerate(self.headings()):
+            plain = heading_anchor(heading)
+            repeats = seen.get(plain, -1) + 1
+            seen[plain] = repeats
+            found.append(HeadingSection(f"{plain}-{repeats}" if repeats else plain, *self._section_lines(index)))
+        return found
 
     def section_lines(self, line: int) -> tuple[int, int] | None:
         """The lines, counted from 1, of the section whose heading sits on line: its heading through its last line with

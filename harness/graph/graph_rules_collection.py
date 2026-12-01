@@ -114,6 +114,10 @@ class GraphRule:
         if violation.message and all(kept.message != violation.message for kept in self._violations):
             self._violations.append(violation)
 
+    def forget_found(self) -> None:
+        """Forget every violation this rule found here, so its check finds each again."""
+        self._violations = []
+
     def restore(self, violation: Violation) -> None:
         """Keep a violation a saved graph recorded, at the place it was saved with, as this rule's own."""
         restored = NodeViolation(self, violation.message, Location(violation.location, violation.line, violation.end_line), violation.is_candidate)
@@ -229,6 +233,12 @@ class GraphRulesCollection:
         entry = self.entries.get(check.slug)
         if entry is not None:
             entry.record(finding)
+
+    def forget_found(self, slugs: set[str]) -> None:
+        """Forget every violation the rules of slugs found on this node, so their checks find each again; the other
+        rules keep theirs."""
+        for slug in slugs & self.entries.keys():
+            self.entries[slug].forget_found()
 
     def restore(self, violation: Violation) -> None:
         entry = self.entries.get(violation.rule)

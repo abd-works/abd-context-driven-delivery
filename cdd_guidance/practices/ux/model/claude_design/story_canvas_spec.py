@@ -14,7 +14,15 @@ from cdd_guidance.practices.ux.model.claude_design.story_canvas import (
     ClaudeDesignStoryMap,
     StoryCanvasSetup,
 )
-from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, LinkedTermsProject
+from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import (
+    ADD_OPERATION,
+    CART_CARD,
+    CART_LANGUAGE,
+    LINE_CARD,
+    OUTLINE,
+    SCENARIOS_FILE,
+    LinkedTermsProject,
+)
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.nodes import Screen
@@ -225,17 +233,31 @@ with description("a Claude Design story map") as self:
             expect(self.explorer).not_to(contain("++Atlas++"))
             expect(self.explorer).not_to(contain("**Line 1**"))
 
-    with context("rendered from steps that link their domain terms to the domain model"):
+    with context("drawn from a knowledge graph whose steps link their domain terms to the domain model"):
         with before.all:
             self.project = LinkedTermsProject()
-            self.explorer = self.project.explorer()
-            self.groups = _tree_of(self.explorer)[0]["e"][0]["s"][0]["c"][0]["t"]
-            self.outline = _tree_of(self.explorer)[0]["e"][0]["s"][0]["c"][1]["t"]
+            self.drawn = self.project.canvas()
+            self.explorer = self.drawn.files()["project/screens/explorer.dc.html"]
+            self.story = _tree_of(self.explorer)[0]["e"][0]["s"][0]
+            self.groups = self.story["c"][0]["t"]
+            self.outline = self.story["c"][1]["t"]
             self.cards = json.loads(self.explorer.split("classCards() {\nreturn ", 1)[1].split(";\n}", 1)[0])
             self.examples = json.loads(self.explorer.split("classExamples() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
         with after.all:
             self.project.remove()
+
+        with it("draws the story map from the graph's Stories nodes: each epic, sub-epic, story and scenario"):
+            tree = _tree_of(self.explorer)[0]
+            expect((tree["n"], tree["e"][0]["n"], self.story["n"], [scenario["n"] for scenario in self.story["c"]])).to(equal(
+                ("Onboard A Customer", "Select Plan", "Choose Plan", ["See the plan catalog", OUTLINE, "Keep the carts"])))
+
+        with it("shows each scenario on the screen its story is shown on, by the story's shownOn edge"):
+            expect([scenario["p"] for scenario in self.story["c"]]).to(equal(["plan-catalog"] * 3))
+
+        with it("places each scenario where its node is written, as an absolute path and line"):
+            scenario = self.drawn.descendants.stories()[0].scenarios[0]
+            expect(self.drawn.story_graph.place_of(scenario)).to(equal(f"{(self.project.root / SCENARIOS_FILE).as_posix()}:14"))
 
         with it("gives each step group the linked terms its steps name, each with the key of its class card"):
             expect(self.groups[1]["m"]).to(equal({"cart": CART_CARD, "line": LINE_CARD}))
@@ -244,41 +266,43 @@ with description("a Claude Design story map") as self:
             expect(self.groups[0]["m"]).to(equal({"cart": CART_CARD}))
 
         with it("opens the class a term is linked to most often when it links to more than one"):
-            expect(self.groups[0]["m"]["cart"]).to(equal(CART_CARD))
+            expect(self.groups[1]["m"]["cart"]).to(equal(CART_CARD))
 
         with it("matches whole words only, so a word holding a term is no term"):
             expect(self.groups[1]["x"]).to(contain("carts"))
             expect(list(self.groups[1]["m"])).to(equal(["cart", "line"]))
 
         with it("gives epics, stories and scenarios no terms"):
-            story = _tree_of(self.explorer)[0]["e"][0]["s"][0]
-            expect(("m" in story, "m" in story["c"][0])).to(equal((False, False)))
+            expect(("m" in self.story, "m" in self.story["c"][0])).to(equal((False, False)))
 
-        with it("writes each class card once, by its key, with the heading as its title and stereotypes in guillemets"):
+        with it("writes each class card once, by its node's id, with the class's name as its title and stereotypes in guillemets"):
             expect({key: card["title"] for key, card in self.cards.items()}).to(equal({
                 CART_CARD: "Cart «Aggregate Root» «Entity»",
                 LINE_CARD: "Line «Entity»",
             }))
 
-        with it("writes the card's language as the section's lines above its first rule"):
-            expect(self.cards[CART_CARD]["language"]).to(equal("A cart holds the lines a Customer picks."))
+        with it("writes the card's language from the class's description"):
+            expect(self.cards[CART_CARD]["language"]).to(equal(CART_LANGUAGE))
 
-        with it("writes the card's model, from the rule to the next heading as high, as one section for each concept, each member with the lines set in under it, tabs as spaces"):
-            expect(self.cards[CART_CARD]["sections"]).to(equal([{"n": "Lines", "m": [{"x": "+ add(line)", "d": "    + total"}]}]))
+        with it("writes the card's members as one section for each concept they serve, each member's line with the lines set in under it, tabs as spaces"):
+            expect(self.cards[CART_CARD]["sections"]).to(equal([{"n": "Lines", "m": [
+                {"x": "+ << composition >> lines: Line[]", "d": ""},
+                {"x": "+ add(line: Line): Line", "d": "    // the total grows by the line's price"},
+            ]}]))
 
-        with it("links each other class of the model file the card names to that class's card"):
-            expect(self.cards[CART_CARD]["links"]).to(equal({"line": LINE_CARD}))
+        with it("links each class the card's class depends on, in each spelling the card writes its name"):
+            expect(self.cards[CART_CARD]["links"]).to(equal({"Line": LINE_CARD, "line": LINE_CARD}))
 
-        with it("writes the examples of each class from the tables that link it, each row with its table, columns, values and name"):
+        with it("writes the examples that demonstrate each class, each row with its class, columns, values and name"):
             expect(self.examples[CART_CARD][:2]).to(equal([
-                {"t": "cart", "c": ["cart", "lines"], "v": ["empty cart", ""], "n": "empty cart"},
-                {"t": "cart", "c": ["cart", "lines"], "v": ["one Atlas line", "Line 1 · Atlas"], "n": "one Atlas line"},
+                {"t": "Cart", "c": ["example", "cart", "lines"], "v": ["empty cart", "cart", "none"], "n": "empty cart"},
+                {"t": "Cart", "c": ["example", "cart", "lines"], "v": ["one Atlas line", "cart", "Line 1 - Atlas"], "n": "one Atlas line"},
             ]))
 
-        with it("gives a step group the example rows its words name, by their class and their places among its rows"):
+        with it("gives a step group the example rows its steps observe, by their class and their places among its rows"):
             expect(self.groups[1]["e"]).to(equal({CART_CARD: [0]}))
 
-        with it("gives a step group that names no example row none"):
+        with it("gives a step group that observes no example row none"):
             expect("e" in self.groups[0]).to(equal(False))
 
         with it("adds an outline's rows to the examples of each class a step filling their placeholders links, titled by the outline"):
@@ -289,10 +313,22 @@ with description("a Claude Design story map") as self:
 
         with it("gives a group whose steps are realized their realizations, each under its line"):
             expect(self.groups[0]["z"]).to(equal(
-                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise\nCatalog.open()\n  -> Plan.list()"))
+                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise to fill the Cart\nCatalog.open()\n  -> Plan.list()"))
 
         with it("gives a group whose steps have no realization none"):
             expect("z" in self.groups[1]).to(equal(False))
+
+        with context("with a step that invokes an operation of a class it links no term to"):
+            with before.all:
+                stories = self.project.graph.practices.named("stories").reading.in_graph
+                when = [step for step in stories.nodes("When") if "fill the Cart" in step.name][0]
+                add = self.project.graph.node(ADD_OPERATION)
+                self.project.graph.edges.relate("invokes", when, add)
+                invoked = self.project.explorer()
+                self.invoked = _tree_of(invoked)[0]["e"][0]["s"][0]["c"][0]["t"][0]
+
+            with it("names the class that holds the operation by its name, opening its card"):
+                expect(self.invoked["m"]).to(equal({"cart": CART_CARD, "Cart": CART_CARD}))
 
     with context("drawn as the explorer's page"):
         with before.each:

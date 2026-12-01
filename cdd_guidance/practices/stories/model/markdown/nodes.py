@@ -245,10 +245,13 @@ class MarkdownStory(Story):
 
     def load_scenarios(self, sections: List[StorySection]) -> None:
         """Take a copy of each scenario of the sections headed with this story's name, once each, with the story's
-        own background and the examples the first scenario's background shares."""
+        own background and the examples the first scenario's background shares, and keep the heading of each section
+        read anywhere but where this story was."""
         took_examples = False
         seen = set()
         for section in (section for section in sections if section.names(self)):
+            if (section.file, section.line) != (self.source.file, self.source.start_line):
+                self.headings.add(section.file, section.line)
             section.give_notes(self)
             self._take_story_backgrounds(section.story_backgrounds)
             for scenario in section.scenarios:
@@ -421,9 +424,20 @@ class MarkdownStoryMap(StoryMap):
         placed = self.descendants.stories()
         for story in placed:
             story.load_scenarios(sections)
+        self._keep_tree_headings(sections)
         self._keep_unplaced([section for section in sections if not any(section.names(story) for story in placed)])
         if not self.increments and StoryMapFiles(root).thin_slicing() is not None:
-            self.slicing = ThinSlice.from_folder(root, self, root)
+            # Each increment names its thin slice from base, as every other node of the map names its file.
+            self.slicing = ThinSlice.from_folder(root, self, base or root)
+
+    def _keep_tree_headings(self, sections: List[StorySection]) -> None:
+        """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading
+        names it (``# Sub-epic: Pay``)."""
+        epics = self.descendants.epics()
+        for section in (section for section in sections if section.tree_heading is not None):
+            name, line = section.tree_heading
+            for epic in (epic for epic in epics if epic.name.strip() == name.strip()):
+                epic.headings.add(section.file, line)
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the

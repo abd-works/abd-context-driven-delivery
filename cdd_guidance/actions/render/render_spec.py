@@ -1259,6 +1259,18 @@ _CANVAS_SCENARIOS = """\
 | one copy | 1 |
 | three copies | 3 |
 """
+# The scenarios of Find Book, held in the scenarios file of its sub-epic, Browse Books, which is named for no story.
+_CANVAS_SUB_EPIC_FILE = "story_tests/browse-books/browse_books_story.test.md"
+_CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
+
+## Story: Find Book
+
+#### Scenario: Find a book by its title
+
+*Given* the ++shelf++ holds ++two books++
+*When* the **Customer** searches for a title
+*Then* the book with that title is listed
+"""
 # The UX map the canvas is drawn with: the book list shows its story; find book shows the scenario the comment is not on.
 _CANVAS_UX_MAP = {
     "name": "Bookshop",
@@ -1276,6 +1288,7 @@ with description("A comment a person left on a published design canvas") as self
         files = {
             ".context/story-map.md": _CANVAS_STORY_MAP,
             _CANVAS_STORY_FILE: _CANVAS_SCENARIOS,
+            _CANVAS_SUB_EPIC_FILE: _CANVAS_SUB_EPIC_SCENARIOS,
             "ux/ux.json": json.dumps(_CANVAS_UX_MAP, indent=2),
             "ux/design-canvas/versions.json": json.dumps({"version-1": _CANVAS_LINK}),
             "ux/design-canvas/version-1/project/canvas.json": "{}",
@@ -1309,6 +1322,14 @@ with description("A comment a person left on a published design canvas") as self
     with context("anchored to a scenario's name"):
         with it("should name the scenario and the line of its heading"):
             expect(self.answer("List every book")).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
+
+    with context("anchored to a story whose scenarios its sub-epic's scenarios file holds"):
+        with it("should name that scenarios file at the story's heading"):
+            expect(self.answer("Find Book")).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L3"))
+
+    with context("anchored to a scenario its sub-epic's scenarios file holds"):
+        with it("should name that scenarios file at the scenario's heading"):
+            expect(self.answer("Find a book by its title")).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L5"))
 
     with context("anchored to an outline's row, by its example's name"):
         with it("should name the example and its outline, at the line of its row"):

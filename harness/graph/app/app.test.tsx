@@ -21,11 +21,14 @@ const foldMarks = vi.hoisted(() => ({
   // The fold actions run and commands triggered on the editor, in order.
   folding: [] as { command: string; args?: unknown }[],
   // The folding range providers and keybinding rules given to Monaco.
-  providers: [] as { language: string; provider: { provideFoldingRanges: (model: { getLinesContent: () => string[] }) => unknown } }[],
+  providers: [] as { language: string; provider: { provideFoldingRanges: (model: { uri: { toString: () => string }; getLinesContent: () => string[] }) => unknown } }[],
   keybindings: [] as { keybinding: number; command: string }[],
   // The lines a closed fold hides, as Monaco keeps them while the page shows the file.
   hidden: [] as number[],
 }));
+
+// The address of the one model the fake editor holds, as Monaco names a model by its uri.
+const FAKE_MODEL_URI = vi.hoisted(() => ({ toString: () => 'inmemory://model/1' }));
 
 // Monaco's own keys, as a chord of two parts and modifiers: the fake keeps each code as a plain number.
 const fakeMonaco = vi.hoisted(() => ({
@@ -52,7 +55,7 @@ vi.mock('@monaco-editor/react', () => ({
     onMount?: (editor: {
       getValue: () => string;
       setValue: (next: string) => void;
-      getModel: () => { getLineCount: () => number; getLineMaxColumn: (line: number) => number };
+      getModel: () => { uri: { toString: () => string }; getLineCount: () => number; getLineMaxColumn: (line: number) => number };
       getDomNode: () => HTMLElement;
       getTargetAtClientPoint: () => null;
       createDecorationsCollection: (next: FakeMark[]) => {
@@ -137,7 +140,7 @@ vi.mock('@monaco-editor/react', () => ({
       mounting.current?.({
         getValue: () => text,
         setValue: () => undefined,
-        getModel: () => ({ getLineCount: () => text.split('\n').length, getLineMaxColumn: (line) => (text.split('\n')[line - 1] ?? '').length + 1 }),
+        getModel: () => ({ uri: FAKE_MODEL_URI, getLineCount: () => text.split('\n').length, getLineMaxColumn: (line) => (text.split('\n')[line - 1] ?? '').length + 1 }),
         getDomNode: () => host.current ?? document.body,
         getTargetAtClientPoint: () => null,
         createDecorationsCollection: (next) => {
@@ -722,15 +725,16 @@ it('should leave the folds as the person left them when no lines are asked to sh
   expect(foldMarks.folding).toEqual([]);
 });
 
-it('should fold markdown by its headings, a heading in a code block being none', async () => {
-  render(<SourceView source={storyMap} violation={null} rules={[]} activeRule="" language="markdown" />);
+// The heading folds a markdown source holds are the session's (harness/graph/explorer.py NodeSource.heading_folds), read
+// as every reader of markdown reads headings; the source view folds by them, numbered as the editor's lines.
+it('should fold markdown by the heading folds its source holds, from the line the source starts on', async () => {
+  const scenarios = { ...storyMap, file: 'story_tests/remove_tickets_story.test.md', start_line: 3, end_line: 9, heading_folds: [{ anchor: 'story-delete-ticket', start_line: 3, end_line: 9 }, { anchor: 'scenario-a-ticket-is-deleted', start_line: 5, end_line: 9 }] };
+  render(<SourceView source={scenarios} violation={null} rules={[]} activeRule="" language="markdown" />);
   await screen.findByTestId('source-editor');
   const markdown = foldMarks.providers.find((each) => each.language === 'markdown');
-  const lines = ['# A', '', '## B', 'text', '', '## C', '```', '# not', '```', 'x'];
-  expect(markdown?.provider.provideFoldingRanges({ getLinesContent: () => lines })).toEqual([
-    { start: 1, end: 10 },
-    { start: 3, end: 4 },
-    { start: 6, end: 10 },
+  expect(markdown?.provider.provideFoldingRanges({ uri: FAKE_MODEL_URI, getLinesContent: () => [] })).toEqual([
+    { start: 1, end: 7 },
+    { start: 3, end: 7 },
   ]);
 });
 

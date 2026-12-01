@@ -64,6 +64,12 @@ _CONSTRUCTION_RE = re.compile(r"\bnew\s+$")
 _STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`')
 # A comment or a string, read left to right so a `//` inside a string, or a quote inside a comment, stays inside it.
 _COMMENT_OR_STRING_RE = re.compile(r"//[^\n]*|/\*.*?\*/|" + _STRING_RE.pattern, re.S)
+
+
+def _code_only(text: str) -> str:
+    """text with each comment and string blanked, every line and offset kept where it is, so only its code is read."""
+    return _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
+
 # A declared field, `name: Type;` or `name: Type = value;`, with its modifiers. Like `_BODILESS_RE`, its start stays on
 # its own line.
 _FIELD_RE = re.compile(
@@ -114,8 +120,7 @@ class CFamilyParse:
     def _read_class_heads(self) -> list[re.Match]:
         """Each `class Name` the code declares. The search reads the text with its comments and strings blanked, so
         a comment such as `so this class names none` declares no class `names`; the offsets match the text."""
-        code = _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), self._text)
-        return list(_CLASS_RE.finditer(code))
+        return list(_CLASS_RE.finditer(_code_only(self._text)))
 
     def _read_preamble(self) -> CodeBody:
         """Imports and constants above the first class, as written."""
@@ -400,10 +405,11 @@ class CFamilyParse:
             operation.load_brace_body_facts()
 
     def _apply_method_end_line(self, operation: Operation, search_from: int) -> None:
-        brace_open = self._class_body.find("{", search_from)
+        code = _code_only(self._class_body)
+        brace_open = code.find("{", search_from)
         if brace_open < 0:
             return
-        close_index = BracketStructure(self._class_body).closing_bracket(brace_open)
+        close_index = BracketStructure(code).closing_bracket(brace_open)
         if close_index is not None:
             operation.end_line = self._line_at(self._text, self._body_start + close_index)
 
@@ -524,10 +530,12 @@ class CFamilyParse:
         return len(self._text)
 
     def _brace_body(self, text: str, open_index: int) -> tuple[str | None, int]:
-        """The text inside the first `{` at or after open_index and the `}` that closes it, with where it starts."""
-        brace = text.find("{", open_index)
-        body = BracketStructure(text).braced(brace) if brace >= 0 else None
-        return (body, brace + 1) if body is not None else (None, -1)
+        """The text inside the first `{` at or after open_index and the `}` that closes it, with where it starts. The
+        braces are matched on the code alone, so a brace a string or a comment holds (`node !== '{'`) opens nothing."""
+        code = _code_only(text)
+        brace = code.find("{", open_index)
+        closing = BracketStructure(code).closing_bracket(brace) if brace >= 0 else None
+        return (text[brace + 1 : closing], brace + 1) if closing is not None else (None, -1)
 
     def _line_at(self, text: str, index: int) -> int:
         return text.count("\n", 0, index) + 1

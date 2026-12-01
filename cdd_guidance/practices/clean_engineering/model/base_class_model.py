@@ -106,6 +106,7 @@ class OoadClass(OoadNode):
         "module_helpers",
         "bold_interaction_lines",
         "bold_invariant_lines",
+        "description",
     )
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
@@ -170,6 +171,17 @@ class OoadClass(OoadNode):
     @operations.setter
     def operations(self, operations: List["Operation"]) -> None:
         self._operations.refill(operations)
+
+    @property
+    def description(self) -> str:
+        """The class's language, its definition and the terms it owns, as its card writes it under its heading: its
+        intent. It saves with the graph, so a view that shows the class, such as the story explorer's class box, reads it
+        from the graph rather than from the file."""
+        return self.intent
+
+    @description.setter
+    def description(self, text: str) -> None:
+        self.intent = text
 
     @property
     def composes_peers(self) -> bool:

@@ -217,12 +217,16 @@ class StoryRecording:
         self.story_at = 0
         self.story_total = len(story_map.descendants.stories())
         self._cursor: dict[str, int] = {}
+        # The graph node each story object was recorded as, which an increment relates to the stories it delivers.
+        self._nodes: dict[int, Node] = {}
 
     def write(self) -> None:
         for epic in self.story_map.epics:
             epic.record(self, self._in_graph.root)
         for story in self.story_map.unplaced_stories:
             story.record(self, None)
+        for increment in self.story_map.increments:
+            increment.record(self, self._in_graph.root)
 
     def announce(self, story: "Story") -> None:
         self.story_at += 1
@@ -237,7 +241,12 @@ class StoryRecording:
             story_object.type = story_object.recorded_type
         node = self._in_graph.add(story_object, node_id, Location(lines.file or ".", lines.start_line, lines.end_line or lines.start_line))
         self._align(node, story_object)
+        self._nodes[id(story_object)] = node
         return node
+
+    def node_of(self, story_object: "StoryNode") -> Optional[Node]:
+        """The graph node story_object was recorded as; none for one not recorded, such as a story of another map."""
+        return self._nodes.get(id(story_object))
 
     def _align(self, node: Node, story_object: "StoryNode") -> None:
         """Move node, story_object's node, onto the lines that declare it, since the map read it by a nearby line: a

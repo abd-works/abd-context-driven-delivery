@@ -505,7 +505,7 @@ describe('Open Several Files From Graph Nodes', () => {
     it('should read ticket.py with its folds', async () => {
       const { page, server, stop } = await selectedActivate()
       stop()
-      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, rules: true })
+      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, folds: true, rules: false })
       expect(page.state.file?.path).toBe(TICKET_CODE)
     })
 
@@ -697,7 +697,7 @@ describe("Open A Relationship's Member In Its Own File", () => {
 })
 
 describe('Show Rules Only When Asked', () => {
-  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its rules for its folds', () => {
+  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its folds', () => {
     it('should show no broken rule in ticket.py', async () => {
       const { page, stop } = await showingGraph()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))

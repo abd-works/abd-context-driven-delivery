@@ -8,14 +8,13 @@ import type { GoToFile } from '@source-view/source-callouts'
 import type { SourceLines } from '@source-view/source-folding'
 import type { Monaco } from '@monaco-editor/react'
 
-import { memberLines } from './code-outline'
 import { CommentCardView, CommentComposerView } from './comment-box-view'
 import { placeUnder, useAddCommentAction, useAddToContextAction, useFileMarks, useMarkerPresses } from './editor-comments'
 import type { CommentLines, FileCommentsActions } from './file-comments-actions'
 import { selectedMarks } from './file-marks'
 import { keepWrap, storedWrap, type ThemeFailure } from './files-theme'
 import type { FilesFoldKeys } from './files-fold-keys'
-import { calloutsOf, isStoryTest, monacoLanguageOf, rulesOf, sourceOf, violationFocusOf } from './source-of-file'
+import { calloutsOf, isStoryTest, memberFoldLines, monacoLanguageOf, rulesOf, sourceOf, violationFocusOf } from './source-of-file'
 
 // How far down the window the first line asked to show sits once the page scrolls to it: near the top, so it is plain
 // where the page went, with a line or two above it for context.
@@ -34,16 +33,18 @@ function useSelectedMarks(editor: SourceEditorInstance | null, openAround: Sourc
   }, [editor, openAround, lineCount])
 }
 
-// A code file opened with no node selected opens as an outline: its classes open and their members folded. Only a
-// newly opened text folds so; a node selected opens its own folds instead, as useOpenAround does.
-function useMembersFolded(editor: SourceEditorInstance | null, text: string, language: string, openAround: SourceLines[]): void {
+// A code file opened with no node selected opens as an outline: its classes open and their members folded, at the
+// lines the session's folds give them (memberFoldLines). Only a newly opened text, or folds newly answered for it,
+// fold so; a node selected opens its own folds instead, as useOpenAround does.
+function useMembersFolded(editor: SourceEditorInstance | null, file: SessionFileData, openAround: SourceLines[]): void {
   const selected = useRef(openAround)
   selected.current = openAround
+  const members = useMemo(() => memberFoldLines(file), [file])
+  const folded = members.join(',')
   useEffect(() => {
-    const members = memberLines(text, language)
     if (!editor || selected.current.length || !members.length) return
     editor.trigger('files-outline', 'editor.fold', { selectionLines: members.map(line => line - 1), levels: 1 })
-  }, [editor, text, language])
+  }, [editor, file.text, folded])
 }
 
 // The open file in the graph explorer's source view, folding as Monaco folds its language, with the project's fold keys:
@@ -111,7 +112,7 @@ export function FileSourceView({
   useFileMarks(editor, file)
   useMarkerPresses(editor, held, open)
   useSelectedMarks(editor, openAround, source.end_line)
-  useMembersFolded(editor, file.text, monacoLanguageOf(file), openAround)
+  useMembersFolded(editor, file, openAround)
   const firstShown = openAround[0]?.start ?? 0
   useEffect(() => {
     if (!editor || !firstShown) return

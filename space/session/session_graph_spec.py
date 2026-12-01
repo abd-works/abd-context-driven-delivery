@@ -14,11 +14,12 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import contain, equal, expect, raise_error
+from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph.explorer import ExplorerEntry
+from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.files.session_file import VIEWER_SHOWS_LINES, FileTooLongToShowError
@@ -74,6 +75,8 @@ with description("a session's graph"):
     with before.all:
         warmed_home = ExampleHome()
         _session_with_code().graph_trees([TICKET_FILE, BOARD_FILE])
+        # The fingerprint of the code a graph is made with is taken once in a process, when a graph is first made current.
+        _session_with_code().session_graph.current()
         warmed_home.close()
 
     with before.each:
@@ -88,6 +91,32 @@ with description("a session's graph"):
             trees = self.session.graph_trees([TICKET_FILE, BOARD_FILE])
             names = _flattened(_opened_down_to(self.session, trees, [TICKET_FILE, BOARD_FILE]))
             expect(names).to(contain("Ticket", "Board"))
+
+    # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below.
+    with context("made current with no graph saved"):
+        with before.all:
+            self.current_home = ExampleHome()
+            session = _session_with_code()
+            self.rebuilt = session.session_graph.current()
+            self.logged = session.log.path.read_text(encoding="utf-8")
+            self.again = session.session_graph.current()
+            self.logged_again = session.log.path.read_text(encoding="utf-8")
+
+        with after.all:
+            self.current_home.close()
+
+        with it("should answer that it rebuilt the whole graph, and why"):
+            expect(self.rebuilt).to(equal(GraphRebuilt("no graph is saved yet")))
+
+        with it("should write a graph line in the session log naming why"):
+            expect(self.logged).to(contain("graph rebuilt the whole graph: no graph is saved yet"))
+
+        with context("made current again with nothing changed"):
+            with it("should answer that it rebuilt nothing"):
+                expect(self.again).to(be_none)
+
+            with it("should write no other graph line"):
+                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(1))
 
     with context("asked for the trees of no file"):
         with it("should answer no tree"):

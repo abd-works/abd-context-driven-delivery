@@ -349,7 +349,7 @@ export class FilesPage {
   }
 
   // The files of the nodes selected in the graph view, each once, in the order they were selected: the first is the open
-  // file, the others open beside it. Each is read with its folds, which unfold to the nodes selected in it.
+  // file, the others open beside it. Each is read with its folds, as every file is, which unfold to the nodes selected in it.
   async showNodes(selected: SelectedNode[]): Promise<void> {
     const [first, ...others] = [...new Set(selected.map(node => node.lines.path))]
     if (!first) return
@@ -363,7 +363,8 @@ export class FilesPage {
   // A file opened below the first: one that does not read, or answers no file, is shown and told, and the others open.
   private async readBeside(path: string): Promise<SessionFileData | null> {
     try {
-      return this.withRulesAsked(await this.callouts.file(path, true, this.state.reads.crossFile))
+      const { rules, crossFile } = this.state.reads
+      return this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
     } catch (failure) {
       this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} in the Files app`, { kind: 'file_display' })
       return null
@@ -403,8 +404,7 @@ export class FilesPage {
     if (isWhiteboard(path)) return
     try {
       const { rules, crossFile } = this.state.reads
-      // A file opened from the graph view needs the folds its graph places, which only a read with rules answers.
-      const file = this.withRulesAsked(await this.callouts.file(path, rules || this.state.graph.selected.length > 0, crossFile))
+      const file = this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
       if (this.state.openPath !== path) return
       this.store.change(() => ({ file, problem: '' }))
       if (file) this.notices.fixes.showMissingLinksOf(file)
@@ -415,8 +415,7 @@ export class FilesPage {
     }
   }
 
-  // The file as the page shows it: a file opened from the graph is read with its rules for the folds the graph places,
-  // and its broken rules show only while Rules or Cross-file is on.
+  // The file as the page shows it: its broken rules show only while Rules or Cross-file is on.
   private withRulesAsked(file: SessionFileData | null): SessionFileData | null {
     const { rules, crossFile } = this.state.reads
     return file && !rules && !crossFile ? { ...file, violations: [] } : file

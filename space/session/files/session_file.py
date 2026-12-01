@@ -29,7 +29,7 @@ from space.session.files.session_files import NamedPathNotFoundError
 if TYPE_CHECKING:
     from space.session.session import Session
 
-FoldKind = Literal["class", "block"]
+FoldKind = Literal["class", "block", "section"]
 FileChangeKind = Literal["changed", "added", "removed"]
 # How difflib names each kind of change, from the text sent to the text now.
 _CHANGE_KINDS: dict[str, FileChangeKind] = {"replace": "changed", "insert": "added", "delete": "removed"}
@@ -42,7 +42,8 @@ _HEADER_LINK = re.compile(r"^\s*(?:#|//|\*)\s*(Map|Model):\s*([^\s#:]+)(?:#(\S+)
 
 class Fold:
     """Lines of a file the viewer can fold away: a class whole, or one of its operations or properties as a block, the
-    way the graph's source view folds a node's source. The viewer keeps which folds are open."""
+    way the graph's source view folds a node's source; or, in a markdown file, a heading's section. The viewer keeps
+    which folds are open."""
 
     def __init__(self, range: Range, kind: FoldKind, name: str) -> None:
         self._range = range
@@ -62,7 +63,8 @@ class Fold:
     @property
     @data_field
     def name(self) -> str:
-        """The class, operation, or property the fold holds."""
+        """The class, operation, or property the fold holds; for a heading's section, the anchor a link names the
+        heading by (``story-delete-ticket``), so the viewer finds the heading a link names without working it out."""
         return self._name
 
 
@@ -284,14 +286,22 @@ class SessionFile:
     @property
     @data_field
     def folds(self) -> list[Fold]:
-        """A fold for each class, operation, and property read in this file, in line order; none while the viewer asks
-        for no folds and no rules."""
+        """A fold for each class, operation, and property read in this file, and in a markdown file for each heading's
+        section, as every reader of markdown finds it (*MarkdownText.sections*), in line order; none while the viewer
+        asks for no folds and no rules."""
         if not self._reads_graph:
             return []
         kinds = self._fold_kinds
         nodes = [node for node in self._nodes() if node.type in kinds and node.end_line > node.line]
-        folds = [Fold(self.range(node.line, node.end_line), kinds[node.type], node.name) for node in nodes]
+        folds = [*(Fold(self.range(node.line, node.end_line), kinds[node.type], node.name) for node in nodes), *self._section_folds()]
         return sorted(folds, key=lambda fold: (fold.range.start_line, -fold.range.end_line))
+
+    def _section_folds(self) -> list[Fold]:
+        """A fold for each heading's section of a markdown file that runs past its heading, named by its anchor."""
+        if self.language != "markdown":
+            return []
+        sections = MarkdownText(self.text).sections()
+        return [Fold(self.range(section.start_line, section.end_line), "section", section.anchor) for section in sections if section.end_line > section.start_line]
 
     @property
     def _fold_kinds(self) -> dict[str, FoldKind]:

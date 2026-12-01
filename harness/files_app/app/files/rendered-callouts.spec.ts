@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest'
 
 import { linkCalloutAt, type SourceCallout } from '@source-view/source-callouts'
 
-import { headingAnchored, markdownPage } from './markdown-page'
+import type { SessionFileData } from '@cdd/space/session/session'
+
+import { markdownPage, shownHeading } from './markdown-page'
+import { headingLineOf } from './source-of-file'
 import { FILE_PATH, RenderedCallouts, fileLinked, type RenderedReads } from './rendered-callouts'
 
 const STORY_MAP = '.context/story-map.md'
@@ -165,26 +168,28 @@ describe('Follow A Link In The Source View', () => {
   })
 })
 
-// A file a link opens beside the page opens at the heading the link names, as GitHub names a heading's anchor.
+// A file a link opens beside the page opens at the heading the link names: the session answers each heading's section as
+// a fold named by the anchor a link names it by (session.file folds of kind section, read by MarkdownText.sections), so
+// the page finds the heading's line by the anchor's name and works out no anchor of its own.
 describe('Open A Linked File At Its Heading', () => {
   const MODEL_TEXT = '# Domain Model\n\n## Catalogue\n\n#### Book <<Entity>>\n+ reprice(amount: Money): void\n\n#### Story: Add [Book](x.md) To Cart\n'
-  const page = (marked: number[] = []) => {
+  const section = (name: string, start_line: number, end_line: number) => ({ kind: 'section', name, range: { path: MODEL, start_line, end_line, content: '', anchor: '' } })
+  const model = { path: MODEL, text: MODEL_TEXT, folds: [section('domain-model', 1, 8), section('catalogue', 3, 8), section('book-entity', 5, 6), section('story-add-book-to-cart', 8, 8)] } as unknown as SessionFileData
+  const page = (shownLine: number) => {
     const drawnPage = document.createElement('div')
-    drawnPage.innerHTML = markdownPage(MODEL_TEXT, marked)
+    drawnPage.innerHTML = markdownPage(MODEL_TEXT, [8], 1, shownLine)
     return drawnPage
   }
 
-  it('should find the heading whose anchor the link names', () => {
-    expect(headingAnchored(page(), 'book-entity')?.textContent).toBe('Book <<Entity>>')
+  it("should open at the line of the session's section the link's anchor names", () => {
+    expect(headingLineOf(model, 'story-add-book-to-cart')).toBe(8)
   })
 
-  it("should read a heading by the words it shows, a link's words and not the mark of its callouts", () => {
-    const drawnPage = page([8])
-    drawnPage.querySelector('.rendered-callout-mark')!.textContent = 'Book'
-    expect(headingAnchored(drawnPage, 'story-add-book-to-cart')?.tagName).toBe('H4')
+  it('should show the heading drawn from that line, whatever marks its callouts add', () => {
+    expect(shownHeading(page(5))?.textContent).toBe('Book <<Entity>>')
   })
 
-  it('should find none for an anchor no heading has, or no anchor', () => {
-    expect([headingAnchored(page(), 'cart-line'), headingAnchored(page(), '')]).toEqual([null, null])
+  it('should open at no line for an anchor no section has, or no anchor, and show no heading', () => {
+    expect([headingLineOf(model, 'cart-line'), headingLineOf(model, ''), shownHeading(page(0))]).toEqual([0, 0, null])
   })
 })

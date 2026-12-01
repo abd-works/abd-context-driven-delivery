@@ -798,7 +798,7 @@ class _DescribedDomain:
         else:
             block = self._blocks.add(aggregate, tactical, kind, location)
             block.set_fact(DESCRIBED_FACT, True)
-        self._read_operations(document, block, oclass)
+        self._read_members(document, block, oclass)
         self._described.append((block, key[1], self._named_in_card(oclass)))
         if kind == "EntityRoot":
             self._roots[key] = block
@@ -809,9 +809,20 @@ class _DescribedDomain:
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
         return next((block for block in found if block.type in _BLOCK_KINDS and block.name == name and not block.has_fact(DESCRIBED_FACT)), None)
 
+    def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
+        """Each property the card declares, then each domain operation, under its block at the line that declares it, so
+        a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
+        a scenario's realization that names an operation links its step to it, as a story test's step links to the code
+        it calls."""
+        for prop in oclass.properties:
+            prop.keep_owner()
+            line = prop.line or block.source.start_line
+            node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{oclass.name}", Location(document.relative, line, line))
+            node.read_at(MODEL_FIDELITY)
+            self._edges.link("owns", block, node)
+        self._read_operations(document, block, oclass)
+
     def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
-        """Each domain operation the card declares, under its block at the line that declares it, so a scenario's
-        realization that names the operation links its step to it, as a story test's step links to the code it calls."""
         for operation in oclass.operations:
             operation.keep_owner()
             operation.source_facts.load()

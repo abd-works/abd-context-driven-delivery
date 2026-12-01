@@ -1,9 +1,10 @@
 """One project's story canvas, rendered in one call: what the UX practice's mockup fidelity runs in the claude_design
 format.
 
-``ProjectStoryCanvas(project_root, ux_root, stories_root, fixtures, scope).render(screens)``:
+``ProjectStoryCanvas(project_root, ux_root, stories_root, graph, fixtures, scope).render(screens)``:
 
-1. reads the story map below the Stories practice's root, with each story's scenario file, and the UX map
+1. reads the story map from the session's knowledge graph (*StoryCanvasGraph*), its Stories nodes with the screens each
+   is shown on, the classes its steps name and invoke and the examples they observe, and the UX map
    (``<ux root>/ux.json``), stopping with *UxMapNotFound* or *UxMapUnreadable*, naming the file, when it is missing
    or is not a JSON object;
 2. takes the working version of the UX root's design canvas (``CanvasVersions.working()``), the latest while it is
@@ -16,7 +17,8 @@ format.
    ``project/screen-sources.json``), writes each story's prototype screen (*StoryScreen*) to
    ``project/screens/<slug>.dc.html`` and names it as that screen's prototype in ``ux.json``;
 5. renders the story map and the story explorer (*ClaudeDesignStoryMap*), whose step groups CDD derives from the
-   scenarios, with each story's and scenario's ``path:line`` in its scenario file for the explorer's open request;
+   scenarios, with each scenario's ``path:line``, where its node is written, and each story's, the line of its
+   scenarios' file that names it, for the explorer's open request;
 6. walks the screens at every step group and writes the report to ``walk.md`` in the version's folder.
 
 See ``story_canvas.md`` beside this file, *Steps*.
@@ -31,17 +33,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
-from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.story_map_files import story_line
-from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
+from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.versions import CanvasVersion, CanvasVersions
+from harness.graph.graph import Graph
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
@@ -71,10 +73,6 @@ class FixturesNotBuilt(RuntimeError):
 
 class ScreenNotOnUxMap(ValueError):
     """A prototype screen was handed for a slug the UX map holds no screen for, so no story would show it."""
-
-
-class StoryMapNotFound(FileNotFoundError):
-    """The Stories practice's root holds no markdown story map to draw the canvas from."""
 
 
 class ProjectRootNotAbsolute(ValueError):
@@ -171,14 +169,16 @@ class RenderedStoryCanvas:
 @dataclass
 class ProjectStoryCanvas:
     """A project's story canvas: the project's root, the UX practice's root (where the canvas versions and ``ux.json``
-    live), the Stories practice's root (where the story map lives), the pattern's fixtures builder, and the scope the
-    canvas covers, which names it: none for the whole repository (``ux-mockup``), else the increment, feature, epic or
-    module's name (``{scope}-ux-mockup``); and the one *theme* every screen is drawn in, ported prototype and mounted
-    view alike (empty for each markup's own)."""
+    live), the Stories practice's root (where the story map lives, which the fixtures bundle is recorded as built
+    from), the session's knowledge graph, holding the Stories and UX practices the canvas is drawn from, the pattern's
+    fixtures builder, and the scope the canvas covers, which names it: none for the whole repository (``ux-mockup``),
+    else the increment, feature, epic or module's name (``{scope}-ux-mockup``); and the one *theme* every screen is
+    drawn in, ported prototype and mounted view alike (empty for each markup's own)."""
 
     project_root: Path
     ux_root: Path
     stories_root: Path
+    graph: Graph
     fixtures: CanvasFixtures
     scope: str = ""
     theme: str = ""
@@ -194,7 +194,8 @@ class ProjectStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already
         there. Stops with *FixturesNotBuilt* before anything is rendered when the fixtures cannot be built."""
         screens = {slug: self._themed(screen) for slug, screen in (screens or {}).items()}
-        story_map = self.story_map()
+        story_graph = StoryCanvasGraph(self.graph)
+        story_map = story_graph.drawn_on(StoryMap())
         ux_document = self._ux_document()
         self._check_on_ux_map(screens, ux_document)
         version = CanvasVersions.in_practice_root(self.ux_root, self.scope).working()
@@ -203,9 +204,10 @@ class ProjectStoryCanvas:
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_document)
         ux_map = JsonUxMap().parse(ux_document)
-        setup = StoryCanvasSetup(workspace=str(version.folder), ux_map=ux_map, sources=self.sources(story_map), title=version.title,
-                                  files_root=self.project_root)
-        written = json.loads(ClaudeDesignStoryMap(setup=setup).render(story_map))
+        setup = StoryCanvasSetup(workspace=str(version.folder), ux_map=ux_map, title=version.title, story_graph=story_graph)
+        canvas = ClaudeDesignStoryMap(setup=setup).drawn_from_graph()
+        canvas.sources = self.sources(canvas)
+        written = canvas.files()
         for path, text in written.items():
             target = version.folder / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -222,30 +224,20 @@ class ProjectStoryCanvas:
         beside = dataclasses.replace(screen.beside, theme=self.theme) if screen.beside is not None else None
         return dataclasses.replace(screen, theme=self.theme, beside=beside)
 
-    def story_map(self) -> StoryMap:
-        """The story map below the Stories practice's root, with each story's scenario file, and the scenarios its story
-        files in code write merged in as the Stories practice merges them (``ProjectStoryFiles.with_code_scenarios``);
-        the story files in code are the map when no markdown map is there."""
-        read = MarkdownStoryMap().read_folder(self.stories_root, self.project_root) or StoryMap()
-        story_map = Stories().story_files(self.project_root).with_code_scenarios(read, self.stories_root)
-        if not story_map.epics:
-            raise StoryMapNotFound(f"{self.stories_root} holds no story map and no story test to draw the story canvas from.")
-        return story_map
-
-    def sources(self, story_map: StoryMap) -> Dict[str, str]:
-        """Where each story (``Story``) and scenario (``source_key``) starts in its scenario file, as an absolute
-        ``path:line``: a scenario at its own heading or call; a story at the line that names it in the first of its
-        scenarios' files that names it, else at the first line of its first scenario's file."""
+    def sources(self, canvas: ClaudeDesignStoryMap) -> Dict[str, str]:
+        """Where each story (``Story``) and scenario (``source_key``) of canvas, drawn from the graph, starts in its
+        scenario file, as an absolute ``path:line``: a scenario where its node is written, at its own heading or call; a
+        story at the line that names it in the first of its scenarios' files that names it, else at the first line of its
+        first scenario's file."""
         found: Dict[str, str] = {}
-        for story in story_map.descendants.stories():
+        for story in canvas.descendants.stories():
             files = []
             for scenario in story.scenarios:
-                source = scenario.source
-                if source is None or not source.file:
+                place = canvas.story_graph.place_of(scenario)
+                if not place:
                     continue
-                file = (self.project_root / source.file).resolve()
-                found[source_key(story, scenario)] = f"{file.as_posix()}:{source.start_line}"
-                files.append(file)
+                found[source_key(story, scenario)] = place
+                files.append(Path(place.rsplit(":", 1)[0]))
             if files:
                 found[story.name] = _story_place(files, story.name)
         return found

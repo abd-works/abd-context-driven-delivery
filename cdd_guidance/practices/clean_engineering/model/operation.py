@@ -122,6 +122,7 @@ class Operation(InvariantHolder, OoadNode):
         "return_type",
         "value_type",
         "body_text",
+        "concept",
     )
 
     def __init__(self, name: str, sequential_order: int = 0, return_type: str = "") -> None:
