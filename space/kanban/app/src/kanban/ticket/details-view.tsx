@@ -2,6 +2,7 @@ import { ItemBarView } from '../backlog-item/backlog-item-view'
 import { useBoard } from '../shared/board-context'
 import { ExpandIcon } from '../shared/icons'
 import { PracticeGridView } from './practice-grid-view'
+import { SubjectCommentView } from './subject-comment-view'
 import type { TicketClient } from './ticket-client'
 import { slugsOf } from './tile-client'
 
@@ -32,6 +33,9 @@ function TicketBarView({ ticket }: { ticket: TicketClient }) {
         <div className="details-title">
           <h2>{ticket.title}</h2>
           <TicketPlaceView ticket={ticket} />
+          <div className="ticket-comment">
+            <SubjectCommentView ticket={ticket} subject={ticket.prompts.comment_subject} />
+          </div>
         </div>
         <TicketNotesView ticket={ticket} />
       </div>

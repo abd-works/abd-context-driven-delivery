@@ -289,6 +289,13 @@ class FileComments:
     @mcp
     @agent_tool
     @noSessionLog
+    def show(self) -> FileComments:
+        """Return every comment of the session, on lines of files and on subjects such as violations and tickets, each with whether it is not sent, sent, or processed."""
+        return self
+
+    @mcp
+    @agent_tool
+    @noSessionLog
     def about(self, subject: str) -> list[SubjectComment]:
         """List the comments on subject, something that is not lines of a file, such as ticket checkout-flow, as its comment_subject names it, each with whether it is not sent, sent, or processed."""
         return [comment for comment in self.subject_comments if comment.anchor == subject]

@@ -1,0 +1,27 @@
+/* The comment box every page comments with (comment-box-view.tsx). Each page names its colours and spacing with its own
+   tokens, so each value reads the Files app's token, then the board's, then a plain value. */
+.comment-box {
+  position: absolute;
+  z-index: 20;
+  width: min(32rem, 80%);
+  display: grid;
+  gap: var(--space-2xs, 4px);
+  padding: var(--space-xs, 8px);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--select, var(--accent));
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+.comment-box.is-inline { position: static; width: auto; margin-top: var(--space-2xs, 4px); box-shadow: none; }
+.comment-box-head { display: flex; justify-content: space-between; gap: var(--space-xs, 8px); font-family: var(--font-mono, var(--mono, monospace)); font-size: var(--text-xs, 12px); color: var(--muted); overflow-wrap: anywhere; }
+.comment-box textarea { min-height: 4rem; font: inherit; padding: var(--space-2xs, 4px); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); resize: vertical; background: var(--bg); color: var(--text); }
+.comment-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs, 4px); }
+.comment-state.is-not_sent { color: var(--warning); }
+.comment-state.is-sent { color: var(--select, var(--progress, var(--accent))); }
+.comment-state.is-processed { color: var(--success, var(--done)); }
+.comment-button-place { display: contents; }
+.comment-button-place > .comment-box { grid-column: 1 / -1; flex-basis: 100%; }
+.comment-button.is-not_sent { color: var(--warning); }
+.comment-button.is-sent { color: var(--select, var(--progress, var(--accent))); }
+.comment-button.is-processed { color: var(--success, var(--done)); }

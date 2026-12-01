@@ -2,7 +2,7 @@
  * Maintain Tickets at the browser tier: what a person does on the board page to keep a ticket up to date.
  *
  * Scenarios: story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md,
- * the stories Edit Ticket Text, Reorder Tickets In Column, Delete Ticket, and Tag Ticket Session. The Python tiers
+ * the stories Edit Ticket Text, Reorder Tickets In Column, Delete Ticket, Comment On Ticket, and Tag Ticket Session. The Python tiers
  * replay them from maintain-tickets.story.shared.py; here each scenario is one test, done on the page.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { catchFilesAppLinks, card, dragCard, expect, fixtureRoot, openWholeBoard, openCardOf, readBoardAgain, resetSessions, step, test, toast, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
+import { catchFilesAppLinks, card, dragCard, expect, FakeChat, fixtureRoot, openBoard, openWholeBoard, openCardOf, readBoardAgain, resetSessions, step, test, toast, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 const sessions = join(fixtureRoot, '.sessions')
@@ -414,6 +414,52 @@ test.describe('Tag Ticket Session', () => {
     })
     await step(page, "Then pet-visits' card shows the tags billing and urgent", async () => {
       await expect(tagsOf(page, 'pet-visits')).toHaveText(['billing', 'urgent'])
+    })
+  })
+})
+
+// The comment box on the ticket's details is the one the Files app comments with; the comment is kept in checkout-flow's
+// session and sent by Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
+test.describe('Comment On Ticket', () => {
+  let chat: FakeChat
+
+  test.beforeAll(async ({ playwright, baseURL }) => {
+    chat = new FakeChat(await playwright.request.newContext({ baseURL }), 'ticket-comment-chat', 'Ticket comment chat')
+    await chat.start()
+  })
+
+  test.afterAll(() => chat.stop())
+
+  const ticketComment = (page: Page) => page.locator('.details-bar .ticket-comment')
+
+  test('Comment on a ticket and send it to the chat', async ({ page }) => {
+    let before = 0
+    await step(page, "Given the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.", async () => {
+      writeInto(sessionFile('checkout-flow', 'checkout-flow.md'), '# Checkout flow\n\nPay for the basket.\n')
+      await openBoard(page)
+      await expect(page.locator('.details-bar h2')).toHaveText('Checkout flow')
+    })
+    await step(page, 'And a chat is connected', async () => {
+      await waitForChat(page, chat)
+      before = chat.received.length
+    })
+    await step(page, 'When the Person comments Split out the refunds on checkout-flow and sends it', async () => {
+      await ticketComment(page).getByRole('button', { name: 'Comment' }).click()
+      const box = ticketComment(page).getByRole('group', { name: 'New comment' })
+      await expect(box).toContainText('Comment on ticket checkout-flow')
+      await box.getByRole('textbox', { name: 'Comment' }).fill('Split out the refunds')
+      await box.getByRole('button', { name: 'Add and send' }).click()
+    })
+    await step(page, "Then the chat's prompt is filled with one message, for the person to edit and send, holding the comment Split out the refunds", async () => {
+      await expect.poll(() => chat.received.length - before).toBe(1)
+      expect(chat.received[before].text).toContain('Split out the refunds')
+    })
+    await step(page, "And the message names the ticket checkout-flow, its title Checkout flow, the stage it is in, its text Pay for the basket., and checkout-flow's session", async () => {
+      const message = chat.received[before].text
+      for (const part of ['ticket checkout-flow', 'Checkout flow', 'Pay for the basket.', 'session=.sessions/checkout-flow/session.json']) expect(message).toContain(part)
+    })
+    await step(page, 'And checkout-flow shows the comment as sent', async () => {
+      await expect(ticketComment(page).getByRole('button', { name: 'Comment, sent' })).toBeVisible()
     })
   })
 })
