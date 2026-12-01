@@ -49,10 +49,6 @@ STORY_TESTS_FOLDER = "story_tests"
 _MARKDOWN = ".md"
 # A story's own markdown file: `submit_order_story.test.md`, `submit_order_story.spec.md`.
 STORY_FILE_SUFFIXES = ("_story.test.md", "_story.spec.md")
-# How a story's acceptance test ends, in each language a story is tested in.
-STORY_TEST_SUFFIXES = ("_story.test.py", "_story.test.ts")
-# How a shared story file ends, the scenarios of a sub-epic's stories that every tier replays, in each language.
-SHARED_STORY_SUFFIXES = (".story.shared.py", ".story.shared.ts", ".story.shared.js")
 # A line that heads a story in a story file: a markdown heading, or a comment line in code (`* Story: …`, `# Story: …`).
 _STORY_HEADING = re.compile(r"^\s*(?:#+|\*+|//+)\s*Story:\s*(.+?)\s*$")
 # The markdown a map's increments are written in, in the order a folder is searched for them.
@@ -127,10 +123,6 @@ class StoryMapFiles:
             return own
         return sorted(path for path in self._markdown_below() if is_story_map_file(path))
 
-    def story_files_below(self) -> List[Path]:
-        """Each story's own markdown file in this folder and the folders below it."""
-        return sorted(path for path in self._markdown_below() if path.name.endswith(STORY_FILE_SUFFIXES))
-
     def thin_slicing(self) -> Optional[Path]:
         """The markdown that slices the map into increments: `thin-slicing.md` (or `thin-slice.md`, `thin-slices.md`,
         `increments.md`, in that order), in this folder, else the first in the folders below it; none when there is
@@ -163,16 +155,6 @@ class StoryMapFiles:
         `.context`."""
         for walked in self.story_folders():
             yield from self._markdown_in(walked)
-
-    def story_tests_below(self) -> List[Path]:
-        """Each story's acceptance test in this folder and the folders below it, and in the `story_tests` beside a
-        project's `.context`."""
-        return sorted(path for walked in self.story_folders() for path in self._files_in(walked, STORY_TEST_SUFFIXES))
-
-    def shared_stories_below(self) -> List[Path]:
-        """Each shared story file in this folder and the folders below it, and in the `story_tests` beside a project's
-        `.context`."""
-        return sorted(path for walked in self.story_folders() for path in self._files_in(walked, SHARED_STORY_SUFFIXES))
 
     def _markdown_in(self, top: Path) -> Iterator[Path]:
         """Every markdown file in top and the folders below it, entering each folder's `.context`, where documents are

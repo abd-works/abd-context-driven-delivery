@@ -120,3 +120,40 @@ with description("a class diagram rendered for a chat's call"):
 
         with it("should leave the drawing as it was"):
             expect(self.drawing.read_text(encoding="utf-8")).to(equal(self.before_failure))
+
+
+_STORY_MAP = """# (E) Manage Customer Orders
+
+## (E) Place New Order
+
+### (S) Customer --> Browse Product Catalog
+"""
+
+
+with description("a story map drawn in a worker process for a chat's call in a session"):
+    # The server draws the map from the session's knowledge graph and hands it, with each part's links, to the worker,
+    # which only lays it out: the worker never opens a graph.
+    with before.all:
+        from space.session.spec_support.throwaway_project import ThrowawayProject
+
+        self.project = ThrowawayProject()
+        folder = self.project.root / ".context"
+        folder.mkdir()
+        (folder / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
+        (folder / "orders").mkdir()
+        (folder / "orders" / "browse_product_catalog_story.test.md").write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
+        call = ToolCall({}, self.project.root, ToolRequest(answers_a_chat=True))
+        self.results = Render().for_call(call).render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+        self.drawing = (folder / "story-map.drawio").read_text(encoding="utf-8")
+
+    with after.all:
+        self.project.close()
+
+    with it("should link each story to its own file, as its node in the graph places it"):
+        expect(self.drawing).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+
+    with it("should link each epic to its entry in the story map"):
+        expect(self.drawing).to(contain('link="story-map.md#e-manage-customer-orders"'))
+
+    with it("should say nothing of a drawing drawn without links"):
+        expect(self.results[0].unlinked).to(equal(""))

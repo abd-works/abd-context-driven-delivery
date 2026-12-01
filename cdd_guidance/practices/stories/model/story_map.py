@@ -29,6 +29,7 @@ from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 
 from .name_facts import NameFacts
+from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .story_copies import StoryCopies
 from .story_map_files import source_at
@@ -45,9 +46,8 @@ if TYPE_CHECKING:
 
     from space.session.practices.practice_session_output import FidelitySessionOutput
 
-# The edge a UX map records from a story to the screen or control it is shown on, and the type of a screen's node.
-_SHOWN_ON = "shownOn"
-_SCREEN = "Screen"
+# The fact an epic keeps of the estimate a shaping outline gives it, which a drawing of the map lays out.
+ESTIMATE_FACT = "estimate"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
 # A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
@@ -163,6 +163,9 @@ class StoryNode(ModelNode, ABC):
         # writes it back unchanged.
         self.description_text: str = ""
         self.evidence: List[str] = []
+        # Where the node of the knowledge graph this part was made from links it (*GraphStoryLinks*); none for a part
+        # read from a file, which no node made.
+        self.node_links = NodeLinks()
 
     def load_map_facts(self) -> None:
         """Keep the facts the story map's rules read about this node (*NameFacts*): a node of no layer holds no children
@@ -1095,15 +1098,13 @@ class Story(CodeHeld):
         self.headings = Headings()
         self._backgrounds = ModelChildren(self, "background")
         self._scenarios = ModelChildren(self, "scenarios")
-        # The screens the story it was copied from was shown on, since a copy into another format is on no graph.
-        self._screens: List["Node"] = []
         # The story tests in code that write its scenarios, as paths from the project: the knowledge graph places them
         # (*GraphStoryMap*); none on a story read from its file.
         self.story_test_files: List[str] = []
 
     def _copy_fields(self, original: "Story", copy_part: CopyPart) -> None:
         self.sequential_order, self.story_type = original.sequential_order, original.story_type
-        self._screens = original.screens
+        self.node_links = original.node_links
         self.actors, self.domain_terms, self.evidence = list(original.actors), list(original.domain_terms), list(original.evidence)
         self.description_text = original.description_text
         self.front_matter, self.notes = original.front_matter, original.notes
@@ -1112,16 +1113,6 @@ class Story(CodeHeld):
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.scenarios = [copy_part(scenario, type(self).scenario_class) for scenario in original.scenarios]
         self.take_code_from(original)
-
-    @property
-    def screens(self) -> List["Node"]:
-        """The UX screens the story is shown on: the screen each ``shownOn`` edge of its graph leads to, or holds the
-        control it leads to, once each; on a copy, which no graph holds, those of the story it was copied from."""
-        if self.practice is None:
-            return list(self._screens)
-        edges = self.graph.edges
-        found = (edges.nearest_of_type(edge.child, _SCREEN) for edge in edges.from_parent(_SHOWN_ON, self))
-        return list(dict.fromkeys(screen for screen in found if screen is not None))
 
     @property
     def backgrounds(self) -> List["Background"]:
@@ -1268,6 +1259,7 @@ class Epic(CodeHeld):
 
     def _copy_fields(self, original: "Epic", copy_part: CopyPart) -> None:
         self.sequential_order, self.estimate = original.sequential_order, original.estimate or ""
+        self.node_links = original.node_links
         self.headings = Headings(original.headings)
         self.description_text = original.description_text
         self.epics = [copy_part(child, type(self)) for child in original.epics]
@@ -1337,6 +1329,8 @@ class Epic(CodeHeld):
         self.load_map_facts()
         self.evidence = self._evidence_in(recording, story_file)
         node = recording.add(self, f"stories:{self.recorded_type}:{folder}:{self.name}", self.source)
+        if self.estimate:
+            node.set_fact(ESTIMATE_FACT, self.estimate)
         self.headings.record_on(node)
         recording.graph.edges.link("decomposedInto", parent, node)
         for child in self.epics:
@@ -1476,6 +1470,11 @@ class StoryMap(StoryNode, FormatAdapter):
         for epic in original.epics:
             self.epics.append(copy_part(epic, self.epic_class))
         StoryCopies(original, self).copy_increments(lambda increment: copy_part(increment, self.increment_class))
+
+    def draws_links_from(self, files: List[Path]) -> bool:
+        """Whether this format draws a render of files with links, so the render draws the map the knowledge graph
+        holds of them; a format that draws none says no."""
+        return False
 
     def placed_in(self, file: str, text: str) -> "StoryMap":
         """This map, read from text, the file called file: it keeps the text as one of its sources, and each epic and

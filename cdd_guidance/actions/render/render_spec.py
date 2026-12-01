@@ -35,6 +35,7 @@ from harness.agent_tools.recipe import RecipeLineFailed
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.data_class import data_of
+from harness.guidance.practice_formats import UNLINKED
 from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -267,20 +268,16 @@ with description("Render"):
         rendered = Stories(fidelity="scenarios").fidelities.current.render_files("markdown", str(folder), "python")
         expect(str(rendered.content)).to(contain("Scenario: Show the products in stock"))
 
-    with it("should link a rendered story map to the story files beside the map it reads"):
+    # Every link comes from a session's knowledge graph, so a render in no session has none to draw, and says so.
+    with it("should draw a story map rendered in no session without links, and say so"):
         folder = Path(tempfile.mkdtemp(prefix="render-links-"))
         story_map = folder / "story-map.md"
         story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         story_file = folder / "orders" / "browse_product_catalog_story.test.md"
         story_file.parent.mkdir(parents=True)
         story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
-        Render().render(
-            _STORIES,
-            format="drawio",
-            paths=[str(story_map)],
-            source="markdown",
-        )
-        expect((folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+        results = Render().render(_STORIES, format="drawio", paths=[str(story_map)], source="markdown")
+        expect((results[0].unlinked, 'link="' in (folder / "story-map.drawio").read_text(encoding="utf-8"))).to(equal((UNLINKED, False)))
 
 
 with description("Render publishing a whiteboard file to its board in Claude") as self:
@@ -592,6 +589,10 @@ with description("Render saving what it makes beside its source") as self:
         with it("should answer with what it made, since it has no source to save beside"):
             results = Render().render(_STORIES, format="drawio", paths=[], content=_STORY_MAP, source="md")
             expect(str(results[0].content)).to(contain("mxGraphModel"))
+
+        with it("should say it drew the text without links, since the knowledge graph holds no node of it"):
+            results = Render().render(_STORIES, format="drawio", paths=[], content=_STORY_MAP, source="md")
+            expect(results[0].unlinked).to(equal(UNLINKED))
 
 
 with description("A render whose worker process failed"):

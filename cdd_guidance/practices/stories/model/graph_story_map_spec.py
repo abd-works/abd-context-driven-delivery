@@ -137,7 +137,7 @@ with description("a story map shown from the knowledge graph") as self:
 
     with context("opened on the story map file"):
         with before.all:
-            self.shown = GraphStoryMap(self.tree, self.fixture.root / _MAP_FILE, self.fixture.root).story_map()
+            self.shown = GraphStoryMap(self.tree, [self.fixture.root / _MAP_FILE], self.fixture.root).story_map()
             self.read = MarkdownStoryMap().opened_from(self.fixture.root / _MAP_FILE, self.fixture.root)
 
         with it("should show the epics, sub-epics and stories the story map holds"):
@@ -170,7 +170,7 @@ with description("a story map shown from the knowledge graph") as self:
 
     with context("opened on a scenarios file"):
         with before.all:
-            self.shown = GraphStoryMap(self.tree, self.fixture.root / _SCENARIOS_FILE, self.fixture.root).story_map()
+            self.shown = GraphStoryMap(self.tree, [self.fixture.root / _SCENARIOS_FILE], self.fixture.root).story_map()
             self.read = MarkdownStoryMap().opened_from(self.fixture.root / _SCENARIOS_FILE, self.fixture.root)
             self.scenario = _first_scenario(self.shown, "Cancel Order")
 

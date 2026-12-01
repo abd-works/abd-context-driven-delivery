@@ -26,6 +26,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     ThinSliceSurface,
 )
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
+from cdd_guidance.practices.stories.model.node_links import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap, StoryType
 from harness.annotations.name import Name
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
@@ -124,8 +125,9 @@ class DrawIOStory(LaidOutStory):
         for order, (name, path) in enumerate(links.screen_files(self)):
             top = self.y + self.size + self.screen_gap + order * (self.screen_height + self.screen_gap)
             vertex = DrawIOStoryMap.Vertex.make(f"{cell_id}/screen/{Name(name).title_slug}", name, self.x, top, self.size, self.screen_height, self.screen_style)
-            vertex.link = links.relative(path)
-            vertex.code_link = links.code_link(vertex.link)
+            target = LinkTarget(path)
+            vertex.link = links.written(target)
+            vertex.code_link = links.code_link(target)
             drawn.append(vertex)
         return drawn
 
@@ -370,9 +372,9 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             if self.node is None:
                 return
             self.entry = links.entry_for(self.node)
-            story_file = links.story_file(self.node) if isinstance(self.node, Story) else ""
-            self.link = story_file or self.entry
-            self.code_link = links.code_link(self.link)
+            target = links.target(self.node)
+            self.link = links.written(target)
+            self.code_link = links.code_link(target)
 
         def draw_on(self, page: DrawioPage) -> None:
             """This vertex as a cell of page; a linked one inside the UserObject that carries its links."""
@@ -396,13 +398,20 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
     def story_floor(self) -> int:
         return DrawIOStory.shaping_row_y if self.has_outline_estimates else DrawIOStory.row_y
 
+    def draws_links_from(self, files: List[Path]) -> bool:
+        """A drawing links each cell of a map, whichever story files it is drawn from."""
+        return True
+
+    def draws_links_of(self, model: StoryMap) -> bool:
+        return True
+
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """Draw the story map. Written in a folder, each epic, sub-epic, and story cell links to its ``story-map.md``
         entry there, and a story to its own file when one exists. With no target file, the cell has no link. Each cell
         the previous drawing held stays where it stood there, so the cards a person moved stay put."""
         drawn = self.copy_of(canonical)
         if written.folder is not None:
-            drawn.links = StoryMapLinks(drawn, str(written.folder))
+            drawn.links = StoryMapLinks(written.folder)
         drawn.kept_places = _KeptPlaces.from_text(written.previous or None)
         return drawn.save()
 
