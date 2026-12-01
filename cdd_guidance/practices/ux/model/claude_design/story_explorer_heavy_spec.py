@@ -358,7 +358,7 @@ with description("a story explorer whose steps link domain terms to their classe
 
         with it("should unfold a member's lines when the member is clicked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].members[0].fold)); const member = boxes()[0].sections[0].members[0]; return [member.open, member.mark, member.detail.map((part) => part.text).join('')];")
-            expect(shown).to(equal([True, "▾", "    + total"]))
+            expect(shown).to(equal([True, "▾", "    // the total grows by the line's price"]))
 
     with context("whose box's right-hand edge is dragged"):
         with it("should open each box 360px wide"):
@@ -439,3 +439,69 @@ with description("a story explorer whose steps link domain terms to their classe
     with context("whose step group has no realization"):
         with it("should show no realization toggle"):
             expect(_clicked(self.explorer, "return steps()[1].hasRealization;")).to(equal(False))
+
+
+# Runs the explorer's Component in Node with the test build stood in for (CanvasTests answering mode's results, or no
+# test build at all for "none"), presses the scenario's test button, and prints the marks and checks it then draws.
+_TESTED = """
+const code = require('fs').readFileSync(0, 'utf8');
+const mode = process.argv[1];
+const document = { createElement() { return {}; }, head: { appendChild(script) { setTimeout(() => script.onerror(), 0); } } };
+const window = { location: { hash: '' }, localStorage: { getItem() { return null; } } };
+const then = { step: 'Then the cart holds Atlas and Ace', passed: mode === 'pass', message: mode === 'pass' ? '' : 'expected [ Atlas ] to deeply equal [ Atlas, Ace ]' };
+if (mode !== 'none') globalThis.CanvasTests = { test: async () => [then] };
+class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
+const Component = new Function('DCLogic', 'window', 'document', code + '; return Component;')(DCLogic, window, document);
+const explorer = new Component();
+const untested = explorer.renderVals().rows.find((row) => row.is_scenario);
+(async () => {
+  await untested.test();
+  const rows = explorer.renderVals().rows;
+  const scenario = rows.find((row) => row.is_scenario);
+  console.log(JSON.stringify({ untested: untested.resultMark, story: rows.find((row) => row.is_story).resultMark,
+    scenario: [scenario.resultMark, scenario.resultTitle], checks: rows.filter((row) => row.checks.length).map((row) => [row.label, row.checks.map((check) => check.text)]) }));
+})();
+"""
+
+
+def _tested(mode: str) -> dict:
+    files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=_ux_map())).render(_story_map()))
+    code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+    answer = subprocess.run(["node", "-e", _TESTED, mode], input=code, capture_output=True, text=True, check=True)
+    return json.loads(answer.stdout)
+
+
+with description("a story explorer whose scenarios a reader tests") as self:
+    with it("should mark a scenario not yet tested as having no result"):
+        expect(_tested("pass")["untested"]).to(equal("no result"))
+
+    with context("that a reader tests, whose Thens pass"):
+        with before.all:
+            self.tested = _tested("pass")
+
+        with it("should mark the scenario passed"):
+            expect(self.tested["scenario"][0]).to(equal("✓"))
+
+        with it("should mark its story passed"):
+            expect(self.tested["story"]).to(equal("✓"))
+
+        with it("should show each Then passed under the step group that holds it"):
+            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the cart holds Atlas and Ace"]]]))
+
+    with context("that a reader tests, whose Then fails"):
+        with before.all:
+            self.tested = _tested("fail")
+
+        with it("should mark the scenario failed"):
+            expect(self.tested["scenario"][0]).to(equal("✗"))
+
+        with it("should show the failing Then with its assertion's message under its step group"):
+            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace",
+                                                     ["✗ Then the cart holds Atlas and Ace: expected [ Atlas ] to deeply equal [ Atlas, Ace ]"]]]))
+
+    with context("that a reader tests on a canvas with no test build"):
+        with before.all:
+            self.tested = _tested("none")
+
+        with it("should mark the scenario as having no result, saying why"):
+            expect(self.tested["scenario"]).to(equal(["no result", "This canvas has no test build (fixtures/canvas-tests.js): render the canvas again to build it"]))

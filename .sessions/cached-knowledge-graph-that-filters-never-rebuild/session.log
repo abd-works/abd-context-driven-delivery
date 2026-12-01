@@ -348,3 +348,21 @@
 2026-12-01T16:55:06Z tool call-outcomes.close_month
 2026-12-01T16:55:06Z tool call-outcomes.close_month
 2026-12-01T16:55:37Z tool prompt-queue.step_done 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2820
+2026-12-01T16:56:40Z tool call-outcomes.close_month
+2026-12-01T16:56:40Z tool call-outcomes.close_month
+2026-12-01T16:57:25Z tool prompt-queue.done 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2845
+2026-12-01T16:57:29Z tool prompt-queue.add 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2853
+2026-12-01T16:57:33Z tool prompt-queue.show 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2860
+2026-12-01T16:57:44Z tool prompt-queue.assign 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2870
+2026-12-01T16:58:12Z tool prompt-queue.set_steps 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2888
+2026-12-01T16:58:14Z tool prompt-queue.show 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2890
+2026-12-01T16:59:12Z tool prompt-queue.set_steps 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2906
+2026-12-01T16:59:17Z tool prompt-queue.set_steps 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2906
+2026-12-01T16:59:22Z tool prompt-queue.show 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2907
+2026-12-01T17:00:31Z tool prompt-queue.show 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2928
+2026-12-01T17:00:38Z tool session.handoff_session 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2929
+2026-12-01T17:00:56Z tool session.read_handoff_format 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2932
+2026-12-01T17:02:03Z tool prompt-queue.set_steps 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2969
+2026-12-01T17:03:35Z tool prompt-queue.show 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2974
+2026-12-01T17:04:18Z tool prompt-queue.show 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2986
+2026-12-01T17:04:29Z tool prompt-queue.is_only_talk 26974c3d-78be-4990-84ae-09bfdfcba597 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\26974c3d-78be-4990-84ae-09bfdfcba597.jsonl 1-2986

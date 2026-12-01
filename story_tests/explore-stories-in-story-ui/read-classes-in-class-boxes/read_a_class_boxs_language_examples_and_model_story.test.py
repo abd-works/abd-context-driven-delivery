@@ -34,15 +34,15 @@ with story("Read A Class Box's Language, Examples And Model"):
         with then("Cart's class box shows Language, Examples and Model, in that order"):
             expect([self.card["language"] != "", self.examples != [], self.card["sections"] != []]).to(equal([True, True, True]))
         with and_("Language reads the definition and Model starts at the members below the rule"):
-            expect((self.card["language"], self.card["sections"][0]["m"][0]["x"])).to(equal(("A cart holds the lines a Customer picks.", "+ << composition >> lines: Line[]")))
+            expect((self.card["language"], self.card["sections"][0]["m"][0]["x"])).to(equal(("A cart holds the lines a Customer picks.", "+ add(line)")))
             self.project.remove()
     with scenario("A class box's model gathers the members under the concept each serves"):
-        with given("the domain model writes Cart's lines and add under the concept Lines"):
+        with given("the domain model writes Cart's add and lines under the concept Lines"):
             self.project = LinkedTermsProject()
             self.page = self.project.explorer()
         with when("the Person opens the term Cart in a step"):
             self.card = _data_of(self.page, "classCards")[CART_CARD]
-        with then("Cart's Model shows Lines, holding lines and add in the order the model writes them"):
+        with then("Cart's Model shows Lines, holding add and lines in the order the model writes them"):
             expect([(section["n"], [member["x"] for member in section["m"]]) for section in self.card["sections"]]).to(equal(
-                [("Lines", ["+ << composition >> lines: Line[]", "+ add(line: Line): Line"])]))
+                [("Lines", ["+ add(line)", "+ << composition >> lines: Line[]"])]))
             self.project.remove()

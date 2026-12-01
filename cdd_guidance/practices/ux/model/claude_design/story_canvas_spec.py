@@ -286,12 +286,12 @@ with description("a Claude Design story map") as self:
 
         with it("writes the card's members as one section for each concept they serve, each member's line with the lines set in under it, tabs as spaces"):
             expect(self.cards[CART_CARD]["sections"]).to(equal([{"n": "Lines", "m": [
+                {"x": "+ add(line)", "d": "    // the total grows by the line's price"},
                 {"x": "+ << composition >> lines: Line[]", "d": ""},
-                {"x": "+ add(line: Line): Line", "d": "    // the total grows by the line's price"},
             ]}]))
 
         with it("links each class the card's class depends on, in each spelling the card writes its name"):
-            expect(self.cards[CART_CARD]["links"]).to(equal({"Line": LINE_CARD, "line": LINE_CARD}))
+            expect(self.cards[CART_CARD]["links"]).to(equal({"line": LINE_CARD, "Line": LINE_CARD}))
 
         with it("writes the examples that demonstrate each class, each row with its class, columns, values and name"):
             expect(self.examples[CART_CARD][:2]).to(equal([

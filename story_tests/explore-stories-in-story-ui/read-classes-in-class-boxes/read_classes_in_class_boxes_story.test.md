@@ -107,9 +107,9 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 
 #### Scenario: A class box's model gathers the members under the concept each serves
 
-*Given* the domain model writes Cart's lines and add under the concept Lines  
+*Given* the domain model writes Cart's add and lines under the concept Lines  
 *When* the Person opens the term Cart in a step  
-*Then* Cart's Model shows Lines, holding lines and add in the order the model writes them
+*Then* Cart's Model shows Lines, holding add and lines in the order the model writes them
 
 ## Story: Narrow A Class Box's Examples To What Was Picked
 
