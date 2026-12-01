@@ -2,7 +2,7 @@
   "name": "cached-knowledge-graph-that-filters-never-rebuild",
   "title": "Cached knowledge graph that filters never rebuild",
   "scope": "feature",
-  "workpath": "harness/graph",
+  "workpath": "",
   "branch": "cached-knowledge-graph-that-filters-never-rebuild",
   "worktree": "C:\\dev\\abd-cdd-cached-knowledge-graph-t",
   "stage": "Implementation",
