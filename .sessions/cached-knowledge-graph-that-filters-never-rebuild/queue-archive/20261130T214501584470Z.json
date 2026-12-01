@@ -1,0 +1,52 @@
+{
+  "chat": "26974c3d-78be-4990-84ae-09bfdfcba597",
+  "taken_off": "2026-11-30T21:45:01.584470+00:00",
+  "prompts": [
+    {
+      "id": "1f6d490380c3",
+      "text": "Build CDR 0005: a session's knowledge graph is cached, filters never rebuild it, and a file change re-reads only that file",
+      "steps": [
+        {
+          "text": "Fix the refresh faults on every refresh: stories only in scenario files, BDD spec subject, stale written_in on model documents",
+          "state": "done"
+        },
+        {
+          "text": "Fix cross-file relinking until the differential spec passes 17 of 17",
+          "state": "done"
+        },
+        {
+          "text": "GraphManifest with content hashes, file, graph and git keys (unit, test-first)",
+          "state": "done"
+        },
+        {
+          "text": "Loud fallback to a full rebuild, with its reason in the answer and session log",
+          "state": "done"
+        },
+        {
+          "text": "SessionGraph.current(): hash, compare, refresh only the changed files",
+          "state": "done"
+        },
+        {
+          "text": "Whole graph always; format, practice and file-list changes become filters",
+          "state": "done"
+        },
+        {
+          "text": "Run again only the rules a change reaches, kept only while the differential spec stays green",
+          "state": "done"
+        },
+        {
+          "text": "Verification mode, never-stale and fallback heavy specs, timing spec and e2e example",
+          "state": "done"
+        },
+        {
+          "text": "Weigh the folded-in backlog ideas: filter indexes, blob-keyed parse cache, cached rule results, timing stories",
+          "state": "done"
+        },
+        {
+          "text": "Update graph and session context docs; run the unit tier",
+          "state": "done"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "chat": "26974c3d-78be-4990-84ae-09bfdfcba597",
+  "taken_off": "2026-11-30T23:24:57.308558+00:00",
+  "prompts": [
+    {
+      "id": "d04fcab812e9",
+      "text": "CDR 0005: fix the faults that hit every refresh \u2014 stories only in scenario files are dropped, a BDD spec's subject flips, model-document nodes keep a stale written_in",
+      "steps": [
+        {
+          "text": "Read CDR 0005, module context, refresh code, and the differential spec",
+          "state": "done"
+        },
+        {
+          "text": "Read the before run: all 17 pass on today's HEAD",
+          "state": "done"
+        },
+        {
+          "text": "Find where each fault was fixed since 482bb82bc (stories only in scenario files, BDD subject, stale written_in)",
+          "state": "done"
+        },
+        {
+          "text": "Check the differential spec catches each fault: take each fix back out in process and run its edit (all three caught, controls clean)",
+          "state": "done"
+        },
+        {
+          "text": "No edit kind missing from the differential spec, so none added",
+          "state": "done"
+        },
+        {
+          "text": "Add the missing unit example for the subject fault (tdd_graph_spec); it fails with the fix taken out, passes today",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier: only budget overruns under load, plus names_exist_spec (ruff missing from the venv), which needs the lead's OK to install",
+          "state": "done"
+        },
+        {
+          "text": "Report: where each fault was fixed, what the spec covers, before/after, unit tier",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e11de2ecb299",
+      "text": "CDR 0005: build GraphManifest test-first \u2014 candidate files per practice, content hashes, file, graph and git keys, saved inside graph.json (shape 8)",
+      "steps": [
+        {
+          "text": "Read CDR 0005, graph module context, saved_graph, practice readings",
+          "state": "done"
+        },
+        {
+          "text": "Write graph_manifest_spec examples for file key, git key, hash rules and graph key (red)",
+          "state": "done"
+        },
+        {
+          "text": "Build GraphManifest: file key, git key (worktree .git file), graph key with code fingerprint, comparison rules of \u00a73",
+          "state": "done"
+        },
+        {
+          "text": "Add PracticeReading.candidate_files(root) and each practice's override, with spec examples",
+          "state": "done"
+        },
+        {
+          "text": "Save and read the manifest inside graph.json, raise SAVED_SHAPE_VERSION to 8, round trip in saved_graph_spec (worker order/answer kept working)",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier, fix every failure: checked_graph fixture raised to shape 8; names_exist now refuses loudly when ruff is missing (shared venv lacks the checks extra); the rest only over budget under a concurrent heavy spec",
+          "state": "done"
+        },
+        {
+          "text": "Lead: install the checks extra into the shared venv, then rerun the unit tier on a quiet machine",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "7a38529bb0cb",
+      "text": "CDR 0005: loud fallback to a full rebuild \u2014 SavedGraphFile.read gives its reason, rebuilt_because in the answer, a graph line in the session log, a failed refresh marks the graph stale",
+      "steps": [
+        {
+          "text": "[interruption] Widen the code fingerprint to every module a graph build imports (such as cdd_guidance/practices/source_code and harness/guidance), so a code change there rebuilds the graph, and take the fingerprint once per server process",
+          "state": "done"
+        },
+        {
+          "text": "GraphRebuilt: one reason for each fallback, with its progress line and its log words (harness/graph/graph_rebuilt.py, unit spec)",
+          "state": "done"
+        },
+        {
+          "text": "SavedGraphFile.read and holding give the reason a saved graph cannot be used (SavedGraphUnusable) instead of None; update every caller",
+          "state": "done"
+        },
+        {
+          "text": "A load that rebuilds says why: progress 'Rebuilding the whole graph: ...' and GraphLoaded.rebuilt_because in its message",
+          "state": "done"
+        },
+        {
+          "text": "A failed refresh marks the graph stale; the next load, hold_whole, or refresh rebuilds it whole",
+          "state": "done"
+        },
+        {
+          "text": "Manifest check: more than a quarter of the candidates changed gives a whole rebuild, and its reasons come as GraphRebuilt",
+          "state": "done"
+        },
+        {
+          "text": "Session log: a graph line for each rebuild, for SessionGraph.current() to write on card 95d007820cda",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit specs touched, then the unit tier; fix every failure",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "65a23c62120c",
+      "text": "[decision required] Install ruff into the main checkout's shared venv (C:\\dev\\abd-context-driven-delivery\\.venv), so names_exist_spec can run? pyproject.toml declares it in the checks extra. The names check now refuses loudly without it (Bolt, card e11de2ecb299), so names_exist_spec fails 9 of 10 until it is installed. Recommendation: yes, install it with uv pip install --python C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe \"ruff>=0.6\".",
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "7788b5988d02",
+      "text": "[decision required] Three choices left for the live-graph stories (card ff8fa897faf2; plan: .sessions/cached-knowledge-graph-that-filters-never-rebuild/live-graph-plan.md). D3 and D5 are answered and recorded in the plan. D1: build Count Session Violations and Count Fidelity Violations From Live Graph together with story 1? Recommend yes. D2: capture the chat bar changes (Flow A) in a new heavy test of the real chat bar against the real server, or accept your own check plus claude plugin test? Recommend the heavy test, since the TDD rule's Flow A asks for one. D4: does generate end with a closing operation of its own, or reuse the chat bar's changed-artifact check? Recommend its own operation: one action, one log line, one report, and it works with no chat bar open.",
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "5ba041036625",
+      "text": "Install ruff and make it a requirement every install brings, so the names check always runs",
+      "steps": [
+        {
+          "text": "Install ruff into the shared venv (ruff 0.17.6)",
+          "state": "done"
+        },
+        {
+          "text": "Move ruff from the checks extra into the project's dependencies and drop the extra",
+          "state": "done"
+        },
+        {
+          "text": "Update cloud-setup.sh and the names check's message to the plain install",
+          "state": "done"
+        },
+        {
+          "text": "Run names_exist_spec: 10 of 10 pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

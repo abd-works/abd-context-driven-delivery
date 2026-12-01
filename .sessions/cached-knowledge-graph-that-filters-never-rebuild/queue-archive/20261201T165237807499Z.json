@@ -1,0 +1,82 @@
+{
+  "chat": "26974c3d-78be-4990-84ae-09bfdfcba597",
+  "taken_off": "2026-12-01T16:52:37.807499+00:00",
+  "prompts": [
+    {
+      "id": "3dfee55d92cb",
+      "text": "CDR 0005: fix cross-file relinking until the differential spec passes 17 of 17 \u2014 module facts on add/delete/rename, renamed class heading, renamed Python operation, renamed bounded context, renamed TypeScript file, fact order",
+      "steps": [
+        {
+          "text": "Map each named fault to the commit that fixed it",
+          "state": "done"
+        },
+        {
+          "text": "Add each fix's removal to the runner",
+          "state": "done"
+        },
+        {
+          "text": "Run each fix-removed edit one at a time (every fault caught; fact order and kept blocks only in worker mode)",
+          "state": "done"
+        },
+        {
+          "text": "Add the missing unit examples (renamed bounded context, model_written forget, kept blocks on a reopened graph, fact order)",
+          "state": "done"
+        },
+        {
+          "text": "Section 4: every linker walks kept and read-now nodes; proved by a term_links_spec example that fails with a one-sided linker",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and fix every failure",
+          "state": "done"
+        },
+        {
+          "text": "Report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "95d007820cda",
+      "text": "CDR 0005: SessionGraph.current() test-first \u2014 hash, compare with the manifest, refresh only the changed, added and removed files, or rebuild whole on a fallback",
+      "steps": [
+        {
+          "text": "Read the build's save path, the session graph and the candidate files of practices, overlays and supplements",
+          "state": "done"
+        },
+        {
+          "text": "Graph key and candidate files of a loaded graph (unit spec, red then green)",
+          "state": "done"
+        },
+        {
+          "text": "current(): hash, compare with the manifest, one refresh of the changed, added and removed files; nothing read when nothing changed (unit spec with a fake build)",
+          "state": "done"
+        },
+        {
+          "text": "current() fallbacks rebuild whole with their reason: kept_for(graph_key) refuses the saved graph, the graph is stale, more than a quarter changed",
+          "state": "done"
+        },
+        {
+          "text": "The worker saves the manifest with the graph: the build order carries the manifest hashed before the read",
+          "state": "done"
+        },
+        {
+          "text": "SessionGraph.current() writes ChatLog.graph_rebuilt for each rebuild",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and the differential spec (graph_incremental_heavy_spec.py)",
+          "state": "done"
+        },
+        {
+          "text": "Report card 95d007820cda as Bolt (graph_trees answering rebuilt_because moved to a47a3fba1e59, which drops load_files)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    }
+  ]
+}
