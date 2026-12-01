@@ -311,3 +311,76 @@ with description("a tool's progress reports passed on to its caller"):
         with it("should pass on each"):
             expect(self.heard).to(equal(["reading stories", "checking rules"]))
 
+
+
+# The budget a run may hold its thread for before the chat that asked is told; a held run outlives it.
+BUDGET_SECONDS = 0.03
+
+
+def _chat_call() -> ToolCall:
+    return ToolCall.sent({"paths": ["src"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True))
+
+
+class Told:
+    """The slow calls the server tells their chats about, kept for the spec to read, in place of the chat module's
+    message."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, float]] = []
+        self._replaced = None
+
+    def __enter__(self) -> "Told":
+        self._replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds: self.calls.append((call.request.tool, seconds)))
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        tool_calls.SLOW_CALLS.tell_with(self._replaced)
+
+
+def _held_past_budget(calls: _ToolCalls, work: HeldWork, call: ToolCall) -> None:
+    """Run call until it has held its thread past the budget, then let it finish."""
+    async def hold():
+        await calls.run(call, SHORT_SECONDS, None)
+        await anyio.sleep(BUDGET_SECONDS * 3)
+        work.released.set()
+        await _until_every_run_ended(calls)
+
+    anyio.run(hold)
+
+
+# Defect #113: one call held a cdd server thread for minutes and every chat's calls timed out, with nobody told why.
+with description("a call that holds its server thread past the budget"):
+    with before.each:
+        self.work = HeldWork()
+        self.calls = _ToolCalls(self.work, budget=BUDGET_SECONDS)
+
+    with context("that a chat asked for"):
+        with it("should tell that chat which tool held the thread, and for how long, so it diagnoses and fixes the cause"):
+            with Told() as told:
+                _held_past_budget(self.calls, self.work, _chat_call())
+            expect(told.calls).to(equal([("validate.validate", BUDGET_SECONDS)]))
+
+    with context("that a chat asked for again, after it was told once"):
+        with it("should not tell it again for the same tool"):
+            with Told() as told:
+                _held_past_budget(self.calls, self.work, _chat_call())
+                self.work.released.clear()
+                _held_past_budget(self.calls, self.work, ToolCall.sent({"paths": ["other"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True)))
+            expect(len(told.calls)).to(equal(1))
+
+    with context("that was made in process, answering no chat"):
+        with it("should tell no one"):
+            with Told() as told:
+                _held_past_budget(self.calls, self.work, _call())
+            expect(told.calls).to(equal([]))
+
+    with context("that finishes within the budget"):
+        with it("should tell no one"):
+            async def quick():
+                self.work.released.set()
+                await self.calls.run(_chat_call(), LONG_SECONDS, None)
+                await anyio.sleep(BUDGET_SECONDS * 2)
+
+            with Told() as told:
+                anyio.run(quick)
+            expect(told.calls).to(equal([]))
