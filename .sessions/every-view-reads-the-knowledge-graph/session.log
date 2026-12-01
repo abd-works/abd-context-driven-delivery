@@ -88,3 +88,5 @@
 2026-11-30T23:33:17Z tool session.close be66369c-b061-423b-b975-f083fd78c8f3 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\be66369c-b061-423b-b975-f083fd78c8f3.jsonl 1-669
 2026-11-30T23:33:32Z tool prompt-queue.set_steps be66369c-b061-423b-b975-f083fd78c8f3 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\be66369c-b061-423b-b975-f083fd78c8f3.jsonl 1-681
 2026-11-30T23:33:42Z tool prompt-queue.show be66369c-b061-423b-b975-f083fd78c8f3 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\be66369c-b061-423b-b975-f083fd78c8f3.jsonl 1-690
+2026-12-01T19:02:00Z move Implementation
+2026-12-01T19:02:00Z in-progress Implementation
