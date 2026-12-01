@@ -434,6 +434,41 @@ Gift cards.delete()
 *Then* the Backlog shows Gift cards with no children
 *And* .sessions/_backlog/gift-cards/gift-cards.md is still there
 
+## Story: Comment On Ticket
+
+Requested (2026-12-01): a comment button on a ticket, as on a violation in its report, that sends the person's comment to the chat with the ticket and its context. The comment box is the one the Files app comments on lines with: Enter adds the comment and sends it, Add keeps it unsent, and a sent comment shows its state until the chat has worked on it.
+
+#### Scenario: Comment on a ticket and send it to the chat
+
+*Given* the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.
+*And* a chat is connected
+*When* the Person comments Split out the refunds on checkout-flow and sends it
+*Then* the chat's prompt is filled with one message, for the person to edit and send, holding the comment Split out the refunds
+*And* the message names the ticket checkout-flow, its title Checkout flow, the stage it is in, its text Pay for the basket., and checkout-flow's session
+*And* checkout-flow shows the comment as sent
+
+#### Scenario: Keep a comment on a ticket without sending it
+
+*Given* the ticket checkout-flow
+*When* the Person comments Split out the refunds on checkout-flow and only adds it
+*Then* checkout-flow's session keeps the comment on checkout-flow, not sent
+*And* the chat receives nothing
+
+#### Scenario: Send a kept comment on a ticket later
+
+*Given* the Person commented Split out the refunds on checkout-flow, not sent
+*And* a chat is connected
+*When* the Person sends that comment
+*Then* the chat's prompt is filled with one message holding the comment Split out the refunds and the ticket checkout-flow
+*And* checkout-flow shows the comment as sent
+
+#### Scenario: Clear a ticket's comment once the chat has worked on it
+
+*Given* the Person sent the comment Split out the refunds on checkout-flow to the chat
+*And* the chat's turn that worked on it has ended
+*When* the Person clears the processed comments
+*Then* checkout-flow's session keeps no comment on checkout-flow
+
 ## Story: Tag Ticket Session
 
 ### Evidence
