@@ -30,7 +30,7 @@ The real run includes the error conditions, not only the main path. Run for real
 
 1. **Write the unit tests** on the seams that already exist, and see them fail for the right reason.
 2. **Write the code and run only the tests for the change** — the specs of the files it touched — until they pass. Not the whole tier.
-3. **Hand it to the person to try,** and while they test it, run the whole unit tier in a sub-task off the person's thread; report its result when it comes back.
+3. **Hand it to the person to try,** and while they test it, run the whole unit tier in a sub-task off the person's thread; report its result when it comes back. Handing it over means the change is live where the person tests, before any wider run: commit and push it, serve it on the lane their project uses (repin it; merge to main first when the person approved main for this work), rebuild the page and restart the server of each app it changed, and install into the project they test in. A pin alone leaves a running app on its old code, and a change kept back until every tier passes leaves the person waiting instead of testing beside the runs.
 4. **Write the heavy and/or e2e tests in a sub-task:** hand them to a background agent so the person is not kept waiting, and tell the person when they are done. An e2e run ends with a review of its screens against the baseline (Reviewing e2e screens, below).
 
 ### Red, green, refactor
