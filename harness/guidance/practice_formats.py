@@ -468,17 +468,20 @@ class PracticeFormats:
         return frozenset(suffix for name in self._named for suffix in getattr(self.adapter_class(name), "suffixes", ()))
 
     def drawn_from_graph(self, paths: NamedPaths, request: RenderRequest) -> ObjectModel | None:
-        """The model the session's knowledge graph holds of the files at paths, made current first, each part carrying
-        the links its node gives it (``drawn_in``), for a format that draws links of those files; none in no session,
-        for a format that draws none, for a drawing read back, which the graph reads from the document beside it rather
-        than from the drawing, or when the graph holds nothing of the files."""
+        """The model the session's knowledge graph holds of the files at paths, each part carrying the links its node
+        gives it (``drawn_in``), for a format that draws links of those files; none in no session, for a format that
+        draws none, for a drawing read back, which the graph reads from the document beside it rather than from the
+        drawing, or when the graph holds nothing of the files. The graph is refreshed with exactly those files, and the
+        files its practices read together with them, such as a story map's story files, as they are now: a drawing of
+        one file never makes the whole graph current, which with no saved graph to use reads every practice over the
+        whole working copy (defect #118)."""
         session = self._practice.session
         if session is None or request.format not in self or request.source_format.group == _DIAGRAMS:
             return None
         files = [session.paths.path_named(str(entry)) for entry in ([paths] if isinstance(paths, str) else paths or [])]
         if not files or not self.adapter(request.format).draws_links_from(files):
             return None
-        session.session_graph.current(CALLS_BEING_ANSWERED.current)
+        session.graph.refresh([str(file) for file in files], CALLS_BEING_ANSWERED.current)
         return self.drawn_in(session.graph, files)
 
     def drawn_in(self, graph: Any, files: list[Path]) -> ObjectModel | None:
