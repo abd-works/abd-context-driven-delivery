@@ -334,6 +334,7 @@ class Node:
         self.type = identity["type"]
         self.node_id = identity["node_id"]
         self.name = identity["name"]
+        self.identity = identity.get("identity", "")
         self.source = source
         self.stage = ""
         self.data: NodeFacts = {}
@@ -341,6 +342,13 @@ class Node:
         self.parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    def carry_identity(self, identity: str) -> None:
+        """Take identity, the id a format this node is written in carries, as this node's own, and let its practice find
+        it by that id (``node_with_identity``)."""
+        self.identity = identity
+        if self.practice is not None and self.practice.reading.in_graph is not None:
+            self.practice.reading.in_graph.hold_identity(self)
 
     def set_fact(self, key: str, fact: FactValue) -> None:
         """Record one fact on this node for rules to read; facts save with the graph."""
@@ -853,6 +861,7 @@ class PracticeNodes:
         self._source_root: Path | None = None
         self._root: Node | None = None
         self._by_id: dict[str, Node] = {}
+        self._by_identity: dict[str, Node] = {}
         # The nodes by type. A type offered before any node of it is read holds none yet; the types keep the order
         # each was first offered or held, so the explorer lists them the same way in every process.
         self._by_type: dict[str, list[Node]] = {}
@@ -979,6 +988,17 @@ class PracticeNodes:
         self.graph.build.changed()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
+        self.hold_identity(node)
+
+    def hold_identity(self, node: Node) -> None:
+        """Find node by its identity from now on; nothing for a node no format gave one."""
+        if node.identity:
+            self.graph.build.changed()
+            self._by_identity[node.identity] = node
+
+    def node_with_identity(self, identity: str) -> Node | None:
+        """The practice's node that carries identity, in whichever format it was read from; none when no node does."""
+        return self._by_identity.get(identity)
 
     def release(self, node: Node) -> None:
         """Let go of node when the practice holds it, so another practice can take it; nothing when another node holds
@@ -987,6 +1007,8 @@ class PracticeNodes:
             return
         self.graph.build.changed()
         del self._by_id[node.node_id]
+        if self._by_identity.get(node.identity) is node:
+            del self._by_identity[node.identity]
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
@@ -996,6 +1018,7 @@ class PracticeNodes:
         if dropped:
             self.graph.build.changed()
             self._by_id = {node_id: node for node_id, node in self._by_id.items() if id(node) not in dropped}
+            self._by_identity = {identity: node for identity, node in self._by_identity.items() if id(node) not in dropped}
             self._by_type = {kind: [node for node in group if id(node) not in dropped] for kind, group in self._by_type.items()}
         return dropped
 

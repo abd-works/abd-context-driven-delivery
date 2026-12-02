@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
+import string
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, NotRequired, TypeAlias, TypedDict
 
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeRecord
@@ -33,8 +35,9 @@ WRITTEN_IN_FACT = "written_in"
 # The shape this code writes. A saved graph of any other shape is read as no saved graph, so the next load replaces it.
 # Shape 6 names the story map's class StoryMap, where shape 5 named it StoryModel; shape 7 keeps each edge's facts, such
 # as how a class reaches the class it depends on, which a graph saved in shape 6 lacks; shape 8 may keep the manifest of
-# what the graph was made from (``GraphManifest``) beside its practices.
-SAVED_SHAPE_VERSION = 8
+# what the graph was made from (``GraphManifest``) beside its practices; shape 9 keeps each node's identity, the id every
+# format it is written in carries (``minted_identity``).
+SAVED_SHAPE_VERSION = 9
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
@@ -49,6 +52,20 @@ class NodeIdentity(TypedDict):
     node_id: str
     name: str
     type: str
+    identity: NotRequired[str]
+    """The id every format the node is written in carries, minted once (``minted_identity``) and never made from its
+    name, so a node read from one format is known to be the one read from another, through a rename; empty while no
+    format carries one."""
+
+
+_IDENTITY_ALPHABET = string.digits + string.ascii_lowercase
+_IDENTITY_LENGTH = 6
+
+
+def minted_identity(type: str) -> str:
+    """A new identity for a node of type: the type's first two letters, lowercased, then six random letters and digits,
+    such as ``st-4k2p9x`` for a story."""
+    return f"{type[:2].lower()}-" + "".join(secrets.choice(_IDENTITY_ALPHABET) for _ in range(_IDENTITY_LENGTH))
 
 
 class NodeRecord(NodeIdentity):
@@ -123,6 +140,7 @@ class SavedNode:
         self.node_id = str(record["node_id"])
         self.name = str(record["name"])
         self.type = str(record["type"])
+        self.identity = str(record.get("identity") or "")
         self.practice = str(record["practice"])
         self.file = str(record.get("file") or "")
         self.line = int(record.get("line") or 1)
@@ -156,6 +174,7 @@ class SavedNode:
             "node_id": node.node_id,
             "name": node.name,
             "type": node.type,
+            "identity": node.identity,
             "practice": node.practice.key,
             "file": source.file,
             "line": source.start_line,
@@ -170,6 +189,7 @@ class SavedNode:
             "node_id": self.node_id,
             "name": self.name,
             "type": self.type,
+            "identity": self.identity,
             "practice": self.practice,
             "file": self.file,
             "line": self.line,

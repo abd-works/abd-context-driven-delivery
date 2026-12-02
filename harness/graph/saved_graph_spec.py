@@ -81,7 +81,7 @@ with description("a saved graph"):
     with context("as its document"):
         with it("should name each node's fields"):
             node = json.loads(self.text)["practices"]["clean_engineering"]["nodes"][0]
-            expect(sorted(node)).to(equal(["end_line", "facts", "file", "line", "name", "node_id", "practice", "stage", "type"]))
+            expect(sorted(node)).to(equal(["end_line", "facts", "file", "identity", "line", "name", "node_id", "practice", "stage", "type"]))
 
         with it("should name each edge's fields"):
             edge = json.loads(self.text)["practices"]["clean_engineering"]["edges"][0]
