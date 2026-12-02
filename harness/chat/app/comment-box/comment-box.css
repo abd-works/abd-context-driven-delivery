@@ -14,9 +14,17 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 .comment-box.is-inline { position: static; width: auto; margin-top: var(--space-2xs, 4px); box-shadow: none; }
-.comment-box-head { display: flex; justify-content: space-between; gap: var(--space-xs, 8px); font-family: var(--font-mono, var(--mono, monospace)); font-size: var(--text-xs, 12px); color: var(--muted); overflow-wrap: anywhere; }
+/* On a narrow place, such as a ticket's card, the subject wraps between words and the state drops below it whole, never
+   one letter to a line. */
+.comment-box-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-xs, 8px); font-family: var(--font-mono, var(--mono, monospace)); font-size: var(--text-xs, 12px); color: var(--muted); overflow-wrap: break-word; }
+.comment-box-head > * { min-width: 0; }
+.comment-state { white-space: nowrap; }
 .comment-box textarea { min-height: 4rem; font: inherit; padding: var(--space-2xs, 4px); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); resize: vertical; background: var(--bg); color: var(--text); }
 .comment-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs, 4px); }
+/* The box styles its own buttons, so they read on every page's background, not only where the page styles buttons. */
+.comment-box .comment-actions button { padding: 3px 10px; font: inherit; font-size: var(--text-xs, 12px); font-weight: 600; color: var(--text); background: var(--raised, var(--bg)); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); cursor: pointer; }
+.comment-box .comment-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.comment-box .comment-actions button:disabled { opacity: 0.45; cursor: default; }
 .comment-state.is-not_sent { color: var(--warning); }
 .comment-state.is-sent { color: var(--select, var(--progress, var(--accent))); }
 .comment-state.is-processed { color: var(--success, var(--done)); }

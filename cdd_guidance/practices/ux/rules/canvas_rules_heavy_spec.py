@@ -119,11 +119,11 @@ with description("a UX map checked against the scenario-listed-once rule"):
 
 with description("a UX map checked against the screen-files-from-production rule"):
     with context("whose screen loads a script copied from a prototype folder"):
-        with it("should name the file, the screen, and where it was copied from"):
+        with it("should say the screen is not yet built in production, naming the file, where it was copied from, and what finishes it"):
             files = {_SCREEN: canvas.loading_screen("../flow.js"), canvas.SCREEN_SOURCES: canvas.screen_sources({"flow.js": "ux/prototype/flow.js"})}
             expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([
-                "Screens cart load flow.js, copied from ux/prototype/flow.js, which is not the product's code; "
-                "load the production file, or a converted copy of it, instead."
+                "Screens cart: not yet built in production; drawn by the prototype's flow.js (copied from ux/prototype/flow.js). "
+                "Build its production view (ux-front-end-code) and mount it on the canvas to clear this."
             ]))
 
     with context("whose screen loads a script nobody recorded a source for"):
