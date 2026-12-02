@@ -127,6 +127,10 @@ SHARED_STORY_TEXT = (
     '        world.shown = False\n'
 )
 LISTED = [STORY_MAP, TICKET_CODE, BOARD_CODE]
+# Seed: checkout-flow's story map drawn in drawio beside its markdown, as a render draws it.
+STORY_MAP_DRAWIO = ".context/story-map.drawio"
+# Seed: the scenarios of Delete Ticket that only its story tests in code hold, none of them in its markdown.
+CODE_ONLY_SCENARIOS = ("a ticket on the board is deleted", "a deleted ticket is looked up", "a deleted ticket leaves the board")
 # Seed: the examples the story test below takes its ticket from, a function of its module, not a class's operation,
 # and the constant its Then observes, CHECKOUT_TICKET on line 5.
 TICKET_EXAMPLES = "space/kanban/ticket_story_examples.py"
@@ -234,6 +238,16 @@ def seed_checkout_flow_with_graph_files(world, seed: SessionSeed = CHECKOUT_FLOW
         world.project.seed_file(path, text)
 
 
+def seed_story_map_drawing(world) -> None:
+    """Seed: checkout-flow's story map drawn in drawio beside its markdown, as the Stories practice renders it."""
+    from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
+
+    stories = session_of(world).practice("stories").guidance
+    root = world.project.root
+    drawn = DrawIOStoryMap().render(stories.formats.adapter("markdown").read_file(root / STORY_MAP, root / ".context", None))
+    world.project.seed_file(STORY_MAP_DRAWIO, drawn)
+
+
 def session_of(world):
     return world.Ticket.load(CHECKOUT_FLOW.name).session
 
@@ -258,14 +272,6 @@ def opened_entry_named(world, name: str, paths: list[str]) -> tuple[dict, list[s
     if found is None:
         raise AssertionError(f"no node named {name} in the trees of {paths}")
     return found
-
-
-def node_id_under(world, name: str, holder: str, paths: list[str]) -> str:
-    """The id of the first node named name below the node named holder in the trees answered for paths."""
-    found = next((entry for entry, above in opened_entries(world, paths) if entry["name"] == name and holder in above), None)
-    if found is None:
-        raise AssertionError(f"no node named {name} below {holder} in the trees of {paths}")
-    return found["node_id"]
 
 
 def node_id_of(world, name: str, paths: list[str]) -> str:

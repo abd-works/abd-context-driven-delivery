@@ -5,13 +5,16 @@ the card's lines in the document as it opens a class's lines in code."""
 
 from __future__ import annotations
 
+import json
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterable
+
+from harness.guidance.link_target import LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import without_marks
 
 if TYPE_CHECKING:
-    from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+    from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, OoadClass
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The name a heading gives: its first word once its stereotypes and bold or code marks are gone.
@@ -33,6 +36,12 @@ class CardLines:
             for number, found in ((index, _HEADING.match(line)) for index, line in enumerate(self._lines, start=1))
             if found
         ]
+
+    def place_every_class(self, model: CleanEngineeringModel) -> CleanEngineeringModel:
+        """model, read from this document's text, with every class it holds at its card's lines (``place``)."""
+        for oclass in (oclass for module in model.modules for oclass in module.classes):
+            self.place(oclass)
+        return model
 
     def place(self, oclass: OoadClass) -> None:
         """Put the class at its card's lines, and each of its members at the line that declares it; a class no heading
@@ -83,3 +92,33 @@ class CardLines:
     def _first_word(self, text: str) -> str:
         found = _HEADING_NAME.search(text)
         return found.group(0) if found else ""
+
+
+class CardPlaces:
+    """The place each class card of one model document was given by its node in the knowledge graph, by the line the
+    card starts on: what a render's worker process is handed with the document, which it reads as the graph's reading
+    reads it (*CardLines*), so each class it reads takes the place of the card at its line, never by its name."""
+
+    def __init__(self, places: dict[int, LinkTarget]) -> None:
+        self._places = dict(places)
+
+    @classmethod
+    def of(cls, classes: Iterable[OoadClass]) -> "CardPlaces":
+        """The places classes, each at its card's line, carry."""
+        return cls({oclass.line: oclass.node_place for oclass in classes if oclass.line and oclass.node_place is not None})
+
+    @classmethod
+    def from_text(cls, text: str) -> "CardPlaces":
+        return cls({int(line): LinkTarget.from_record(place) for line, place in json.loads(text).items()})
+
+    @property
+    def text(self) -> str:
+        return json.dumps({str(line): place.record() for line, place in self._places.items()})
+
+    def give(self, document: str, classes: Iterable[OoadClass]) -> None:
+        """Place each of classes, read from document, at its card's lines, and give it the place held for that line;
+        a class whose line holds none carries no place."""
+        lines = CardLines(document)
+        for oclass in classes:
+            lines.place(oclass)
+            oclass.node_place = self._places.get(oclass.line or 0)

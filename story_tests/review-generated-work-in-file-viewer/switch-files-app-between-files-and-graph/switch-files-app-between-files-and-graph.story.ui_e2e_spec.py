@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
-from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, TICKET_CODE, FilesStack, all_session_files, graph_view, line, lines_in_order, mark_on, open_branches, select, settled, shown_lines
+from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, TICKET_CODE, FilesStack, all_session_files, folders_opened_to, graph_view, line, lines_in_order, mark_on, open_branches, select, settled, shown_lines
 from space.kanban.graph_view_examples import BOARD_CODE, CHECKOUT_FLOW, EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT, SCENARIOS, SCENARIOS_TEXT, STEP_STORY, STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT
 
 FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
@@ -64,6 +64,7 @@ def listed_entry(page, path: str):
     """The file bar's entry of path, once every file under the session's root is listed, in every format."""
     all_session_files(page)
     show_every_format(page)
+    folders_opened_to(page, path)
     entry = page.locator(f'button.file-entry[title="{path}"]')
     entry.wait_for(timeout=SHOWN_MILLISECONDS)
     return entry

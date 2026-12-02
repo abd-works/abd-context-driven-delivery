@@ -55,6 +55,15 @@ class DeclaredFile:
         parts = [self._part(token, named) for token in _DECLARED_PART.split(self._declared) if token]
         return re.compile(r"(?:^|/)" + "".join(parts) + "$", re.I)
 
+    @functools.cached_property
+    def fixed_end(self) -> str:
+        """The text the declared path ends with after its last named part or wildcard, in lower case, such as
+        ``.py`` for ``{module}/{module}.py``: every path the pattern matches, ignoring case, ends with it. Empty when the
+        path ends with a named part or a wildcard, or that text is not plain ASCII, whose case a pattern folds otherwise."""
+        tokens = [token for token in _DECLARED_PART.split(self._declared) if token]
+        last = tokens[-1] if tokens else ""
+        return last.lower() if last and not _DECLARED_PART.fullmatch(last) and last.isascii() else ""
+
     def parts_of(self, path: str) -> dict[str, str]:
         """The named parts path gives this declared path, such as ``{"module": "harness"}`` for
         ``harness/.context/harness-model.md`` against ``{module}/.context/{module}-model.md``; none when path is not one
@@ -174,6 +183,9 @@ class DeclaredOutputs:
 
     def __init__(self, outputs: dict[str, str | list[str]]) -> None:
         self.outputs = dict(outputs)
+        self._declared_by_format: dict[str, tuple[list[DeclaredFile], tuple[str, ...]]] = {}
+        # Each path asked about, with the format it was asked in, and whether a declared file names it.
+        self._included: dict[tuple[str, str], bool] = {}
 
     def paths_in(self, format: str) -> list[str]:
         """The paths the fidelity declares in format, a declaration of one path or of several read the same way."""
@@ -209,10 +221,31 @@ class DeclaredOutputs:
     def includes(self, path: str, format: str = "") -> bool:
         """Whether path, written from the project's root or absolute, is a file one of the outputs names, in format when
         one is named: a declared file such as ``{bounded_context}/{aggregate}/{aggregate}.ts`` matches the end of a
-        path. A declared folder names no file."""
-        held = self._files
-        chosen = held.get(format, []) if format else [declared for files in held.values() for declared in files]
+        path. A declared folder names no file. A plain ASCII path that ends as none of them ends, such as a ``.py`` file
+        against markdown documents, is answered without a pattern: a page asks every fidelity about every file under a
+        session's root. The answer depends on path and the declarations alone, so each is kept: a pattern with named
+        folders, such as ``{bounded_context}/{aggregate}/{aggregate}.py``, tries every way to split a path's folders."""
+        asked = (path, format)
+        if asked not in self._included:
+            self._included[asked] = self._names(path, format)
+        return self._included[asked]
+
+    def _names(self, path: str, format: str) -> bool:
+        chosen, ends = self._declared_in(format)
+        if ends and path.isascii() and not path.endswith("\n") and not path.lower().endswith(ends):
+            return False
         return any(declared.pattern.search(path) for declared in chosen)
+
+    def _declared_in(self, format: str) -> tuple[list[DeclaredFile], tuple[str, ...]]:
+        """The files declared in format, or in every format when none is named, with the text each ends with; no ends
+        when one of them ends with a named part or a wildcard, which leaves any path's end possible. Worked out once
+        for each format."""
+        if format not in self._declared_by_format:
+            held = self._files
+            chosen = held.get(format, []) if format else [declared for files in held.values() for declared in files]
+            ends = tuple(declared.fixed_end for declared in chosen)
+            self._declared_by_format[format] = (chosen, ends if all(ends) else ())
+        return self._declared_by_format[format]
 
     def file_name_beside(self, source: str, format: str) -> str:
         """The name of the file the fidelity writes format to, for the source file at source, written from the project's

@@ -131,16 +131,18 @@ class SessionGraph:
     def viewed(self, listed: list[str], node_filter: FilterRequest | None = None) -> FilterRequest | None:
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
-        chooses any) and to the files listed, each named from the project, which the filter names as the graph names its
-        files, from its folder, a file above it with ``..``. None when the view keeps no node: no file is listed, or no
-        practice it would show is switched on."""
+        chooses any), to the files listed, each named from the project, which the filter names as the graph names its
+        files, from its folder, a file above it with ``..``, and to the format groups the session's guidance selection
+        chose, so a view shows only what those formats hold (*Filter* ``formats``). None when the view keeps no node: no
+        file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
         if not listed or not practices:
             return None
         folder = self.graph.folder
         paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
-        chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths")}
-        return {**chosen, "practices": practices, "paths": paths}
+        chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
+        formats = [group.label for group in self._session.guidance.formats if group.is_selected]
+        return {**chosen, "practices": practices, "paths": paths, "formats": formats}
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),

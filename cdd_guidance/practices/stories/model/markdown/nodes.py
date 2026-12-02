@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, StepType, Scenario
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, path_from, source_at
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import DomainTermLinks, StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks
@@ -468,6 +468,16 @@ class MarkdownStoryMap(StoryMap):
             pending.extend((child, f"{epic_folder}/{child.slug}") for child in epic.epics)
         return files
 
+    def draws_links_from(self, files: List[Path]) -> bool:
+        """A story map written as markdown links its stories when every file is a story map; a scenarios file is
+        written back as it was read, with no link of the map's."""
+        return bool(files) and all(is_story_map_file(file) for file in files)
+
+    def draws_links_of(self, model: StoryMap) -> bool:
+        """Whether model is written as a story map, whose stories link to their files, rather than as the scenarios
+        document it was read from."""
+        return not (isinstance(model, MarkdownStoryMap) and model.scenario_document is not None)
+
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """Write canonical, copied into a markdown map when it is in another format. Written in a folder, each story
         that has its own markdown file there links to it; a story with no file stays plain text."""
@@ -476,7 +486,7 @@ class MarkdownStoryMap(StoryMap):
         if document is not None:
             return document.text()
         previous = written.previous or None
-        links = StoryMapLinks(story_map, str(written.folder)) if written.folder is not None else None
+        links = StoryMapLinks(written.folder) if written.folder is not None else None
         replaced = self._replaced_outline(previous)
         if replaced is not None:
             replaced.lend_to(story_map)

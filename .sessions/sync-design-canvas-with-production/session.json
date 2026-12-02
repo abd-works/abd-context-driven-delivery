@@ -4,7 +4,7 @@
   "scope": "feature",
   "branch": "sync-design-canvas-with-production",
   "worktree": "C:\\dev\\abd-cdd-sync-design-canvas-with",
-  "stage": "Hardening",
-  "stage_mark": "in-progress",
+  "stage": "Implementation",
+  "stage_mark": "done",
   "dropped_work": []
 }

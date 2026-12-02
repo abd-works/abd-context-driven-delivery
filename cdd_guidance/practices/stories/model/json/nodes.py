@@ -20,7 +20,8 @@ under ``subEpics``:
               ]
             }
           ],
-          "subEpics": [...]
+          "subEpics": [...],
+          "links": {...}
         }
       ],
       "increments": [
@@ -29,7 +30,9 @@ under ``subEpics``:
       ]
     }
 
-A step is ``{"keyword": "Given", "text": "...", "stepType": "given", "ands": [...]}``.
+A step is ``{"keyword": "Given", "text": "...", "stepType": "given", "ands": [...]}``. An epic or a story drawn from the
+knowledge graph keeps the links its node gave it under ``links`` (*NodeLinks*): ``{"entry": {"path": "...", "anchor":
+"...", "line": 3}, "file": {...}, "screens": [{"name": "...", "path": "..."}]}``.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from typing import Any, Dict, List, Optional
 
 from harness.guidance.practice_formats import OnFile, Written, named_from
 
+from cdd_guidance.practices.stories.model.node_links import NodeLinks
 from cdd_guidance.practices.stories.model.story_map_files import source_at
 
 
@@ -70,6 +74,12 @@ def _example_records(examples: Examples) -> List[Dict[str, str]]:
         cells = {key: "" if value is None else str(value) for key, value in example.cells().items()}
         records.append({"exampleName": name, **cells})
     return records
+
+
+def _with_links(payload: Dict[str, Any], links: NodeLinks) -> Dict[str, Any]:
+    """payload with the links its part carries under ``links``; as it is for a part that carries none."""
+    record = links.record()
+    return {**payload, "links": record} if record else payload
 
 
 def _take_examples(examples: Examples, record: Dict[str, Any]) -> None:
@@ -213,7 +223,7 @@ class JsonStory(Story):
             payload["domainTerms"] = list(self.domain_terms)
         if self.evidence:
             payload["evidence"] = list(self.evidence)
-        return payload
+        return _with_links(payload, self.node_links)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonStory":
@@ -231,6 +241,7 @@ class JsonStory(Story):
             story.domain_terms = list(record["domainTerms"])
         if record.get("evidence"):
             story.evidence = list(record["evidence"])
+        story.node_links = NodeLinks.from_record(record.get("links"))
         for background in record.get("backgrounds") or []:
             story.backgrounds.append(JsonBackground.from_record(background, len(story.backgrounds) + 1))
         for scenario in record.get("scenarios", []):
@@ -253,12 +264,13 @@ class JsonEpic(Epic):
         records = _example_records(self.examples)
         if records:
             payload["examples"] = records
-        return payload
+        return _with_links(payload, self.node_links)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonEpic":
         epic = cls(record["name"], int(record.get("sequentialOrder", 0)))
         epic.estimate = str(record.get("estimate", "") or "")
+        epic.node_links = NodeLinks.from_record(record.get("links"))
         for child in record.get("subEpics", []):
             epic.epics.append(cls.from_record(child))
         for story in record.get("stories", []):

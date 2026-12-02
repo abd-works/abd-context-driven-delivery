@@ -41,6 +41,14 @@ class LaneUnreachable(Exception):
         self.port = port
 
 
+class LaneConnectionReset(LaneUnreachable):
+    """The server on the other lane took a tool call and closed the connection before answering it, as one that restarts
+    or stops while answering does: the call may have run in part, so it is not sent again here."""
+
+    def __init__(self, port: int, detail: str) -> None:
+        super().__init__(port, f"it closed the connection while answering, so it restarted or stopped: {detail}")
+
+
 class PingReplyUnreadable(Exception):
     """A ping answered with anything but a cdd server's own reply (status 200, a JSON object that says ``ok``), such as
     another program's 404 page or text that is not JSON: the program answering on the port is no cdd server, or not
@@ -139,6 +147,8 @@ class McpAddress:
             connection.request("POST", LANE_CALL_PATH, body=json.dumps(call.as_sent()), headers={"Content-Type": "application/json"})
             reply = connection.getresponse()
             return LaneReply.read(json.loads(reply.read().decode("utf-8")))
+        except ConnectionResetError as reset:
+            raise LaneConnectionReset(self.port, str(reset) or type(reset).__name__) from reset
         except (OSError, http.client.HTTPException, json.JSONDecodeError) as failure:
             raise LaneUnreachable(self.port, str(failure)) from failure
         finally:

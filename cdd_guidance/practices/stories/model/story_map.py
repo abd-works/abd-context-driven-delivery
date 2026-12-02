@@ -29,6 +29,7 @@ from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 
 from .name_facts import NameFacts
+from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .story_copies import StoryCopies
 from .story_map_files import source_at
@@ -45,9 +46,8 @@ if TYPE_CHECKING:
 
     from space.session.practices.practice_session_output import FidelitySessionOutput
 
-# The edge a UX map records from a story to the screen or control it is shown on, and the type of a screen's node.
-_SHOWN_ON = "shownOn"
-_SCREEN = "Screen"
+# The fact an epic keeps of the estimate a shaping outline gives it, which a drawing of the map lays out.
+ESTIMATE_FACT = "estimate"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
 # A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
@@ -163,6 +163,9 @@ class StoryNode(ModelNode, ABC):
         # writes it back unchanged.
         self.description_text: str = ""
         self.evidence: List[str] = []
+        # Where the node of the knowledge graph this part was made from links it (*GraphStoryLinks*); none for a part
+        # read from a file, which no node made.
+        self.node_links = NodeLinks()
 
     def load_map_facts(self) -> None:
         """Keep the facts the story map's rules read about this node (*NameFacts*): a node of no layer holds no children
@@ -1051,15 +1054,16 @@ NOT_ON_STORY_MAP = "not_on_story_map"
 # The facts a story's node keeps of the actors it serves and of its kind: user, system or technical.
 ACTORS_FACT = "actors"
 STORY_KIND_FACT = "story_type"
-# The fact a story's or epic's node keeps of each heading it is written under in a markdown scenarios file other than
-# the place it was read from: a story's ``Story:`` heading, the ``Sub-epic:`` heading a sub-epic's scenarios file opens
-# with. A view opens that file at the heading from the fact, without reading the file again to look for the name.
+# The fact a story's or epic's node keeps of each heading it is written under in a scenarios file other than the place
+# it was read from: a story's ``Story:`` heading in markdown or its story call in a story test in code, the
+# ``Sub-epic:`` heading a sub-epic's scenarios file opens with. A view opens that file at the heading from the fact,
+# without reading the file again to look for the name.
 HEADED_IN_FACT = "headed_in"
 
 
 class Headings(list):
-    """The headings a story or an epic is written under in markdown scenarios files, each the Source of its line, once
-    each, in the order they were read."""
+    """The headings a story or an epic is written under in scenarios files, a markdown heading or a story test's story
+    call, each the Source of its line, once each, in the order they were read."""
 
     def add(self, file: str, line: int) -> None:
         """Keep the heading on line of file, unless it is already kept or names no line."""
@@ -1095,15 +1099,13 @@ class Story(CodeHeld):
         self.headings = Headings()
         self._backgrounds = ModelChildren(self, "background")
         self._scenarios = ModelChildren(self, "scenarios")
-        # The screens the story it was copied from was shown on, since a copy into another format is on no graph.
-        self._screens: List["Node"] = []
         # The story tests in code that write its scenarios, as paths from the project: the knowledge graph places them
         # (*GraphStoryMap*); none on a story read from its file.
         self.story_test_files: List[str] = []
 
     def _copy_fields(self, original: "Story", copy_part: CopyPart) -> None:
         self.sequential_order, self.story_type = original.sequential_order, original.story_type
-        self._screens = original.screens
+        self.node_links = original.node_links
         self.actors, self.domain_terms, self.evidence = list(original.actors), list(original.domain_terms), list(original.evidence)
         self.description_text = original.description_text
         self.front_matter, self.notes = original.front_matter, original.notes
@@ -1112,16 +1114,6 @@ class Story(CodeHeld):
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.scenarios = [copy_part(scenario, type(self).scenario_class) for scenario in original.scenarios]
         self.take_code_from(original)
-
-    @property
-    def screens(self) -> List["Node"]:
-        """The UX screens the story is shown on: the screen each ``shownOn`` edge of its graph leads to, or holds the
-        control it leads to, once each; on a copy, which no graph holds, those of the story it was copied from."""
-        if self.practice is None:
-            return list(self._screens)
-        edges = self.graph.edges
-        found = (edges.nearest_of_type(edge.child, _SCREEN) for edge in edges.from_parent(_SHOWN_ON, self))
-        return list(dict.fromkeys(screen for screen in found if screen is not None))
 
     @property
     def backgrounds(self) -> List["Background"]:
@@ -1268,6 +1260,7 @@ class Epic(CodeHeld):
 
     def _copy_fields(self, original: "Epic", copy_part: CopyPart) -> None:
         self.sequential_order, self.estimate = original.sequential_order, original.estimate or ""
+        self.node_links = original.node_links
         self.headings = Headings(original.headings)
         self.description_text = original.description_text
         self.epics = [copy_part(child, type(self)) for child in original.epics]
@@ -1337,6 +1330,8 @@ class Epic(CodeHeld):
         self.load_map_facts()
         self.evidence = self._evidence_in(recording, story_file)
         node = recording.add(self, f"stories:{self.recorded_type}:{folder}:{self.name}", self.source)
+        if self.estimate:
+            node.set_fact(ESTIMATE_FACT, self.estimate)
         self.headings.record_on(node)
         recording.graph.edges.link("decomposedInto", parent, node)
         for child in self.epics:
@@ -1666,11 +1661,14 @@ class StoryTestScenarios:
     def take(self, stories: List["Story"], file: str) -> None:
         """Merge the scenarios of each of stories, read from the story test file, into every Story of the same name,
         each scenario only the story test writes keeping it as its source; the story's backgrounds are the story test's
-        when the map gives it none."""
+        when the map gives it none. The line of file that writes the story itself, its story call, is kept among the
+        story's headings, so a view opens the story there from its node."""
         for read, story in self._same_named(stories, file):
             if not story.backgrounds:
                 story.backgrounds = list(read.backgrounds)
             story.scenarios = self._merged(list(story.scenarios), read.scenarios, file)
+            if read.source is not None and read.source.file == file:
+                story.headings.add(file, read.source.start_line)
 
     def drop(self) -> None:
         """Take every story's scenarios and backgrounds away, leaving the map: at a fidelity whose scenarios come from

@@ -99,10 +99,11 @@ class DomainClass(DomainNode, OoadClass):
     @staticmethod
     def from_code(oclass: OoadClass) -> "DomainClass":
         """The card a class read from code or a class drawing is: the building block its DDD stereotypes, or its name,
-        make it, holding the class's own members, without its constructor, and its intent."""
+        make it, holding the class's own members, without its constructor, its intent, and the place its node gives it."""
         card = DomainClass.named(oclass.name, TacticalClass(oclass).building_block_stereotypes)
         card.sequential_order = oclass.sequential_order
         card.intent = oclass.intent
+        card.node_place = oclass.node_place
         card.properties = list(oclass.properties)
         card.operations = [item for item in oclass.operations if not item.is_constructor and item.name != oclass.name]
         return card

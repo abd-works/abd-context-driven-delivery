@@ -97,9 +97,9 @@ class StoriesReading(PracticeReading):
         return node.type == EXAMPLE_TYPE
 
     def headings_of(self, node: Node) -> list[Location]:
-        """The headings a story or an epic is written under in markdown scenarios files other than the one it was read
-        from (its own HEADED_IN_FACT, never one of the story above it): a story's ``Story:`` heading, a sub-epic's
-        ``Sub-epic:`` heading, each one line."""
+        """The headings a story or an epic is written under in scenarios files other than the one it was read from (its
+        own HEADED_IN_FACT, never one of the story above it): a story's ``Story:`` heading in markdown or its story call
+        in a story test in code, a sub-epic's ``Sub-epic:`` heading, each one line."""
         if not node.has_fact(HEADED_IN_FACT):
             return []
         return [Location(file, line) for file, line in node.get_fact(HEADED_IN_FACT) or []]

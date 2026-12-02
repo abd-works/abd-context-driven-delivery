@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from harness.graph.edge import Edge
 from harness.graph.explorer import NodeSource
 from harness.graph.graph import Graph, Node, Source
-from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
 from harness.graph.violation_correction import ViolationCorrection
 from harness.installation.data_class import SourceFile, data_field
@@ -238,6 +238,7 @@ class SessionFile:
         if lines > VIEWER_SHOWS_LINES:
             raise FileTooLongToShowError(self._text.path, lines)
         self._path = self._text.path
+        self._names_of_this_file: dict[tuple[str, Path | None], bool] = {}
 
     @property
     @data_field
@@ -339,7 +340,7 @@ class SessionFile:
 
     def _holds(self, source: Source) -> bool:
         """Whether source, named from its own root, sits in this file."""
-        return bool(source.file) and Path(source.root or self._session.work_root, source.file).resolve() == self._session.paths.path_named(self._path)
+        return self._is_this_file(source.file, Path(source.root) if source.root else None)
 
     @property
     @data_field
@@ -402,8 +403,19 @@ class SessionFile:
         return Range.of_text(self._path, self.text, LineSpan(start_line, end_line))
 
     def _nodes(self) -> list:
-        """This file's nodes as its own read found them, else as the session's last validate saved them."""
+        """This file's nodes: with folds alone, as the session's knowledge graph holds them; with rules, as the file's
+        own read found them; else as the session's last validate saved them."""
+        if not (self._reads_rules or self._cross_file):
+            return self._in_session_graph() or self._in_this_file(self._last_validate)
         return self._in_this_file(self._alone, self._alone_folder) or self._in_this_file(self._last_validate)
+
+    def _in_session_graph(self) -> list[SavedNode]:
+        """This file's classes and members as the session's knowledge graph holds them, made current first, so only a
+        file changed since the graph read it is read again. A file's own read reads every file its practices link it
+        to, such as a story test's whole story map, so folds never make one."""
+        self._session.session_graph.current()
+        practices = self._session.graph.practices.opened.values()
+        return [SavedNode.from_node(node) for practice in practices for node in practice.reading.in_graph.nodes() if node.source is not None and self._holds(node.source)]
 
     def _own_violations(self) -> list[Violation]:
         """What reading the file on its own finds broken, and what the session's last validate saved, which can hold a
@@ -460,11 +472,18 @@ class SessionFile:
         except SavedGraphOutdated:
             return None
 
+    @cached_property
+    def _located(self) -> Path:
+        """This file on disk, found once: every node a read holds is compared with it."""
+        return self._session.paths.path_named(self._path)
+
     def _is_this_file(self, named: str, folder: Path | None = None) -> bool:
         """Whether named, as a graph names a file (from folder, the session's root by default, or absolute), is this
-        file."""
+        file; each name looked up on disk once, since a read names the same few files on thousands of nodes."""
         if not named:
             return False
-        path = Path(named)
-        located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
-        return located.resolve() == self._session.paths.path_named(self._path)
+        if (named, folder) not in self._names_of_this_file:
+            path = Path(named)
+            located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
+            self._names_of_this_file[(named, folder)] = located.resolve() == self._located
+        return self._names_of_this_file[(named, folder)]

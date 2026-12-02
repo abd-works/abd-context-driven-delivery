@@ -1,5 +1,5 @@
-"""GraphStoryMap. The story map one Stories file holds, read from the knowledge graph's Stories nodes rather than from the
-file: the tree the Story UI shows."""
+"""GraphStoryMap. The story map Stories files hold, read from the knowledge graph's Stories nodes rather than from the
+files: the tree the Story UI shows, and the map a render draws, each epic and story carrying its links."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ import os
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
-from cdd_guidance.practices.stories.model.story_map import STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryType
+from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryType
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
@@ -22,33 +23,37 @@ _SCENARIOS_FILE_EPIC = "Stories"
 
 
 class GraphStoryMap:
-    """*GraphStoryMap* is the story map one Stories file holds, as the knowledge graph read it: the Stories nodes read
-    from that file, each under the nodes above it up to the nearest epic, in the order the graph's child lists give
-    them and saying what their facts say (each part made by *GraphStoryParts*); for a story map file, the increments of
-    the thin slice beside it, each with the stories it delivers; and for each story, the story tests in code that write
-    its scenarios (``story_tests``).
+    """*GraphStoryMap* is the story map Stories files hold, as the knowledge graph read them: the Stories nodes read
+    from those files, or from the files under a folder among them, each under the nodes above it up to the nearest epic,
+    in the order the graph's child lists give them and saying what their facts say (each part made by
+    *GraphStoryParts*); for a story map, the increments of the thin slice beside it, each with the stories it delivers;
+    for each story, the story tests in code that write its scenarios (``story_tests``); and on each epic and story, the
+    links its node gives it (*GraphStoryLinks*).
 
-    A read of the file by itself gives each node the same path, so a node shown here is the one an edit of that file
+    A read of one file by itself gives each node the same path, so a node shown here is the one an edit of that file
     finds: a story map's epics are its own, and a scenarios file's epic is the sub-epic over its stories, as its
     ``Sub-epic:`` heading names it."""
 
-    def __init__(self, tree: StoryTree, path: Path, project: Path) -> None:
+    def __init__(self, tree: StoryTree, paths: list[Path], project: Path) -> None:
         self._tree = tree
         self._parts = GraphStoryParts(tree)
+        self._links = GraphStoryLinks(tree)
         self._root = Path(tree.stories.root).resolve()
-        self._path = Path(path).resolve()
-        self._file = os.path.relpath(self._path, self._root).replace("\\", "/")
+        self._files = [_posix(os.path.relpath(Path(path).resolve(), self._root)) for path in paths]
         self._project = Path(project).resolve()
         self._edges = tree.stories.graph.edges
         # Each story made, by the id of the node it was made from, which an increment delivers.
         self._stories: dict[str, Story] = {}
+        # The files of the graph's nodes the paths hold, each found once a node written there is kept.
+        self._held: set[str] = set()
 
     def story_map(self) -> StoryMap:
-        """The story map the file holds, made from the graph's nodes."""
+        """The story map the files hold, made from the graph's nodes; it holds no epic when the graph holds no node of
+        them."""
         shown = StoryMap()
         kept = self._kept()
         tops = [self._epic(top, kept) for top in self._tops(kept)]
-        if is_story_map_file(self._path):
+        if any(is_story_map_file(file) for file in self._held):
             shown.epics.extend(tops)
             shown.increments.extend(self._increments())
         else:
@@ -64,7 +69,8 @@ class GraphStoryMap:
         if not unplaced:
             return tops
         if not tops:
-            tops = [Epic(" ".join(word.capitalize() for word in Name(PurePosixPath(self._file).parent.name).words))]
+            folder = PurePosixPath(self._files[0]).parent.name
+            tops = [Epic(" ".join(word.capitalize() for word in Name(folder).words))]
         holder = tops[0]
         holder.stories = sorted([*holder.stories, *unplaced], key=self._line_written)
         return tops
@@ -77,8 +83,8 @@ class GraphStoryMap:
         return min(lines) if lines else 0
 
     def _lines_here(self, node: Node) -> list[int]:
-        own = [node.source.start_line] if _posix(node.source.file) == self._file else []
-        return own + [place.line for place in node.other_places if _posix(place.file) == self._file]
+        own = [node.source.start_line] if self._holds(node.source.file) else []
+        return own + [place.line for place in node.other_places if self._holds(place.file)]
 
     def _as_scenarios_file_reads(self, tops: list[Epic]) -> list[Epic]:
         """tops as a read of the scenarios file by itself holds them: a sub-epic under the epic that read puts it in,
@@ -97,11 +103,14 @@ class GraphStoryMap:
     ## which nodes the file holds
 
     def _kept(self) -> set[str]:
-        """The ids of the nodes written in the file and of the nodes above each, up to the nearest epic."""
+        """The ids of the nodes written in the files and of the nodes above each, up to the nearest epic; each file a
+        node is written in is held."""
         kept: set[str] = set()
         for node in self._tree.stories.in_graph.nodes():
-            if not self._written_here(node):
+            written = self._files_written(node)
+            if not written:
                 continue
+            self._held.update(written)
             above: Node | None = node
             while above is not None and above.node_id not in kept:
                 kept.add(above.node_id)
@@ -109,10 +118,18 @@ class GraphStoryMap:
         return kept
 
     def _written_here(self, node: Node) -> bool:
-        """Whether the file is node's own, or one of the other places it is written."""
-        if node.source is not None and _posix(node.source.file) == self._file:
-            return True
-        return any(_posix(place.file) == self._file for place in node.other_places)
+        """Whether one of the files is node's own, or one of the other places it is written."""
+        return bool(self._files_written(node))
+
+    def _files_written(self, node: Node) -> list[str]:
+        """Each of the files that is node's own or one of the other places it is written."""
+        files = [node.source.file if node.source is not None else "", *(place.file for place in node.other_places)]
+        return [_posix(file) for file in files if self._holds(file)]
+
+    def _holds(self, file: str | None) -> bool:
+        """Whether file, named as the graph names it, is one of the files or sits under one of the folders."""
+        written = _posix(file)
+        return bool(written) and any(written == path or written.startswith(f"{path}/") for path in self._files)
 
     def _tops(self, kept: set[str]) -> list[Node]:
         """The kept epics no kept epic holds, in the order the map gives them."""
@@ -132,6 +149,8 @@ class GraphStoryMap:
 
     def _epic(self, node: Node, kept: set[str]) -> Epic:
         epic = self._parts.made(Epic(node.name), node)
+        epic.estimate = str(node.facts.get(ESTIMATE_FACT) or "")
+        epic.node_links = self._links.of(node)
         for edge in self._edges.from_parent("decomposedInto", node):
             child = edge.child
             if child.node_id not in kept:
@@ -144,6 +163,8 @@ class GraphStoryMap:
 
     def _story(self, node: Node, kept: set[str]) -> Story:
         story = self._parts.made(Story(node.name, story_type=StoryType(node.facts.get(STORY_KIND_FACT) or StoryType.USER.value)), node)
+        story.actors = list(node.facts.get(ACTORS_FACT) or [])
+        story.node_links = self._links.of(node)
         story.story_test_files = [self._from_project(file) for file in self._tree.story_tests(node)]
         for place, scenario in enumerate(self._tree.scenarios(node), start=1):
             if scenario.node_id in kept:
@@ -152,12 +173,13 @@ class GraphStoryMap:
         return story
 
     def _increments(self) -> list[Increment]:
-        """The increments read from the thin slice beside the file, each delivering the stories made for the map."""
-        folder = PurePosixPath(self._file).parent
+        """The increments read from the thin slice beside each story map held, each delivering the stories made for the
+        map."""
+        folders = {PurePosixPath(file).parent for file in self._held if is_story_map_file(file)}
         made = []
         for edge in self._edges.from_parent("increments", self._tree.stories.in_graph.root):
             node = edge.child
-            if PurePosixPath(_posix(node.source.file)).parent != folder:
+            if PurePosixPath(_posix(node.source.file)).parent not in folders:
                 continue
             increment = self._parts.made(Increment(node.name), node)
             increment.stories = [self._stories[delivered.child.node_id] for delivered in self._edges.from_parent("stories", node) if delivered.child.node_id in self._stories]

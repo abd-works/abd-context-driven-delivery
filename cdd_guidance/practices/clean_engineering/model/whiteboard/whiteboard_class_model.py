@@ -37,7 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import link_words
-from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks
+from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks, DrawsClassLinks
 from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_named, concept_order, serves_several_concepts
 
 NOTE = "// "
@@ -371,7 +371,8 @@ class WhiteboardModule(DiagramModule, _PlacedOnBoard):
     @property
     def about_text(self) -> str:
         """The purpose and seam terms, as a section writes them under its title."""
-        return "\n".join([f"*{self.purpose_line()}*", *(f"- {term}" for term in self.shown_seam_terms())])
+        place = [f"[{self.drawn_from.path.name}]({self.drawn_from.link})"] if self.drawn_from is not None else []
+        return "\n".join([f"*{self.purpose_line()}*", *(f"- {term}" for term in self.shown_seam_terms()), *place])
 
     @property
     def shown_text(self) -> str:
@@ -723,7 +724,7 @@ def _arrow_element(arrow: DiagramArrow, names: Tuple[str, ...], from_id: Element
 
 
 
-class WhiteboardCleanEngineeringModel(KeepsDocumentOnBoard, DiagramCleanEngineeringModel):
+class WhiteboardCleanEngineeringModel(DrawsClassLinks, KeepsDocumentOnBoard, DiagramCleanEngineeringModel):
     """Clean Engineering whiteboard I/O: render draws the model on a board, parse reads one back."""
 
     module_type = WhiteboardModule

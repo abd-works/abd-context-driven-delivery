@@ -1,0 +1,31 @@
+/* The comment box every page comments with (comment-box-view.tsx). Each page names its colours and spacing with its own
+   tokens, so each value reads the Files app's token, then the board's, then a plain value. */
+.comment-box {
+  position: absolute;
+  z-index: 20;
+  width: min(32rem, 80%);
+  display: grid;
+  gap: var(--space-2xs, 4px);
+  padding: var(--space-xs, 8px);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--select, var(--accent));
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+.comment-box.is-inline { position: static; width: auto; margin-top: var(--space-2xs, 4px); box-shadow: none; }
+.comment-box-head { display: flex; justify-content: space-between; gap: var(--space-xs, 8px); font-family: var(--font-mono, var(--mono, monospace)); font-size: var(--text-xs, 12px); color: var(--muted); overflow-wrap: anywhere; }
+.comment-box textarea { min-height: 4rem; font: inherit; padding: var(--space-2xs, 4px); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); resize: vertical; background: var(--bg); color: var(--text); }
+.comment-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs, 4px); }
+.comment-state.is-not_sent { color: var(--warning); }
+.comment-state.is-sent { color: var(--select, var(--progress, var(--accent))); }
+.comment-state.is-processed { color: var(--success, var(--done)); }
+.commentable { position: relative; }
+.comment-place:empty { display: none; }
+.comment-menu { position: absolute; z-index: 30; right: var(--space-xs, 8px); display: grid; min-width: 10rem; padding: var(--space-2xs, 4px) 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.comment-menu button { text-align: left; padding: var(--space-2xs, 4px) var(--space-xs, 8px); background: none; border: none; color: var(--text); font: inherit; cursor: pointer; }
+.comment-menu button:hover, .comment-menu button:focus { background: var(--raised, var(--bg)); }
+/* A dot beside what a comment is on, by its state, as the Files app marks a comment's first line. */
+.comment-marker { position: absolute; top: var(--space-2xs, 4px); right: var(--space-2xs, 4px); width: 10px; height: 10px; padding: 0; border: none; border-radius: 50%; background: var(--warning); cursor: pointer; }
+.comment-marker.is-sent { background: var(--select, var(--progress, var(--accent))); }
+.comment-marker.is-processed { background: var(--success, var(--done)); }

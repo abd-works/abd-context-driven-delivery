@@ -434,6 +434,75 @@ Gift cards.delete()
 *Then* the Backlog shows Gift cards with no children
 *And* .sessions/_backlog/gift-cards/gift-cards.md is still there
 
+## Story: Comment On Ticket
+
+Requested (2026-12-01): a right-click on a ticket's card, as on a violation in its report and on lines in the Files app, offers Add comment, which sends the person's comment to the chat with the ticket and its context; a comment made shows as a marker dot by its state. The comment box is the one the Files app comments on lines with: Enter adds the comment and sends it, Add keeps it unsent, and a sent comment shows its state until the chat has worked on it.
+
+#### Scenario: Comment on a ticket and send it to the chat
+
+*Given* the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.
+*And* a chat is connected
+*When* the Person comments Split out the refunds on checkout-flow and sends it
+
+```realization
+Board.show()
+  -> checkout-flow.prompts
+     -> TicketPrompts.comment_subject
+  <- ticket checkout-flow, and what it is: its name, title, stage, and text
+Board page: right-click checkout-flow's card, CommentableView -> Add comment -> CommentComposerView, Add and send
+  -> TicketComments.composingOn(subject).addAndSend('Split out the refunds')
+     -> FileComments.add_about(subject.anchor, subject.about, 'Split out the refunds')
+     -> FileComments.send(subject.anchor, the ticket's chat)
+        -> Chat.mailbox.queue('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
+```
+
+*Then* the chat's prompt is filled with one message, for the person to edit and send, holding the comment Split out the refunds
+*And* the message names the ticket checkout-flow, its title Checkout flow, the stage it is in, its text Pay for the basket., and checkout-flow's session
+*And* checkout-flow shows the comment as sent
+
+#### Scenario: Keep a comment on a ticket without sending it
+
+*Given* the ticket checkout-flow
+*When* the Person comments Split out the refunds on checkout-flow and only adds it
+
+```realization
+TicketComments.composingOn(subject).add('Split out the refunds')
+  -> FileComments.add_about(subject.anchor, subject.about, 'Split out the refunds')
+```
+
+*Then* checkout-flow's session keeps the comment on checkout-flow, not sent
+*And* the chat receives nothing
+
+#### Scenario: Send a kept comment on a ticket later
+
+*Given* the Person commented Split out the refunds on checkout-flow, not sent
+*And* a chat is connected
+*When* the Person sends that comment
+
+```realization
+Board page: the comment's marker on checkout-flow's card -> CommentCardView, Send
+  -> TicketComments.send('ticket checkout-flow')
+     -> FileComments.send('ticket checkout-flow', the ticket's chat)
+```
+
+*Then* the chat's prompt is filled with one message holding the comment Split out the refunds and the ticket checkout-flow
+*And* checkout-flow shows the comment as sent
+
+#### Scenario: Clear a ticket's comment once the chat has worked on it
+
+*Given* the Person sent the comment Split out the refunds on checkout-flow to the chat
+*And* the chat's turn that worked on it has ended
+*When* the Person clears the processed comments
+
+```realization
+FileComments.clear_processed()
+  -> SubjectComment.state
+     -> Chat.mailbox.message(its message)
+  <- every comment not yet processed
+```
+
+*Then* checkout-flow's session keeps no comment on checkout-flow
+
 ## Story: Tag Ticket Session
 
 ### Evidence

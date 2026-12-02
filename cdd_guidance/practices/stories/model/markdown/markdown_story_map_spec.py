@@ -482,25 +482,19 @@ _LINKED_MAP = """# (E) Onboard A Customer
 ### (S) Customer --> Activate Sim
 """
 
-def _workspace(files: dict) -> Path:
-    import tempfile
-
-    root = Path(tempfile.mkdtemp())
-    for rel, text in files.items():
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_text(text, encoding="utf-8")
-    return root
-
-
-with description("a Markdown story map rendered in a workspace") as self:
+with description("a Markdown story map drawn from the knowledge graph in a workspace") as self:
     with context("where one story has its own markdown file"):
-        with before.each:
-            self.root = _workspace({
+        with before.all:
+            from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+            from cdd_guidance.practices.stories.stories import Stories
+            from harness.graph.rule_fixture import RuleFixture
+
+            fixture = RuleFixture(Stories, {
                 "story-map.md": _LINKED_MAP,
                 "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
             })
-            source = MarkdownStoryMap().parse(_LINKED_MAP)
-            self.text = MarkdownStoryMap().render(source, Written(folder=Path(self.root)))
+            source = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / "story-map.md"], fixture.root).story_map()
+            self.text = MarkdownStoryMap().render(source, Written(folder=fixture.root))
 
         with it("should link that story to its file"):
             expect(

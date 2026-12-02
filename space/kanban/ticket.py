@@ -43,6 +43,7 @@ from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, PROGRESS_CAC
 from space.session.session_log import LogLine
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
+from space.session.files.file_comments import CommentSubject
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
@@ -95,17 +96,23 @@ def _ticket_stage_of(session: Session) -> str:
 # Before anyone chose stages for a session, its guidance selection shows its ticket's stage selected.
 GuidanceSelection.start_on_ticket_stage_with(_ticket_stage_of)
 
+# What the lines a comment's subject tells the chat are joined with.
+_LINE = "\n"
+
 
 class TicketPrompts:
     """*TicketPrompts* are what a ticket asks its chat to do for it, each naming the ticket's session, because a prompt
     runs in whichever chat it is sent to, whose open session can be another ticket's."""
 
-    def __init__(self, ticket: str, session_file: str) -> None:
-        self._ticket = ticket
-        self._session_file = session_file
+    def __init__(self, ticket: Ticket) -> None:
+        self._of = ticket
+
+    @property
+    def _ticket(self) -> str:
+        return self._of.name
 
     def _in_session(self, prompt: str) -> str:
-        return f"{prompt} session={self._session_file}"
+        return f"{prompt} session={self._of.session.session_file_from_project}"
 
     @property
     @data_field
@@ -143,6 +150,17 @@ class TicketPrompts:
             "session's latest handoff. When the switch says the session's roots are unchecked, set them up with "
             "session.set_up_roots before generating anything, so they cover exactly the pieces the ticket works on."
         )
+
+    @property
+    @data_field
+    def comment_subject(self) -> CommentSubject:
+        """What a comment on the ticket is on, and what the chat is told the ticket is: its name, title, stage, and
+        text. The comment's prompt names the ticket's session, as every file comment's does."""
+        ticket = self._of
+        about = [f"Ticket {ticket.name}, titled {ticket.title}, in {ticket.column.name}."]
+        if ticket.text.strip():
+            about.append(f"Its text: {ticket.text.strip()}")
+        return CommentSubject(f"ticket {ticket.name}", _LINE.join(about))
 
 
 class StagePlace:
@@ -691,7 +709,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     def prompts(self) -> TicketPrompts:
         """What the ticket asks its chat to do for it, worded here beside the tools they name: split it, write its
         handoff, set up its roots, close its session, and start as its new chat."""
-        return TicketPrompts(self.name, self._session.session_file_from_project)
+        return TicketPrompts(self)
 
     @property
     @data_field
@@ -1153,11 +1171,11 @@ class FidelityProgress(Work):
         """The ticket this progress is on, sent by its name, which with its fidelity names the progress."""
         return self._ticket
 
-    def holds(self, file: Path) -> bool:
-        """Whether file is one of this fidelity's in its ticket's session, changed by the session or not; none while its
-        practice works in no session."""
+    def held_among(self, files: list[Path]) -> list[Path]:
+        """The files among files that are this fidelity's in its ticket's session, changed by the session or not, asked
+        in one go (``WrittenFiles.held_among``); none while its practice works in no session."""
         output = self._required.fidelity.session_output
-        return output is not None and output.written.holds(file)
+        return output.written.held_among(files) if output is not None else []
 
     @property
     @data_field(reference=True)
