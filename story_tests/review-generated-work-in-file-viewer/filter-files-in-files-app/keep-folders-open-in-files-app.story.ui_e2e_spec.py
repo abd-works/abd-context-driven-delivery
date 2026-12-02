@@ -47,6 +47,13 @@ def list_scope(page, scope: str) -> None:
     page.locator("ul.file-tree li[role=treeitem]").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
 
+ORANGE = "rgb(229, 83, 26)"
+
+
+def shown_colour(page, selector: str) -> str:
+    return page.locator(selector).first.evaluate("element => getComputedStyle(element).color")
+
+
 with description("Story: Keep Folders Open In Files App") as self:
     with before.all:
         self.stack = FilesStack()
@@ -54,25 +61,41 @@ with description("Story: Keep Folders Open In Files App") as self:
     with after.all:
         self.stack.close()
 
-    with context("Scenario: Open only the top folders as the tree shows"):
+    with context("Scenario: Open on All files, changed work in orange"):
         with before.all:
             self.page = self.stack.open("checkout-flow", FIDELITIES)
-            list_scope(self.page, "All files")
-            folder(self.page, CHECKOUT_SESSION).wait_for(timeout=SHOWN_MILLISECONDS)
+            folder(self.page, SESSIONS).wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:
             self.page.close()
 
-        with it("Then each top folder is open"):
-            expect([is_open(self.page, path) for path in (SESSIONS, DESIGN)]).to(equal([True, True]))
+        with it("Then All files is the scope shown"):
+            expect(self.page.get_by_role("button", name="All files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
 
-        with it("And each folder inside a top folder is closed"):
-            expect([is_open(self.page, path) for path in (CHECKOUT_SESSION, DESIGN_CONTEXT, DESIGN_CANVAS)]).to(equal([False, False, False]))
+        with it("And a top folder holding a changed file shows in orange"):
+            expect(shown_colour(self.page, "ul.file-tree button.file-folder.is-changed")).to(equal(ORANGE))
+
+    with context("Scenario: Show only the top folders, each closed, as the tree shows"):
+        with before.all:
+            self.page = self.stack.open("checkout-flow", FIDELITIES)
+            list_scope(self.page, "All files")
+            folder(self.page, SESSIONS).wait_for(timeout=SHOWN_MILLISECONDS)
+
+        with after.all:
+            self.page.close()
+
+        with it("Then each top folder is closed"):
+            expect([is_open(self.page, path) for path in (SESSIONS, DESIGN)]).to(equal([False, False]))
+
+        with it("And no folder inside a top folder shows"):
+            expect([is_shown(self.page, path) for path in (CHECKOUT_SESSION, DESIGN_CONTEXT, DESIGN_CANVAS)]).to(equal([False, False, False]))
 
     with context("Scenario: Open a folder one level"):
         with before.all:
             self.page = self.stack.open("checkout-flow", FIDELITIES)
             list_scope(self.page, "All files")
+            folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
+            press_folder(self.page, DESIGN)
             folder(self.page, DESIGN_CANVAS).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN_CANVAS)
 
@@ -89,8 +112,11 @@ with description("Story: Keep Folders Open In Files App") as self:
         with before.all:
             self.page = self.stack.open("checkout-flow", FIDELITIES)
             list_scope(self.page, "All files")
+            folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
+            press_folder(self.page, DESIGN)
             folder(self.page, DESIGN_CANVAS).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN_CANVAS)
+            press_folder(self.page, SESSIONS)
             press_folder(self.page, SESSIONS)
             list_scope(self.page, "This session")
             list_scope(self.page, "All files")
@@ -99,11 +125,11 @@ with description("Story: Keep Folders Open In Files App") as self:
         with after.all:
             self.page.close()
 
-        with it("Then the top folder the person closed is still closed"):
+        with it("Then the top folder the person opened and closed again is still closed"):
             expect(is_open(self.page, SESSIONS)).to(equal(False))
 
-        with it("And the folder the person opened is still open"):
-            expect(is_open(self.page, DESIGN_CANVAS)).to(equal(True))
+        with it("And the folders the person opened are still open"):
+            expect([is_open(self.page, path) for path in (DESIGN, DESIGN_CANVAS)]).to(equal([True, True]))
 
         with it("And the folders the person never opened are still closed"):
             expect([is_open(self.page, path) for path in (DESIGN_CONTEXT, CANVAS_VERSION)]).to(equal([False, False]))

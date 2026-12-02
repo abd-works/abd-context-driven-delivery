@@ -90,6 +90,8 @@ export class FilesPage {
     window.addEventListener('unhandledrejection', onRejection)
     void this.list()
     // A link naming no session, such as the app's bare address, has nothing to ask cdd about: list() says so.
+    // The page opens on All files, every file in the session's folders.
+    if (this.link.namesFiles) this.showScope('everything')
     if (this.link.namesFiles) void this.readPlace()
     if (this.link.namesFiles) void this.foldKeys.read()
     if (this.link.namesFiles && !this.link.isFolder) void this.readRootFiles()
@@ -381,7 +383,9 @@ export class FilesPage {
 
   private async openAt(path: string, anchor = ''): Promise<void> {
     // A whiteboard on a board in Claude opens that board: the file only points at it.
-    const entry = this.fileBar.entries.find(each => each.path === path)
+    // Whatever scope lists, the file is looked for in every list the page holds, so a link's file opens on All files too.
+    const { entries, rootFiles, everyFile } = this.state
+    const entry = [...this.fileBar.entries, ...entries, ...(rootFiles ?? []), ...(everyFile ?? [])].find(each => each.path === path)
     const published = entry ? publishedOf(entry) : null
     if (entry && published?.kind === 'whiteboard' && published.link && (await this.openPublished(entry))) return
     this.store.change(() => ({ openPath: path, file: null, openAnchor: anchor }))

@@ -390,9 +390,10 @@ describe('Review All Session Files Or This Session', () => {
     })
   })
 
-  describe('that lists This session, its default', () => {
+  describe('that lists This session', () => {
     it('should list only the files the branch changed', async () => {
       const page = await discovery()
+      page.showScope('session')
       expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/story-flow.md'])
     })
   })

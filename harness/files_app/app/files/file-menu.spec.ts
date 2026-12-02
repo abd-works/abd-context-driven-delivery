@@ -250,6 +250,7 @@ describe('List Every File In Session Folders', () => {
       const view = render(createElement(FilesPageView, { page }))
       await settled()
       page.showScope('everything')
+      page.fileBar.show('list')
       await settled()
       const drawn = [...view.container.querySelectorAll('button.file-entry')].map(entry => entry.getAttribute('title'))
       view.unmount()

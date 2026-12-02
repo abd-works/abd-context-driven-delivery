@@ -8,15 +8,15 @@ export type FileBarView = 'list' | 'folders' | 'graph'
 
 // One folder of the tree, as Windows Explorer shows it: its path as the session names it, none for the top of the tree;
 // its name, the folders it holds that hold nothing else joined to it (`src/checkout`); the path of each folder its row
-// stands for, the outermost first (`src`, `src/checkout`); whether it sits at the top of the tree; the folders in it;
-// and the files directly in it, folders first, each sorted by name.
-export type FileFolder = { path: string; name: string; joined: string[]; isTop: boolean; folders: FileFolder[]; files: FileEntryData[] }
+// stands for, the outermost first (`src`, `src/checkout`); the folders in it; and the files directly in it, folders
+// first, each sorted by name.
+export type FileFolder = { path: string; name: string; joined: string[]; folders: FileFolder[]; files: FileEntryData[] }
 
 const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 const nameOf = (path: string): string => path.split('/').pop() ?? path
 const byName = (one: string, other: string): number => one.localeCompare(other, undefined, { sensitivity: 'base', numeric: true })
 
-const emptyFolder = (path: string): FileFolder => ({ path, name: nameOf(path), joined: [path], isTop: false, folders: [], files: [] })
+const emptyFolder = (path: string): FileFolder => ({ path, name: nameOf(path), joined: [path], folders: [], files: [] })
 
 // A file that stands for something published in Claude, which pressing it opens instead of the file: a `.whiteboard`
 // file its board, and a design canvas version's `canvas.json` its canvas. Named as the person knows it, kept in the folder
@@ -68,7 +68,7 @@ function folderAt(top: FileFolder, path: string): FileFolder {
 }
 
 // A folder holding only one folder and no files shows as one row with the two names joined, as Explorer's compact view.
-function compacted(folder: FileFolder, isTop = false): FileFolder {
+function compacted(folder: FileFolder): FileFolder {
   let shown = folder
   while (shown.files.length === 0 && shown.folders.length === 1) {
     const [only] = shown.folders as [FileFolder]
@@ -76,7 +76,6 @@ function compacted(folder: FileFolder, isTop = false): FileFolder {
   }
   return {
     ...shown,
-    isTop,
     folders: shown.folders.map(inner => compacted(inner)).sort((one, other) => byName(one.name, other.name)),
     files: [...shown.files].sort((one, other) => byName(nameOf(one.path), nameOf(other.path))),
   }
@@ -101,7 +100,7 @@ function listingFolderOf(top: FileFolder, place: string, roots: string[]): FileF
 export function treeOf(entries: FileEntryData[], roots: string[] = []): FileFolder {
   const top = emptyFolder('')
   for (const entry of entries) (roots.includes(entry.path) ? top : listingFolderOf(top, placeOf(entry), roots)).files.push(entry)
-  return { ...top, folders: top.folders.map(folder => compacted(folder, true)).sort((one, other) => byName(one.name, other.name)), files: [...top.files].sort((one, other) => byName(nameOf(one.path), nameOf(other.path))) }
+  return { ...top, folders: top.folders.map(folder => compacted(folder)).sort((one, other) => byName(one.name, other.name)), files: [...top.files].sort((one, other) => byName(nameOf(one.path), nameOf(other.path))) }
 }
 
 // The folders on the way down to the file at path, the folder it is in last.
@@ -142,11 +141,11 @@ export class FileBar {
 
   // A folder is open or closed as the person last left it, under any of the names its row stands for, so a filter that
   // joins it to the folder it holds, or shows the two apart, keeps it as it was; a folder the person never opened or
-  // closed is open only at the top of the tree.
+  // closed is closed, so the tree first shows only its top folders.
   isOpen(folder: FileFolder): boolean {
     const { openFolders } = this.store.state.fileBar
     const given = [...folder.joined].reverse().find(path => path in openFolders)
-    return given === undefined ? folder.isTop : openFolders[given]!
+    return given === undefined ? false : openFolders[given]!
   }
 
   toggle(): void {
@@ -186,6 +185,12 @@ export class FileBar {
       return
     }
     if (Number.isFinite(stored)) this.resize(stored)
+  }
+
+  // Whether the folder holds a file this session's branch changed, at any depth, which the tree shows in orange as it
+  // shows the changed file itself.
+  holdsChange(folder: FileFolder): boolean {
+    return folder.files.some(entry => entry.is_changed) || folder.folders.some(inner => this.holdsChange(inner))
   }
 
   // Opening a folder shows what it holds, one level: each folder inside keeps its own state, closed until opened.

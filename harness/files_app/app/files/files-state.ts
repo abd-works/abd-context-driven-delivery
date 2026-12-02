@@ -90,7 +90,7 @@ export type FilesState = {
   // While it asks to confirm a delete, isConfirmingDelete.
   menu: { path: string; x: number; y: number; isConfirmingDelete?: boolean } | null
   // Each folder a person opened (true) or closed (false), by its path, kept whatever the filters list; a folder not in
-  // it is open only at the top of the tree. Its width is what the person dragged it to, in pixels.
+  // it is closed. Its width is what the person dragged it to, in pixels.
   fileBar: { isOpen: boolean; view: 'list' | 'folders' | 'graph'; openFolders: Record<string, boolean>; width: number }
 }
 

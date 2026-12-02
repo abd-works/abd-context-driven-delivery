@@ -67,7 +67,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .file-list { list-style: none; display: grid; gap: 2px; }
 .file-entry { flex: 1; min-width: 0; width: 100%; text-align: left; border-color: transparent; background: transparent; font-family: var(--font-mono); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-entry.is-open { border-color: var(--select); background: var(--surface); }
-.file-entry.is-changed { font-weight: 600; }
+.file-entry.is-changed, .file-tree .file-folder.is-changed { font-weight: 600; color: var(--accent); }
 .file-entry.is-missing { font-style: italic; }
 .file-entry-note { color: var(--muted); }
 
