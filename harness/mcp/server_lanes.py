@@ -9,7 +9,7 @@ from typing import Any
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, DEV_LANE_FOLDER, DEV_PORT_AFTER_STABLE, McpAddress
+from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, DEV_LANE_FOLDER, DEV_PORT_AFTER_STABLE, LaneConnectionReset, LaneReply, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 
 # How long the stable lane waits for the dev lane to answer one tool call. The chat is told a call is still running at
@@ -27,6 +27,19 @@ class LaneCallFailed(Exception):
         self.lane = lane
         self.tool = tool
         self.kind = failure.get("kind", "")
+
+
+class LaneRestarted(Exception):
+    """The lane's server restarted, or stopped, while answering a tool call handed to it, resetting the connection: the
+    chat hears which lane and which tool at once, and that the call can be sent again once the lane answers."""
+
+    def __init__(self, lane: str, tool: str, reset: LaneConnectionReset) -> None:
+        super().__init__(
+            f"{tool} got no answer from the {lane} lane: its cdd server on port {reset.port} restarted while answering it"
+            f" ({reset}); call {tool} again once the {lane} lane answers"
+        )
+        self.lane = lane
+        self.tool = tool
 
 
 class ServerLane:
@@ -75,7 +88,7 @@ class ServerLane:
         when none answers."""
         self.daemon.ensure()
         listing = ToolCall(project=project, request=ToolRequest(tool=BUILTIN_LIST_TOOLS))
-        reply = self.daemon.address.send_lane_call(listing, LANE_CALL_SECONDS)
+        reply = self._sent(listing)
         if reply.failure:
             raise LaneCallFailed(self.name, BUILTIN_LIST_TOOLS, reply.failure)
         return list(reply.answer or [])
@@ -83,10 +96,17 @@ class ServerLane:
     def answer(self, call: ToolCall) -> object:
         """Have this lane's server answer call, starting it first when none answers."""
         self.daemon.ensure()
-        reply = self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS)
+        reply = self._sent(call)
         if reply.failure:
             raise LaneCallFailed(self.name, call.request.tool, reply.failure)
         return reply.answer
+
+    def _sent(self, call: ToolCall) -> LaneReply:
+        """The reply of this lane's server to call; a server that restarts while answering raises *LaneRestarted*."""
+        try:
+            return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS)
+        except LaneConnectionReset as reset:
+            raise LaneRestarted(self.name, call.request.tool, reset) from reset
 
 
 class ServerLanes:
