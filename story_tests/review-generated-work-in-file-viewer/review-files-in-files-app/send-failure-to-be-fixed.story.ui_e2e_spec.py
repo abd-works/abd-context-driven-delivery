@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from expects import contain, equal, expect, start_with
 from mamba import after, before, context, description, it
 
-from files_app_browser import SHOWN_MILLISECONDS, FilesStack, all_session_files
+from files_app_browser import SHOWN_MILLISECONDS, FilesStack, all_session_files, folders_opened_to
 from harness.mcp.spec_support import SpecChat
 from tools.error_display.failure import FAILURE_KINDS
 
@@ -44,10 +44,11 @@ def _seed_bookshop(root: Path) -> None:
     (root / f".sessions/{BOOKSHOP}/session.log").write_text("", encoding="utf-8")
 
 
-def _opened(stack: FilesStack, ticket: str, chat: str = ""):
-    """The Files app on ticket's story map files, opened by chat, or by no chat."""
+def _opened(stack: FilesStack, ticket: str, chat: str = "", file: str = ""):
+    """The Files app on ticket's story map files, opened by chat, or by no chat, on file when the link names one: a link
+    that names no file opens none."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    named = {"files": ticket, "fidelity": FIDELITY, "project": str(stack.project), **({"chat": chat} if chat else {})}
+    named = {"files": ticket, "fidelity": FIDELITY, "project": str(stack.project), **({"chat": chat} if chat else {}), **({"file": file} if file else {})}
     page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode(named)}")
     return page
 
@@ -85,7 +86,7 @@ with description("Story: Send Failure To Be Fixed") as self:
 
     with context("Scenario: Send links that lead nowhere to be fixed"):
         with before.all:
-            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT)
+            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT, STORY_MAP)
             self.shown = _failure_saying(self.page, MISSING_POLICY)
             self.before_fix = self.shown.locator(".failure-fix-button").inner_text()
             _checked_in(self.stack)
@@ -112,7 +113,9 @@ with description("Story: Send Failure To Be Fixed") as self:
     with context("Scenario: Send a file that cannot be shown to be fixed"):
         with before.all:
             self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT)
-            all_session_files(self.page)
+            # The thin slice listed in All files, as the page opens on it: a press of another scope lists the files again,
+            # and a list read after the file is gone leaves it out, with nothing left to press
+            folders_opened_to(self.page, THIN_SLICE)
             entry = self.page.locator(f'button.file-entry[title^="{THIN_SLICE}"]')
             entry.wait_for(timeout=SHOWN_MILLISECONDS)
             (self.stack.project / THIN_SLICE).unlink()
@@ -145,10 +148,11 @@ with description("Story: Send Failure To Be Fixed") as self:
 
     with context("Scenario: Dismiss a failure"):
         with before.all:
-            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT)
+            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT, STORY_MAP)
             _failure_saying(self.page, MISSING_POLICY).locator(".failure-fix-dismiss").click()
             self.page.locator(".failure-fix").first.wait_for(state="detached", timeout=SHOWN_MILLISECONDS)
             all_session_files(self.page)
+            folders_opened_to(self.page, STORY_MAP)
             self.page.locator(f'button.file-entry[title^="{STORY_MAP}"]').click()
             self.page.locator(".file-rendered, .view-lines").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
