@@ -21,7 +21,8 @@ from mamba import after, before, context, description, it
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER
-from harness.mcp.mcp_server import CALL_SECONDS, LONG_CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
+from harness.mcp.mcp_address import LONG_CALL_SECONDS
+from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 _MOVED_CHAT = "7a2d9c4e-1111-2222-3333-444455556666"
