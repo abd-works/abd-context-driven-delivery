@@ -3,7 +3,9 @@ it was made, with the graph its validation checked saved beside it."""
 
 from __future__ import annotations
 
+import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -25,6 +27,18 @@ HIT_LINE = re.compile(
     r"^- \[[X!i]\] \*\*\w+\*\* \*\*\[graph rule\]\*\* - "
     r"(?:\[(?P<file>[^\]]+)\]\((?P<target>[^)]*)\)|`(?P<plain>[^`]*)`): (?P<rest>.*)$"
 )
+# What a report holds from the moment Validate claims it until Validate writes its result over it. A validate cut off
+# before it finishes, such as by its cdd server restarting, leaves the report saying so, never empty and read as clean.
+UNFINISHED_HEADING = "# Validation not finished"
+UNFINISHED_TEXT = (
+    f"{UNFINISHED_HEADING}\n\nValidate started this report and has not saved its result: it is still running, or it was "
+    "cut off before it finished, such as by its cdd server restarting. Validate again to get its result.\n"
+)
+_UNFINISHED_START = UNFINISHED_HEADING.encode("utf-8")
+# How often, and how long apart, writing a report's result tries again to put it in place while a reader such as the
+# board has the report open: Windows refuses to replace a file another process holds open.
+_REPLACE_TRIES = 20
+_REPLACE_PAUSE_SECONDS = 0.05
 LINKED_LINE = re.compile(r"#L(?P<line>\d+)$")
 SUBJECT = re.compile(r"^(?P<subject>\w+ `[^`]+`): (?P<message>.*)$")
 
@@ -76,12 +90,37 @@ class ValidationReport:
         return self._file.read_text(encoding="utf-8", errors="replace") if self._file.is_file() else ""
 
     def write(self, text: str) -> None:
-        self._file.write_text(text, encoding="utf-8")
+        """Write text as the report whole: into a file beside it, then put in its place, so a validate cut off while
+        writing leaves the report saying it has not finished rather than half a result."""
+        written = self._file.with_name(f"{self._file.name}.writing")
+        written.write_text(text, encoding="utf-8")
+        self._replace_with(written)
+
+    def _replace_with(self, written: Path) -> None:
+        for _ in range(_REPLACE_TRIES - 1):
+            try:
+                os.replace(written, self._file)
+                return
+            except PermissionError:
+                time.sleep(_REPLACE_PAUSE_SECONDS)
+        os.replace(written, self._file)
+
+    @property
+    def is_finished(self) -> bool:
+        """Whether Validate wrote its result into the report. A report Validate claimed and never wrote its result into,
+        because the validate is still running or was cut off, is not finished: it says so, or is empty, as Validate
+        once claimed its reports. Only the start of the file is read, since a report can be large."""
+        if not self._file.is_file():
+            return False
+        with self._file.open("rb") as report:
+            start = report.read(len(_UNFINISHED_START))
+        return bool(start) and start != _UNFINISHED_START
 
     @property
     def has_result(self) -> bool:
-        """Validate saves a report before the agent judges it, so one with no judgment and no saved graph has no result yet."""
-        return self.saved_graph.is_file() or JUDGMENT_SECTION.search(self.text) is not None
+        """Validate saves a report before the agent judges it, so one with no judgment and no saved graph has no result
+        yet; nor has one Validate never finished."""
+        return self.is_finished and (self.saved_graph.is_file() or JUDGMENT_SECTION.search(self.text) is not None)
 
     @property
     def judgment(self) -> ReportJudgment:
@@ -126,9 +165,9 @@ class ValidationReports:
         return [ValidationReport(file, fidelity) for file in files]
 
     def new(self) -> ValidationReport:
-        """A report of this fidelity made now, its file created empty under a name no other call holds: a call in the
-        same second as another takes the next number (``…T034343_2.md``), so the moment stays where it is read and the
-        names still sort by time."""
+        """A report of this fidelity made now, its file created under a name no other call holds and saying its validate
+        has not finished until Validate writes its result: a call in the same second as another takes the next number
+        (``…T034343_2.md``), so the moment stays where it is read and the names still sort by time."""
         folder = self._output.reports_folder
         folder.mkdir(parents=True, exist_ok=True)
         dated = folder / f"{self._output.fidelity.slug}-{datetime.now(timezone.utc).strftime(REPORT_DATE_FORMAT)}.md"
@@ -139,9 +178,10 @@ class ValidationReports:
         return ValidationReport(path, self._output.fidelity)
 
     def _created(self, path: Path) -> bool:
-        """Create path as an empty file; false when another call already holds that name."""
+        """Create path saying its validate has not finished; false when another call already holds that name."""
         try:
-            path.touch(exist_ok=False)
+            with path.open("x", encoding="utf-8") as claimed:
+                claimed.write(UNFINISHED_TEXT)
         except FileExistsError:
             return False
         return True

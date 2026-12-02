@@ -408,6 +408,23 @@ with description("the board tools") as self:
                         report = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
                         expect(report["path"]).to(equal(".sessions/pet-visits/validation-reports/stories-story-map-20261031T041200.md"))
 
+                    # A validate cut off before it saved its result, such as by its cdd server restarting, leaves the
+                    # empty report it claimed; the board shows it as not finished, never as 0 violations.
+                    with context("that was cut off before it saved its result"):
+                        with before.each:
+                            cut_off = self.project.sessions / "pet-visits" / "validation-reports" / "stories-story-map-20261031T060000.md"
+                            cut_off.write_text("", encoding="utf-8")
+                            self.cut_off = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
+
+                        with it("should show the cut-off report"):
+                            expect(self.cut_off["path"]).to(equal(".sessions/pet-visits/validation-reports/stories-story-map-20261031T060000.md"))
+
+                        with it("should say the report is not finished"):
+                            expect(self.cut_off["is_finished"]).to(equal(False))
+
+                        with it("should list no rules for it"):
+                            expect(self.cut_off["rules"]).to(equal([]))
+
                     # A judgment is a result even when validate saved no graph beside the report.
                     with context("that its agent has judged since"):
                         with before.each:
@@ -1274,6 +1291,26 @@ with description("the board tools") as self:
 
             with it("should count each finding of the judgment"):
                 expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 5}))
+
+        # A later validate cut off before it saved its result, such as by its cdd server restarting, leaves the empty
+        # report it claimed: the fidelity is not validated, and the board offers to validate it again.
+        with context("with a later validate cut off before it saved its result"):
+            with before.all:
+                def cut_off(project: ProjectTools) -> None:
+                    reports = project.sessions / "sign-up" / "validation-reports"
+                    reports.mkdir(parents=True, exist_ok=True)
+                    (reports / "stories-story-map-20261031T060000.md").write_text("", encoding="utf-8")
+
+                self.ticket = ticket_of(sign_up_board(*STORY_MAP_PASSED, then=cut_off), "sign-up")
+
+            with it("should name validate as the next action"):
+                expect(next_action_of(self.ticket)).to(equal("validate"))
+
+            with it("should say the fidelity's latest validate did not finish"):
+                expect(progress_in(self.ticket, "stories-story-map")["is_validate_unfinished"]).to(equal(True))
+
+            with it("should count no violations"):
+                expect(violation_counts_of(self.ticket)).to(equal({}))
 
     # (S) Person --> Send Next Fidelity Action
     with context("with a ticket whose next fidelity has violations"):

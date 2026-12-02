@@ -211,7 +211,7 @@ class TicketCheckoutTools:
     @mcp
     @agent_tool
     def assign_chat(self, chat: str = "") -> Ticket:
-        """Make chat, the id of a connected chat, ticket's chat, kept in its session.json, so every command the board sends for ticket goes there and no chat named after it is looked for; an empty chat gives ticket back to the chat named after it."""
+        """Make chat, the id of a connected chat, ticket's chat, kept in its session.json, so every command the board sends for ticket goes there and no other chat is looked for; an empty chat gives ticket back to the chat that has its session open, or works in its worktree."""
         self.session.checkout.assign_chat(chat)
         self.forget_reads()
         return self.in_answer()
@@ -730,8 +730,9 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @data_field(key="working_chat", reference=True)
     def chat(self) -> Chat | None:
         """The connected chat the ticket works in, which every command the board sends for it goes to, sent by its id as
-        working_chat: the chat a person assigned to it, else the one named after the ticket, else the one working in its
-        worktree. None while no such chat is connected."""
+        working_chat: the chat a person assigned to it, else the one that has its session open in the repository's own
+        folder, else the one working in its worktree, each found by its id, never by its title. None while no such chat
+        is connected."""
         return self.checkout.chat
 
     @property
@@ -1089,6 +1090,10 @@ class LoggedWork:
         """This work with its latest validate failed, so validate is to do again."""
         return LoggedWork([action for action in self.done_actions if action == _generate()], True, self.lines_logged)
 
+    def not_validated(self) -> LoggedWork:
+        """This work with its latest validate not finished, so validate is to do again and no violations are known."""
+        return LoggedWork([action for action in self.done_actions if action != _validate()], False, self.lines_logged)
+
     def validated(self, steps: list[str]) -> LoggedWork:
         """This work with its latest validate passed, its done actions in the order of steps, its stage's."""
         return LoggedWork([action for action in steps if action in (*self.done_actions, _validate())], False, self.lines_logged)
@@ -1155,6 +1160,8 @@ class FidelityProgress(Work):
         done_verbs |= {_validate()} if validated else set()
         logged = LoggedWork([action for action in required.stage.steps if action in done_verbs], has_violations, len(naming))
         read = cls(required, logged, ticket)
+        if read.is_validate_unfinished:
+            return cls(required, logged.not_validated(), ticket)
         judged = read._with_violations() if read._is_judged_failing else read
         return judged._with_accepted_left_out()
 
@@ -1270,6 +1277,14 @@ class FidelityProgress(Work):
         if self._logged.has_violations:
             states[_validate()] = "in_progress"
         return ActionStates(states)
+
+    @property
+    @data_field
+    def is_validate_unfinished(self) -> bool:
+        """Whether its latest validate never saved its result, because it is still running or was cut off, such as by
+        its cdd server restarting: validate is then to do again, and its report says it is not finished."""
+        latest = self.latest_report
+        return latest is not None and not latest.is_finished
 
     @property
     @data_field
