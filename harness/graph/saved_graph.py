@@ -35,9 +35,9 @@ WRITTEN_IN_FACT = "written_in"
 # The shape this code writes. A saved graph of any other shape is read as no saved graph, so the next load replaces it.
 # Shape 6 names the story map's class StoryMap, where shape 5 named it StoryModel; shape 7 keeps each edge's facts, such
 # as how a class reaches the class it depends on, which a graph saved in shape 6 lacks; shape 8 may keep the manifest of
-# what the graph was made from (``GraphManifest``) beside its practices; shape 9 keeps each node's identity, the id every
-# format it is written in carries (``minted_identity``).
-SAVED_SHAPE_VERSION = 9
+# what the graph was made from (``GraphManifest``) beside its practices. A node's identity (``minted_identity``) is an
+# optional key of shape 8: a graph saved before it reads as nodes no format gave an identity yet.
+SAVED_SHAPE_VERSION = 8
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
