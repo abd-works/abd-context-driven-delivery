@@ -14,6 +14,7 @@ from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSect
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
 from harness.guidance.practice_formats import Written
+from harness.markdown.identity_mark import IdentityMark
 
 _EVENT_MAP = "event map"
 # The `##` sections a map holds that are no context: the event map, and the template's explanation of the map's format.
@@ -64,7 +65,7 @@ class AggregateSection:
 
     def lines(self) -> list[str]:
         aggregate = self._aggregate
-        written = [f"{_AGGREGATE}{aggregate.name}", ""]
+        written = [IdentityMark(f"{_AGGREGATE}{aggregate.name}").on(aggregate.identity), ""]
         if aggregate.description:
             written.extend([*aggregate.description.split("\n"), ""])
         if aggregate.classes:
@@ -118,7 +119,9 @@ class ContextSection:
     def _read_aggregate(self, lines: list[str], start: int, group: str | None) -> int:
         """The aggregate whose heading is at start, reading its own section; returns the line after the section."""
         context = self._context
-        aggregate = context.aggregate_type(plain_name(lines[start].strip()[len(_AGGREGATE):]), len(context.aggregates) + 1)
+        heading = IdentityMark(lines[start])
+        aggregate = context.aggregate_type(plain_name(heading.words.strip()[len(_AGGREGATE):]), len(context.aggregates) + 1)
+        aggregate.identity = heading.identity
         aggregate.group = group
         after = self._aggregate_end(lines, start)
         context.append_aggregate(aggregate)
@@ -134,7 +137,7 @@ class ContextSection:
 
     def lines(self) -> list[str]:
         context = self._context
-        written = [f"{_CONTEXT}{context.name} | {context.owner or ''}", ""]
+        written = [IdentityMark(f"{_CONTEXT}{context.name} | {context.owner or ''}").on(context.identity), ""]
         if context.description:
             written.extend([*context.description.split("\n"), ""])
         written.extend(_quoted(context.notes))
@@ -175,8 +178,10 @@ class MarkdownBoundedContextMap(BoundedContextMap):
 
     def _read_context_at(self, start: int) -> BoundedContext:
         """The context whose `## Context | owner` heading is at start, holding the lines up to the next heading."""
-        heading = self._lines[start].strip()[len(_CONTEXT):]
+        mark = IdentityMark(self._lines[start])
+        heading = mark.words.strip()[len(_CONTEXT):]
         context = self.bounded_context_type(plain_name(heading), len(self.contexts) + 1)
+        context.identity = mark.identity
         context.owner = owner_from(heading)
         end = self._next_heading_after(start)
         ContextSection(context).read(self._lines[start + 1:end])
