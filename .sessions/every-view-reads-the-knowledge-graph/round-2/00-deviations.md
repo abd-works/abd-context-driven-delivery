@@ -18,8 +18,8 @@ Ticket every-view-reads-the-knowledge-graph, 2026-12-02. Round 1 (`../view-inven
 | [03-ux-bdd-tdd-sketch.md](03-ux-bdd-tdd-sketch.md) | UX (outside the story explorer), BDD, Agent BDD, TDD, sketch document | 43 (U-, B-, T-, K-) | ~33 | 6 | 5 | ~19 |
 | [04-graph-files-apps.md](04-graph-files-apps.md) | Graph app, Files app, session files, drawio/whiteboard/markdown viewers | 58 (G-, F-, V-) | 21 | 13 | 1 | 24 |
 | [05-board-session-chat.md](05-board-session-chat.md) | Kanban board, session, repo, chat bar, prompt queue | 52 (K-, N-, H-) | 29 (+2 workflow) | 10 | 1 | 12 |
-| [06-actions-catalog-patterns.md](06-actions-catalog-patterns.md) | Actions, format alignment, catalog, e2e review, patterns | 64 (A-, L-, P-) | 34 | 4 | 10 | 16 |
-| **Total** | | **283** | | | | |
+| [06-actions-catalog-patterns.md](06-actions-catalog-patterns.md) | Actions, format alignment, catalog, e2e review, patterns | 61 (A-, L-, P-; 3 withdrawn) | 34 | 4 | 9 | 14 |
+| **Total** | | **280** | | | | |
 
 Some items break two rules, so the rule columns add up to more than the deviation totals. Each file also has its own gaps table and a "Checked and consistent" list.
 
@@ -42,7 +42,13 @@ Some items break two rules, so the rule columns add up to more than the deviatio
    - Chat bar: hand-written `FormatChoiceJson`, `is_selected` → `is_chosen` (H-).
    - Validation reports: markdown re-parsed by regex, a separate `violation-history.jsonl` schema, `graph-rule` lines in the session log read back as state (K-).
    - Partition indexes: YAML inside HTML comments.
-7. **Formats are separate sources that get reconciled afterwards.** The drawing's hidden copy of the markdown (`document_kept_in`), `leaves_out` allowances, `KeptDocument` merging by line and by cell words, and the whole Format Alignment toolset all exist because formats are kept apart. `generate_fixes_from_validate` tells the agent to fix "every format" by hand.
+7. **No shared identity across formats.** *(Corrected by the person, 2026-12-02.)* Each format being its own source is by design: formats are worked on at different times, then one is rendered onto another, and that must stay. What is missing is knowing that two instances in two formats are the same source. Today it is guessed:
+   - the drawing's hidden copy of the markdown (`document_kept_in`) and `KeptDocument` merge back by line text and cell words;
+   - Format Alignment compares nodes as `(type, name)` strings (P-8) after rendering one format into another (A-21);
+   - whiteboard element ids are hashed from names; render merges onto an existing file match by name (U-01, U-13, U-14, B-05);
+   - validate drops mirrored findings by declared path (A-10) instead of knowing they are one node.
+
+   So a rename looks like a delete plus an add. Every format should carry each node's identity, and the graph should know which nodes across formats are one. Withdrawn as deviations: E-8, P-9 and P-16 (separate formats, `leaves_out`, Format Alignment itself). `generate_fixes_from_validate` (E-9) stays, reframed: fix the format being worked on, then render it onto the others by identity.
 8. **Parallel models of the same thing.**
    - A domain class is two nodes: the CE class plus a DDD building block holding copied facts (D-10).
    - The graph's type names differ from the model's classes (D-18).
@@ -75,5 +81,5 @@ Each file's "Checked and consistent" list has the full detail.
 2. **One model, one read.** Render and the Story UI take their model from the graph's practice readings instead of `PracticeFormats.read` (root cause 1). Retire the second and third parsers.
 3. **Straight-port payloads.** Export one Node/Edge/Source type to TypeScript and make every payload a port of it (root cause 6): the Story UI, the Graph app, the Files app, `story-graph.json`, `ux.json`, CE JSON and the chat bar.
 4. **File → fidelity from nodes' source files** (root cause 3), and judged findings as node violations in the saved graph.
-5. **Formats render from the one model,** so Format Alignment, `KeptDocument` and `leaves_out` can be retired (root cause 7). Merge the parallel models (root cause 8).
+5. **One identity across formats** (root cause 7): every format carries each node's identity, the graph knows which nodes across formats are the same, and rendering one format onto another, Format Alignment and `KeptDocument` match by that identity, not by name or text. Merge the parallel models (root cause 8).
 6. **One `Filter` behind every view,** answered from the cached graph (the round-1 refactor 7).
