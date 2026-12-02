@@ -86,6 +86,9 @@ export type FilesState = {
   // Every failure the page met and still shows, each with its Fix button, until a person dismisses it.
   failures: ShownFailure[]
   toasts: string[]
+  // Whether a fix or a comment the page sends goes straight to the chat, or into its prompt to edit: the repository's
+  // Send fixes directly, the CDD Kanban's switch too; none until read.
+  sendsFixesDirectly: boolean | null
   // The file or folder a person right-clicked and where, whose menu shows there; none while no menu shows.
   // While it asks to confirm a delete, isConfirmingDelete.
   menu: { path: string; x: number; y: number; isConfirmingDelete?: boolean } | null
@@ -121,6 +124,7 @@ export const NO_FILES: FilesState = {
   problem: '',
   failures: [],
   toasts: [],
+  sendsFixesDirectly: null,
   menu: null,
   fileBar: { isOpen: true, view: 'folders', openFolders: {}, width: FILE_BAR_WIDTH.usual },
 }

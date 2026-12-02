@@ -38,7 +38,6 @@ COMPLETE_COLUMN = "Complete"
 # How many tickets a stage holds before its count shows as over its limit, until a person sets another.
 DEFAULT_WIP_LIMIT = 3
 # The file in `.sessions` that holds what the sessions share on the board, such as each stage's work-in-progress limit.
-_BOARD_FILE = "_board.json"
 # Where the catalog is published; the catalog generator names each page in it.
 FORGE = "https://forge.abdworks.net/abd-context-driven-delivery"
 
@@ -397,7 +396,8 @@ class CardPlacement:
 class BoardFile:
     """What a repository's sessions share on its board, kept in ``.sessions/_board.json``: each stage's WIP limit, the
     order a person placed each column's cards in, and whether a report's Fix sends straight to the chat. Read once per
-    board read; the board is its one reader and writer."""
+    board read. The board writes the limits and the order; whether a fix sends straight to the chat is space/session's
+    *FixSending*, which the Files app's comments and fixes read too, so one switch governs both apps."""
 
     def __init__(self, board: Board) -> None:
         self._board = board
@@ -405,7 +405,7 @@ class BoardFile:
     @property
     def _file(self) -> Path:
         """The file that holds what this repository's sessions share on the board."""
-        return self._board.sessions.folder / _BOARD_FILE
+        return self._board.sessions.board_file
 
     @cached_property
     def _held(self) -> dict:
@@ -413,11 +413,13 @@ class BoardFile:
 
     @property
     def sends_fixes_directly(self) -> bool:
-        return bool(self._held.get("sends_fixes_directly", False))
+        return self._board.sessions.fix_sending.sends_directly
 
     def set_sends_fixes_directly(self, sends: bool) -> None:
-        """Keep whether a report's Fix sends straight to the ticket's chat, beside whatever else the file holds."""
-        self._keep(sends_fixes_directly=sends)
+        """Keep whether a report's Fix sends straight to the ticket's chat, beside whatever else the file holds; this
+        read of the file is forgotten, so a limit or an order kept next writes the setting as it now is."""
+        self._board.sessions.fix_sending.set_sends_directly(sends)
+        self.__dict__.pop("_held", None)
 
     def wip_limit(self, stage: Stage) -> int:
         """How many tickets stage holds before its count shows as over its limit: the one a person set, else the default."""

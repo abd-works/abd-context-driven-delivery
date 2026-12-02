@@ -378,9 +378,11 @@ class FileComments:
 
     def _sent(self, sending: list[FileComment | SubjectComment], chat: str) -> None:
         """Queue the comments for chat in one message, then keep each as sent in it, with its file's text as it reads
-        now; a chat that is not connected refuses the message, and the comments stay not sent."""
+        now; a chat that is not connected refuses the message, and the comments stay not sent. The message goes into the
+        chat's prompt for the person to edit and send, or straight to the chat once the repository sends fixes directly
+        (*FixSending*, the board's Send fixes directly)."""
         prompt = "\n\n".join([*(comment.prompt for comment in sending), f"session={self.session_file}"])
-        message = Chat.load(chat).mailbox.queue("fill", prompt).message
+        message = Chat.load(chat).mailbox.queue(self._session.sessions.fix_sending.kind, prompt).message
         anchors = {comment.anchor for comment in sending}
         texts = {path: self._session.session_files.read(path).text for path in {comment.path for comment in sending} if path}
         kept = [comment.sent_in(CommentSending(chat, message, texts.get(comment.path, ""))) if comment.anchor in anchors else comment for comment in self._every]

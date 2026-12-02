@@ -9,6 +9,7 @@ import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '@source-view/source-callouts'
+import { sendingKindOf } from './fix-sending'
 import { reasonOf, saidBy } from './reason'
 
 // Where this browser remembers whether the person opened the graph view's node filter.
@@ -281,8 +282,8 @@ export class FilesGraph {
   }
 
   // Fix this one, Fix rule or Fix all: the fix Python writes for the broken rules the view shows, as the trees were read
-  // for the files listed and the node filter, fills the prompt of the chat that opened the page for the person to
-  // review and send. A page no chat opened, a view that no longer shows the rule broken, or a chat that does not take
+  // for the files listed and the node filter, goes to the chat that opened the page: into its prompt for the person to
+  // review and send, or straight to it, as the repository's Send fixes directly says (fix-sending.ts). A page no chat opened, a view that no longer shows the rule broken, or a chat that does not take
   // it, says why in a toast.
   async fix({ rule = '', nodeId = '' }: GraphFix = {}): Promise<FixOutcome> {
     const context = 'A Fix in the Files app graph view, calling session.graph_fix_prompt'
@@ -296,7 +297,7 @@ export class FilesGraph {
         this.notices.fail(rule ? `The graph view no longer shows ${rule} broken there: read the files again if it should be.` : 'The graph view shows no broken rule to fix.', context)
         return NOT_SENT
       }
-      await ChatClientGenerated.named(this.api, this.chat).send('fill', prompt)
+      await ChatClientGenerated.named(this.api, this.chat).send(sendingKindOf(this.store.state), prompt)
       return SENT_TO_CHAT
     } catch (failure) {
       this.notices.fail(`The fix was not sent: ${reasonOf(failure)}`, context, { kind: 'graph_view' })
