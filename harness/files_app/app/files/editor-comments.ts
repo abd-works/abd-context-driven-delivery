@@ -9,7 +9,7 @@ import { COMMENT_MARKER, commentAt, marksOf } from './file-marks'
 export const ADD_COMMENT_ACTION = 'files.add-comment'
 // Monaco's MouseTargetType.GUTTER_GLYPH_MARGIN: a press on the gutter where the markers sit.
 const GLYPH_MARGIN = 2
-const BOX_INDENT = 8
+export const BOX_INDENT = 8
 
 type SelectingEditor = Pick<SourceEditorInstance, 'getSelection' | 'getPosition'>
 

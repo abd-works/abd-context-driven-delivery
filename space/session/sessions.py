@@ -76,10 +76,11 @@ class Sessions:
         """The file in the sessions' folder that keeps what they share on the board."""
         return self.folder / BOARD_FILE
 
-    @property
+    @cached_property
     def fix_sending(self) -> FixSending:
         """Whether a fix or a comment sent to a chat goes straight to it or into its prompt, for every app of the
-        repository: the CDD Kanban's reports and the Files app's comments and fixes."""
+        repository: the CDD Kanban's reports and the Files app's comments and fixes; made once, reading the board's file
+        on every ask."""
         return FixSending(self.board_file)
 
     @property
