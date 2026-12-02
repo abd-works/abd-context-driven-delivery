@@ -342,3 +342,24 @@ with description("a ContextIndex"):
         with it("should mention weighting by view"):
             prose = fixture._expanded_ask()
             expect("view" in prose.lower()).to(be_true)
+
+
+# Reported 2026-12-02 from pml-web: context-index.embed failed with "No module named 'openai'", because the library is
+# not installed in the Python the cdd server runs on, and nothing said what to install.
+with description("the live embedding provider in a Python without the openai library"):
+    with it("should say the library is not installed and how to install it, naming the Python that lacks it"):
+        import builtins
+
+        from unittest.mock import patch
+
+        from cdd_guidance.context_setup.context_index import EmbeddingLibraryNotInstalled, OpenAIEmbeddingProvider
+
+        real_import = builtins.__import__
+
+        def without_openai(name, *arguments, **keywords):
+            if name == "openai" or name.startswith("openai."):
+                raise ModuleNotFoundError("No module named 'openai'", name="openai")
+            return real_import(name, *arguments, **keywords)
+
+        with patch("builtins.__import__", without_openai):
+            expect(lambda: OpenAIEmbeddingProvider().embed_texts(["a segment"])).to(raise_error(EmbeddingLibraryNotInstalled, contain("pip install", "openai", sys.executable)))

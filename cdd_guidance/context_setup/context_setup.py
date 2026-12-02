@@ -12,6 +12,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.installation.files import skill
 from harness.guidance_actions import ActionWorksInNoSession
 from harness.mcp.mcp_annotations import mcp
+from harness.installation.data_class import data_fields
 from cdd_guidance.context_setup.context_index import ContextIndex
 from cdd_guidance.context_setup.live_app_capture import (
     CaptureResult,
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
 # ── Result types ─────────────────────────────────────────────────────────────
 
+@data_fields
 @dataclasses.dataclass
 class StructureNote:
     """Structural metrics for one converted markdown file."""
@@ -45,6 +47,7 @@ class StructureNote:
             word_count=len(content.split()),
         )
 
+@data_fields
 @dataclasses.dataclass
 class ConversionResult:
     """All markdown files produced by a single convert() call."""
