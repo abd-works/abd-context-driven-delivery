@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
-from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, TICKET_CODE, FilesStack, all_session_files, folders_opened_to, graph_view, line, lines_in_order, mark_on, open_branches, select, settled, shown_lines
+from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, TICKET_CODE, FilesStack, all_session_files, folders_opened_to, graph_view, line, lines_in_order, mark_on, marks_laid_out, open_branches, select, settled, shown_lines
 from space.kanban.graph_view_examples import BOARD_CODE, CHECKOUT_FLOW, EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT, SCENARIOS, SCENARIOS_TEXT, STEP_STORY, STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT
 
 FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
@@ -38,6 +38,12 @@ def open_files(page) -> list[str]:
 
 def heads_expanded(page) -> list[str]:
     return page.locator(".open-file-head").evaluate_all("heads => heads.map(head => head.getAttribute('aria-expanded'))")
+
+
+# Interaction: the branches above Delete Ticket's scenarios in the Stories tree. The session's graph holds the whole
+# working copy, so the story Delete Ticket that checkout-flow's story test writes is placed where story-review's story
+# map holds it, under Remove Tickets and its sub-epic Retire Tickets, not under the story test's folders.
+DELETE_TICKET_BRANCHES = ["Remove Tickets", "Retire Tickets", "Delete Ticket"]
 
 
 # Interaction: the fidelities the page lists for Filter Callouts Like The Graph: the story map, the scenarios and the code.
@@ -140,7 +146,7 @@ with description("Switch Files App Between Files And Graph, in a real browser") 
         with before.all:
             self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
             graph_view(self.page)
-            open_branches(self.page, "stories", "Manage Tickets", "Remove Tickets", "Delete Ticket", "Delete Ticket", "a ticket on the board is deleted")
+            open_branches(self.page, "stories", *DELETE_TICKET_BRANCHES, "a ticket on the board is deleted")
             select(self.page, "Given given a ticket on the board")
             line(self.page, "world.ticket = ticket_on_board(world)").wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -203,7 +209,7 @@ with description("Fold Open Files To Selected Nodes and Open Several Files From 
         with before.all:
             self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
             graph_view(self.page)
-            open_branches(self.page, "stories", "Manage Tickets", "Remove Tickets", "Delete Ticket", "Delete Ticket")
+            open_branches(self.page, "stories", *DELETE_TICKET_BRANCHES)
             select(self.page, "Scenario a ticket on the board is deleted")
             self.page.locator("section.open-file").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -246,7 +252,7 @@ with description("Fold Open Files To Selected Nodes and Open Several Files From 
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")
             line(self.page, "self.close()").wait_for(timeout=SHOWN_MILLISECONDS)
-            self.page.locator(".callout-mark").first.wait_for(timeout=SHOWN_MILLISECONDS)
+            marks_laid_out(self.page, "self.close()")
             self.closed = callout_state(self.page)
             mark_on(self.page, "self.close()").click()
             self.opened = settled(lambda: callout_state(self.page), lambda shown: shown[0] == 1)

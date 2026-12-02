@@ -24,6 +24,7 @@ from files_app_browser import (
     line,
     mark_on,
     marked_lines,
+    marks_laid_out,
     open_branches,
     open_callout_on,
     open_files,
@@ -71,7 +72,7 @@ with description("Story: Open Calls Across Files In Files App") as self:
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")
             line(self.page, "self.close()").wait_for(timeout=SHOWN_MILLISECONDS)
-            self.page.locator(".callout-mark").first.wait_for(timeout=SHOWN_MILLISECONDS)
+            marks_laid_out(self.page, "self.close()")
 
         with after.all:
             self.page.close()
@@ -115,7 +116,7 @@ with description("Story: Open Calls Across Files In Files App") as self:
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")
             line(self.page, "Board.reread(board)").wait_for(timeout=SHOWN_MILLISECONDS)
-            self.page.locator(".callout-mark").first.wait_for(timeout=SHOWN_MILLISECONDS)
+            marks_laid_out(self.page, "Board.reread(board)")
             open_callout_on(self.page, "Board.reread(board)")
 
         with after.all:
@@ -241,21 +242,20 @@ with description("Story: Show Graph Load Steps In Files App") as self:
             self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
             self.page.get_by_role("button", name="All session files").click()
             self.page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
-            # The first file the page opens is read before the server stops, so its Opening note is gone and the only
-            # note left is the graph's.
-            self.page.locator(".view-lines").first.wait_for(timeout=SHOWN_MILLISECONDS)
             self.stack.cdd.stop()
             self.page.get_by_role("button", name="Graph", exact=True).click()
-            self.page.locator(".files-note, .scan-error").first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+            # The file view says Choose a file in a note of its own, since the link names no file; the graph's note is
+            # the graph view's.
+            self.page.locator(".graph-problem").wait_for(timeout=GRAPH_READ_MILLISECONDS)
 
         with after.all:
             self.page.close()
 
         with it("Then the graph view shows the server's reason instead of loading forever"):
-            expect(self.page.locator(".files-note, .scan-error").first.inner_text()).to(contain("did not read"))
+            expect(self.page.locator(".graph-problem").inner_text()).to(contain("did not read"))
 
         with it("And offers a copy of it for the chat"):
-            expect(self.page.get_by_role("button", name="Copy for AI").count()).to(equal(1))
+            expect(self.page.locator(".graph-problem").get_by_role("button", name="Copy for AI").count()).to(equal(1))
 
 
 with description("Story: Open Calls Across Files In Files App, opened on another project") as self:
@@ -272,7 +272,7 @@ with description("Story: Open Calls Across Files In Files App, opened on another
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
             select(self.page, "Operation delete")
             line(self.page, "self.close()").wait_for(timeout=SHOWN_MILLISECONDS)
-            self.page.locator(".callout-mark").first.wait_for(timeout=SHOWN_MILLISECONDS)
+            marks_laid_out(self.page, "self.close()")
 
         with after.all:
             self.page.close()
