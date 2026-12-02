@@ -10,7 +10,7 @@ from pathlib import Path
 
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import McpAddress
+from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon
@@ -54,6 +54,21 @@ class McpDaemon(ServerDaemon):
         source = str(answer.get("source") or "")
         projects = tuple(str(project) for project in answer.get("projects") or [])
         return RunningServer(RunningProcess(int(answer.get("pid") or 0)), Path(source) if source else None, projects=projects)
+
+    def restart(self) -> RunningServer:
+        """Restart the server, as a repin or an install does, once the calls it is answering end: it takes no new ones
+        meanwhile, and the restart waits for them up to the long calls' own limit, so a long call such as a validate
+        is not cut off half way. A server restarting itself, from one of its own calls, does not wait for that call."""
+        self._let_running_calls_end()
+        return super().restart()
+
+    def _let_running_calls_end(self) -> None:
+        running = self.running()
+        if running is None or running.pid == os.getpid():
+            return
+        left = self.address.calls_left_after_waiting(LONG_CALL_SECONDS)
+        if left:
+            self.log.write_line(f"restarting {self}, pid {running.pid}, with {left} calls still running after {LONG_CALL_SECONDS:g} seconds")
 
     def status(self, running: RunningServer) -> str:
         """How the server runs, as an install reports it: its process, and the code it serves, pinned or on disk."""

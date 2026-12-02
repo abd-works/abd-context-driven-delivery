@@ -203,8 +203,9 @@ What one read of a board finds, each read once when first asked for: its tickets
 + children_of(ticket: Ticket): list[Ticket]
 	// the tickets whose session names ticket's as its parent, found once per board read
 	-> Session.parent
-+ chat_named(name: str): Chat
-	// the first chat connected now that goes by name
++ chat_with_session_open(session: str): Chat
+	// the first chat connected now, working in the repository's own folder, that has session open, as the cdd server keeps it by the chat's id
+	-> OpenSessions.name_for
 
 ## BoardFile
 
@@ -438,7 +439,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + board_fields: OwnedFields
 	// the fields the board keeps for it in its session.json (`record.extra("ticket")`): its stage, mark, and dropped work
 + << association >> chat: Chat
-	// reference data field `working_chat`, sent by its id: the connected chat working in its worktree or a folder inside it, else one whose mod names no folder and that is titled by the ticket's name; none while no chat works on it
+	// reference data field `working_chat`, sent by its id: the chat a person assigned to it, else the connected chat that has its session open in the repository's own folder, else the one working in its worktree or a folder inside it, each found by its id and folder, never by its title; none while no chat works on it
 	-> TicketCheckout.chat
 + << composition >> stage_work: list[StageWork]
 	// data field: its work in each stage taken together, which a stage head's action bar shows and acts on
@@ -621,8 +622,9 @@ A ticket's progress on each fidelity the board requires whose practice its sessi
 	// the folder of its own worktree; empty while it has none
 	-> Board.worktrees
 + << association >> chat: Chat
-	// the connected chat working in its worktree or a folder inside it, else one with no folder titled by the ticket's name
+	// the assigned chat, else the connected chat that has its session open in the repository's own folder, else the one working in its worktree or a folder inside it; never found by its title
 	-> Board.chats
+	-> BoardReads.chat_with_session_open
 + close_choices: LeaveChoices
 	// `ticket.close_choices`: a handoff, a commit and push of its work branch while a checkout has it, and a merge, branch delete, and worktree delete for its own branch; none chosen at first
 + open()

@@ -84,3 +84,62 @@ with description("a restart gate") as self:
                 self.events.append("second started")
             first.join()
             expect(self.events).to(equal(["first started", "second started", "first ended"]))
+
+
+# A repin or an install stops the whole server process; the gate keeps the calls it is answering from being cut off.
+with description("a restart gate closed for a stop of the server") as self:
+    with before.each:
+        self.gate = _RestartGate()
+        self.events = []
+
+    with context("with a tool call running"):
+        with it("should answer only after the call ends, with no call left running"):
+            call = _hold(self.gate.running_call, self.events, "call", HOLD_SECONDS)
+            self.events.append(f"calls left {self.gate.close_for_stop(5)}")
+            call.join()
+            expect(self.events).to(equal(["call started", "call ended", "calls left 0"]))
+
+        with it("should answer once its wait runs out, with the call still running"):
+            ended = threading.Event()
+            running_call = self.gate.running_call
+            inside = threading.Event()
+
+            def call() -> None:
+                with running_call():
+                    inside.set()
+                    ended.wait(5)
+
+            calling = threading.Thread(target=call)
+            calling.start()
+            inside.wait(5)
+            left = self.gate.close_for_stop(HOLD_SECONDS / 5)
+            ended.set()
+            calling.join()
+            expect(left).to(equal(1))
+
+    with context("with no tool call running"):
+        with it("should hold a new call until it is opened again"):
+            self.gate.close_for_stop(5)
+            opener = threading.Timer(HOLD_SECONDS, lambda: (self.events.append("opened"), self.gate.reopen()))
+            opener.start()
+            running_call = self.gate.running_call
+            with running_call():
+                self.events.append("call started")
+            opener.join()
+            expect(self.events).to(equal(["opened", "call started"]))
+
+        with it("should answer a second ask at once, before it is opened again"):
+            self.gate.close_for_stop(5)
+            started = time.monotonic()
+            self.gate.close_for_stop(5)
+            expect(time.monotonic() - started < HOLD_SECONDS).to(equal(True))
+
+    with context("with a restart of the tools running"):
+        with it("should leave the restart holding calls when opened"):
+            restart = _hold(self.gate.restarting, self.events, "restart", HOLD_SECONDS)
+            self.gate.reopen()
+            running_call = self.gate.running_call
+            with running_call():
+                self.events.append("call started")
+            restart.join()
+            expect(self.events).to(equal(["restart started", "restart ended", "call started"]))

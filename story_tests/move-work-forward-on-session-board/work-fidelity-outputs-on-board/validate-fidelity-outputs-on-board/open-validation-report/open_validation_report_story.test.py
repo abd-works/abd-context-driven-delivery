@@ -58,6 +58,18 @@ with story("Open Validation Report"):
             pass
         with and_("it says the report's saved graph is out of date in place of its graph's rules"):
             pass
+    with scenario("Say a validate did not finish"):
+        # Evidence: observed: pml-web's board showed 0 violations for domain-objects-stop-calling-repositories after two validates ended with LaneRestarted while the dev lane was repinned, each leaving the empty report it had claimed.
+        with given("checkout-flow's latest story_map report was left by a validate cut off before it saved its result"):
+            pass
+        with when("the Person opens the story_map report"):
+            # Person -> FidelityProgress.report() <- rules: [], is_finished: false
+            pass
+        with then("the report panel says the validate did not finish, in place of counting violations"):
+            pass
+        with and_("it offers to validate the story_map again"):
+            # Ticket -> FidelityProgress.next_action <- validate
+            pass
     with scenario("Read the board with an out-of-date report"):
         # Evidence: observed: board.show raised SavedGraphOutdated for every ticket whose latest report predates shape 2.
         with given("checkout-flow's latest story_map report has a graph saved in a shape the graph no longer writes"):

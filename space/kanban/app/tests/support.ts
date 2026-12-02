@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { fixtureRoot } from '../test-utils/fixture-repo'
+import { fixtureRoot, openSession } from '../test-utils/fixture-repo'
 
 export const BOARD_POST_HEADERS = { 'X-CDD-Board': '1' }
 export const ACCENT = 'rgb(229, 83, 26)'
@@ -229,17 +229,25 @@ export class FakeChat {
   isBusy = false
   readonly id: string
   readonly name: string
+  private readonly folder: string
   private readonly request: APIRequestContext
   private timer: ReturnType<typeof setInterval> | undefined
 
-  constructor(request: APIRequestContext, chat: string, name: string) {
+  // folder is where the chat works, as its mod reports it; none for a chat that names none.
+  constructor(request: APIRequestContext, chat: string, name: string, folder = '') {
     this.request = request
     this.id = chat
     this.name = name
+    this.folder = folder
+  }
+
+  // Opens ticket's session in this chat, as its sessions.switch does: the cdd server keeps it by the chat's id.
+  openSession(ticket: string): void {
+    openSession(this.folder, ticket, this.id)
   }
 
   private async poll(): Promise<void> {
-    const answer = await this.request.post(`/api/chat/${this.id}/check-in`, { headers: BOARD_POST_HEADERS, data: { is_busy: this.isBusy, name: this.name } })
+    const answer = await this.request.post(`/api/chat/${this.id}/check-in`, { headers: BOARD_POST_HEADERS, data: { is_busy: this.isBusy, name: this.name, folder: this.folder } })
     const commands = (await answer.json()) as { kind: string; text: string }[]
     this.received.push(...commands)
   }

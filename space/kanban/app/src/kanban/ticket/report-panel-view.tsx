@@ -18,6 +18,8 @@ export function ReportPanelHeadView({ panel }: { panel: ReportPanel }) {
 }
 
 export function ReportStatsView({ panel }: { panel: ReportPanel }) {
+  // A report whose validate never finished has no result, so it shows no counts: zero would read as clean.
+  if (!panel.report.isFinished) return null
   return (
     <>
       <div className="report-stat">
@@ -44,11 +46,11 @@ export function ReportStatsView({ panel }: { panel: ReportPanel }) {
   )
 }
 
-function OutOfDateView({ panel, isOff }: { panel: ReportPanel; isOff: boolean }) {
+function ValidateAgainView({ panel, isOff, warning }: { panel: ReportPanel; isOff: boolean; warning: string }) {
   const { progress } = panel
   return (
     <>
-      <p className="panel-warning">This report's saved graph is out of date, so its graph's rules are not shown. Validate again to read them.</p>
+      <p className="panel-warning">{warning}</p>
       {progress ? (
         <button className="ghost-button" disabled={isOff} title={isOff ? 'Connect a chat to validate' : 'Ask the chat to validate this fidelity again'} onClick={() => void panel.ticket.chatPrompts.validateAgain(progress)}>
           Validate again
@@ -58,10 +60,14 @@ function OutOfDateView({ panel, isOff }: { panel: ReportPanel; isOff: boolean })
   )
 }
 
+const OUT_OF_DATE = "This report's saved graph is out of date, so its graph's rules are not shown. Validate again to read them."
+const NOT_FINISHED = 'This validate did not finish: it is still running, or it was cut off before it saved its result. Validate again to get its result.'
+
 function ReportStandingView({ panel, isOff }: { panel: ReportPanel; isOff: boolean }) {
   const { report } = panel
   if (!report.path) return <p className="panel-note">No validation report yet.</p>
-  if (report.isOutOfDate) return <OutOfDateView panel={panel} isOff={isOff} />
+  if (!report.isFinished) return <ValidateAgainView panel={panel} isOff={isOff} warning={NOT_FINISHED} />
+  if (report.isOutOfDate) return <ValidateAgainView panel={panel} isOff={isOff} warning={OUT_OF_DATE} />
   // The raw text stands in for the rules only when none could be read from it; otherwise it pushes them out of view.
   if (!report.hasSavedGraph) {
     return (

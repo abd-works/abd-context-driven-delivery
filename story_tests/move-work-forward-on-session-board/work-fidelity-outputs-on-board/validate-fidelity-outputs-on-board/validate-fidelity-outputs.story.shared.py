@@ -53,6 +53,8 @@ REPORTS = f".sessions/{CHECKOUT_FLOW.name}/validation-reports"
 REPORT_WITHOUT_GRAPH = ReportSeed(STORY_MAP_REPORT, text="### verb-noun-format: 1 violation(s)\n")
 # A graph saved before the saved graph's shape had a version, as every report saved before shape 2 holds it.
 REPORT_WITH_OUTDATED_GRAPH = ReportSeed(STORY_MAP_REPORT, graph={key: value for key, value in STORY_MAP_GRAPH.items() if key != "version"})
+# What a validate cut off before it saved its result leaves: the report it claimed, empty, newer than the one before it.
+CUT_OFF_REPORT = ReportSeed("stories-story-map-20261101T110000", text="")
 EARLIER_TACTICS_GRAPH =f"{REPORTS}/ddd-tactics-20200101T000000.json"
 EARLIER_TACTICS_GRAPH_TEXT = "[]"
 # Validate dates each report by the clock, so a report's name is matched, not spelled out.
@@ -272,6 +274,27 @@ def _(s):
     @s.and_("it says the report's saved graph is out of date in place of its graph's rules")
     def _(world):
         expect((world.report["is_out_of_date"], world.report["rules"])).to(equal((True, [])))
+
+
+@shared_stories.scenario("Open Validation Report", "Say a validate did not finish")
+def _(s):
+    @s.given("checkout-flow's latest story_map report was left by a validate cut off before it saved its result")
+    def _(world):
+        seed_checkout_flow_held_on_violations(world.project)
+        world.project.seed_report(CHECKOUT_FLOW, CUT_OFF_REPORT)
+
+    @s.when("the Person opens the story_map report")
+    def _(world):
+        world.progress = world.Ticket.load(CHECKOUT_FLOW.name).work.progress_of(STORY_MAP)
+        world.report = world.data_of(world.progress.report())
+
+    @s.then("the report panel says the validate did not finish, in place of counting violations")
+    def _(world):
+        expect((world.report["is_finished"], world.report["rules"])).to(equal((False, [])))
+
+    @s.and_("it offers to validate the story_map again")
+    def _(world):
+        expect(world.progress.next_action).to(equal("validate"))
 
 
 @shared_stories.scenario("Open Validation Report", "Read the board with an out-of-date report")

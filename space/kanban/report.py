@@ -216,11 +216,13 @@ class SavedGraphStanding:
 
 class Report:
     """The rules a validation found broken. With no report it is empty, and it says when it has no saved graph, or its
-    saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it."""
+    saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it. A report
+    whose validate never finished says so, and lists no rules, since it has no result to list them from."""
 
-    def __init__(self, source: ReportSource | None = None, rules: list[ReportRule] | None = None, standing: SavedGraphStanding | None = None) -> None:
+    def __init__(self, source: ReportSource | None = None, rules: list[ReportRule] | None = None, standing: SavedGraphStanding | None = None, is_finished: bool = True) -> None:
         source = source or ReportSource()
         standing = standing or SavedGraphStanding()
+        self._is_finished = is_finished
         self._path = source.path
         self._text = source.text
         self._rules = list(rules or [])
@@ -234,7 +236,8 @@ class Report:
         rules = {rule.identity: rule for report in reversed(reports) for rule in report.rules}
         accepted = {rule.identity: rule for report in reversed(reports) for rule in report.accepted}
         standing = SavedGraphStanding(all(report.has_saved_graph for report in reports), any(report.is_out_of_date for report in reports))
-        return cls(ReportSource(folder), list(reversed(rules.values())), standing).leaving_out(list(reversed(accepted.values())))
+        is_finished = all(report.is_finished for report in reports)
+        return cls(ReportSource(folder), list(reversed(rules.values())), standing, is_finished).leaving_out(list(reversed(accepted.values())))
 
     def within(self, path: str) -> Report:
         """This report holding only the violations in path, a file or a folder named from the project, as a violation's
@@ -242,7 +245,7 @@ class Report:
         place = PurePosixPath(path.replace(chr(92), "/").strip("/"))
         rules = [rule.within(place) for rule in self._rules]
         standing = SavedGraphStanding(self._has_saved_graph, self._is_out_of_date)
-        return Report(ReportSource(self._path, self._text), [rule for rule in rules if rule.count], standing)
+        return Report(ReportSource(self._path, self._text), [rule for rule in rules if rule.count], standing, self._is_finished)
 
     def leaving_out(self, accepted: list[ReportRule]) -> Report:
         """This report saying which violations it leaves out because a person accepted them, under the rule each breaks."""
@@ -268,6 +271,14 @@ class Report:
     @data_field
     def has_saved_graph(self) -> bool:
         return self._has_saved_graph
+
+    @property
+    @data_field
+    def is_finished(self) -> bool:
+        """Whether the validate that wrote the report saved its result. One still running, or cut off, such as by its
+        cdd server restarting, has not, so the board shows it as not finished and offers to validate again, never as a
+        report with no violations."""
+        return self._is_finished
 
     @property
     @data_field
@@ -327,10 +338,13 @@ class ReportFile:
 
     @classmethod
     def from_fidelity(cls, fidelity: FidelityGuidance) -> ReportFile | None:
-        """The latest report of fidelity in the session its practice works in that has its result, else its latest;
-        none when it has none. Validate saves a report before the agent judges it, so a report with no judgment and no
-        saved graph yet does not hide an earlier one that has its result."""
+        """The latest report of fidelity in the session its practice works in when its validate never finished, so the
+        board says so; else the latest that has its result, else its latest; none when it has none. Validate saves a
+        report before the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier
+        one that has its result."""
         own = [cls(report) for report in fidelity.session_output.validation_reports.listed()]
+        if own and not own[-1].is_finished:
+            return own[-1]
         with_result = [report for report in own if report.has_result]
         return (with_result or own or [None])[-1]
 
@@ -356,6 +370,10 @@ class ReportFile:
         return self._report.has_result
 
     @property
+    def is_finished(self) -> bool:
+        return self._report.is_finished
+
+    @property
     def is_judged_failing(self) -> bool:
         """Whether the judgment fails a rule with a finding nobody accepted. The judged files are read, for the content
         an acceptance is matched on, only once the project holds an acceptance: the board asks this on every read."""
@@ -371,8 +389,11 @@ class ReportFile:
         """The rules broken on the nodes of the saved graph, then each rule the agent's judgment fails that the graph did
         not hit, each without the violations a person accepted, which the report lists apart. The candidates of a rule
         that requires a judge give way to the judgment's findings on that rule, since the judge has then read them. A
-        saved graph in a shape the graph no longer writes gives no rules, and the report says it is out of date."""
+        saved graph in a shape the graph no longer writes gives no rules, and the report says it is out of date. A report
+        whose validate never finished gives no rules, and says it is not finished."""
         text = self.text
+        if not self.is_finished:
+            return Report(self._source, [], is_finished=False)
         has_graph = self._graph.is_file()
         try:
             graph_hits = self._graph_hits() if has_graph else {}
@@ -471,7 +492,7 @@ class ReportFile:
     def _has_newer_report(self, earlier: FidelityGuidance) -> bool:
         """Whether an earlier fidelity was validated after this report was written, so its own report answers for its rules."""
         latest = ReportFile.from_fidelity(earlier)
-        return latest is not None and latest._report.is_newer_than(self._report)
+        return latest is not None and latest.is_finished and latest._report.is_newer_than(self._report)
 
     def _rule_named(self, name: str) -> Rule:
         """The rule a graph hit or a judgment names, as this report's fidelity describes it; a rule no fidelity

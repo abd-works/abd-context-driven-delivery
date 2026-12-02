@@ -138,8 +138,8 @@ export class ChatClient {
   }
 }
 
-// One ticket's chat, the connected chat Python names as its chat: the one a person assigned to it, else the one named
-// after it, else the one working in its worktree. The ticket owns it, so whatever the board sends
+// One ticket's chat, the connected chat Python names as its chat by its id: the one a person assigned to it, else the one
+// that has its session open in the repository's own folder, else the one working in its worktree. The ticket owns it, so whatever the board sends
 // for the ticket goes to that chat without a caller finding it again.
 export class TicketChat {
   constructor(
@@ -153,10 +153,11 @@ export class TicketChat {
     return chat ? this.chats.connected(chat) : undefined
   }
 
-  // The chat a file comment is sent to: the one working on the ticket, else the one a person picked, else the chat named
-  // after the ticket, which Python says is not connected when it has not checked in.
-  get id(): string {
-    return this.found?.id || this.working?.id || this.chats.pickedId || this.ticket
+  // A comment on the ticket goes where every command for it goes, by the chat's id: its own chat, else the one a person
+  // picked; with neither, the person is asked for one, and nothing is sent.
+  sendComment(send: (chat: string) => Promise<unknown>): Promise<unknown> {
+    if (this.isWithoutChat) return this.askForChat()
+    return send(this.found?.id ?? this.chats.pickedId)
   }
 
   get isOpening(): boolean {

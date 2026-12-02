@@ -45,8 +45,9 @@ function chatWhoseCheckInFails(on: TestOn, isError: boolean) {
 /** A chat in FOLDER, with CDD installed there, whose chat.check_in Claude Code answers with answer: the server's reply or
  * a refusal of the call; every other tool fails. Answers each failure the bar showed, in order, and how many check-in
  * periods have passed. */
-function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer) {
+function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer, periodsToRun = PERIODS) {
   const shown: string[] = []
+  let checkIns = 0
   const stored: Record<string, { value: unknown; version: number }> = {}
   let periods = 0
   const keyOf = (e: unknown) => {
@@ -60,7 +61,10 @@ function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer) {
   on('command.register', () => ({ value: undefined }))
   on('mcp.call', (_, e) => {
     const tool = (e as { tool: string }).tool
-    if (tool === 'chat.check_in') return answer
+    if (tool === 'chat.check_in') {
+      checkIns += 1
+      return answer
+    }
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('tool.list', () => ({ value: [] }))
@@ -70,7 +74,7 @@ function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer) {
   on('clock.after', () => new Promise(() => undefined))
   on('clock.sleep', () => ({ value: undefined }))
   on('clock.every', (_, e) => {
-    if ((e as { ms: number }).ms !== CHECK_IN_MS || periods >= PERIODS) return new Promise(() => undefined)
+    if ((e as { ms: number }).ms !== CHECK_IN_MS || periods >= periodsToRun) return new Promise(() => undefined)
     periods += 1
     return new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1))
   })
@@ -86,7 +90,7 @@ function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer) {
   on('fs.exists', () => ({ value: true }))
   on('fs.read', () => ({ value: '{}' }))
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' } }))
-  return { shown, periodsPassed: () => periods }
+  return { shown, periodsPassed: () => periods, checkInsMade: () => checkIns }
 }
 
 const start = ($: { session: { start: (e: object) => Promise<unknown> } }) => $.session.start({ cwd: FOLDER, surface: 'desktop', isInteractive: true })
@@ -156,4 +160,20 @@ test('a check-in the server flags as still running is not a failed check-in', as
 
   expect(await checkInFailureShown(shown)).toBeUndefined()
   expect(periodsPassed()).toBe(PERIODS)
+})
+
+// Reported 2026-12-02 (card board-comment-send-reaches-chat): an idle chat checks in only every five seconds, so after a
+// repin restarted cdd it stayed unreached until its next idle check-in, and the board's Send in that gap failed with
+// the chat not connected. A chat whose check-in failed checks in again at the next tick, idle or not, until one answers.
+// Seed: past the sixty ticks a chat checks in every second after it last worked, then ten idle ticks.
+const IDLE_PERIODS = 70
+
+test('an idle chat whose check-in failed checks in again at the next tick', async ($, on) => {
+  const { checkInsMade, periodsPassed } = chatWhoseCheckInAnswers(on, { deny: HOST_FAILURE }, IDLE_PERIODS)
+
+  await start($)
+  for (let tries = 0; tries < WAITS && periodsPassed() < IDLE_PERIODS; tries += 1) await new Promise(resolve => setTimeout(resolve, WAIT_MS))
+  await new Promise(resolve => setTimeout(resolve, WAIT_MS))
+
+  expect(checkInsMade()).toBe(IDLE_PERIODS)
 })

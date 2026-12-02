@@ -22,8 +22,12 @@ from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
 
-# The mod checks in every second, so a chat silent for this long has gone.
-CHAT_GONE_SECONDS = 5
+# An idle chat's mod checks in this often; one that works checks in every second.
+IDLE_CHECK_IN_SECONDS = 5
+# A chat silent for this long has gone. A cdd server restarting, as a repin restarts it, drops the check-ins made while
+# it is down, so a chat whose mod is still loaded can miss two idle check-ins; it stays connected through them, and a
+# send in the gap waits for its next check-in, which its mod makes every second until one is answered again.
+CHAT_GONE_SECONDS = IDLE_CHECK_IN_SECONDS * 3
 # A person can rename a chat at any time, so its title is read again this often.
 TITLE_READ_SECONDS = 30
 NANOSECONDS_PER_SECOND = 1_000_000_000

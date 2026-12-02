@@ -21,6 +21,8 @@ const STORY_MAP_REPORT = 'stories-story-map-20261101T100000'
 // A report Validate saves later, with the judgment the validating agent adds: a second rule broken on line 7.
 const JUDGED_REPORT = '# Graph rule validation\n\n## Judgment — `.context/story-map.md`\n\n### `do-not-invent-requirements` — Fail\n- story-map.md:7 `Confirm Order`: no source names this story.\n'
 const CLEAN_REPORT = 'stories-story-map-20261101T120000'
+// What a validate cut off before it saved its result leaves: the report it claimed, empty, newer than the fixture's own.
+const CUT_OFF_REPORT = 'stories-story-map-20261101T110000'
 const CLEAN_STAMP = '2026-11-01T12:00:00Z'
 // A graph validate saved with no hits, in the shape harness/graph/saved_graph.py writes (SAVED_SHAPE_VERSION 6).
 const CLEAN_GRAPH = {
@@ -100,6 +102,26 @@ test.describe('with no chat connected', () => {
         await openBoard(page)
         await (await openStoryMapReport(page)).getByRole('button', { name: '.context/story-map.md:6', exact: true }).click()
         await expect.poll(async () => (await opened()).map(url => [url.searchParams.get('file'), url.searchParams.get('line')])).toEqual([['.context/story-map.md', '6']])
+      })
+    })
+
+    // A validate cut off before it saved its result, such as by its cdd server restarting, leaves the report it
+    // claimed: the board says so and offers to validate again, never 0 violations.
+    test('Say a validate did not finish', async ({ page }) => {
+      await step(page, "Given checkout-flow's latest story_map report was left by a validate cut off before it saved its result", async () => {
+        writeInto(join(REPORTS, `${CUT_OFF_REPORT}.md`), '')
+      })
+      await step(page, 'When the Person opens the story_map report', async () => {
+        // The chat bar's link to a fidelity's report, which opens its panel as a press on the board does.
+        await page.goto('/?report=checkout-flow&fidelity=stories-story-map')
+        await expect(report(page)).toBeVisible({ timeout: 20_000 })
+      })
+      await step(page, 'Then the report panel says the validate did not finish, in place of counting violations', async () => {
+        await expect(report(page).getByText('This validate did not finish')).toBeVisible()
+        await expect(page.locator('.report-stat')).toHaveCount(0)
+      })
+      await step(page, 'And it offers to validate the story_map again', async () => {
+        await expect(report(page).getByRole('button', { name: 'Validate again' })).toBeVisible()
       })
     })
   })

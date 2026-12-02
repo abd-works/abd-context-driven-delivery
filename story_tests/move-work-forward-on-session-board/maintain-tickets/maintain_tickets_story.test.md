@@ -488,6 +488,68 @@ Board page: the comment's marker on checkout-flow's card -> CommentCardView, Sen
 *Then* the chat's prompt is filled with one message holding the comment Split out the refunds and the ticket checkout-flow
 *And* checkout-flow shows the comment as sent
 
+#### Scenario: Send a ticket's comment to the chat that has its session open
+
+Reported (2026-12-02): the board found a ticket's chat by the chat's title, so pml-web's main named a chat titled main in another repository. A ticket's chat is found by the chat's id and folder only.
+
+*Given* the ticket billing-report
+*And* a chat working in the project's own folder has billing-report's session open, and no chat is picked
+*When* the Person comments Split out the invoices on billing-report and sends it
+
+```realization
+Board.show()
+  -> billing-report.chat
+     -> TicketCheckout.chat
+        -> BoardReads.chat_with_session_open('billing-report')
+           -> OpenSessions.name_for(chat.id)
+  <- working_chat: that chat's id
+TicketComments.send('ticket billing-report')
+  -> TicketChat.sendComment(chat => FileComments.send('ticket billing-report', chat))
+     -> Chat.mailbox.queue('fill', the comment's prompt)
+```
+
+*Then* that chat's prompt is filled with one message holding the comment Split out the invoices
+*And* billing-report shows the comment as sent
+
+#### Scenario: Send a ticket's comment to its chat after the cdd server restarted
+
+Reported (2026-12-02): after a repin restarted the cdd server, an idle chat whose mod was loaded had missed its check-ins, and Send failed with the chat not connected.
+
+*Given* the ticket checkout-flow
+*And* a chat is connected
+*And* the chat has missed its check-ins for 8 seconds, as while the cdd server restarted
+*When* the Person comments Split out the refunds on checkout-flow and sends it
+
+```realization
+TicketComments.send('ticket checkout-flow')
+  -> FileComments.send('ticket checkout-flow', the picked chat)
+     -> Chat.mailbox.queue('fill', the comment's prompt)
+        -> Chat.is_connected: checked in less than CHAT_GONE_SECONDS ago
+Chat.check_in()  (the chat's next check-in)
+  <- the comment
+```
+
+*Then* the chat's prompt is filled with one message holding the comment Split out the refunds, once it checks in again
+*And* checkout-flow shows the comment as sent
+
+#### Scenario: Ask for a chat when a ticket's comment has none to go to
+
+Reported (2026-12-02): with no chat on the ticket and none picked, Send named the ticket as the chat, and cdd said the chat domain-objects-stop-calling-repositories was not connected.
+
+*Given* the ticket checkout-flow
+*And* a chat is connected, but no chat works on checkout-flow and none is picked
+*When* the Person comments Split out the refunds on checkout-flow and sends it
+
+```realization
+TicketComments.send('ticket checkout-flow')
+  -> TicketChat.sendComment(...)
+     -> ChatClient.ask('No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.')
+```
+
+*Then* a toast says No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.
+*And* the chat receives nothing
+*And* checkout-flow shows the comment as not sent
+
 #### Scenario: Clear a ticket's comment once the chat has worked on it
 
 *Given* the Person sent the comment Split out the refunds on checkout-flow to the chat

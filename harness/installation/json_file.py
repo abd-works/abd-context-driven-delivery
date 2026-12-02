@@ -9,11 +9,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from harness.process.file_swap import SWAP_RETRY_SECONDS, SWAP_SECONDS, FileSwap
 from harness.process.lock_file import LockFile, LockFileHeld
 
-# How long a swap Windows refuses is tried again, and how long between tries.
-_SWAP_SECONDS = 5.0
-_SWAP_RETRY_SECONDS = 0.05
 # How long a change waits for another holder of the file to let go.
 _HOLD_SECONDS = 30.0
 # What follows the file's name in the name of the lock file beside it.
@@ -99,7 +97,7 @@ class JsonFile:
         staged = self.path.with_name(f"{self.path.name}.{os.getpid()}.{threading.get_ident()}{_STAGED_SUFFIX}")
         staged.write_text(text, encoding="utf-8")
         try:
-            self._swap_in(staged)
+            FileSwap(self.path).swap_in(staged)
         except OSError:
             staged.unlink(missing_ok=True)
             raise
@@ -117,15 +115,15 @@ class JsonFile:
 
     def _text(self) -> str:
         """The file's text, without the byte-order mark an editor may have saved at its start. Windows refuses a read
-        for the moment another process swaps the file in, so a refusal is tried again until _SWAP_SECONDS pass."""
-        deadline = time.monotonic() + _SWAP_SECONDS
+        for the moment another process swaps the file in, so a refusal is tried again until SWAP_SECONDS pass."""
+        deadline = time.monotonic() + SWAP_SECONDS
         while True:
             try:
                 return self.path.read_text(encoding="utf-8-sig")
             except PermissionError:
                 if time.monotonic() >= deadline:
                     raise
-                time.sleep(_SWAP_RETRY_SECONDS)
+                time.sleep(SWAP_RETRY_SECONDS)
 
     def _holds(self, text: str) -> bool:
         try:
@@ -133,18 +131,6 @@ class JsonFile:
         except OSError:
             return False
 
-    def _swap_in(self, staged: Path) -> None:
-        """Rename staged over the file. Windows refuses the rename while another process has the file open, as a watcher
-        does for a moment after each write, so a refusal is tried again until _SWAP_SECONDS pass, then raised."""
-        deadline = time.monotonic() + _SWAP_SECONDS
-        while True:
-            try:
-                os.replace(staged, self.path)
-                return
-            except PermissionError:
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(_SWAP_RETRY_SECONDS)
 
 
 class HeldJsonFile:

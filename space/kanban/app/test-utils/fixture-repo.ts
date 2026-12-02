@@ -55,17 +55,18 @@ const FIRST_OPEN = 'checkout-flow'
 const OPEN_SESSIONS_FILE = 'open-sessions.json'
 
 // Which session is open is kept by the cdd server in its home, never in the project, as WorkState writes it: an entry for
-// the project's folder, since the board's calls name no chat. An empty name opens main, the default session. Written here
-// rather than through WorkState, so a reset starts no Python. A run of specs sets CDD_HOME to a throwaway home; without
-// one this would write the person's own ~/.cdd, so it refuses.
-export function openSession(root: string, ticket: string): void {
+// the chat by its id, or for the project's folder when no chat is named, as for the board's calls. An empty name opens
+// main, the default session. Written here rather than through WorkState, so a reset starts no Python. A run of specs
+// sets CDD_HOME to a throwaway home; without one this would write the person's own ~/.cdd, so it refuses.
+export function openSession(root: string, ticket: string, chat = ''): void {
   const home = process.env.CDD_HOME
   if (!home) throw new Error("openSession needs the run's throwaway CDD_HOME; it never writes the person's own ~/.cdd")
   const file = join(home, OPEN_SESSIONS_FILE)
   const folder = realpathSync.native(root)
   const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf-8')) as Record<string, Record<string, string>>) : {}
-  const { session: _was, ...entry } = kept[`folder:${folder}`] ?? {}
-  kept[`folder:${folder}`] = { ...entry, ...(ticket ? { session: ticket } : {}), folder }
+  const key = chat ? `chat:${chat}` : `folder:${folder}`
+  const { session: _was, ...entry } = kept[key] ?? {}
+  kept[key] = { ...entry, ...(ticket ? { session: ticket } : {}), folder }
   writeInto(file, JSON.stringify(kept, null, 2))
 }
 
