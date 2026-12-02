@@ -37,8 +37,10 @@ _HASH_DIGEST_BYTES = 16
 # A file whose modification time falls within this of the last check is hashed again whatever its size and time say:
 # it may have changed again within the same clock tick the check read it in.
 RACY_WINDOW_NS = 2_000_000_000
-# Folders of a code package that hold nothing a graph build runs: caches, installed packages, and the inputs specs read.
-_UNBUILT_CODE_FOLDERS = frozenset({"__pycache__", "node_modules", "_examples", "fixtures"})
+# Folders of a code package that hold nothing a graph build runs or reads: caches, installed packages, the inputs specs
+# read, the examples story tests import (with the session and app code those examples import in turn), and the web app
+# a package serves, its pages, styles and built bundle, which a repin rebuilds though the graph never reads them.
+_UNBUILT_CODE_FOLDERS = frozenset({"__pycache__", "node_modules", "_examples", "fixtures", "examples", "app", "dist"})
 # Files of a code package a graph build never runs: compiled caches and specs.
 _UNBUILT_CODE_ENDINGS = (".pyc", "_spec.py")
 # The folder Python finds this project's own packages in (``harness``, ``cdd_guidance``, ``space``, ``tools``).
@@ -246,7 +248,8 @@ class CodeFingerprint:
     its practices hold, such as TDD, which applies whatever patterns are chosen), and every module of the project's own
     packages those folders' code imports, followed through what each of those imports in turn, such as the shared
     source readers and the guidance code. Every file a build may run or read is in it, the prose its violations are
-    written from among them; caches, installed packages, specs, and the inputs specs read are not. A process takes the
+    written from among them; caches, installed packages, specs, the inputs and examples tests read, and the web apps the
+    packages serve are not, so a repin that changes only a page, a style or a bundle keeps the saved graph. A process takes the
     fingerprint of its code once (``of_code``): the code it runs does not change while it runs."""
 
     def __init__(self, folders: list[Path], code_root: Path) -> None:

@@ -47,6 +47,11 @@ def _files(project: Path) -> list[Path]:
     return sorted(path for path in project.rglob("*") if path.is_file() and ".git" not in path.parts)
 
 
+def _practice_key(code: Path) -> GraphKey:
+    """The key of a graph made now by the practice package under code, its fingerprint taken afresh."""
+    return GraphKey.now(8, {}, [], CodeFingerprint([code / "practice"], code))
+
+
 def _checkout(top: Path) -> Path:
     """A main clone at top/main and a linked worktree of it at top/worktree, whose .git is a file naming its own git
     folder; answers the worktree."""
@@ -393,6 +398,60 @@ with description("the code a graph is made with"):
 
             with it("should answer the same digest"):
                 expect(CodeFingerprint([self.code / "pkg" / "graph"], self.code).digest).to(equal(self.digest))
+
+    with context("of a practice whose package also holds a web app and the examples its story tests import"):
+        with before.all:
+            self.code = _project()
+            _write(self.code / "practice" / "__init__.py", "")
+            self.reading = _write(self.code / "practice" / "reading.py", "class Reading:\n    pass\n")
+            self.page = _write(self.code / "practice" / "app" / "page.tsx", "export const Page = () => null;\n")
+            self.built = _write(self.code / "practice" / "app" / "dist" / "index-1a2b.js", "bundle 1\n")
+            self.examples = _write(self.code / "practice" / "examples" / "story_examples.py", "import session_files\n")
+            self.session_files = _write(self.code / "session_files.py", "FILES = 1\n")
+            self.saved = _practice_key(self.code)
+
+        with after.all:
+            shutil.rmtree(self.code, ignore_errors=True)
+
+        with context("that only the page of its web app changed"):
+            with before.all:
+                _write(self.page, "export const Page = () => 'files';\n")
+
+            with after.all:
+                _write(self.page, "export const Page = () => null;\n")
+
+            with it("should keep the saved graph, since no build reads a page"):
+                expect(_practice_key(self.code).differences_from(self.saved)).to(be_empty)
+
+        with context("that its web app was built again"):
+            with before.all:
+                _write(self.built, "bundle 2\n")
+
+            with after.all:
+                _write(self.built, "bundle 1\n")
+
+            with it("should keep the saved graph, since no build reads a bundle"):
+                expect(_practice_key(self.code).differences_from(self.saved)).to(be_empty)
+
+        with context("that only code its story test examples import changed"):
+            with before.all:
+                _write(self.session_files, "FILES = 2\n")
+
+            with after.all:
+                _write(self.session_files, "FILES = 1\n")
+
+            with it("should keep the saved graph, since no build runs the examples"):
+                expect(_practice_key(self.code).differences_from(self.saved)).to(be_empty)
+
+        with context("that its reading changed"):
+            with before.all:
+                _write(self.reading, "class Reading:\n    total = 1\n")
+
+            with after.all:
+                _write(self.reading, "class Reading:\n    pass\n")
+
+            with it("should rebuild the graph, saying it was made by other code"):
+                expect(_practice_key(self.code).differences_from(self.saved)).to(equal(["the saved graph was made by other code"]))
 
     with context("of a graph's practices, patterns and supplements"):
         with before.all:
