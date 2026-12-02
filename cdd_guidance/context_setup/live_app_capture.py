@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 from urllib.parse import urlsplit
 
+from harness.agent_tools.progress import report_progress
 from harness.process.process import LOOPBACK_CONNECT_SECONDS
 
 if TYPE_CHECKING:
@@ -28,10 +29,17 @@ _ROOT_RENDER_MILLISECONDS = 10_000
 # A page with no `#root` element (not a single-page app) gets this long to settle before it is captured.
 _SETTLE_MILLISECONDS = 1500
 _ROOT_RENDERED = "() => { const r = document.querySelector('#root'); return !!(r && r.childElementCount > 0); }"
+# Each run of characters Windows refuses in a folder name (and a slash, which would nest folders), and of control
+# characters, becomes one hyphen in a page's folder name.
+_NOT_IN_FOLDER_NAMES = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+# The longest a page's folder name gets from its path, so a deep path keeps the capture under Windows' 260 character
+# path limit.
+_LABEL_CHARACTERS = 60
 
 
 class CaptureFailed(Exception):
-    """The capture could not look at the application at all, such as when the process list cannot be read."""
+    """The capture could not look at the application at all, such as when the process list cannot be read, or the
+    worker process driving its browser exited with an error."""
 
 
 @dataclasses.dataclass
@@ -80,6 +88,16 @@ class ScoutResult:
     page_captures: list[PageCapture]
     failed_pages: list[FailedPage] = dataclasses.field(default_factory=list)
 
+    @classmethod
+    def from_data(cls, data: dict) -> ScoutResult:
+        """The result a worker process wrote as JSON (``dataclasses.asdict``)."""
+        return cls(
+            overview_path=data["overview_path"],
+            pages_dir=data["pages_dir"],
+            page_captures=[PageCapture(**page) for page in data["page_captures"]],
+            failed_pages=[FailedPage(**page) for page in data["failed_pages"]],
+        )
+
     @property
     def page_count(self) -> int:
         return len(self.page_captures)
@@ -97,6 +115,16 @@ class CaptureResult:
     added_captures: list[PageCapture]
     total_page_count: int
     failed_pages: list[FailedPage] = dataclasses.field(default_factory=list)
+
+    @classmethod
+    def from_data(cls, data: dict) -> CaptureResult:
+        """The result a worker process wrote as JSON (``dataclasses.asdict``)."""
+        return cls(
+            overview_path=data["overview_path"],
+            added_captures=[PageCapture(**page) for page in data["added_captures"]],
+            total_page_count=data["total_page_count"],
+            failed_pages=[FailedPage(**page) for page in data["failed_pages"]],
+        )
 
 
 @dataclasses.dataclass
@@ -249,8 +277,10 @@ class LiveAppCapture:
 
         captures: list[PageCapture] = []
         failed: list[FailedPage] = []
-        for index, path in enumerate(self._paths()):
+        paths = self._paths()
+        for index, path in enumerate(paths):
             url = self._app_url() + path
+            report_progress(f"Capturing page {index + 1} of {len(paths)}: {url}")
             try:
                 captures.append(self._snapshot_page(page, path, pages_root / self._slug(index, path)))
             except BrowserError as error:
@@ -259,8 +289,12 @@ class LiveAppCapture:
         return captures, failed
 
     def _slug(self, index: int, path: str) -> str:
-        label = path.strip("/").replace("/", "-") or "home"
-        return f"{index + 1:02d}-{label}"
+        """The name of the folder a page is written to: its place in the capture and its path, without the query string
+        or fragment, each run of characters a folder name may not hold made one hyphen, and cut short, so mkdir accepts
+        it on Windows as on POSIX. The place keeps two pages that differ only in their query apart."""
+        page_path = path.split("#", 1)[0].split("?", 1)[0]
+        label = _NOT_IN_FOLDER_NAMES.sub("-", page_path.strip("/"))[:_LABEL_CHARACTERS].strip("-. ")
+        return f"{index + 1:02d}-{label or 'home'}"
 
     def _snapshot_page(self, page: Page, path: str, page_dir: Path) -> PageCapture:
         url = self._app_url() + path
