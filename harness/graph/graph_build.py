@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 _WORKER_MODULE = "harness.graph.graph_worker"
 # How much of a failed worker's error output the failure names.
 _ERROR_TAIL_CHARACTERS = 4000
+# The exit code Windows gives a process ended from outside with -1, read as an unsigned number.
+_ENDED_FROM_OUTSIDE = 4294967295
 # The part of a worker build the server does itself, writing what its graph holds into the order and reading the
 # worker's answer back into its graph, is CPU-bound Python in the interpreter every chat shares. Builds take turns at
 # it, so the event loop waits for one build's turn at most, never for several builds' at once.
@@ -56,12 +58,23 @@ class BuildStep(str, Enum):
 
 
 class GraphBuildFailed(RuntimeError):
-    """The worker process building a graph exited with an error."""
+    """The worker process building a graph exited with an error, or was ended from outside before it finished, as a stop
+    of the cdd server for a repin or an install ends it: Windows reports that as -1 (4294967295), and a POSIX signal as a
+    negative code, with nothing written to its errors, so the failure says what happened rather than a bare code."""
 
     def __init__(self, exit_code: int, errors: str) -> None:
-        super().__init__(f"the graph build's worker process exited with {exit_code}:\n{errors[-_ERROR_TAIL_CHARACTERS:]}")
+        super().__init__(_failure_said(exit_code, errors))
         self.exit_code = exit_code
         self.errors = errors
+
+
+def _failure_said(exit_code: int, errors: str) -> str:
+    """What a worker that did not finish says: that it was ended from outside, when it wrote no error and its code is
+    one an outside end gives, else its exit code and the tail of its errors."""
+    if not errors.strip() and (exit_code < 0 or exit_code == _ENDED_FROM_OUTSIDE):
+        return (f"the graph build's worker process was ended before it finished (exit {exit_code}), with no error of its "
+                "own, as a stop of the cdd server for a repin or an install ends it; run the call again once the server is back")
+    return f"the graph build's worker process exited with {exit_code}:\n{errors[-_ERROR_TAIL_CHARACTERS:]}"
 
 
 class CheckedFilesDocument(TypedDict):
