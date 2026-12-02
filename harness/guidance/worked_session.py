@@ -12,6 +12,7 @@ from harness.agent_tools.tool_call import CallSession
 
 if TYPE_CHECKING:
     from harness.agent_tools.chat_pointer import ChatPointer
+    from harness.agent_tools.tool_call import ToolCall
     from harness.guidance.guidance import FidelityGuidance
 
 # The files a call names: one path, several, or none, written from the project's root or absolute.
@@ -78,6 +79,13 @@ class _TestTiers(Protocol):
         """Keep tiers beside the tiers module already holds, and answer the module's tiers."""
 
 
+class _SessionGraph(Protocol):
+    """The session's knowledge graph as a render asks it: made current before it is read."""
+
+    def current(self, call: ToolCall | None = None) -> object:
+        """Read again only the files changed since the graph read them, so it holds the working copy as it is now."""
+
+
 class _SessionCheckout(Protocol):
     """The one checkout a session works in."""
 
@@ -134,6 +142,10 @@ class WorkedSession(CallSession, Protocol):
     @property
     def graph(self) -> object:
         """Its knowledge graph, typed as *Graph* only inside harness/graph."""
+
+    @property
+    def session_graph(self) -> _SessionGraph:
+        """What keeps its knowledge graph, which makes it current before it is read."""
 
     def choose_overlays(self, overlays: list[str]) -> None:
         """Overlay the patterns named on its graph from now on."""

@@ -140,7 +140,8 @@ class SessionFiles:
         folders' kind."""
         changed = self.branch_changes.files()
         repo = self._session.repo
-        return [FileEntry(repo.path_from_top(path), True, path.resolve() in changed) for path in sorted(self._files_at(self._session.work_root))]
+        # A file's real path asks the disk, so it is found only while the branch changed something to look for.
+        return [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(self._files_at(self._session.work_root))]
 
     def in_roots(self) -> list[FileEntry]:
         """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each

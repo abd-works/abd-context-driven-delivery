@@ -1,4 +1,5 @@
-"""Stories' formats: story tests in code are read as files beside the story map that names them."""
+"""Stories' formats: story tests in code are read as files beside the story map that names them, and a format that
+draws links draws the story map the session's knowledge graph holds of the files rendered."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderR
 
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramStoryMap
+from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, path_from
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Story, StoryMap
 
@@ -85,6 +88,13 @@ class StoriesFormats(PracticeFormats):
         """The folder story tests are written under, the project's story_tests, where the scenarios and acceptance
         tests fidelities declare them, and the step library folder a pattern names for the script formats."""
         return {**super().adapter_settings, "tests_root": STORY_TESTS_FOLDER, "story_test_folder": self._practice.story_test_folder}
+
+    def drawn_in(self, graph: Any, files: list[Path]) -> StoryMap | None:
+        """The story map graph's Stories nodes hold of files, each epic and story carrying the links its node gives it
+        (*GraphStoryMap*); none when graph reads no Stories, or holds no node of the files."""
+        tree = StoryTree.of_graph(graph)
+        drawn = GraphStoryMap(tree, files, self._practice.session.checkout.root).story_map() if tree is not None else None
+        return drawn if drawn is not None and drawn.epics else None
 
     def read(self, paths: list[str] | str, request: RenderRequest) -> Any:
         """The story map in the files at paths when they are code: the story tests, merged onto the story maps beside

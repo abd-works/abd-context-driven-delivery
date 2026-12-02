@@ -7,6 +7,7 @@ from typing import Iterable, List, Optional
 
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph
+from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
@@ -146,6 +147,9 @@ class OoadClass(OoadNode):
         # class whose card draws this one when it is folded into another.
         self.folded: List["OoadClass"] = []
         self.folded_into = ""
+        # Where its node in the knowledge graph places it, which a drawing links its card to: its heading in the model
+        # document that describes it, else the code that declares it (*GraphClassModel*); none for a class no node made.
+        self.node_place: Optional[LinkTarget] = None
 
     def _source_facts(self) -> ClassSourceFacts:
         """The facts its source gives, which a class read from code extends with the measures of its code."""
@@ -213,6 +217,7 @@ class OoadClass(OoadNode):
         self.invariants = list(getattr(source, "invariants", []))
         self.collaborators = list(source.collaborators)
         self.dependencies = [item.clone() for item in getattr(source, "dependencies", [])]
+        self.node_place = source.node_place
 
     def take_words_from(self, earlier: "OoadClass") -> None:
         """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
@@ -253,6 +258,7 @@ class OoadClass(OoadNode):
             "relationships": [item.as_record() for item in self.relationships],
             "dependencies": [item.as_record() for item in self.dependencies],
             "collaborators": list(self.collaborators),
+            **({"place": self.node_place.record()} if self.node_place is not None else {}),
         }
 
     def load_property(self, source: Property) -> Property:

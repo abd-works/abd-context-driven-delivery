@@ -36,6 +36,7 @@ from space.kanban.session_board_examples import (
     LINE_30_COMMENT,
     LINE_40_COMMENT,
     ORDER_FILE,
+    ORDER_CLASS_TEXT,
     ORDER_TEXT,
     PLACE_CONTEXT_FILL,
     PLACE_LINES,
@@ -220,6 +221,7 @@ def _(s):
 
     @s.and_("checkout-flow's graph places the class Order on lines 5 to 41 of order.py, and found vocabulary-traces-to-source broken on lines 12 to 14")
     def _(world):
+        world.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
         world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
 
     @s.when("the Person views order.py with Folds on and Rules off")

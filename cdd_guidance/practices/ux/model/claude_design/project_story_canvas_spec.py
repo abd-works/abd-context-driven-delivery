@@ -24,6 +24,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.graph.graph import Graph
 
 STORY_MAP = """# (E) Place Order
@@ -282,6 +283,18 @@ with description("a project's story canvas rendered in one call") as self:
                 expect(self.again.changed).to(equal(["screens/order-plan.dc.html"]))
                 expect(self.again.summary()).to(contain("Publish the 1 file(s) that changed since the last publish"))
                 expect(self.again.summary()).to(contain("  - project/screens/order-plan.dc.html"))
+
+    with context("whose scenarios file was written again, its story's heading moved down, after the graph read it"):
+        with before.each:
+            write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", "\n\n" + SCENARIOS)
+
+        with after.each:
+            write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
+
+        with it("should place the story at the line its graph node gives it, never reading the file for the story's name"):
+            sources = project_canvas(self.root, self.graph, RecordedFixtures()).drawn(JsonUxMap().parse(UX_MAP)).sources
+            scenario_file = (self.root / "tests/story_tests/place-order/order-plan/order_plan_story.test.md").as_posix()
+            expect(sources["Order Plan"]).to(equal(f"{scenario_file}:1"))
 
     with context("when the fixtures cannot be built"):
         with before.each:

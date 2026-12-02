@@ -93,7 +93,7 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         self._session.session_graph.current()
-        shown = GraphStoryMap(self._stories.reading.story_tree, self._path, self._session.checkout.root).story_map()
+        shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
         shown.opened = self
         return shown
 

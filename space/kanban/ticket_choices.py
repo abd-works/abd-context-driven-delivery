@@ -16,7 +16,7 @@ from space.session.practices.practice_session_output import publication_of
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from space.kanban.ticket import FidelityProgress, TicketWork
+    from space.kanban.ticket import TicketWork
     from space.session import Session
 
 
@@ -56,16 +56,16 @@ class TicketChoices:
     def root_files(self, linked: list[str] | None = None) -> list[FileEntry]:
         """Return every file under the folder ticket's session works in, each with its path from the project, whether the branch changed it, its format, and the fidelities whose files it is (none for a file no fidelity declares), the link a design canvas or a whiteboard is published at, whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names, and whether it is the session's own work (is_session_work)."""
         session = self.session
-        progress = self.work.progress
         repo = session.repo.root
         listing = session.guidance.listing(linked or [])
-        return [listing.of_root(self._root_file(entry, repo / entry.path, progress)) for entry in session.session_files.under_root()]
+        entries = [(entry, repo / entry.path) for entry in session.session_files.under_root()]
+        held = self._held_by_fidelity([file for _entry, file in entries])
+        return [listing.of_root(entry.belonging_to([slug for slug, own in held.items() if file in own]).linked(publication_of(file))) for entry, file in entries]
 
-    @staticmethod
-    def _root_file(entry: FileEntry, file: Path, progress: list[FidelityProgress]) -> FileEntry:
-        """entry with the fidelities whose file it is and the link it is published at. file is made once and asked of
-        every fidelity, so the path text, its parts and its hash, which each fidelity's check reads, are worked out once."""
-        return entry.belonging_to([each.fidelity.slug for each in progress if each.holds(file)]).linked(publication_of(file))
+    def _held_by_fidelity(self, files: list[Path]) -> dict[str, set[Path]]:
+        """The files among files each fidelity holds, by its slug, each fidelity asked once about all of them: what it
+        reads to decide, such as its roots' real paths, is worked out once, not again for each of some 6,000 files."""
+        return {each.fidelity.slug: set(each.held_among(files)) for each in self.work.progress}
 
     @mcp
     @agent_tool

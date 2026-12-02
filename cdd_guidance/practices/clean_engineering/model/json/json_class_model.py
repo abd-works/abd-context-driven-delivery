@@ -13,6 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import Written
 
 # One object of a JSON model document as the decoder gives it: the model, a module, a class, a member, or a
@@ -67,6 +68,7 @@ class JsonOoadClass(OoadClass):
         loaded.collaborators = list(record.get("collaborators", []))
         loaded.stereotypes = list(record.get("stereotypes", []))
         loaded.bases = list(record.get("bases", []))
+        loaded.node_place = LinkTarget.from_record(record["place"]) if record.get("place") else None
         loaded.properties = [JsonProperty.from_record(item) for item in record.get("properties", [])]
         loaded.operations = [JsonOperation.from_record(item) for item in record.get("operations", [])]
         for item in record.get("relationships", []):

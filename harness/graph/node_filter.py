@@ -4,12 +4,13 @@ offers for a filter, and the filter made for one request, which matches the node
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Iterable, TypedDict
 
 from harness.graph.explorer import FilteredNode
 from harness.graph.node_metric import METRIC_TYPE, METRICS_GROUP
 from harness.installation.data_class import data_field
+from harness.markdown.format import Format
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, Source
@@ -18,8 +19,9 @@ if TYPE_CHECKING:
 
 class FilterRequest(TypedDict, total=False):
     """What a call to ``graph.return_nodes``, ``graph.explorer_trees``, or ``graph.explorer_branch`` asks the filter
-    for: practice(s), type(s), a name, rules, relationships, whether only violations, and path(s). A key that takes a
-    list also takes one value under its singular name."""
+    for: practice(s), type(s), a name, rules, relationships, whether only violations, path(s), and the format groups a
+    view chose (``formats``, such as ``markdown``, ``code`` or ``diagram``). A key that takes a list also takes one
+    value under its singular name."""
 
     practices: list[str]
     practice: str
@@ -31,6 +33,7 @@ class FilterRequest(TypedDict, total=False):
     violations: bool
     paths: list[str]
     path: str
+    formats: list[str]
 
 
 class FilterChoices:
@@ -130,7 +133,8 @@ class FilterChoices:
 
 class Filter:
     """The filter one request asks for, made for that request: the practices, node types, name, rules, relationships,
-    violations, and paths it names. It matches a node, lists a file, and collects the nodes it keeps under roots."""
+    violations, paths, and format groups it names. It matches a node, lists a file, and collects the nodes it keeps
+    under roots."""
 
     def __init__(self, graph: Graph, request: FilterRequest | None = None) -> None:
         request = request or {}
@@ -142,6 +146,7 @@ class Filter:
         self.violations = bool(request.get("violations"))
         self.rules = list(request.get("rules") or [])
         self.relationships = list(request.get("relationships") or [])
+        self.formats = list(request.get("formats") or [])
 
     def _listed(self, request: FilterRequest, many: str, one: str) -> list[str]:
         """A request key that takes a list or a single value, such as ``types`` or ``type``."""
@@ -183,13 +188,28 @@ class Filter:
     def _listed_or_below_listed(self, node: Node) -> bool:
         """True when node's file is listed, or a node above it was read from a listed file: a story listed by its story
         map holds the scenarios and steps read for it from scenarios files the list leaves out. A node written in several
-        formats (``Node.places``) is listed by any of its files."""
-        above: Node | None = node
+        formats (``Node.places``) is listed by any of its files. When the request chose format groups, a node below a
+        listed one is kept only when one of its own files is of a chosen format, so a view shows only what the formats
+        chosen hold: a story map listed with markdown alone holds no scenario only a story test in code holds; the
+        nodes above what it keeps stay as the path to it."""
+        if self._own_file_listed(node):
+            return True
+        if self.formats and not self._in_chosen_format(node):
+            return False
+        above = node.parent
         while above is not None:
-            if self._source_listed(above.source) or any(self._under_paths(place.file) for place in above.other_places):
+            if self._own_file_listed(above):
                 return True
             above = above.parent
         return False
+
+    def _own_file_listed(self, node: Node) -> bool:
+        return self._source_listed(node.source) or any(self._under_paths(place.file) for place in node.other_places)
+
+    def _in_chosen_format(self, node: Node) -> bool:
+        """Whether a file node was read from or is written in is of a format group the request chose."""
+        files = [node.source.file, *(place.file for place in node.other_places)]
+        return any(Format.from_extension(PurePosixPath(file).suffix).group in self.formats for file in files if file)
 
     def _source_listed(self, source: Source) -> bool:
         return self._under_paths(source.file) or self._under_paths(self._named_from_folder(source))

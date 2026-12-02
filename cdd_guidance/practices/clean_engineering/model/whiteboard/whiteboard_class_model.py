@@ -37,7 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import link_words
-from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks
+from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks, DrawsClassLinks
 from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_named, concept_order, serves_several_concepts
 
 NOTE = "// "
@@ -723,7 +723,7 @@ def _arrow_element(arrow: DiagramArrow, names: Tuple[str, ...], from_id: Element
 
 
 
-class WhiteboardCleanEngineeringModel(KeepsDocumentOnBoard, DiagramCleanEngineeringModel):
+class WhiteboardCleanEngineeringModel(DrawsClassLinks, KeepsDocumentOnBoard, DiagramCleanEngineeringModel):
     """Clean Engineering whiteboard I/O: render draws the model on a board, parse reads one back."""
 
     module_type = WhiteboardModule

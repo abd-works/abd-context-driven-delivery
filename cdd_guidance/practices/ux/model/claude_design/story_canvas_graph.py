@@ -10,6 +10,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
+from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
@@ -43,6 +44,8 @@ class StoryCanvasGraph:
         self.tree = StoryTree.of_graph(graph)
         # The parts drawn, each with its node; made again in the canvas's own classes when a canvas is drawn on.
         self._parts = GraphStoryParts(self.tree)
+        # Where each story's node links: its scenarios file at the heading or story call that names it, read once.
+        self._links = GraphStoryLinks(self.tree)
 
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""
@@ -74,7 +77,11 @@ class StoryCanvasGraph:
         return [screen for name in names for screen in screens if screen.name == name]
 
     def place_of(self, part: StoryNode) -> str:
-        """Where part's node is written, as an absolute ``path:line``; empty for a part with no node or no file."""
+        """Where part's node is written, as an absolute ``path:line``; for a story, the file its node links it to, at the
+        heading or story call that names it (``Story.node_links``); empty for a part with no node or no file."""
+        if isinstance(part, Story):
+            target = part.node_links.file
+            return f"{target.path.resolve().as_posix()}:{target.line}" if target is not None else ""
         node = self.node_of(part)
         if node is None or node.source is None or not node.source.file:
             return ""
@@ -112,6 +119,7 @@ class StoryCanvasGraph:
     def _story(self, story_class: type, node: Node, order: int) -> Story:
         story = self._parts.made(story_class(node.name, order), node)
         story.actors = list(node.get_fact(_ACTORS) or [])
+        story.node_links = self._links.of(node)
         for edge in self.graph.edges.from_parent("background", node):
             story.backgrounds.append(self._parts.background(edge.child))
         for place, scenario in enumerate(self.tree.scenarios(node), start=1):
