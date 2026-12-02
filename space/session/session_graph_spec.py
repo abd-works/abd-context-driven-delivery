@@ -14,7 +14,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_none, contain, equal, expect, raise_error
+from expects import be_below, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -39,6 +39,12 @@ A_MOMENT_LATER = 5
 # The node the graph reads for the folder both files sit in: a package, read from no file's lines, named from the
 # session's root, work/, which the session's whole graph is read from.
 KANBAN_PACKAGE = "clean_engineering:Package:kanban"
+# Seed: a board file of many classes, each with two operations, as long as the code files a viewer opens get.
+MANY_CLASSES = 100
+# The longest a viewer waits for the folds of that file once its read is made: comparing each node's file with the file
+# opened by looking both up on disk takes several times longer.
+FOLDS_WAIT_SECONDS = 0.15
+MANY_CLASSES_TEXT = "".join(f"class Board{number}:\n    def reread(self) -> None:\n        return None\n\n    def close(self) -> None:\n        return None\n\n" for number in range(MANY_CLASSES))
 
 
 def _session_with_code():
@@ -284,3 +290,35 @@ with description("a session's graph"):
 
         with it("should answer its text"):
             expect(self.session.file(BOARD_FILE).text.count(chr(10))).to(equal(VIEWER_SHOWS_LINES - 1))
+
+    # A read names the same file on every node it holds, so a file of many classes asks for its own place on disk once,
+    # not once a node: on Windows each look-up costs a millisecond, and a story test's read holds thousands of nodes.
+    with context("asked, as the viewer asks, for the folds of a file of many classes"):
+        with before.each:
+            (Path(self.session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
+            # The file's own read is made once, as the Files app's first open makes it; the example reads the folds again.
+            self.session.file(BOARD_FILE, folds=True).folds
+
+        with it("should answer a fold for each class and each of its operations"):
+            expect(len(self.session.file(BOARD_FILE, folds=True).folds)).to(equal(MANY_CLASSES * 3))
+
+        with it("should answer them within the time a viewer waits"):
+            started = time.perf_counter()
+            self.session.file(BOARD_FILE, folds=True).folds
+            expect(time.perf_counter() - started).to(be_below(FOLDS_WAIT_SECONDS))
+
+    # A file's folds are the classes and members the session's graph holds for it, with their lines: a viewer opening a
+    # file once the page read its trees reads them from that graph, not from a read of its own, which reads every file
+    # its practices link it to, such as a story test's whole story map.
+    with context("asked, as the viewer asks, for the folds of a file of many classes once the page read its trees"):
+        with before.each:
+            (Path(self.session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
+            self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+
+        with it("should answer a fold for each class and each of its operations"):
+            expect(len(self.session.file(BOARD_FILE, folds=True).folds)).to(equal(MANY_CLASSES * 3))
+
+        with it("should answer them within the time a viewer waits"):
+            started = time.perf_counter()
+            self.session.file(BOARD_FILE, folds=True).folds
+            expect(time.perf_counter() - started).to(be_below(FOLDS_WAIT_SECONDS))

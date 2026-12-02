@@ -67,8 +67,11 @@ _HANDOFF_SECTION = (
     "its steps each in the state shown with prompt-queue.set_steps, its robot with prompt-queue.assign, and "
     "prompt-queue.done when it says done: yes. A line starting > goes on from the line above it.\n"
     "3. Give each robot its theme with prompt-queue.set_theme, then check the queue with prompt-queue.show.\n"
-    "4. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at; the "
-    "main chat works the cards given to no robot. Mark each step and card done on the queue as it finishes.\n\n"
+    "4. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at: a "
+    "background Agent call whose description opens with the robot's name, with its prompt opening \"Card [<card id>]: \" "
+    "to name that card, since the chat bar ties a sub-agent to its robot by that prefix and shows a robot started any "
+    "other way nowhere. Never send to an agent id of this chat: its agents ended with it. The main chat works the cards "
+    "given to no robot. Mark each step and card done on the queue as it finishes.\n\n"
 )
 # What a chat is told as the cards another chat's queue sends it arrive: file each on its own queue, under its robot.
 _SENT_CARDS_NOTE = (
