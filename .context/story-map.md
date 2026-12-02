@@ -663,6 +663,58 @@ Requested (2026-11-10): the board records the stage each ticket is in, when it e
 
 Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.
 
+## (E) Work Tickets In Swim Lanes
+
+A swim lane is a named band across the Discovery, Specification and Implementation columns, never across Backlog or Complete, so a team can run several streams of work side by side, each saying in its name what it is for. A lane is meant to become the equivalent of a git branch: tickets in it work on the lane's branch, merge back into it as they finish, and the lane is hardened and merged as a whole. Requested (2026-12-01).
+
+### (E) Arrange Swim Lanes
+
+#### (S) Person --> Add Swim Lane
+
+Requested (2026-12-01): the + after the Discovery column's name adds a lane, and the person names it by what the lane is for; the name is saved with the board in `.sessions/_board.json`.
+
+#### (S) Person --> Remove Swim Lane
+
+Requested (2026-12-01): the − after the Discovery column's name removes a lane.
+
+#### (S) Board App --> Display Swim Lanes
+
+Requested (2026-12-01): each lane is a band across the Discovery, Specification and Implementation columns with its name at its start; Backlog and Complete stay single columns the full height of the board.
+
+#### (S) Agent --> Add And Remove Swim Lanes Through Board Tools
+
+Requested (2026-12-01): an agent adds and removes lanes through the board's agent tools, the same verbs as the board (`addLane`, `removeLane` in TypeScript), as the `cdd-web-domain-access` pattern asks.
+
+#### (S) Person --> Move Ticket Into Swim Lane
+
+Requested (2026-12-01): a ticket is placed in a lane, and moves along the stages inside its lane.
+
+### (E) Deliver Swim Lane Work On Its Branch
+
+#### (S) Board App --> Create Lane Branch With Lane
+
+Requested (2026-12-01): adding a lane creates its git branch.
+
+#### (S) Board App --> Open Ticket Session On Lane Branch
+
+Requested (2026-12-01): a ticket added to a lane gets its session and worktree on a branch from the lane's branch.
+
+#### (S) Board App --> Merge Ticket Into Lane Branch When It Leaves Lane
+
+Requested (2026-12-01): when a ticket leaves the lane with its implementation done, its session merges into the lane's branch only, never main, and closes.
+
+#### (S) Board App --> Record Lane Work In Lane File
+
+Requested (2026-12-01): the lane records what each merged ticket did in a `lane.md` under `.sessions/`.
+
+#### (S) Board App --> Create Ready For Hardening Child Ticket
+
+Requested (2026-12-01): a ticket that leaves the lane leaves behind a "ready for hardening" child ticket.
+
+#### (S) Person --> Harden Lane By Moving Parent To Hardening
+
+Requested (2026-12-01): moving the parent to Hardening merges the lane's branch and runs the hardening fidelity of every practice active on the ticket.
+
 ## (E) Show Board Quickly
 
 Intended (`.sessions/_backlog/show-board-quickly.md`): `board.show` takes about 1.6 s per call (profiled), which makes `space/kanban/kanban_tools_spec.py` take about 200 s for 198 examples and slows the chat bar and the board. Goal: `kanban_tools_spec` under 60 s and a faster chat bar. The change is in shared modules, so reinstall after it.

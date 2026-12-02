@@ -27,7 +27,13 @@ export async function startBoard(port: number, env: Record<string, string> = {})
   return { url, stop: () => board.kill() }
 }
 
+// The board opens over the whole page; a spec that reads the details below it collapses the board first.
 export async function openBoard(page: Page): Promise<void> {
+  await openExpandedBoard(page)
+  await page.getByRole('button', { name: 'Collapse board' }).click()
+}
+
+async function openExpandedBoard(page: Page): Promise<void> {
   await page.goto('/')
   await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 20_000 })
 }
@@ -38,16 +44,14 @@ const TALL_PAGE = { width: 1600, height: 1600 }
 
 export async function openWholeBoard(page: Page): Promise<void> {
   await page.setViewportSize(TALL_PAGE)
-  await openBoard(page)
-  await page.getByRole('button', { name: 'Expand board' }).click()
+  await openExpandedBoard(page)
 }
 
-// A reload reads the board from its files again, and draws it as it opens, with the details below it; the whole board
-// is expanded again so the step's screen shows the cards it reads.
+// A reload reads the board from its files again, and draws it as it opens, over the whole page, so the step's screen
+// shows the cards it reads.
 export async function readBoardAgain(page: Page): Promise<void> {
   await page.reload()
   await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 20_000 })
-  await page.getByRole('button', { name: 'Expand board' }).click()
 }
 
 export const card = (page: Page, ticket: string): Locator => page.locator(`.ticket-card[data-ticket="${ticket}"]`)
