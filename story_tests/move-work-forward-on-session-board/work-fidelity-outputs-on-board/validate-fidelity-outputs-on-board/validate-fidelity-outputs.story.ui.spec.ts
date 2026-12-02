@@ -139,6 +139,42 @@ test.describe('with a chat connected', () => {
 
   const sentSince = (before: number) => chat.received.slice(before).map(command => command.text)
 
+  // A right-click on the violation offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's session and sent by
+  // Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
+  test.describe('Comment On Report Violation', () => {
+    test('Comment on a violation and send it to the chat', async ({ page }) => {
+      let opened: Locator
+      let before = 0
+      await step(page, "Given checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb", async () => {
+        await openWithChat(page)
+        before = chat.received.length
+        opened = await openStoryMapReport(page)
+      })
+      await step(page, 'And a chat is connected', async () => {
+        await expect(page.getByRole('combobox', { name: 'Chat to send commands to' })).toHaveValue(chat.id)
+      })
+      await step(page, 'When the Person comments Rename it to Place Order on that violation and sends it', async () => {
+        await opened.locator('.violation').first().click({ button: 'right' })
+        await opened.getByRole('menuitem', { name: 'Add comment' }).click()
+        const box = opened.getByRole('group', { name: 'New comment' })
+        await expect(box).toContainText('stories-story-map violation verb-noun-format at .context/story-map.md:6')
+        await box.getByRole('textbox', { name: 'Comment' }).fill('Rename it to Place Order')
+        await box.getByRole('textbox', { name: 'Comment' }).press('Enter')
+      })
+      await step(page, "Then the chat's prompt is filled with one message, for the person to edit and send, holding the comment Rename it to Place Order", async () => {
+        await expect.poll(() => sentSince(before).length).toBe(1)
+        expect(sentSince(before)[0]).toContain('Rename it to Place Order')
+      })
+      await step(page, "And the message names the verb-noun-format rule and what it asks for, the stories-story-map fidelity, checkout-flow's story_map report, the error at .context/story-map.md:6 with the content that failed, and checkout-flow's session", async () => {
+        const [message] = sentSince(before)
+        for (const part of ['verb-noun-format', 'stories-story-map', STORY_MAP_REPORT, '.context/story-map.md:6', 'Handle Payment', 'session=.sessions/checkout-flow/session.json']) expect(message).toContain(part)
+      })
+      await step(page, 'And the violation shows the comment as sent', async () => {
+        await expect(opened.getByRole('button', { name: 'Comment, sent' })).toBeVisible()
+      })
+    })
+  })
+
   test.describe('Fix Report Violations', () => {
     test.describe('Fix one violation at its line', () => {
       let before = 0

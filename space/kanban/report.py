@@ -13,6 +13,7 @@ from harness.graph.violation import UNKNOWN_LOCATION, Violation
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.rule import Rule
 from harness.installation.data_class import data_field
+from space.session.files.file_comments import CommentSubject
 from space.session.validation.validation_judgment import Judgment
 from space.session.validation.validation_report import ValidationReport
 
@@ -77,10 +78,12 @@ class ViolationPrompts:
     """What a report's Fix and False buttons send a ticket's chat about one violation, in the report's own words, so the
     agent needs no second validate to find out what failed."""
 
-    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation) -> None:
+    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str) -> None:
         self._fidelity = fidelity
         self._rule = rule
         self._violation = violation
+        # The report, as a path from the project, that lists the violation, which a comment on it names.
+        self._report_path = report_path
 
     @property
     @data_field
@@ -113,6 +116,20 @@ class ViolationPrompts:
             "",
             f"Find why {rule} reported this: read the rule's text and the check that judges it, and run it on the content marked >. Say whether the rule's wording, its check, or what the check read is wrong, then correct that test first. Change none of the content the finding names. If the finding turns out to be right, say why and change nothing.",
         ]), self._fidelity)
+
+    @property
+    @data_field
+    def comment_subject(self) -> CommentSubject:
+        """What a comment on this violation is on, one comment to each rule at each place of a fidelity, and what the
+        chat is told it is: the rule and what it asks for, the fidelity, the report that lists it, and the error with
+        the content around it. The comment's prompt names the session, as every file comment's does."""
+        slug, rule, violation = self._fidelity.slug, self._rule.slug, self._violation
+        place = f"{violation.location}:{violation.line}" if violation.line else violation.location
+        return CommentSubject(f"{slug} violation {rule} at {place}", _LINE.join([
+            f"A violation of the {slug} rule {rule}, listed in the validation report {self._report_path}.",
+            f"{rule}: {self._rule.body}",
+            *_error_lines(violation),
+        ]))
 
 
 class ReportRule:
@@ -161,7 +178,7 @@ class ReportRule:
     @data_field
     def violation_prompts(self) -> list[ViolationPrompts]:
         """What each violation's Fix and False send, one for each of violations, in the same order."""
-        return [ViolationPrompts(self._fidelity, self._rule, violation) for violation in self._violations]
+        return [ViolationPrompts(self._fidelity, self._rule, violation, self._report_path) for violation in self._violations]
 
     @property
     @data_field

@@ -200,6 +200,72 @@ section: body
 *Then* the report is refused, naming .context/violations-accepted.json and how to repair it
 *And* the file is left as it was
 
+## Story: Comment On Report Violation
+
+#### Scenario: Comment on a violation and send it to the chat
+
+*Given* checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb
+*And* a chat is connected
+*When* the Person comments Rename it to Place Order on that violation and sends it
+
+```realization
+FidelityProgress.report()
+  -> ReportRule.violation_prompts
+     -> ViolationPrompts.comment_subject
+  <- the violation's CommentSubject: stories-story-map violation verb-noun-format at .context/story-map.md:6, and what it is
+Board page: right-click the violation, CommentableView -> Add comment -> CommentComposerView, Enter
+  -> TicketComments.composingOn(subject).addAndSend('Rename it to Place Order')
+     -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
+     -> FileComments.send(subject.anchor, the ticket's chat)
+        -> SubjectComment.prompt
+        -> Chat.mailbox.queue('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
+```
+
+*Then* the chat's prompt is filled with one message, for the person to edit and send, holding the comment Rename it to Place Order
+*And* the message names the verb-noun-format rule and what it asks for, the stories-story-map fidelity, checkout-flow's story_map report, the error at .context/story-map.md:6 with the content that failed, and checkout-flow's session
+*And* the violation shows the comment as sent
+
+#### Scenario: Keep a comment on a violation without sending it
+
+*Given* checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6
+*When* the Person comments Rename it to Place Order on that violation and only adds it
+
+```realization
+Board page: right-click the violation, CommentableView -> Add comment -> CommentComposerView, Add
+  -> TicketComments.composingOn(subject).add('Rename it to Place Order')
+     -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
+```
+
+*Then* checkout-flow's session keeps the comment on that violation, not sent
+*And* the chat receives nothing
+
+#### Scenario: Comment again on the same violation
+
+*Given* the Person commented Rename it to Place Order on verb-noun-format at .context/story-map.md line 6, not sent
+*When* the Person comments Call it Submit Order on that violation
+
+```realization
+FileComments.add_about(subject.anchor, subject.about, 'Call it Submit Order')
+  <- every comment, the one on the same subject replaced
+```
+
+*Then* checkout-flow's session keeps one comment on that violation, saying Call it Submit Order
+
+#### Scenario: Comment on a violation of a folder
+
+*Given* checkout-flow's clean-engineering-code report lists limit-module-file-lines on the folder cdd_guidance/practices/ux, at no line of a file
+*And* a chat is connected
+*When* the Person comments Install lizard first on that violation and sends it
+
+```realization
+ViolationPrompts.comment_subject
+  <- clean-engineering-code violation limit-module-file-lines at cdd_guidance/practices/ux, with no line and no source
+FileComments.add_about(subject.anchor, subject.about, 'Install lizard first')
+FileComments.send(subject.anchor, the ticket's chat)
+```
+
+*Then* the chat's prompt is filled with one message holding the comment Install lizard first, the limit-module-file-lines rule, and the violation on cdd_guidance/practices/ux
+
 ## Story: Display Violations Band
 
 #### Scenario: Show the active ticket's violations in a band

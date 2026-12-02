@@ -11,6 +11,7 @@ import { withoutSelecting } from '../shared/card-field-view'
 import { AddChildView, CardNotesView, CardUpkeepView } from './card-upkeep-view'
 import { ChildRowsView } from './child-rows-view'
 import { FileViewsView } from './file-views-view'
+import { SubjectCommentView } from './subject-comment-view'
 import type { TicketClient } from './ticket-client'
 import { TileView } from './tile-view'
 
@@ -227,7 +228,9 @@ export function TicketCardView({ ticket, spot }: { ticket: TicketClient; spot: C
   return (
     <div className={cardClassOf(ticket, state.dragged === ticket.address, shownDrop)} data-ticket={ticket.name} draggable {...handlers} onClick={() => page.cards.open(ticket)} style={{ borderColor: borderColorOf(ticket, isSelected), borderWidth: ticket.isActive ? ACTIVE_BORDER_WIDTH : 1 }}>
       <button className="card-hit" aria-label={`Show ${ticket.title}`} draggable />
-      <CardFaceView ticket={ticket} stage={stage} />
+      <SubjectCommentView ticket={ticket} subject={ticket.prompts.comment_subject} isShown={isSelected}>
+        <CardFaceView ticket={ticket} stage={stage} />
+      </SubjectCommentView>
       {state.openCard === ticket.name ? <OpenCardView ticket={ticket} stage={stage} spot={spot} /> : null}
     </div>
   )

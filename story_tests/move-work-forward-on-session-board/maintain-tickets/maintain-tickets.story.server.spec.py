@@ -14,6 +14,7 @@ WIRING = [
     'Delete a ticket and its session folder',
     'Delete a backlog item and its file',
     "Tag a ticket's session",
+    "Comment on a ticket and send it to the chat",
 ]
 
 globals().update(replay(load_shared(__file__, "maintain-tickets"), ServerTier(), only=WIRING))

@@ -9,6 +9,7 @@ import { ChatClient } from '../chat/chat-client'
 import { ActivationClient } from '../ticket/activation-client'
 import { OpenCardClient } from '../ticket/open-card-client'
 import { RootChoiceClient } from '../ticket/root-choice-client'
+import { BoardComments } from '../ticket/ticket-comments'
 import { TicketClient } from '../ticket/ticket-client'
 import { TileActionsClient } from '../ticket/tile-actions-client'
 import { TileClient } from '../ticket/tile-client'
@@ -51,6 +52,8 @@ export class BoardPage {
   readonly roots = new RootChoiceClient(this)
   readonly draft = new BacklogDraftClient(this)
   readonly links = new PageLinks(this)
+  // The comments of each ticket's session, which a Comment button on a ticket or a violation keeps and sends.
+  readonly comments = new BoardComments(this)
 
   // chat is the chat that opened the page, from its ?chat= link, which is told every failure the page meets.
   constructor(send: Send = sendWithFetch, chat: string = chatOfPage()) {

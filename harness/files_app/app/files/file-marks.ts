@@ -1,13 +1,13 @@
 import type { editor as monaco } from 'monaco-editor'
 
 import type { FileChangeData, FileCommentData, FileViolationData, SessionFileData } from '@cdd/space/session/session'
+import { STATE_WORDS } from '@comment-box/comment-box-view'
 import { SOURCE_MARK } from '@source-view/SourceView'
 import type { SourceLines } from '@source-view/source-folding'
 
 export const COMMENT_MARKER = 'file-comment-marker'
 export const SELECTED_RANGE = 'file-selected-range'
 
-export const STATE_WORDS: Record<FileCommentData['state'], string> = { not_sent: 'not sent', sent: 'sent', processed: 'processed' }
 const CHANGE_WORDS: Record<FileChangeData['kind'], string> = { changed: 'Changed by the chat', added: 'Added by the chat', removed: 'Removed by the chat' }
 
 type Decoration = monaco.IModelDeltaDecoration

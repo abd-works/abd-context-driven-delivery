@@ -24,6 +24,9 @@
       "@cdd/*": [
         "../../../.claude/language-adapters/typescript/*"
       ],
+      "@comment-box/*": [
+        "../../../harness/chat/app/comment-box/*"
+      ],
       "react": [
         "./node_modules/@types/react"
       ],

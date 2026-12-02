@@ -3,6 +3,7 @@ fidelity-progress.report: Python writes every word, and the board only sends the
 The rule's own text comes from its practice's guidance, so it is read from the report, not written here."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import equal, expect
 from mamba import after, before, description, it
@@ -13,6 +14,9 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 from space.kanban.board_tools_examples import DISCOVERY_DONE, ProjectTools, STORY_MAP_GRAPH  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
+from harness.graph.location import Location  # noqa: E402
+from harness.graph.violation import FoundBy, FoundOn, Violation  # noqa: E402
+from space.kanban.report import ViolationPrompts  # noqa: E402
 
 _REPORT = ".sessions/pet-visits/validation-reports/stories-story-map-20261031T041200.md"
 _SESSION = " session=.sessions/pet-visits/session.json"
@@ -59,3 +63,20 @@ with description("a validation report's prompts on the board") as self:
 
     with it("should ask the report's Fix all to fix every violation the report it names found"):
         expect(self.report["fix_prompt"]).to(equal(f"Fix all violations found in this report: {_REPORT}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}{_SESSION}"))
+
+    with it("should name one violation's comment subject by its fidelity, rule and place, telling the chat the rule, the report and the error"):
+        expect(self.rule["violation_prompts"][0]["comment_subject"]).to(equal({
+            "anchor": "stories-story-map violation verb-noun-format at docs/map.md:12",
+            "about": f"A violation of the stories-story-map rule verb-noun-format, listed in the validation report {_REPORT}.\n{self.described}\n{_ERROR}",
+        }))
+
+
+with description("a comment subject of a violation on a folder") as self:
+    with it("should name the folder alone, with no line, and the rule's message"):
+        fidelity, rule = SimpleNamespace(slug="clean-engineering-code"), SimpleNamespace(slug="limit-module-file-lines", body="Keep every file of a module short.")
+        on_folder = Violation(FoundBy("limit-module-file-lines", "clean_engineering", FoundOn("")), "lizard is not installed", Location("cdd_guidance/practices/ux"))
+        subject = ViolationPrompts(fidelity, rule, on_folder, ".sessions/pet-visits/validation-reports/clean-engineering-code-20261130T043017.md").comment_subject
+        expect((subject.anchor, subject.about.splitlines()[-1])).to(equal((
+            "clean-engineering-code violation limit-module-file-lines at cdd_guidance/practices/ux",
+            "cdd_guidance/practices/ux: lizard is not installed",
+        )))
