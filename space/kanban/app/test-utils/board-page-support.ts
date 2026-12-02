@@ -15,7 +15,7 @@ import { BoardPage } from '@src/kanban/board/board-page'
 import type { TicketClient } from '@src/kanban/ticket/ticket-client'
 
 import { CddProject } from './behavior-test/cdd-project'
-import { STAMP, writeInto, writeSession, type Session } from './fixture-repo'
+import { openSession, STAMP, writeInto, writeSession, type Session } from './fixture-repo'
 
 // Windows holds a folder a moment after the process using it lets go.
 const REMOVE_RETRIES = 20
@@ -127,6 +127,11 @@ export class TestChat {
     const chat = ChatClientGenerated.named(this.board.api, this.id)
     await chat.confirm(command.message, true)
     await chat.finish(command.message)
+  }
+
+  // Opens ticket's session in this chat, as its sessions.switch does: the cdd server keeps it by the chat's id.
+  openSession(ticket: string): void {
+    openSession(this.folder, ticket, this.id)
   }
 
   private async take(isBusy: boolean): Promise<ChatCommandData[]> {

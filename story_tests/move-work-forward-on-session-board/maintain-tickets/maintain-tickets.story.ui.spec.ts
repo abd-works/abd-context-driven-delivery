@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { catchFilesAppLinks, card, dragCard, expect, FakeChat, fixtureRoot, openBoard, openWholeBoard, openCardOf, readBoardAgain, resetSessions, step, test, toast, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
+import { catchFilesAppLinks, card, dragCard, expect, FakeChat, fixtureRoot, openBoard, openWholeBoard, openCardOf, readBoardAgain, receivedBy, resetSessions, step, test, toast, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 const sessions = join(fixtureRoot, '.sessions')
@@ -462,4 +462,98 @@ test.describe('Comment On Ticket', () => {
       await expect(card(page, 'checkout-flow').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
     })
   })
+
+  test("Send a ticket's comment to the chat that has its session open", async ({ page, playwright, baseURL }) => {
+    const sessionChat = new FakeChat(await playwright.request.newContext({ baseURL }), 'billing-session-chat', 'abd · first words', fixtureRoot)
+    try {
+      await step(page, 'Given the ticket billing-report', async () => {
+        await openBoard(page)
+      })
+      await step(page, "And a chat working in the project's own folder has billing-report's session open, and no chat is picked", async () => {
+        sessionChat.openSession('billing-report')
+        await sessionChat.start()
+        await expect(page.getByRole('combobox', { name: 'Chat to send commands to' }).locator('option[value="billing-session-chat"]')).toBeAttached({ timeout: 10_000 })
+        await readBoardAgain(page)
+        await expect(page.getByRole('combobox', { name: 'Chat to send commands to' })).not.toHaveValue('billing-session-chat')
+      })
+      await step(page, 'When the Person comments Split out the invoices on billing-report and sends it', async () => {
+        await commentAndSend(page, 'billing-report', 'Split out the invoices')
+      })
+      await step(page, "Then that chat's prompt is filled with one message holding the comment Split out the invoices", async () => {
+        await expect.poll(() => receivedBy(sessionChat).filter(text => text.includes('Split out the invoices')).length).toBe(1)
+      })
+      await step(page, 'And billing-report shows the comment as sent', async () => {
+        await expect(card(page, 'billing-report').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
+      })
+    } finally {
+      sessionChat.stop()
+    }
+  })
+
+  test("Send a ticket's comment to its chat after the cdd server restarted", async ({ page }) => {
+    test.setTimeout(60_000)
+    let before = 0
+    await step(page, 'Given the ticket checkout-flow', async () => {
+      await openBoard(page)
+    })
+    await step(page, 'And a chat is connected', async () => {
+      await waitForChat(page, chat)
+      before = chat.received.length
+    })
+    await step(page, 'And the chat has missed its check-ins for 8 seconds, as while the cdd server restarted', async () => {
+      chat.stop()
+      await page.waitForTimeout(MISSED_CHECK_INS_MILLISECONDS)
+    })
+    await step(page, 'When the Person comments Split out the refunds on checkout-flow and sends it', async () => {
+      await commentAndSend(page, 'checkout-flow', 'Split out the refunds')
+      await expect(card(page, 'checkout-flow').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
+    })
+    await step(page, "Then the chat's prompt is filled with one message holding the comment Split out the refunds, once it checks in again", async () => {
+      await chat.start()
+      await expect.poll(() => chat.received.length - before).toBe(1)
+      expect(chat.received[before].text).toContain('Split out the refunds')
+    })
+    await step(page, 'And checkout-flow shows the comment as sent', async () => {
+      await expect(card(page, 'checkout-flow').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
+    })
+  })
+
+  test("Ask for a chat when a ticket's comment has none to go to", async ({ page }) => {
+    let before = 0
+    await step(page, 'Given the ticket checkout-flow', async () => {
+      await openBoard(page)
+    })
+    await step(page, 'And a chat is connected, but no chat works on checkout-flow and none is picked', async () => {
+      await expect(page.getByRole('combobox', { name: 'Chat to send commands to' }).locator(`option[value="${chat.id}"]`)).toBeAttached({ timeout: 10_000 })
+      before = chat.received.length
+    })
+    await step(page, 'When the Person comments Split out the refunds on checkout-flow and sends it', async () => {
+      await commentAndSend(page, 'checkout-flow', 'Split out the refunds')
+    })
+    await step(page, 'Then a toast says No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.', async () => {
+      await expect(toast(page, 'No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.')).toBeVisible()
+    })
+    await step(page, 'And the chat receives nothing', async () => {
+      await page.waitForTimeout(NOTHING_ARRIVES_MILLISECONDS)
+      expect(chat.received.length - before).toBe(0)
+    })
+    await step(page, 'And checkout-flow shows the comment as not sent', async () => {
+      await expect(card(page, 'checkout-flow').getByRole('button', { name: 'Comment, not sent' })).toBeVisible()
+    })
+  })
 })
+
+// How long the chat stays silent in the restart scenario: past the five seconds a chat once counted as gone after.
+const MISSED_CHECK_INS_MILLISECONDS = 8_000
+// How long a spec waits to see that nothing reached the chat: several of its check-ins.
+const NOTHING_ARRIVES_MILLISECONDS = 1_500
+
+// Right-click the ticket's card, Add comment, write the words, and press Add and send, as the Person does.
+async function commentAndSend(page: Page, ticket: string, words: string): Promise<void> {
+  await card(page, ticket).locator('.commentable').first().click({ button: 'right' })
+  await card(page, ticket).getByRole('menuitem', { name: 'Add comment' }).click()
+  const box = card(page, ticket).getByRole('group', { name: 'New comment' })
+  await box.getByRole('textbox', { name: 'Comment' }).fill(words)
+  await box.getByRole('button', { name: 'Add and send' }).click()
+}
+
