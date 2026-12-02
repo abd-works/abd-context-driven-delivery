@@ -582,6 +582,29 @@ test('/queue with a draft places it into the plan the way + does', async ($, on)
   expect([ran.text, seeded.prompts[1]!.steps!.map(step => step.text)]).toEqual(['Placed 1 piece(s) of the draft on the queue.', ['[interruption] Run the heavy tier too']])
 })
 
+// Reported 2026-12-02: /queue placed a six-phase plan as one card titled with all six phases, then merged two phases to
+// fit its five steps. A plan with parts is a card for each part, in order, each part's items as that card's steps.
+test('/queue with a plan of parts places a card for each part, each with its own steps', async ($, on) => {
+  const seeded = seedQueue(on, false)
+  on('model.fork', () => ({ value: { isAnswered: true, text: JSON.stringify([
+    { card: 'Phase 1: Read the graph once', steps: ['Cache the build', 'Answer views from the cache'] },
+    { card: 'Phase 2: Filter without rebuilding', steps: ['Filter by scope'] },
+  ]), usage: NO_USAGE } }))
+
+  await $.command.run({ command: 'queue', args: 'this into a multi part plan', origin: { kind: 'composer' }, presentation: TERMINAL })
+
+  expect(seeded.prompts.slice(-2).map(prompt => [prompt.text, (prompt.steps ?? []).map(step => step.text)])).toEqual([
+    ['Phase 1: Read the graph once', ['Cache the build', 'Answer views from the cache']],
+    ['Phase 2: Filter without rebuilding', ['Filter by scope']],
+  ])
+})
+
+test('+ tells the model that a plan with parts becomes one card for each part, each with five steps at most', async ($, on) => {
+  const { asked } = await smartAdd($, on, [])
+
+  expect([asked.join().includes('one card for each part'), asked.join().includes('five at most')]).toEqual([true, true])
+})
+
 test('+ empties the prompt box once the draft is filed', async ($, on) => {
   const { filled } = await smartAdd($, on, [{ card: 'Run the heavy tier' }])
 
@@ -806,6 +829,36 @@ for (const isPlanSeen of [false, true]) {
     expect(carried.join()).toContain('call prompt-queue.set_steps with its id')
   })
 }
+
+// Reported 2026-12-02: a debug fix started mid-card set the chat's task list to its own four steps, which replaced the
+// steps of the card being worked. A task list for new work leaves that card's steps alone and is filed on it once.
+const SIDE_TASK = [{ content: 'Capture the stuck call', status: 'in_progress' }, { content: 'Failing spec, then the fix', status: 'pending' }]
+
+test("a side task's task list leaves the steps of the card being worked as they were, filed on it as an interruption", async ($, on) => {
+  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+  await $.tool.call({ tool: PLAN_TOOL, items: SIDE_TASK, scope: 'new_task' })
+  await $.tool.call({ tool: PLAN_TOOL, advance: true })
+
+  expect(seeded.prompts[0]!.steps!.map(step => [step.text, step.state])).toEqual([
+    ['Read the epic', 'in_progress'],
+    ['Write the stories', 'pending'],
+    ['[interruption] Side task: Capture the stuck call (2 steps)', 'pending'],
+  ])
+})
+
+test("the card's own task list follows onto it again once the side task is done", async ($, on) => {
+  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+  await $.tool.call({ tool: PLAN_TOOL, items: SIDE_TASK, scope: 'new_task' })
+  await $.tool.call({ tool: PLAN_TOOL, items: [{ content: 'Read the epic', status: 'done' }, { content: 'Write the stories', status: 'in_progress' }], scope: 'continuation' })
+
+  expect(seeded.prompts[0]!.steps!.slice(0, 2).map(step => step.state)).toEqual(['done', 'in_progress'])
+})
 
 test('a wrapped-up turn finishes every step of the prompt being worked', async ($, on) => {
   const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
@@ -2460,6 +2513,20 @@ test('the hand-out tells each robot to fix every failing test it meets, includin
   expect(asked[0]).toContain('including one that failed before your change')
 })
 
+
+// Reported 2026-12-02: nothing told the agent how a phased plan maps onto the queue, so six phases became one card.
+test('the note on a new message says a plan with parts is a card for each part, and the task list follows only the card being worked', async ($, on) => {
+  seedQueue(on, false, '', QUEUED, true)
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'queue this into a multi part plan', wait: false, origin: { kind: 'composer' } })
+
+  expect([carried.join().includes('one card for each part'), carried.join().includes('only the card being worked')]).toEqual([true, true])
+})
 
 test("in sub-agent mode the note on a new message says to give a card its steps when it is added, wherever its work has clear parts", async ($, on) => {
   groupedQueue(on)
