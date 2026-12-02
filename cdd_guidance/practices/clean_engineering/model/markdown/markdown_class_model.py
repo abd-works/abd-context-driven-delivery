@@ -46,6 +46,7 @@ from cdd_guidance.practices.clean_engineering.model.markdown.class_card import R
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
+from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -81,19 +82,22 @@ class ClassHeading:
     bases: List[str] = field(default_factory=list)
     note: str = ""
     bold: bool = True
+    identity: str = ""
+    """The identity the heading's mark names (``IdentityMark``); empty while it carries none."""
 
     @classmethod
     def read(cls, raw: str) -> "ClassHeading":
+        identity = IdentityMark(raw).identity
         text = _heading_words(raw)
         bold = re.match(r"^\*\*([^*]+)\*\*", text)
         if bold is None:
             name, _, bases = without_marks(text.replace("**", "")).partition(" : ")
-            return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)
+            return cls(name.strip(), marks_in(text), bold=False, identity=identity).with_bases(bases)
         rest = without_marks(text[bold.end():])
         bases, note = (rest[1:], "") if rest.startswith(":") else ("", rest)
         if " — " in bases:
             bases, note = bases.split(" — ", 1)[0], "— " + bases.split(" — ", 1)[1]
-        return cls(bold.group(1).strip(), marks_in(text[bold.end():]), note=note.strip()).with_bases(bases)
+        return cls(bold.group(1).strip(), marks_in(text[bold.end():]), note=note.strip(), identity=identity).with_bases(bases)
 
     def with_bases(self, written: str) -> "ClassHeading":
         """Take the base classes written after ` : `, separated by top-level commas."""
@@ -101,12 +105,12 @@ class ClassHeading:
         return self
 
     def text(self) -> str:
-        return f"{self.name}{self._tail()}"
+        return IdentityMark(f"{self.name}{self._tail()}").on(self.identity)
 
     def card_text(self) -> str:
         note = f" {self.note}" if self.note else ""
         name = f"**{self.name}**" if self.bold else self.name
-        return f"{name}{self._tail()}{note}"
+        return IdentityMark(f"{name}{self._tail()}{note}").on(self.identity)
 
     def _tail(self) -> str:
         marks = "".join(f" <<{item}>>" for item in self.stereotypes)
@@ -139,7 +143,7 @@ class MarkdownOoadClass(OoadClass):
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""
         written = self._card_heading
-        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold)
+        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold, self.identity)
 
     def keep_card(self, card: str, heading: ClassHeading) -> None:
         """Remember the card this class was read from, so an unchanged class writes it back as is, and a changed one
@@ -168,6 +172,7 @@ class MarkdownOoadClass(OoadClass):
     def read_card(cls, heading: ClassHeading, body: str, sequential_order: int) -> "MarkdownOoadClass":
         """The class a card shows: named and marked by its heading, filled from its body."""
         loaded = cls(name=heading.name, sequential_order=sequential_order)
+        loaded.identity = heading.identity
         loaded.stereotypes = list(heading.stereotypes)
         loaded.bases = list(heading.bases)
         loaded.read_body(body)
