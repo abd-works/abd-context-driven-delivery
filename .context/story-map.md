@@ -1485,6 +1485,10 @@ Built (2026-11-15): the file bar's Changed button, with its count, lists only th
 
 Requested (2026-11-26): an All files button before the file bar's ▤ and Δ scope buttons lists every file in the session's folders, its workpath and each root its practices write under, whatever the stages, practices and formats selected, not only the files the fidelities name or the branch changed (`session.all_files`, `SessionFiles.in_roots`).
 
+### (S) Person --> [Keep Folders Open In Files App](../story_tests/review-generated-work-in-file-viewer/filter-files-in-files-app/filter_files_in_files_app_story.test.md#story-keep-folders-open-in-files-app)
+
+Requested (the person, 2026-12-02, from the pml-web chat): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Built (2026-12-02): the file bar keeps each folder the person opened or closed, by every path its row stands for, and opens only the top folders of a folder it was never given (`file-bar.ts` *FileBar* `isOpen`, `toggleFolder`, `openFolders`).
+
 ### (S) Person --> Follow Chat Bar Selection In Files App
 
 Built (2026-11-15): the chat bar sends its selected fidelity dots at check-in (`Chat.check_in` `selected_fidelities`, `Chat.show`); the Files app reads them every second and, while any it lists are selected, shows only their files, its practice toggles following the dots (`files-page.ts` `filesShown`, `isShown`). Requested (the person, 2026-11-15): "make sure that the filter in the Files window is inherited from the filter in the chatbar", pointing at the chat bar's fidelity dots.

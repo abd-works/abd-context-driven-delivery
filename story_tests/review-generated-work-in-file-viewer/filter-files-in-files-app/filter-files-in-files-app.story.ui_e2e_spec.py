@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
-from files_app_browser import CANVAS, CANVAS_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, FilesStack
+from files_app_browser import CANVAS, CANVAS_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, FilesStack, folders_opened_to
 
 FIDELITIES = "ux-mockup,stories-story-map"
 
@@ -25,6 +25,7 @@ with description("Story: Filter Files By Format In Files App") as self:
     with context("Scenario: Show a design canvas in its design-canvas folder"):
         with before.all:
             self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            folders_opened_to(self.page, CANVAS)
             self.entry = self.page.locator(f'a.file-entry.is-published[title^="{CANVAS}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -48,6 +49,7 @@ with description("Story: Filter Files By Format In Files App, opened on another 
     with context("Scenario: Show a design canvas in its design-canvas folder, Example: another project"):
         with before.all:
             self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            folders_opened_to(self.page, CANVAS)
             self.entry = self.page.locator(f'a.file-entry.is-published[title^="{CANVAS}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
 

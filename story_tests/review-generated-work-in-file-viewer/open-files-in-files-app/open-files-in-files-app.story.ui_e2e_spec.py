@@ -17,7 +17,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap
-from files_app_browser import BOARD_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, WHITEBOARD, FilesStack, all_session_files, tab_opened_by
+from files_app_browser import BOARD_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, WHITEBOARD, FilesStack, all_session_files, folders_opened_to, tab_opened_by
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW
 from space.session.files.session_file import VIEWER_SHOWS_LINES
 
@@ -47,6 +47,7 @@ with description("Story: Open Whiteboard In Files App") as self:
             if diagram.get_attribute("aria-pressed") != "true":
                 diagram.click()
             self.page.locator('.format-toggle[title^="diagram:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
+            folders_opened_to(self.page, WHITEBOARD)
             self.entry = self.page.locator(f'button.file-entry.is-whiteboard[title^="{WHITEBOARD}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -79,6 +80,7 @@ with description("Story: Open Whiteboard In Files App, opened on another project
             if diagram.get_attribute("aria-pressed") != "true":
                 diagram.click()
             self.page.locator('.format-toggle[title^="diagram:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
+            folders_opened_to(self.page, WHITEBOARD)
             self.entry = self.page.locator(f'button.file-entry.is-whiteboard[title^="{WHITEBOARD}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -95,6 +97,7 @@ with description("Story: Open Whiteboard In Files App, opened on another project
 def _all_files_again(page, path: str):
     """The entry of path once the Person lists All session files again, which reads the files as they are on disk."""
     all_session_files(page)
+    folders_opened_to(page, path)
     entry = page.locator(f'button.file-entry[title^="{path}"]')
     entry.wait_for(timeout=SHOWN_MILLISECONDS)
     return entry
