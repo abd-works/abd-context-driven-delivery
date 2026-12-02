@@ -381,11 +381,22 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return entry
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
+        """The scenario's step groups as the explorer's tree holds them (``_grouped``), and the first prototype the
+        screens they end on name."""
+        groups, prototype = self._grouped(story, scenario)
+        return [self._group_entry(group) for group in groups], prototype
+
+    def step_groups_of(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[List[Step]]:
+        """The steps of each group the explorer lists for scenario, in order: the groups a screen's ``stepIndex``
+        counts, so the state a screen keeps at a step is the state of the group that holds it."""
+        return [list(group.steps) for group in self._grouped(story, scenario)[0]]
+
+    def _grouped(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List["_StepGroup"], str]:
         """The scenario's steps, grouped so each group ends on a step a screen shows, with that screen's images and the
         group's kind (``k``); and the first prototype those screens name. A screen that shows the story or the scenario
-        but names none of its steps shows each step that ends an action (``one-group-per-action``). A group's kind is
-        ``when`` when the Customer acts in it (it holds a When step), else the phase of its last step, so a screen
-        knows on which group to type in what the Customer enters."""
+        but names none of the scenario's steps shows each step that ends an action (``one-group-per-action``). A group's
+        kind is ``when`` when the Customer acts in it (it holds a When step), else the phase of its last step, so a
+        screen knows on which group to type in what the Customer enters."""
         groups: List[_StepGroup] = []
         waiting = _StepGroup()
         prototype = ""
@@ -405,7 +416,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             groups[-1].take_all(waiting)
         elif waiting.lines:
             groups.append(waiting)
-        return [self._group_entry(group) for group in groups], prototype
+        return groups, prototype
 
     def _group_entry(self, group: "_StepGroup") -> dict:
         """The group as the explorer's tree holds it, with the domain terms its steps name a class by, each with the key
@@ -421,10 +432,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return entry
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
-        """The screens that show the scenario or its story and name none of the steps they show, so CDD derives them."""
+        """The screens that show the scenario or its story and name none of the scenario's steps, so CDD derives the
+        scenario's groups for them; a screen that names steps of other scenarios still has this one's derived."""
+        named = [screen for step, _ in _phased_steps(scenario) for screen in self.shown_on(step)]
         found: List[Screen] = []
         for screen in [*self.shown_on(scenario), *self.shown_on(story)]:
-            if not screen.step_keys and screen not in found:
+            if not any(screen is held for held in named) and screen not in found:
                 found.append(screen)
         return found
 
