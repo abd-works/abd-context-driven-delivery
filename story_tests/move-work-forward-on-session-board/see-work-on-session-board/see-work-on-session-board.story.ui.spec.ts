@@ -21,12 +21,15 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { catchFilesAppLinks, ACCENT, BOARD_POST_HEADERS, card, dragCard, expect, FakeChat, fixtureRoot, generatedLine, openBoard, openCard, openCardOf, resetSessions, seedActive, startBoard, test, toast, turnOffActiveSessionOnly, validatedLine, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
+import { catchFilesAppLinks, ACCENT, BOARD_POST_HEADERS, card, dragCard, expect, FakeChat, fixtureRoot, generatedLine, openBoard, openCard, openCardOf, resetSessions, restartEverythingOn, seedActive, startBoard, stopBoardServerOn, test, toast, turnOffActiveSessionOnly, validatedLine, waitForChat, writeInto, writeSession } from '../../../space/kanban/app/tests/story-ui'
 import type { Page } from '../../../space/kanban/app/tests/story-ui'
 
 const PAGE_HEIGHT = 900
 // billing-report's latest session log line, a day after the fixture's own.
 const BROKEN_BOARD_PORT = 8782
+// A board an install stops and starts again, and how long that install runs between the two.
+const RESTARTED_BOARD_PORT = 8783
+const INSTALL_SECONDS = 4
 const ACTIVE_BORDER = '3px'
 const DISCOVERY_FIDELITIES = ['stories-story-map', 'ddd-bounded-context', 'ux-ia', 'clean-engineering-modules', 'bdd-behavior']
 
@@ -118,6 +121,44 @@ test.describe('Display Board Server Health', () => {
     })
   })
 
+  test.describe("Start the board's server again after an install stops it", () => {
+    // A board of its own, so the install's stop reaches neither the run's board nor a person's.
+    let board: { url: string; stop: () => void } = { url: '', stop: () => undefined }
+    let install: Promise<string> = Promise.resolve('')
+
+    test.beforeEach(async ({ page }) => {
+      board = await startBoard(RESTARTED_BOARD_PORT)
+      await page.goto(board.url)
+      await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 40_000 })
+      install = restartEverythingOn(RESTARTED_BOARD_PORT, INSTALL_SECONDS)
+    })
+
+    test.afterEach(async () => {
+      await install.catch(() => '')
+      board.stop()
+      await stopBoardServerOn(RESTARTED_BOARD_PORT)
+    })
+
+    test('Then a band says the session board server is not answering while the install runs', async ({ page }) => {
+      await expect(page.locator('.band-failure')).toContainText('The session board server is not answering', { timeout: 8_000 })
+    })
+
+    test('And the board shows its tickets again once the install is done', async ({ page }) => {
+      await expect(page.locator('.band-failure')).toContainText('The session board server is not answering', { timeout: 8_000 })
+      await install
+      await expect(page.locator('.band-failure')).toHaveCount(0, { timeout: 15_000 })
+      await expect(card(page, 'checkout-flow').first()).toBeVisible()
+    })
+
+    test('And the Person can add a child to a ticket on it again', async ({ page }) => {
+      await install
+      await expect(page.locator('.band-failure')).toHaveCount(0, { timeout: 15_000 })
+      await card(page, 'checkout-flow').getByRole('button', { name: 'Add child' }).first().click()
+      await page.getByLabel('Child title').fill('Pet visits')
+      await page.getByLabel('Child title').press('Enter')
+      await expect(card(page, 'checkout-flow').locator('[data-child="pet-visits"]').first()).toBeVisible({ timeout: 15_000 })
+    })
+  })
 })
 
 test.describe('Display Board', () => {

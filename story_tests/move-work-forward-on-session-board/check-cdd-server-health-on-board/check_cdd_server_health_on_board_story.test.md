@@ -18,6 +18,16 @@ Story map: [Check CDD Server Health On Board](../../../.context/story-map.md#e-c
 *Then* a band across the top of the page says The cdd server is not connected
 *And* the header offers Update
 
+#### Scenario: Start the board's server again after an install stops it
+
+> `python scripts/install.py --restart-everything` stops every app's server so the install can replace the code it serves. A board a person started by hand had nobody to start it again, so its page stayed with no columns until someone did. The install now starts again each server it stopped, once it has installed (`Apps.stop_servers`, `StoppedAppServers.start_again` in `harness/apps/app.py`), from the code its lane's cdd server serves.
+
+*Given* the session board is open on its server
+*When* an install with --restart-everything stops the board's server
+*Then* a band across the top of the page says The session board server is not answering while the install runs
+*And* the board shows its tickets again once the install is done
+*And* the Person can add a child to a ticket on it again
+
 #### Scenario: Show a failing tool in a toast
 
 > A session.json that does not read no longer fails `board.show` (Display Board's scenario Show the other tickets when one ticket's session file does not read), so the failing tool here is a child ticket whose title makes the name of a ticket already there, which `ticket.add_child` refuses.
