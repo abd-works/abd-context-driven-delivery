@@ -50,6 +50,23 @@ with description("a UX map written as JSON"):
             kinds = (type(self.parsed.content_types[0]), type(self.parsed.nav_components[0]))
             expect(kinds).to(equal((JsonContentType, JsonNavComponent)))
 
+    with context("that keeps a screen's state at the steps it shows"):
+        with before.each:
+            data = json.loads(self.rendered)
+            screen = data["screens"][0]
+            screen["state"] = {"page": "catalog"}
+            screen["step_names"] = [{"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}},
+                                    "Browse › List › every book is listed"]
+            self.written = json.loads(JsonUxMap.create().render(JsonUxMap.create().parse(json.dumps(data))))["screens"][0]
+
+        with it("should write the screen's own state back"):
+            expect(self.written["state"]).to(equal({"page": "catalog"}))
+
+        with it("should write the state of a step beside the step, and a step with none by its key alone"):
+            expect(self.written["step_names"]).to(equal([
+                {"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}},
+                "Browse › List › every book is listed"]))
+
     with context("that names a screen the map does not have"):
         with before.each:
             data = json.loads(self.rendered)

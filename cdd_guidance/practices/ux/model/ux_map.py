@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Iterable, List
 
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph
@@ -32,7 +32,7 @@ class ScreenNotOnMap(KeyError):
 
 class UxMap(UxNode, FormatAdapter):
     _semantic_type_name = "UxMap"
-    graph_facts = ("scope",)
+    graph_facts = ("scope", "position_settings")
 
     screen_type: type[Screen] = Screen
     region_type: type[Region] = Region
@@ -67,6 +67,9 @@ class UxMap(UxNode, FormatAdapter):
         # them once the map is on the graph that holds the stories.
         super().__init__(name, sequential_order, graph)
         self.scope: str = ""
+        # The settings the project keeps as a screen's position though their values are text or numbers, such as the
+        # index of the line a flow shows: they place the screen, so positions-hold-no-data does not read them as data.
+        self.position_settings: List[str] = []
         self._story_references = ReferencePaths()
         self._object_references = ReferencePaths()
         self.screens = ModelChildren(self, "screens")
@@ -109,6 +112,7 @@ class UxMap(UxNode, FormatAdapter):
 
     def _take_fields(self, source: "UxMap") -> None:
         self.scope = source.scope
+        self.position_settings = list(source.position_settings)
         self.story_references = source.story_references.as_list()
         self.object_references = source.object_references.as_list()
         self.context.notes = list(source.context.notes)
@@ -122,6 +126,7 @@ class UxMap(UxNode, FormatAdapter):
         copy.domain_concepts = list(screen.domain_concepts)
         copy.image = screen.image
         copy.prototype = screen.prototype
+        copy.state = dict(screen.state)
         copy.show_what(screen)
         return copy
 

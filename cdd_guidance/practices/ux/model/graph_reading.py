@@ -27,7 +27,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
-from cdd_guidance.practices.ux.model.shown_places import RUN_BY
+from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import StoryLink
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
@@ -49,6 +49,8 @@ _PATH_SEPARATOR = "."
 # The kind of story node a screen or a control serves under each of its edges, and the fact that keeps what it serves
 # as its file writes it.
 _SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"), ("Step", "showsSteps", "step_keys"))
+# The fact a screen or control keeps of each step it keeps a state at, as its file writes them.
+_STEP_STATES_FACT = "step_states"
 # The node types that serve stories: a screen, and each kind of control on it.
 _SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 
@@ -298,13 +300,23 @@ class _ServedStoryLinks(_LinksAcrossPractices):
 
     def _link_served(self, node: Node) -> None:
         folders = self._folders_written_from(node)
+        states = {kept["step"]: kept for kept in node.get_fact(_STEP_STATES_FACT) or []}
         for kind, edge, fact in _SHOWN:
             for written in node.get_fact(fact) or []:
                 link = StoryLink.from_shown(kind, written)
                 shown = link.found_in(self._written, self._story_tree, folders) if self._story_tree is not None else None
                 if shown is not None:
-                    self._graph.edges.relate(edge, node, shown)
-                    self._graph.edges.relate("shownOn", shown, node)
+                    facts = self._state_facts(shown, states[written]) if kind == "Step" and written in states else None
+                    self._graph.edges.relate(edge, node, shown, facts)
+                    self._graph.edges.relate("shownOn", shown, node, facts)
+
+    def _state_facts(self, step: Node, kept: dict) -> dict:
+        """The facts a step's edges keep of the state kept for it: its own, and each example row's, the row found by its
+        name among the examples of the step's scenario, so the edge holds the row's node."""
+        scenario = self._story_tree.scenario_of(step)
+        rows = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else {}
+        examples = {rows[name].node_id: state for name, state in (kept.get("examples") or {}).items() if name in rows}
+        return step_state_facts(kept.get("state"), examples)
 
 
     def _folders_written_from(self, node: Node) -> list[Path]:
