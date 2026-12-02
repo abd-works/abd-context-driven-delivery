@@ -17,6 +17,7 @@ import anyio._backends._asyncio  # noqa: F401 - the backend anyio.run loads, loa
 from expects import be_a, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
 from harness.mcp.tool_calls import ThrottledReporter, _StillRunning, _ToolCalls
@@ -40,6 +41,25 @@ class HeldWork:
     def __call__(self, _call: ToolCall, _reporter) -> object:
         self.starts += 1
         self.released.wait(LONG_SECONDS)
+        self.finished.set()
+        return self._value
+
+
+class WaitingWork(HeldWork):
+    """A tool's work that only waits until the spec lets it finish, as a call waits on a worker process's build or on a
+    lock another call's build holds; then, when told to, runs Python for a while."""
+
+    def __init__(self, runs_for: float = 0.0) -> None:
+        super().__init__()
+        self._runs_for = runs_for
+
+    def __call__(self, _call: ToolCall, _reporter) -> object:
+        self.starts += 1
+        with THREAD_WAITS.waiting():
+            self.released.wait(LONG_SECONDS)
+        ran_until = time.perf_counter() + self._runs_for
+        while time.perf_counter() < ran_until:
+            pass
         self.finished.set()
         return self._value
 
@@ -393,3 +413,19 @@ with description("a call that holds its server thread past the budget"):
             with Told() as told:
                 anyio.run(quick)
             expect(told.calls).to(equal([]))
+
+    # Defect #125: a validate whose thread only waited on a graph build in a worker process was reported as holding
+    # the interpreter, and its chat was sent a fix for nothing.
+    with context("that only waits past the budget, on a worker process or on another call's build"):
+        with it("should tell no one, since a waiting thread slows no other chat"):
+            work = WaitingWork()
+            with Told() as told:
+                _held_past_budget(_ToolCalls(work, budget=BUDGET_SECONDS), work, _chat_call())
+            expect(told.calls).to(equal([]))
+
+    with context("that waits, then runs Python past the budget"):
+        with it("should tell that chat, counting only the time it ran Python"):
+            work = WaitingWork(runs_for=BUDGET_SECONDS * 3)
+            with Told() as told:
+                _held_past_budget(_ToolCalls(work, budget=BUDGET_SECONDS), work, _chat_call())
+            expect(told.calls).to(equal([("validate.validate", BUDGET_SECONDS)]))

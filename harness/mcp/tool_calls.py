@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
 import anyio
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import SentValue
 
@@ -27,7 +29,8 @@ ToolWork = Callable[[ToolCall, Reporter], SentValue]
 # The fewest seconds between two progress reports a caller hears; the reports in between are dropped.
 _REPORT_SECONDS = 0.25
 # How long a chat's call may hold its server thread before that chat is told: every chat shares the server's one
-# interpreter, so a call still running a minute in is likely holding up every other chat's calls (defect #113). A call
+# interpreter, so a call still running Python a minute in is likely holding up every other chat's calls (defect #113).
+# The time its thread only waits, on a worker process or on another call's build, is not counted (defect #125). A call
 # whose time limit is longer, such as one annotated ``@long_call``, is given its own limit.
 SLOW_CALL_SECONDS = 60.0
 
@@ -122,6 +125,11 @@ class _RunningCall:
         self._ended = anyio.Event()
         self._reporter = reporter
         self._task: asyncio.Task | None = None
+        self._watch: asyncio.TimerHandle | None = None
+        # The worker thread running the work, once it starts: when it started, and how long it had waited by then.
+        self._thread: int | None = None
+        self._started = 0.0
+        self._waited_before = 0.0
 
     def report(self, message: str) -> None:
         """Pass a progress report to the caller who started the run, while that caller still waits for it."""
@@ -130,12 +138,40 @@ class _RunningCall:
             reporter(message)
 
     def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None], on_slow: Callable[[_RunningCall, float], None], budget: float) -> None:
-        """Run work on a worker thread; on_end hears when the run is over, and on_slow when it is still running after
-        budget seconds. The run is its own task, so a caller that stops waiting does not cancel it."""
+        """Run work on a worker thread; on_end hears when the run is over, and on_slow once it has held its thread for
+        budget seconds (``seconds_held``). The run is its own task, so a caller that stops waiting does not cancel it."""
         loop = asyncio.get_running_loop()
-        self._task = loop.create_task(anyio.to_thread.run_sync(work, self.call, self.report))
-        watch = loop.call_later(budget, lambda: None if self.has_ended else on_slow(self, budget))
-        self._task.add_done_callback(lambda _: (watch.cancel(), on_end(self)))
+        self._task = loop.create_task(anyio.to_thread.run_sync(self._run, work))
+        self._watch = loop.call_later(budget, self._check_held, loop, on_slow, budget)
+        self._task.add_done_callback(lambda _: (self._watch.cancel(), on_end(self)))
+
+    def _run(self, work: ToolWork) -> SentValue:
+        """Run work on this worker thread, noting the thread and how long it had waited when the work began."""
+        thread = threading.get_ident()
+        self._waited_before = THREAD_WAITS.seconds_waited(thread)
+        self._started = time.perf_counter()
+        # Named last: the watch reads the other two once it sees the thread.
+        self._thread = thread
+        return work(self.call, self.report)
+
+    @property
+    def seconds_held(self) -> float:
+        """The seconds the run has held its thread running Python: the time since it began, less the time its thread
+        only waited, on a worker process or on another call's build, which slows no other chat (defect #125)."""
+        if self._thread is None:
+            return 0.0
+        waited = THREAD_WAITS.seconds_waited(self._thread) - self._waited_before
+        return time.perf_counter() - self._started - waited
+
+    def _check_held(self, loop: asyncio.AbstractEventLoop, on_slow: Callable[[_RunningCall, float], None], budget: float) -> None:
+        """Tell on_slow when the run has held its thread for budget seconds; otherwise look again once it could have."""
+        if self.has_ended:
+            return
+        held = self.seconds_held
+        if held >= budget:
+            on_slow(self, budget)
+            return
+        self._watch = loop.call_later(budget - held, self._check_held, loop, on_slow, budget)
 
     def end(self) -> None:
         """The run is over, with whatever outcome it had; every caller waiting for it hears it now."""
@@ -212,8 +248,8 @@ class _ToolCalls:
         return running
 
     def _held_too_long(self, running: _RunningCall, budget: float) -> None:
-        """Tell the chat that asked that its call has held its thread past budget, once for each tool; a call made in
-        process answers no chat, so there is no one to tell."""
+        """Tell the chat that asked that its call has held its thread running Python past budget, once for each tool; a
+        call made in process answers no chat, so there is no one to tell."""
         call = running.call
         if not call.request.answers_a_chat or call.request.tool in self._told:
             return

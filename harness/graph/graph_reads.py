@@ -4,11 +4,11 @@ apart, in a worker process, is said by the graph's toolset from the call it answ
 
 from __future__ import annotations
 
-import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
 from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles
 from harness.graph.graph_manifest import GraphManifest
@@ -40,7 +40,8 @@ class GraphReads:
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
-        self.changing = threading.RLock()
+        # A call waiting here for another call's build holds no interpreter, so the slow-call watch does not count it.
+        self.changing = WaitedLock()
         self._stale_because: GraphRebuilt | None = None
 
     @property
