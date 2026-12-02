@@ -237,11 +237,17 @@ with description("a Claude Design story map") as self:
             self.story = _tree_of(self.explorer)[0]["e"][0]["s"][0]
             self.groups = self.story["c"][0]["t"]
             self.outline = self.story["c"][1]["t"]
-            self.cards = json.loads(self.explorer.split("classCards() {\nreturn ", 1)[1].split(";\n}", 1)[0])
-            self.examples = json.loads(self.explorer.split("classExamples() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+            from cdd_guidance.practices.ux.model.claude_design.canvas_graph import facts_on_nodes
+
+            script = self.drawn.files()["project/graph.js"]
+            self.cards = facts_on_nodes(script, "card")
+            self.examples = facts_on_nodes(script, "examples")
 
         with after.all:
             self.project.remove()
+
+        with it("bakes no class cards or examples into the explorer page, which reads them from the canvas's graph"):
+            expect(("classCards() {\nreturn {" in self.explorer, '<script src="../graph.js"></script>' in self.explorer)).to(equal((False, True)))
 
         with it("draws the story map from the graph's Stories nodes: each epic, sub-epic, story and scenario"):
             tree = _tree_of(self.explorer)[0]

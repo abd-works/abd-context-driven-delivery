@@ -42,7 +42,6 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanva
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
-from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_FILE, CanvasGraph
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
@@ -221,8 +220,6 @@ class ProjectStoryCanvas:
         self._build_fixtures(story_map, project / FIXTURES_FILE)
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_document)
-        if self._is_slice:
-            (project / GRAPH_FILE).write_text(CanvasGraph(self.graph, self._ux_file_in_graph).text(), encoding="utf-8")
         ux_map = JsonUxMap().parse(ux_document)
         written = self.drawn(ux_map, version).files()
         for path, text in written.items():
@@ -320,7 +317,7 @@ class ProjectStoryCanvas:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
         with each story's and scenario's place for the explorer's open request (``sources``)."""
         setup = StoryCanvasSetup(self.story_graph, workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
-                                 title=version.title if version is not None else "")
+                                 title=version.title if version is not None else "", ux_file=self._ux_file_in_graph)
         canvas = ClaudeDesignStoryMap(setup).drawn_from_graph()
         canvas.sources = self.sources(canvas)
         return canvas
