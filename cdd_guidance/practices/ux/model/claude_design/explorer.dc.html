@@ -42,15 +42,16 @@ body{margin:0}
 .sm-given:hover{background:transparent}
 .sm-icon{flex-shrink:0;align-self:center;color:#9B9BA8}
 .sm-k0 .sm-icon,.sm-on .sm-icon,.sm-box .sm-icon{color:#E5531A}
-.sm-box{background:rgba(229,83,26,0.14);box-shadow:inset 3px 0 0 #E5531A;border-radius:0}
-.sm-box:hover{background:rgba(229,83,26,0.20)}
-.sm-box-top{border-radius:4px 4px 0 0;margin-top:2px}
-.sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px}
-.sm-box-top.sm-box-bottom{border-radius:4px}
-.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.38);box-shadow:inset 6px 0 0 #E5531A}
-.sm-step-on:hover{background:rgba(229,83,26,0.44)}
+.sm-row.sm-box{background:none;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A;border-radius:0}
+.sm-row.sm-box:hover{background:none}
+.sm-box-top{border-radius:4px 4px 0 0;margin-top:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A,inset 0 1px 0 #E5531A}
+.sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A,inset 0 -1px 0 #E5531A}
+.sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
+.sm-step-on{color:#FFFFFF;font-weight:600;background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
+.sm-step-on:hover{background:none}
 .sm-k4{padding-left:34px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
-.sm-sel{background:rgba(229,83,26,0.18);box-shadow:inset 3px 0 0 #E5531A;color:#E8E8ED;font-weight:600}
+.sm-sel{background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A;color:#E8E8ED;font-weight:600}
+.sm-sel:hover{background:none}
 .sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#4A4A52}
 .sm-dot.sm-shot{color:#E5531A}
 .sm-btn{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:4px 10px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#E8E8ED;cursor:pointer}
