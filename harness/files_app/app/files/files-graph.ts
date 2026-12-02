@@ -306,10 +306,19 @@ export class FilesGraph {
 
   // Selects a rule entry carries: a broken rule opens the lines its violations name, unfolded, as a selected node opens
   // its own; any other rule opens the node it sits under.
+  // The file a violation names, as the file bar lists it: the graph names it from its practice's source root, such as
+  // .context/story-map.md for a session working in review, while the page opens files named from the project.
+  private listedPathOf(location: string): string {
+    const listed = this.paths
+    if (listed.includes(location)) return location
+    const under = listed.filter(path => path.endsWith(`/${location}`))
+    return under.length === 1 ? under[0]! : location
+  }
+
   async selectRule(entry: ExplorerEntryData, rule: GraphRuleData): Promise<void> {
     const named = isFailing(rule) ? rule.violations.filter(hit => hit.location && hit.line) : []
     if (!named.length) return this.select(entry)
-    const selected = named.map(hit => ({ nodeId: entry.node_id, lines: violationRange(hit) }))
+    const selected = named.map(hit => ({ nodeId: entry.node_id, lines: { ...violationRange(hit), path: this.listedPathOf(hit.location) } }))
     this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
     await this.showNodes(selected)
   }

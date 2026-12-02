@@ -824,6 +824,21 @@ describe('Open Violation In Files App Source', () => {
       expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
     })
 
+    // Found on 2026-12-02 (e2e tier): a session working in a folder of the project, such as story-review in review, names
+    // a violation's file from its practice's source root (.context/story-map.md), and selecting the rule opened a file
+    // the project does not hold, so the file view stayed on Opening.
+    describe("with the broken rule naming ticket.py from its practice's source root, kanban/ticket.py", () => {
+      it('should open the listed space/kanban/ticket.py at lines 460 to 465 when the Person selects the rule', async () => {
+        const { page, stop } = await showingGraph()
+        await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
+        await page.graph.toggle(entryNamed(page, 'Ticket'))
+        await page.graph.selectRule(entryNamed(page, 'activate'), ruleOf('keep-operations-small-focused', 'violating', [{ ...ACTIVATE_TOO_LONG, location: 'kanban/ticket.py' }]))
+        await settled()
+        stop()
+        expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
+      })
+    })
+
     // Found on 2026-11-22 (e2e tier): a rule that requires a judge lists a candidate, and the graph view treated it as a
     // rule that found nothing: no message on hover, and selecting it opened the node, not the candidate's lines.
     describe('with a rule that requires a judge listing activate as a candidate', () => {
