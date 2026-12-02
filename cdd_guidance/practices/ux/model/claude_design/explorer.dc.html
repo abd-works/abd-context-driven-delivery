@@ -49,6 +49,9 @@ body{margin:0}
 .sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
 .sm-step-on{color:#FFFFFF;font-weight:600;background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
 .sm-step-on:hover{background:none}
+/* The picked step group or example row inside its scenario's box: a darker orange than the box, thick on the left and
+   thin top and bottom, no fill, so it stands apart from the box's other rows; the box keeps its right-hand edge. */
+.sm-row.sm-box.sm-step-on{background:none;border-left:6px solid #B8420F;border-top:1px solid #B8420F;border-bottom:1px solid #B8420F;box-shadow:inset -1px 0 0 #E5531A}
 .sm-k4{padding-left:34px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
 .sm-sel{background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A;color:#E8E8ED;font-weight:600}
 .sm-sel:hover{background:none}
@@ -397,11 +400,25 @@ cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
 text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
 }));
 }
+// The knowledge graph the canvas carries (../graph.js, window.CanvasGraph): each class whose card a step's term opens
+// keeps the card and its examples table as facts on its node, by the node's id, the key a term names it by.
+graphFacts(fact) {
+this.graphFactsRead = this.graphFactsRead || {};
+if (!this.graphFactsRead[fact]) {
+const graph = (typeof CanvasGraph !== 'undefined' && CanvasGraph) || { practices: {} };
+const found = {};
+Object.keys(graph.practices || {}).forEach((key) => (graph.practices[key].nodes || []).forEach((node) => {
+if (node.facts && node.facts[fact] !== undefined) found[node.node_id] = node.facts[fact];
+}));
+this.graphFactsRead[fact] = found;
+}
+return this.graphFactsRead[fact];
+}
 classCards() {
-return __CARDS__;
+return this.graphFacts('card');
 }
 classExamples() {
-return __EXAMPLES__;
+return this.graphFacts('examples');
 }
 tree() {
 return __DATA__;

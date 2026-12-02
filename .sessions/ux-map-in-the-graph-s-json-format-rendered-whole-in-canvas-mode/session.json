@@ -4,6 +4,7 @@
   "scope": "feature",
   "branch": "ux-map-in-the-graph-s-json-format-rendered-whole-in-canvas-mode",
   "worktree": "C:\\dev\\abd-cdd-ux-map-in-the-graph-s-js",
-  "stage": "Implementation",
-  "stage_mark": "in-progress"
+  "stage": "Hardening",
+  "stage_mark": "in-progress",
+  "dropped_work": []
 }

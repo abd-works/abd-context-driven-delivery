@@ -147,7 +147,18 @@ class LinkedTermsProject:
     def explorer(self) -> str:
         """The explorer page: its screen shows Choose Plan and names none of its steps, so each action and its outcome is
         a step group: the Given and the When, then the two Thens."""
-        return self.canvas().files()["project/screens/explorer.dc.html"]
+        return self.files()["project/screens/explorer.dc.html"]
+
+    def graph_script(self) -> str:
+        """The knowledge graph the canvas carries beside the explorer (``project/graph.js``), which the explorer page
+        loads before its own logic and reads each class's card and examples from."""
+        return self.files()["project/graph.js"]
+
+    def files(self) -> dict:
+        """Every file of the canvas, drawn once."""
+        if not hasattr(self, "_files"):
+            self._files = self.canvas().files()
+        return self._files
 
     def _write(self, relative: str, text: str) -> None:
         path = self.root / relative

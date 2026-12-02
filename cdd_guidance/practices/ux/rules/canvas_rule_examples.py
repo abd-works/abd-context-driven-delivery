@@ -78,9 +78,10 @@ def explorer_page(*scenarios: str) -> str:
     return f'<x-dc></x-dc>\n<script type="text/x-dc" data-dc-script>\nclass Component extends DCLogic {{\ntree() {{\nreturn {json.dumps(tree)};\n}}\n}}\n</script>\n'
 
 
-def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/cart.png", scenario: str = "") -> str:
+def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/cart.png", scenario: str = "",
+                position_settings: tuple = ()) -> str:
     """The UX map: one Cart screen, ported to prototype, with image as its screenshot, that shows Add Line To Cart, or
-    only its scenario when one is named."""
+    only its scenario when one is named; it keeps position_settings as positions though they hold text."""
     screen = Screen("Cart", 1)
     screen.prototype = prototype
     screen.image = image
@@ -89,6 +90,7 @@ def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/car
     else:
         screen.show_story("Add Line To Cart")
     ux_map = UxMap.create(name="shop")
+    ux_map.position_settings = list(position_settings)
     ux_map.append_screen(screen)
     return JsonUxMap.create().copy_of(ux_map).save()
 
@@ -125,7 +127,6 @@ class CanvasPair:
 
 SCREEN_SOURCES = f"{CANVAS_PROJECT}/screen-sources.json"
 COMPONENT_ARTBOARD = f"{CANVAS_PROJECT}/screens/shop.dc.html"
-ACCEPTED_POSITIONS = "ux/position-settings.json"
 
 
 def loading_screen(*links: str) -> str:
