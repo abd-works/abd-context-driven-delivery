@@ -3,15 +3,14 @@ it was made, with the graph its validation checked saved beside it."""
 
 from __future__ import annotations
 
-import os
 import re
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
+from harness.process.file_swap import FileSwap
 from harness.process.log_timestamp import REPORT_DATE_FORMAT, LogTimestamp
 from space.session.validation.validation_judgment import JUDGMENT_SECTION, ReportJudgment
 
@@ -35,10 +34,6 @@ UNFINISHED_TEXT = (
     "cut off before it finished, such as by its cdd server restarting. Validate again to get its result.\n"
 )
 _UNFINISHED_START = UNFINISHED_HEADING.encode("utf-8")
-# How often, and how long apart, writing a report's result tries again to put it in place while a reader such as the
-# board has the report open: Windows refuses to replace a file another process holds open.
-_REPLACE_TRIES = 20
-_REPLACE_PAUSE_SECONDS = 0.05
 LINKED_LINE = re.compile(r"#L(?P<line>\d+)$")
 SUBJECT = re.compile(r"^(?P<subject>\w+ `[^`]+`): (?P<message>.*)$")
 
@@ -94,16 +89,7 @@ class ValidationReport:
         writing leaves the report saying it has not finished rather than half a result."""
         written = self._file.with_name(f"{self._file.name}.writing")
         written.write_text(text, encoding="utf-8")
-        self._replace_with(written)
-
-    def _replace_with(self, written: Path) -> None:
-        for _ in range(_REPLACE_TRIES - 1):
-            try:
-                os.replace(written, self._file)
-                return
-            except PermissionError:
-                time.sleep(_REPLACE_PAUSE_SECONDS)
-        os.replace(written, self._file)
+        FileSwap(self._file).swap_in(written)
 
     @property
     def is_finished(self) -> bool:

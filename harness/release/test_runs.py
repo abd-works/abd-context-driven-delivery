@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from harness.e2e_review.e2e_review import RUN_STAMP_FORMAT, ScheduledReview
+from harness.process.file_swap import FileSwap
 from harness.installation.data_class import data_field
 from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git, RepoConnectError
@@ -345,7 +346,7 @@ class TestRunRecord:
         self.folder.mkdir(parents=True, exist_ok=True)
         beside = self.path.with_name(f"{RECORD_FILE}.{os.getpid()}.writing")
         beside.write_text(json.dumps(runs, indent=2), encoding="utf-8")
-        self._while_busy(lambda: os.replace(beside, self.path))
+        FileSwap(self.path, RECORD_BUSY_SECONDS, RECORD_BUSY_POLL_SECONDS).swap_in(beside)
 
     def _while_busy(self, reach_file: Callable[[], str | None]) -> str | None:
         """What reach_file answers, tried again while Windows refuses the file because another process is putting a
