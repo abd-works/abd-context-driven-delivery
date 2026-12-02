@@ -7,7 +7,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from expects import contain, equal, expect
+import anyio
+from expects import be_a, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
@@ -15,6 +16,8 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import GraphBuildFailed, WorkerBuild
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.spec_support import graph_state
+from harness.mcp import tool_calls
+from harness.mcp.tool_calls import _StillRunning, _ToolCalls
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -48,9 +51,9 @@ class _CountingReads(Graph):
         self.working_copy_reads = 0
         read = self.build._read_working_copy
 
-        def counted() -> None:
+        def counted(reach=None) -> None:
             self.working_copy_reads += 1
-            read()
+            read(reach)
 
         self.build._read_working_copy = counted
 
@@ -374,3 +377,53 @@ with description("a session's graph that a worker process saves"):
 
     with it("should write no graph into the project's .context"):
         expect((self.root / ".context" / "graph.json").exists()).to(equal(False))
+
+
+# The budget a render's call may hold its server thread for: shorter than the worker process takes to start and refresh
+# the file, longer than the server's own turns around it, making the order and taking the answer, take on a small graph.
+_RENDER_BUDGET_SECONDS = 0.5
+
+
+# Defect #126: render.render refreshed the file it wrote in the session's graph (ActionFiles.wrote, Graph.refresh), its
+# thread only waiting on the worker process's build, and its chat was told it held the interpreter.
+with description("a render's call that waits past the budget on the worker process refreshing the file it wrote"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        graph = Graph()
+        graph.load_files(str(self.root), ["clean_engineering"], ["src"])
+        graph.reads.hold_whole()
+        (self.root / "src" / "cart.ts").write_text(_CART + _WALLET, encoding="utf-8")
+
+        def render(call: ToolCall, _reporter) -> object:
+            return graph.refresh([str(self.root / "src" / "cart.ts")], call=call)
+
+        self.told = []
+        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds: self.told.append((call.request.tool, seconds)))
+        calls = _ToolCalls(render, budget=_RENDER_BUDGET_SECONDS)
+        call = ToolCall.sent({"paths": ["src"]}, self.root, ToolRequest(tool="render.render", answers_a_chat=True))
+
+        async def outlive_then_collect():
+            self.first = await calls.run(call, _RENDER_BUDGET_SECONDS, None)
+            with anyio.fail_after(120):
+                while not all(running.has_ended for running in calls._promised.values()):
+                    await anyio.sleep(0.01)
+            return await calls.run(call, _RENDER_BUDGET_SECONDS, None)
+
+        try:
+            self.refreshed = anyio.run(outlive_then_collect)
+        finally:
+            tool_calls.SLOW_CALLS.tell_with(replaced)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should outlive the budget, as a render's refresh in a worker does"):
+        expect(self.first).to(be_a(_StillRunning))
+
+    with it("should refresh the file it wrote"):
+        expect(self.refreshed.message).to(contain("Refreshed 1 files"))
+
+    with it("should tell no one, since its thread only waited on the worker"):
+        expect(self.told).to(equal([]))
