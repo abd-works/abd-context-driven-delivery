@@ -489,17 +489,21 @@ class BoardReads:
         return Chats.load().list()
 
     @cached_property
-    def _chats_by_name(self) -> dict[str, Chat]:
-        """Each connected chat under the name it goes by, the first in the list where two share one."""
-        named: dict[str, Chat] = {}
+    def _chats_by_open_session(self) -> dict[str, Chat]:
+        """Each connected chat working in the repository's own folder under the session it has open there, which the cdd
+        server keeps by the chat's id, the first in the list where two have one open; read once per board read, rather
+        than once for every ticket that looks for its chat."""
+        sessions = self._board.sessions
+        root = sessions.root.resolve()
+        held: dict[str, Chat] = {}
         for chat in self.chats:
-            named.setdefault(chat.name, chat)
-        return named
+            if chat.folder and Path(chat.folder).resolve().is_relative_to(root):
+                held.setdefault(sessions.opened.name_for(chat.id), chat)
+        return held
 
-    def chat_named(self, name: str) -> Chat | None:
-        """The first chat connected now that goes by name; each chat's name is read once per board read, rather than
-        once for every ticket that looks for its chat."""
-        return self._chats_by_name.get(name)
+    def chat_with_session_open(self, session: str) -> Chat | None:
+        """The first chat connected now, working in the repository's own folder, that has session open."""
+        return self._chats_by_open_session.get(session)
 
     def backlog_item_called(self, title: str) -> BacklogItem:
         """The backlog item titled title, of those this read found; raises ``BacklogItemNotFoundError`` when the board

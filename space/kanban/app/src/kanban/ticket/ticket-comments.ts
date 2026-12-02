@@ -77,10 +77,10 @@ export class TicketComments implements CommentHandling {
     if (await this.client.edit(anchor, text.trim())) await this.send(anchor)
   }
 
-  // A comment goes to the chat working on the ticket, else the one a person picked; Python refuses a chat that is not
-  // connected, and the page shows why.
+  // A comment goes to the chat working on the ticket, else the one a person picked, as every command for the ticket does;
+  // with neither the person is asked for one. Python refuses a chat that is not connected, and the page shows why.
   send(anchor: string): Promise<unknown> {
-    return this.client.send(anchor, this.ticket.chat.id)
+    return this.ticket.chat.sendComment(chat => this.client.send(anchor, chat))
   }
 
   remove(anchor: string): Promise<unknown> {

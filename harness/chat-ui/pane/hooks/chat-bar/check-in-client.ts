@@ -115,10 +115,12 @@ const FAILED_CHECK_INS_SHOWN = 10
 const failedCheckIns = atom({ plugin: 'cdd-board', key: 'failedCheckIns' } as const, 0)
 
 // The check-in every second, or, between an idle chat's check-ins, the read of its selection: a failure shows once it
-// keeps happening, with the reason the last one gave and how long it has gone on.
+// keeps happening, with the reason the last one gave and how long it has gone on. A chat whose last check-in failed,
+// such as while a repin restarts cdd, checks in at every tick, idle or not, so cdd reaches it again within a second of
+// answering, and the board's sends to it are taken.
 export async function keepInTouch($: EngineInterface, chat: string, isCheckIn: boolean): Promise<void> {
   try {
-    if (!isCheckIn) return
+    if (!isCheckIn && (await read($, failedCheckIns)) === 0) return
     await checkIn($, chat)
     await update($, failedCheckIns, () => 0)
   } catch (failure) {
