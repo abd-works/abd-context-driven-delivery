@@ -4,6 +4,29 @@
 
 **Slicing notes:** board-enhancements "Workflow Enhancements"; it changes the board's own structure, so it comes after the board is finished.
 
+## Increment 1: Swim Lanes
+
+Requested (2026-12-01): a person adds swim lanes to the board, each named for what the lane is for.
+
+- A lane stretches across Discovery, Specification and Implementation; it does not cross the Backlog or Done.
+- The add and remove controls (+ and −) for lanes sit right after the Discovery column's name.
+- Each lane has a name that says what the lane is for.
+- The CDD kanban agent tools gain addLane and removeLane, so an agent adds and removes lanes as a person does on the board.
+
+### Feature: Customize Board Workflow → Arrange Swim Lanes
+
+#### Story: Add Swim Lane
+
+*Person*. Requested (2026-12-01): a person presses + after the Discovery column's name and names the new lane; the lane appears across Discovery, Specification and Implementation.
+
+#### Story: Remove Swim Lane
+
+*Person*. Requested (2026-12-01): a person presses − after the Discovery column's name and chooses the lane to remove; the lane is gone from the board.
+
+#### Story: Add And Remove Swim Lanes From Agent Tools
+
+*Agent*. Requested (2026-12-01): the kanban agent tools addLane and removeLane add a named lane and remove one, as the board's + and − do.
+
 ## Notes from the backlog
 
 From `board-enhancements.md`, "Worklow ENhancements":
