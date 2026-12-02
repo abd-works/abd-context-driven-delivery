@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from cdd_guidance.practices.source_code import CodeLanguage, WrittenBlock, WrittenKey
+from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.stories.model.story_map import Background, Epic, Scenario, Step, Story, StoryType
 
 # The comment that carries a scenario's example rows in a story file, by whether the scenario is an outline.
@@ -278,7 +279,8 @@ class StoryWriting:
         if written is not None:
             return written.lead + written.heading + written.inside + written.closing + written.close
         inner = indent + self.language.indent
-        lines = [self._filled(self.scenario_opening, indent=indent, name=self._quoted(scenario.name))]
+        opening = [self._filled(self.scenario_opening, indent=indent, name=self._quoted(scenario.name))]
+        lines = IdentityComment(opening).on(scenario.identity, self.language)
         lines += scenario.setup.lines_in(self.language, inner, "")
         for background in own_backgrounds(scenario):
             lines.extend(self.scenario_background_lines(background, inner))

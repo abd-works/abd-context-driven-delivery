@@ -193,6 +193,8 @@ class StoryNode(ModelNode, ABC):
         map is copied into another format, so a markdown epic copied from a plain one holds markdown stories."""
         copy = cls(source.name)
         copy._copy_fields(source, _as_part_class)
+        # The copy is the same node in another format, so it carries the identity every format writes it with.
+        copy.identity = source.identity
         return copy
 
     def clone(self) -> "StoryNode":
@@ -200,6 +202,7 @@ class StoryNode(ModelNode, ABC):
         story under a plain epic stays a markdown story."""
         copy = type(self)(self.name)
         copy._copy_fields(self, _as_own_class)
+        copy.identity = self.identity
         return copy
 
     @abstractmethod

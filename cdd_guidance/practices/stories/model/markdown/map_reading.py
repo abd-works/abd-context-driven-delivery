@@ -247,7 +247,7 @@ class OutlineLines:
             return under
         if unlink(IdentityMark(self.heading).words).strip() == heading:
             return [self.heading, *under]
-        return [IdentityMark(heading).on(node.carried_identity()), *under]
+        return [IdentityMark(heading).on(node.identity), *under]
 
 
 class ReplacedOutline:

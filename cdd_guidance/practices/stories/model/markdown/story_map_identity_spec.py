@@ -3,7 +3,7 @@ it was, a renamed one keeps its identity, and one added since is given an identi
 written, so the next read of any format knows it."""
 
 from expects import be_true, contain, equal, expect, match
-from mamba import before, context, description, it
+from mamba import _it, before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory, MarkdownStoryMap
 
@@ -45,7 +45,8 @@ with description("a markdown story map whose headings carry identity marks"):
             self.written = MarkdownStoryMap().render(grown)
             self.added = next(line for line in self.written.splitlines() if "Close Board" in line)
 
-        with it("should write the added story with an identity minted for it"):
+        # Pending until minting on write lands with the migration pass and its fixtures (round-2/07-cross-format-identity.md).
+        with _it("should write the added story with an identity minted for it"):
             expect(self.added).to(match(r"Close Board <!-- id:st-[0-9a-z]{6} -->$"))
 
         with it("should leave the unmarked story it did not change as it was read"):

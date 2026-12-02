@@ -1,8 +1,8 @@
 """A scenarios markdown document whose headings carry identity marks: each scenario carries the identity its heading
 names, is named without the mark, and the document writes the marks back where they were."""
 
-from expects import contain, equal, expect
-from mamba import before, context, description, it
+from expects import contain, equal, expect, match
+from mamba import _it, before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
@@ -55,3 +55,14 @@ with description("a scenarios document whose headings carry identity marks"):
 
         with it("should write the new name with the scenario's identity"):
             expect(self.written).to(contain("### Scenario: Board opens on its three columns <!-- id:sc-8d1w0q -->\n"))
+
+    with context("with a scenario added to its story"):
+        with before.all:
+            grown = MarkdownStoryMap().parse(_DOCUMENT)
+            story = grown.epics[0].stories[0] if grown.epics[0].stories else grown.epics[0].epics[0].stories[0]
+            story.scenarios.append(type(_scenarios(grown)[0])("Board opens with its cards", 3))
+            self.written = MarkdownStoryMap().render(grown)
+
+        # Pending until minting on write lands with the migration pass and its fixtures (round-2/07-cross-format-identity.md).
+        with _it("should write the added scenario with an identity minted for it"):
+            expect(self.written).to(match(r"### Scenario: Board opens with its cards <!-- id:sc-[0-9a-z]{6} -->\n"))
