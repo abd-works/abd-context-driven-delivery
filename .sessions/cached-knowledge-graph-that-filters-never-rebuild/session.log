@@ -593,3 +593,4 @@
 2026-12-02T16:36:36Z error repo.push_to_main C:\dev\abd-cdd-cached-knowledge-graph-t\.sessions\cached-knowledge-graph-that-filters-never-rebuild\session.err 674 dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-2988
 2026-12-02T16:36:39Z tool prompt-queue.show dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-2995
 2026-12-02T16:36:40Z tool prompt-queue.is_only_talk dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-2995
+2026-12-02T16:37:08Z tool repo.push_to_main dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-3032
