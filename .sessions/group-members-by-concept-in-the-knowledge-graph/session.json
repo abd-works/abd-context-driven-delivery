@@ -5,5 +5,25 @@
   "workpath": "cdd_guidance/practices/clean_engineering",
   "branch": "group-members-by-concept-in-the-knowledge-graph",
   "worktree": "C:\\dev\\abd-cdd-group-members-by-concept",
-  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd"
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": true
+    },
+    "ux": {
+      "enabled": true
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": false
+    }
+  },
+  "guidance": {
+    "version": 1
+  }
 }
