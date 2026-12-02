@@ -1051,6 +1051,29 @@ with description("a practice"):
                     saved = self.fidelity.session_output.validation_reports.new()
                     expect(saved.name).to(contain(saved.made_at.moment.strftime("%Y%m%dT%H%M%S")))
 
+                # A validate cut off before it saves its result, such as by its cdd server restarting, leaves the
+                # report it claimed; that report must never read as a clean one.
+                with it("should read a report claimed but not yet written as not finished"):
+                    expect(self.fidelity.session_output.validation_reports.new().is_finished).to(equal(False))
+
+                with it("should say in a claimed report that its validate has not finished"):
+                    expect(self.fidelity.session_output.validation_reports.new().text).to(contain("not finished"))
+
+                with it("should read an empty report, as an earlier validate claimed one, as not finished"):
+                    claimed = self.fidelity.session_output.validation_reports.new()
+                    claimed.file.write_text("", encoding="utf-8")
+                    expect(claimed.is_finished).to(equal(False))
+
+                with it("should read a report once its result is written as finished"):
+                    claimed = self.fidelity.session_output.validation_reports.new()
+                    claimed.write("# Graph rule validation\n")
+                    expect(claimed.is_finished).to(equal(True))
+
+                with it("should leave no other file beside a report once its result is written"):
+                    claimed = self.fidelity.session_output.validation_reports.new()
+                    claimed.write("# Graph rule validation\n")
+                    expect([path.name for path in claimed.file.parent.iterdir()]).to(equal([claimed.name]))
+
             with context("whose file is written"):
                 with it("should be read by the session's file manager, though the practice's own folder is elsewhere"):
                     (self.work / ".context").mkdir()

@@ -95,6 +95,11 @@ export class ReportClient {
     return this.report.is_out_of_date
   }
 
+  // Whether the validate that wrote the report saved its result: one still running, or cut off, has none to show.
+  get isFinished(): boolean {
+    return this.report.is_finished
+  }
+
   // Graph hits and judged findings together, as Python counts them, without the ones a person accepted.
   get violationCount(): number {
     return this.report.violation_count
