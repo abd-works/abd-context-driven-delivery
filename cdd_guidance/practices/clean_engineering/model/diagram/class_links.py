@@ -13,24 +13,23 @@ from typing import NamedTuple, Optional
 from harness.catalog_generator.git_citation import GitCitation
 from harness.markdown.format import Format
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, OoadClass
-
-
-# How the name of a model document ends: `shop-model.md`, `domain-model.md`, `class-model.md`.
-MODEL_DOCUMENT_ENDING = "-model.md"
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, Module, OoadClass
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 
 
 class DrawsClassLinks:
-    """A class diagram's format, which links each class card to the place its node in the knowledge graph gives it: a
-    drawing of a model document, of code, or of a folder of either draws its classes from the graph; a modules view of
-    module cards draws no class card, so its render reads no graph."""
+    """A class diagram's format, which links each class card and each module box to the place its node in the knowledge
+    graph gives it: a drawing of a model document, of module cards, of code, or of a folder of them draws its classes
+    and modules from the graph."""
 
     def draws_links_from(self, files: list[Path]) -> bool:
-        return all(path.is_dir() or path.name.endswith(MODEL_DOCUMENT_ENDING) or Format.from_extension(path.suffix).is_code for path in files)
+        return all(self._drawn_from_graph(path) for path in files)
 
     def draws_links_of(self, model: object) -> bool:
-        """Whether model is drawn with class cards, which link: a modules view draws none."""
-        return not (isinstance(model, CleanEngineeringModel) and model.is_modules_view)
+        return True
+
+    def _drawn_from_graph(self, path: Path) -> bool:
+        return path.is_dir() or path.name.endswith(MODEL_DOCUMENT_ENDING) or path.name == CARD_NAME or Format.from_extension(path.suffix).is_code
 
 
 class ClassPlace(NamedTuple):
@@ -51,9 +50,10 @@ class ClassModelLinks:
         self._folder = Path(folder).resolve()
         self._citation = citation
 
-    def place_of(self, oclass: OoadClass) -> Optional[ClassPlace]:
-        """The place oclass's node gives it, with the link to it; none for a class no node made."""
-        target = oclass.node_place
+    def place_of(self, part: OoadClass | Module) -> Optional[ClassPlace]:
+        """The place the node of part, a class or a module, gives it, with the link to it; none for a part no node
+        made."""
+        target = part.node_place
         if target is None:
             return None
         line = 0 if target.anchor else target.line

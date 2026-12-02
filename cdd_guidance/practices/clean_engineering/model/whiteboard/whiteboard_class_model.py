@@ -371,7 +371,8 @@ class WhiteboardModule(DiagramModule, _PlacedOnBoard):
     @property
     def about_text(self) -> str:
         """The purpose and seam terms, as a section writes them under its title."""
-        return "\n".join([f"*{self.purpose_line()}*", *(f"- {term}" for term in self.shown_seam_terms())])
+        place = [f"[{self.drawn_from.path.name}]({self.drawn_from.link})"] if self.drawn_from is not None else []
+        return "\n".join([f"*{self.purpose_line()}*", *(f"- {term}" for term in self.shown_seam_terms()), *place])
 
     @property
     def shown_text(self) -> str:

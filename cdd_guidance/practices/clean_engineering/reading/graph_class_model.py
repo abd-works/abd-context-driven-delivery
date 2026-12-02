@@ -5,12 +5,14 @@ document that describes it, else the code that declares it. Nothing is matched b
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
 
@@ -20,6 +22,8 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 _CLASS = "OoadClass"
+# The nodes a folder is read as: a module, which has a module card, or a package.
+_FOLDER_KINDS = ("Module", "Package")
 _OPERATION = "Operation"
 
 
@@ -39,13 +43,31 @@ class GraphClassModel:
         self._by_place: dict[tuple[str, int], Node] | None = None
 
     def drawn(self, paths: list[Path]) -> CleanEngineeringModel | None:
-        """The class model the files at paths draw, each class carrying its node's place; none when the graph holds no
-        class of them."""
+        """The class model the files at paths draw, each class and module carrying its node's place; none when the graph
+        holds nothing of them."""
         files = [self._named(path) for path in paths]
+        if all(PurePosixPath(file).name == CARD_NAME for file in files):
+            return self._modules_drawn(files)
         document = self._reading.model_documents.model_of(files[0]) if len(files) == 1 else None
         if document is not None:
             return self._document_drawn(files[0], document)
         return self._code_drawn(files)
+
+    def _modules_drawn(self, cards: list[str]) -> CleanEngineeringModel:
+        """The modules view the module cards at cards write, each card read on its own, so every module it heads is tied
+        to the folder node described in that card, by the card's place, never by the module's name; a module of a card
+        no folder node is described in carries no place."""
+        described = {_posix(node.get_fact(CARD_FACT)) for kind in _FOLDER_KINDS for node in self._reading.in_graph.nodes(kind)}
+        modules: list[Module] = []
+        for card in cards:
+            place = LinkTarget(self._root / card) if card in described else None
+            for module in self._reading.practice.model_document_format().parse((self._root / card).read_text(encoding="utf-8")).modules:
+                module.sequential_order = len(modules) + 1
+                module.node_place = place
+                modules.append(module)
+        drawn = self._reading.practice.model_document_format()
+        drawn.modules = modules
+        return drawn
 
     def _document_drawn(self, file: str, document: CleanEngineeringModel) -> CleanEngineeringModel:
         """A copy of the model the reading holds for the document at file, each class at the place its node keeps of

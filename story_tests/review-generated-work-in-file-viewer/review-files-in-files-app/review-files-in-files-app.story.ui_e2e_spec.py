@@ -29,6 +29,7 @@ from files_app_browser import (
     FilesStack,
     all_session_files,
     drawio_editor,
+    folders_opened_to,
     lines_in_order,
 )
 from space.kanban.graph_view_examples import CHECKOUT_FLOW
@@ -43,6 +44,7 @@ TICKET_FIRST_LINE = "class Ticket:"
 def listed(page, path: str):
     """The entry of path, once every file under the session's root is listed."""
     all_session_files(page)
+    folders_opened_to(page, path)
     entry = page.locator(f'button.file-entry[title="{path}"]')
     entry.wait_for(timeout=SHOWN_MILLISECONDS)
     return entry

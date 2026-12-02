@@ -132,6 +132,10 @@ class ImportedClass(DiagramClass):
 class DiagramModule(Module, DiagramNode):
     """Module on a page: purpose, seam, nesting, height. Channel fills the label."""
 
+    drawn_from: Optional[ClassPlace] = None
+    """Where the module is described, which its box links to: the module card its folder's node is described in; none
+    when the diagram is drawn in no folder, or no node made the module."""
+
     # How many seam terms the card lists before it ends the list with `...`.
     seam_bullets = MODULE_MAX_SEAM_BULLETS
     # The box a module with nothing nested in it starts as; a format whose words take more room sets its own.
@@ -302,3 +306,6 @@ class ModulesView:
             name: module if isinstance(module, DiagramModule) else channel.load_module_cell(module)
             for name, module in self._forest.by_name.items()
         }
+        links = channel.class_links
+        for cell in self._cells.values():
+            cell.drawn_from = links.place_of(cell) if links is not None else None

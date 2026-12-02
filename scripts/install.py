@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from harness.apps.app import StoppedAppServers
     from harness.installation.installer import Installer
     from harness.mcp.mcp_server import McpInstallation
 
@@ -109,7 +110,7 @@ def _add_serving_options(parser: argparse.ArgumentParser) -> None:
         "--restart-everything",
         action="store_true",
         help="Stop every app's server and restart the cdd server at once, even one that holds its "
-        "port without answering; then install in full and ping the server. A chat that connected in the seconds it was "
+        "port without answering; then install in full, start the app servers it stopped again, and ping the server. A chat that connected in the seconds it was "
         "down needs its cdd connection reconnected.",
     )
 
@@ -191,14 +192,21 @@ def _install(args: argparse.Namespace) -> int:
 
 
 def _install_in_full(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:
-    if args.restart_everything:
-        _restart_everything(installer, server)
-        _step_started(4)
+    if not args.restart_everything:
+        _install_toolsets(args, installer, server)
+        return 0
+    stopped = _restart_everything(installer, server)
+    _step_started(4)
     _install_toolsets(args, installer, server)
-    if args.restart_everything:
-        _step_done(4, "installed")
-        return _ping_server(server)
-    return 0
+    _step_done(4, _started_again(stopped))
+    return _ping_server(server)
+
+
+def _started_again(stopped: StoppedAppServers) -> str:
+    """Start the app servers step 2 stopped on the code just installed, so a board a person had open comes back without
+    anyone starting it by hand; says how each went."""
+    started = stopped.start_again()
+    return f"installed; app servers started again: {'; '.join(started)}" if started else "installed"
 
 
 def _switch_server_only(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:
@@ -234,7 +242,7 @@ INSTALL_LATEST_STEPS = {
     1: "Merge the latest release",
     2: "Stop every app's server",
     3: "Restart the cdd server",
-    4: "Install every toolset",
+    4: "Install every toolset and start the app servers again",
     5: "Ping the cdd server",
     6: "Reconnect this chat",
     7: "Report the summary from diagnostics.json",
@@ -333,8 +341,9 @@ def _switch_server(args: argparse.Namespace, server: McpInstallation) -> str:
     return server.served.pin()
 
 
-def _restart_everything(installer: Installer, server: McpInstallation) -> None:
-    """Stop each server an install replaces the code of, so none keeps serving what it loaded before. The cdd server
+def _restart_everything(installer: Installer, server: McpInstallation) -> StoppedAppServers:
+    """Stop each server an install replaces the code of, so none keeps serving what it loaded before, and answer the app
+    servers stopped, which step 4 starts again once the install is done. The cdd server
     starts again at once rather than after the install: a chat that connects while it is down runs its header helper,
     which waits for a server longer than Claude Code waits for the helper, and Claude Code then sends no project header,
     is refused, and leaves that chat's cdd connection failed until it is reconnected. The hook server is left alone: the
@@ -345,11 +354,11 @@ def _restart_everything(installer: Installer, server: McpInstallation) -> None:
     from harness.apps.app import APPS
 
     _step_started(2)
-    # Two apps can share one server, as the Kanban and the Story UI do; the second finds it already stopped.
-    stopped = [app.label for app in APPS.registered if app.server.stop()]
-    _step_done(2, f"stopped {', '.join(stopped)}" if stopped else "no app server was running")
+    stopped = APPS.stop_servers()
+    _step_done(2, f"stopped {', '.join(stopped.labels)}" if stopped.labels else "no app server was running")
     _step_started(3)
     _step_done(3, _serve_this_checkout(installer, server))
+    return stopped
 
 
 def _serve_this_checkout(installer: Installer, server: McpInstallation) -> str:

@@ -27,6 +27,35 @@ export async function startBoard(port: number, env: Record<string, string> = {})
   return { url, stop: () => board.kill() }
 }
 
+// The checkout the board app belongs to, and the Python of its virtual environment, which runs the install's code.
+const CHECKOUT = join(APP_ROOT, '..', '..', '..')
+const VENV_PYTHON = [join(CHECKOUT, '.venv', 'Scripts', 'python.exe'), join(CHECKOUT, '.venv', 'bin', 'python')]
+const RESTART_EVERYTHING = join(APP_ROOT, 'test-utils', 'restart_everything_board.py')
+
+function runRestartEverything(port: number, ...words: string[]): Promise<string> {
+  const python = VENV_PYTHON.find(path => existsSync(path)) ?? 'python'
+  const running = spawn(python, [RESTART_EVERYTHING, ...words], {
+    cwd: CHECKOUT,
+    env: { ...process.env, PYTHONPATH: CHECKOUT, PYTHONUTF8: '1', BOARD_PORT: String(port), BOARD_PROJECT: fixtureRoot },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  running.stdout!.on('data', chunk => (output += chunk))
+  running.stderr!.on('data', chunk => (output += chunk))
+  return new Promise((done, failed) => running.on('close', code => (code === 0 ? done(output) : failed(new Error(`restart_everything_board.py ${words.join(' ')} exited ${code}: ${output}`)))))
+}
+
+// What an install with --restart-everything does to the board of a spec's own on port: stops its server, waits while
+// the install would run, then does what the install does with the servers it stopped. Answers what it printed.
+export function restartEverythingOn(port: number, installSeconds: number): Promise<string> {
+  return runRestartEverything(port, 'restart', String(port), String(installSeconds))
+}
+
+// Stops whatever board server answers on port, as the install would, so a spec leaves none behind.
+export function stopBoardServerOn(port: number): Promise<string> {
+  return runRestartEverything(port, 'stop', String(port))
+}
+
 // The board opens over the whole page; a spec that reads the details below it collapses the board first.
 export async function openBoard(page: Page): Promise<void> {
   await openExpandedBoard(page)

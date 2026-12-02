@@ -313,6 +313,23 @@ def all_session_files(page: Page) -> None:
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
 
+def folders_opened_to(page: Page, path: str, seconds: float = SHOWN_MILLISECONDS / 1000) -> None:
+    """Each closed folder above path opened, as a person opens them one level at a time: only the top folders of the file
+    bar's tree open as it shows, so a file deeper down is listed once the folders above it are open. Returns once the
+    file bar shows path, or when seconds have passed, leaving the caller's own wait to say what is missing."""
+    closed_above = """path => [...document.querySelectorAll('ul.file-tree li[role=treeitem][aria-expanded=false] > button.file-folder')]
+        .map(folder => folder.title).filter(title => path.startsWith(title + '/'))"""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if page.locator(f'.file-entry[title^="{path}"]').count():
+            return
+        closed = page.evaluate(closed_above, path)
+        if closed:
+            page.locator(f'button.file-folder[title="{closed[0]}"]').click()
+        else:
+            time.sleep(0.1)
+
+
 def tab_opened_by(page: Page, entry) -> str:
     """The address of the browser tab a press on entry opens, as a page no chat opened opens a board in Claude; the tab
     is closed once read."""

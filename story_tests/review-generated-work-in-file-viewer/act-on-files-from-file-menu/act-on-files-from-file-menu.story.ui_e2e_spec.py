@@ -23,6 +23,7 @@ from files_app_browser import (
     STORY_REVIEW,
     UNDECLARED_NOTE,
     FilesStack,
+    folders_opened_to,
 )
 from space.session import Sessions
 
@@ -56,6 +57,7 @@ with description("Story: Delete File Or Folder From File Menu") as self:
             # Given the Files app lists review/.context/notes.md, under the session's roots
             self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
             all_files(self.page)
+            folders_opened_to(self.page, REVIEW_NOTE)
             self.entry = self.page.locator(f'button.file-entry[title="{REVIEW_NOTE}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
             # When the Person right-clicks notes.md and chooses Delete
@@ -91,6 +93,7 @@ with description("Story: Validate File Or Folder From File Menu") as self:
             # Given the session shows Stories' story map, which declares review/.context/story-map.md
             self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
             all_files(self.page)
+            folders_opened_to(self.page, REVIEW_MAP)
             entry = self.page.locator(f'button.file-entry[title="{REVIEW_MAP}"]')
             entry.wait_for(timeout=SHOWN_MILLISECONDS)
             # When the Person right-clicks story-map.md and chooses Validate
@@ -164,6 +167,7 @@ with description("Story: List Every File In Session Folders") as self:
             self.first_scope = self.page.get_by_role("group", name="Files listed").get_by_role("button").first.get_attribute("aria-label")
             all_files(self.page)
             self.page.locator(f'button.file-entry[title="{UNDECLARED_NOTE}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+            folders_opened_to(self.page, REVIEW_MAP)
             self.everything = listed_titles(self.page)
 
         with after.all:
