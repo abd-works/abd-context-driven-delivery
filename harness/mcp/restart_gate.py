@@ -5,14 +5,27 @@ their modules gone, so it fails halfway; a call that starts while the modules ar
 them. Calls run side by side; a restart waits for the running ones to end and holds new ones until it is done. A call
 that only waits for news (``@waits_for_news``) is held while a restart runs, but a restart does not wait for it.
 
-A stop of the whole server process, as a repin or an install restarts it, waits the same way: the gate closes to new
-calls, and the stop goes ahead once the running ones end, or once its wait runs out."""
+A stop of the whole server process, as a repin or an install restarts it, waits for the running calls the same way, but a
+new call that comes meanwhile is refused at once (*ServerStopping*), saying why, rather than held for that wait; the stop goes
+ahead once the running ones end, or once its wait runs out."""
 
 from __future__ import annotations
 
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+
+
+class ServerStopping(RuntimeError):
+    """A tool call that came while the server waits to be stopped, as a repin or an install restarts it: it is refused
+    at once rather than held, since the wait can run to the long calls' own limit and the call would be cut off by the
+    stop anyway. Its caller calls again once the server is back."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The cdd server is about to restart for a repin or an install, once the calls it is running end, so this call "
+            "was not started. Call it again in a minute, once the server is back."
+        )
 
 
 class _RestartGate:
@@ -26,7 +39,11 @@ class _RestartGate:
 
     @contextmanager
     def running_call(self) -> Iterator[None]:
+        """Run a tool call once no restart runs: a restart of the tools is short, so the call waits for it; a call that
+        comes while the server waits to be stopped is refused with *ServerStopping*, since that wait can be long."""
         with self._changed:
+            if self._is_closed_for_stop:
+                raise ServerStopping()
             self._changed.wait_for(lambda: not self._is_restarting)
             self._running_calls += 1
         try:
