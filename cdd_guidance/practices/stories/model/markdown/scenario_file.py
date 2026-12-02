@@ -26,6 +26,7 @@ from cdd_guidance.practices.stories.model.markdown.scenario_parts import (
 )
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles, source_at
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, StepType
+from harness.markdown.identity_mark import IdentityMark
 
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+)$")
 SCENARIO_HEADING = re.compile(r"^#+\s+Scenario(?:\s+Outline)?(?:\s+\d+)?\s*[:\-]?\s*(.+?)\s*$", re.IGNORECASE)
@@ -127,7 +128,7 @@ class ScenarioFileReading:
         self.section: Optional[StorySection] = None
         self.scenario = None
         self.scenario_level = 0
-        self.number, self.raw, self.kept = 0, "", ""
+        self.number, self.raw, self.kept, self.identity = 0, "", "", ""
         self.story_name = _inferred_story_name(self.lines, Path(rel))
         self.backgrounds = BackgroundReading()
         self.examples = ExamplesTable()
@@ -136,7 +137,8 @@ class ScenarioFileReading:
     def read(self) -> List[StorySection]:
         """The story sections of the file, each holding the scenarios read under it."""
         for number, raw in enumerate(self.lines, start=1):
-            self.number, self.raw = number, raw
+            mark = IdentityMark(raw)
+            self.number, self.raw, self.identity = number, mark.words, mark.identity
             self.kept = self.kept_lines[number - 1] if number - 1 < len(self.kept_lines) else raw
             self._take_note()
             self._read_line()
@@ -196,6 +198,7 @@ class ScenarioFileReading:
     def _scenario_heading(self, match: re.Match) -> None:
         self._close_scenario()
         scenario = self.scenario_class(strip_markup(match.group(1)))
+        scenario.identity = self.identity
         scenario.is_outline = _OUTLINE_HEADING.match(self.raw) is not None
         scenario.source = source_at(self.rel, self.number)
         scenario.read_lines = [HeadingLine(scenario, (scenario.name, scenario.is_outline), self.kept)]

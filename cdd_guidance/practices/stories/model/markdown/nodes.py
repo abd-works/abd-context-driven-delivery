@@ -32,6 +32,7 @@ from cdd_guidance.practices.stories.model.markdown.scenario_parts import StorySe
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement, ThinSlice
 from harness.guidance.practice_formats import OnFile, Written
+from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Examples, Step, StoryNode
@@ -107,7 +108,7 @@ class MarkdownScenario(Scenario):
         """Its heading as read while it says the same name and kind, else written anew at the level read."""
         if read.said == (self.name, self.is_outline):
             return read.text
-        return f"{self.heading(read.text.split(' ', 1)[0])}\n"
+        return IdentityMark(f"{self.heading(read.text.split(' ', 1)[0])}\n").on(self.identity)
 
 
 def _example_tables(examples: "Examples") -> List[tuple]:
@@ -166,7 +167,7 @@ class MarkdownStory(Story):
 
     def heading_written(self, read: HeadingLine) -> str:
         """Its heading as read while it says the same name, else written anew."""
-        return read.text if read.said == self.name else f"# Story: {self.name}\n"
+        return read.text if read.said == self.name else IdentityMark(f"# Story: {self.name}\n").on(self.identity)
 
     def _as_markdown(self, scenario: Scenario) -> MarkdownScenario:
         """The scenario as markdown writes it: itself when it is one, else a markdown copy of it."""
@@ -308,7 +309,7 @@ class MarkdownEpic(Epic):
     def heading_written(self, read: HeadingLine) -> str:
         """The heading of the scenarios document that names this epic, as read while it names it, else anew."""
         level, name = read.said
-        return read.text if name == self.name else f"# {level}: {self.name}\n"
+        return read.text if name == self.name else IdentityMark(f"# {level}: {self.name}\n").on(self.identity)
 
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This epic as outline headings at level, every heading at column 0 so it has an anchor to link to: its
