@@ -158,7 +158,7 @@ def _(s):
     @s.then("Delete Ticket is the story map's story, holding the scenario its story test holds")
     def _(world):
         ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "Delete Ticket", world.listed), paths=world.listed))
-        expect([found["path"] for found in ranges]).to(equal([STORY_MAP, SHARED_STORY]))
+        expect([found["path"] for found in ranges]).to(equal([STORY_MAP, STORY_TEST, SHARED_STORY]))
 
     @s.then("Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets")
     def _(world):
