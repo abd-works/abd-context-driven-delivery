@@ -126,3 +126,13 @@
 2026-12-02T21:27:08Z tool prompt-queue.remove c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-541
 2026-12-01T19:02:00Z move Implementation
 2026-12-01T19:02:00Z in-progress Implementation
+2026-12-02T21:39:30Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1035
+2026-12-02T21:39:30Z tool call-outcomes.close_month
+2026-12-02T21:39:30Z tool call-outcomes.close_month
+2026-12-02T21:40:31Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1038
+2026-12-02T21:40:32Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1047
+2026-12-02T21:40:33Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1049
+2026-12-02T21:40:41Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1067
+2026-12-02T21:40:48Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1069
+2026-12-02T21:40:48Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1069
+2026-12-02T21:40:49Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1073
