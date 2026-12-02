@@ -1,5 +1,5 @@
 """Test doubles for *McpDaemon*'s boundaries, shared by its unit spec and its heavy spec: the server's address, which
-answers no ping, and the server's port, which names the process holding it."""
+answers no ping or answers as a server with calls running, and the server's port, which names the process holding it."""
 from __future__ import annotations
 
 from harness.mcp.mcp_address import McpAddress
@@ -10,6 +10,23 @@ class SilentAddress(McpAddress):
 
     def ping_answer(self, reply_seconds: float) -> dict | None:
         return None
+
+
+class BusyAddress(McpAddress):
+    """The server's address with a server answering on it, as no process (pid 0, which no stop ends), that says how
+    many calls still run once it has waited for them, and records each time it was asked to wait."""
+
+    def __init__(self, port: int, calls_left: int | None) -> None:
+        super().__init__(port)
+        self._calls_left = calls_left
+        self.waits_asked: list[float] = []
+
+    def ping_answer(self, reply_seconds: float) -> dict | None:
+        return {"ok": True, "pid": 0, "source": "", "projects": []}
+
+    def calls_left_after_waiting(self, wait_seconds: float) -> int | None:
+        self.waits_asked.append(wait_seconds)
+        return self._calls_left
 
 
 class RecordingProcess:

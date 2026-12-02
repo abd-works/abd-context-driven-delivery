@@ -13,9 +13,9 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import McpAddress
+from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServingProcess
-from harness.mcp.mcp_daemon_doubles import PortStub, RecordingProcess, SilentAddress
+from harness.mcp.mcp_daemon_doubles import BusyAddress, PortStub, RecordingProcess, SilentAddress
 
 PORT = 47999
 SERVED = Path("C:/dev/served")
@@ -48,6 +48,39 @@ with description("the cdd server stopped") as self:
         with it("should stop nothing"):
             self.daemon_with(None).stop()
             expect(self.port_stub.asked).to(equal([PORT]))
+
+
+# A repin or an install restarts the server; a call it is answering, such as a validate, must not be cut off half way.
+with description("the cdd server restarted") as self:
+    with before.each:
+        self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
+
+    with after.each:
+        shutil.rmtree(self.home.folder, ignore_errors=True)
+
+    def restarted_with(self, calls_left: int | None) -> None:
+        self.address = BusyAddress(PORT, calls_left)
+        McpDaemon(self.home, self.address, PortStub(PORT, None)).restart()
+
+    with context("that answers calls"):
+        with it("should first wait for its calls to end, up to the long calls' own limit"):
+            self.restarted_with(0)
+            expect(self.address.waits_asked).to(equal([LONG_CALL_SECONDS]))
+
+        with it("should log nothing more about calls that all ended"):
+            self.restarted_with(0)
+            expect([line for line in _lines_logged(self.home) if "calls still running" in line]).to(equal([]))
+
+    with context("with calls still running after the wait"):
+        with it("should say in its log how many it restarted on"):
+            self.restarted_with(2)
+            expect([line for line in _lines_logged(self.home) if "calls still running" in line]).to(equal([f"restarting the cdd server at {self.address.url}, pid 0, with 2 calls still running after {LONG_CALL_SECONDS} seconds"]))
+
+    # A server from before it could be asked to wait answers the question with no count.
+    with context("that cannot be asked to wait for its calls"):
+        with it("should restart as before"):
+            self.restarted_with(None)
+            expect(self.address.waits_asked).to(equal([LONG_CALL_SECONDS]))
 
 
 with description("the cdd server process") as self:
