@@ -23,13 +23,21 @@ if TYPE_CHECKING:
 class NamedToCheck:
     """What one validate call names to check: the files being edited (paths), the graph it names (graph: true for the
     session's saved graph, or the graph files), the call naming them, which says where a graph build runs, none in
-    process; and whether it asks for the judged pass (judge_all), which lists the candidates of the judged rules that
-    run over the whole working copy."""
+    process; whether it asks for the judged pass (judge_all), which lists the candidates of the judged rules that
+    run over the whole working copy; and whether it checks the edited files alone (edited_only), as the check after
+    each edit does, refreshing just them in the graph as it stands without reading the whole working copy first."""
 
     paths: list[str] | None = None
     graph: bool | str | list[str] | None = None
     call: ToolCall | None = None
     judge_all: bool = False
+    edited_only: bool = False
+
+    @property
+    def holds_whole(self) -> bool:
+        """Whether the graph must hold the whole working copy before the edited files are refreshed: for every call but
+        one that checks the edited files alone, and always for the judged pass, which lists candidates over the whole."""
+        return self.judge_all or not self.edited_only
 
 
 class CheckedGraph:
@@ -46,6 +54,7 @@ class CheckedGraph:
         self._checked_fidelities = list(checked)
         self._named = to_check.graph
         self._judge_all = to_check.judge_all
+        self._holds_whole = to_check.holds_whole
         # Read now, so a path that is not there is refused before the call claims any report file.
         self._named_paths = self._from_session_root(to_check.paths)
         self._edited = self._edited_in_checked_format()
@@ -273,9 +282,12 @@ class CheckedGraph:
         reads back only the nodes of the files it names.
 
         The session's graph holds every practice, because one builds on another (DDD building blocks come from the
-        clean engineering classes); the report keeps only the listed guidance's practice."""
+        clean engineering classes); the report keeps only the listed guidance's practice. A call that checks the edited
+        files alone refreshes just them, with what a practice reads together with them, in the graph as it stands: the
+        whole working copy is read first only for every other call, since on a large checkout that read takes minutes."""
         apart = self._call is not None and self._call.request.answers_a_chat
-        self._session.graph.reads.hold_whole(apart)
+        if self._holds_whole:
+            self._session.graph.reads.hold_whole(apart)
         self._session.graph.reads.refreshed(self._built_from, destination, apart)
         self._checked = SavedGraph.from_file(destination)
         return destination
