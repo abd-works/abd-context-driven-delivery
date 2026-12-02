@@ -899,6 +899,13 @@ describe('Fix Graph Violations From Files App', () => {
       expect([filledIn(server), outcome]).toEqual([[FIX_PROMPT], { isSent: true, words: 'Sent to chat' }])
     })
 
+    it('should send the fix straight to chat-1 while the repository sends fixes directly', async () => {
+      const { page, server } = await activateShown()
+      page.store.change(() => ({ sendsFixesDirectly: true }))
+      await page.graph.fix()
+      expect(server.posts.filter(post => post.path === '/chat/chat-1/send').map(post => post.body)).toEqual([{ kind: 'command', text: FIX_PROMPT }])
+    })
+
     it('should offer Fix this one and Fix rule beside the broken rule, and Fix all on the view', async () => {
       const { page } = await activateShown()
       const view = render(createElement(FilesGraphView, { page }))

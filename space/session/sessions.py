@@ -15,6 +15,7 @@ from harness.mcp.mcp_annotations import mcp
 from harness.annotations.name import Name
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
+from space.session.fix_sending import BOARD_FILE, FixSending
 from space.session.session_saves import SERVED_SAVES, SessionSaves
 from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions
@@ -69,6 +70,18 @@ class Sessions:
         main clone, whichever checkout these sessions serve. A ticket's record stays on main, and its worktree's branch
         carries only the work."""
         return self.repo.main_clone.root / SESSIONS_FOLDER
+
+    @property
+    def board_file(self) -> Path:
+        """The file in the sessions' folder that keeps what they share on the board."""
+        return self.folder / BOARD_FILE
+
+    @cached_property
+    def fix_sending(self) -> FixSending:
+        """Whether a fix or a comment sent to a chat goes straight to it or into its prompt, for every app of the
+        repository: the CDD Kanban's reports and the Files app's comments and fixes; made once, reading the board's file
+        on every ask."""
+        return FixSending(self.board_file)
 
     @property
     def saves(self) -> SessionSaves:
