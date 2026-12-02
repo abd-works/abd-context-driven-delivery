@@ -439,13 +439,16 @@ describe('Open Ticket Chat', () => {
     })
   })
 
-  // A chat whose mod is older than the folder it works in sends none; the board titled it by its ticket when it opened it.
-  describe("with a chat titled by the ticket that names no folder", () => {
+  // A chat in the repository's own folder that opened the ticket's session (sessions.switch) works on it: the cdd server
+  // keeps that by the chat's id, so a rename of the chat or the ticket loses nothing.
+  describe("with a chat that has the ticket's session open in the repository's own folder", () => {
     async function clicked() {
       const { page } = await board.page()
       await board.connectChat(page, 'other-chat')
       board.openWorktree(ACTIVE)
-      await board.chat('ticket-chat', ACTIVE, '').checkIn()
+      const chat = board.chat('ticket-chat', 'abd · first words', board.root)
+      chat.openSession(ACTIVE)
+      await chat.checkIn()
       await page.chat.refresh()
       await page.reader.refresh()
       await ticketOn(page, ACTIVE).selection.choose()
@@ -467,6 +470,18 @@ describe('Open Ticket Chat', () => {
       const { page } = await board.page()
       await ticketOn(page, ACTIVE).selection.choose()
       expect([ticketOn(page, ACTIVE).worktree, board.openedChats()]).toEqual(['', []])
+    })
+
+    // Reported 2026-12-02: a comment's Send with no chat named the ticket as the chat, and cdd said the chat called
+    // domain-objects-stop-calling-repositories was not connected.
+    it("should send none of the ticket's comments and ask for its chat", async () => {
+      const { page, asked } = await board.page()
+      await board.chat('chat-1').checkIn()
+      await page.chat.refresh()
+      const comments = ticketOn(page, ACTIVE).comments
+      const subject = ticketOn(page, ACTIVE).prompts.comment_subject
+      await comments.composingOn(subject).addAndSend('Split out the refunds')
+      expect([asked.filter(request => request.path.includes('file-comments') && request.path.endsWith('/send')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.'])
     })
 
     it("should send none of the ticket's commands and ask for its chat", async () => {
