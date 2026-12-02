@@ -110,7 +110,7 @@ const initialState = (): BoardState => ({
   draft: EMPTY_DRAFT,
   panels: [],
   panelWidths: {},
-  expandedRegion: null,
+  expandedRegion: 'board',
   boardHeight: DEFAULT_BOARD_HEIGHT,
   onlyActive: true,
   hidesDisabled: false,

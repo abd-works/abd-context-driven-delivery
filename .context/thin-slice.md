@@ -436,6 +436,17 @@ section: body
 
 **Stories in this increment:**
 
+- *Add Swim Lane*
+- *Remove Swim Lane*
+- *Display Swim Lanes*
+- *Add And Remove Swim Lanes Through Board Tools*
+- *Move Ticket Into Swim Lane*
+- *Create Lane Branch With Lane*
+- *Open Ticket Session On Lane Branch*
+- *Merge Ticket Into Lane Branch When It Leaves Lane*
+- *Record Lane Work In Lane File*
+- *Create Ready For Hardening Child Ticket*
+- *Harden Lane By Moving Parent To Hardening*
 - *Customize Workflow Stages*
 - *Write Column Policies*
 - *Collapse Column Policies*

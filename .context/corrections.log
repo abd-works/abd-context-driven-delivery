@@ -6,3 +6,5 @@ Correction: actors are their own blue boxes above the stories, as in story-map.d
 
 - **Mistake:** I rendered .context/thin-slice.md to drawio and copied the result over thin-slice.drawio without opening it. thin-slice.md lists only story names per increment, so the drawing came out with every story in one row and empty epic bars.
 - **Correction:** the person saw it ("WTH"); the previous thin-slice.drawio was put back (fa50d1eec). Open a rendered drawing in the draw.io viewer before replacing the one people use; a thin slice drawing needs the story map's epics with the thin slice's increments as lanes.
+
+2026-12-01 — swim lanes. Mistake: asked to put the swim-lane stories in increment 1 of the Customize Board Workflow backlog ticket, I made a new Increment 1 in thin-slice.md (renumbering the rest) and a new backlog item, Work Tickets In Swim Lanes. Correction: the stories go into the existing ticket's own Increment 1: Swim Lanes (`.sessions/_backlog/customize-board-workflow/`); the thin slice keeps its increments, the lane stories listed under Customize Board Workflow; the extra backlog item was deleted.

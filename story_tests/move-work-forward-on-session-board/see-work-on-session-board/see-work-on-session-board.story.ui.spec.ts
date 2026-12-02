@@ -216,6 +216,21 @@ test.describe('Arrange Board And Details', () => {
     })
   })
 
+  test.describe('Open with the board over the whole page', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/')
+      await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 20_000 })
+    })
+
+    test('Then the board takes the whole page', async ({ page }) => {
+      await expect(page.getByRole('button', { name: 'Collapse board' })).toBeVisible()
+    })
+
+    test('And the details are collapsed until the Person collapses the board', async ({ page }) => {
+      await expect(region(page, 'details')).toHaveCount(0)
+    })
+  })
+
   test.describe('Expand one region and show both again', () => {
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
