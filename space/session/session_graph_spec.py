@@ -306,3 +306,19 @@ with description("a session's graph"):
             started = time.perf_counter()
             self.session.file(BOARD_FILE, folds=True).folds
             expect(time.perf_counter() - started).to(be_below(FOLDS_WAIT_SECONDS))
+
+    # A file's folds are the classes and members the session's graph holds for it, with their lines: a viewer opening a
+    # file once the page read its trees reads them from that graph, not from a read of its own, which reads every file
+    # its practices link it to, such as a story test's whole story map.
+    with context("asked, as the viewer asks, for the folds of a file of many classes once the page read its trees"):
+        with before.each:
+            (Path(self.session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
+            self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+
+        with it("should answer a fold for each class and each of its operations"):
+            expect(len(self.session.file(BOARD_FILE, folds=True).folds)).to(equal(MANY_CLASSES * 3))
+
+        with it("should answer them within the time a viewer waits"):
+            started = time.perf_counter()
+            self.session.file(BOARD_FILE, folds=True).folds
+            expect(time.perf_counter() - started).to(be_below(FOLDS_WAIT_SECONDS))

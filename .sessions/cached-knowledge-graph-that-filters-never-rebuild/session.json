@@ -11,10 +11,11 @@
     "stages": [
       "discovery"
     ],
-    "version": 5
+    "version": 7
   },
   "practices": {
     "stories": {
+      "enabled": true,
       "fidelities": {
         "story_map": {
           "formats": [
@@ -26,6 +27,7 @@
       }
     },
     "ddd": {
+      "enabled": true,
       "fidelities": {
         "bounded_context": {
           "formats": [
@@ -37,6 +39,7 @@
       }
     },
     "ux": {
+      "enabled": true,
       "fidelities": {
         "ia": {
           "formats": [
@@ -47,6 +50,7 @@
       }
     },
     "clean_engineering": {
+      "enabled": true,
       "fidelities": {
         "modules": {
           "formats": [
@@ -56,6 +60,9 @@
           ]
         }
       }
+    },
+    "bdd": {
+      "enabled": true
     }
   }
 }

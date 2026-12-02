@@ -262,7 +262,17 @@ PLACE_LINES = (
 )
 # Seed: order.py, the place lines at 12 to 14 and other code below them, so comments can sit on lines 30 and 40 too.
 ORDER_TEXT = "".join(f"{line}\n" for line in (*[f"# order line {number}" for number in range(1, 12)], *PLACE_LINES, *[f"# order line {number}" for number in range(15, 42)]))
-EDITED_LINE_14 = '            raise EmptyCartError(cart.id, "a cart needs one item to be placed")'
+# Seed: order.py as code the session's graph reads class Order from, on lines 5 to 41, with its operation place on 12 to
+# 14, the lines ORDER_GRAPH places them on.
+ORDER_CLASS_TEXT = "".join(f"{line}\n" for line in (
+    *[f"# order line {number}" for number in range(1, 5)],
+    "class Order:",
+    *[f"    # order line {number}" for number in range(6, 12)],
+    *PLACE_LINES,
+    *[f"    # order line {number}" for number in range(15, 41)],
+    "    placed = False",
+))
+EDITED_LINE_14 ='            raise EmptyCartError(cart.id, "a cart needs one item to be placed")'
 README_FILE = "src/checkout/README.md"
 README_TEXT = "# Checkout\n"
 CHECKOUT_CHAT = "checkout-chat"
