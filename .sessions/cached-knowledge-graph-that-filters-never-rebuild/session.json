@@ -7,63 +7,30 @@
   "worktree": "C:\\dev\\abd-cdd-cached-knowledge-graph-t",
   "stage": "Implementation",
   "stage_mark": "in-progress",
-  "guidance": {
-    "stages": [
-      "discovery",
-      "specification"
-    ],
-    "version": 8
-  },
   "practices": {
     "stories": {
-      "enabled": true,
       "fidelities": {
+        "scenarios": {
+          "roots": [
+            "story_tests"
+          ]
+        },
+        "acceptance_tests": {
+          "roots": [
+            "story_tests"
+          ]
+        },
+        "hardening": {
+          "roots": [
+            "story_tests"
+          ]
+        },
         "story_map": {
-          "formats": [
-            "markdown",
-            "drawio",
-            "whiteboard"
+          "roots": [
+            ".context/story-map.md"
           ]
         }
       }
-    },
-    "ddd": {
-      "enabled": true,
-      "fidelities": {
-        "bounded_context": {
-          "formats": [
-            "markdown",
-            "drawio",
-            "whiteboard"
-          ]
-        }
-      }
-    },
-    "ux": {
-      "enabled": true,
-      "fidelities": {
-        "ia": {
-          "formats": [
-            "drawio",
-            "whiteboard"
-          ]
-        }
-      }
-    },
-    "clean_engineering": {
-      "enabled": true,
-      "fidelities": {
-        "modules": {
-          "formats": [
-            "markdown",
-            "drawio",
-            "whiteboard"
-          ]
-        }
-      }
-    },
-    "bdd": {
-      "enabled": true
     }
   }
 }
