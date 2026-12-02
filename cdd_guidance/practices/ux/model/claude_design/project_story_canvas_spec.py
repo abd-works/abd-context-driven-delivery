@@ -435,7 +435,8 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
         canvas = project_canvas(self.root, self.graph, RecordedFixtures())
         self.screens = canvas.story_screens(order_screen())
         rendered = canvas.render({"order-plan": self.screens["order-plan"]})
-        self.carried = json.loads((rendered.version.folder / "project" / "graph.json").read_text(encoding="utf-8"))
+        script = (rendered.version.folder / "project" / "graph.js").read_text(encoding="utf-8")
+        self.carried = json.loads(script[len("window.CanvasGraph = "):].rstrip().rstrip(";"))
         self.written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))
 
     with after.all:

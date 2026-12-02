@@ -396,11 +396,25 @@ cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
 text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
 }));
 }
+// The knowledge graph the canvas carries (../graph.js, window.CanvasGraph): each class whose card a step's term opens
+// keeps the card and its examples table as facts on its node, by the node's id, the key a term names it by.
+graphFacts(fact) {
+this.graphFactsRead = this.graphFactsRead || {};
+if (!this.graphFactsRead[fact]) {
+const graph = (typeof CanvasGraph !== 'undefined' && CanvasGraph) || { practices: {} };
+const found = {};
+Object.keys(graph.practices || {}).forEach((key) => (graph.practices[key].nodes || []).forEach((node) => {
+if (node.facts && node.facts[fact] !== undefined) found[node.node_id] = node.facts[fact];
+}));
+this.graphFactsRead[fact] = found;
+}
+return this.graphFactsRead[fact];
+}
 classCards() {
-return __CARDS__;
+return this.graphFacts('card');
 }
 classExamples() {
-return __EXAMPLES__;
+return this.graphFacts('examples');
 }
 tree() {
 return __DATA__;

@@ -55,14 +55,17 @@ def _drawn_tree() -> tuple:
         graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
         canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))
         ux_map = JsonUxMap().parse(json.loads((root / "ux" / "ux.json").read_text(encoding="utf-8")))
-        page = canvas.drawn(ux_map).files()[f"project/{EXPLORER_FILE}"]
+        files = canvas.drawn(ux_map).files()
+        page = files[f"project/{EXPLORER_FILE}"]
         explorer = Path(folder) / "explorer"
         written = explorer / EXPLORER_FILE
         written.parent.mkdir(parents=True)
         written.write_text(page, encoding="utf-8")
         tree = CanvasExplorer(explorer).tree()
         named_from = root.as_posix() + "/"
-    examples = json.loads(page.split("classExamples() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+    from cdd_guidance.practices.ux.model.claude_design.canvas_graph import facts_on_nodes
+
+    examples = facts_on_nodes(files["project/graph.js"], "examples")
     return _named_from(tree, named_from), examples
 
 

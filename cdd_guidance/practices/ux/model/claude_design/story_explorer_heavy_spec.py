@@ -171,9 +171,24 @@ console.log(JSON.stringify((() => { ACT })()));
 """
 
 
+class _Page(str):
+    """An explorer page with the graph script the canvas carries beside it, which the page loads before its logic."""
+
+    graph = ""
+
+
+def _with_graph(page: str, graph: str) -> _Page:
+    shown = _Page(page)
+    shown.graph = graph
+    return shown
+
+
 def _clicked(explorer: str, act: str):
-    """What act answers, run on the explorer page's logic in Node."""
+    """What act answers, run on the explorer page's logic in Node, after the graph script the page loads, which sets the
+    page's global CanvasGraph."""
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', explorer).group(1)
+    graph = getattr(explorer, "graph", "")
+    code = graph.replace("window.CanvasGraph = ", "globalThis.CanvasGraph = ", 1) + code
     answer = subprocess.run(["node", "-e", _CLICK.replace("OUTLINE", OUTLINE).replace("ACT", act)], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
 
@@ -271,7 +286,7 @@ with description("a story explorer that a screen moves") as self:
 with description("a story explorer whose steps link domain terms to their classes") as self:
     with before.all:
         self.project = LinkedTermsProject()
-        self.explorer = self.project.explorer()
+        self.explorer = _with_graph(self.project.explorer(), self.project.graph_script())
 
     with after.all:
         self.project.remove()
