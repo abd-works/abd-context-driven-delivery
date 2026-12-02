@@ -136,3 +136,53 @@
 2026-12-02T21:40:48Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1069
 2026-12-02T21:40:48Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1069
 2026-12-02T21:40:49Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1073
+2026-12-02T21:41:13Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1098
+2026-12-02T21:41:17Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1109
+2026-12-02T21:43:34Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1155
+2026-12-02T21:45:34Z validate Bdd development c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1155
+2026-12-02T21:47:31Z tool session.debug_session c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1180
+2026-12-02T21:47:33Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1184
+2026-12-02T21:49:08Z validate Bdd development c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1271
+2026-12-02T21:49:21Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1271
+2026-12-02T21:49:28Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1285
+2026-12-02T21:51:24Z tool call-outcomes.close_month
+2026-12-02T21:51:24Z tool call-outcomes.close_month
+2026-12-02T21:51:41Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1287
+2026-12-02T21:51:43Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1287
+2026-12-02T21:51:50Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1306
+2026-12-02T21:51:50Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1306
+2026-12-02T21:51:59Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1311
+2026-12-02T21:52:14Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1311
+2026-12-02T21:52:15Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1313
+2026-12-02T21:52:30Z tool prompt-queue.edit c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1330
+2026-12-02T21:52:30Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1340
+2026-12-02T21:52:30Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1341
+2026-12-02T21:52:32Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1341
+2026-12-02T21:52:32Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1342
+2026-12-02T21:52:33Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1348
+2026-12-02T21:52:35Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1349
+2026-12-02T21:52:36Z tool prompt-queue.add c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1350
+2026-12-02T21:52:51Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1366
+2026-12-02T21:52:51Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1366
+2026-12-02T21:52:53Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1367
+2026-12-02T21:52:53Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1367
+2026-12-02T21:52:55Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1368
+2026-12-02T21:52:55Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1368
+2026-12-02T21:52:56Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1369
+2026-12-02T21:52:57Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1370
+2026-12-02T21:52:58Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1370
+2026-12-02T21:52:58Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1376
+2026-12-02T21:52:59Z tool prompt-queue.move c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1376
+2026-12-02T21:53:00Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1378
+2026-12-02T21:53:01Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1385
+2026-12-02T21:53:01Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1385
+2026-12-02T21:53:13Z validate Bdd development c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1411
+2026-12-02T21:53:26Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1420
+2026-12-02T21:55:13Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1426
+2026-12-02T21:55:14Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1429
+2026-12-02T21:55:24Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1449
+2026-12-02T21:55:30Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1453
+2026-12-02T21:57:00Z validate Bdd development c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1453
+2026-12-02T22:20:53Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1453
+2026-12-02T22:20:54Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1455
+2026-12-02T22:21:00Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-1465
