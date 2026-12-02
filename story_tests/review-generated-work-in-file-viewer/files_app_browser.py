@@ -403,6 +403,22 @@ def mark_on(page: Page, text: str):
     return None
 
 
+def marks_laid_out(page: Page, text: str, seconds: float = SHOWN_MILLISECONDS / 1000) -> None:
+    """Returns once the line reading text has its callout mark and every mark has stayed where it is for half a second,
+    or when seconds have passed: the page adds a file's marks as the calls in it are read, those into another file last,
+    and the editor folds and lays out its lines meanwhile, so a mark found on the first one shown can sit beside another
+    line by the time it is pressed."""
+    places = "() => [...document.querySelectorAll('.callout-mark')].map(mark => Math.round(mark.getBoundingClientRect().top))"
+    deadline = time.monotonic() + seconds
+    before = None
+    while time.monotonic() < deadline:
+        now = page.evaluate(places)
+        if now == before and mark_on(page, text) is not None:
+            return
+        before = now
+        time.sleep(0.5)
+
+
 def open_callout_on(page: Page, text: str) -> None:
     mark = mark_on(page, text)
     if mark is None:
