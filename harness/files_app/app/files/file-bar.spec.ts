@@ -219,6 +219,13 @@ describe('List This Session Or All Session Files', () => {
     })
   })
 
+  // The person (2026-12-02): "all files should respect practice filters". session.all_files says which it shows.
+  it('should list in All files only the files the session says it shows', () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
+    page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))
+    expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP])
+  })
+
   it('should keep a published design canvas in This session, which opens at its link', () => {
     const canvas = { path: 'design-canvas/version-1/project/canvas.json', exists: true, is_changed: false, link: 'https://claude.ai/artifact/canvas', published_kind: 'design canvas' } as FileEntryData
     const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=ux-front-end-code'))
@@ -426,22 +433,6 @@ describe('a whiteboard file in the file bar', () => {
     it('should be marked as a whiteboard, not missing', () => {
       expect(entryClassesOf(unpublished(WHITEBOARD, 'whiteboard'), false)).toBe('file-entry is-whiteboard')
     })
-  })
-})
-
-describe('a page whose first file is a whiteboard', () => {
-  it('should open the first file that is not published in Claude, not the whiteboard', async () => {
-    const server: CddApi = {
-      async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-        if (path.endsWith('/show')) return { practices: {} } as Result
-        if (path.endsWith('/fidelity-files')) return byFidelity(body, { whiteboard: [{ ...entry('.context/story-map.whiteboard', true), published_kind: 'whiteboard' }], markdown: [entry(STORY_MAP, true)] }) as Result
-        return null
-      },
-    }
-    const page = new FilesPage(server, new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
-    page.start()()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(page.state.openPath).toBe(STORY_MAP)
   })
 })
 

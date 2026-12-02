@@ -167,10 +167,9 @@ export class FilesPage {
     try {
       const byFidelity = await this.filesByFidelity(this.asked)
       this.store.change(state => ({ byFidelity, isListing: false, entries: this.shownFrom({ ...state, byFidelity }) }))
-      const entries = this.state.entries
-      const first = this.link.file || entries.find(entry => entry.exists && !isDrawio(entry.path) && !publishedOf(entry))?.path || ''
-      // The file the link names opens as the link opened it, at the line or the heading it names.
-      if (first) await this.openAt(first, first === this.link.file ? this.link.anchor : '')
+      // The file the link names opens as the link opened it, at the line or the heading it names; a link that names
+      // none opens none, leaving the file view to say Choose a file.
+      if (this.link.file) await this.openAt(this.link.file, this.link.anchor)
     } catch (failure) {
       this.store.change(() => ({ isListing: false, problem: `The files did not list: ${reasonOf(failure)}` }))
       this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_roots' })
@@ -229,17 +228,24 @@ export class FilesPage {
   // This session lists the files the branch changed; All session files lists every file of the fidelities listed, older
   // work included. The stages, practices and formats selected filter both. Each press reads the files again, so one
   // renamed, added or deleted on disk since the page opened is listed as it is now.
-  // All files lists every file in the session's folders, read again on each press, whatever is selected.
+  // All files lists every file in the session's folders the selection shows, read again on each press.
   showScope(scope: FilesScope): void {
     this.store.change(() => ({ scope }))
     if (scope === 'everything') return void this.readEveryFile()
     if (this.link.namesFiles && !this.link.isFolder && !this.state.isListing) void this.listAgain()
   }
 
-  // Every file in the session's folders, as the session lists them for All files.
+  // Every file in the session's folders, as the session lists them for All files, each saying whether the selection
+  // shows it; read afresh, so the list is empty until the session answers.
   private async readEveryFile(): Promise<void> {
+    this.store.change(() => ({ everyFile: null }))
+    await this.listEveryFileAgain()
+  }
+
+  // Every file in the session's folders read again, keeping the list shown until the session answers, as a selection
+  // change does: which of them the selection shows is the session's to say.
+  private async listEveryFileAgain(): Promise<void> {
     try {
-      this.store.change(() => ({ everyFile: null }))
       const everyFile = (await this.session.allFiles()) ?? []
       this.store.change(() => ({ everyFile }))
     } catch (failure) {
@@ -285,6 +291,7 @@ export class FilesPage {
       this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_roots' })
     }
     if (!this.link.isFolder) await this.readRootFiles()
+    if (this.state.scope === 'everything') await this.listEveryFileAgain()
   }
 
   // Why the list is empty: the formats chosen leave out files it would list, as the session says of each file it left out

@@ -1171,12 +1171,6 @@ class FidelityProgress(Work):
         """The ticket this progress is on, sent by its name, which with its fidelity names the progress."""
         return self._ticket
 
-    def held_among(self, files: list[Path]) -> list[Path]:
-        """The files among files that are this fidelity's in its ticket's session, changed by the session or not, asked
-        in one go (``WrittenFiles.held_among``); none while its practice works in no session."""
-        output = self._required.fidelity.session_output
-        return output.written.held_among(files) if output is not None else []
-
     @property
     @data_field(reference=True)
     def fidelity(self) -> FidelityGuidance:

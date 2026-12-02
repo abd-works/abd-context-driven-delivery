@@ -279,6 +279,7 @@ describe('Switch Files App To Graph View', () => {
 
     it('should keep the open file open in the source view', async () => {
       const { page, stop } = await opened()
+      await page.open(STORY_MAP)
       const before = page.state.openPath
       page.fileBar.show('graph')
       await settled()

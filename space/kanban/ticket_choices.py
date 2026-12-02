@@ -11,11 +11,8 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from space.kanban.format_choice import FormatChoice
 from space.kanban.overlay_choice import OverlayChoice
 from space.session.files.file_manager import FileEntry
-from space.session.practices.practice_session_output import publication_of
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from space.kanban.ticket import TicketWork
     from space.session import Session
 
@@ -55,17 +52,8 @@ class TicketChoices:
     @noSessionLog
     def root_files(self, linked: list[str] | None = None) -> list[FileEntry]:
         """Return every file under the folder ticket's session works in, each with its path from the project, whether the branch changed it, its format, and the fidelities whose files it is (none for a file no fidelity declares), the link a design canvas or a whiteboard is published at, whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names, and whether it is the session's own work (is_session_work)."""
-        session = self.session
-        repo = session.repo.root
-        listing = session.guidance.listing(linked or [])
-        entries = [(entry, repo / entry.path) for entry in session.session_files.under_root()]
-        held = self._held_by_fidelity([file for _entry, file in entries])
-        return [listing.of_root(entry.belonging_to([slug for slug, own in held.items() if file in own]).linked(publication_of(file))) for entry, file in entries]
-
-    def _held_by_fidelity(self, files: list[Path]) -> dict[str, set[Path]]:
-        """The files among files each fidelity holds, by its slug, each fidelity asked once about all of them: what it
-        reads to decide, such as its roots' real paths, is worked out once, not again for each of some 6,000 files."""
-        return {each.fidelity.slug: set(each.held_among(files)) for each in self.work.progress}
+        files = self.session.session_files
+        return files.listed_by(self.session.guidance.listing(linked or []), files.under_root())
 
     @mcp
     @agent_tool

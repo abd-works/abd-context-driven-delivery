@@ -225,8 +225,8 @@ describe('List Every File In Session Folders', () => {
     return page
   }
 
-  it('should list every file in the session\'s folders, those the selection leaves out among them', async () => {
-    expect((await everything()).fileBar.entries.map(entry => entry.path)).toEqual(ALL_FILES.map(file => file.path))
+  it('should list every file in the session\'s folders, the session says the selection shows', async () => {
+    expect((await everything()).fileBar.entries.map(entry => entry.path)).toEqual(ALL_FILES.filter(file => file.is_listed).map(file => file.path))
   })
 
   it('should show a root a person added at the top of the folder tree, under its own name', async () => {
@@ -245,7 +245,7 @@ describe('List Every File In Session Folders', () => {
       }
     }
 
-    it("should draw every file in the session's folders", async () => {
+    it("should draw every file in the session's folders the session says the selection shows", async () => {
       const page = new FilesPage(new NothingSelectedServer(), new FilesLink(LINK))
       const view = render(createElement(FilesPageView, { page }))
       await settled()
@@ -254,7 +254,7 @@ describe('List Every File In Session Folders', () => {
       await settled()
       const drawn = [...view.container.querySelectorAll('button.file-entry')].map(entry => entry.getAttribute('title'))
       view.unmount()
-      expect(drawn.sort()).toEqual(ALL_FILES.map(file => file.path).sort())
+      expect(drawn.sort()).toEqual(ALL_FILES.filter(file => file.is_listed).map(file => file.path).sort())
     })
   })
 
