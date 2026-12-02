@@ -31,12 +31,12 @@ function sessionJson(ticket: string): { parent?: string; pulled_out?: boolean } 
 }
 
 const row = (page: Page, parent: string, child: string) => card(page, parent).locator(`[data-child="${child}"]`).first()
-const rowsOf = (page: Page, parent: string) => card(page, parent).locator(':scope > .child-rows > [data-child]')
-const childrenLine = (page: Page, parent: string) => card(page, parent).locator(':scope > .child-rows > .children-toggle')
+const rowsOf = (page: Page, parent: string) => card(page, parent).locator(':scope > .commentable > .child-rows > [data-child]')
+const childrenLine = (page: Page, parent: string) => card(page, parent).locator(':scope > .commentable > .child-rows > .children-toggle')
 // A column's In progress list, dropped on at its label: its middle can be another card, which would take the drop.
 const listOf = (page: Page, column: string) => page.locator(`.board-column[data-column="${column}"] .card-list .list-label`).first()
 const cardIn = (page: Page, column: string, ticket: string) => page.locator(`.board-column[data-column="${column}"] .ticket-card[data-ticket="${ticket}"]`)
-const titleSize = (page: Page, ticket: string) => card(page, ticket).locator(':scope > .ticket-title-line .ticket-title').evaluate(title => parseFloat(getComputedStyle(title).fontSize))
+const titleSize = (page: Page, ticket: string) => card(page, ticket).locator(':scope > .commentable > .ticket-title-line .ticket-title').evaluate(title => parseFloat(getComputedStyle(title).fontSize))
 
 const seedChild = (name: string, title: string, extra: { log?: string[]; pulledOut?: boolean } = {}) => writeSession(fixtureRoot, { name, title, parent: 'checkout-flow', ...extra })
 
@@ -123,7 +123,7 @@ test.describe('Detach Child Ticket', () => {
     seedChild('enter-card-details', 'Enter card details')
     await openWholeBoard(page)
     await dragCard(page, row(page, 'checkout-flow', 'enter-card-details'), listOf(page, 'Discovery'), BY_ITS_ROW)
-    await expect(cardIn(page, 'Discovery', 'enter-card-details').locator(':scope > .ticket-title-line .ticket-title')).toHaveText('Checkout flow.Enter card details', { timeout: 10_000 })
+    await expect(cardIn(page, 'Discovery', 'enter-card-details').locator(':scope > .commentable > .ticket-title-line .ticket-title')).toHaveText('Checkout flow.Enter card details', { timeout: 10_000 })
     expect(sessionJson('enter-card-details')).toMatchObject({ parent: 'checkout-flow', pulled_out: true })
     await expect(row(page, 'checkout-flow', 'enter-card-details')).toHaveCSS('border-top-style', 'dashed')
   })
@@ -155,7 +155,7 @@ test.describe('Reassign Ticket Parent', () => {
     await page.keyboard.down('Alt')
     await dragCard(page, row(page, 'checkout-flow', 'enter-card-details'), listOf(page, 'Discovery'), BY_ITS_ROW)
     await page.keyboard.up('Alt')
-    await expect(card(page, 'enter-card-details').locator(':scope > .ticket-title-line .ticket-title')).toHaveText('Enter card details', { timeout: 10_000 })
+    await expect(card(page, 'enter-card-details').locator(':scope > .commentable > .ticket-title-line .ticket-title')).toHaveText('Enter card details', { timeout: 10_000 })
     await expect(row(page, 'checkout-flow', 'enter-card-details')).toHaveCount(0)
     await expect.poll(() => sessionJson('enter-card-details').parent ?? '').toBe('')
   })
