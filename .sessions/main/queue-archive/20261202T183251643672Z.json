@@ -1,0 +1,32 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-02T18:32:51.643672+00:00",
+  "prompts": [
+    {
+      "id": "95dffc70f8a4",
+      "text": "New ticket, with its own session, branch, worktree and chat (requested via the cached-knowledge-graph and pml-web chats): UX map in the knowledge graph's JSON format, rendered whole in canvas mode. Put each step group's screen and state on the step \u2192 screen edge, matched by node; build the canvas from that one UX map JSON; migrate pml-web's story-screens.json (337 states) onto the graph and retire it and position-settings.json. Work it TDD-first from main at 508eacaaa or later, ship to the lanes once written (checking the lane's commit is contained before any repin), then message the pml-web chat (local_eb197b1f-0e8a-4bcb-9dba-081f6a5acefd) with the commit and lane.",
+      "steps": [
+        {
+          "text": "Create the ticket and open it with ticket.activate: session, branch, worktree",
+          "state": "pending"
+        },
+        {
+          "text": "Real run: load pml-web's UX map and story-screens.json, render the canvas",
+          "state": "pending"
+        },
+        {
+          "text": "Failing test, then the change: step-level links in the UX map JSON",
+          "state": "pending"
+        },
+        {
+          "text": "Migrate pml-web's 337 states; retire story-screens.json",
+          "state": "pending"
+        },
+        {
+          "text": "Ship to a lane (lane commit contained), tell the pml-web chat",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}
