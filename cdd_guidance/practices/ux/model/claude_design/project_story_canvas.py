@@ -42,6 +42,8 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanva
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
+from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_FILE, CanvasGraph
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -219,6 +221,8 @@ class ProjectStoryCanvas:
         self._build_fixtures(story_map, project / FIXTURES_FILE)
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_document)
+        if self._is_slice:
+            (project / GRAPH_FILE).write_text(CanvasGraph(self.graph, self._ux_file_in_graph).text(), encoding="utf-8")
         ux_map = JsonUxMap().parse(ux_document)
         written = self.drawn(ux_map, version).files()
         for path, text in written.items():
@@ -352,9 +356,28 @@ class ProjectStoryCanvas:
     def _ux_map_file(self) -> Path:
         return self.ux_root / UX_MAP_FILE
 
+    @property
+    def _ux_file_in_graph(self) -> str:
+        """ux.json as the graph names its file: from the UX practice's root."""
+        ux = self.graph.practices.named("ux").reading.in_graph
+        root = Path(ux.source_root) if ux.source_root else self.ux_root
+        try:
+            return self._ux_map_file.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            return self._ux_map_file.name
+
+    @property
+    def _is_slice(self) -> bool:
+        """Whether ux.json keeps the UX map as the knowledge graph's slice (``graph_slice.py``)."""
+        try:
+            return is_graph_slice(json.loads(self._ux_map_file.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError):
+            return False
+
     def _ux_document(self) -> dict:
-        """The UX map as ux.json holds it. Stops with *UxMapNotFound* when there is none and *UxMapUnreadable* when it is
-        not a JSON object, each naming the file."""
+        """The UX map as ux.json holds it, nested as the json format writes it: a map kept as the knowledge graph's
+        slice is followed from its node on the graph (``UxGraphSlice.map_document``). Stops with *UxMapNotFound* when
+        there is none and *UxMapUnreadable* when it is not a JSON object, each naming the file."""
         file = self._ux_map_file
         if not file.is_file():
             raise UxMapNotFound(f"{file} is not there: the story canvas draws each story's screen from the UX map. Generate the UX "
@@ -365,6 +388,8 @@ class ProjectStoryCanvas:
             raise UxMapUnreadable(f"{file} is not a UX map's JSON ({unreadable}); mend it, then render again.") from unreadable
         if not isinstance(document, dict):
             raise UxMapUnreadable(f"{file} holds no UX map: its JSON is not an object; mend it, then render again.")
+        if is_graph_slice(document):
+            return UxGraphSlice(self.graph).map_document(self._ux_file_in_graph)
         return document
 
     @staticmethod
@@ -394,4 +419,11 @@ class ProjectStoryCanvas:
             slug = record.get("slug") or record.get("name")
             if slug in screens:
                 record["prototype"] = f"{SCREENS_FOLDER}/{slug}.dc.html"
+        if self._is_slice:
+            for node in self._ux_map_screens():
+                slug = str(node.get_fact("slug") or node.name)
+                if slug in screens:
+                    node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
+            self._ux_map_file.write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph), encoding="utf-8")
+            return
         self._ux_map_file.write_text(json.dumps(ux_document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

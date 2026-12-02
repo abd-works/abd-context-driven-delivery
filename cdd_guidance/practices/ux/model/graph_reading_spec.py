@@ -368,6 +368,41 @@ with description("a UX map read into the graph") as self:
             then = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Then"))
             expect(ShownPlaces(self.shop.graph).state_at(then, self.screen)).to(equal(None))
 
+    with context("from a project whose ux.json is the UX map's slice of the knowledge graph"):
+        with before.all:
+            from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+            nested = Bookshop(("ux", "stories"), {_STATES_FILE: json.dumps(_STATES_MAP, indent=2) + "\n"})
+            self.slice = UxGraphSlice(nested.graph).of_file(_STATES_FILE)
+            self.shop = Bookshop(("ux", "stories"), {_STATES_FILE: json.dumps(self.slice, indent=2) + "\n"})
+            self.screen = self.shop.node("Screen", "Book Shelf", _STATES_FILE)
+            self.when = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("When"))
+            self.again = UxGraphSlice(self.shop.graph).of_file(_STATES_FILE)
+
+        with it("should write the map as the graph's own JSON, holding the UX practice alone"):
+            expect(list(self.slice["practices"])).to(equal(["ux"]))
+
+        with it("should point each step a screen shows at the step's node id, keeping the step group's state on that edge"):
+            edges = [edge for edge in self.slice["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
+            expect([(edge["child"], json.loads(edge["facts"]["state"][0])) for edge in edges if "state" in edge.get("facts", {})]).to(
+                equal([(self.when.node_id, {"page": "list", "sheetOpen": True})]))
+
+        with it("should name no story, scenario or step by its text"):
+            facts = [node["facts"] for node in self.slice["practices"]["ux"]["nodes"] if node["type"] == "Screen"][0]
+            expect([name for name in ("story_keys", "scenario_keys", "step_keys", "step_states") if name in facts]).to(equal([]))
+
+        with it("should read the state back at the step's node"):
+            expect(ShownPlaces(self.shop.graph).state_at(self.when, self.screen)).to(equal({"page": "list", "sheetOpen": True}))
+
+        with it("should read the screen's own state back"):
+            expect(ShownPlaces(self.shop.graph).state_of_screen(self.screen)).to(equal({"page": "shelf"}))
+
+        with it("should join each step back to the screen it is shown on"):
+            expect(self.shop.linked("shownOn", self.when)).to(contain(("Screen", "Book Shelf")))
+
+        with it("should write the same slice it read"):
+            expect(self.again).to(equal(self.slice))
+
     with context("from a project of which only the map's file is read again"):
         with before.all:
             self.shop = Bookshop(("ux", "stories"))
