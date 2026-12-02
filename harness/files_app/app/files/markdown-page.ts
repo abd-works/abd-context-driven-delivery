@@ -22,6 +22,16 @@ const MARKED_LINE = new RegExp(`${MARK_OPEN}(\\d+)${MARK_CLOSE}`, 'g')
 const SHOWN_LINE_MARK = '\uE002'
 // The attribute the element marking that line carries.
 export const SHOWN_LINE = 'data-shown-line'
+// The mark that names the file's line a piece of the page was drawn from, so a selection on the page reads as the lines
+// it came from: two more characters of that area around the line's number.
+const LINE_OPEN = ''
+const LINE_CLOSE = ''
+const SOURCE_LINE_MARK = new RegExp(`${LINE_OPEN}(\\d+)${LINE_CLOSE}`, 'g')
+// The attribute of the empty element that ends each line drawn, naming that line, counted from 1 in the file.
+export const SOURCE_LINE = 'data-source-line'
+// Lines that draw no text of their own, or whose meaning a mark after them would change: blank lines, rules and setext
+// underlines, a table's delimiter row, a link's definition, and a line that is only an HTML tag.
+const DRAWS_NO_LINE = /^\s*$|^\s*(?:-{3,}|\*{3,}|_{3,}|={3,})\s*$|^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$|^\s{0,3}\[[^\]]+\]:\s|^\s*<[^<>]*>\s*$/
 
 const TAG = /<\/?([A-Za-z][\w:-]*)[^<>]*>/g
 const FRONT_MATTER_RULE = '---'
@@ -62,14 +72,26 @@ function frontMatterOf(lines: string[]): { facts: string[]; pageStarts: number }
   return end < 0 ? { facts: [], pageStarts: 0 } : { facts: lines.slice(1, end), pageStarts: end + 1 }
 }
 
-const factsShown = (facts: string[]): string => (facts.length ? `<div class="front-matter">${facts.map(fact => `<div>${escaped(fact)}</div>`).join('')}</div>` : '')
+// The front matter's facts, each ending in the mark of its line when the page numbers its lines.
+function factsShown(facts: string[], numbersLines: boolean): string {
+  const lineOf = (index: number) => (numbersLines ? lineShown(String(index + FIRST_FACT_LINE)) : '')
+  return facts.length ? `<div class="front-matter">${facts.map((fact, index) => `<div>${escaped(fact)}${lineOf(index)}</div>`).join('')}</div>` : ''
+}
 
-// A line with its mark, before the spaces that end it and, in a table, before the bar that closes its last cell.
-function withMark(line: string, number: number): string {
+// The first fact of a front matter sits on the file's second line, under its opening rule.
+const FIRST_FACT_LINE = 2
+
+// A line with mark at its end, before the spaces that end it and, in a table, before the bar that closes its last cell.
+function withAtEnd(line: string, mark: string): string {
   const text = line.trimEnd()
   const cut = text.endsWith('|') ? text.length - 1 : text.length
-  return `${line.slice(0, cut)}${MARK_OPEN}${number}${MARK_CLOSE}${line.slice(cut)}`
+  return `${line.slice(0, cut)}${mark}${line.slice(cut)}`
 }
+
+const withMark = (line: string, number: number): string => withAtEnd(line, `${MARK_OPEN}${number}${MARK_CLOSE}`)
+
+// A line ending in the mark of its number in the file, when it is a line the page draws text for.
+const withLineNumber = (line: string, number: number): string => (DRAWS_NO_LINE.test(line) ? line : withAtEnd(line, `${LINE_OPEN}${number}${LINE_CLOSE}`))
 
 // The page's lines as markdown reads a tree's levels: outside a list, a line of text keeps its indentation as spaces
 // that do not collapse, and a fenced block indented under a state, which markdown would run into the state's own line,
@@ -84,6 +106,7 @@ class PageLines {
     private readonly first: number,
     private readonly marks: ReadonlySet<number>,
     private readonly shownLine: number = 0,
+    private readonly numbersLines: boolean = false,
   ) {}
 
   read(lines: string[]): string {
@@ -94,9 +117,10 @@ class PageLines {
 
   private take(line: string, number: number): void {
     const fence = FENCE.exec(line)
-    if (this.closes) return this.takeFenced(line, fence)
+    if (this.closes) return this.takeFenced(line, fence, number)
     if (fence) return this.openFence(line, fence)
-    const marked = this.marks.has(number) ? withMark(line, number) : line
+    const called = this.marks.has(number) ? withMark(line, number) : line
+    const marked = this.numbersLines ? withLineNumber(called, number) : called
     const text = number === this.shownLine ? `${marked.trimEnd()}${SHOWN_LINE_MARK}` : marked
     if (LIST_ITEM.test(line)) this.inList = true
     else if (line.trim() && !line.startsWith(' ')) this.inList = false
@@ -110,9 +134,11 @@ class PageLines {
     this.shown.push(line.slice(this.indented))
   }
 
-  private takeFenced(line: string, fence: RegExpExecArray | null): void {
-    this.shown.push(line.slice(Math.min(this.indented, line.length - line.trimStart().length)))
-    if (!fence || !(fence[2] ?? '').startsWith(this.closes) || line.trim() !== fence[2]) return
+  private takeFenced(line: string, fence: RegExpExecArray | null, number: number): void {
+    const closing = Boolean(fence) && (fence?.[2] ?? '').startsWith(this.closes) && line.trim() === fence?.[2]
+    const code = line.slice(Math.min(this.indented, line.length - line.trimStart().length))
+    this.shown.push(this.numbersLines && !closing && code.trim() ? `${code}${LINE_OPEN}${number}${LINE_CLOSE}` : code)
+    if (!closing) return
     if (this.indented) this.shown.push('', '</div>', '')
     this.closes = ''
     this.indented = 0
@@ -127,16 +153,20 @@ function withLevel(line: string): string {
 }
 
 const markShown = (_found: string, line: string): string => `<button type="button" class="${RENDERED_CALLOUT_MARK}" ${CALLOUT_LINE}="${line}"></button>`
+const lineShown = (line: string): string => `<span ${SOURCE_LINE}="${line}"></span>`
 
 // The markup of text, a markdown file's or the lines of one from firstLine on, cleaned by DOMPurify so no script or
 // event handler it holds runs in the page, with a mark at the end of each of markedLines, numbered as the file's are, and
-// on shownLine, the line a link opened the page at, an element the page scrolls to (shownHeading).
-export function markdownPage(text: string, markedLines: number[] = [], firstLine: number = 1, shownLine: number = 0): string {
+// on shownLine, the line a link opened the page at, an element the page scrolls to (shownHeading). With numbersLines,
+// each line the page draws text for ends in an empty element naming its line (SOURCE_LINE), so a selection on the page
+// reads as the file's lines it came from (rendered-comments.ts).
+export function markdownPage(text: string, markedLines: number[] = [], firstLine: number = 1, shownLine: number = 0, numbersLines: boolean = false): string {
   const lines = text.split(/\r?\n/)
   const { facts, pageStarts } = firstLine === 1 ? frontMatterOf(lines) : { facts: [], pageStarts: 0 }
-  const page = new PageLines(firstLine + pageStarts, new Set(markedLines), shownLine).read(lines.slice(pageStarts))
+  const page = new PageLines(firstLine + pageStarts, new Set(markedLines), shownLine, numbersLines).read(lines.slice(pageStarts))
   const drawn = DOMPurify.sanitize(pages.parse(page) as string)
-  return `${factsShown(facts)}${drawn.replace(MARKED_LINE, markShown).replace(SHOWN_LINE_MARK, `<span ${SHOWN_LINE}></span>`)}`
+  const withLines = drawn.replace(MARKED_LINE, markShown).replace(SOURCE_LINE_MARK, (_found, line: string) => lineShown(line))
+  return `${factsShown(facts, numbersLines)}${withLines.replace(SHOWN_LINE_MARK, `<span ${SHOWN_LINE}></span>`)}`
 }
 
 // The heading drawn from the line a link opened the page at, which the page scrolls to; none when the page was opened

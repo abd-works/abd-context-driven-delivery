@@ -253,3 +253,11 @@ a.file-entry.is-published:hover { text-decoration: underline; }
 .graph-tree .graph-node.tree-violating,
 .graph-tree .graph-node.tree-violating .kind-mark { color: var(--error); }
 .graph-tree .rules-group { cursor: default; }
+/* Comments on a rendered markdown page (files/rendered-comments.ts): the page keeps a gutter on its left, where a dot by
+   each comment's first line shows its state, as the source view's gutter does; the right-click menu opens where the
+   person pressed. */
+.file-rendered .markdown-page.is-commentable { position: relative; padding-left: 18px; }
+.file-rendered .rendered-comment-marker { position: absolute; left: 2px; width: 10px; height: 10px; margin-top: 0.4em; padding: 0; border: none; border-radius: 50%; background: var(--warning); cursor: pointer; }
+.file-rendered .rendered-comment-marker.is-sent { background: var(--select); }
+.file-rendered .rendered-comment-marker.is-processed { background: var(--success); }
+.file-source .rendered-comment-menu { right: auto; }
