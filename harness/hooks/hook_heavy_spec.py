@@ -32,6 +32,7 @@ with description("hook process helpers"):
 
             def spawn(self):
                 calls.append(time.time())
+                return RunningProcess(os.getpid())
 
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
