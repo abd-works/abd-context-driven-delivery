@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import type { FileCommentData } from '@cdd/space/session/session'
 import { STATE_WORDS } from '@comment-box/comment-box-view'
 
+import { BOX_INDENT } from './editor-comments'
 import type { CommentLines } from './file-comments-actions'
 import { SOURCE_LINE } from './markdown-page'
 import { RENDERED_CALLOUT_BLOCK } from './rendered-callouts'
@@ -13,7 +14,6 @@ import { RENDERED_CALLOUT_BLOCK } from './rendered-callouts'
 // Python's (FileComments); this only reads the page and draws on it.
 
 export const RENDERED_COMMENT_MARKER = 'rendered-comment-marker'
-const BOX_INDENT = 8
 // The room between a line and the comment box under it.
 const BOX_GAP = 4
 
