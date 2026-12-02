@@ -10,9 +10,8 @@
   "guidance": {
     "stages": [
       "discovery",
-      "specification",
-      "implementation"
+      "specification"
     ],
-    "version": 2
+    "version": 3
   }
 }
