@@ -32,7 +32,7 @@ from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
-from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice, minted_identity
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -342,6 +342,13 @@ class Node:
         self.parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    def carried_identity(self) -> str:
+        """The identity a format writes this node with: the one a format gave it, else one minted now and kept, so
+        every format it is written to next carries the same one."""
+        if not self.identity:
+            self.carry_identity(minted_identity(self.type))
+        return self.identity
 
     def carry_identity(self, identity: str) -> None:
         """Take identity, the id a format this node is written in carries, as this node's own, and let its practice find

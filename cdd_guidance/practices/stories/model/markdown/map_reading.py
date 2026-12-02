@@ -245,7 +245,9 @@ class OutlineLines:
         under = self.lines if node.description_text == self.description else described(node.description_text)
         if heading is None:
             return under
-        return [self.heading if unlink(self.heading).strip() == heading else heading, *under]
+        if unlink(IdentityMark(self.heading).words).strip() == heading:
+            return [self.heading, *under]
+        return [IdentityMark(heading).on(node.carried_identity()), *under]
 
 
 class ReplacedOutline:

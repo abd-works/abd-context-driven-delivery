@@ -5,7 +5,7 @@ The outline holds epics, stories, their kind, and their actors; each story's sce
 import tempfile
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect, match, raise_error
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
@@ -116,7 +116,7 @@ with description("a story map with descriptions, a story linked to its scenarios
             self.back = MarkdownStoryMap().render(drawn, Written(_DESCRIBED_MAP))
 
         with it("should write the added story under its sub-epic"):
-            expect(self.back).to(contain("### (S) --> Remove Book From Cart\n"))
+            expect(self.back).to(match(r"### \(S\) --> Remove Book From Cart <!-- id:st-[0-9a-z]{6} -->\n"))
 
         with it("should keep the description the person wrote under the sub-epic"):
             expect(self.back).to(contain("Each Book goes into the Cart as a Cart Line.\n"))

@@ -24,6 +24,7 @@ from cdd_guidance.practices.stories.model.markdown.nodes import (
     MarkdownStoryMap,
 )
 from harness.guidance.practice_formats import Written
+from harness.markdown.identity_mark import IdentityMark
 
 
 class SpecFixture:
@@ -332,8 +333,9 @@ The activation is observed.
             (S) Customer --> Enter Porting Number
 """)
             self.text = self.markdown.render(source)
+            # Each heading written anew carries the identity minted for it, which the layout checked here leaves aside.
             self.outline = [
-                line for line in self.text.splitlines() if "(E)" in line or "(S)" in line
+                IdentityMark(line).words for line in self.text.splitlines() if "(E)" in line or "(S)" in line
             ]
 
         with it("should write every heading at column 0 with one more # per level"):
@@ -494,7 +496,8 @@ with description("a Markdown story map drawn from the knowledge graph in a works
                 "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
             })
             source = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / "story-map.md"], fixture.root).story_map()
-            self.text = MarkdownStoryMap().render(source, Written(folder=fixture.root))
+            # Each heading written anew carries the identity minted for it, which the links checked here leave aside.
+            self.text = "\n".join(IdentityMark(line).words for line in MarkdownStoryMap().render(source, Written(folder=fixture.root)).split("\n"))
 
         with it("should link that story to its file"):
             expect(

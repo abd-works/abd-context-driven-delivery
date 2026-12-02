@@ -11,7 +11,7 @@ import shutil
 from functools import cached_property
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect, match, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -29,6 +29,7 @@ from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from harness.markdown.identity_mark import IdentityMark
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -434,10 +435,16 @@ with description("a story map edited through its tools") as self:
                 self.project.call("story.rename", node=_node(CHAT_BAR_STORY), name="Open Story UI Beside The Chat")
 
             with it("should change only that story's heading"):
-                expect(_changed(self.written, self.project.text(MAP_FILE))).to(equal((
+                removed, added = _changed(self.written, self.project.text(MAP_FILE))
+                # The renamed heading is written anew, carrying the identity minted for the story as it is.
+                expect((removed, [IdentityMark(line).words for line in added])).to(equal((
                     ["#### (S) Person --> Open Story UI Side Panel From Chat Bar"],
                     ["#### (S) Person --> Open Story UI Beside The Chat"],
                 )))
+
+            with it("should give the renamed story's heading an identity"):
+                _, added = _changed(self.written, self.project.text(MAP_FILE))
+                expect(IdentityMark(added[0]).identity).to(match(r"^st-[0-9a-z]{6}$"))
 
         with context("with a story's description edited"):
             with before.all:

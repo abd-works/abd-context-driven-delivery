@@ -295,7 +295,7 @@ def _outlined(node: "StoryNode", heading: Optional[str]) -> List[str]:
     changed them; heading is none for the story map, whose lines above its first epic have none."""
     if node.outline is not None:
         return node.outline.written(node, heading)
-    return [*([heading] if heading is not None else []), *described(node.description_text)]
+    return [*([IdentityMark(heading).on(node.carried_identity())] if heading is not None else []), *described(node.description_text)]
 
 
 class MarkdownEpic(Epic):
