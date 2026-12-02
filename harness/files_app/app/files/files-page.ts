@@ -6,6 +6,7 @@ import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '@source-view/source-callouts'
 
 import { ChatContext } from './chat-context'
+import { FixSending } from './fix-sending'
 import { FileBar, publishedOf } from './file-bar'
 import { FileBrowser } from './file-browser'
 import { FileCallouts } from './file-callouts'
@@ -52,6 +53,8 @@ export class FilesPage {
   readonly callouts: FileCallouts
   readonly frames: PageFrames
   readonly linkedFile: LinkedFile
+  // The repository's Send fixes directly, which the page's header turns and every fix and comment it sends follows.
+  readonly fixSending: FixSending
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
@@ -73,6 +76,7 @@ export class FilesPage {
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, selected => this.showNodes(selected), link.chat)
     this.guidance = new GuidanceSelector(this)
+    this.fixSending = new FixSending(this.store, api, this.notices)
   }
 
   get state() {
@@ -94,6 +98,7 @@ export class FilesPage {
     if (this.link.namesFiles) this.showScope('everything')
     if (this.link.namesFiles) void this.readPlace()
     if (this.link.namesFiles) void this.foldKeys.read()
+    if (this.link.namesFiles) void this.fixSending.read()
     if (this.link.namesFiles && !this.link.isFolder) void this.readRootFiles()
     const stopFollowing = this.follow()
     const reread = () => void this.refreshShown()

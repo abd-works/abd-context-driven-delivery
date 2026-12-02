@@ -3,6 +3,7 @@ import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import type { SessionFileData } from '@cdd/space/session/session'
 import { FailureClientGenerated, type FailureData } from '@cdd/tools/error_display/failure'
 
+import { sendingKindOf } from './fix-sending'
 import type { FilesStore } from './files-state'
 import { reasonOf } from './reason'
 
@@ -28,7 +29,8 @@ const NO_CHAT = 'No chat opened this page, so nothing was sent: copy the command
 
 // The failures the page shows until a person dismisses them, each with Fix. Fix asks Python for the failure's most
 // common causes (failure.describe), shows them, and sends the chat that opened the page the command Python answered
-// with, which has the chat fix the failure with those causes to check first. The page decides none of it.
+// with, which has the chat fix the failure with those causes to check first: straight to the chat, or into its prompt to
+// edit and send, as the repository's Send fixes directly says (fix-sending.ts). The page decides none of the rest.
 export class FailureFixes {
   // The failures a person took off the page, which a later read of the same file does not bring back.
   private readonly dismissed = new Set<string>()
@@ -73,8 +75,9 @@ export class FailureFixes {
       if (!described) throw new Error('failure.describe answered nothing')
       this.changed(failure, { described })
       if (!this.chat) return this.changed(failure, { fix: 'not_sent', note: NO_CHAT })
-      await ChatClientGenerated.named(this.api, this.chat).send('command', described.fix_command)
-      this.changed(failure, { fix: 'sent', note: 'Sent to the chat that opened this page, which fixes it with these causes to check first.' })
+      const kind = sendingKindOf(this.store.state)
+      await ChatClientGenerated.named(this.api, this.chat).send(kind, described.fix_command)
+      this.changed(failure, { fix: 'sent', note: kind === 'command' ? 'Sent to the chat that opened this page, which fixes it with these causes to check first.' : "Put in the prompt of the chat that opened this page, to edit and send; it fixes it with these causes to check first." })
     } catch (reason) {
       this.changed(failure, { fix: 'not_sent', note: `The fix did not reach the chat: ${reasonOf(reason)}` })
     }

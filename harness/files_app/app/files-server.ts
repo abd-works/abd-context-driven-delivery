@@ -8,6 +8,7 @@ import { ChatAdapter, chatRoutes } from '@cdd/harness/chat/chat'
 import { failureRoutes, type FailureData } from '@cdd/tools/error_display/failure'
 import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
 import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
+import { boardRoutes } from '@cdd/space/kanban/board'
 import { ticketRoutes } from '@cdd/space/kanban/ticket'
 import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
 import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
@@ -33,12 +34,15 @@ const REPOSITORY_PATHS_BODY_LIMIT = '50mb'
 const CHAT_ROUTES = ['/chat/:chat/send']
 // The ticket routes the page lists its files through, every fidelity's files in one call, and reads the violations the
 // file menu displays through.
+const BOARD_ROUTES = ['/board/show', '/board/set-sends-fixes-directly']
 const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/root-files', '/ticket/:ticket/violations-of']
 
 // The Files app reads a session's files, a fidelity's files, and the comments on them, follows the cdd server's progress
 // while its graph view reads the graph, turns the session's practices on or off, tells the chat that opened it, and
-// and asks for the most common causes of a failure its Fix button sends that chat (failure.describe); it never reads the
-// CDD Kanban board, and never reads a whiteboard file, which only points at its board in Claude.
+// and asks for the most common causes of a failure its Fix button sends that chat (failure.describe); of the CDD Kanban
+// board it reads and turns only Send fixes directly (board.show, board.set_sends_fixes_directly), the repository's one
+// switch for how fixes and comments reach a chat, and it never reads a whiteboard file, which only points at its board in
+// Claude.
 export const filesRoutes: CddRoute[] = [
   ...sessionRoutes,
   ...formatAlignmentRoutes,
@@ -49,6 +53,7 @@ export const filesRoutes: CddRoute[] = [
   ...failureRoutes,
   ...chatRoutes.filter(route => CHAT_ROUTES.includes(route.path)),
   ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path)),
+  ...boardRoutes.filter(route => BOARD_ROUTES.includes(route.path)),
 ]
 
 // A request naming a project folder that is not there, such as a ticket's worktree removed while its Files tab stays

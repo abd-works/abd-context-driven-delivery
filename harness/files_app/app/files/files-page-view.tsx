@@ -623,6 +623,20 @@ function ReadsTogglesView({ page }: { page: FilesPage }) {
   )
 }
 
+// Send fixes directly, the repository's switch the CDD Kanban's header shows too: off, a fix or a comment the page sends
+// goes into the prompt of the chat that opened the page for the person to edit; on, it is sent to the chat. Hidden until
+// the setting is read.
+function SendsDirectlyView({ page }: { page: FilesPage }) {
+  const { sendsFixesDirectly } = useFilesState(page)
+  if (sendsFixesDirectly === null) return null
+  return (
+    <label className="sends-directly" title={sendsFixesDirectly ? 'Fixes and comments are sent to the chat: turn off to put them in its prompt to edit first' : "Fixes and comments go into the chat's prompt to edit and send: turn on to send them to the chat"}>
+      <span>Send fixes directly</span>
+      <input type="checkbox" role="switch" checked={sendsFixesDirectly} onChange={() => void page.fixSending.turn(!sendsFixesDirectly)} />
+    </label>
+  )
+}
+
 // The look this browser keeps, and the press that switches it and stores the switch; a look that cannot be read or
 // kept is told as a notice.
 function useTheme(page: FilesPage): [FilesTheme, () => void] {
@@ -657,6 +671,7 @@ function FilesHeadView({ page }: { page: FilesPage }) {
       <PracticeTogglesView page={page} />
       <FormatTogglesView page={page} />
       <ReadsTogglesView page={page} />
+      <SendsDirectlyView page={page} />
       <ThemeToggleView page={page} />
     </header>
   )
