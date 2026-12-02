@@ -275,6 +275,7 @@ class ScenarioFileReading:
         step = MarkdownStep(text, phase, order)
         step.keyword = word.capitalize()
         step.source = source_at(self.rel, self.number)
+        step.identity = self.identity
         step.read_from(self.kept)
         if previous is not None:
             previous.ands = [*previous.ands, step]
@@ -291,6 +292,7 @@ class ScenarioFileReading:
         name = self.examples.label(fields, len(owner.examples) + 1, shared=shared)
         example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers)))
         example.sequential_order = len(owner.examples) + 1
+        example.identity = self.identity
         owner.examples[name] = example
         return example
 

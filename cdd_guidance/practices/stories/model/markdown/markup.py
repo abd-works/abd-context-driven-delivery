@@ -8,6 +8,7 @@ from typing import Dict, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.story_map import Example, Step
+from harness.markdown.identity_mark import IdentityMark
 
 _BOLD_TERM = re.compile(r"\*\*([^*]+)\*\*")
 _ITALIC_VALUE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)")
@@ -52,14 +53,15 @@ class ExampleRowLine(NamedTuple):
 
     def written(self, cells: Dict[str, str], read: Dict[str, str]) -> str:
         """The line with each cell whose value differs from read written as cells says it, every other cell, the
-        indent and the line ending as read."""
-        found = TABLE_LINE.match(self.line)
+        indent, the line ending and the row's identity mark as read."""
+        mark = IdentityMark(self.line)
+        found = TABLE_LINE.match(mark.words)
         read_cells = [cell.strip() for cell in found.group(1).split("|")] if found else []
         kept = [index < len(read_cells) and cells.get(header, "") == read.get(header, "") for index, header in enumerate(self.headers)]
         written = [read_cells[index] if kept[index] else cells.get(header, "").replace("|", "/") for index, header in enumerate(self.headers)]
-        body = self.line.rstrip("\r\n")
-        indent = body[: len(body) - len(body.lstrip())]
-        return f"{indent}| {' | '.join(written)} |{self.line[len(body):]}"
+        indent = mark.words[: len(mark.words) - len(mark.words.lstrip())]
+        ending = self.line[len(self.line.rstrip("\r\n")):]
+        return IdentityMark(f"{indent}| {' | '.join(written)} |{ending}").on(mark.identity)
 
 
 class MarkdownExample(Example):
