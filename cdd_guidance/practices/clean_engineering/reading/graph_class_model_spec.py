@@ -3,6 +3,7 @@ carrying the place its node gives it, which its card links to. A model document 
 reading holds for it, each class tied to its node by its place in the document, never by its name; code draws the
 classes its nodes hold. A model read from text, which no node made, draws no link."""
 
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model import DrawIOCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
 from harness.graph.rule_fixture import RuleFixture
 from harness.guidance.practice_formats import Written
@@ -115,3 +117,47 @@ with description("a class diagram drawn from the knowledge graph") as self:
             fidelity = CleanEngineering(fidelity="model").fidelities.current
             rendered = RenderRequest(Format("drawio"), "", Format("markdown"), fidelity=fidelity, drawn=drawn).render()
             expect(rendered.unlinked).to(equal("Drawn without links: OrderLine. No node of the knowledge graph is written where each is, and every link comes from the graph."))
+
+    with context("of module cards, drawn as a modules view"):
+        with before.all:
+            card = "# shop\n\n- **Purpose:** take orders\n- **Seam (terms):** Order\n- **Dependencies (one-way):** none\n"
+            self.fixture = RuleFixture(CleanEngineering, {"shop/.context/module-context.md": card, _CODE: _ORDER_CODE})
+            self.drawn = GraphClassModel(self.fixture.practice.reading).drawn([self.fixture.root / "shop/.context/module-context.md"])
+            self.text = DrawIOCleanEngineeringModel().render(self.drawn, Written(folder=self.fixture.root))
+            subprocess.run(["git", "init", "-q", "-b", "main", str(self.fixture.root)], check=True)
+            subprocess.run(["git", "-C", str(self.fixture.root), "remote", "add", "origin", "https://github.com/org/shop.git"], check=True)
+            self.board = WhiteboardCleanEngineeringModel().render(self.drawn, Written(folder=self.fixture.root))
+
+        with it("should link each module's box to the module card its folder's node is described in"):
+            expect('link="shop/.context/module-context.md"' in self.text).to(equal(True))
+
+        with it("should end each module's words on a board with a link to its module card where the checkout's origin shows it"):
+            expect("[module-context.md](https://github.com/org/shop/blob/main/shop/.context/module-context.md#L1)" in self.board).to(equal(True))
+
+        with context("whose heading names the module otherwise than its folder"):
+            with it("should still link the module's box to its card, tied to its folder's node by the card's place, never by the name"):
+                card = "# Shop ordering\n\n- **Purpose:** take orders\n- **Seam (terms):** Order\n- **Dependencies (one-way):** none\n"
+                fixture = RuleFixture(CleanEngineering, {"shop/.context/module-context.md": card, _CODE: _ORDER_CODE})
+                drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / "shop/.context/module-context.md"])
+                expect('link="shop/.context/module-context.md"' in DrawIOCleanEngineeringModel().render(drawn, Written(folder=fixture.root))).to(equal(True))
+
+        with context("of a folder no node of the graph is read from"):
+            with before.all:
+                shop = "# shop\n\n- **Purpose:** take orders\n- **Seam (terms):** Order\n- **Dependencies (one-way):** none\n"
+                lost = "# lost\n\n- **Purpose:** nothing\n- **Seam (terms):** Nothing\n- **Dependencies (one-way):** none\n"
+                fixture = RuleFixture(CleanEngineering, {"shop/.context/module-context.md": shop, _CODE: _ORDER_CODE})
+                (fixture.root / "lost/.context").mkdir(parents=True)
+                (fixture.root / "lost/.context/module-context.md").write_text(lost, encoding="utf-8")
+                cards = [fixture.root / "shop/.context/module-context.md", fixture.root / "lost/.context/module-context.md"]
+                self.lost_drawn = GraphClassModel(fixture.practice.reading).drawn(cards)
+
+            with it("should draw the module without a link"):
+                expect([module.name for module in self.lost_drawn.modules if module.node_place is None]).to(equal(["lost"]))
+
+            with it("should say the render drew that module without a link"):
+                from harness.guidance.practice_formats import RenderRequest
+                from harness.markdown.format import Format
+
+                fidelity = CleanEngineering(fidelity="modules").fidelities.current
+                rendered = RenderRequest(Format("drawio"), "", Format("markdown"), fidelity=fidelity, drawn=self.lost_drawn).render()
+                expect(rendered.unlinked).to(equal("Drawn without links: lost. No node of the knowledge graph is written where each is, and every link comes from the graph."))

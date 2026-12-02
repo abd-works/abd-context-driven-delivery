@@ -350,6 +350,10 @@ class ClassArrows:
         held.append(dependency)
 
 
+# How the name of a model document ends: `shop-model.md`, `domain-model.md`, `class-model.md`.
+MODEL_DOCUMENT_ENDING = "-model.md"
+
+
 class Module(OoadNode):
     """A named module boundary grouping closely related classes."""
 
@@ -377,6 +381,9 @@ class Module(OoadNode):
         super().__init__(name, sequential_order, graph)
         # What its module card says: its purpose, its public seam and the terms it names, its constraint, and the
         # modules it depends on. Its parser or a translation fills them.
+        # Where its folder's node in the knowledge graph places it, which a drawing links its box to: the module card the
+        # folder is described in (*GraphClassModel*); none for a module no node made.
+        self.node_place: Optional[LinkTarget] = None
         self.description = ""
         # Its language: the lines that open its card and define the terms a caller uses.
         self.language = ""
@@ -449,6 +456,7 @@ class Module(OoadNode):
         assert isinstance(source, Module)
         self.name = source.name or self.name
         self.description = source.description
+        self.node_place = source.node_place
         self.language = source.language
         self.seam = source.seam
         self.constraint = source.constraint

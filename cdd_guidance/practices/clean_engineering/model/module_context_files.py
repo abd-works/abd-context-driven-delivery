@@ -15,7 +15,8 @@ _MODEL_BLOCKS = (
     (_SOURCES, "**Sources / context** that lists this folder's own files"),
     (_LIVE_INSTANCE, "'Live instance:' name inventory"),
 )
-_CARD_NAME = "module-context.md"
+# The name of a folder's module card, in its `.context`.
+CARD_NAME = "module-context.md"
 # `- **Seam (terms):** Cart, Order`: the public names other modules use.
 _SEAM = re.compile(r"\*\*Seam(?:\s*\(terms\))?:\*\*", re.IGNORECASE)
 # A `## Constraint` heading, or a `**Constraint:**` line: what callers must or must not do.
@@ -84,7 +85,7 @@ class ModuleContext:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         # The folder's module card: `module-context.md` in its `.context`.
-        self.path = folder / ".context" / _CARD_NAME
+        self.path = folder / ".context" / CARD_NAME
         self._text: str | None = None
 
     def exists(self) -> bool:

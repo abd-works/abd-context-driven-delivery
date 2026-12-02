@@ -117,6 +117,20 @@ with description("a render order for a class diagram the server drew from the kn
             expect(_places(self.crossed.drawn)).to(equal(_places(self.drawn)))
 
 
+with description("a render order for a modules view the server drew from the knowledge graph") as self:
+    with it("should hand the worker the module cards read as the server read them, each module at its folder node's place"):
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.rule_fixture import RuleFixture
+
+        card = "# shop\n\n- **Purpose:** take orders\n- **Seam (terms):** Order\n- **Dependencies (one-way):** none\n"
+        fixture = RuleFixture(CleanEngineering, {"shop/.context/module-context.md": card, "shop/order.py": _ORDER_CODE})
+        drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / "shop/.context/module-context.md"])
+        fidelity = CleanEngineering(fidelity="model").fidelities.current
+        crossed = _crossed(RenderRequest(Format("drawio"), card, Format("markdown"), fidelity=fidelity, drawn=drawn))
+        expect([(module.name, module.node_place) for module in crossed.drawn.modules]).to(equal([(module.name, module.node_place) for module in drawn.modules]))
+
+
 with description("a render order for a domain model the server drew from the knowledge graph") as self:
     with before.all:
         from cdd_guidance.practices.ddd.ddd import Ddd

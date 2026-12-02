@@ -202,3 +202,66 @@ with description("a class diagram of a model document drawn in a worker process 
 
     with it("should say nothing of a class drawn without a link"):
         expect(self.results[0].unlinked).to(equal(""))
+
+
+_SHOP_CARD = "# Shop ordering\n\n- **Purpose:** take orders\n- **Seam (terms):** Order\n- **Dependencies (one-way):** none\n"
+
+
+with description("a modules view of module cards drawn in a worker process for a chat's call in a session"):
+    # The server ties each module a card heads to the folder node described in that card, by the card's place, and hands
+    # the worker those places in the modules' order; the worker reads the cards as the server did and never opens a graph.
+    with before.all:
+        from space.session.spec_support.throwaway_project import ThrowawayProject
+
+        self.project = ThrowawayProject()
+        card = self.project.root / "shop" / ".context" / "module-context.md"
+        card.parent.mkdir(parents=True)
+        card.write_text(_SHOP_CARD, encoding="utf-8")
+        (self.project.root / "shop" / "cart.py").write_text(_CODE, encoding="utf-8")
+        call = ToolCall({}, self.project.root, ToolRequest(answers_a_chat=True))
+        self.results = Render().for_call(call).render("clean-engineering-modules", format="drawio", paths=["shop/.context/module-context.md"], source="markdown")
+        self.drawing = Path(self.results[0].path).read_text(encoding="utf-8")
+
+    with after.all:
+        self.project.close()
+
+    with it("should link the module's box to its module card, as its folder's node in the graph places it"):
+        expect(self.drawing).to(contain('link="module-context.md"'))
+
+    with it("should say nothing of a module drawn without a link"):
+        expect(self.results[0].unlinked).to(equal(""))
+
+
+_CART_BLOCK = '''\
+@aggregate_root
+@entity
+class Cart:
+    """Module: Ordering | custom · Cart"""
+
+    def add(self, book: str, quantity: int) -> None:
+        self.book = book
+'''
+
+
+with description("an aggregate view of code drawn in a worker process for a chat's call in a session"):
+    # The server draws the classes the code's nodes hold, each at the place of the building block written at its line,
+    # and hands the worker the class model in JSON, places and all; the worker never opens a graph.
+    with before.all:
+        from space.session.spec_support.throwaway_project import ThrowawayProject
+
+        self.project = ThrowawayProject()
+        code = self.project.root / "ordering" / "cart" / "cart.py"
+        code.parent.mkdir(parents=True)
+        code.write_text(_CART_BLOCK, encoding="utf-8")
+        call = ToolCall({}, self.project.root, ToolRequest(answers_a_chat=True))
+        self.results = Render().for_call(call).render("ddd-model", format="drawio", paths=["ordering/cart/cart.py"], source="python")
+        self.drawing = Path(self.results[0].path).read_text(encoding="utf-8")
+
+    with after.all:
+        self.project.close()
+
+    with it("should link each class card to the code its building block is declared in"):
+        expect(self.drawing).to(contain('link="cart.py"'))
+
+    with it("should say nothing of a class drawn without a link"):
+        expect(self.results[0].unlinked).to(equal(""))

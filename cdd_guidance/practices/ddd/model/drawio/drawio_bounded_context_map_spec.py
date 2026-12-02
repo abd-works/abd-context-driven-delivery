@@ -293,3 +293,31 @@ with description("an aggregate view drawn from the knowledge graph in the folder
 
     with it("should link each class card to its class's heading in the domain model"):
         expect(self.links["CustomerProfile"]).to(equal("domain-model.md#customerprofile-aggregate-root-entity"))
+
+
+_CART_CODE = '''\
+@aggregate_root
+@entity
+class Cart:
+    """Module: Ordering | custom · Cart"""
+
+    def add(self, book: str, quantity: int) -> None:
+        self.book = book
+'''
+
+
+with description("an aggregate view of code drawn from the knowledge graph"):
+    with before.all:
+        from cdd_guidance.practices.ddd.ddd import Ddd
+        from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+        from harness.graph.rule_fixture import RuleFixture
+        from harness.guidance.practice_formats import RenderRequest
+        from harness.markdown.format import Format
+
+        fixture = RuleFixture(Ddd, {"ordering/cart/cart.py": _CART_CODE})
+        drawn = GraphDomainMap(fixture.practice.reading).drawn([fixture.root / "ordering/cart/cart.py"])
+        fidelity = Ddd(fidelity="model").fidelities.current
+        self.text = RenderRequest(Format("drawio"), _CART_CODE, Format("python"), folder=str(fixture.root / "ordering" / "cart"), fidelity=fidelity, drawn=drawn).render().content
+
+    with it("should link each class card to the code its building block is declared in"):
+        expect('link="cart.py"' in self.text).to(equal(True))
