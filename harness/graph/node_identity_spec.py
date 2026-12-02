@@ -16,6 +16,20 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 _CART = "export class Cart {\n  total() { return 1; }\n}\n"
 
 
+_STORY_MAP = (
+    "# Story Map — Board\n\n"
+    "# (E) Move Work On Board <!-- id:ep-7m3q1z -->\n\n"
+    "## (E) Display Board\n\n"
+    "### (S) Person --> Open Board <!-- id:st-4k2p9x -->\n\n"
+    "### (S) Board Pane --> Draw Columns\n"
+)
+
+
+def _story(graph: Graph, name: str):
+    in_graph = graph.practices.named("stories").reading.in_graph
+    return next(node for node in in_graph.nodes() if node.name == name and node.type == "Story")
+
+
 def _cart(graph: Graph):
     in_graph = graph.practices.named("clean_engineering").reading.in_graph
     return next(node for node in in_graph.nodes() if node.name == "Cart" and node.type != "File")
@@ -68,3 +82,19 @@ with description("a node's identity"):
             with it("should find the node by it"):
                 restored = self.restored.practices.named("clean_engineering").reading.in_graph
                 expect(restored.node_with_identity("cl-4k2p9x")).to(equal(_cart(self.restored)))
+
+    with context("that a markdown line carries"):
+        with before.all:
+            (self.root / "board" / ".context").mkdir(parents=True)
+            (self.root / "board" / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
+            self.stories = Graph()
+            self.stories.load_files(str(self.root), ["stories"], ["board/.context/story-map.md"])
+
+        with it("should be the identity of the node the line writes"):
+            expect(_story(self.stories, "Open Board").identity).to(equal("st-4k2p9x"))
+
+        with it("should leave the node's name without the mark"):
+            expect(_story(self.stories, "Open Board").name).to(equal("Open Board"))
+
+        with it("should leave a node whose line carries none without an identity"):
+            expect(_story(self.stories, "Draw Columns").identity).to(equal(""))

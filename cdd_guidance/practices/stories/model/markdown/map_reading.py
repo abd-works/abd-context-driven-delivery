@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional
 
+from harness.markdown.identity_mark import IdentityMark
+
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import strip_backticks
@@ -51,8 +53,11 @@ def read_map(adapter: "MarkdownStoryMap", lines: List[str], file: str) -> "Markd
     return reading(adapter, file).read(lines)
 
 
-def read_at(node: "StoryNode", file: str, line: int) -> None:
-    """node was read on line of file, which it names as its source; a map read from text alone names no file."""
+def read_at(node: "StoryNode", file: str, line: int, identity: str = "") -> None:
+    """node was read on line of file, which it names as its source, a map read from text alone naming no file; it
+    carries the identity that line's mark names (``IdentityMark``)."""
+    if identity:
+        node.identity = identity
     if file and line:
         node.source = source_at(file, line)
 
@@ -67,13 +72,21 @@ class MapReading:
         self.story_map = type(adapter)()
         self.epic = None
         self.sub_epics: List = []
-        self.number, self.raw = 0, ""
+        self.number, self.line, self.raw, self.identity = 0, "", "", ""
 
     def read(self, lines: List[str]):
         """The story map the lines write, in the notation this reading reads."""
-        for self.number, self.raw in enumerate(lines, start=1):
+        for number, line in enumerate(lines, start=1):
+            self._take(number, line)
             if self.raw.strip():
                 self._read_line()
+        return self.story_map
+
+    def _take(self, number: int, line: str) -> None:
+        """Read line, the line at number, as written (line) and without its identity mark (raw), which the node read on
+        it carries (identity)."""
+        mark = IdentityMark(line)
+        self.number, self.line, self.raw, self.identity = number, line, mark.words, mark.identity
         return self.story_map
 
     def _read_line(self) -> None:
@@ -82,7 +95,7 @@ class MapReading:
     def _open_epic(self, name: str) -> None:
         """A top-level epic, read on this line."""
         self.epic = self.adapter.epic_class(name, len(self.story_map.epics) + 1)
-        read_at(self.epic, self.file, self.number)
+        read_at(self.epic, self.file, self.number, self.identity)
         self.story_map.epics.append(self.epic)
         self.sub_epics = []
 
@@ -92,14 +105,14 @@ class MapReading:
             self.sub_epics.pop()
         siblings = self.sub_epics[-1].epics if self.sub_epics else self.epic.epics
         sub = self.adapter.epic_class(name, len(siblings) + 1)
-        read_at(sub, self.file, self.number)
+        read_at(sub, self.file, self.number, self.identity)
         siblings.append(sub)
         self.sub_epics.append(sub)
 
     def _story(self, name: str, parent: "Epic", story_type: StoryType = StoryType.USER) -> "Story":
         """A story under parent, read on this line."""
         story = self.adapter.story_class(name, len(parent.stories) + 1, story_type)
-        read_at(story, self.file, self.number)
+        read_at(story, self.file, self.number, self.identity)
         parent.stories.append(story)
         return story
 
@@ -175,7 +188,7 @@ class HeadingMapReading(MapReading):
     def _listed_scenario(self, text: str) -> None:
         """A scenario listed under the story being read."""
         scenario = self.adapter.story_class.scenario_class(text, len(self.story.scenarios) + 1)
-        read_at(scenario, self.file, self.number)
+        read_at(scenario, self.file, self.number, self.identity)
         self.story.scenarios.append(scenario)
 
     def _accept_bullet(self) -> bool:
@@ -286,7 +299,8 @@ class OutlineMapReading(MapReading):
     def read(self, lines: List[str]) -> "MarkdownStoryMap":
         """The story map the lines write, every line kept by the node it is under, blank lines too."""
         self.story_map.outline = OutlineLines()
-        for self.number, self.raw in enumerate(lines, start=1):
+        for number, line in enumerate(lines, start=1):
+            self._take(number, line)
             self._read_line()
         for node in [self.story_map, *self.story_map.descendants.epics(), *self.story_map.descendants.stories()]:
             node.outline.read_from(node)
@@ -295,9 +309,9 @@ class OutlineMapReading(MapReading):
     def _read_line(self) -> None:
         under = self.described
         if (self._accept_epic() or self._accept_story()) and self.described is not under:
-            self.described.outline = OutlineLines(self.raw)
+            self.described.outline = OutlineLines(self.line)
         elif self.described is under and not self._accept_estimate():
-            self.described.outline.lines.append(self.raw)
+            self.described.outline.lines.append(self.line)
             self._accept_evidence()
 
     def _open_epic(self, name: str) -> None:

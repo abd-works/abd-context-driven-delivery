@@ -1,0 +1,35 @@
+"""IdentityMark. The identity a markdown line carries for the node it writes, as a trailing comment
+(``<!-- id:st-4k2p9x -->``), which a rendered page does not show. Every markdown reader takes a node's words without it,
+and every writer keeps it, so a node renamed in markdown is still the node another format writes."""
+
+from __future__ import annotations
+
+import re
+
+_MARK = re.compile(r"\s*<!--\s*id:([0-9a-z]{2}-[0-9a-z]{6})\s*-->\s*$")
+
+
+class IdentityMark:
+    """One markdown line, with or without the identity mark at its end."""
+
+    def __init__(self, line: str) -> None:
+        self._ending = "\n" if line.endswith("\n") else ""
+        self._line = line[: len(line) - len(self._ending)]
+        self._found = _MARK.search(self._line)
+
+    @property
+    def identity(self) -> str:
+        """The identity the line names; empty when it carries none."""
+        return self._found.group(1) if self._found else ""
+
+    @property
+    def words(self) -> str:
+        """The line without its mark or its line ending."""
+        return self._line[: self._found.start()] if self._found else self._line
+
+    def on(self, identity: str) -> str:
+        """The line carrying identity in place of any it carried, with its line ending; the line as it is for no
+        identity."""
+        if not identity:
+            return self._line + self._ending
+        return f"{self.words} <!-- id:{identity} -->{self._ending}"
