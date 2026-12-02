@@ -498,3 +498,20 @@ with description("session.all_files") as self:
         with it("should list each file in it once"):
             self.session.practice("stories").add_root("board/.context")
             expect(self.listed()).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
+
+    # The person (2026-12-02): "all files should respect practice filters". Each file says whether the page shows it, by
+    # the rule ticket.root_files follows (FileListing.of_root).
+    with context("with a practice selected"):
+        with before.each:
+            self.shown = lambda: {entry.path: entry.is_listed for entry in self.session.all_files()}
+
+        with it("should show the story map, a file of Stories, a practice selected"):
+            expect(self.shown()["board/.context/story-map.md"]).to(equal(True))
+
+        with it("should not show a file no fidelity declares"):
+            expect(self.shown()["board/notes.txt"]).to(equal(False))
+
+        with context("that leaves Stories turned off"):
+            with it("should not show the story map"):
+                self.session.guidance.select(None, ["clean_engineering"], None)
+                expect(self.shown()["board/.context/story-map.md"]).to(equal(False))

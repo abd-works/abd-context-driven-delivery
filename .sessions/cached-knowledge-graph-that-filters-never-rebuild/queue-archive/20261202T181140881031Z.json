@@ -1,0 +1,10 @@
+{
+  "chat": "3b127888-ea8b-48fd-afbf-ff4a46dc116b",
+  "taken_off": "2026-12-02T18:11:40.881031+00:00",
+  "prompts": [
+    {
+      "id": "124648a39a4e",
+      "text": "When a robot reports: check its diff, run its specs (`PYTHONUTF8=1`, `C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -m mamba.cli`), call `prompt-queue.done`, commit and push the whole worktree, and send the robot its next card."
+    }
+  ]
+}

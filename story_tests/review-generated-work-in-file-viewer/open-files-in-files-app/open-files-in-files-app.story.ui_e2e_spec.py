@@ -17,7 +17,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap
-from files_app_browser import BOARD_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, WHITEBOARD, FilesStack, all_session_files, folders_opened_to, tab_opened_by
+from files_app_browser import BOARD_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, WHITEBOARD, FilesStack, all_session_files, folders_opened_to, settled, tab_opened_by
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW
 from space.session.files.session_file import VIEWER_SHOWS_LINES
 
@@ -116,6 +116,21 @@ with description("Open Files In Files App, with files that changed on disk since
 
     with after.all:
         self.stack.close()
+
+    with context("Story: List Files The Link Names, Scenario: Open on no file when the link names none"):
+        with before.all:
+            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page.locator("ul.file-tree li[role=treeitem]").first.wait_for(timeout=SHOWN_MILLISECONDS)
+            self.opened = settled(lambda: _open_files(self.page), lambda opened: bool(opened))
+
+        with after.all:
+            self.page.close()
+
+        with it("Then no file opens in the file view"):
+            expect(self.opened).to(equal([]))
+
+        with it("And the file view says Choose a file."):
+            expect(self.page.locator(".files-note", has_text="Choose a file.").count()).to(equal(1))
 
     with context("Story: View File In Source View, Scenario: Say so when a listed file is gone"):
         with before.all:

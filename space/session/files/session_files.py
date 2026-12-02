@@ -12,8 +12,10 @@ from typing import TYPE_CHECKING, Iterable
 from harness.git.git import Git
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
+from space.session.practices.practice_session_output import publication_of
 
 if TYPE_CHECKING:
+    from space.session.practices.file_listing import FileListing
     from space.session.session import Session
 
 
@@ -156,6 +158,22 @@ class SessionFiles:
             entry = FileEntry(repo.path_from_top(path), True, path.resolve() in changed)
             files.setdefault(Path(entry.path), entry)
         return [files[path] for path in sorted(files)]
+
+    def listed_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
+        """entries, files of the session's folders, each with the fidelities whose files it is (none for a file no
+        fidelity declares) and the link it is published at, as listing lists them for the selection (``of_root``):
+        the one rule ticket.root_files and All files both answer by."""
+        repo = self._session.repo.root
+        files = [repo / entry.path for entry in entries]
+        held = self._held_by_fidelity(files)
+        return [listing.of_root(entry.belonging_to([slug for slug, own in held.items() if file in own]).linked(publication_of(file))) for entry, file in zip(entries, files)]
+
+    def _held_by_fidelity(self, files: list[Path]) -> dict[str, set[Path]]:
+        """The files among files each fidelity of the session's practices holds, by its slug, each fidelity asked once
+        about all of them: what it reads to decide, such as its roots' real paths, is worked out once, not again for each
+        of some 6,000 files. None of a fidelity whose practice works in no session."""
+        fidelities = [fidelity for practice in self._session.own_practices.values() for fidelity in practice.fidelities]
+        return {fidelity.slug: set(fidelity.session_output.written.held_among(files)) for fidelity in fidelities if fidelity.session_output is not None}
 
     def _files_at(self, root: Path) -> list[Path]:
         """The file root is, or every file under the folder it is, as ``under_root`` lists a folder's files: each once,
