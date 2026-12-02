@@ -13,7 +13,7 @@ import tokenize
 from pathlib import Path
 from typing import Iterator, List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.concepts import carry_concepts, concept_above, concept_named
+from cdd_guidance.practices.clean_engineering.model.concepts import carried, concept_above, concept_in, gather_concepts
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     MODULE_FUNCTION_HOLDER,
     UnreadableSource,
@@ -86,10 +86,7 @@ class PythonProperty(CodeProperty):
         while start > 0 and lines[start - 1].strip().startswith("#"):
             start -= 1
         for line in lines[start:first]:
-            named = concept_named(line.strip().lstrip("#"))
-            if named is not None:
-                self.concept = named
-            else:
+            if concept_in(line.strip().lstrip("#")) is None:
                 self.take_note(line.strip().lstrip("#"))
         self.arrow.derive()
 
@@ -399,10 +396,10 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         for prop in oclass.properties:
             prop.take_comments_above(lines)
         functions = [child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        for operation, child in zip(oclass.operations, functions):
-            operation.concept = concept_above(lines, min([child.lineno, *(item.lineno for item in child.decorator_list)]), "#") or ""
-        carry_concepts(oclass.properties)
-        carry_concepts(oclass.operations)
+        gather_concepts(oclass, carried((prop, concept_above(lines, prop.line, "#")) for prop in oclass.properties))
+        gather_concepts(oclass, carried(
+            (operation, concept_above(lines, min([child.lineno, *(item.lineno for item in child.decorator_list)]), "#"))
+            for operation, child in zip(oclass.operations, functions)))
         return oclass
 
     def _stereotypes_above(self, node: ast.ClassDef) -> list[str]:

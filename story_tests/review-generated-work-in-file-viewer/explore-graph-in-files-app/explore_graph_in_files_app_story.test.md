@@ -272,3 +272,29 @@ Requested 2026-11-16 by the person: "I can't find a single instance of code fold
 *Given* the Files app lists checkout-flow's files and the graph view was never shown  
 *When* the Person opens ticket.py  
 *Then* its calls show as written, with no fold to open them
+
+## Story: Expand A Class's Concepts In Files App
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md` | the explorer tree opens a class to its concepts, each to its members; the Files app's graph view and the Graph app both read it from `harness/graph/explorer.py` |
+| the person, 2026-12-02 | "the story editor, file viewer and knowledge graph ... all need to render concepts" |
+
+#### Scenario: A class opens to its concepts, each to the members that serve it
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`). Changed in implementation, 2026-12-02: Clean Engineering reads a class card from a model document (`{folder}/.context/*-model.md`), so the bookshop's cards sit in `bookshop-model.md`, not in `cart.md` and `line.md`; and a class's properties sit under its properties group, as they did before concepts, so ++id++ shows there.
+
+*Given* the Files app lists the bookshop's model document `bookshop/.context/bookshop-model.md`, whose ++Cart++ writes ++id++ first, then ++lines++ and ++addLine++ under `// Lines` and ++total++ under `// Price`, and the graph is read
+*When* the Person opens ++Cart++ in the graph view's Clean Engineering tree
+*Then* ++Cart++ shows its members under no concept, ++id++ among its properties, then Lines, then Price
+  *And* opening Lines shows ++lines++ and ++addLine++, and no member shows both under Lines and straight under ++Cart++
+
+#### Scenario: A class with no concepts opens to its members as before
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the Files app lists the bookshop's model document, whose ++Line++ writes no concept heading, and the graph is read
+*When* the Person opens ++Line++ in the graph view's Clean Engineering tree
+*Then* ++Line++ shows its members straight under it, with no concept

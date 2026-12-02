@@ -1,5 +1,5 @@
-"""Mamba spec for the facts a class card's class and members save with the graph: the class's language as its
-``description``, and the concept each member serves (the `// Lines` section it sits in) as its ``concept``, so a view
+"""Mamba spec for what a class card's class saves with the graph: the class's language as its ``description``, and
+each concept its members serve (the `// Lines` section each sits in) as a concept of the class grouping them, so a view
 that shows the card, such as the story explorer's class box, reads them from the graph rather than from the file."""
 
 from expects import equal, expect
@@ -35,8 +35,9 @@ with description("a class card read from a class model") as self:
     with it("should save the class's language as its description"):
         expect(self.cart.facts["description"]).to(equal(LANGUAGE))
 
-    with it("should save the concept a property serves"):
-        expect(_member(self.cart, "lines").facts["concept"]).to(equal("Lines"))
+    with it("should hold each concept as a concept of the class, grouping the members of its section"):
+        expect([(concept.name, [member.name for member in concept.members]) for concept in self.cart.concepts]).to(
+            equal([("Cart", ["cartId"]), ("Lines", ["lines", "add"])]))
 
-    with it("should save the concept an operation serves"):
-        expect(_member(self.cart, "add").facts["concept"]).to(equal("Lines"))
+    with it("should save no concept among a member's facts"):
+        expect("concept" in _member(self.cart, "add").facts).to(equal(False))

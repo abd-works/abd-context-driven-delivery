@@ -399,12 +399,12 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         if not contract and (constructor is not None or oclass.properties):
             groups.append(oclass.constructor_lines(constructor, self._constructor_body(oclass, constructor, kept)))
         # The operations name their concepts afresh, as the properties above them do: a reader takes each part apart.
-        concept = ""
+        concept = None
         for operation in oclass.operations:
             if operation is constructor or (contract and operation.name.startswith("_")):
                 continue
             previous = kept.operation_body(oclass.name, operation.name)
-            above = comments.above(operation.concept) if operation.concept != concept else []
+            above = comments.above(operation.concept) if operation.concept not in (None, concept) else []
             concept = operation.concept or concept
             groups.append(above + self.render_operation(oclass, operation, previous))
         return groups

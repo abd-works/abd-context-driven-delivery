@@ -868,6 +868,16 @@ class _DescribedDomain:
             node.read_at(MODEL_FIDELITY)
             self._edges.link("owns", block, node)
         self._read_operations(document, block, oclass)
+        self._read_concepts(document, block, oclass)
+
+    def _read_concepts(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
+        """Each concept the card gathers its members by, under its block at the line of its heading, grouping the
+        members that serve it, so the class box shows one section for each."""
+        for concept in oclass.concepts:
+            line = concept.line or block.source.start_line
+            node = self._in_graph.add(concept, f"ddd:Concept:{document.relative}:{concept.name}:{oclass.name}", Location(document.relative, line, line))
+            self._edges.link("concepts", block, node)
+            concept.members.record_all()
 
     def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
         for operation in oclass.operations:

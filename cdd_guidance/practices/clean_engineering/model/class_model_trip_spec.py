@@ -8,6 +8,10 @@ from expects import be_above, contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model import DrawIOCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.json.json_class_model import JsonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
 from harness.whiteboard import Whiteboard
 
@@ -31,6 +35,18 @@ def _drawing_card(drawing: str, name: str) -> ET.Element:
 def _card_height(drawing: str, name: str) -> float:
     """How tall the class name's card is drawn."""
     return float(_drawing_card(drawing, name).find("mxGeometry").get("height"))
+
+
+# The concepts Cart's members serve once a person gathered them under concept comments, each with the members it groups;
+# the constructor serves none. A member's name is written as each language spells it, so it is compared without case or
+# underscores.
+CART_CONCEPTS = [("Cart", ["customerid"]), ("Lines", ["lines", "add"]), ("Price", ["total"]), ("Placing the order", ["checkout"])]
+
+
+def _concepts_of(model, name: str) -> list:
+    """Each concept of the class name in model, with the names of the members it groups."""
+    oclass = next(oclass for module in model.modules for oclass in module.classes if oclass.name == name)
+    return [(concept.name, [member.name.replace("_", "").lower() for member in concept.members]) for concept in oclass.concepts]
 
 
 def _class_headings(markdown: str) -> list:
@@ -140,9 +156,18 @@ with description("a class model rendered to markdown") as self:
         with it("should tell the properties from the operations, each with its concept, when its whiteboard's cards are read"):
             board = self.practice.render("whiteboard", self.written, source="markdown").content
             cart = next(oclass for module in WhiteboardCleanEngineeringModel().parse(board).modules for oclass in module.classes if oclass.name == "Cart")
-            expect([(prop.name, prop.concept) for prop in cart.properties]).to(equal([("customer_id", "Cart"), ("lines", "Lines")]))
-            expect([(op.name, op.concept) for op in cart.operations if op.name != "Cart"]).to(
+            expect([(prop.name, prop.concept.name) for prop in cart.properties]).to(equal([("customer_id", "Cart"), ("lines", "Lines")]))
+            expect([(op.name, op.concept.name) for op in cart.operations if op.name != "Cart"]).to(
                 equal([("add", "Lines"), ("total", "Price"), ("check_out", "Placing the order")]))
+
+        with it("should hold Cart's concepts, grouping the same members, in each format read back"):
+            read = {
+                "drawio": DrawIOCleanEngineeringModel, "whiteboard": WhiteboardCleanEngineeringModel, "json": JsonCleanEngineeringModel,
+                "python": PythonCleanEngineeringModel, "typescript": TypeScriptCleanEngineeringModel,
+            }
+            held = {name: _concepts_of(model().parse(self.practice.render(name, self.written, source="markdown").content), "Cart")
+                    for name, model in read.items()}
+            expect(held).to(equal({name: CART_CONCEPTS for name in read}))
 
     with context("whose class's members all serve one concept"):
         with before.each:

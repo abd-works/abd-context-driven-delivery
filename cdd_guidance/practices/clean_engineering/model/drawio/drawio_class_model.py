@@ -55,7 +55,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import (
 )
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.clean_engineering.model.concepts import with_concepts
+from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts, with_concepts
 from harness.drawio import CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.practice_formats import Written
 
@@ -282,8 +282,7 @@ class _ClassDiagramReader:
             if not name:
                 continue
             oclass = DrawIOClass(name=_plain_class_name(name), sequential_order=1)
-            oclass.properties = props
-            oclass.operations = ops
+            _take_members(oclass, props, ops)
             oclass.stereotypes = stereotypes + [item for item in marks_in(name) if item not in stereotypes]
             for folded in self._folded_classes(cell.get('value', '')):
                 oclass.fold(folded)
@@ -302,7 +301,7 @@ class _ClassDiagramReader:
                 continue
             oclass = DrawIOClass(name=_plain_class_name(name), sequential_order=1)
             oclass.stereotypes = marks_in(heading)
-            oclass.properties, oclass.operations = _card_properties(properties), _card_operations(operations)
+            _take_members(oclass, _card_properties(properties), _card_operations(operations))
             folded.append(oclass)
         return folded
 
@@ -561,9 +560,9 @@ def _add_graph_root(graph: ET.Element) -> ET.Element:
     return root_el
 
 
-def _class_card_members(card_html: str) -> Tuple[Optional[str], List[str], List[Property], List[Operation]]:
-    """The class name, stereotypes, properties, and operations a UML class card shows; no name for a cell that is not
-    a class card."""
+def _class_card_members(card_html: str) -> Tuple[Optional[str], List[str], List[Tuple[Property, str]], List[Tuple[Operation, str]]]:
+    """The class name, stereotypes, properties, and operations a UML class card shows, each member with the name of the
+    concept it serves; no name for a cell that is not a class card."""
     text = html.unescape(card_html)
     if ('\u2022' in text or '-' in text) and 'hr size="1"' not in text.lower() and ('<hr size=' not in text.lower()):
         if re.search('<i[^>]*>', text, re.IGNORECASE):
@@ -582,25 +581,24 @@ def _class_card_members(card_html: str) -> Tuple[Optional[str], List[str], List[
 _CARD_PARTS = 3
 
 
-def _card_properties(section: str) -> List[Property]:
-    """The properties a card's compartment shows, each with the concept the `// concept:` line above it names."""
-    found: List[Property] = []
-    for concept, line in _card_members(section):
-        prop = Property.from_signature(line) or Property(name=line.strip())
-        prop.concept = concept
-        found.append(prop)
-    return found
+def _take_members(oclass: OoadClass, properties: List[Tuple[Property, str]], operations: List[Tuple[Operation, str]]) -> None:
+    """Give oclass the properties and operations its card shows, each grouped under the concept it serves."""
+    oclass.properties = [prop for prop, _concept in properties]
+    oclass.operations = [operation for operation, _concept in operations]
+    gather_concepts(oclass, [*properties, *operations])
 
 
-def _card_operations(section: str) -> List[Operation]:
-    """The operations a card's compartment shows, each with the concept the `// concept:` line above it names."""
-    found: List[Operation] = []
-    for concept, line in _card_members(section):
-        operation = Operation.from_signature(line)
-        if operation is not None:
-            operation.concept = concept
-            found.append(operation)
-    return found
+def _card_properties(section: str) -> List[Tuple[Property, str]]:
+    """The properties a card's compartment shows, each with the name of the concept the `// concept:` line above it
+    names."""
+    return [(Property.from_signature(line) or Property(name=line.strip()), concept) for concept, line in _card_members(section)]
+
+
+def _card_operations(section: str) -> List[Tuple[Operation, str]]:
+    """The operations a card's compartment shows, each with the name of the concept the `// concept:` line above it
+    names."""
+    read = [(Operation.from_signature(line), concept) for concept, line in _card_members(section)]
+    return [(operation, concept) for operation, concept in read if operation is not None]
 
 
 def _card_members(section: str) -> List[Tuple[str, str]]:

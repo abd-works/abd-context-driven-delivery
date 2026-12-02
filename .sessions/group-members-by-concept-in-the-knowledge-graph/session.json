@@ -2,5 +2,76 @@
   "name": "group-members-by-concept-in-the-knowledge-graph",
   "title": "Group members by concept in the knowledge graph",
   "scope": "feature",
-  "workpath": "cdd_guidance/practices/clean_engineering"
+  "workpath": "",
+  "practices": {
+    "stories": {
+      "root": ".",
+      "fidelities": {
+        "scenarios": {
+          "roots": [
+            "story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes",
+            "story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source",
+            "story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app",
+            "story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules"
+          ]
+        },
+        "acceptance_tests": {
+          "roots": [
+            "story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes",
+            "story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source",
+            "story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app",
+            "story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules"
+          ]
+        }
+      }
+    },
+    "ddd": {
+      "root": "."
+    },
+    "ux": {
+      "root": ".",
+      "fidelities": {
+        "front_end_code": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "harness/files_app/app/files",
+            "harness/graph/app/graph",
+            "harness/graph/app/explorer"
+          ]
+        }
+      }
+    },
+    "clean_engineering": {
+      "root": ".",
+      "fidelities": {
+        "model": {
+          "roots": [
+            "cdd_guidance/practices/clean_engineering/model",
+            "cdd_guidance/practices/clean_engineering/reading",
+            "cdd_guidance/practices/ux/model/claude_design",
+            "harness/files_app/app/files",
+            "harness/graph/explorer.py",
+            "harness/graph/model_node.py",
+            "cdd_guidance/practices/clean_engineering/rules"
+          ]
+        },
+        "code": {
+          "roots": [
+            "cdd_guidance/practices/clean_engineering/model",
+            "cdd_guidance/practices/clean_engineering/reading",
+            "cdd_guidance/practices/ux/model/claude_design",
+            "harness/files_app/app/files",
+            "harness/graph/explorer.py",
+            "harness/graph/model_node.py",
+            "harness/graph/app/graph",
+            "harness/graph/app/explorer",
+            "cdd_guidance/practices/clean_engineering/rules"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "root": "story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes"
+    }
+  }
 }

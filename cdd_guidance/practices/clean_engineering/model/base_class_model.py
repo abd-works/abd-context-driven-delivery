@@ -11,6 +11,7 @@ from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
+from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
@@ -120,6 +121,7 @@ class OoadClass(OoadNode):
         self._start_declaration()
         self._properties = ModelChildren(self, "participants")
         self._operations = ModelChildren(self, "participants")
+        self._concepts = ModelChildren(self, "concepts")
 
     def _start_declaration(self) -> None:
         """What the class's declaration says, empty until its parser or a translation fills it."""
@@ -175,6 +177,30 @@ class OoadClass(OoadNode):
     @operations.setter
     def operations(self, operations: List["Operation"]) -> None:
         self._operations.refill(operations)
+
+    @property
+    def concepts(self) -> List[Concept]:
+        """The concepts its members serve, in the order each first came; none when its card names none."""
+        return self._concepts
+
+    def concept_named(self, name: str) -> Concept:
+        """The class's concept of that name, made the first time a format's reader names it, so every format's reader
+        makes the same concepts."""
+        held = next((concept for concept in self._concepts if concept.name == name), None)
+        if held is None:
+            held = Concept(name, len(self._concepts) + 1)
+            self._concepts.append(held)
+        return held
+
+    def _gather_as(self, source: "OoadClass") -> None:
+        """Hold source's concepts, each grouping the members of this class that sit where the members it groups sit in
+        source: this class's members were just made from source's, in source's order."""
+        self._concepts.reconcile(source.concepts, lambda concept: Concept(concept.name, concept.sequential_order))
+        for mine, theirs in zip([*self.properties, *self.operations], [*source.properties, *source.operations]):
+            if theirs.concept is not None:
+                self.concept_named(theirs.concept.name).group(mine)
+            elif mine.concept is not None:
+                mine.concept.release(mine)
 
     @property
     def description(self) -> str:
@@ -241,6 +267,7 @@ class OoadClass(OoadNode):
         cloned.line = self.line
         cloned.properties = [item.clone() for item in self.properties]
         cloned.operations = [item.clone() for item in self.operations]
+        cloned._gather_as(self)
         for folded in self.folded:
             cloned.fold(folded.clone())
         return cloned
@@ -277,6 +304,7 @@ class OoadClass(OoadNode):
         assert isinstance(source, OoadClass)
         self._properties.reconcile(source.properties, self.load_property)
         self._operations.reconcile(source.operations, self.load_operation)
+        self._gather_as(source)
         self._reconcile_folded(source)
 
     def _reconcile_folded(self, source: "OoadClass") -> None:

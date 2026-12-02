@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
-from typing import List
+from typing import TYPE_CHECKING, List
 
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.field_types import RELATIONSHIP_STRENGTH, Relationship
 from cdd_guidance.practices.clean_engineering.model.type_refs import domain_type_names, name_with_type
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.concept import Concept
 
 
 class Invariant(OoadNode):
@@ -72,7 +75,7 @@ _STEREOTYPE_NOTE = re.compile(r"^<<\s*(composition|aggregation|association)\s*>>
 
 class Property(InvariantHolder, OoadNode):
     _semantic_type_name = "Property"
-    graph_facts = ("owner", "value_type", "concept")
+    graph_facts = ("owner", "value_type")
 
     def __init__(self, name: str, sequential_order: int = 0, type_hint: str = "") -> None:
         super().__init__(name, sequential_order)
@@ -89,9 +92,9 @@ class Property(InvariantHolder, OoadNode):
         self.invariants: List[Invariant] = []
         # A derived property can ask collaborators for its value, written under it as `-> Sessions.saved`.
         self.callees: List[str] = []
-        # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when the card
-        # gathers its members under no concept.
-        self.concept = ""
+        # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none for the
+        # class's identity, written before the first concept. The concept sets it as it groups the property.
+        self.concept: Concept | None = None
         # The line its parser read it from, and whether it is a static field, which the class's instances do not hold.
         self.line: int | None = None
         self.is_static = False
@@ -141,7 +144,6 @@ class Property(InvariantHolder, OoadNode):
         cloned.relationship = self.relationship.clone() if self.relationship is not None else None
         cloned.invariants = [item.clone() for item in self.invariants]
         cloned.callees = list(self.callees)
-        cloned.concept = self.concept
         return cloned
 
     def take_note(self, text: str) -> None:
@@ -181,8 +183,8 @@ class Property(InvariantHolder, OoadNode):
             "typeHint": self.type_hint,
             "description": self.description,
         }
-        if self.concept:
-            record["concept"] = self.concept
+        if self.concept is not None:
+            record["concept"] = self.concept.name
         return record
 
     def update_self(self, source: OoadNode) -> None:
@@ -199,7 +201,6 @@ class Property(InvariantHolder, OoadNode):
         self.relationship = source_relationship.clone() if source_relationship is not None else None
         self.invariants = [item.clone() for item in getattr(source, "invariants", [])]
         self.callees = list(getattr(source, "callees", []))
-        self.concept = getattr(source, "concept", "") or ""
 
 
 class FieldArrow:

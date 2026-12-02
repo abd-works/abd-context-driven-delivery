@@ -104,7 +104,7 @@ with description("a class card whose members sit in one section for each concept
             equal((["lines", "monthlyCharge"], ["addLine", "applyVoucher"])))
 
     with it("should give each member the concept of the section it sits in"):
-        expect([member.concept for member in [*self.cart.properties, *self.cart.operations]]).to(equal(["Lines", "Price", "Lines", "Voucher"]))
+        expect([member.concept.name for member in [*self.cart.properties, *self.cart.operations]]).to(equal(["Lines", "Price", "Lines", "Voucher"]))
 
     with it("should not take a concept comment as a note on the property above it"):
         expect(self.cart.properties[0].notes()).to(equal(["at most 5"]))
@@ -140,3 +140,29 @@ with description("a class card whose members all serve one concept") as self:
 
     with it("should part its properties from its operations as a card with no concepts does"):
         expect(self.written).to(contain("------\n+ monthlyCharge: number\n----\n+ applyVoucher(voucher: AppliedVoucher): void"))
+
+    with it("should still hold its one concept, grouping every member, as the card writes it"):
+        expect([(concept.name, len(concept.members)) for concept in self.cart.concepts]).to(equal([("Cart", 2)]))
+
+
+# A card whose heading names a concept no member serves, written directly above the next heading.
+EMPTY_CONCEPT_CARD = """# cart
+
+## **Cart**
+
+------
+// Lines
++ addLine(plan: Plan): Line
+// Voucher
+// Price
++ monthlyCharge: number
+"""
+
+
+with description("a class card with a concept heading no member sits under") as self:
+    with before.each:
+        self.cart = MarkdownCleanEngineeringModel().parse(EMPTY_CONCEPT_CARD).modules[0].classes[0]
+
+    with it("should hold the heading as a concept that groups no member, in the order the card writes it"):
+        expect([(concept.name, len(concept.members)) for concept in self.cart.concepts]).to(
+            equal([("Lines", 1), ("Voucher", 0), ("Price", 1)]))

@@ -2,7 +2,8 @@
 linked domain term (``++[cart](../domain/domain-model.md#cart-entity)++``), keeping the term the link writes, and each
 class that owns an operation the step ``invokes``, so a class the code calls without a linked term shows too. A card
 holds the class's language (its ``description`` fact) apart from its members (the class's ``participants``, or the
-members a DDD building block ``owns``), gathered by the ``concept`` each serves, and the other classes it depends on
+members a DDD building block ``owns``), gathered by the concept node of the class that ``groups`` each, and the other
+classes it depends on
 or associates with, so a reader opens an associated class from inside the box as from a step. The explorer shows the
 card in a class box docked below the story explorer when a reader clicks the term in a step."""
 
@@ -22,6 +23,9 @@ if TYPE_CHECKING:
 
 # The edges a class records to its members: a Clean Engineering class's participants, a DDD building block's own.
 MEMBER_EDGES = ("participants", "owns")
+# The edge a class records to each of its concepts, and the edge a concept records to each member that serves it.
+CONCEPT_EDGE = "concepts"
+GROUPED_EDGE = "groups"
 # The edges a class records to the other classes it works with, whose cards its box links.
 ASSOCIATION_EDGES = ("dependsOn", "associates")
 # A member written in a markdown model writes the lines set in under it as part of it; a member in code is its line.
@@ -140,13 +144,16 @@ class ClassCards:
 
     def _sections(self, class_node: Node) -> List[Dict[str, object]]:
         """Its members in the order its source writes them, one section for each run of members that serve one
-        concept; members that serve none sit in a section with no name."""
-        members = [edge.child for kind in MEMBER_EDGES for edge in self._graph.edges.from_parent(kind, class_node)
+        concept the class's concept nodes group; members that serve none sit in a section with no name."""
+        edges = self._graph.edges
+        members = [edge.child for kind in MEMBER_EDGES for edge in edges.from_parent(kind, class_node)
                    if edge.child.type not in edge.child.practice.reading.class_types]
         members.sort(key=lambda member: member.source.start_line if member.source is not None else 0)
+        serves = {id(grouped.child): edge.child.name for edge in edges.from_parent(CONCEPT_EDGE, class_node)
+                  for grouped in edges.from_parent(GROUPED_EDGE, edge.child)}
         sections: List[Dict[str, object]] = []
         for member in members:
-            concept = str(member.get_fact("concept") or "")
+            concept = serves.get(id(member), "")
             if not sections or sections[-1]["n"] != concept:
                 sections.append({"n": concept, "m": []})
             sections[-1]["m"].append(self._member(member))

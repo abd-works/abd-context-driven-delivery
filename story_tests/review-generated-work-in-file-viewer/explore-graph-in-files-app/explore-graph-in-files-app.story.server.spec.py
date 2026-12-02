@@ -13,6 +13,7 @@ WIRING = [
     "Choosing a node type keeps only those nodes",
     "An overlay taken off leaves the graph view",
     "A call to an operation in another file opens in place",
+    "A class opens to its concepts, each to the members that serve it",
 ]
 
 globals().update(replay(load_shared(__file__, "explore-graph-in-files-app"), ServerTier(), only=WIRING))

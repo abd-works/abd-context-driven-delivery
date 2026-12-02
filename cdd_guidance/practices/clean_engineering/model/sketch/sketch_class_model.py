@@ -6,7 +6,8 @@ import re
 import textwrap
 from typing import List, Optional, Tuple
 
-from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, concept_named, concept_order
+from cdd_guidance.practices.clean_engineering.model.concept import Concept
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, concept_in, concept_order
 from cdd_guidance.practices.sketch_document.sketch_outline import SketchOutline
 from harness.guidance.guidance import SketchLens
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -102,16 +103,23 @@ class SketchOoadClass(OoadClass):
         for prop in incoming.properties:
             if prop.name not in seen_props:
                 self.properties.append(prop)
+                self._serve_here(prop)
                 seen_props.add(prop.name)
         seen_ops = {member.name for member in self.operations}
         for operation in incoming.operations:
             if operation.name not in seen_ops:
                 self.operations.append(operation)
+                self._serve_here(operation)
                 seen_ops.add(operation.name)
         self.bases.extend(base for base in incoming.bases if base not in self.bases)
         self.stereotypes.extend(stereotype for stereotype in incoming.stereotypes if stereotype not in self.stereotypes)
         if incoming.intent and not self.intent:
             self.intent = incoming.intent
+
+    def _serve_here(self, member: Operation | Property) -> None:
+        """Group a member another card of this class gave it under this class's concept of the name it served there."""
+        if member.concept is not None:
+            self.concept_named(member.concept.name).group(member)
 
     def read_member(self, lines: list[str], index: int) -> int:
         """The member written at lines[index] in the boxed notation, with the arrows and notes under it; the index
@@ -231,7 +239,7 @@ class _SketchCards:
         self._classes: list[SketchOoadClass] = []
         self._current: SketchOoadClass | None = None
         # The concept the last `// concept:` line of the card being read named, which the members after it serve.
-        self._concept = ""
+        self._concept: Concept | None = None
 
     def classes(self) -> list[SketchOoadClass]:
         """Every card the text writes, in order."""
@@ -247,8 +255,8 @@ class _SketchCards:
         if self._closes_card(stripped):
             self._current = None
             return index + 1
-        if stripped.startswith("//") and self._current is not None and concept_named(stripped[2:]) is not None:
-            self._concept = concept_named(stripped[2:])
+        if stripped.startswith("//") and self._current is not None and concept_in(stripped[2:]) is not None:
+            self._concept = self._current.concept_named(concept_in(stripped[2:]))
             return index + 1
         if stripped.startswith(("//", "#")):
             return index + 1
@@ -260,8 +268,8 @@ class _SketchCards:
             held = {id(member) for member in [*self._current.properties, *self._current.operations]}
             following = self._current.read_member(self._lines, index)
             for member in [*self._current.properties, *self._current.operations]:
-                if id(member) not in held:
-                    member.concept = self._concept
+                if id(member) not in held and self._concept is not None:
+                    self._concept.group(member)
             return following
         return index + 1
 
@@ -287,7 +295,7 @@ class _SketchCards:
 
     def _start_card(self, oclass: SketchOoadClass) -> None:
         self._current = oclass
-        self._concept = ""
+        self._concept = None
         self._classes.append(oclass)
 
     def _closes_card(self, stripped: str) -> bool:
@@ -438,7 +446,7 @@ class _Nest:
                 callee = stripped[2:].strip()
                 if callee:
                     arrows.append(callee)
-            elif stripped.startswith("//") and concept_named(stripped[2:]) is None:
+            elif stripped.startswith("//") and concept_in(stripped[2:]) is None:
                 notes.append(stripped[2:].strip())
             else:
                 break

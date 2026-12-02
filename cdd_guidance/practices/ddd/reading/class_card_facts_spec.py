@@ -1,7 +1,7 @@
 """DDD's reading of a domain model's class card into the graph: the building block saves the class's language as its
-``description``, and holds each member the card writes, property and operation alike, each saving the concept it
-serves (the `// Lines` section it sits in) as its ``concept``, so a view that shows the card, such as the story
-explorer's class box, reads the class and its members from the graph."""
+``description``, and holds each member the card writes, property and operation alike, and each concept they serve (the
+`// Lines` section each sits in) as a node grouping them, so a view that shows the card, such as the story explorer's
+class box, reads the class, its concepts and its members from the graph."""
 
 import sys
 from pathlib import Path
@@ -40,9 +40,15 @@ _DOMAIN_MODEL = {
 }
 
 
-def _members(graph, root) -> dict:
-    """Each member the root owns on graph, by its name, with the concept it saves."""
-    return {edge.child.name: edge.child.get_fact("concept") for edge in graph.edges.from_parent("owns", root)}
+def _members(graph, root) -> list:
+    """The name of each member the root owns on graph."""
+    return [edge.child.name for edge in graph.edges.from_parent("owns", root)]
+
+
+def _concepts(graph, root) -> dict:
+    """Each concept the root holds on graph, by its name, with the names of the members it groups."""
+    return {edge.child.name: [grouped.child.name for grouped in graph.edges.from_parent("groups", edge.child)]
+            for edge in graph.edges.from_parent("concepts", root)}
 
 
 with description("a domain model's class card read into DDD's graph") as self:
@@ -54,5 +60,8 @@ with description("a domain model's class card read into DDD's graph") as self:
     with it("should save the class's language as its building block's description"):
         expect(self.cart.get_fact("description")).to(equal(LANGUAGE))
 
-    with it("should hold each member the card writes, properties and operations, with the concept each serves"):
-        expect(_members(self.graph, self.cart)).to(equal({"cartId": "Cart", "lines": "Lines", "add": "Lines"}))
+    with it("should hold each member the card writes, properties and operations"):
+        expect(_members(self.graph, self.cart)).to(equal(["cartId", "lines", "add"]))
+
+    with it("should hold each concept the card writes, grouping the members of its section"):
+        expect(_concepts(self.graph, self.cart)).to(equal({"Cart": ["cartId"], "Lines": ["lines", "add"]}))

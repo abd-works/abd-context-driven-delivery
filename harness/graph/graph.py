@@ -14,7 +14,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
-from harness.graph.edge import Edge, EdgeFacts, EdgeIndex, EdgeType
+from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.graph_build import GraphBuild
@@ -594,10 +594,13 @@ class NodeTree:
         offered = self._node.practice.reading.in_graph.edge_index.types.values()
         types = sorted((edge_type for edge_type in offered if edge_type.is_offered), key=lambda edge_type: edge_type.order)
         written = self._parts_in_source_order([edge_type.kind for edge_type in types])
+        gathered = self._gathered_parts(types)
         for edge_type in types:
             for edge in self._edges_in_source_order(edge_type.kind):
+                if id(edge.child) in gathered:
+                    continue
                 if not self._is_written_part(edge):
-                    yield edge.child, self._node if edge.display == "direct" else self._holder_for(edge.kind)
+                    yield edge.child, self._node if edge.display in ("direct", GATHERED) else self._holder_for(edge.kind)
                     continue
                 # The node's parts of every kind are placed together, where the first of them comes.
                 for part in written:
@@ -619,6 +622,16 @@ class NodeTree:
             shown.parent = holder
             holder.children.append(shown)
             node.practice.reading.in_graph.hold_group(shown)
+
+    def _gathered_parts(self, types: list[EdgeType]) -> set[int]:
+        """The ``id`` of each of the node's parts another of its parts gathers, such as a member a class's concept groups:
+        the tree shows it under the part that gathers it, not straight under the node."""
+        gathering = [edge_type.kind for edge_type in types if edge_type.display == GATHERED]
+        if not gathering:
+            return set()
+        edges = self._node.graph.edges
+        parts = [edge.child for edge_type in types if edge_type.display == "direct" for edge in edges.from_parent(edge_type.kind, self._node)]
+        return {id(edge.child) for part in parts for kind in gathering for edge in edges.from_parent(kind, part) if edge.child is not part}
 
     def _parts_in_source_order(self, kinds: list[str]) -> list[Edge]:
         """The direct edges of kinds to the node's parts its practice lists in source order, in the order their file
@@ -1323,6 +1336,11 @@ class GraphEdges:
         """Record a grouped edge of kind from parent to child, which the tree shows under a child of parent named for
         kind."""
         self.record(EdgeType.from_kind(kind, "grouped"), parent, child)
+
+    def gather(self, kind: str, parent: Node, child: Node) -> None:
+        """Record a gathered edge of kind from parent to child, two parts of one node, such as a class's concept and a
+        member that serves it: the tree shows child under parent, and no longer straight under the node both belong to."""
+        self.record(EdgeType.from_kind(kind, GATHERED), parent, child)
 
     def record(self, edge_type: EdgeType, parent: Node, child: Node, facts: EdgeFacts | None = None) -> None:
         """Record an edge of edge_type from parent to child on the parent's practice, once, keeping facts on it."""

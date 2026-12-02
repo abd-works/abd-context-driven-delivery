@@ -36,6 +36,10 @@ class EdgeRecord(TypedDict):
 
 # How an edge's nodes are shown under its parent: as children (``direct``) or under a child named for the kind.
 Display = str
+# The display of an edge from one of a node's parts to others of that node's parts it gathers, such as a class's
+# concept to the members that serve it: the tree shows each gathered part under the part that gathers it, and no longer
+# straight under the node. The parts stay the node's own, with every other edge that reaches them.
+GATHERED: Display = "gathered"
 
 # A kind no practice or pattern places (``NodeTypeTables.order_of``): a child sits with the owned children, a relationship
 # after them.

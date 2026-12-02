@@ -107,3 +107,66 @@ Found by the hardening regression run, 2026-11-26 (`bolt-4-property-named-proper
 *When* the Knowledge Graph reads the project for Clean Engineering
 *Then* Ledger's properties sit under the group named properties, and neither hangs under a property
   *And* a validate on the practices folder, whose OoadClass has such a property, answers with its graph report
+
+## Story: Read A Class's Concepts As Nodes
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md` | a concept is a node between a class and the members that serve it; members stay the class's own (decided with the person, 2026-12-02) |
+| `cdd_guidance/practices/clean_engineering/clean_engineering.md`, model Guidance | "Gather a class's members by the concept they serve, when it has more than one" |
+| `cdd_guidance/practices/clean_engineering/model/concepts.py` | every format writes a `concept: Lines` comment, and a card a `// Lines` line, above the first member of each concept |
+
+### Domain terms
+
+- ++concept++ — the part of a class's responsibility a group of its members serves, named as the class's responsibility bullet names it.
+
+### Examples
+
+#### the bookshop's Cart
+
+| member | kind | concept |
+| --- | --- | --- |
+| ++id++ | property | |
+| ++lines++ | property | Lines |
+| ++addLine++ | operation | Lines |
+| ++total++ | property | Price |
+| ++applyVoucher++ | operation | Price |
+
+#### Scenario: Read each concept a class card names as a node holding its members
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the bookshop's model card of ++Cart++ writes ++id++ first, then ++lines++ and ++addLine++ under `// Lines`, then ++total++ and ++applyVoucher++ under `// Price`
+*When* the Knowledge Graph reads the bookshop project for Clean Engineering
+*Then* ++Cart++ holds the concepts Lines and Price, in that order
+  *And* Lines groups ++lines++ and ++addLine++, and Price groups ++total++ and ++applyVoucher++
+  *And* ++id++ belongs to no concept
+
+#### Scenario: Keep a concept's members the class's own
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the bookshop's model card of ++Cart++ gathers ++addLine++ under `// Lines`
+  *And* a step of Place Order invokes ++addLine++
+*When* the Knowledge Graph reads the bookshop project for Clean Engineering and Stories
+*Then* ++addLine++ is an operation of ++Cart++ with the same node as before it served a concept
+  *And* the step invokes that node
+
+#### Scenario: Read code's concept comments as the same concepts
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the bookshop's `cart.py` writes `# concept: Lines` above `lines` and above `add_line`, and `# concept: Price` above `total` and above `apply_voucher`
+*When* the Knowledge Graph reads the bookshop project for Clean Engineering
+*Then* the class Cart holds the concepts Lines and Price, each once
+  *And* Lines groups `lines` and `add_line`
+
+#### Scenario: Write a class's concepts back in every format
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the class ++Cart++ holds the concepts Lines and Price
+*When* the model is rendered to draw.io, a board, JSON, Python and TypeScript, and each is read back
+*Then* each reading holds ++Cart++ with the concepts Lines and Price grouping the same members

@@ -23,6 +23,7 @@ class OoadNode(ModelNode):
         ("Module", "CleanEngineeringModel"),
         ("Operation", "OoadClass"),
         ("Property", "OoadClass"),
+        ("Concept", "OoadClass"),
         ("Parameter", "Operation"),
         ("Invariant", "Operation"),
         ("Invariant", "Property"),
