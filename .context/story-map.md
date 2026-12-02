@@ -521,6 +521,10 @@ Built (2026-11-12): on the board, driven by its screen story in `story_tests/mov
 
 Requested (2026-11-23, after the person deleted share-read-only-projects-in-the-board-tools-spec from `.sessions/_backlog/` by hand); Built (2026-11-23): a selected Backlog card, or a selected child row inside its parent's card, offers Delete, which after one confirmation removes the item's markdown file, or its whole folder for a parent with its children or a ticket moved back, and redraws the Backlog without it; a child's file goes alone and its parent stays (`BacklogItem.delete`, `IdeaPlace.remove`, `backlog-item-view.tsx` `DeleteItemView`). Driven by the same three tiers.
 
+### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-comment-on-ticket)
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a ticket's card, as on a violation in its report, offers Add comment, which sends the person's comment to the chat with the ticket and its context: its name, title, stage, text and session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`).
+
 ### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-tag-ticket-session)
 
 Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "tagging sessions"): a person adds tags to a ticket's session, and the card shows them. Built today (checked 2026-11-11): none; `session.json` holds no tags (`sessions.py:276`).
@@ -792,6 +796,10 @@ Observed: Fix sends the chat the rule, the error at its file and line, and the c
 #### (S) Person --> [Accept Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-accept-report-violation)
 
 Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
+
+#### (S) Person --> [Comment On Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-comment-on-report-violation)
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
 
 #### (S) Board App --> [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band)
 
