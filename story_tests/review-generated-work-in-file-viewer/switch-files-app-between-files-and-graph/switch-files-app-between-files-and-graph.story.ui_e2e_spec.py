@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from expects import equal, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from mamba import after, before, context, description, it
 
 from files_app_browser import GRAPH_READ_MILLISECONDS, SHOWN_MILLISECONDS, TICKET_CODE, FilesStack, all_session_files, folders_opened_to, graph_view, line, lines_in_order, mark_on, marks_laid_out, open_branches, select, settled, shown_lines
@@ -46,6 +47,9 @@ def heads_expanded(page) -> list[str]:
 DELETE_TICKET_BRANCHES = ["Remove Tickets", "Retire Tickets", "Delete Ticket"]
 
 
+# A format chip pressed while the press before it still filters is pressed again, this many times, each given this long.
+PRESS_TRIES = 3
+PRESS_SETTLES_MILLISECONDS = 6000
 # Interaction: the fidelities the page lists for Filter Callouts Like The Graph: the story map, the scenarios and the code.
 STORIES_AND_CODE_FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,clean-engineering-code"
 # Interaction: the words of Delete Ticket's link to ticket.py, which name its callout on the rendered page.
@@ -60,10 +64,21 @@ def show_every_format(page) -> None:
     page.locator(".format-toggle").first.wait_for(timeout=SHOWN_MILLISECONDS)
     titles = page.locator('.format-toggle:not([aria-pressed="true"])').evaluate_all("chips => chips.map(chip => chip.title.split(':')[0])")
     for name in titles:
-        page.locator(f'.format-toggle[title^="{name}:"]').click()
-        page.locator(f'.format-toggle[title^="{name}:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
-        # A press while one is filtering starts nothing, so the next waits until the list is read again.
-        page.locator(".files-filtering").wait_for(state="detached", timeout=SHOWN_MILLISECONDS)
+        pressed_on(page, name)
+
+
+def pressed_on(page, name: str) -> None:
+    """Presses the format chip name until it shows selected: a press made while the one before is still filtering starts
+    nothing, and the Filtering note is not drawn on every view, so waiting for it to go cannot tell that the page is free."""
+    chip = page.locator(f'.format-toggle[title^="{name}:"]')
+    for _ in range(PRESS_TRIES):
+        chip.click()
+        try:
+            page.locator(f'.format-toggle[title^="{name}:"][aria-pressed="true"]').wait_for(timeout=PRESS_SETTLES_MILLISECONDS)
+            return
+        except PlaywrightTimeoutError:
+            continue
+    page.locator(f'.format-toggle[title^="{name}:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
 
 
 def listed_entry(page, path: str):
