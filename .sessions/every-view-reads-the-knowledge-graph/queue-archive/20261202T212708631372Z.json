@@ -1,0 +1,10 @@
+{
+  "chat": "c02a64d3-e05b-4eb1-831b-3fa764ac3137",
+  "taken_off": "2026-12-02T21:27:08.631372+00:00",
+  "prompts": [
+    {
+      "id": "38b71bab44fb",
+      "text": "Ask the person whether to merge `knowledge-graph-improvements` / `origin/every-view-reads-the-knowledge-graph` into the cached branch first."
+    }
+  ]
+}

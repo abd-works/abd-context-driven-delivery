@@ -1,0 +1,10 @@
+{
+  "chat": "c02a64d3-e05b-4eb1-831b-3fa764ac3137",
+  "taken_off": "2026-12-02T21:27:04.723469+00:00",
+  "prompts": [
+    {
+      "id": "ce9da541dec6",
+      "text": "For each refactor in order: failing spec \u2192 change \u2192 `scripts/test.ps1 -Suite unit` on the touched specs \u2192 commit and push to `cached-knowledge-graph-that-filters-never-rebuild`."
+    }
+  ]
+}
