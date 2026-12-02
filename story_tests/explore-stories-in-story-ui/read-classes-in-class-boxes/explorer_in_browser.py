@@ -58,17 +58,20 @@ if (explorer.componentDidMount) explorer.componentDidMount();
 """
 
 
-def explorer_page(explorer: str) -> str:
-    """The explorer page, the text of a rendered `explorer.dc.html`, as one HTML page a plain browser runs."""
+def explorer_page(explorer: str, graph: str = "") -> str:
+    """The explorer page, the text of a rendered `explorer.dc.html`, as one HTML page a plain browser runs, after the
+    graph the canvas carries beside it (graph, the text of `project/graph.js`), which the explorer reads each class's
+    card and examples from, as the canvas loads it before the explorer's logic."""
     style = re.search(r"<helmet>([\s\S]*?)</helmet>", explorer).group(1)
     body = re.sub(r"<helmet>[\s\S]*?</helmet>", "", re.search(r"<x-dc>([\s\S]*?)</x-dc>", explorer).group(1))
     script = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', explorer).group(1)
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Story explorer</title>{style}</head>'
-            f'<body><template id="dc">{body}</template><div id="root"></div><script>{_RUNTIME}\n{script}\n{_START}</script></body></html>')
+            f'<body><template id="dc">{body}</template><div id="root"></div><script>{graph}</script>'
+            f'<script>{_RUNTIME}\n{script}\n{_START}</script></body></html>')
 
 
-def write_explorer_page(explorer: str, folder: Path) -> Path:
-    """Write the explorer page into folder, and answer where it is."""
+def write_explorer_page(explorer: str, folder: Path, graph: str = "") -> Path:
+    """Write the explorer page, with the graph the canvas carries beside it, into folder, and answer where it is."""
     page = folder / "explorer.html"
-    page.write_text(explorer_page(explorer), encoding="utf-8")
+    page.write_text(explorer_page(explorer, graph), encoding="utf-8")
     return page

@@ -5,6 +5,7 @@ import json
 from expects import equal, expect
 
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, LinkedTermsProject
+from cdd_guidance.practices.ux.model.claude_design.canvas_graph import facts_on_nodes
 from story_test import given, scenario, story, then, when
 
 # Epic: Explore Stories In Story UI
@@ -16,8 +17,10 @@ from story_test import given, scenario, story, then, when
 # on pml-web's Choose Lines.
 
 
-def _cards_of(page: str) -> dict:
-    return json.loads(page.split("classCards() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+def _cards_of(project) -> dict:
+    """Each class's card, from the graph the canvas carries beside the explorer (project/graph.js), keyed by the class
+    node's id, as the explorer page reads them."""
+    return facts_on_nodes(project.graph_script(), "card")
 
 
 # Story: Open More Class Boxes To The Right
@@ -26,7 +29,7 @@ with story("Open More Class Boxes To The Right"):
     with scenario("A class a box names opens its own box"):
         with given("Cart's class box names Line in its model"):
             self.project = LinkedTermsProject()
-            self.cards = _cards_of(self.project.explorer())
+            self.cards = _cards_of(self.project)
         with when("the Person opens Line inside Cart's box"):
             self.opened = self.cards[CART_CARD]["links"]["line"]
         with then("Line's class box opens to the right of Cart's, as it would from a step"):
