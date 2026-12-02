@@ -110,6 +110,8 @@ with description("Review Files In Files App") as self:
         with context("Story: List This Session Or All Session Files, Scenario: List this session's own files in a folder with no git, Example: a plain folder"):
             with before.all:
                 self.page = self.stack.open(PLAIN_WORK, STORY_MAP_FIDELITIES)
+                self.page.get_by_role("button", name="This session", exact=True).click()
+                folders_opened_to(self.page, PLAIN_SKETCH)
                 self.page.locator(f'button.file-entry[title="{PLAIN_SKETCH}"]').wait_for(timeout=SHOWN_MILLISECONDS)
 
             with after.all:
