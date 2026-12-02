@@ -785,8 +785,32 @@ class Step(CodeHeld):
             continuation.record(recording, file, node)
 
     def _node_id(self, lines: "Source") -> str:
-        """Its graph id: its kind, file, line, and a checksum of its name, so it keeps the same id in every process."""
-        return f"stories:{self.recorded_type}:{lines.file}:{lines.start_line}:{self._name_checksum}"
+        """Its graph id: its kind, file, the scenario it sits in, and a checksum of its name, with its count among the
+        scenario's steps of the same name when it is not the first, so it keeps the same id in every process and while
+        lines are added above it; a UX map refers to a step by this id."""
+        count = self._same_named_before()
+        return f"stories:{self.recorded_type}:{lines.file}:{self._scenario_name}:{self._name_checksum}" + (f":{count + 1}" if count else "")
+
+    @property
+    def _scenario_name(self) -> str:
+        """The name of the scenario or background the step sits in, through the steps it continues."""
+        owner = self.parent
+        while isinstance(owner, Step):
+            owner = owner.parent
+        return getattr(owner, "name", "") or ""
+
+    def _same_named_before(self) -> int:
+        """How many of its scenario's steps before it have its recorded name."""
+        owner = self.parent
+        while isinstance(owner, Step):
+            owner = owner.parent
+        count = 0
+        for step in _step_lines(list(getattr(owner, "steps", []) or [])):
+            if step is self:
+                return count
+            if step.recorded_name == self.recorded_name and step.recorded_type == self.recorded_type:
+                count += 1
+        return count
 
     @property
     def _name_checksum(self) -> int:

@@ -27,6 +27,18 @@ from harness.guidance.practice_formats import Written
 
 # The names a UX map's JSON file goes by.
 _MAP_FILE_NAMES = ("ux-map.json", "ux.json")
+
+
+def _is_slice_text(text: str) -> bool:
+    """Whether text is a UX map kept as the knowledge graph's slice."""
+    from cdd_guidance.practices.ux.model.graph_slice import is_graph_slice
+
+    try:
+        return is_graph_slice(json.loads(text))
+    except json.JSONDecodeError:
+        return False
+
+
 # The kind a Story Demo control's record names, so it reads back as one.
 _STORY_DEMO = "StoryDemoControl"
 
@@ -230,8 +242,10 @@ class JsonUxMap(UxMap):
     not_a_map_failures = (json.JSONDecodeError,)
 
     def reads_file(self, file: Path, text: str) -> bool:
-        """A JSON file named as a UX map is, ``ux-map.json`` or ``ux.json``; any other JSON file is something else."""
-        return file.name in _MAP_FILE_NAMES
+        """A JSON file named as a UX map is, ``ux-map.json`` or ``ux.json``, that holds the nested map; a map kept as
+        the knowledge graph's slice (``graph_slice.py``) is restored by the UX reading, and any other JSON file is
+        something else."""
+        return file.name in _MAP_FILE_NAMES and not _is_slice_text(text)
     screen_type = JsonScreen
     region_type = JsonRegion
     control_type = JsonControl

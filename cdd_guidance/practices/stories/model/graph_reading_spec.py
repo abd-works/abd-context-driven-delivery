@@ -131,6 +131,34 @@ with description("the steps and examples of a story map read into the graph") as
         expect(self.reading.is_used_from_elsewhere(self.read.nodes("Scenario")[0])).to(equal(False))
 
 
+def _step_ids(scenarios: str) -> dict:
+    """Each step's text and graph id, read from a folder holding the story map and scenarios."""
+    fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: scenarios})
+    read = fixture.practice.reading.in_graph
+    return {node.get_fact("text"): node.node_id for kind in ("Given", "When", "Then") for node in read.nodes(kind)}
+
+
+with description("a step's graph id, which a UX map refers to the step by") as self:
+    with before.all:
+        written = _scenarios_of("Place Order", "Cancel Order")
+        self.ids = _step_ids(written)
+        self.moved = _step_ids(written.replace("#### Scenario: Order one book\n\n", "#### Scenario: Order one book\n\nA note above the steps.\n\n"))
+
+    with it("should stay the same when lines are added above the step"):
+        expect(self.moved).to(equal(self.ids))
+
+    with it("should name the step's scenario, not its line"):
+        expect(self.ids["the Customer cancels the order"]).to(equal(
+            f"stories:When:{_SCENARIOS_FILE}:Cancel an open order:" + self.ids["the Customer cancels the order"].rsplit(":", 1)[1]))
+
+    with it("should count a step whose name another step of its scenario already has"):
+        twice = _scenarios_of("Place Order", "Cancel Order").replace(
+            "*Then* the order holds one line\n", "*Then* the order holds one line\n*Then* the order holds one line\n")
+        fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: twice})
+        ids = sorted(node.node_id for node in fixture.practice.reading.in_graph.nodes("Then") if node.get_fact("text") == "the order holds one line")
+        expect((len(ids), ids[1] == ids[0] + ":2")).to(equal((2, True)))
+
+
 _THIN_SLICE = """# Thin slicing
 
 ## Increments

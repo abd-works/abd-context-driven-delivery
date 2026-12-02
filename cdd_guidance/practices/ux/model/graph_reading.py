@@ -27,6 +27,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import StoryLink
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
@@ -51,6 +52,8 @@ _PATH_SEPARATOR = "."
 _SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"), ("Step", "showsSteps", "step_keys"))
 # The fact a screen or control keeps of each step it keeps a state at, as its file writes them.
 _STEP_STATES_FACT = "step_states"
+# The names a UX map file kept as the knowledge graph's slice goes by.
+_SLICE_FILE_NAMES = ("ux.json", "ux-map.json")
 # The node types that serve stories: a screen, and each kind of control on it.
 _SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 
@@ -109,11 +112,21 @@ class UxReading(PracticeReading):
                     _RecordedMap(self, file).record()
                 except map_files.not_a_map_failures as reason:
                     unread.append({"file": file.relative, "reason": str(reason)})
+        self._restore_slices(map_files.slices())
         if unread:
             self.in_graph.root.set_fact(UNREAD_FILES_FACT, unread)
         _ServedStoryLinks(self).link()
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
+
+
+    def _restore_slices(self, slices: list[tuple[str, str]]) -> None:
+        """Restore each UX map kept as the knowledge graph's slice: every slice's nodes, then their edges, which point
+        into the practices read before UX."""
+        restorer = UxGraphSlice(self.graph)
+        held = [restorer.restore_nodes(relative, text) for relative, text in slices]
+        for saved in held:
+            restorer.restore_links(saved)
 
 
 class _UxMapFile:
@@ -176,6 +189,21 @@ class _UxMapFiles:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
         with for text that is not its format, and a link to a screen the map lacks."""
         return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap)
+
+    def slices(self) -> list[tuple[str, str]]:
+        """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""
+        root = self._reading.root.resolve()
+        found = []
+        for path in self._candidates(root):
+            if path.name not in _SLICE_FILE_NAMES:
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+                if is_graph_slice(json.loads(text)):
+                    found.append((path.relative_to(root).as_posix(), text))
+            except (OSError, ValueError):
+                continue
+        return found
 
     def found(self) -> Iterator[_UxMapFile]:
         root = self._reading.root.resolve()

@@ -418,3 +418,41 @@ with description("a project's story screens, placed from the UX map on the knowl
     with it("should show the first story the screen shows, at its own artboard"):
         screen = self.screens["order-plan"]
         expect((screen.title, screen.story, screen.artboard)).to(equal(("Order Plan", "Order Plan", "/screens/order-plan.dc.html")))
+
+
+with description("a project's story canvas whose ux.json is the UX map's slice of the knowledge graph") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-slice-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
+        nested = graph_of(self.root)
+        self.nested_screens = project_canvas(self.root, nested, RecordedFixtures()).story_screens(order_screen())
+        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux.json"))
+        self.graph = graph_of(self.root)
+        canvas = project_canvas(self.root, self.graph, RecordedFixtures())
+        self.screens = canvas.story_screens(order_screen())
+        rendered = canvas.render({"order-plan": self.screens["order-plan"]})
+        self.carried = json.loads((rendered.version.folder / "project" / "graph.json").read_text(encoding="utf-8"))
+        self.written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should place every screen as the nested map does"):
+        expect({slug: (screen.positions, screen.story_position) for slug, screen in self.screens.items()}).to(
+            equal({slug: (screen.positions, screen.story_position) for slug, screen in self.nested_screens.items()}))
+
+    with it("should carry the graph in the canvas's own folder, holding the UX map and the story map"):
+        expect(sorted(self.carried["practices"])).to(equal(["stories", "ux"]))
+
+    with it("should carry each step group's state on the edge from its screen to the step's node"):
+        states = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps" and "state" in edge.get("facts", {})]
+        step_ids = {node["node_id"] for node in self.carried["practices"]["stories"]["nodes"]}
+        expect((len(states), all(edge["child"] in step_ids for edge in states))).to(equal((3, True)))
+
+    with it("should write ux.json back as the slice, naming the screen's prototype"):
+        screen = next(node for node in self.written["practices"]["ux"]["nodes"] if node["name"] == "order-plan")
+        expect(screen["facts"]["prototype"]).to(equal("screens/order-plan.dc.html"))
