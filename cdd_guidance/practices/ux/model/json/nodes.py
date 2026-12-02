@@ -27,13 +27,28 @@ from harness.guidance.practice_formats import Written
 
 # The names a UX map's JSON file goes by.
 _MAP_FILE_NAMES = ("ux-map.json", "ux.json")
+
+
+def _is_slice_text(text: str) -> bool:
+    """Whether text is a UX map kept as the knowledge graph's slice."""
+    from cdd_guidance.practices.ux.model.graph_slice import is_graph_slice
+
+    try:
+        return is_graph_slice(json.loads(text))
+    except json.JSONDecodeError:
+        return False
+
+
 # The kind a Story Demo control's record names, so it reads back as one.
 _STORY_DEMO = "StoryDemoControl"
 
 
 class JsonServesStories(ServesStories):
     """What a screen or a control serves as the JSON document writes it: the stories, scenarios, and steps, each a
-    list of names or of markdown links."""
+    list of names or of markdown links. A step the node keeps a state at is written as ``{"step": key, "state": {...}}``,
+    the settings that place the screen for the step group ending on that step, so the state stays with the step it
+    belongs to however the scenario's other steps change; ``"examples"`` gives an outline row's own state, by the row's
+    name."""
 
     def read_served(self, record: dict[str, Any]) -> None:
         for story in record.get("story_names", []):
@@ -41,10 +56,14 @@ class JsonServesStories(ServesStories):
         for scenario in record.get("scenario_names", []):
             self.show_scenario(scenario)
         for step in record.get("step_names", []):
-            self.show_step(step)
+            if isinstance(step, dict):
+                self.show_step(step.get("step", ""), step.get("state"), step.get("examples"))
+            else:
+                self.show_step(step)
 
     def served_record(self) -> dict[str, Any]:
-        return {"story_names": self.story_keys, "scenario_names": self.scenario_keys, "step_names": self.step_keys}
+        steps = [link.state_record() if link.keeps_state else link.written for link in self.links_of("Step")]
+        return {"story_names": self.story_keys, "scenario_names": self.scenario_keys, "step_names": steps}
 
 
 class JsonControl(Control, JsonServesStories):
@@ -149,6 +168,7 @@ class JsonScreen(Screen, JsonServesStories):
         self.domain_concepts = list(record.get("domain_concepts", []))
         self.image = record.get("image", "")
         self.prototype = record.get("prototype", "")
+        self.state = dict(record.get("state") or {})
         for index, region in enumerate(record.get("regions", [])):
             self.append_region(ux_map.region_type.from_record(region, index, ux_map))
 
@@ -165,6 +185,7 @@ class JsonScreen(Screen, JsonServesStories):
             "domain_concepts": list(self.domain_concepts),
             "image": self.image,
             "prototype": self.prototype,
+            **({"state": dict(self.state)} if self.state else {}),
             "regions": [region.as_record() for region in self.regions],
         }
 
@@ -221,8 +242,10 @@ class JsonUxMap(UxMap):
     not_a_map_failures = (json.JSONDecodeError,)
 
     def reads_file(self, file: Path, text: str) -> bool:
-        """A JSON file named as a UX map is, ``ux-map.json`` or ``ux.json``; any other JSON file is something else."""
-        return file.name in _MAP_FILE_NAMES
+        """A JSON file named as a UX map is, ``ux-map.json`` or ``ux.json``, that holds the nested map; a map kept as
+        the knowledge graph's slice (``graph_slice.py``) is restored by the UX reading, and any other JSON file is
+        something else."""
+        return file.name in _MAP_FILE_NAMES and not _is_slice_text(text)
     screen_type = JsonScreen
     region_type = JsonRegion
     control_type = JsonControl
@@ -251,6 +274,7 @@ class JsonUxMap(UxMap):
     def _read_record(self, document: dict[str, Any]) -> None:
         with self.batch_schema_sync():
             self.scope = document.get("scope", "")
+            self.position_settings = list(document.get("position_settings", []))
             self.story_references = document.get("story_references", [])
             self.object_references = document.get("object_references", [])
             self.context.notes = list(document.get("notes", []))
@@ -288,6 +312,7 @@ class JsonUxMap(UxMap):
             "object_references": self.object_references.as_list(),
             "notes": list(self.context.notes),
             "invariants": list(self.context.invariants),
+            **({"position_settings": list(self.position_settings)} if self.position_settings else {}),
             "screens": [screen.as_record() for screen in self.screens],
             "transitions": [transition.as_record() for transition in self.transitions],
             "content_types": [content_type.as_record() for content_type in self.content_types],

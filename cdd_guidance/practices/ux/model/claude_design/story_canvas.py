@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 from urllib.parse import quote, urlencode
 
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
+from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT, CanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
 from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
@@ -152,8 +153,11 @@ class StoryCanvasSetup:
     (``ux-mockup``), so the canvas names itself as its file does."""
 
     def __init__(self, story_graph: "StoryCanvasGraph", workspace: Optional[str] = None, ux_map: Optional[UxMap] = None,
-                 sources: Optional[Dict[str, str]] = None, title: str = "") -> None:
+                 sources: Optional[Dict[str, str]] = None, title: str = "", ux_file: Optional[str] = None) -> None:
         self.story_graph = story_graph
+        # The file the UX map was read from, named from the UX practice's root, whose nodes the canvas's graph carries;
+        # none carries every UX map the graph holds.
+        self.ux_file = ux_file
         self.title = title
         self.ux_map = ux_map
         self.sources = dict(sources or {})
@@ -182,6 +186,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         self.story_graph = setup.story_graph
         self.screen_map = self._screen_map(setup.ux_map)
         self.sources = dict(setup.sources)
+        self.ux_file = setup.ux_file
         self.canvas = DesignCanvas(setup.title or "Story Map", setup.project)
 
     def drawn_from_graph(self) -> "ClaudeDesignStoryMap":
@@ -197,7 +202,14 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     # -- canvas ---------------------------------------------------------------------------
 
     def files(self) -> Dict[str, str]:
-        return self.drawn.files()
+        """Every file of the canvas, and the knowledge graph it carries (``canvas_graph.py``), which the explorer reads
+        each class's card and examples from."""
+        return {**self.drawn.files(), f"project/{GRAPH_SCRIPT}": self.canvas_graph.script()}
+
+    @cached_property
+    def canvas_graph(self) -> CanvasGraph:
+        """The graph this canvas carries in its folder, with each class's card and examples table on its node."""
+        return CanvasGraph(self.story_graph.graph, self.ux_file, self.story_graph.class_cards.shown(), self.story_graph.example_tables.shown())
 
     @cached_property
     def drawn(self) -> DesignCanvas:
@@ -345,11 +357,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         template = _EXPLORER_TEMPLATE.read_text(encoding="utf-8")
         heads = [f'<link rel="stylesheet" href="{href}">' for href in self._stylesheets()]
         heads += [f'<script src="{src}"></script>' for src in self._screen_scripts()]
+        heads += [f'<script src="../{GRAPH_SCRIPT}"></script>']
         heads += [f'<script src="../{script}"></script>' for script in self._fixture_scripts()]
         return (template.replace("__STYLESHEETS__", "\n".join(heads))
                 .replace("__IMPORTS__", "\n".join(self._imports()))
-                .replace("__CARDS__", json.dumps(self.story_graph.class_cards.shown(), ensure_ascii=False))
-                .replace("__EXAMPLES__", json.dumps(self.story_graph.example_tables.shown(), ensure_ascii=False))
                 .replace("__TESTS_SCRIPT__", json.dumps(self.tests_script))
                 .replace("__DATA__", json.dumps(tree, ensure_ascii=False)))
 
@@ -381,11 +392,22 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return entry
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
+        """The scenario's step groups as the explorer's tree holds them (``_grouped``), and the first prototype the
+        screens they end on name."""
+        groups, prototype = self._grouped(story, scenario)
+        return [self._group_entry(group) for group in groups], prototype
+
+    def step_groups_of(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[List[Step]]:
+        """The steps of each group the explorer lists for scenario, in order: the groups a screen's ``stepIndex``
+        counts, so the state a screen keeps at a step is the state of the group that holds it."""
+        return [list(group.steps) for group in self._grouped(story, scenario)[0]]
+
+    def _grouped(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List["_StepGroup"], str]:
         """The scenario's steps, grouped so each group ends on a step a screen shows, with that screen's images and the
         group's kind (``k``); and the first prototype those screens name. A screen that shows the story or the scenario
-        but names none of its steps shows each step that ends an action (``one-group-per-action``). A group's kind is
-        ``when`` when the Customer acts in it (it holds a When step), else the phase of its last step, so a screen
-        knows on which group to type in what the Customer enters."""
+        but names none of the scenario's steps shows each step that ends an action (``one-group-per-action``). A group's
+        kind is ``when`` when the Customer acts in it (it holds a When step), else the phase of its last step, so a
+        screen knows on which group to type in what the Customer enters."""
         groups: List[_StepGroup] = []
         waiting = _StepGroup()
         prototype = ""
@@ -405,7 +427,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             groups[-1].take_all(waiting)
         elif waiting.lines:
             groups.append(waiting)
-        return [self._group_entry(group) for group in groups], prototype
+        return groups, prototype
 
     def _group_entry(self, group: "_StepGroup") -> dict:
         """The group as the explorer's tree holds it, with the domain terms its steps name a class by, each with the key
@@ -421,10 +443,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return entry
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
-        """The screens that show the scenario or its story and name none of the steps they show, so CDD derives them."""
+        """The screens that show the scenario or its story and name none of the scenario's steps, so CDD derives the
+        scenario's groups for them; a screen that names steps of other scenarios still has this one's derived."""
+        named = [screen for step, _ in _phased_steps(scenario) for screen in self.shown_on(step)]
         found: List[Screen] = []
         for screen in [*self.shown_on(scenario), *self.shown_on(story)]:
-            if not screen.step_keys and screen not in found:
+            if not any(screen is held for held in named) and screen not in found:
                 found.append(screen)
         return found
 

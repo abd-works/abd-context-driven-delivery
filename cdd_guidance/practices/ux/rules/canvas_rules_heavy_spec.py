@@ -160,8 +160,8 @@ with description("a UX map checked against the positions-hold-no-data rule"):
                      canvas.COMPONENT_ARTBOARD: canvas.SHOP_COMPONENT}
             expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([]))
 
-    with context("whose project accepts a text setting as a position by name"):
+    with context("whose UX map keeps a text setting as a position by name"):
         with it("should pass"):
             files = {_SCREEN: canvas.positioned_screen({"Add the first line": [{"page": "catalog", "theme": "dark"}]}),
-                     canvas.COMPONENT_ARTBOARD: canvas.SHOP_COMPONENT, canvas.ACCEPTED_POSITIONS: '{"accepted": ["theme"]}'}
+                     canvas.COMPONENT_ARTBOARD: canvas.SHOP_COMPONENT, canvas.UX_MAP: canvas.ux_map_json(position_settings=("theme",))}
             expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([]))

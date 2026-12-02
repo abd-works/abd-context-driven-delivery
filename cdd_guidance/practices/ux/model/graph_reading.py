@@ -27,7 +27,8 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
-from cdd_guidance.practices.ux.model.shown_places import RUN_BY
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
+from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import StoryLink
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
@@ -49,6 +50,10 @@ _PATH_SEPARATOR = "."
 # The kind of story node a screen or a control serves under each of its edges, and the fact that keeps what it serves
 # as its file writes it.
 _SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"), ("Step", "showsSteps", "step_keys"))
+# The fact a screen or control keeps of each step it keeps a state at, as its file writes them.
+_STEP_STATES_FACT = "step_states"
+# The names a UX map file kept as the knowledge graph's slice goes by.
+_SLICE_FILE_NAMES = ("ux.json", "ux-map.json")
 # The node types that serve stories: a screen, and each kind of control on it.
 _SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 
@@ -107,11 +112,21 @@ class UxReading(PracticeReading):
                     _RecordedMap(self, file).record()
                 except map_files.not_a_map_failures as reason:
                     unread.append({"file": file.relative, "reason": str(reason)})
+        self._restore_slices(map_files.slices())
         if unread:
             self.in_graph.root.set_fact(UNREAD_FILES_FACT, unread)
         _ServedStoryLinks(self).link()
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
+
+
+    def _restore_slices(self, slices: list[tuple[str, str]]) -> None:
+        """Restore each UX map kept as the knowledge graph's slice: every slice's nodes, then their edges, which point
+        into the practices read before UX."""
+        restorer = UxGraphSlice(self.graph)
+        held = [restorer.restore_nodes(relative, text) for relative, text in slices]
+        for saved in held:
+            restorer.restore_links(saved)
 
 
 class _UxMapFile:
@@ -174,6 +189,21 @@ class _UxMapFiles:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
         with for text that is not its format, and a link to a screen the map lacks."""
         return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap)
+
+    def slices(self) -> list[tuple[str, str]]:
+        """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""
+        root = self._reading.root.resolve()
+        found = []
+        for path in self._candidates(root):
+            if path.name not in _SLICE_FILE_NAMES:
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+                if is_graph_slice(json.loads(text)):
+                    found.append((path.relative_to(root).as_posix(), text))
+            except (OSError, ValueError):
+                continue
+        return found
 
     def found(self) -> Iterator[_UxMapFile]:
         root = self._reading.root.resolve()
@@ -298,13 +328,23 @@ class _ServedStoryLinks(_LinksAcrossPractices):
 
     def _link_served(self, node: Node) -> None:
         folders = self._folders_written_from(node)
+        states = {kept["step"]: kept for kept in node.get_fact(_STEP_STATES_FACT) or []}
         for kind, edge, fact in _SHOWN:
             for written in node.get_fact(fact) or []:
                 link = StoryLink.from_shown(kind, written)
                 shown = link.found_in(self._written, self._story_tree, folders) if self._story_tree is not None else None
                 if shown is not None:
-                    self._graph.edges.relate(edge, node, shown)
-                    self._graph.edges.relate("shownOn", shown, node)
+                    facts = self._state_facts(shown, states[written]) if kind == "Step" and written in states else None
+                    self._graph.edges.relate(edge, node, shown, facts)
+                    self._graph.edges.relate("shownOn", shown, node, facts)
+
+    def _state_facts(self, step: Node, kept: dict) -> dict:
+        """The facts a step's edges keep of the state kept for it: its own, and each example row's, the row found by its
+        name among the examples of the step's scenario, so the edge holds the row's node."""
+        scenario = self._story_tree.scenario_of(step)
+        rows = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else {}
+        examples = {rows[name].node_id: state for name, state in (kept.get("examples") or {}).items() if name in rows}
+        return step_state_facts(kept.get("state"), examples)
 
 
     def _folders_written_from(self, node: Node) -> list[Path]:

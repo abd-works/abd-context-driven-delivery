@@ -25,8 +25,6 @@ SCREENS = "screens"
 EXPLORER = "explorer.dc.html"
 # The canvas's own runtime, which Claude Design supplies beside every screen.
 CANVAS_RUNTIME = ("screens/support.js",)
-# The file in the UX practice's root that names the settings a project keeps as positions though they hold text.
-ACCEPTED_POSITIONS_FILE = "position-settings.json"
 
 
 def screen_artboards(canvas: PortedCanvas) -> Iterator[tuple[str, ScreenArtboard]]:
@@ -107,8 +105,8 @@ class PositionsHoldNoData(PracticeGraphRule):
     """A screen's positions say only where the screen is (a page, an open sheet, a choice among the component's own
     options), because every value a reader sees comes from the scenario's fixtures. A setting is a position when its
     value is true or false, or one of the options the component's data-props give that setting; text, a number, or a
-    value the component does not offer is example data, reported by screen, setting and scenario, unless the project
-    names the setting in ``position-settings.json`` in the UX practice's folder."""
+    value the component does not offer is example data, reported by screen, setting and scenario, unless the UX map
+    names the setting among its ``position_settings``."""
 
     slug = "positions-hold-no-data"
     node_types = ("UxMap",)
@@ -117,7 +115,7 @@ class PositionsHoldNoData(PracticeGraphRule):
         canvas = ported_canvas(node)
         if canvas is None:
             return []
-        accepted = _accepted_positions(Path(node.source.root, node.source.file).parent)
+        accepted = {name for name in node.get_fact("position_settings") or [] if isinstance(name, str)}
         findings = []
         for slug, artboard in screen_artboards(canvas):
             settings: dict = {}
@@ -149,14 +147,3 @@ def _is_position(value, setting: Optional[dict]) -> bool:
         return value in ((setting or {}).get("options") or [])
     return False
 
-
-def _accepted_positions(ux_folder: Path) -> set[str]:
-    """The settings the project keeps as positions though their values are text or numbers."""
-    file = ux_folder / ACCEPTED_POSITIONS_FILE
-    if not file.is_file():
-        return set()
-    try:
-        held = json.loads(file.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return set()
-    return {name for name in (held.get("accepted") or []) if isinstance(name, str)} if isinstance(held, dict) else set()

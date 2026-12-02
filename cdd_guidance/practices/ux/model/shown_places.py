@@ -9,6 +9,7 @@ does. A control is placed on the screen whose region holds it, with the interact
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, StoryTree
@@ -21,6 +22,21 @@ SHOWN_ON = "shownOn"
 RUN_BY = "runBy"
 """The edge a step records to each Story Demo control that runs it, the back-edge of the control's ``storySteps``."""
 _SHOWN_EDGES = ("shows", "showsScenarios", "showsSteps", "storySteps")
+STATE_FACT = "state"
+"""The fact a step's ``showsSteps`` and ``shownOn`` edges keep of where the screen is for the step group that ends on
+that step: its settings as one JSON object, since an edge's facts are words."""
+
+
+EXAMPLE_STATES_FACT = "example_states"
+"""The fact those edges keep of each outline row's own state, by the row's node id."""
+
+
+def step_state_facts(state: Optional[dict], examples: Optional[dict] = None) -> dict:
+    """The facts a step's edges to a screen or control keep of its state and of each example row's, by node id."""
+    facts = {STATE_FACT: [json.dumps(state, sort_keys=True, ensure_ascii=False)]} if state is not None else {}
+    if examples:
+        facts[EXAMPLE_STATES_FACT] = [json.dumps(examples, sort_keys=True, ensure_ascii=False)]
+    return facts
 _CONTROL_TYPES = ("Control", "StoryDemoControl")
 
 
@@ -66,6 +82,27 @@ class ShownPlaces:
             if own:
                 return own
         return []
+
+    def state_at(self, step: "Node", screen: "Node", example: Optional["Node"] = None) -> Optional[dict]:
+        """Where screen is for the step group that ends on step: the state the ``showsSteps`` edge from screen, or from
+        a control on it, to step keeps for example, an outline's row, when it keeps one for that row, else for the step;
+        none when it keeps neither. It is found by the step's node, so a scenario whose other steps change or move keeps
+        each state at the step it was given for."""
+        for server in [screen, *self._controls_on(screen)]:
+            for edge in self._edges.from_parent("showsSteps", server):
+                if edge.child is not step:
+                    continue
+                rows = json.loads(edge.facts[EXAMPLE_STATES_FACT][0]) if EXAMPLE_STATES_FACT in edge.facts else {}
+                if example is not None and example.node_id in rows:
+                    return rows[example.node_id]
+                if STATE_FACT in edge.facts:
+                    return json.loads(edge.facts[STATE_FACT][0])
+        return None
+
+    @staticmethod
+    def state_of_screen(screen: "Node") -> dict:
+        """Where screen opens for its story when a step keeps no state of its own."""
+        return dict(screen.get_fact(STATE_FACT) or {})
 
     def shown_on(self, screen: "Node") -> List["Node"]:
         """Every story, scenario and step screen shows: what it and each control on it serve and run, and every scenario

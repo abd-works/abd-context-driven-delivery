@@ -28,27 +28,45 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
+from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.versions import CanvasVersion, CanvasVersions
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
 UX_MAP_FILE = "ux.json"
 WALK_FILE = "walk.md"
+
+
+# A placeholder an outline's name or steps write a column of its examples as: ${plan}, {plan} or <plan>.
+_PLACEHOLDER = re.compile(r"\$\{([^}]+)\}|\{([^}]+)\}|<([^>]+)>")
+
+
+def row_run_name(scenario: object, row: object) -> str:
+    """The name an outline's example row runs as on the canvas, the name its screen's positions are found by: the
+    outline's name with each placeholder it writes filled from the row, else ``<outline>: <row>``."""
+    values = {column: plain_words(str(value)) for column, value in getattr(row, "row", {}).items()}
+    name = scenario.name
+    if _PLACEHOLDER.search(name):
+        return _PLACEHOLDER.sub(lambda found: values.get((found.group(1) or found.group(2) or found.group(3)).strip(), found.group(0)), name)
+    return f"{name}: {plain_words(row.name)}"
 
 
 class CanvasFixtures(Protocol):
@@ -213,6 +231,75 @@ class ProjectStoryCanvas:
         walk_file = report.write(version.folder / WALK_FILE)
         return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map)
 
+    def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
+        """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that
+        keeps a state: screen, as the project configures every one (its markup and root class), titled from its slug,
+        showing the first story the screen shows, opening at the screen's own state (``story_position``), with its own
+        artboard, and at each scenario's positions (``positions_on``)."""
+        canvas = self.drawn(JsonUxMap().parse(self._ux_document()))
+        found: Dict[str, StoryScreen] = {}
+        for node in self._ux_map_screens():
+            positions = self.positions_on(canvas, node)
+            own = ShownPlaces.state_of_screen(node)
+            if not positions and not own:
+                continue
+            slug = str(node.get_fact("slug") or node.name)
+            stories = [edge.child.name for edge in self.graph.edges.from_parent("shows", node)]
+            found[slug] = dataclasses.replace(
+                screen, title=slug.replace("-", " ").title(), story=stories[0] if stories else slug,
+                positions=positions, story_position=own, artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
+        return found
+
+    def positions_on(self, canvas: ClaudeDesignStoryMap, screen: Node) -> Dict[str, List[dict]]:
+        """For each scenario that keeps a state on screen at one of its steps, one position per step group the explorer
+        lists (``ClaudeDesignStoryMap.step_groups_of``): the state the edge between screen and a step of the group keeps
+        (``ShownPlaces.state_at``), the group's last such step; a group with none keeps the state of the group before
+        it, the first such group the screen's own state. An outline's example row whose states differ from the
+        outline's has positions of its own, under the name the row runs as (``row_run_name``)."""
+        places = ShownPlaces(self.graph)
+        own = places.state_of_screen(screen)
+        positions: Dict[str, List[dict]] = {}
+        for story in canvas.descendants.stories():
+            for scenario in story.scenarios:
+                groups = canvas.step_groups_of(story, scenario)
+                outline = self._filled([self._state_of_group(places, canvas, group, screen) for group in groups], own)
+                if outline is not None:
+                    positions[scenario.name] = outline
+                for row in scenario.examples.values():
+                    node = canvas.story_graph.node_of(row)
+                    kept = self._filled([self._state_of_group(places, canvas, group, screen, node) for group in groups], own)
+                    if kept is not None and kept != outline:
+                        positions[row_run_name(scenario, row)] = kept
+        return positions
+
+    @staticmethod
+    def _filled(kept: List[Optional[dict]], own: dict) -> Optional[List[dict]]:
+        """kept, each group without a state of its own at the state of the group before it, the first at own; none when
+        no group keeps a state."""
+        if all(state is None for state in kept):
+            return None
+        filled: List[dict] = []
+        for state in kept:
+            filled.append(state if state is not None else (filled[-1] if filled else own))
+        return filled
+
+    @staticmethod
+    def _state_of_group(places: ShownPlaces, canvas: ClaudeDesignStoryMap, group: list, screen: Node,
+                        example: Optional[Node] = None) -> Optional[dict]:
+        for node in reversed(canvas.story_graph.nodes_of(group)):
+            state = places.state_at(node, screen, example)
+            if state is not None:
+                return state
+        return None
+
+    def _ux_map_screens(self) -> List[Node]:
+        """The screens of the graph read from ux.json in the UX root."""
+        ux = self.graph.practices.named("ux").reading.in_graph
+        root = Path(ux.source_root) if ux.source_root else self.ux_root
+        target = self._ux_map_file.resolve()
+        return [node for node in ux.nodes("Screen")
+                if node.source is not None and node.source.file and (root / node.source.file).resolve() == target]
+
     @cached_property
     def story_graph(self) -> StoryCanvasGraph:
         """The story map of the knowledge graph this canvas draws, with the screens, class cards and examples its parts
@@ -230,7 +317,7 @@ class ProjectStoryCanvas:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
         with each story's and scenario's place for the explorer's open request (``sources``)."""
         setup = StoryCanvasSetup(self.story_graph, workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
-                                 title=version.title if version is not None else "")
+                                 title=version.title if version is not None else "", ux_file=self._ux_file_in_graph)
         canvas = ClaudeDesignStoryMap(setup).drawn_from_graph()
         canvas.sources = self.sources(canvas)
         return canvas
@@ -266,9 +353,28 @@ class ProjectStoryCanvas:
     def _ux_map_file(self) -> Path:
         return self.ux_root / UX_MAP_FILE
 
+    @property
+    def _ux_file_in_graph(self) -> str:
+        """ux.json as the graph names its file: from the UX practice's root."""
+        ux = self.graph.practices.named("ux").reading.in_graph
+        root = Path(ux.source_root) if ux.source_root else self.ux_root
+        try:
+            return self._ux_map_file.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            return self._ux_map_file.name
+
+    @property
+    def _is_slice(self) -> bool:
+        """Whether ux.json keeps the UX map as the knowledge graph's slice (``graph_slice.py``)."""
+        try:
+            return is_graph_slice(json.loads(self._ux_map_file.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError):
+            return False
+
     def _ux_document(self) -> dict:
-        """The UX map as ux.json holds it. Stops with *UxMapNotFound* when there is none and *UxMapUnreadable* when it is
-        not a JSON object, each naming the file."""
+        """The UX map as ux.json holds it, nested as the json format writes it: a map kept as the knowledge graph's
+        slice is followed from its node on the graph (``UxGraphSlice.map_document``). Stops with *UxMapNotFound* when
+        there is none and *UxMapUnreadable* when it is not a JSON object, each naming the file."""
         file = self._ux_map_file
         if not file.is_file():
             raise UxMapNotFound(f"{file} is not there: the story canvas draws each story's screen from the UX map. Generate the UX "
@@ -279,6 +385,8 @@ class ProjectStoryCanvas:
             raise UxMapUnreadable(f"{file} is not a UX map's JSON ({unreadable}); mend it, then render again.") from unreadable
         if not isinstance(document, dict):
             raise UxMapUnreadable(f"{file} holds no UX map: its JSON is not an object; mend it, then render again.")
+        if is_graph_slice(document):
+            return UxGraphSlice(self.graph).map_document(self._ux_file_in_graph)
         return document
 
     @staticmethod
@@ -308,4 +416,11 @@ class ProjectStoryCanvas:
             slug = record.get("slug") or record.get("name")
             if slug in screens:
                 record["prototype"] = f"{SCREENS_FOLDER}/{slug}.dc.html"
+        if self._is_slice:
+            for node in self._ux_map_screens():
+                slug = str(node.get_fact("slug") or node.name)
+                if slug in screens:
+                    node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
+            self._ux_map_file.write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph), encoding="utf-8")
+            return
         self._ux_map_file.write_text(json.dumps(ux_document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

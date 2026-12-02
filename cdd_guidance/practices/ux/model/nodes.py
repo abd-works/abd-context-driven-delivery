@@ -94,9 +94,18 @@ class ServesStories(UxNode):
         """A scenario this node serves: the Scenario, or its key ``Story › Scenario``."""
         self.show("Scenario", scenario)
 
-    def show_step(self, step: Node | str) -> None:
-        """A step this node serves: the Step, or its key ``Story › Scenario › Step``."""
-        self.show("Step", step)
+    def show_step(self, step: Node | str, state: Optional[Mapping[str, Any]] = None,
+                  example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
+        """A step this node serves: the Step, or its key ``Story › Scenario › Step``, with the state the node is in for
+        the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
+        its own, by the row's name."""
+        self.show("Step", step, state, example_states)
+
+    @property
+    def step_states(self) -> List[dict]:
+        """Each step this node keeps a state at, as the formats write it: ``{"step": key, "state": {...}}``, with
+        ``"examples"`` when a row keeps its own."""
+        return [link.state_record() for link in self.links_of("Step") if link.keeps_state]
 
     @property
     def shows(self) -> List[Node]:
@@ -130,12 +139,15 @@ class ServesStories(UxNode):
         the key and the link target other holds for it."""
         for link in other._story_links:
             resolved = link.resolved_in(StoryTree.of_graph(other.graph)) if other.practice is not None else None
-            self.show(link.kind, resolved or link.written)
+            self.show(link.kind, resolved or link.written, link.state, link.example_states)
 
-    def show(self, kind: str, shown: Node | str) -> None:
+    def show(self, kind: str, shown: Node | str, state: Optional[Mapping[str, Any]] = None,
+             example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
         link = StoryLink.from_shown(kind, shown)
         if not link.key or any(held.key == link.key and held.target == link.target for held in self.links_of(kind)):
             return
+        link.state = dict(state) if state is not None else None
+        link.example_states = {row: dict(kept) for row, kept in (example_states or {}).items()}
         self._story_links.append(link)
         self._sync_schema_edges()
 
@@ -172,7 +184,7 @@ class Control(ServesStories):
     scenarios, and steps it serves. Each is set on the control once it is made."""
 
     _semantic_type_name = "Control"
-    graph_facts = ("control_type", "label", "bound_field", "states", "story_keys", "scenario_keys", "step_keys")
+    graph_facts = ("control_type", "label", "bound_field", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -248,7 +260,8 @@ class Screen(ServesStories):
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
     _semantic_type_name = "Screen"
-    graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "step_keys", "domain_terms", "prototype")
+    graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "step_keys", "step_states", "state",
+                   "domain_terms", "prototype")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A screen called name; its slug, layout, description, and the screen it is the chrome of are set on it once
@@ -263,6 +276,9 @@ class Screen(ServesStories):
         self.domain_concepts: List[str] = []
         self.image = ""
         self.prototype = ""
+        # Where the screen opens for its story when a scenario's step keeps no state of its own: the settings that place
+        # it, such as its page. A step's own state sits on the step's link (``step_states``).
+        self.state: dict = {}
         self.regions = ModelChildren(self, "regions")
 
     @property

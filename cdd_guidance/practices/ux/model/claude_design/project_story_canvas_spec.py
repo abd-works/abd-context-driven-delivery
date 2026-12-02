@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error, be_false, be_true
+from expects import contain, equal, expect, have_key, raise_error, be_false, be_true
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph reads
@@ -340,3 +340,120 @@ with description("a project's story canvas rendered in one call") as self:
             expect(lambda: ProjectStoryCanvas(project_root=Path("work/lern"), ux_root=Path("work/lern/ux"), stories_root=Path("work/lern/tests"),
                                               graph=self.graph, fixtures=RecordedFixtures(), walk_type=QuietWalk)).to(
                 raise_error(ProjectRootNotAbsolute, contain("work")))
+
+
+PLACED_SCENARIOS = """# Story: Order Plan
+
+#### Scenario: Customer orders two plans
+
+*Given* the **Customer** has an empty cart
+*When* the **Customer** orders the "Ace" plan
+*Then* the order holds the "Ace" plan
+*When* the **Customer** orders the "Atlas" plan
+*Then* the order holds the "Ace" and "Atlas" plans
+
+#### Scenario: Customer orders a plan
+
+*Given* the **Customer** has an empty cart
+*When* the **Customer** orders {example}
+*Then* the cart shows {outcome}
+
+#### Examples
+
+| example | outcome |
+| --- | --- |
+| the Ace plan | the Ace plan |
+| a plan no longer sold | the refusal |
+
+#### Scenario: Customer browses the plans
+
+*Given* the **Customer** has an empty cart
+*When* the **Customer** opens the plans
+*Then* the plans are listed
+"""
+
+_TWO_PLANS = "Order Plan › Customer orders two plans › "
+# The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
+# the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
+PLACED_UX_MAP = {"name": "Shop screens", "screens": [
+    {"name": "order-plan", "slug": "order-plan", "story_names": ["Order Plan"], "state": {"page": "plans"},
+     "step_names": [{"step": _TWO_PLANS + 'the **Customer** orders the "Ace" plan', "state": {"page": "plans", "sheet": "ace"}},
+                    _TWO_PLANS + 'the order holds the "Ace" plan',
+                    {"step": _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', "state": {"page": "order", "cartOpen": True}},
+                    "Order Plan › Customer orders a plan › the **Customer** orders {example}",
+                    {"step": "Order Plan › Customer orders a plan › the cart shows {outcome}", "state": {"page": "order"},
+                     "examples": {"a plan no longer sold": {"page": "plans", "error": "unsold"}}}]},
+    {"name": "browse-plans", "slug": "browse-plans", "story_names": []}]}
+
+
+with description("a project's story screens, placed from the UX map on the knowledge graph") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-screens-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
+        self.screens = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).story_screens(order_screen())
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should make a screen for each screen of the UX map that keeps a state, and none for one that keeps none"):
+        expect(list(self.screens)).to(equal(["order-plan"]))
+
+    with it("should open the screen at its own state for its story"):
+        expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
+
+    with it("should place each step group at the state its step's edge keeps, a group with none at the group before it"):
+        expect(self.screens["order-plan"].positions["Customer orders two plans"]).to(equal([
+            {"page": "plans", "sheet": "ace"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+
+    with it("should place an outline at the state its step keeps, and a row that keeps its own under the name the row runs as"):
+        positions = self.screens["order-plan"].positions
+        expect((positions["Customer orders a plan"], positions["Customer orders a plan: a plan no longer sold"])).to(equal((
+            [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
+
+    with it("should give a row that keeps no state of its own no positions of its own"):
+        expect(self.screens["order-plan"].positions).not_to(have_key("Customer orders a plan: the Ace plan"))
+
+    with it("should show the first story the screen shows, at its own artboard"):
+        screen = self.screens["order-plan"]
+        expect((screen.title, screen.story, screen.artboard)).to(equal(("Order Plan", "Order Plan", "/screens/order-plan.dc.html")))
+
+
+with description("a project's story canvas whose ux.json is the UX map's slice of the knowledge graph") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-slice-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
+        nested = graph_of(self.root)
+        self.nested_screens = project_canvas(self.root, nested, RecordedFixtures()).story_screens(order_screen())
+        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux.json"))
+        self.graph = graph_of(self.root)
+        canvas = project_canvas(self.root, self.graph, RecordedFixtures())
+        self.screens = canvas.story_screens(order_screen())
+        rendered = canvas.render({"order-plan": self.screens["order-plan"]})
+        script = (rendered.version.folder / "project" / "graph.js").read_text(encoding="utf-8")
+        self.carried = json.loads(script[len("window.CanvasGraph = "):].rstrip().rstrip(";"))
+        self.written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should place every screen as the nested map does"):
+        expect({slug: (screen.positions, screen.story_position) for slug, screen in self.screens.items()}).to(
+            equal({slug: (screen.positions, screen.story_position) for slug, screen in self.nested_screens.items()}))
+
+    with it("should carry the graph in the canvas's own folder, holding the UX map and the story map"):
+        expect(sorted(self.carried["practices"])).to(equal(["stories", "ux"]))
+
+    with it("should carry each step group's state on the edge from its screen to the step's node"):
+        states = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps" and "state" in edge.get("facts", {})]
+        step_ids = {node["node_id"] for node in self.carried["practices"]["stories"]["nodes"]}
+        expect((len(states), all(edge["child"] in step_ids for edge in states))).to(equal((3, True)))
+
+    with it("should write ux.json back as the slice, naming the screen's prototype"):
+        screen = next(node for node in self.written["practices"]["ux"]["nodes"] if node["name"] == "order-plan")
+        expect(screen["facts"]["prototype"]).to(equal("screens/order-plan.dc.html"))

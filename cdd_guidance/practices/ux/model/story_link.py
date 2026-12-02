@@ -31,6 +31,28 @@ class StoryLink:
         self.node = node
         # The file and heading the association was written with as a markdown link; none for one written by its key.
         self.target = ""
+        # Where the screen is while it shows this step: the settings that place it, such as the page or an open sheet,
+        # for the step group that ends on the step; an empty state keeps the screen as it opens. None for a link that
+        # keeps no state, whose step group shows the state of the group before it.
+        self.state: Optional[dict] = None
+        # The state of each example row of an outline that differs from the step's own, by the row's name, such as the
+        # row whose refusal opens an error page.
+        self.example_states: dict = {}
+
+    @property
+    def keeps_state(self) -> bool:
+        """Whether the link keeps a state for the step, or for any example row of it."""
+        return self.state is not None or bool(self.example_states)
+
+    def state_record(self) -> dict:
+        """The link as the formats write a step with a state: ``{"step": key, "state": {...}, "examples": {...}}``,
+        each part only when it keeps one."""
+        record: dict = {"step": self.written}
+        if self.state is not None:
+            record["state"] = dict(self.state)
+        if self.example_states:
+            record["examples"] = {row: dict(state) for row, state in self.example_states.items()}
+        return record
 
     @classmethod
     def from_shown(cls, kind: str, shown: Union[Node, str]) -> "StoryLink":

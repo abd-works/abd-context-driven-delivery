@@ -21,9 +21,11 @@ from harness.graph.graph import Graph
 project_root = Path("{{project root}}").resolve()
 
 # The knowledge graph the canvas is drawn from: the story map and its scenarios, the domain model their steps link, and
-# the UX map whose screens show them, each practice read from its root, as the session's graph reads them.
+# the UX map whose screens show them, each practice read from its root, as the session's graph reads them. It is read
+# again from the files on every render (force): a plain load reuses the saved graph in .context and would draw the UX
+# map and scenarios as they were when it was saved.
 graph = Graph()
-graph.load_working_copy(str(project_root), {"stories": "{{stories root}}", "ddd": "{{domain model root}}", "ux": "{{ux root}}"})
+graph.load_working_copy(str(project_root), {"stories": "{{stories root}}", "ddd": "{{domain model root}}", "ux": "{{ux root}}"}, force=True)
 
 # One screen for each story. The fixture bar has already run the scenario's Whens up to the step group on show; the
 # markup reads each domain object the steps bound under its own name ({{ order.… }}) and keeps only its position per
