@@ -9,9 +9,53 @@
   "stage_mark": "in-progress",
   "guidance": {
     "stages": [
-      "discovery",
-      "specification"
+      "discovery"
     ],
-    "version": 3
+    "version": 5
+  },
+  "practices": {
+    "stories": {
+      "fidelities": {
+        "story_map": {
+          "formats": [
+            "markdown",
+            "drawio",
+            "whiteboard"
+          ]
+        }
+      }
+    },
+    "ddd": {
+      "fidelities": {
+        "bounded_context": {
+          "formats": [
+            "markdown",
+            "drawio",
+            "whiteboard"
+          ]
+        }
+      }
+    },
+    "ux": {
+      "fidelities": {
+        "ia": {
+          "formats": [
+            "drawio",
+            "whiteboard"
+          ]
+        }
+      }
+    },
+    "clean_engineering": {
+      "fidelities": {
+        "modules": {
+          "formats": [
+            "markdown",
+            "drawio",
+            "whiteboard"
+          ]
+        }
+      }
+    }
   }
 }

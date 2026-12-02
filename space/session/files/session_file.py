@@ -238,6 +238,7 @@ class SessionFile:
         if lines > VIEWER_SHOWS_LINES:
             raise FileTooLongToShowError(self._text.path, lines)
         self._path = self._text.path
+        self._names_of_this_file: dict[tuple[str, Path | None], bool] = {}
 
     @property
     @data_field
@@ -339,7 +340,7 @@ class SessionFile:
 
     def _holds(self, source: Source) -> bool:
         """Whether source, named from its own root, sits in this file."""
-        return bool(source.file) and Path(source.root or self._session.work_root, source.file).resolve() == self._session.paths.path_named(self._path)
+        return bool(source.file) and Path(source.root or self._session.work_root, source.file).resolve() == self._located
 
     @property
     @data_field
@@ -460,11 +461,18 @@ class SessionFile:
         except SavedGraphOutdated:
             return None
 
+    @cached_property
+    def _located(self) -> Path:
+        """This file on disk, found once: every node a read holds is compared with it."""
+        return self._session.paths.path_named(self._path)
+
     def _is_this_file(self, named: str, folder: Path | None = None) -> bool:
         """Whether named, as a graph names a file (from folder, the session's root by default, or absolute), is this
-        file."""
+        file; each name looked up on disk once, since a read names the same few files on thousands of nodes."""
         if not named:
             return False
-        path = Path(named)
-        located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
-        return located.resolve() == self._session.paths.path_named(self._path)
+        if (named, folder) not in self._names_of_this_file:
+            path = Path(named)
+            located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
+            self._names_of_this_file[(named, folder)] = located.resolve() == self._located
+        return self._names_of_this_file[(named, folder)]

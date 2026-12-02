@@ -522,3 +522,15 @@
 2026-12-02T01:51:09Z tool session.debug_session dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1558
 2026-12-02T01:52:31Z tool prompt-queue.show dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1659
 2026-12-02T01:55:21Z tool app.open dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1659
+2026-12-02T01:56:17Z tool prompt-queue.show dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1680
+2026-12-02T01:57:23Z tool app.open dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1680
+2026-12-02T01:58:10Z tool prompt-queue.show dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1682
+2026-12-02T01:58:12Z tool prompt-queue.is_only_talk dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1682
+2026-12-02T01:58:24Z tool prompt-queue.add dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1710
+2026-12-02T01:59:00Z tool prompt-queue.show dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1756
+2026-12-02T01:59:01Z tool prompt-queue.is_only_talk dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1764
+2026-12-02T01:59:10Z tool prompt-queue.set_steps dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1778
+2026-12-02T01:59:10Z tool prompt-queue.show dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1778
+2026-12-02T01:59:51Z error session.toggle_guidance C:\dev\abd-cdd-cached-knowledge-graph-t\.sessions\cached-knowledge-graph-that-filters-never-rebuild\session.err 616 no-chat
+2026-12-02T02:01:53Z error session.toggle_guidance C:\dev\abd-cdd-cached-knowledge-graph-t\.sessions\cached-knowledge-graph-that-filters-never-rebuild\session.err 645 no-chat
+2026-12-02T02:02:15Z tool prompt-queue.set_steps dc07de35-0439-4957-878e-431f8e635739 C:\Users\thoma\.claude\projects\C--dev-abd-cdd-cached-knowledge-graph-t\dc07de35-0439-4957-878e-431f8e635739.jsonl 1-1870
