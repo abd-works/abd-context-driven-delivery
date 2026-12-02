@@ -9,9 +9,10 @@
   "stage_mark": "in-progress",
   "guidance": {
     "stages": [
-      "discovery"
+      "discovery",
+      "specification"
     ],
-    "version": 7
+    "version": 8
   },
   "practices": {
     "stories": {

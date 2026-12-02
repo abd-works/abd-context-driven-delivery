@@ -6,10 +6,11 @@ import json
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
+from expects import be_above_or_equal, be_below, be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -146,6 +147,14 @@ def judged(project: ProjectTools) -> None:
     project.report("sign-up", "stories-story-map-20261031T041200")
     (project.sessions / "sign-up" / "validation-reports" / "stories-story-map-20261031T041200.md").write_text(JUDGED_REPORT, encoding="utf-8")
 
+
+# A session folder of a few thousand files: modules of code, each part with its spec, and a module card.
+ROOT_FILES_MODULES = 40
+ROOT_FILES_PER_MODULE = 25
+# How long root_files asked again may hold the server over those files: every fidelity asked the disk for each code
+# file's real path, and its project's, again for each file, which took some 12 seconds here on a quiet machine; finding
+# each once takes under 2 there, and about 7 under the unit tier's eight parallel processes.
+ROOT_FILES_BUDGET_SECONDS = 10.0
 
 STORY_MAP_PASSED = (
     "2026-10-31T01:00:00Z generate /work stories story_map markdown stories no-chat",
@@ -985,6 +994,34 @@ with description("the board tools") as self:
 
                 with it("should name no DDD fidelity for code that only fits a DDD file pattern"):
                     expect([slug for slug in self.root_files["lib/billing/billing.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
+
+        # Reported 2026-12-02 (#116): root_files on a session working on the whole repository, some 6,000 files, held the
+        # cdd server's one interpreter for half a minute, so other chats' calls, such as board.overview, timed out. Every
+        # fidelity asked the file system for each code file's real path, and for its project's, again for each file.
+        with context("with a few thousand files under its root"):
+            with before.all:
+                def timed_root_files(project: ProjectTools) -> tuple[int, float]:
+                    sign_up(project)
+                    for module in range(ROOT_FILES_MODULES):
+                        folder = project.root / "src" / f"module_{module}"
+                        (folder / ".context").mkdir(parents=True)
+                        (folder / ".context" / "module-context.md").write_text("# Module\n", encoding="utf-8")
+                        for number in range(ROOT_FILES_PER_MODULE):
+                            (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
+                            (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
+                    project.call("ticket.root_files", ticket="sign-up")
+                    started = time.perf_counter()
+                    entries = project.call("ticket.root_files", ticket="sign-up")
+                    return len(entries), time.perf_counter() - started
+
+                self.listed, self.seconds = ProjectTools.answer_of(timed_root_files)
+
+            with it("should list every file"):
+                expect(self.listed).to(be_above_or_equal(ROOT_FILES_MODULES * (2 * ROOT_FILES_PER_MODULE + 1)))
+
+            # The chat bar asks again on every change of the selection, so it is the answer asked again that is timed.
+            with it("should answer again within its time budget, so other chats' calls on the server do not wait behind it"):
+                expect(self.seconds).to(be_below(ROOT_FILES_BUDGET_SECONDS))
 
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):
