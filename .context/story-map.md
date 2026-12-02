@@ -273,6 +273,10 @@ Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: no
 
 Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): validate adds a named rule from an example that failed, so the next validation catches the same mistake (`actions/validate` purpose).
 
+### (S) Agent --> Check A Class's Members Are Gathered By Concept
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): a Clean Engineering model rule, working name `gather-members-by-concept`: the graph finds a class with exactly one concept heading and a concept with no members; a judge checks each concept's name against the class's responsibility bullets. Today grouping by concept is guidance only (`clean_engineering.md`, model Guidance).
+
 ## (E) Deliver Work With Overlays
 
 An overlay is guidance laid on top of the practices rather than a practice of its own. Today every overlay is a stack pattern under `cdd_guidance/patterns/`, such as lern_domain_driven, registered with `PatternOverlays` (`harness/graph/pattern_overlays.py`): it holds `practices/<practice>/` folders whose schema and rules the graph adds, and shared rules that Generate and Validate add on top of the practices' rules. The person asked on 2026-11-14 for overlays in general, such as a TDD overlay that adds one common test-first guideline to Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, at those fidelities only. Today that testing advice is spread over `cdd_guidance/practices/clean_engineering/rules/testing-approach.md` (the test shape ladder, not installed), `cdd_guidance/rules/test-timing.md`, `cdd_guidance/references/language-tools.md`, and red-green-refactor and boundary-stub rules restated in `bdd.md` and `stories.md` (session tdd-practice).
@@ -1717,6 +1721,10 @@ Requested (2026-11-15, "inner cross file code folding doesn't seem to be working
 
 Built (2026-11-15), not walked: once the graph view read the trees, the page reads every member the graph holds (`Session.graph_members`, the explorer's `source_members`) and hands them to the source view with each open file (`sourceOf`), which the Graph app's call layout opens calls from.
 
+### (S) Person --> Expand A Class's Concepts In Files App
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the graph view's tree opens a class to its Concept nodes, each to the properties and operations that serve it, with members under no concept first; the Graph app shows the same, since both read the tree from `harness/graph/explorer.py`. Today every member sits straight under its class.
+
 ## (E) Review Graph Violations In Files App
 
 [Scenarios](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md). These take in the board's and the chat bar's Read Graph Violations sub-epics (2026-11-06): a violation is read from the session's live graph wherever it shows, and fixed from where it is read.
@@ -1997,7 +2005,7 @@ Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); B
 
 ### (S) Person --> [Read A Class's Model In One Section For Each Concept](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-read-a-classs-model-in-one-section-for-each-concept)
 
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29, commits 99ed0c724, 3b39cb08c, 38f71fe72): a class card gathers its members under a `// Lines` line for each concept, its properties then its operations, with a blank line before each; a class serving one concept writes no heading. Every format keeps the concepts (`class_card.py`, `concepts.py`), and the box shows one section per concept (`ClassCard.sections`).
+Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29, commits 99ed0c724, 3b39cb08c, 38f71fe72): a class card gathers its members under a `// Lines` line for each concept, its properties then its operations, with a blank line before each; a class serving one concept writes no heading. Every format keeps the concepts (`class_card.py`, `concepts.py`), and the box shows one section per concept (`ClassCard.sections`). Requested change (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the box reads the class's Concept nodes from the graph rather than each member's `concept` fact.
 
 ## (E) Play Stories In The Explorer
 
@@ -2373,6 +2381,10 @@ Observed: Clean Engineering reads modules (folders with a module card), packages
 #### (S) Knowledge Graph --> Read Clean Engineering Model Documents
 
 Inferred: the load reads each scoped folder's `.context/*-model.md` beside the code so members and interactions the model document names join the graph (`working_copy.py` `_record_clean_models`, described in `cdd_guidance/practices/bdd/bdd.md`).
+
+#### (S) Knowledge Graph --> Read A Class's Concepts As Nodes
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): each concept a class's members serve is a Concept node between the class and those members, named as the class's responsibility bullet names it and made from the `concept` comment or `// Lines` line every format already writes; members stay the class's own, with their ids and the edges that reach them, and members under no concept stay under the class. Today the concept is a string fact on each property and operation (`property.py`, `operation.py` `graph_facts`).
 
 #### (S) Knowledge Graph --> Place DDD Building Blocks Under Aggregates
 

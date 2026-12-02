@@ -2,7 +2,7 @@
   "name": "group-members-by-concept-in-the-knowledge-graph",
   "title": "Group members by concept in the knowledge graph",
   "scope": "feature",
-  "workpath": "cdd_guidance/practices/clean_engineering/model",
+  "workpath": "",
   "branch": "group-members-by-concept-in-the-knowledge-graph",
   "worktree": "C:\\dev\\abd-cdd-group-members-by-concept",
   "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
@@ -59,8 +59,7 @@
             "harness/files_app/app/files",
             "harness/graph/explorer.py",
             "harness/graph/model_node.py",
-            "cdd_guidance/practices/clean_engineering/rules",
-            "test-area/bookshop-concepts"
+            "cdd_guidance/practices/clean_engineering/rules"
           ]
         },
         "code": {

@@ -38,7 +38,7 @@ from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import link_words
 from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks, DrawsClassLinks
-from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_named, concept_order, serves_several_concepts
+from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_in, concept_order, gather_concepts, serves_several_concepts
 
 NOTE = "// "
 _OPERATION_LINE = re.compile(r"^[\w$]+\s*\(")
@@ -199,7 +199,7 @@ class _BoardText:
                 continue
             if not line.startswith(NOTE):
                 continue
-            named = concept_named(line[len(NOTE):])
+            named = concept_in(line[len(NOTE):])
             if named is not None:
                 concept = named
             elif members:
@@ -261,10 +261,10 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         members = [*self.properties, *self.operations]
         if serves_several_concepts(members):
             for concept in concept_order(members):
-                if concept:
-                    lines.extend(["", f"{NOTE}{CONCEPT} {concept}"])
-                lines.extend(property_lines([prop for prop in self.properties if prop.concept == concept]))
-                lines.extend(operation_lines([item for item in self.operations if item.concept == concept]))
+                if concept is not None:
+                    lines.extend(["", f"{NOTE}{CONCEPT} {concept.name}"])
+                lines.extend(property_lines([prop for prop in self.properties if prop.concept is concept]))
+                lines.extend(operation_lines([item for item in self.operations if item.concept is concept]))
         else:
             lines.extend(property_lines(self.properties))
             lines.append(SPLIT)
@@ -299,19 +299,21 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         under it, and the invariants at the bottom that no single member governs."""
         self.stereotypes = text.stereotypes
         properties, operations = text.member_parts()
-        self.properties = [_with_words(Property.from_signature(line) or Property(name=line.strip()), notes, concept)
-                           for line, notes, concept in properties]
+        named = [(_with_words(Property.from_signature(line) or Property(name=line.strip()), notes), concept)
+                 for line, notes, concept in properties]
         read = [(Operation.from_signature(line), notes, concept) for line, notes, concept in operations]
-        self.operations = [_with_words(operation, notes, concept) for operation, notes, concept in read if operation is not None]
+        named.extend((_with_words(operation, notes), concept) for operation, notes, concept in read if operation is not None)
+        self.properties = [member for member, _concept in named if isinstance(member, Property)]
+        self.operations = [member for member, _concept in named if isinstance(member, Operation)]
+        gather_concepts(self, named)
         self.invariants = text.class_notes()
         for part in text.folded_parts():
             self.fold(WhiteboardClass(name=part.name, sequential_order=1).take_text(part))
         return self
 
 
-def _with_words(member: Property | Operation, notes: List[str], concept: str) -> Property | Operation:
-    """member, with the invariants a card writes under it and the concept it serves."""
-    member.concept = concept
+def _with_words(member: Property | Operation, notes: List[str]) -> Property | Operation:
+    """member, with the invariants a card writes under it."""
     for note in notes:
         member.add_invariant(note)
     return member

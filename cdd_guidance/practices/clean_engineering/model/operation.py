@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import List
+from typing import TYPE_CHECKING, List
 
 from cdd_guidance.practices.source_code import CodeBody
 from harness.graph.model_node import ModelChildren
@@ -13,6 +13,9 @@ from cdd_guidance.practices.clean_engineering.model.property import InvariantHol
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES, OperationSourceFacts
 from cdd_guidance.practices.source_code import split_top_level
 from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_type, parse_parameter
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.concept import Concept
 
 # `save(cart: Cart, note: str = ""): Receipt` as a model line writes an operation.
 _SIGNATURE = re.compile(r"^(_?\w+)\s*\((.*)\)\s*(?::\s*(.+))?$")
@@ -122,7 +125,6 @@ class Operation(InvariantHolder, OoadNode):
         "return_type",
         "value_type",
         "body_text",
-        "concept",
     )
 
     def __init__(self, name: str, sequential_order: int = 0, return_type: str = "") -> None:
@@ -134,9 +136,9 @@ class Operation(InvariantHolder, OoadNode):
         self.callees: List[str] = []
         self._parameters = ModelChildren(self, "parameters")
         self.invariants: List = []
-        # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when the card
-        # gathers its members under no concept.
-        self.concept = ""
+        # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when its
+        # class gathers its members under no concept. The concept sets it as it groups the operation.
+        self.concept: Concept | None = None
         # The class that declares it, once kept (keep_owner).
         self._declared_by = ""
         self._start_modifiers()
@@ -267,7 +269,6 @@ class Operation(InvariantHolder, OoadNode):
         self.callees = list(source.callees)
         self.parameters = [parameter.clone() for parameter in source.parameters]
         self.invariants = [item.clone() for item in source.invariants]
-        self.concept = source.concept
         self._copy_source_from(source)
         self._copy_measures_from(source)
 
@@ -315,8 +316,8 @@ class Operation(InvariantHolder, OoadNode):
             "returnType": self.return_type,
             "description": self.description,
         }
-        if self.concept:
-            record["concept"] = self.concept
+        if self.concept is not None:
+            record["concept"] = self.concept.name
         return record
 
     def update_self(self, source: OoadNode) -> None:

@@ -136,3 +136,36 @@ Observed (`cdd_guidance/practices/stories/rules/acceptance_tests_spec.py`). Writ
 *Given* a markdown scenarios file written after `templates/md/scenarios.md` holds its examples as rows of a table
 *When* Claude Code validates it at ++stories-scenarios++
 *Then* no example of it carries a domain-fixture-example-files violation
+
+## Story: Check A Class's Members Are Gathered By Concept
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md` | the model fidelity gains the rule `gather-members-by-concept` (decided with the person, 2026-12-02) |
+| `cdd_guidance/practices/clean_engineering/clean_engineering.md`, model Guidance | "A class whose members serve one concept writes no concept line at all ... one heading over every member tells a reader nothing" |
+
+#### Scenario: Report a class that writes a single concept heading
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the bookshop's model card of ++Line++ writes `// Pricing` above every member it has
+*When* Claude Code validates it at ++clean-engineering-model++
+*Then* ++Line++ carries a gather-members-by-concept violation saying one heading over every member tells a reader nothing
+
+#### Scenario: Report a concept heading with no members under it
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the bookshop's model card of ++Cart++ writes `// Voucher` directly before `// Price`
+*When* Claude Code validates it at ++clean-engineering-model++
+*Then* the concept Voucher of ++Cart++ carries a gather-members-by-concept violation saying it groups no member
+
+#### Scenario: Pass a class whose identity comes before its concepts
+
+Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
+
+*Given* the bookshop's model card of ++Cart++ writes ++id++ first, then ++lines++ under `// Lines` and ++total++ under `// Price`
+*When* Claude Code validates it at ++clean-engineering-model++
+*Then* ++Cart++ carries no gather-members-by-concept violation

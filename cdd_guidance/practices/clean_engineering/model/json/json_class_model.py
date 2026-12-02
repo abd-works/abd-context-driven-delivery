@@ -10,6 +10,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     OoadClass,
     UnreadableSource,
 )
+from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -26,7 +27,6 @@ class JsonProperty(Property):
     def from_record(cls, record: JsonRecord) -> "JsonProperty":
         loaded = cls(record["name"], type_hint=record.get("typeHint", ""))
         loaded.description = record.get("description", "")
-        loaded.concept = record.get("concept", "")
         return loaded
 
 
@@ -36,7 +36,6 @@ class JsonOperation(Operation):
         loaded = cls(record["name"], return_type=record.get("returnType", ""))
         loaded.take_parameters(record.get("parameters", []))
         loaded.description = record.get("description", "")
-        loaded.concept = record.get("concept", "")
         return loaded
 
 
@@ -69,8 +68,11 @@ class JsonOoadClass(OoadClass):
         loaded.stereotypes = list(record.get("stereotypes", []))
         loaded.bases = list(record.get("bases", []))
         loaded.node_place = LinkTarget.from_record(record["place"]) if record.get("place") else None
-        loaded.properties = [JsonProperty.from_record(item) for item in record.get("properties", [])]
-        loaded.operations = [JsonOperation.from_record(item) for item in record.get("operations", [])]
+        members = [(JsonProperty.from_record(item), item.get("concept")) for item in record.get("properties", [])]
+        members.extend((JsonOperation.from_record(item), item.get("concept")) for item in record.get("operations", []))
+        loaded.properties = [member for member, _name in members if isinstance(member, JsonProperty)]
+        loaded.operations = [member for member, _name in members if isinstance(member, JsonOperation)]
+        gather_concepts(loaded, members)
         for item in record.get("relationships", []):
             loaded.arrows.place(JsonRelationship.from_record(item))
         return loaded
