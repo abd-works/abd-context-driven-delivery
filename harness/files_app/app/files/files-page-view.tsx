@@ -275,7 +275,7 @@ function FileFolderView({ page, folder, openPath }: { page: FilesPage; folder: F
   const isOpen = page.fileBar.isOpen(folder)
   return (
     <li role="treeitem" aria-expanded={isOpen}>
-      <button className="file-folder" title={folder.path} onClick={() => page.fileBar.toggleFolder(folder)} onContextMenu={menuOn(page, folder.path)}>
+      <button className={`file-folder${page.fileBar.holdsChange(folder) ? ' is-changed' : ''}`} title={folder.path} onClick={() => page.fileBar.toggleFolder(folder)} onContextMenu={menuOn(page, folder.path)}>
         <span className="file-folder-mark">{isOpen ? '▾' : '▸'}</span>
         <span className="file-folder-icon">{isOpen ? '📂' : '📁'}</span>
         <span className="file-folder-name">{folder.name}</span>
