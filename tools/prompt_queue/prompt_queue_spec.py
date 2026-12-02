@@ -194,6 +194,9 @@ with describe(PromptQueue):
         with it("says where each card stands, down to the step being worked"):
             expect(self.section).to(contain("stands at: [done]", "stands at: [step 2 of 2: Fix the failures]"))
 
+        with it("tells the next chat to start each robot under its card, never through an agent id of this chat"):
+            expect(self.section).to(contain('prompt opening "Card [<card id>]: "', "agent id"))
+
     with it("hands off a queue with no robots as one section for the main chat's cards"):
         expect(self.queue.hand_off()).to(contain("### Main chat", "stands at: [waiting]"))
 
