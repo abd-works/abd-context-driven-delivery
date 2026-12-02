@@ -79,6 +79,11 @@ def _tree_of(explorer: str) -> list:
 
 
 with description("a Claude Design story map") as self:
+    # The first canvas a process draws reads the canvas's templates and imports its writers, which later draws use as
+    # they are; draw one here, so the first example does not pay for that.
+    with before.all:
+        GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
+
     with before.each:
         self.files = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
         self.canvas = json.loads(self.files["project/canvas.json"])
