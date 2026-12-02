@@ -57,7 +57,7 @@ _BUILDERS = 5
 _CROWD = 20
 _ANSWER_WITHIN_SECONDS = 2
 _BUILD_SECONDS = 900
-_LOADED = '{"message": "Loaded the working copies."}'
+_LOADED = '{"message": "Loaded the working copies.", "rebuilt_because": ""}'
 # The files each of the six validators refreshes in the shared graph, from the practices folder: code and specs, so
 # every practice that reads the practices folder reads a file again.
 _VALIDATED = (

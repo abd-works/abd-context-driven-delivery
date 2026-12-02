@@ -1,13 +1,14 @@
 import { chatOfPage, projectOfPage } from '@cdd/cdd-shared'
 
-import { FIDELITY_QUERY, FILE_QUERY, FILES_QUERY, LINE_QUERY, SESSION_FOLDER_QUERY, SESSION_QUERY, WORKPATH_FOLDER_QUERY } from './files-paths'
+import { ANCHOR_QUERY, FIDELITY_QUERY, FILE_QUERY, FILES_QUERY, LINE_QUERY, SESSION_FOLDER_QUERY, SESSION_QUERY, WORKPATH_FOLDER_QUERY } from './files-paths'
 
 // The folder a link lists every file of: the ticket's session folder, or the folder its session works in.
 export type LinkedFolder = 'session' | 'workpath' | ''
 
 // What the page's link names it to show: a session's folder (?session-folder=<ticket>), the folder that session works in
 // (?workpath-folder=<ticket>), or the files of a ticket's fidelities (?files=<ticket>&fidelity=<slug,slug>); the
-// session.json those files are read through, the file to open first and the line of it to show (&file=<path>&line=<n>),
+// session.json those files are read through, the file to open first and the line of it to show (&file=<path>&line=<n>)
+// or the heading to open it at, by its anchor (&anchor=<anchor>),
 // and the chat that opened the page, which comments are sent to.
 export class FilesLink {
   readonly ticket: string
@@ -16,6 +17,7 @@ export class FilesLink {
   readonly sessionFile: string
   readonly file: string
   readonly line: number | null
+  readonly anchor: string
   readonly chat: string
   readonly project: string
 
@@ -31,6 +33,7 @@ export class FilesLink {
     this.file = query.get(FILE_QUERY) ?? ''
     const line = Number(query.get(LINE_QUERY))
     this.line = this.file && Number.isInteger(line) && line > 0 ? line : null
+    this.anchor = this.file ? (query.get(ANCHOR_QUERY) ?? '') : ''
     this.chat = chatOfPage(search)
     this.project = projectOfPage(search)
   }

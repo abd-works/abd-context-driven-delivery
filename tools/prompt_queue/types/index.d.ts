@@ -45,10 +45,15 @@ declare module 'claude-code' {
       chatChoices: { id: string; name: string }[] | null
       sentCards: Record<string, string>
       robotAgents: Record<string, string>
+      // The robots started by an Agent call that has not answered yet, by the call's id, with the sub-agent and the
+      // card each robot held before: a call that answers with an error started no robot, so they are given back.
+      robotLaunches: Record<string, { robot: string; agentBefore?: string; cardBefore?: string }>
       // The sub-agents in a turn now, so a robot that stopped is told from one still working.
       workingAgents: string[]
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
+      // The card whose + was pressed on an empty prompt box: the next message sent becomes its task.
+      stepAwaitedBy: string
       // The cards whose finished steps are shown rather than folded into one line.
       shownDoneSteps: string[]
       isAwaitingDecision: boolean

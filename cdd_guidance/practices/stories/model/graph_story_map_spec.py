@@ -1,0 +1,205 @@
+"""A story map shown from the knowledge graph: the tree the Story UI draws, read from the Stories nodes' child lists and
+facts, so the page shows what the graph read and never parses the file again. An edit still goes through the story map
+read from its file, so every node shown sits at the path a read of that file gives it."""
+
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+from cdd_guidance.practices.stories.stories import Stories
+from harness.graph.rule_fixture import RuleFixture
+
+_MAP_FILE = "story-map.md"
+_FOLDER = "story_tests/sell-books/take-orders"
+_SCENARIOS_FILE = f"{_FOLDER}/take_orders_story.test.md"
+_STORY_TEST_FILE = f"{_FOLDER}/place_order_story.test.py"
+
+_STORY_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Place Order
+### (S) Customer --> Cancel Order
+"""
+
+_THIN_SLICE = """# Thin slicing
+
+## Increments
+
+### Increment 1: First Sales
+
+**Outcome:** customers can order a book.
+
+**Stories in this increment:**
+
+- *Place Order*
+
+### Increment 2: Change Of Mind
+
+**Stories in this increment:**
+
+- *Cancel Order*
+"""
+
+_SCENARIOS = """# Sub-epic: Take Orders
+
+## Story: Gift Order
+
+#### Scenario Outline: Gift an order to a friend
+
+*Given* a Customer with an open order
+*When* the Customer marks the order as a gift in ${wrapping}
+*Then* the order is wrapped in ${wrapping}
+
+##### Examples
+
+| wrapping |
+| --- |
+| red paper |
+| a box |
+
+#### Scenario Outline: Gift an order to a named friend
+
+*Given* a Customer with an open order
+*When* the Customer gifts the order to ${friend}
+*Then* the order ships to ${friend}
+
+##### Examples
+
+| scenario | friend |
+| --- | --- |
+| to a neighbour | Sam |
+
+## Story: Cancel Order
+
+#### Scenario Outline: Cancel an open order for a reason
+
+*Given* a Customer with an open order
+*When* the Customer cancels the order because ${reason}
+*Then* the order is cancelled
+*And* the Customer is refunded
+
+##### Examples
+
+| example | reason |
+| --- | --- |
+| changed mind | the Customer changed their mind |
+| found cheaper | the book is cheaper elsewhere |
+| late | the order is late |
+
+#### Scenario Outline: Refund a cancelled order by its payment
+
+*Given* a cancelled order paid by ${method}
+*When* the refund runs
+*Then* the Customer is refunded by ${method}
+
+##### Examples
+
+| method |
+| --- |
+| card |
+"""
+
+_STORY_TEST = """from story_test import given, scenario, story, when
+
+# Story: Place Order
+with story("Place Order"):
+    with scenario("Order one book"):
+        with given("a Customer with an empty basket"):
+            pass
+        with when("the Customer places an order for one book"):
+            pass
+"""
+
+
+def _paths(story_map) -> list[str]:
+    """The path of every node under story_map, its epics first, each node before its parts."""
+    found, pending = [], list(reversed(story_map.parts))
+    while pending:
+        node = pending.pop()
+        found.append(node.path)
+        pending.extend(reversed(node.parts))
+    return found
+
+
+def _stories(story_map) -> dict:
+    return {story.name: story for story in story_map.descendants.stories()}
+
+
+def _first_scenario(story_map, story: str):
+    return _stories(story_map)[story].scenarios[0]
+
+
+with description("a story map shown from the knowledge graph") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {_MAP_FILE: _STORY_MAP, "thin-slice.md": _THIN_SLICE, _SCENARIOS_FILE: _SCENARIOS, _STORY_TEST_FILE: _STORY_TEST})
+        self.tree = self.fixture.practice.reading.story_tree
+
+    with context("opened on the story map file"):
+        with before.all:
+            self.shown = GraphStoryMap(self.tree, [self.fixture.root / _MAP_FILE], self.fixture.root).story_map()
+            self.read = MarkdownStoryMap().opened_from(self.fixture.root / _MAP_FILE, self.fixture.root)
+
+        with it("should show the epics, sub-epics and stories the story map holds"):
+            expect([(epic.name, [(sub.name, [story.name for story in sub.stories]) for sub in epic.epics]) for epic in self.shown.epics]).to(
+                equal([("Sell Books", [("Take Orders", ["Place Order", "Cancel Order"])])])
+            )
+
+        with it("should place each node at the path a read of the file gives it"):
+            expect(_paths(self.shown)).to(equal(_paths(self.read)))
+
+        with it("should show no scenario the story map does not write"):
+            expect([scenario.name for story in self.shown.descendants.stories() for scenario in story.scenarios]).to(equal([]))
+
+        with it("should link a story to the story test that writes its scenarios"):
+            expect(_stories(self.shown)["Place Order"].acceptance_tests).to(equal([_STORY_TEST_FILE]))
+
+        with it("should link a story whose scenarios only markdown writes to no story test"):
+            expect(_stories(self.shown)["Cancel Order"].acceptance_tests).to(equal([]))
+
+        with it("should show the increments of the thin slice beside it"):
+            expect([increment.name for increment in self.shown.increments]).to(equal(["First Sales", "Change Of Mind"]))
+
+        with it("should show each increment's description"):
+            expect(self.shown.increments[0].description_text).to(equal(self.read.increments[0].description_text))
+
+        with it("should show the stories each increment delivers by the path each story's tools take"):
+            expect([[story.path for story in increment.stories] for increment in self.shown.increments]).to(
+                equal([["sell-books.take-orders.place-order"], ["sell-books.take-orders.cancel-order"]])
+            )
+
+    with context("opened on a scenarios file"):
+        with before.all:
+            self.shown = GraphStoryMap(self.tree, [self.fixture.root / _SCENARIOS_FILE], self.fixture.root).story_map()
+            self.read = MarkdownStoryMap().opened_from(self.fixture.root / _SCENARIOS_FILE, self.fixture.root)
+            self.scenario = _first_scenario(self.shown, "Cancel Order")
+
+        with it("should show the sub-epic over its stories, the one the story map does not hold among them in the order the file writes them, under the epic a read of the file puts it in"):
+            expect([(epic.name, [(sub.name, [story.name for story in sub.stories]) for sub in epic.epics]) for epic in self.shown.epics]).to(
+                equal([(epic.name, [(sub.name, [story.name for story in sub.stories]) for sub in epic.epics]) for epic in self.read.epics])
+            )
+
+        with it("should place each node at the path a read of the file gives it"):
+            expect(_paths(self.shown)).to(equal(_paths(self.read)))
+
+        with it("should show each step's keyword and text, with the steps chained onto it"):
+            expect([(step.keyword, step.text, [(chained.keyword, chained.text) for chained in step.ands]) for step in self.scenario.steps]).to(
+                equal([(step.keyword, step.text, [(chained.keyword, chained.text) for chained in step.ands]) for step in _first_scenario(self.read, "Cancel Order").steps])
+            )
+
+        with it("should show each example row's fields as its table holds them"):
+            expect([example.row for example in self.scenario.example_rows]).to(
+                equal([example.row for example in _first_scenario(self.read, "Cancel Order").example_rows])
+            )
+
+        with it("should show each outline's own rows, though two outlines of the file name a row alike"):
+            expect([[example.row for example in scenario.example_rows] for story in self.shown.descendants.stories() for scenario in story.scenarios]).to(
+                equal([[example.row for example in scenario.example_rows] for story in self.read.descendants.stories() for scenario in story.scenarios])
+            )
+
+        with it("should show a row its table names by its scenario column with its name in that column alone"):
+            gift = _stories(self.shown)["Gift Order"].scenarios[1]
+            expect([example.row for example in gift.example_rows]).to(equal([{"scenario": "to a neighbour", "friend": "Sam"}]))
+
+        with it("should show no increment, since a scenarios file keeps none"):
+            expect(self.shown.increments).to(equal([]))

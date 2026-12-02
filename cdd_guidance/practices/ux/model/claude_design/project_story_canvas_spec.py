@@ -12,6 +12,7 @@ from pathlib import Path
 from expects import contain, equal, expect, raise_error, be_false, be_true
 from mamba import after, before, context, description, it
 
+import cdd_guidance.practices  # noqa: F401 - registers the practices a graph reads
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     FixturesNotBuilt,
@@ -23,6 +24,8 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.graph.graph import Graph
 
 STORY_MAP = """# (E) Place Order
 ## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
@@ -53,6 +56,9 @@ class RecordedFixtures:
     def __init__(self) -> None:
         self.stories = []
 
+    def check(self):
+        pass
+
     def build(self, story_names, out_file):
         self.stories = list(story_names)
         Path(out_file).parent.mkdir(parents=True, exist_ok=True)
@@ -61,6 +67,11 @@ class RecordedFixtures:
 
 
 class RefusedFixtures:
+    """A fixtures builder whose check passes and whose build fails, as a bundler that stops part way does."""
+
+    def check(self):
+        pass
+
     def build(self, story_names, out_file):
         raise RuntimeError("story-test.ts: no export storyBindings")
 
@@ -114,30 +125,42 @@ class StoryNotLoadedWalk(QuietWalk):
         return StoryNotLoaded()
 
 
-def project_canvas(root: Path, fixtures) -> ProjectStoryCanvas:
-    return ProjectStoryCanvas(project_root=root, ux_root=root / "ux", stories_root=root / "tests" / ".context",
+def project_canvas(root: Path, graph: Graph, fixtures) -> ProjectStoryCanvas:
+    return ProjectStoryCanvas(project_root=root, ux_root=root / "ux", stories_root=root / "tests" / ".context", graph=graph,
                               fixtures=fixtures, walk_type=QuietWalk)
 
 
+def graph_of(root: Path) -> Graph:
+    """The knowledge graph of the project's story map, scenarios and UX map, as the session's graph reads them."""
+    graph = Graph()
+    graph.load_working_copy(str(root), {"stories": str(root / "tests"), "ux": str(root / "ux")}, force=True)
+    return graph
+
+
 with description("a project's story canvas rendered in one call") as self:
-    with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(UX_MAP, indent=2))
+        self.graph = graph_of(self.root)
 
-    with after.each:
+    with before.each:
+        shutil.rmtree(self.root / "ux", ignore_errors=True)
+        write(self.root, "ux/ux.json", json.dumps(UX_MAP, indent=2))
+
+    with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
     with context("when the fixtures build"):
         with before.each:
             self.fixtures = RecordedFixtures()
-            self.rendered = project_canvas(self.root, self.fixtures).render({"order-plan": order_screen()})
+            self.rendered = project_canvas(self.root, self.graph, self.fixtures).render({"order-plan": order_screen()})
             self.project = self.rendered.version.folder / "project"
 
         with it("should draw every screen in the canvas's one theme, named once"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
-                                        fixtures=RecordedFixtures(), walk_type=QuietWalk, theme="dark")
+                                        graph=self.graph, fixtures=RecordedFixtures(), walk_type=QuietWalk, theme="dark")
             project = canvas.render({"order-plan": order_screen()}).version.folder / "project"
             expect((project / "screens" / "order-plan.dc.html").read_text(encoding="utf-8")).to(contain('<div class="canvas-screen" data-theme="dark"'))
 
@@ -153,7 +176,7 @@ with description("a project's story canvas rendered in one call") as self:
             production = StoryScreen(title="Order Plan", story="Order Plan", markup=WrittenMarkup(head="", body="<main>production</main>"), positions={},
                                      beside=prototype)
             ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
-                               fixtures=RecordedFixtures(), walk_type=BesideWalk).render({"order-plan": production})
+                               graph=self.graph, fixtures=RecordedFixtures(), walk_type=BesideWalk).render({"order-plan": production})
             expect((list(handed), "<main>prototype</main>" in handed["order-plan"])).to(equal((["order-plan"], True)))
 
         with it("should say to publish it titled exactly as the canvas and its version are named, ux-mockup.version-1"):
@@ -196,7 +219,7 @@ with description("a project's story canvas rendered in one call") as self:
                                 dropped=(r"vendor/",))
             ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("flow", files=files),
                                  positions={"Customer orders the Ace plan": [{"page": "plans"}]})
-            self.rendered = project_canvas(self.root, RecordedFixtures()).render({"order-plan": ported})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
             self.project = self.rendered.version.folder / "project"
 
         with it("should copy the component beside the screens, linking the copies of what it loads"):
@@ -209,19 +232,19 @@ with description("a project's story canvas rendered in one call") as self:
     with context("when the canvas covers one scope"):
         with it("should say to publish it titled with the scope's name in front, ordering-ux-mockup.version-1"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
-                                        fixtures=RecordedFixtures(), scope="ordering", walk_type=QuietWalk)
+                                        graph=self.graph, fixtures=RecordedFixtures(), scope="ordering", walk_type=QuietWalk)
             expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain("titled exactly 'ordering-ux-mockup.version-1'"))
 
     with context("when a screen warns while the walk renders it, as for a story the fixtures bundle could not load"):
         with it("should name the warning in the summary, so the person sees why the screen draws no data"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
-                                        fixtures=RecordedFixtures(), walk_type=StoryNotLoadedWalk)
+                                        graph=self.graph, fixtures=RecordedFixtures(), walk_type=StoryNotLoadedWalk)
             expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain('  - Canvas fixtures: story "Order Plan" not loaded'))
 
     with context("when the walk names a value a Windows console cannot print"):
         with before.each:
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
-                                        fixtures=RecordedFixtures(), walk_type=MinusSignWalk)
+                                        graph=self.graph, fixtures=RecordedFixtures(), walk_type=MinusSignWalk)
             self.rendered = canvas.render({"order-plan": order_screen()})
             self.bytes = io.BytesIO()
             self.console = io.TextIOWrapper(self.bytes, encoding="cp1252")
@@ -238,7 +261,7 @@ with description("a project's story canvas rendered in one call") as self:
         with before.each:
             write(self.root, "ux/design-canvas/versions.json", json.dumps({"keep_one": True, "version-1": "https://claude.ai/artifact/one"}))
             (self.root / "ux" / "design-canvas" / "version-1" / "project").mkdir(parents=True)
-            self.rendered = project_canvas(self.root, RecordedFixtures()).render({"order-plan": order_screen()})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
 
         with it("should render into the published version"):
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
@@ -254,16 +277,28 @@ with description("a project's story canvas rendered in one call") as self:
                 self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())
                 changed = StoryScreen(title="Order Plan", story="Order Plan", markup=WrittenMarkup(head="", body="<main>{{ order.total }}</main>"),
                                       positions={"Customer orders the Ace plan": [{"page": "plans"}, {"page": "order"}]})
-                self.again = project_canvas(self.root, RecordedFixtures()).render({"order-plan": changed})
+                self.again = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": changed})
 
             with it("should name exactly the files that differ from the publish, to publish those"):
                 expect(self.again.changed).to(equal(["screens/order-plan.dc.html"]))
                 expect(self.again.summary()).to(contain("Publish the 1 file(s) that changed since the last publish"))
                 expect(self.again.summary()).to(contain("  - project/screens/order-plan.dc.html"))
 
+    with context("whose scenarios file was written again, its story's heading moved down, after the graph read it"):
+        with before.each:
+            write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", "\n\n" + SCENARIOS)
+
+        with after.each:
+            write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
+
+        with it("should place the story at the line its graph node gives it, never reading the file for the story's name"):
+            sources = project_canvas(self.root, self.graph, RecordedFixtures()).drawn(JsonUxMap().parse(UX_MAP)).sources
+            scenario_file = (self.root / "tests/story_tests/place-order/order-plan/order_plan_story.test.md").as_posix()
+            expect(sources["Order Plan"]).to(equal(f"{scenario_file}:1"))
+
     with context("when the fixtures cannot be built"):
         with before.each:
-            self.canvas = project_canvas(self.root, RefusedFixtures())
+            self.canvas = project_canvas(self.root, self.graph, RefusedFixtures())
 
         with it("should stop with FixturesNotBuilt, saying what failed"):
             expect(lambda: self.canvas.render({"order-plan": order_screen()})).to(
@@ -280,28 +315,28 @@ with description("a project's story canvas rendered in one call") as self:
 
     with context("when a screen is for a slug the UX map does not hold"):
         with it("should stop with ScreenNotOnUxMap, naming the slug"):
-            expect(lambda: project_canvas(self.root, RecordedFixtures()).render({"check-out": order_screen()})).to(
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render({"check-out": order_screen()})).to(
                 raise_error(ScreenNotOnUxMap, contain("check-out")))
 
     with context("when the UX practice's root holds no ux.json"):
         with it("should stop with UxMapNotFound, naming the file and what to do"):
             (self.root / "ux" / "ux.json").unlink()
-            expect(lambda: project_canvas(self.root, RecordedFixtures()).render()).to(
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
                 raise_error(UxMapNotFound, contain(str(self.root / "ux" / "ux.json"))))
 
     with context("when the project's ux.json is empty"):
         with it("should stop with UxMapUnreadable, naming the file"):
             write(self.root, "ux/ux.json", "")
-            expect(lambda: project_canvas(self.root, RecordedFixtures()).render()).to(
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
                 raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
 
     with context("when the UX map holds no screens"):
         with it("should say in the summary that no story has a screen"):
             write(self.root, "ux/ux.json", "{}")
-            expect(project_canvas(self.root, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
+            expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
 
     with context("when the project's root is a relative path"):
         with it("should stop with ProjectRootNotAbsolute before building anything, naming the root"):
             expect(lambda: ProjectStoryCanvas(project_root=Path("work/lern"), ux_root=Path("work/lern/ux"), stories_root=Path("work/lern/tests"),
-                                              fixtures=RecordedFixtures(), walk_type=QuietWalk)).to(
+                                              graph=self.graph, fixtures=RecordedFixtures(), walk_type=QuietWalk)).to(
                 raise_error(ProjectRootNotAbsolute, contain("work")))

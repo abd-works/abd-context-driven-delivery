@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.markdown.format import Format
 
+from cdd_guidance.practices.stories.model.step_lines import StepLines
+
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
@@ -43,6 +45,7 @@ class ExampleObservations:
     def __init__(self, tree: StoryTree) -> None:
         self.tree = tree
         self.graph = tree.stories.graph
+        self.lines = StepLines(tree)
 
     @cached_property
     def examples(self) -> list["Node"]:
@@ -52,7 +55,7 @@ class ExampleObservations:
     def link(self) -> None:
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
             for example in self._observed_by(step):
-                self.graph.edges.relate("observes", step, example)
+                self.graph.edges.relate("observes", step, example, self.lines.named_on(step, example))
 
     def _observed_by(self, step: "Node") -> list["Node"]:
         texts = [self.tree.step_body(step)]

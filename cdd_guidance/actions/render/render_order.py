@@ -4,14 +4,17 @@ a chat.
 Every chat shares the cdd server's one interpreter. Laying out a class diagram routes each arrow across a grid of the
 page, and for a large model that is minutes of CPU-bound Python: run in the server, it holds the interpreter while every
 other chat's calls time out. So for a chat's call the server reads the files to render, which is quick, and writes what
-to draw as a *RenderOrder*; a worker process makes the same fidelity, draws the diagram, and writes what it drew back,
-which the server then saves beside the source as it saves any render.
+to draw as a *RenderOrder*: the text it read and, for a format that draws links, the model the session's knowledge graph
+holds of the files, each part carrying its links, as its practice hands it over (``PracticeFormats.drawn_order``). A worker process makes the same
+fidelity, reads that model back, draws the diagram, and writes what it drew back, which the server then saves beside
+the source as it saves any render. The worker never opens or builds a graph.
 """
 
 from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import TypedDict
 
@@ -36,7 +39,8 @@ class RenderFailed(RuntimeError):
 class RenderOrderDocument(TypedDict):
     """A render order as the server writes it for the worker: the fidelity to render at, by its slug, and the module
     that registers its practice; the format to write; the text to convert and the format it is in; the target file as
-    it is now; and the folder the files it links to are in."""
+    it is now; the folder the files it links to are in; and the model the knowledge graph holds of the files, in the
+    practice's JSON format, empty when the render draws none."""
 
     fidelity: str
     module: str
@@ -45,6 +49,7 @@ class RenderOrderDocument(TypedDict):
     source: str
     previous: str
     folder: str
+    drawn: str
 
 
 class RenderOrder:
@@ -58,6 +63,7 @@ class RenderOrder:
         """request, whose content is the text read from its files, as a worker draws it at the fidelity request works
         at."""
         fidelity = request.fidelity
+        formats = fidelity.practice_guidance.formats
         return cls({
             "fidelity": fidelity.slug,
             "module": type(fidelity.practice_guidance).__module__,
@@ -66,6 +72,7 @@ class RenderOrder:
             "source": request.source,
             "previous": request.previous,
             "folder": request.folder,
+            "drawn": formats.drawn_order(request.drawn) if request.drawn is not None else "",
         })
 
     @classmethod
@@ -83,11 +90,13 @@ class RenderOrder:
         return self._document["module"]
 
     def request_at(self, fidelity: FidelityGuidance) -> RenderRequest:
-        """The render the order asks for, at fidelity, the fidelity the worker made from the order's slug."""
+        """The render the order asks for, at fidelity, the fidelity the worker made from the order's slug, drawing the
+        model the order hands over when it hands one."""
         document = self._document
-        return RenderRequest(
-            Format(document["format"]), document["content"], Format(document["source"]), document["previous"], document["folder"], fidelity,
-        )
+        request = RenderRequest(Format(document["format"]), document["content"], Format(document["source"]), document["previous"], document["folder"], fidelity)
+        if not document["drawn"]:
+            return request
+        return replace(request, drawn=fidelity.practice_guidance.formats.drawn_from_order(document["drawn"], request))
 
     @property
     def text(self) -> str:

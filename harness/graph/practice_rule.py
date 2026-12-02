@@ -45,6 +45,14 @@ class PracticeGraphRule:
     the paths alone cannot answer. A judged rule of scope ``all`` lists its candidates in those paths on every validate,
     and over the rest of the working copy only when the validate asks for the judged pass."""
 
+    reads_facts: frozenset[str] | None = None
+    """The facts a check over the whole practice (check_practice) reads on the practice's nodes, beside which nodes of
+    its node types there are. A refresh runs the check again only when one of these facts changed, or a node of its types
+    came, went or moved (*RuleReach*), and every node keeps what it found there before otherwise. None, which every check
+    keeps unless it declares its facts, for a check that reads more, such as the edges between nodes or another
+    practice's nodes, and for one that also checks node by node (check), whose findings there the node rules renew: a
+    refresh runs it again every time."""
+
     @property
     def how_decided(self) -> str:
         """What its rule text says of how it is decided: checked by the graph, or judged from the candidates it lists."""

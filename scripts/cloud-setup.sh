@@ -4,8 +4,8 @@
 set -e
 cd "$(dirname "$0")/.."
 python3 -m venv .venv
-# The names-exist check (ruff) is an extra the specs use; the code measures tools (lizard and radon) are required dependencies.
-.venv/bin/pip install -q -e ".[checks]"
+# The code measures (lizard, radon) and the names-exist check (ruff) are required dependencies, installed with the package.
+.venv/bin/pip install -q -e .
 # Context Setup's scout_app captures pages in Chromium.
 .venv/bin/python -m playwright install chromium
 .venv/bin/python scripts/install.py --ide Claude

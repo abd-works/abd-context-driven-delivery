@@ -21,6 +21,7 @@ from harness.graph.graph import Graph
 from cdd_guidance.practices.stories.model.story_map import (
     Background,
     Epic,
+    Example,
     Increment,
     StepType,
     Scenario,
@@ -159,6 +160,23 @@ with description("an Increment") as self:
                     if story.name not in all_story_names
                 ]
                 expect(orphan_refs).to(equal(["Non-existent story name"]))
+
+
+with description("an example row of a table") as self:
+    with context("that its table names in no column of its own"):
+        with it("should be written with its name under an example column, before its cells"):
+            expect(Example("late", {"reason": "the order is late"}).table_cells).to(equal({"example": "late", "reason": "the order is late"}))
+
+    with context("that its table names by its scenario column"):
+        with it("should be written with its name in that column alone"):
+            expect(Example("late", {"scenario": "late", "reason": "the order is late"}).table_cells).to(equal({"scenario": "late", "reason": "the order is late"}))
+
+        with it("should keep that row as its row of its table"):
+            expect(Example("late", {"scenario": "late", "reason": "the order is late"}).row).to(equal({"scenario": "late", "reason": "the order is late"}))
+
+    with context("written under a heading above its table"):
+        with it("should keep the heading among its cells for the table to be written under"):
+            expect(Example("late", {"reason": "late", "group": "Refunds"}).table_cells).to(equal({"example": "late", "reason": "late", "group": "Refunds"}))
 
 
 with description("a Scenario") as self:

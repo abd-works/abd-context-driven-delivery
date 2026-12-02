@@ -50,6 +50,10 @@ class OssPortalOverlay(GraphOverlay):
         }
     )
 
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file a scan of the working copy at root lists: the overlay reads them all for the files of its tiers."""
+        return scanned_files(Path(root).resolve())
+
     def read(self, graph: Graph) -> None:
         if not graph.folder:
             return

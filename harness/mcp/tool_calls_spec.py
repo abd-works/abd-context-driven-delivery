@@ -57,6 +57,13 @@ async def _until_every_run_ended(calls: _ToolCalls) -> None:
             await anyio.sleep(0.001)
 
 
+async def _until_told_still_running(calls: _ToolCalls) -> None:
+    """Wait until a caller has been told its call is still running, so the next identical call joins that run."""
+    with anyio.fail_after(LONG_SECONDS):
+        while not calls._promised:
+            await anyio.sleep(0.001)
+
+
 @contextmanager
 def _an_hour_later():
     """The clock the tool calls read, an hour on: long after any run that ended has ended."""
@@ -200,10 +207,12 @@ with description("tool calls on worker threads") as self:
         with before.each:
             async def ask_again_for_the_first():
                 async with anyio.create_task_group() as group:
+                    # The second call starts in the same turn of the event loop as the first, so it always arrives
+                    # before the first's time limit tells its caller the call is still running, however busy the
+                    # machine is; a sleep between them could outlast that limit and make the second join the first.
                     group.start_soon(self.calls.run, _call(), SHORT_SECONDS * 2, None)
-                    await anyio.sleep(SHORT_SECONDS)
                     group.start_soon(self.calls.run, _call(), LONG_SECONDS, None)
-                    await anyio.sleep(SHORT_SECONDS * 2)
+                    await _until_told_still_running(self.calls)
                     group.start_soon(self.calls.run, _call(), LONG_SECONDS, None)
                     await anyio.sleep(STARTED_SECONDS)
                     self.work.released.set()

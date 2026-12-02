@@ -11,9 +11,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
+from harness.graph.edge import Edge
 from harness.graph.explorer import NodeSource
 from harness.graph.graph import Graph, Node, Source
-from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
 from harness.graph.violation_correction import ViolationCorrection
 from harness.installation.data_class import SourceFile, data_field
@@ -22,14 +23,14 @@ from harness.markdown.markdown import MarkdownText
 from space.session.files.file_comments import PROCESSED, FileComment
 from space.session.files.file_manager import FileText
 from space.session.files.file_range import LineSpan, Range
-from space.session.files.file_steps import FileStep, StepCallout, StoryTestCode
+from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
 
 if TYPE_CHECKING:
     from space.session.session import Session
 
-FoldKind = Literal["class", "block"]
+FoldKind = Literal["class", "block", "section"]
 FileChangeKind = Literal["changed", "added", "removed"]
 # How difflib names each kind of change, from the text sent to the text now.
 _CHANGE_KINDS: dict[str, FileChangeKind] = {"replace": "changed", "insert": "added", "delete": "removed"}
@@ -42,7 +43,8 @@ _HEADER_LINK = re.compile(r"^\s*(?:#|//|\*)\s*(Map|Model):\s*([^\s#:]+)(?:#(\S+)
 
 class Fold:
     """Lines of a file the viewer can fold away: a class whole, or one of its operations or properties as a block, the
-    way the graph's source view folds a node's source. The viewer keeps which folds are open."""
+    way the graph's source view folds a node's source; or, in a markdown file, a heading's section. The viewer keeps
+    which folds are open."""
 
     def __init__(self, range: Range, kind: FoldKind, name: str) -> None:
         self._range = range
@@ -62,7 +64,8 @@ class Fold:
     @property
     @data_field
     def name(self) -> str:
-        """The class, operation, or property the fold holds."""
+        """The class, operation, or property the fold holds; for a heading's section, the anchor a link names the
+        heading by (``story-delete-ticket``), so the viewer finds the heading a link names without working it out."""
         return self._name
 
 
@@ -235,6 +238,7 @@ class SessionFile:
         if lines > VIEWER_SHOWS_LINES:
             raise FileTooLongToShowError(self._text.path, lines)
         self._path = self._text.path
+        self._names_of_this_file: dict[tuple[str, Path | None], bool] = {}
 
     @property
     @data_field
@@ -284,19 +288,27 @@ class SessionFile:
     @property
     @data_field
     def folds(self) -> list[Fold]:
-        """A fold for each class, operation, and property read in this file, in line order; none while the viewer asks
-        for no folds and no rules."""
+        """A fold for each class, operation, and property read in this file, and in a markdown file for each heading's
+        section, as every reader of markdown finds it (*MarkdownText.sections*), in line order; none while the viewer
+        asks for no folds and no rules."""
         if not self._reads_graph:
             return []
         kinds = self._fold_kinds
         nodes = [node for node in self._nodes() if node.type in kinds and node.end_line > node.line]
-        folds = [Fold(self.range(node.line, node.end_line), kinds[node.type], node.name) for node in nodes]
+        folds = [*(Fold(self.range(node.line, node.end_line), kinds[node.type], node.name) for node in nodes), *self._section_folds()]
         return sorted(folds, key=lambda fold: (fold.range.start_line, -fold.range.end_line))
+
+    def _section_folds(self) -> list[Fold]:
+        """A fold for each heading's section of a markdown file that runs past its heading, named by its anchor."""
+        if self.language != "markdown":
+            return []
+        sections = MarkdownText(self.text).sections()
+        return [Fold(self.range(section.start_line, section.end_line), "section", section.anchor) for section in sections if section.end_line > section.start_line]
 
     @property
     def _fold_kinds(self) -> dict[str, FoldKind]:
-        """The node types a file folds on, as the graph's source view does: each practice's classes fold whole, its
-        operations and properties as a block (harness/graph/app/source/call-expansion.ts)."""
+        """The node types a file folds on, as each practice's reading names them: its classes fold whole, its operations
+        and properties as a block."""
         readings = [output.guidance.reading for output in self._session.session_practices.every.values()]
         members: dict[str, FoldKind] = {kind: "block" for reading in readings for kind in reading.member_types}
         return {**members, **{kind: "class" for reading in readings for kind in reading.class_types}}
@@ -312,25 +324,23 @@ class SessionFile:
         graph = self._session.graph
         steps = (node for practice in graph.practices.opened.values() for node in practice.reading.steps())
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
-        code = StoryTestCode(self.text, self.language, [node.source.start_line for node in nodes])
-        found = [FileStep(node.source.start_line, self._step_callouts(graph, code, node)) for node in nodes]
+        found = [FileStep(node.source.start_line, self._step_callouts(graph, node)) for node in nodes]
         return sorted((step for step in found if step.callouts), key=lambda step: step.line)
 
-    def _step_callouts(self, graph: Graph, code: StoryTestCode, node: Node) -> list[StepCallout]:
-        """A callout for each thing the step node invokes, then each it observes, on the line of its code naming it."""
-        line = node.source.start_line
-        reached = [*(("call", target) for target in self._sources(graph, "invokes", node)), *(("example", target) for target in self._sources(graph, "observes", node))]
-        return [StepCallout(kind, code.line_naming(line, target.name), target) for kind, target in reached]
+    def _step_callouts(self, graph: Graph, node: Node) -> list[StepCallout]:
+        """A callout for each thing the step node invokes, then each it observes, on the first line its edge keeps
+        (``named_on``), the step's own line when the edge keeps none; each with its source and the class it belongs to
+        as its practice names it (``owner_of``)."""
+        reached = [*(("call", edge) for edge in self._shown_edges(graph, "invokes", node)), *(("example", edge) for edge in self._shown_edges(graph, "observes", node))]
+        return [StepCallout(kind, (edge.named_on or [node.source.start_line])[0], NodeSource(edge.child, owner=edge.child.practice.reading.owner_of(edge.child))) for kind, edge in reached]
 
-    def _sources(self, graph: Graph, kind: str, node: Node) -> list[NodeSource]:
-        """What node reaches by kind that the file view's filters show, each with its source and the class it belongs
-        to as its practice names it (``owner_of``)."""
-        reached = (edge.child for edge in graph.edges.from_parent(kind, node) if edge.child.source is not None and self._shown.shows(kind, edge.child))
-        return [NodeSource(child, owner=child.practice.reading.owner_of(child)) for child in reached]
+    def _shown_edges(self, graph: Graph, kind: str, node: Node) -> list[Edge]:
+        """The edges of kind from node to what the file view's filters show."""
+        return [edge for edge in graph.edges.from_parent(kind, node) if edge.child.source is not None and self._shown.shows(kind, edge.child)]
 
     def _holds(self, source: Source) -> bool:
         """Whether source, named from its own root, sits in this file."""
-        return bool(source.file) and Path(source.root or self._session.work_root, source.file).resolve() == self._session.paths.path_named(self._path)
+        return self._is_this_file(source.file, Path(source.root) if source.root else None)
 
     @property
     @data_field
@@ -393,8 +403,19 @@ class SessionFile:
         return Range.of_text(self._path, self.text, LineSpan(start_line, end_line))
 
     def _nodes(self) -> list:
-        """This file's nodes as its own read found them, else as the session's last validate saved them."""
+        """This file's nodes: with folds alone, as the session's knowledge graph holds them; with rules, as the file's
+        own read found them; else as the session's last validate saved them."""
+        if not (self._reads_rules or self._cross_file):
+            return self._in_session_graph() or self._in_this_file(self._last_validate)
         return self._in_this_file(self._alone, self._alone_folder) or self._in_this_file(self._last_validate)
+
+    def _in_session_graph(self) -> list[SavedNode]:
+        """This file's classes and members as the session's knowledge graph holds them, made current first, so only a
+        file changed since the graph read it is read again. A file's own read reads every file its practices link it
+        to, such as a story test's whole story map, so folds never make one."""
+        self._session.session_graph.current()
+        practices = self._session.graph.practices.opened.values()
+        return [SavedNode.from_node(node) for practice in practices for node in practice.reading.in_graph.nodes() if node.source is not None and self._holds(node.source)]
 
     def _own_violations(self) -> list[Violation]:
         """What reading the file on its own finds broken, and what the session's last validate saved, which can hold a
@@ -436,8 +457,8 @@ class SessionFile:
 
     @cached_property
     def _whole(self) -> SavedGraph:
-        is_held = bool(self._in_this_file(SavedGraph.from_graph(self._session.graph)))
-        return self._session.session_graph.holding(self._session.paths.path_named(self._path), is_held)
+        """The session's whole graph, made current first, so this file is in it as it is now."""
+        return self._session.session_graph.as_saved()
 
     @cached_property
     def _last_validate(self) -> SavedGraph | None:
@@ -451,11 +472,18 @@ class SessionFile:
         except SavedGraphOutdated:
             return None
 
+    @cached_property
+    def _located(self) -> Path:
+        """This file on disk, found once: every node a read holds is compared with it."""
+        return self._session.paths.path_named(self._path)
+
     def _is_this_file(self, named: str, folder: Path | None = None) -> bool:
         """Whether named, as a graph names a file (from folder, the session's root by default, or absolute), is this
-        file."""
+        file; each name looked up on disk once, since a read names the same few files on thousands of nodes."""
         if not named:
             return False
-        path = Path(named)
-        located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
-        return located.resolve() == self._session.paths.path_named(self._path)
+        if (named, folder) not in self._names_of_this_file:
+            path = Path(named)
+            located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
+            self._names_of_this_file[(named, folder)] = located.resolve() == self._located
+        return self._names_of_this_file[(named, folder)]

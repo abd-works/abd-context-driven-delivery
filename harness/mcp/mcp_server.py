@@ -1152,11 +1152,15 @@ class HttpEndpoints:
         from harness.mcp.listening_loop import _ListeningLoop
 
         daemon.this_process.publish(self._host.checkout_toolsets.repo)
+        ended = "it stopped listening"
         try:
             server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
             asyncio.run(server.serve(sockets=[listener]), loop_factory=_ListeningLoop(server).new_event_loop)
+        except BaseException as failure:
+            ended = f"{type(failure).__name__}: {failure}"
+            raise
         finally:
-            daemon.this_process.withdraw()
+            daemon.this_process.withdraw(ended)
 
     def app(self, port: int) -> Any:
         """The web app answering on port."""

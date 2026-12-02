@@ -75,6 +75,7 @@ class PlaywrightTestsBrowserInteraction(PracticeGraphRule):
 
     slug = "playwright-tests-browser-interaction"
     node_types = ("Story",)
+    reads_facts = frozenset({fact_names.HAS_SCREEN_STORY})
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [

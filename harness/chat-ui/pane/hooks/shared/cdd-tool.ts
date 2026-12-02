@@ -1,5 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
+import { reasonOf } from './reason'
+
 // The cdd plugin declares the server, and Claude Code names a plugin's server plugin:{plugin}:{server}.
 export const SERVER = 'plugin:cdd:cdd'
 
@@ -11,6 +13,18 @@ export type ToolArguments = { readonly [argument: string]: unknown }
 export class CddToolFailed extends Error {
   constructor(
     readonly tool: string,
+    reason: string,
+  ) {
+    super(reason)
+  }
+}
+
+// Claude Code itself failed the call, before any cdd tool answered: the chat's connection to the cdd server (server, as
+// /mcp lists it) is down, still connecting, or reconnecting after the server stopped answering. The message is Claude
+// Code's own text, such as "{} is not iterable", which says nothing of cdd, so a caller that shows it names the server.
+export class CddNotAnswering extends Error {
+  constructor(
+    readonly server: string,
     reason: string,
   ) {
     super(reason)
@@ -48,9 +62,13 @@ export function listReplyOf<T>(tool: string, text: string): T[] {
   return reply as T[]
 }
 
-// A tool that answers in prose, such as repos.open, read as its text; one flagged isError is a CddToolFailed.
+// A tool that answers in prose, such as repos.open, read as its text; one flagged isError is a CddToolFailed, and a call
+// Claude Code failed before cdd answered is a CddNotAnswering.
 export async function callToolText($: EngineInterface, tool: string, args: ToolArguments): Promise<string> {
-  const result = await $.mcp.call(SERVER, tool, { ...args, chat_folder: await $.session.root(), conversation_id: await $.session.id() })
+  const sent = { ...args, chat_folder: await $.session.root(), conversation_id: await $.session.id() }
+  const result = await $.mcp.call(SERVER, tool, sent).catch((failure: unknown) => {
+    throw new CddNotAnswering(SERVER, reasonOf(failure))
+  })
   const text = result.content[0]?.text ?? ''
   if (result.isError) throw new CddToolFailed(tool, text || `${tool} failed`)
   const stillRunning = stillRunningOf(result as { structuredContent?: StillRunningData }, text)

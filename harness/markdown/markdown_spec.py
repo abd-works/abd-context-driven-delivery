@@ -282,6 +282,20 @@ with description("a heading a link names by its anchor"):
             linked = MarkdownText("# Story Map\n\n### (S) Person --> [Delete Ticket](../story_tests/remove_tickets_story.test.md)\n\nThe Person removes a ticket.\n")
             expect(linked.anchored_lines("s-person----delete-ticket")).to(equal((3, 5)))
 
+    with context("that names the second of two headings written the same, as GitHub numbers it"):
+        with it("should be found by the anchor ending in -1"):
+            repeated = MarkdownText("# Story Map\n\n## (E) Register\n\nfirst\n\n## (E) Register\n\nsecond\n")
+            expect(repeated.anchored_lines("e-register-1")).to(equal((7, 9)))
+
+
+with description("a markdown document's sections"):
+    with context("with a heading in a code block, and a heading written twice"):
+        with it("should list each heading's anchor and section lines, in the order written, the one in the code block left out"):
+            text = MarkdownText("# A\n\n## B\ntext\n\n## C\n```\n# not\n```\nx\n\n## B\n")
+            expect([(section.anchor, section.start_line, section.end_line) for section in text.sections()]).to(
+                equal([("a", 1, 12), ("b", 3, 4), ("c", 6, 10), ("b-1", 12, 12)])
+            )
+
 
 with description("a parsed document shared between readers"):
     with before.each:

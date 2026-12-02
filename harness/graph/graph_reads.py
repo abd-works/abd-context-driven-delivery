@@ -11,22 +11,43 @@ from typing import TYPE_CHECKING
 from harness.agent_tools.progress import report_progress
 from harness.graph.explorer import GraphLoaded
 from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles
+from harness.graph.graph_manifest import GraphManifest
+from harness.graph.graph_rebuilt import GraphRebuilt
+from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
+from harness.graph.saved_graph import SavedGraphUnusable
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
+    from harness.graph.graph_manifest import GraphKey, ManifestCheck
+    from harness.graph.saved_graph import SavedGraph
 
 
 class GraphReads:
     """The reads a call asks of one graph, which the graph makes once and keeps (``graph.reads``): open it on a folder,
     with or without its saved graph; load the practices chosen, from the saved graph when it holds them; read only the
     files being edited; load its practices' session roots; refresh the files an action wrote; make sure it holds the
-    whole working copy; and apply pattern overlays. A load, a refresh, and a write each run alone: calls in one session
-    can arrive at once, so a caller that chooses what to read first holds ``changing`` while it chooses and reads."""
+    whole working copy; apply pattern overlays; and make it current before it is read (``current``). A load, a
+    refresh, and a write each run alone: calls in one session can arrive at once, so a caller that chooses what to read
+    first holds ``changing`` while it chooses and reads. A refresh that fails leaves the graph stale (``stale_because``),
+    and the next load, refresh, hold of the whole working copy, or current reads it whole again and says why, so no call
+    is answered from the old graph or a partial one.
+
+    Each read keeps the graph's manifest (``graph.manifest``, CDR 0005 §2) true to what the graph holds: a read made
+    current, or a saved graph held, sets it; a refresh hashes the files it reads again before reading them; a read of
+    only some files, or a whole read no check asked for, leaves the graph with none, so the next current reads the
+    saved graph, or the whole working copy, again."""
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
         self.changing = threading.RLock()
+        self._stale_because: GraphRebuilt | None = None
+
+    @property
+    def stale_because(self) -> GraphRebuilt | None:
+        """Why the next read of the graph rebuilds it whole: a refresh that failed, which may have left it holding
+        neither the old graph nor the new one. None when the graph is not stale."""
+        return self._stale_because
 
     def open(self, folder: Path) -> None:
         """Open the graph on folder with every practice it holds rooted there, holding no node yet."""
@@ -34,6 +55,7 @@ class GraphReads:
         with self.changing:
             # Holding no node yet, the graph stands on none of the working copy until a load reads it.
             graph.scope = LoadScope(folder, [])
+            graph.manifest = None
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 
@@ -46,13 +68,15 @@ class GraphReads:
         self.open(folder)
         graph = self._graph
         with self.changing:
-            saved = graph.saved_file.read()
-            if saved is None:
+            try:
+                saved = graph.saved_file.read()
+            except SavedGraphUnusable:
                 return
             graph.overlays = list(saved.overlays)
             graph.practices.reopen(saved)
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
+                graph.manifest = saved.manifest
 
     def load(self, force: bool, apart: bool) -> GraphLoaded:
         """Read each chosen practice from its root, with the graph's overlays: from the saved graph when it holds every
@@ -61,15 +85,44 @@ class GraphReads:
         graph = self._graph
         with self.changing:
             report_progress("Checking the saved graph")
-            saved = None if force else graph.saved_file.holding(graph.practices.roots_by_key, graph.overlays)
-            if saved is not None:
-                report_progress("Loading the saved graph")
-                graph.build.run(BuildTask(BuildStep.CHECK, apart=apart), state=saved.of_practices(list(graph.practices.roots_by_key)))
-                return GraphLoaded("Loaded the saved graph.")
-            report_progress("Scanning the folder")
-            graph.practices.open_chosen()
-            graph.build.run(BuildTask(BuildStep.READ, saves=True, apart=apart))
-            return GraphLoaded("Loaded the working copies.")
+            if force:
+                report_progress("Scanning the folder")
+                return self._read_whole(None, apart, None)
+            try:
+                saved = self._saved_to_load()
+            except SavedGraphUnusable as unusable:
+                report_progress(unusable.rebuilt.progress)
+                return self._read_whole(unusable.rebuilt, apart, None)
+            report_progress("Loading the saved graph")
+            self._hold_saved(saved, apart)
+            return GraphLoaded("Loaded the saved graph.")
+
+    def _hold_saved(self, saved: SavedGraph, apart: bool) -> None:
+        """Hold the chosen practices saved keeps and run their rules, in a worker process when apart; the graph then holds
+        what saved was read from, which its manifest says, when it keeps one."""
+        graph = self._graph
+        graph.manifest = None
+        graph.build.run(BuildTask(BuildStep.CHECK, apart=apart), state=saved.of_practices(list(graph.practices.roots_by_key)))
+        graph.manifest = saved.manifest
+
+    def _saved_to_load(self) -> SavedGraph:
+        """The saved graph a load reads: ``SavedGraphUnusable`` with the reason when the graph is stale, since the files
+        the failed refresh read changed after the graph was saved, or the saved graph does not hold what is chosen."""
+        graph = self._graph
+        if self._stale_because is not None:
+            raise SavedGraphUnusable(graph.saved_file.path, self._stale_because)
+        return graph.saved_file.holding(graph.practices.roots_by_key, graph.overlays)
+
+    def _read_whole(self, rebuilt: GraphRebuilt | None, apart: bool, manifest: GraphManifest | None) -> GraphLoaded:
+        """Read each chosen practice from the whole working copy and save it with manifest, what it is read from, hashed
+        before the read; the graph is then no longer stale. A read that fails leaves the graph stale, since it forgot
+        every node before it read."""
+        graph = self._graph
+        graph.practices.open_chosen()
+        graph.manifest = manifest
+        self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+        self._stale_because = None
+        return GraphLoaded("Loaded the working copies.", rebuilt)
 
     def edited_files(self, apart: bool) -> GraphLoaded:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules
@@ -87,12 +140,81 @@ class GraphReads:
         graph = self._graph
         with self.changing:
             folder = graph.scope.folder
-            roots = {practice: folders for practice in graph.practices.held.values() if (folders := [root for root in practice.session_roots if root.is_dir()])}
+            roots = {practice: folders for practice in graph.practices.shown.values() if (folders := [root for root in practice.session_roots if root.is_dir()])}
             if folder is None or not roots:
                 return GraphLoaded("No practice root of a session is there to read, so nothing was loaded.")
             graph.scope = LoadScope.of_paths(folder, [str(root) for folders in roots.values() for root in folders])
             graph.practices.choose({practice: folder.resolve() for practice in roots})
             return GraphLoaded(f"Loaded {self._read_named('Reading the practice roots', apart)} files under the practice roots.")
+
+    def current(self, apart: bool) -> GraphRebuilt | None:
+        """Make the graph hold every practice it holds read from its folder as the working copy is now, before it is
+        read (CDR 0005 §3-§5): hash the files a full read reads and compare them with the graph's manifest, or the saved
+        graph's when the graph holds none, then read again only the files changed, added, or removed, in one refresh
+        that saves the graph with the new manifest. Read the whole working copy again instead when the graph is stale,
+        the saved graph cannot be used, its graph key differs, or more than a quarter of the files changed, and answer
+        why; none when only the changed files were read, or none had changed. A graph open on no folder reads nothing."""
+        graph = self._graph
+        with self.changing:
+            if graph.scope.folder is None or not graph.practices.held:
+                return None
+            self._choose_every_practice(graph.scope.folder)
+            sources = GraphSources(graph)
+            report_progress("Checking the files the graph was read from")
+            rebuilt = self._stale_because or self._hold_manifest(sources.key, apart)
+            check = None if rebuilt is not None else graph.manifest.check(sources.key, sources.files)
+            if check is not None:
+                rebuilt = check.rebuilt
+            if rebuilt is not None:
+                self._rebuild(rebuilt, sources, check, apart)
+            else:
+                self._read_changed(check, apart)
+            return rebuilt
+
+    def _choose_every_practice(self, folder: Path) -> None:
+        """Choose every practice the graph holds on folder, as a current graph reads them; a graph that held others, or
+        held them on other roots, no longer holds what its manifest says."""
+        graph = self._graph
+        every = {practice: folder for practice in graph.practices.held.values()}
+        wanted = {practice.key: folder.resolve() for practice in every}
+        if {key: Path(root).resolve() for key, root in graph.practices.roots_by_key.items()} != wanted:
+            graph.manifest = None
+            graph.practices.choose(every)
+
+    def _hold_manifest(self, key: GraphKey, apart: bool) -> GraphRebuilt | None:
+        """Make sure the graph holds the whole working copy with the manifest of what it was read from: as it does, or
+        by holding the saved graph when that was made under key. Why the whole graph is read again when it cannot."""
+        graph = self._graph
+        if graph.manifest is not None and graph.scope.over_whole:
+            return None
+        try:
+            saved = graph.saved_file.kept_for(key)
+        except SavedGraphUnusable as unusable:
+            return unusable.rebuilt
+        report_progress("Loading the saved graph")
+        graph.scope = LoadScope(graph.scope.folder)
+        self._hold_saved(saved, apart)
+        return None
+
+    def _rebuild(self, rebuilt: GraphRebuilt, sources: GraphSources, check: ManifestCheck | None, apart: bool) -> None:
+        """Read the whole working copy again, saying why, and save it with the manifest of its files: the one the check
+        made, or one made now, hashed before the read, so a file changed while it is read is found by the next check."""
+        graph = self._graph
+        report_progress(rebuilt.progress)
+        folder = graph.scope.folder
+        graph.scope = LoadScope(folder)
+        manifest = check.manifest if check is not None and check.manifest is not None else GraphManifest.made(folder, sources.key, sources.files)
+        self._read_whole(rebuilt, apart, manifest)
+
+    def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
+        """Read again the files check found changed, added, or removed, in one refresh that saves the graph with the
+        manifest check made; with none, keep that manifest, whose times are the files' now, and read nothing."""
+        files = check.files.files_to_read
+        if not files:
+            self._graph.manifest = check.manifest
+            return
+        project = check.manifest.project
+        self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, saves=True, apart=apart), check.manifest)
 
     def refresh(self, paths: list[str], apart: bool) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory."""
@@ -105,7 +227,7 @@ class GraphReads:
         only some files cannot."""
         graph = self._graph
         with self.changing:
-            if graph.scope.over_whole or graph.scope.folder is None:
+            if graph.scope.folder is None or (graph.scope.over_whole and self._stale_because is None):
                 return
             graph.scope = LoadScope(graph.scope.folder)
             self.load(False, apart)
@@ -135,24 +257,56 @@ class GraphReads:
         graph = self._graph
         report_progress(progress)
         graph.practices.open_chosen()
+        graph.manifest = None
         graph.build.run(BuildTask(BuildStep.READ, apart=apart))
         return len(graph.scope.edited_files or [])
 
-    def _refresh(self, paths: list[str], task: BuildTask) -> GraphLoaded:
+    def _refresh(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None) -> GraphLoaded:
         """Read again the files at paths in the graph's folder, and the files a practice reads together with them; when
-        task checks files, write the nodes read from the files it names, whether or not anything was refreshed."""
+        task checks files, write the nodes read from the files it names, whether or not anything was refreshed. The
+        graph then holds manifest, when a check made it, else its own with the files read again hashed before the read."""
         graph = self._graph
         scope = graph.scope.refreshing(paths)
+        if scope.named and graph.practices.chosen and self._stale_because is not None:
+            return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:
             report_progress(f"Refreshing {len(scope.named)} files")
             graph.scope = scope.also_naming(self._read_with(scope.named))
-            graph.build.run(task)
+            graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+            self._build_or_mark_stale(task)
             return GraphLoaded(f"Refreshed {len(scope.named)} files.")
         if task.checked is not None:
             task.checked.write(graph)
         if scope.folder is None or not graph.practices.chosen:
             return GraphLoaded("No graph is open, so nothing was refreshed.")
         return GraphLoaded("None of those files is in the graph's folder, so nothing was refreshed.")
+
+    def _build_or_mark_stale(self, task: BuildTask) -> None:
+        """Carry the refresh task out; when it fails, mark the graph stale with the reason before passing the failure on,
+        since a refresh that stopped part way may have changed some practices and not others."""
+        try:
+            self._graph.build.run(task)
+        except Exception as failure:
+            self._stale_because = GraphRebuilt.from_failure(failure)
+            raise
+
+    def _rebuild_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:
+        """Read the stale graph whole again instead of refreshing the files in scope, saying why, then write the nodes
+        read from the files task checks."""
+        graph = self._graph
+        rebuilt = self._stale_because
+        report_progress(rebuilt.progress)
+        graph.scope = LoadScope(scope.folder)
+        loaded = self._read_whole(rebuilt, task.apart, None)
+        if task.checked is not None:
+            task.checked.write(graph)
+        return loaded
+
+    def _read_again(self, files: list[Path]) -> GraphManifest | None:
+        """The graph's manifest with files hashed now, before a refresh reads them again; none for a graph that keeps
+        none."""
+        manifest = self._graph.manifest
+        return None if manifest is None else manifest.read_again(files)
 
     def _read_with(self, files: list[Path]) -> list[Path]:
         """The files each chosen practice reads together with files, which a refresh of files then reads again too: a

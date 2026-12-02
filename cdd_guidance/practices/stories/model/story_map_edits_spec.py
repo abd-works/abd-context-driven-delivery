@@ -8,6 +8,7 @@ integrate_practice_content_editor_apps_in_chat_bar_story.test.md)."""
 import difflib
 import json
 import shutil
+from functools import cached_property
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -88,6 +89,36 @@ HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
 ### (S) Person --> Open Story UI Side Panel From Chat Bar
 ### (S) Person --> Open Kanban Side Panel From Chat Bar
 ### (S) Person --> Trace Story Through Artifacts
+"""
+STORY_UI_STORY = f"{SUB_EPIC}.open-story-ui-side-panel-from-chat-bar"
+# A thin slice of the checkout-flow story map, laid out as this repository's thin slice is.
+THIN_SLICE = """# Thin slicing
+
+## Increments
+
+### Increment 0: Built Today
+
+**Outcome:** the chat bar opens the board beside the chat.
+
+**Stories in this increment:**
+
+- *Open Kanban Side Panel From Chat Bar*
+
+### Increment 1: Integrate Practice Content Editor Apps
+
+**Outcome:** the board and the chat bar open the Story UI editor.
+
+**Slicing notes:** the editor apps come before tracing.
+
+**Stories in this increment:**
+
+- *Open Story UI Side Panel From Chat Bar*
+
+### Increment 2: Maybe Later
+
+**Stories in this increment:**
+
+- *Trace Story Through Artifacts*
 """
 
 
@@ -173,6 +204,27 @@ class StoryMapProject:
 
 
 
+class ReadOnlyProject:
+    """The checkout-flow project for the examples whose tool calls change no file, because they only read or are
+    refused: made once, and its map shown once, for every context that reads it."""
+
+    @cached_property
+    def project(self) -> StoryMapProject:
+        return StoryMapProject()
+
+    @cached_property
+    def shown(self) -> dict:
+        """story-map.md as the tools show it."""
+        return self.project.call("story-map.show", file=MAP_FILE)
+
+
+def _sliced_project() -> StoryMapProject:
+    """A project holding the checkout-flow story map and its thin slice beside it."""
+    project = StoryMapProject()
+    project.write(THIN_SLICE_FILE, THIN_SLICE)
+    return project
+
+
 def _snapshot_project() -> StoryMapProject:
     """A project holding the snapshot of this repository's story map and its thin slice."""
     project = StoryMapProject()
@@ -215,18 +267,21 @@ def _again(failure: Exception | None) -> None:
 
 # Each context makes its project and runs its tool calls once, in before.all; its examples read what came of them.
 with description("a story map edited through its tools") as self:
+    with before.all:
+        self.read_only = ReadOnlyProject()
+
     # (S) Deploy Story UI App With Board State: the editor follows the session open in the project.
     with context("opened on the session open in the project"):
         with before.all:
-            self.opened = StoryMapProject().call("story-map.open_in_session")
+            self.opened = self.read_only.project.call("story-map.open_in_session")
 
         with it("should show that session's story map"):
             expect(self.opened["file"]).to(equal(MAP_FILE))
 
     with context("opened on story-map.md"):
         with before.all:
-            self.project = StoryMapProject()
-            self.shown = self.project.call("story-map.show", file=MAP_FILE)
+            self.project = self.read_only.project
+            self.shown = self.read_only.shown
 
         with it("should show the stories story-map.md holds"):
             expect(self.project.story_names(self.shown)).to(equal(["Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar", "Trace Story Through Artifacts"]))
@@ -317,7 +372,7 @@ with description("a story map edited through its tools") as self:
 
         with context("that moves a story before an epic"):
             with before.all:
-                project = StoryMapProject()
+                project = self.read_only.project
                 self.moving = _failure(lambda: project.call("story.move_before", node=_node(f"{SUB_EPIC}.trace-story-through-artifacts"), other=_node(SUB_EPIC)))
 
             with it("should refuse to move a story before an epic"):
@@ -325,7 +380,7 @@ with description("a story map edited through its tools") as self:
 
         with context("that renames a story the map does not hold"):
             with before.all:
-                project = StoryMapProject()
+                project = self.read_only.project
                 self.renaming = _failure(lambda: project.call("story.rename", node=_node(f"{SUB_EPIC}.no-such-story"), name="Anything"))
 
             with it("should refuse, naming the node it could not find"):
@@ -334,7 +389,7 @@ with description("a story map edited through its tools") as self:
         # A story map keeps its stories; their scenarios are kept in each story's scenario file.
         with context("that adds a scenario to a story"):
             with before.all:
-                project = StoryMapProject()
+                project = self.read_only.project
                 self.adding = _failure(lambda: project.call("story.new_scenario", node=_node(f"{SUB_EPIC}.open-story-ui-side-panel-from-chat-bar"), name="Press opens the editor"))
 
             with it("should refuse a scenario on a story map, which does not read one back"):
@@ -421,43 +476,42 @@ with description("a story map edited through its tools") as self:
     # slice.
     with context("sliced into increments by the thin slice beside it"):
         with before.all:
-            self.sliced = (STORIES / "thin-slice.md").read_text(encoding="utf-8")
-            self.shown = _snapshot_project().call("story-map.show", file=MAP_FILE)
+            self.shown = _sliced_project().call("story-map.show", file=MAP_FILE)
 
         with it("should show its increments in order"):
-            expect([increment["name"] for increment in self.shown["increments"]][:3]).to(equal(["Built Today", "Maintain Tickets On Board", "Integrate Practice Content Editor Apps"]))
+            expect([increment["name"] for increment in self.shown["increments"]]).to(equal(["Built Today", "Integrate Practice Content Editor Apps", "Maybe Later"]))
 
         with it("should show each increment's description, its outcome and slicing notes"):
-            expect(self.shown["increments"][2]["description"]).to(contain("**Outcome:** the board and the chat bar open the Story UI editor"))
+            expect(self.shown["increments"][1]["description"]).to(contain("**Outcome:** the board and the chat bar open the Story UI editor"))
 
         with it("should show the stories each increment delivers"):
-            expect(self.shown["increments"][2]["stories"]).to(contain(_node(CHAT_BAR_STORY)))
+            expect(self.shown["increments"][1]["stories"]).to(contain(_node(STORY_UI_STORY)))
 
         with context("with an increment added and given a story"):
             with before.all:
-                self.project = _snapshot_project()
+                self.project = _sliced_project()
                 self.project.call("story-map.new_increment", file=MAP_FILE, name="Edit Story Maps In Story UI")
-                self.added = self.project.call("increment.add_story", node=_node("increment:edit-story-maps-in-story-ui"), story=_node(CHAT_BAR_STORY))
+                self.added = self.project.call("increment.add_story", node=_node("increment:edit-story-maps-in-story-ui"), story=_node(STORY_UI_STORY))
 
             with it("should write the increment after the last one in thin-slice.md"):
-                expect(self.project.text(THIN_SLICE_FILE)).to(contain("### Increment 18: Edit Story Maps In Story UI\n\n**Stories in this increment:**\n\n- *Open Story UI Side Panel From Chat Bar*\n"))
+                expect(self.project.text(THIN_SLICE_FILE)).to(contain("### Increment 3: Edit Story Maps In Story UI\n\n**Stories in this increment:**\n\n- *Open Story UI Side Panel From Chat Bar*\n"))
 
             with it("should take the story off the increment that delivered it"):
-                expect(self.added["increments"][2]["stories"]).not_to(contain(_node(CHAT_BAR_STORY)))
+                expect(self.added["increments"][1]["stories"]).not_to(contain(_node(STORY_UI_STORY)))
 
             with it("should take only that story's line out of the rest of thin-slice.md"):
-                removed, _ = _changed(self.sliced, self.project.text(THIN_SLICE_FILE))
+                removed, _ = _changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))
                 expect(removed).to(equal(["- *Open Story UI Side Panel From Chat Bar*"]))
 
         with context("with an increment renamed"):
             with before.all:
-                self.project = _snapshot_project()
+                self.project = _sliced_project()
                 self.project.call("increment.rename", node=_node("increment:maybe-later"), name="Later")
 
             with it("should change only its heading in thin-slice.md"):
-                expect(_changed(self.sliced, self.project.text(THIN_SLICE_FILE))).to(equal((
-                    ["### Increment 17: Maybe Later"],
-                    ["### Increment 17: Later"],
+                expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((
+                    ["### Increment 2: Maybe Later"],
+                    ["### Increment 2: Later"],
                 )))
 
     # (S) Refactor Story UI App To Web Domain Access: a scenario file is edited through the story model too.
@@ -565,14 +619,14 @@ with description("a story map edited through its tools") as self:
 
     with context("opened in a session that names no story"):
         with before.all:
-            self.shown = StoryMapProject().call("story-map.show", file=MAP_FILE)
+            self.shown = self.read_only.shown
 
         with it("should scope the map to none of its stories, so the whole map shows"):
             expect(self.shown["scope"]).to(equal([]))
 
     with context("asked to write a format it does not write"):
         with before.all:
-            project = StoryMapProject()
+            project = self.read_only.project
             self.choosing = _failure(lambda: project.choose("python", True))
 
         with it("should refuse a format the story map does not write"):

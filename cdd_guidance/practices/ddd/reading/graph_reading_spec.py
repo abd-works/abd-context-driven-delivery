@@ -25,6 +25,16 @@ _SALES = {
 }
 
 
+# A bounded context whose cart calls into the invoice, imported from the invoice's own file.
+_CART_CALLS_INVOICE = {
+    "src/.context/bounded-context.md": "# Sales\n",
+    "src/cart/cart.ts": 'import { Invoice } from "../invoice/invoice";\n\nexport class Cart {\n  total() { return new Invoice().amount(); }\n}\n',
+    "src/cart/cart_repository.ts": _SALES["src/cart/cart_repository.ts"],
+    "src/invoice/invoice.ts": _SALES["src/invoice/invoice.ts"],
+    "src/invoice/invoice_repository.ts": _SALES["src/invoice/invoice_repository.ts"],
+}
+
+
 # A domain model, the only file of its folder: one aggregate whose root and repository no code declares.
 _SHOP_DOMAIN_MODEL = (
     "# Domain Model — Shop\n"
@@ -52,6 +62,15 @@ def blocks_of(fixture: RuleFixture, kind: str) -> list:
     """The building blocks of kind DDD's graph holds."""
     return fixture.practice.reading.in_graph.nodes(kind)
 
+
+def cart_aggregate(graph: Graph):
+    """The aggregate DDD's part of graph reads from the cart's folder."""
+    return next(node for node in graph.practices.named("ddd").reading.in_graph.nodes("Aggregate") if node.name == "cart")
+
+
+def cart_root(graph: Graph):
+    """The Cart root DDD's part of graph holds."""
+    return next(node for node in graph.practices.named("ddd").reading.in_graph.nodes("EntityRoot") if node.name == "Cart")
 
 def mappings_of(graph: Graph) -> list[tuple]:
     """Each context mapping on graph's DDD practice: its name, its line, the context it sits under, and the aggregates
@@ -87,6 +106,58 @@ with description("DDD's reading of a working copy into the graph"):
 
             with it("should hold the mappings the build that saved it held"):
                 expect(mappings_of(self.reopened)).to(equal(mappings_of(self.graph)))
+
+    # CDR 0005, graph_incremental_heavy_spec: a refresh of a bounded context's file read the context again under its new
+    # name, but kept each aggregate of its folders, whose edges to the context it was under went with that context, so
+    # they stood under no context until a full load.
+    with context("whose bounded context is renamed, then refreshed"):
+        with before.all:
+            self.renamed = RuleFixture(Ddd, _SALES)
+            document = self.renamed.root / "src/.context/bounded-context.md"
+            document.write_text(_SALES["src/.context/bounded-context.md"].replace("# Sales", "# Selling"), encoding="utf-8")
+            self.renamed.practice.reading.graph.refresh([str(document)])
+
+        with it("should hold the aggregates of its folders under the context as it is named now"):
+            reading = self.renamed.practice.reading
+            selling = next(node for node in reading.in_graph.nodes("BoundedContext") if node.name == "Selling")
+            owned = sorted(edge.child.name for edge in reading.graph.edges.from_parent("owns", selling) if edge.child.type == "Aggregate")
+            expect(owned).to(equal(["cart", "invoice"]))
+
+    # CDR 0005, graph_incremental_heavy_spec (delete a Python file): a refresh of a deleted file read no class of its
+    # folder, so the folder's aggregate kept the deleted class among the classes that are no building block.
+    with context("whose aggregate's folder holds a class that is no building block, whose file is deleted, then refreshed"):
+        with before.all:
+            self.deleted = RuleFixture(Ddd, {**_SALES, "src/cart/cart_note.ts": "export class CartNote {\n  text() { return 1; }\n}\n"})
+            note = self.deleted.root / "src/cart/cart_note.ts"
+            self.bare_before = cart_aggregate(self.deleted.practice.reading.graph).get_fact("bare_classes")
+            note.unlink()
+            self.deleted.practice.reading.graph.refresh([str(note)])
+            self.fresh = RuleFixture(Ddd, _SALES)
+
+        with it("should have held that class among the aggregate's classes that are no building block"):
+            expect(self.bare_before).to(equal(["CartNote"]))
+
+        with it("should hold it there no longer, as a fresh build does not"):
+            bare = cart_aggregate(self.deleted.practice.reading.graph).get_fact("bare_classes")
+            expect(bare).to(equal(cart_aggregate(self.fresh.practice.reading.graph).get_fact("bare_classes")))
+
+    # CDR 0005, graph_incremental_heavy_spec run in workers: a root a refresh kept as a plain node, as a worker or a
+    # saved graph holds it, kept the facts its class held before, though the code read again beside it changed them.
+    with context("whose saved graph is opened again, then refreshed after the file one of its roots calls into is renamed"):
+        with before.all:
+            built = RuleFixture(Ddd, _CART_CALLS_INVOICE)
+            built.practice.reading.graph.save_json()
+            self.reopened = Graph()
+            self.reopened.reads.open_saved(built.root)
+            (built.root / "src/invoice/invoice.ts").rename(built.root / "src/invoice/bill.ts")
+            self.reopened.refresh([str(built.root / "src/invoice/invoice.ts"), str(built.root / "src/invoice/bill.ts")])
+            # The fixture keeps the folder the reopened graph reads, which goes when the fixture does.
+            self.kept_folder = built
+            renamed = {("src/invoice/bill.ts" if file == "src/invoice/invoice.ts" else file): text for file, text in _CART_CALLS_INVOICE.items()}
+            self.fresh = RuleFixture(Ddd, renamed)
+
+        with it("should give the kept root the facts a fresh build gives it"):
+            expect(cart_root(self.reopened).facts).to(equal(cart_root(self.fresh.practice.reading.graph).facts))
 
 
 with description("DDD's reading of a domain model no code realizes yet"):

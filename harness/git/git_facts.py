@@ -81,7 +81,7 @@ class GitFolder(GitFacts):
     def main_checkout(self) -> Path:
         """The repository's main checkout. A linked worktree's ``.git`` is a file naming its git folder, whose
         ``commondir`` leads back to the main checkout's ``.git``; any other checkout is its own main checkout."""
-        own = self._own_folder()
+        own = self.own_folder()
         if own is None or not self._checkout.joinpath(".git").is_file() or not (own / "commondir").is_file():
             return self._checkout
         return self.common_folder().parent
@@ -89,7 +89,7 @@ class GitFolder(GitFacts):
     @property
     def is_readable(self) -> bool:
         """Whether the checkout's refs are files this reads: a git folder with a HEAD, refs not kept in a reftable."""
-        own = self._own_folder()
+        own = self.own_folder()
         if own is None or not (own / "HEAD").is_file():
             return False
         config = self.common_folder() / "config"
@@ -159,14 +159,14 @@ class GitFolder(GitFacts):
         return head.removeprefix(_SYMBOLIC).removeprefix(_HEADS) if head.startswith(_SYMBOLIC + _HEADS) else ""
 
     def is_merging(self) -> bool:
-        own = self._own_folder()
+        own = self.own_folder()
         return own is not None and (own / "MERGE_HEAD").is_file()
 
     def _head(self) -> str:
-        own = self._own_folder()
+        own = self.own_folder()
         return (own / "HEAD").read_text(encoding="utf-8").strip() if own is not None and (own / "HEAD").is_file() else ""
 
-    def _own_folder(self) -> Path | None:
+    def own_folder(self) -> Path | None:
         """The checkout's own git folder: its .git folder, or the folder a linked worktree's .git file names."""
         marker = self._checkout / ".git"
         if marker.is_dir():
@@ -177,7 +177,7 @@ class GitFolder(GitFacts):
         return None
 
     def common_folder(self) -> Path:
-        own = self._own_folder()
+        own = self.own_folder()
         if own is None:
             return self._checkout / ".git"
         common = own / "commondir"

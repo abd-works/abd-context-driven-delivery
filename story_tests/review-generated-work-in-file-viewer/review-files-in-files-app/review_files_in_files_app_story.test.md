@@ -630,6 +630,8 @@ Inherited from the graph's Unfold Calls And Classes In Source: the Files app reu
 
 #### Scenario: Fold a markdown file by its headings
 
+Changed 2026-11-30 (every-view-reads-the-knowledge-graph, refactor 3): the session answers a markdown file's heading folds (`session.file` folds of kind *section*, each named by the anchor a link names its heading by), read as every reader of markdown reads headings (`MarkdownText.sections`), and the source view folds by them in place of a heading search of its own; so this scenario has steps in the Python story tiers.
+
 *Given* checkout-flow's session holds *README.md*, whose *# Checkout* holds *## Place an order* and *## Pay*
 *When* the Person views *README.md*
 *Then* the source view offers a fold of each heading over its section, *# Checkout* over both of the others

@@ -33,6 +33,7 @@ class OneWayDeps(PracticeGraphRule):
 
     slug = "one-way-deps"
     node_types = FOLDER_TYPES
+    reads_facts = frozenset({"import_cycles", "file_import_cycles"})
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         folders = self._folders(context)
@@ -95,6 +96,7 @@ class DeepModule(PracticeGraphRule):
 
     slug = "deep-module"
     node_types = ("Module",)
+    reads_facts = frozenset({"operations_total", "seam_operations", "public_classes", "subtree_class_count"})
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         hits: list[Finding] = []

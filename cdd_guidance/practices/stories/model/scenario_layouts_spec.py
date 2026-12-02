@@ -30,7 +30,8 @@ from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import (
     SUB_EPIC_FILE_HOLDING_BOTH,
     TYPESCRIPT_ONLY,
 )
-from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures, ProjectStoryCanvas
+from cdd_guidance.practices.stories.model.story_map import StoryMap
+from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 
 class _Layout:
     """One project written in a layout, read into a graph as a session's graph reads it."""
@@ -69,8 +70,8 @@ class _Layout:
         return [node.name for node in SavedGraph.from_file(checked).practices["stories"].nodes if node.type == "Scenario"]
 
     def drawn(self) -> list[tuple]:
-        """Each story's scenarios as the story explorer draws them, each with its steps' text."""
-        story_map = ProjectStoryCanvas(self.root, self.root / "ux", self.root, NoCanvasFixtures([])).story_map()
+        """Each story's scenarios as the story explorer draws them from the graph, each with its steps' text."""
+        story_map = StoryCanvasGraph(self.graph).drawn_on(StoryMap())
         return [
             (story.name, scenario.name, [f"{step.keyword.lower()} {step.text}" for step in scenario.steps])
             for story in story_map.descendants.stories()

@@ -14,6 +14,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
 from harness.graph.graph import Graph, Node
 from harness.graph.pattern_overlays import GraphOverlay
+from harness.graph.skipped_folders import scanned_files
 
 # The tiers whose examples run a boundary for real.
 _REAL_TIERS = ("heavy", "e2e")
@@ -33,6 +34,11 @@ class TddOverlay(GraphOverlay):
 
     # The practice and node type each test file is read into.
     TEST_FILE_NODES = ((Bdd, "Spec"), (Stories, "Story"))
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file under root in a language test code is written in: the overlay reads each file of test code for the
+        resources it imports and the boundaries it stubs, a spec a graph holds no BDD for among them."""
+        return scanned_files(Path(root).resolve(), set(TEST_CODE_SUFFIXES))
 
     def read(self, graph: Graph) -> None:
         if not graph.folder:

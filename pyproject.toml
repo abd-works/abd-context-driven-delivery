@@ -38,12 +38,7 @@ dependencies = [
   # Python files. A validate of code fails by name while a chosen tool is missing, so CDD needs them wherever it runs.
   "lizard>=1.26",
   "radon>=6",
-]
-
-[project.optional-dependencies]
-# The checker that every name the code calls or imports still exists (scripts/names_exist) reads undefined Python
-# names with ruff: pip install -e ".[checks]"
-checks = [
+  # The names check (scripts/names_exist) reads undefined Python names with ruff, and fails without it.
   "ruff>=0.6",
 ]
 

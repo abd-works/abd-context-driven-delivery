@@ -81,15 +81,15 @@ class ServerDaemon(ABC):
         with LockFile(self.log.path.with_name("start.lock"), self.START_SECONDS).held():
             return self.running() or self._started()
 
-    def stop(self) -> None:
-        """Stop the server's process; raises *ProcessNotStopped* when it keeps running."""
+    def stop(self, reason: str = "asked to stop") -> None:
+        """Stop the server's process, logging why; raises *ProcessNotStopped* when it keeps running."""
         process = self._process_to_stop()
         if process is not None:
-            process.stop(self.STOP_SECONDS)
+            self._stopped(process, reason)
 
     def restart(self) -> RunningServer:
         """Stop the running server and start it again."""
-        self.stop()
+        self.stop("restarting it")
         return self.ensure()
 
     def spawn(self) -> RunningProcess:
@@ -122,9 +122,17 @@ class ServerDaemon(ABC):
         answering, such as a hung server, is stopped first, since the new server could never claim the port past it."""
         holder = self._port.holder()
         if holder is not None:
-            holder.stop(self.STOP_SECONDS)
-        self.spawn()
+            self._stopped(holder, "it held the port without answering")
+        why = "nothing answered on its port" if holder is None else "the process holding its port did not answer"
+        started = self.spawn()
+        self.log.write_line(f"started {self} as pid {started.pid} on port {self.port}: {why}")
         return self._wait_until_answering()
+
+    def _stopped(self, process: RunningProcess, reason: str) -> None:
+        """Stop process, first writing to the log which process, on which port, and why, so a server that stopped
+        answering and was started again can be traced in its log."""
+        self.log.write_line(f"stopping {self}, pid {process.pid} on port {self.port}: {reason}")
+        process.stop(self.STOP_SECONDS)
 
     def _wait_until_answering(self) -> RunningServer:
         deadline = time.monotonic() + self.START_SECONDS

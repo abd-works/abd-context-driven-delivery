@@ -23,6 +23,12 @@ section: body
 *When* the Person resizes the board to 5000 pixels
 *Then* the board region stops at 650 pixels, so the details stay open
 
+#### Scenario: Open with the board over the whole page
+
+*When* the Person opens the session board
+*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) takes the whole page
+*And* the details are collapsed until the Person collapses the board
+
 #### Scenario: Expand one region and show both again
 
 *Given* the board and the details share the page

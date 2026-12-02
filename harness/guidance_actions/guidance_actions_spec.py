@@ -247,15 +247,9 @@ with description("a guidance action"):
             from harness.guidance_actions import GuidanceAction
 
             self.ux = Ux()
+            # The session's graph holds every practice, switched on or off, so its practices are every one it has.
             every = {"stories": SimpleNamespace(guidance=Stories()), "ux": SimpleNamespace(guidance=self.ux)}
-            self.taken_up = []
-            session = SimpleNamespace(
-                name="sign-up",
-                practices={"stories": every["stories"]},
-                own_practices=every,
-                overlays=[],
-                take_up=lambda key: self.taken_up.append(key) or every[key],
-            )
+            session = SimpleNamespace(name="sign-up", practices=every, own_practices=every, overlays=[], graph=None)
             self.action = GuidanceAction(session)
 
         with it("should work on the slug of a fidelity of the practice switched off, sent alone, at that fidelity"):
@@ -267,10 +261,9 @@ with description("a guidance action"):
             self.action._work_on(["stories-story-map", "ux-ia"])
             expect([practice.key for practice in self.action.listed()]).to(equal(["stories", "ux"]))
 
-        with it("should work on a mapping whose toolset is the slug of the practice switched off, and hold it in the session's graph"):
+        with it("should work on a mapping whose toolset is the slug of the practice switched off"):
             self.action._work_on({"toolset": "ux", "fidelity": "ia"})
             expect(self.action.listed()).to(equal([self.ux]))
-            expect(self.taken_up).to(equal(["ux"]))
 
         with it("should read a slug of the practice it works on as guidance, not text"):
             self.action._work_on("stories-story-map")

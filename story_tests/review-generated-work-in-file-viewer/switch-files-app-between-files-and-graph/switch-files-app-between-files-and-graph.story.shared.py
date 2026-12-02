@@ -50,6 +50,9 @@ from space.kanban.graph_view_examples import (
     TICKET_EXAMPLES,
     TICKET_EXAMPLES_CONSTANT_LINE,
     STORY_MAP_DELETE_LINE,
+    STORY_MAP_DRAWIO,
+    CODE_ONLY_SCENARIOS,
+    seed_story_map_drawing,
     STORY_TEST,
     TICKET_CODE,
     WITH_LISTED,
@@ -120,7 +123,9 @@ def _(s):
 
     @s.when("the Person switches the file bar to the graph view")
     def _(world):
-        world.names = names_in(world, [STORY_TEST, RESTORE_TEST])
+        # Delete Ticket's story tests in code are its with-block test and Remove Tickets' shared story test, which both
+        # write a ticket is deleted; the session's whole graph places that scenario's Python in the shared one.
+        world.names = names_in(world, [STORY_TEST, SHARED_STORY, RESTORE_TEST])
 
     @s.then("the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket from the story test's folders, with its scenario")
     def _(world):
@@ -140,7 +145,7 @@ def _(s):
 
     @s.and_("the Files app lists the story map with Delete Ticket's and Restore Ticket's story tests")
     def _(world):
-        world.listed = [STORY_MAP, STORY_TEST, RESTORE_TEST]
+        world.listed = [STORY_MAP, STORY_TEST, SHARED_STORY, RESTORE_TEST]
 
     @s.when("the Person switches the file bar to the graph view")
     def _(world):
@@ -153,7 +158,7 @@ def _(s):
     @s.then("Delete Ticket is the story map's story, holding the scenario its story test holds")
     def _(world):
         ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "Delete Ticket", world.listed), paths=world.listed))
-        expect([found["path"] for found in ranges]).to(equal([STORY_MAP, STORY_TEST]))
+        expect([found["path"] for found in ranges]).to(equal([STORY_MAP, SHARED_STORY]))
 
     @s.then("Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets")
     def _(world):
@@ -189,6 +194,68 @@ def _(s):
     @s.then("Delete Ticket holds its scenario and its steps from the scenarios file")
     def _(world):
         expect(world.names).to(contain("Delete Ticket", "a ticket is deleted", "given a ticket on the board"))
+
+
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with only markdown chosen holds no scenario only code holds")
+def _(s):
+    @s.given("the Files app chooses only the markdown formats and lists checkout-flow's story map and Delete Ticket's scenarios")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        session_of(world).guidance.select(None, None, ["markdown"])
+
+    @s.when("the Person switches the file bar to the graph view")
+    def _(world):
+        world.names = names_in(world, [STORY_MAP, SCENARIOS])
+
+    @s.then("Delete Ticket holds the scenario its markdown holds")
+    def _(world):
+        expect(world.names).to(contain("Delete Ticket", "a ticket is deleted"))
+
+    @s.then("none of the scenarios only its story tests in code hold")
+    def _(world):
+        expect([name for name in CODE_ONLY_SCENARIOS if name in world.names]).to(equal([]))
+
+
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with only the diagram chosen holds the map alone")
+def _(s):
+    @s.given("checkout-flow's story map is drawn in drawio beside its markdown")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        seed_story_map_drawing(world)
+
+    @s.and_("the Files app chooses only the diagram formats and lists the story map's drawio")
+    def _(world):
+        session_of(world).guidance.select(None, None, ["diagram"])
+
+    @s.when("the Person switches the file bar to the graph view")
+    def _(world):
+        world.names = names_in(world, [STORY_MAP_DRAWIO])
+
+    @s.then("the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket")
+    def _(world):
+        expect(world.names).to(contain("Manage Tickets", "Remove Tickets", "Delete Ticket"))
+
+    @s.then("holds no scenario")
+    def _(world):
+        expect([name for name in ("a ticket is deleted", *CODE_ONLY_SCENARIOS) if name in world.names]).to(equal([]))
+
+
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with code chosen holds its scenarios and its story tests")
+def _(s):
+    @s.given("the Files app chooses the markdown and code formats and lists checkout-flow's story map, Delete Ticket's scenarios and its story tests in code")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        # The scenarios and the story tests are the Specification and Implementation stages' fidelities, which offer code.
+        session_of(world).guidance.select(["specification", "implementation"], None, ["markdown", "code"])
+        world.listed = [STORY_MAP, SCENARIOS, STORY_TEST, SHARED_STORY, STEP_STORY]
+
+    @s.when("the Person switches the file bar to the graph view")
+    def _(world):
+        world.names = names_in(world, world.listed)
+
+    @s.then("Delete Ticket holds the scenario its markdown holds and the scenarios only its story tests in code hold")
+    def _(world):
+        expect(world.names).to(contain("Delete Ticket", "a ticket is deleted", *CODE_ONLY_SCENARIOS))
 
 
 @shared_stories.scenario("Read Story Map Into Stories Tree", "A story listed only by its story map holds its scenarios")

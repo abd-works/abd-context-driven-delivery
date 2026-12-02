@@ -125,10 +125,6 @@ class ServesStories(UxNode):
     def step_keys(self) -> List[str]:
         return self._keys("Step")
 
-    def lists(self, node: Node) -> bool:
-        """True when this node serves that story, scenario, or step, or one with its key drawn on another graph."""
-        return any(link.names(node) for link in self._story_links)
-
     def show_what(self, other: "ServesStories") -> None:
         """Serve the stories, scenarios, and steps other serves: each Stories node other finds on its own graph, else
         the key and the link target other holds for it."""

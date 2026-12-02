@@ -30,11 +30,12 @@ export class FileCallouts {
     return JSON.stringify(this.filters)
   }
 
-  // The file at path as the session answers it for the filters, with its own rules, the working copy's, or neither. A
-  // session that does not answer the file fails the read.
+  // The file at path as the session answers it for the filters, with its own rules, the working copy's, or neither, and
+  // always its folds, from which a code file opens as an outline of its classes. A session that does not answer the file
+  // fails the read.
   async file(path: string, rules: boolean, crossFile: boolean): Promise<SessionFileData | null> {
     const { paths, nodeFilter: chosen } = this.filters
-    return fileAnswered(await this.session.file(path, rules, crossFile, false, paths, chosen))
+    return fileAnswered(await this.session.file(path, rules, crossFile, true, paths, chosen))
   }
 
   // The callouts of the file at path, read as the open file is read, which a section opened in place shows on its lines.

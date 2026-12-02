@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ExplorerTrees } from './graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
-import type { ExplorerEntryData, NodeSourceData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import { SourceView } from './source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
 import { CallCatalog } from './source/call-expansion';
@@ -21,11 +21,14 @@ const foldMarks = vi.hoisted(() => ({
   // The fold actions run and commands triggered on the editor, in order.
   folding: [] as { command: string; args?: unknown }[],
   // The folding range providers and keybinding rules given to Monaco.
-  providers: [] as { language: string; provider: { provideFoldingRanges: (model: { getLinesContent: () => string[] }) => unknown } }[],
+  providers: [] as { language: string; provider: { provideFoldingRanges: (model: { uri: { toString: () => string }; getLinesContent: () => string[] }) => unknown } }[],
   keybindings: [] as { keybinding: number; command: string }[],
   // The lines a closed fold hides, as Monaco keeps them while the page shows the file.
   hidden: [] as number[],
 }));
+
+// The address of the one model the fake editor holds, as Monaco names a model by its uri.
+const FAKE_MODEL_URI = vi.hoisted(() => ({ toString: () => 'inmemory://model/1' }));
 
 // Monaco's own keys, as a chord of two parts and modifiers: the fake keeps each code as a plain number.
 const fakeMonaco = vi.hoisted(() => ({
@@ -52,7 +55,7 @@ vi.mock('@monaco-editor/react', () => ({
     onMount?: (editor: {
       getValue: () => string;
       setValue: (next: string) => void;
-      getModel: () => { getLineCount: () => number; getLineMaxColumn: (line: number) => number };
+      getModel: () => { uri: { toString: () => string }; getLineCount: () => number; getLineMaxColumn: (line: number) => number };
       getDomNode: () => HTMLElement;
       getTargetAtClientPoint: () => null;
       createDecorationsCollection: (next: FakeMark[]) => {
@@ -137,7 +140,7 @@ vi.mock('@monaco-editor/react', () => ({
       mounting.current?.({
         getValue: () => text,
         setValue: () => undefined,
-        getModel: () => ({ getLineCount: () => text.split('\n').length, getLineMaxColumn: (line) => (text.split('\n')[line - 1] ?? '').length + 1 }),
+        getModel: () => ({ uri: FAKE_MODEL_URI, getLineCount: () => text.split('\n').length, getLineMaxColumn: (line) => (text.split('\n')[line - 1] ?? '').length + 1 }),
         getDomNode: () => host.current ?? document.body,
         getTargetAtClientPoint: () => null,
         createDecorationsCollection: (next) => {
@@ -534,8 +537,8 @@ it('should open a call inside an open call, one shade deeper', async () => {
 
 it('should open a call inside a method whose own block is still folded at its full height', async () => {
   const text = 'class AppServer:\n    def restart(self) -> bool:\n        if not self.stop():\n            return False\n        return True\n\n    def stop(self) -> bool:\n        return True';
-  const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number): NodeSourceData => ({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), members: [] });
-  const appServer = { ...member('app-server', 'AppServer', '', 1, 8), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5), member('stop', 'stop', 'AppServer', 7, 8)] };
+  const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => ({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), files: [], heading_folds: [], members: [], reaches });
+  const appServer = { ...member('app-server', 'AppServer', '', 1, 8), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5, [{ node_id: 'stop', kind: 'call', line: 3 }]), member('stop', 'stop', 'AppServer', 7, 8)] };
   foldMarks.hidden = [4];
   render(<SourceView source={appServer} violation={null} rules={[]} activeRule="" language="python" />);
   const editor = await screen.findByTestId('source-editor');
@@ -545,9 +548,9 @@ it('should open a call inside a method whose own block is still folded at its fu
   expect(editor.querySelector<HTMLElement>('.callout-block')?.style.height).toBe('40px');
 });
 
-it('should never open a class a comment or a docstring names', async () => {
-  const app = { node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, members: [] };
-  const story = { ...longLine, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app] };
+it('should open a class only on the line the graph reaches it, never where a comment or a docstring names it', async () => {
+  const app = { node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, files: [], heading_folds: [], members: [], reaches: [] };
+  const story = { ...longLine, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app], reaches: [{ node_id: 'class-app', kind: 'class' as const, line: 3 }] };
   render(<SourceView source={story} violation={null} rules={[]} activeRule="" />);
   const editor = await screen.findByTestId('source-editor');
   await waitFor(() => expect(rowOf(editor, 'app = App()')?.querySelector('.callout-label')).toBeTruthy());
@@ -555,8 +558,9 @@ it('should never open a class a comment or a docstring names', async () => {
 });
 
 it('should show the source code without the marks the graph puts after its calls', () => {
-  const marked = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, members: [] };
-  const [callout] = new CallCatalog([marked]).calloutsIn({ file: '', startLine: 1, text: 'credentials.save();', language: 'typescript' });
+  const marked = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, files: [], heading_folds: [], members: [], reaches: [] };
+  const register = { ...marked, node_id: 'register', name: 'register', file: 'register.ts', text: 'credentials.save();', start_line: 1, end_line: 1, reaches: [{ node_id: 'save', kind: 'call' as const, line: 1 }] };
+  const [callout] = new CallCatalog([register, marked]).calloutsIn({ file: 'register.ts', startLine: 1, text: 'credentials.save();' });
   expect(callout.text).toBe('save() {\n  stored();\n}');
 });
 
@@ -572,7 +576,7 @@ it('should number a step from its line in the file', async () => {
         start_line: 93,
         end_line: 95,
         owner: '',
-        members: [],
+        files: [], heading_folds: [], members: [], reaches: [],
       }}
       violation={null}
       rules={[]}
@@ -595,7 +599,7 @@ const longLine = {
   start_line: 1,
   end_line: 3,
   owner: '',
-  members: [] as NodeSourceData[],
+  files: [], heading_folds: [], members: [] as NodeSourceData[], reaches: [],
 };
 
 function turnWheel(editor: HTMLElement, wheel: WheelEventInit): WheelEvent {
@@ -649,7 +653,7 @@ const storyMap = {
   start_line: 1,
   end_line: 4,
   owner: '',
-  members: [],
+  files: [], heading_folds: [], members: [], reaches: [],
 };
 const deleteTicketScenarios: SourceCallout = {
   id: 'story_tests/remove_tickets_story.test.md:3',
@@ -722,15 +726,16 @@ it('should leave the folds as the person left them when no lines are asked to sh
   expect(foldMarks.folding).toEqual([]);
 });
 
-it('should fold markdown by its headings, a heading in a code block being none', async () => {
-  render(<SourceView source={storyMap} violation={null} rules={[]} activeRule="" language="markdown" />);
+// The heading folds a markdown source holds are the session's (harness/graph/explorer.py NodeSource.heading_folds), read
+// as every reader of markdown reads headings; the source view folds by them, numbered as the editor's lines.
+it('should fold markdown by the heading folds its source holds, from the line the source starts on', async () => {
+  const scenarios = { ...storyMap, file: 'story_tests/remove_tickets_story.test.md', start_line: 3, end_line: 9, heading_folds: [{ anchor: 'story-delete-ticket', start_line: 3, end_line: 9 }, { anchor: 'scenario-a-ticket-is-deleted', start_line: 5, end_line: 9 }] };
+  render(<SourceView source={scenarios} violation={null} rules={[]} activeRule="" language="markdown" />);
   await screen.findByTestId('source-editor');
   const markdown = foldMarks.providers.find((each) => each.language === 'markdown');
-  const lines = ['# A', '', '## B', 'text', '', '## C', '```', '# not', '```', 'x'];
-  expect(markdown?.provider.provideFoldingRanges({ getLinesContent: () => lines })).toEqual([
-    { start: 1, end: 10 },
-    { start: 3, end: 4 },
-    { start: 6, end: 10 },
+  expect(markdown?.provider.provideFoldingRanges({ uri: FAKE_MODEL_URI, getLinesContent: () => [] })).toEqual([
+    { start: 1, end: 7 },
+    { start: 3, end: 7 },
   ]);
 });
 
@@ -1326,9 +1331,12 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
       text: storySource.text,
       start_line: 1,
       end_line: storySource.text.split('\n').length,
-      members: [
-        { node_id: 'op-1', name: 'register', type: 'Operation', owner: 'AccountCredentials', text: registerText, file: 'register.ts', start_line: 1, end_line: 4 },
-        { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  this.notify();\n}', file: 'credentials.ts', start_line: 1, end_line: 3 },
+      files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ node_id: 'op-1', kind: 'call', line: 2 }] : [], members: [
+        {
+          node_id: 'op-1', name: 'register', type: 'Operation', owner: 'AccountCredentials', text: registerText, file: 'register.ts', start_line: 1, end_line: 4,
+          reaches: [{ node_id: 'save', kind: 'call', line: 4 }, { node_id: 'notify', kind: 'call', line: 6 }, { node_id: 'class-token', kind: 'class', line: 2 }],
+        },
+        { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  this.notify();\n}', file: 'credentials.ts', start_line: 1, end_line: 3, reaches: [{ node_id: 'notify', kind: 'call', line: 2 }] },
         { node_id: 'notify', name: 'notify', type: 'Operation', owner: 'Credentials', text: 'notify() {\n  sent();\n}', file: 'credentials.ts', start_line: 5, end_line: 7 },
         { node_id: 'class-c', name: 'Credentials', type: 'OoadClass', owner: '', text: 'class Credentials {\n  token: string;\n}', file: 'credentials.ts', start_line: 1, end_line: 3 },
         { node_id: 'class-token', name: 'AccountToken', type: 'OoadClass', owner: '', text: 'class AccountToken {\n  value: string;\n}', file: 'token.ts', start_line: 1, end_line: 3 },

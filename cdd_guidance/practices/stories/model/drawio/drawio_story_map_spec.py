@@ -463,14 +463,30 @@ _LINKED_MAP = """# (E) Onboard A Customer
 """
 
 
-def _workspace(files: dict) -> Path:
-    import tempfile
+def _story_test(story: str) -> str:
+    """A Python story test that writes story's one scenario."""
+    return (
+        "from story_test import given, scenario, story\n\n"
+        f"with story(\"{story}\"):\n"
+        "    with scenario(\"Get a sim\"):\n"
+        "        with given(\"a shop\"):\n"
+        "            pass\n"
+    )
 
-    root = Path(tempfile.mkdtemp())
-    for rel, text in files.items():
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_text(text, encoding="utf-8")
-    return root
+
+class _GraphDrawn:
+    """files beside a story map holding _LINKED_MAP, read into a knowledge graph, and that story map drawn from the
+    graph's nodes into the folder it sits in."""
+
+    def __init__(self, files: dict, map_file: str = "story-map.md") -> None:
+        from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+        from cdd_guidance.practices.stories.stories import Stories
+        from harness.graph.rule_fixture import RuleFixture
+
+        self._fixture = RuleFixture(Stories, {map_file: _LINKED_MAP, **files})
+        root = self._fixture.root
+        story_map = GraphStoryMap(self._fixture.practice.reading.story_tree, [root / map_file], root).story_map()
+        self.text = DrawIOStoryMap().render(story_map, Written(folder=(root / map_file).parent))
 
 
 def _links_by_label(text: str) -> dict:
@@ -502,17 +518,10 @@ def _code_links_by_label(text: str) -> dict:
     }
 
 
-with description("a DrawIO Story Map rendered in a workspace") as self:
+with description("a DrawIO Story Map drawn from the knowledge graph in a workspace") as self:
     with context("beside a story-map.md and one story's own markdown file"):
-        with before.each:
-            from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
-
-            self.root = _workspace({
-                "story-map.md": _LINKED_MAP,
-                "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
-            })
-            self.source = MarkdownStoryMap().parse(_LINKED_MAP)
-            self.text = DrawIOStoryMap().render(self.source, Written(folder=Path(self.root)))
+        with before.all:
+            self.text = _GraphDrawn({"onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n"}).text
             self.links = _links_by_label(self.text)
 
         with it("should link an epic cell to its story-map.md entry"):
@@ -546,17 +555,12 @@ with description("a DrawIO Story Map rendered in a workspace") as self:
             expect(stories[0].actors).to(equal(["Customer"]))
 
     with context("beside a story-map.md, one story's acceptance test and another's scenarios and acceptance test"):
-        with before.each:
-            from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
-
-            self.root = _workspace({
-                "story-map.md": _LINKED_MAP,
-                "onboard/get-sim/select_sim_story.test.py": "# Select Sim\n",
+        with before.all:
+            self.links = _links_by_label(_GraphDrawn({
+                "onboard/get-sim/select_sim_story.test.py": _story_test("Select Sim"),
                 "onboard/get-sim/activate_sim_story.test.md": "## Story: Activate Sim\n",
-                "onboard/get-sim/activate_sim_story.test.ts": "// Activate Sim\n",
-            })
-            self.text = DrawIOStoryMap().render(MarkdownStoryMap().parse(_LINKED_MAP), Written(folder=Path(self.root)))
-            self.links = _links_by_label(self.text)
+                "onboard/get-sim/activate_sim_story.test.py": _story_test("Activate Sim"),
+            }).text)
 
         # A story with no scenario file of its own is still told in its acceptance test.
         with it("should link a story with no scenario file to its acceptance test"):
@@ -566,13 +570,11 @@ with description("a DrawIO Story Map rendered in a workspace") as self:
             expect(self.links["Activate Sim"][0]).to(equal("onboard/get-sim/activate_sim_story.test.md"))
 
     with context("whose stories a UX map on its graph shows on screens"):
-        with before.each:
-            import tempfile
+        with before.all:
+            from cdd_guidance.practices.stories.model.fixtures.shown_story_map import ShownStoryMap
 
-            from cdd_guidance.practices.stories.model.fixtures.shown_story_map import shown_folder, shown_story_map
-
-            self.root = shown_folder(Path(tempfile.mkdtemp()) / "shop")
-            self.text = DrawIOStoryMap().render(shown_story_map(self.root), Written(folder=self.root))
+            shown = ShownStoryMap()
+            self.text = DrawIOStoryMap().render(shown.story_map, Written(folder=shown.root))
             self.links = _links_by_label(self.text)
             self.boxes = _boxes_by_label(self.text)
 
@@ -596,18 +598,14 @@ with description("a DrawIO Story Map rendered in a workspace") as self:
 
     with context("whose story map is kept in the folder's .context under a prefixed name"):
         with it("should link an epic cell to that story map's entry"):
-            from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
-
-            root = _workspace({".context/sims-story-map.md": _LINKED_MAP})
-            text = DrawIOStoryMap().render(MarkdownStoryMap().parse(_LINKED_MAP), Written(folder=Path(root)))
+            text = _GraphDrawn({}, map_file=".context/sims-story-map.md").text
             expect(_links_by_label(text)["Onboard A Customer"][0]).to(equal("sims-story-map.md#e-onboard-a-customer"))
 
-    with context("with no story-map.md and no story files"):
+    with context("read from its file, which no node of the graph made"):
         with it("should draw every cell without a link"):
             from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
-            source = MarkdownStoryMap().parse(_LINKED_MAP)
-            text = DrawIOStoryMap().render(source, Written(folder=Path(_workspace({"notes.md": "x\n"}))))
+            text = DrawIOStoryMap().render(MarkdownStoryMap().parse(_LINKED_MAP), Written(folder=Path(".")))
             expect(_links_by_label(text)).to(equal({}))
             expect("link=" in text).to(be_false)
             expect("hedietLinkedDataV1" in text).to(be_false)

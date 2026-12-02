@@ -1,7 +1,11 @@
-"""The test runner, git, and the clock as the test cadence reaches them, faked at that boundary for the specs of the
-cadence and of the server health report that starts it."""
+"""The test runner, git, the hook daemons, and the clock as the test cadence and a run's worktree reach them, faked at
+that boundary for the specs of the cadence, of a run's worktree, and of the server health report that starts it."""
+from __future__ import annotations
+
 import os
+import shutil
 from datetime import datetime, timezone
+from pathlib import Path
 
 from harness.git.git import RepoConnectError
 from harness.process.process import RunningProcess
@@ -55,3 +59,40 @@ class Clock:
 
     def __call__(self) -> datetime:
         return self.now
+
+
+class WorktreeGitStub:
+    """git as a run's worktree reaches it: adding a worktree makes its folder, removing one removes it, and the
+    checkout keeps no package.json."""
+
+    def run(self, *args: str, **_: object) -> str:
+        if args[:2] == ("worktree", "add"):
+            Path(args[3]).mkdir(parents=True)
+        return ""
+
+    def succeeds(self, *args: str) -> bool:
+        if args[:2] == ("worktree", "remove"):
+            shutil.rmtree(args[3])
+        return True
+
+
+class HookDaemonsStub:
+    """The hook daemons of folders as a run's worktree stops them: each stop is kept with whether its folder was still
+    there, since a daemon is stopped before its folder is removed."""
+
+    def __init__(self) -> None:
+        self.stopped: list[tuple[Path, bool]] = []
+
+    def __call__(self, folder: Path) -> HookDaemonStub:
+        return HookDaemonStub(folder, self.stopped)
+
+
+class HookDaemonStub:
+    """The hook daemon of one folder, which keeps its stop in the list it was given."""
+
+    def __init__(self, folder: Path, stopped: list[tuple[Path, bool]]) -> None:
+        self._folder = folder
+        self._stopped = stopped
+
+    def stop(self, reason: str) -> None:
+        self._stopped.append((self._folder, self._folder.exists()))

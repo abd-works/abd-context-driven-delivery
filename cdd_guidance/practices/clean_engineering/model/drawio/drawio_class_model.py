@@ -36,7 +36,7 @@ from typing import Dict, List, Optional, Tuple
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass, UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in
 from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import ArrowRouter, CardSpacing, DiagramArrow
-from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks
+from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks, DrawsClassLinks
 from cdd_guidance.practices.clean_engineering.model.diagram.class_view import (
     DEPENDENCY_LABEL,
     ClassView,
@@ -82,7 +82,7 @@ _MODULE_CHILD_MARKER = 'fillColor=#dae8fc'
 
 
 
-class DrawIOCleanEngineeringModel(KeepsDocumentInDrawing, DiagramCleanEngineeringModel):
+class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, DiagramCleanEngineeringModel):
     module_type = DrawIOModule
 
     module_cell_types: Tuple[type, ...] = (DrawIOModule,)

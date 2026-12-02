@@ -1245,7 +1245,8 @@ with description("a practice"):
             self.turned_off.practice("ddd").enable(False)
             self.saved = json.loads((self.turned_off.record_folder / "session.json").read_text(encoding="utf-8"))
             self.later = Sessions(self.turned_off_repo).held.load(self.turned_off.record_folder).practice("ddd").enabled
-            self.working = sorted(self.turned_off.practices)
+            self.working = sorted(self.turned_off.session_practices.working)
+            self.held = sorted(self.turned_off.practices)
             self.shown = data_of(self.turned_off.show())["practices"]["ddd"]
             self.colour = self.turned_off.practice("ddd").guidance.colour
 
@@ -1260,8 +1261,11 @@ with description("a practice"):
         with it("should read as turned off from the same folder later"):
             expect(self.later).to(equal(False))
 
-        with it("should be left out of the practices the session works on"):
+        with it("should be left out of the practices switched on for the session"):
             expect(self.working).to(equal(["bdd", "clean_engineering", "stories", "ux"]))
+
+        with it("should stay in the session's graph, which holds every practice, so switching it off builds nothing"):
+            expect(self.held).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
         with it("should still be shown, turned off, so a toggle can turn it on again"):
             expect(self.shown["enabled"]).to(equal(False))
@@ -1275,9 +1279,9 @@ with description("a practice"):
         with context("that is turned on again"):
             with before.all:
                 self.turned_off.practice("ddd").enable(True)
-                self.working_again = sorted(self.turned_off.practices)
+                self.working_again = sorted(self.turned_off.session_practices.working)
 
-            with it("should be among the practices the session works on"):
+            with it("should be among the practices switched on for the session"):
                 expect(self.working_again).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("with harness/guidance as the tree for clean engineering, stories, and bdd"):

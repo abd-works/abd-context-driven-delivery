@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import posixpath
 import re
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -22,7 +23,7 @@ from harness.graph.saved_graph import NodeIdentity
 from harness.graph.saved_graph import FactValue
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, context_documents
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.markdown.markdown import MarkdownText
 from harness.graph.model_node import schema_sync_paused
@@ -60,7 +61,7 @@ _REPOSITORY_LIFECYCLE = re.compile(r"^(?:add|remove|delete|find|get|load|save|st
 _UI_METHODS = frozenset({"open", "isshowing", "close", "show", "hide", "select"})
 _SCREEN_NAME = re.compile(r"^(Select|Screen|Dialog|Modal|View|Page)\w*$")
 # Every kind of building block a class can be, by its stereotype or its name.
-_BLOCK_KINDS = frozenset(kind for _stereotype, kind in KIND_OF_STEREOTYPE)
+BLOCK_KINDS = frozenset(kind for _stereotype, kind in KIND_OF_STEREOTYPE)
 # A React screen module, whose classes present the domain rather than belong to it.
 _SCREEN_MODULE = ".tsx"
 # The file whose folder is a bounded context: the folder holding .context/bounded-context.md.
@@ -200,6 +201,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         """The folder the practice reads its bounded contexts and aggregates from."""
         return Path(self.in_graph.source_root)
 
+    @cached_property
+    def domain_documents(self) -> "DomainDocuments":
+        """The documents that describe the domain, as the last read read them, by path from the root."""
+        return DomainDocuments(self)
+
     def reads_model_document(self, file: Path) -> bool:
         """A domain model in a ``.context`` folder, ``domain-model.md``, which DDD reads in its own markdown format."""
         return self._is_context_document(file, DOMAIN_MODEL_NAMES)
@@ -217,6 +223,12 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         """DDD's own graph rules, then the rules of the practice it extends, whose part it holds."""
         extended = self.practice.working_set.extended
         return {**super().own_graph_checks(), **(extended.reading.graph_checks if extended is not None else {})}
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every document in a ``.context`` under root: each bounded context's ``bounded-context.md``, the domain models
+        and bounded-context maps, and the module cards whose words are facts of each context and aggregate. Its classes
+        come from Clean Engineering's reading of the code, whose files that practice names."""
+        return context_documents(root)
 
     def read_working_copy(self) -> None:
         """Read the practice's folder; a folder not written yet, such as a session's code root, holds no contexts.
@@ -289,7 +301,7 @@ class _DomainClasses:
         """The production classes in folder that are no building block DDD holds there: the classes its aggregate's rule
         reports, by name. Sorted, so a refresh that restores some classes and reads others gives the fact a fresh build
         gives."""
-        blocks = {block.name for block in ddd_nodes if block.type in _BLOCK_KINDS and folder_of(block.source.file) == folder}
+        blocks = {block.name for block in ddd_nodes if block.type in BLOCK_KINDS and folder_of(block.source.file) == folder}
         return sorted(cls.name for cls in self._every if folder_of(cls.source.file) == folder and cls.name not in blocks and self._is_domain_class(cls))
 
     def _is_domain_class(self, cls: Node) -> bool:
@@ -378,8 +390,10 @@ class _WorkingCopyRead:
         self._read_contexts(marked)
         if not marked and not described.read_contexts():
             self._read_contexts([(".", self._unmarked_context(), ".")])
-        for folder, held in sorted(self._members_by_folder(bool(marked)).items()):
+        members = self._members_by_folder(bool(marked))
+        for folder, held in sorted(members.items()):
             self._read_aggregate_folder(folder, held)
+        self._renew_bare_classes(set(members))
         self._place_folder_aggregates()
         described.read()
         self._renew_kept_blocks()
@@ -462,6 +476,15 @@ class _WorkingCopyRead:
         if aggregate is not None:
             aggregate.set_fact("bare_classes", self._domain.bare_in(folder, self._in_graph.nodes()))
 
+    def _renew_bare_classes(self, read: set[str]) -> None:
+        """Give each aggregate a refresh kept, of a folder whose classes were not read now, the classes of its folder
+        that are no building block as the folder holds them now: a refresh of a file deleted from the folder reads no
+        class of it, yet the deleted file's classes are gone from it."""
+        for aggregate in self._in_graph.nodes("Aggregate"):
+            folder = aggregate.source.file
+            if folder not in read and (self._root / folder).is_dir():
+                aggregate.set_fact("bare_classes", self._domain.bare_in(folder, self._in_graph.nodes()))
+
     def _place_folder_aggregates(self) -> None:
         """Put each aggregate a folder holds under the bounded context around its folder now, and under no other: the
         contexts are read again on every read, and a refresh that reads no class of a folder keeps its aggregate from
@@ -488,7 +511,9 @@ class _WorkingCopyRead:
             dirnames[:] = [name for name in dirnames if not skips_folder(name) or name == _CONTEXT_FOLDER]
             found.extend(Path(dirpath) / name for name in filenames if self._reading.describes_the_domain(Path(dirpath) / name))
         models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
-        return [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
+        documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
+        self._reading.domain_documents.hold(documents)
+        return documents
 
     def _aggregate(self, folder: str, members: list[tuple[TacticalClass, str]]) -> Node:
         context = self._contexts.around(folder) or self._in_graph.root
@@ -508,7 +533,7 @@ class _WorkingCopyRead:
         class holds now: a block read now holds its class and answers the class's facts, but a kept block holds a copy
         of them, and the code read again beside it, such as a class it calls moved to another file, changes its class's
         linked facts. The block's own facts, worked out from its class's operations, stay."""
-        for block in [node for node in self._in_graph.nodes() if node.type in _BLOCK_KINDS and not isinstance(node, BuildingBlock)]:
+        for block in [node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS and not isinstance(node, BuildingBlock)]:
             classes = [edge.child for edge in self._graph.edges.from_parent("isA", block)]
             if classes:
                 own = {key: block.data[key] for key in _OWN_BLOCK_FACTS if key in block.data}
@@ -521,7 +546,7 @@ class _WorkingCopyRead:
         only a block's name, its file and its lines, which a block read back from a saved graph holds too, so a
         refreshed root is linked again to the blocks no file in the refresh holds. Of several blocks with one name,
         such as a root written in two languages, a block is linked to the one nearest it."""
-        blocks = _NamedBlocks([node for node in self._in_graph.nodes() if node.type in _BLOCK_KINDS])
+        blocks = _NamedBlocks([node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS])
         for block in blocks.every:
             self._link_kept_root(block, blocks)
             self._link_foreign_roots(block, blocks)
@@ -646,6 +671,30 @@ class _NamedBlocks:
         return (other_file != file, Path(other_file).suffix != Path(file).suffix, folder_of(other_file) != folder_of(file))
 
 
+class DomainDocuments:
+    """The documents that describe the domain as the reading's last read read them, by path from its root, so a drawing
+    of one draws the map the graph holds of it rather than reading it again. A graph read back from a saved file reads a
+    document the first time it is asked for."""
+
+    def __init__(self, reading: DddReading) -> None:
+        self._reading = reading
+        self._held: dict[str, _DomainDocument] = {}
+
+    def hold(self, documents: list["_DomainDocument"]) -> None:
+        """Hold documents, the ones a read read, in place of those held before."""
+        self._held = {document.relative: document for document in documents}
+
+    def of(self, relative: str) -> "_DomainDocument | None":
+        """The document at relative, its path from the root, as the read read it; none for a file that is no domain
+        model the practice reads."""
+        if relative not in self._held:
+            path = self._reading.root / relative
+            if not path.is_file() or not self._reading.reads_model_document(path):
+                return None
+            self._held[relative] = _DomainDocument(relative, path.read_text(encoding="utf-8"))
+        return self._held[relative]
+
+
 class _DomainDocument:
     """One document that describes the domain, a domain model or the bounded-context map: where it is from the
     practice's root, the map DDD's markdown format reads from it, and the lines its headings and entries sit on."""
@@ -654,6 +703,10 @@ class _DomainDocument:
         self.relative = relative
         self.cards = CardLines(text)
         self.map = MarkdownBoundedContextMap().parse(text)
+        # The classes of the map, each at its card's lines, which a drawing of the document draws.
+        self.classes = [oclass for aggregate in self.map.every_aggregate for oclass in aggregate.classes]
+        for oclass in self.classes:
+            self.cards.place(oclass)
         self._lines = text.splitlines()
         self._text = MarkdownText(text)
 
@@ -792,7 +845,7 @@ class _DescribedDomain:
         else:
             block = self._blocks.add(aggregate, tactical, kind, location)
             block.set_fact(DESCRIBED_FACT, True)
-        self._read_operations(document, block, oclass)
+        self._read_members(document, block, oclass)
         self._described.append((block, key[1], self._named_in_card(oclass)))
         if kind == "EntityRoot":
             self._roots[key] = block
@@ -801,11 +854,22 @@ class _DescribedDomain:
         """The building block called name the code declares in aggregate, which the document's card for it describes;
         none when the code declares none."""
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
-        return next((block for block in found if block.type in _BLOCK_KINDS and block.name == name and not block.has_fact(DESCRIBED_FACT)), None)
+        return next((block for block in found if block.type in BLOCK_KINDS and block.name == name and not block.has_fact(DESCRIBED_FACT)), None)
+
+    def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
+        """Each property the card declares, then each domain operation, under its block at the line that declares it, so
+        a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
+        a scenario's realization that names an operation links its step to it, as a story test's step links to the code
+        it calls."""
+        for prop in oclass.properties:
+            prop.keep_owner()
+            line = prop.line or block.source.start_line
+            node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{oclass.name}", Location(document.relative, line, line))
+            node.read_at(MODEL_FIDELITY)
+            self._edges.link("owns", block, node)
+        self._read_operations(document, block, oclass)
 
     def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
-        """Each domain operation the card declares, under its block at the line that declares it, so a scenario's
-        realization that names the operation links its step to it, as a story test's step links to the code it calls."""
         for operation in oclass.operations:
             operation.keep_owner()
             operation.source_facts.load()

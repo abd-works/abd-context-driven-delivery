@@ -10,7 +10,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, LinkedTermsProject
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
+from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 
@@ -76,7 +76,7 @@ def _two_actions_ux_map() -> UxMap:
 
 
 def _explored(story_map: StoryMap, ux_map: UxMap, *calls: list) -> dict:
-    files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=ux_map)).render(story_map))
+    files = GraphCanvas.of(story_map, ux_map).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", _RUN, json.dumps(list(calls))], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
@@ -93,7 +93,7 @@ def _rows(story_map: StoryMap, open_all: bool = False) -> list:
         "const shown = explorer.renderVals();").replace("OPEN", "true" if open_all else "false")).replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
         "console.log(JSON.stringify(shown.rows.filter((row) => row.is_epic || row.is_subEpic || row.is_story).map((row) => [row.label, row.indent])));")
-    files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=UxMap.create())).render(story_map))
+    files = GraphCanvas.of(story_map, UxMap.create()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
     return [tuple(row) for row in json.loads(answer.stdout)]
@@ -142,7 +142,7 @@ def _outline_steps(*calls: list, rows: bool = True) -> dict:
     run = _RUN.replace("const explorer = new Component();", f"globalThis.CanvasFixtures = {{ scenarios: () => {listed} }};\nconst explorer = new Component();").replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
         "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), step: shown.stepText }));")
-    files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=UxMap.create())).render(_outline_map()))
+    files = GraphCanvas.of(_outline_map(), UxMap.create()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, json.dumps(list(calls))], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
@@ -190,7 +190,7 @@ with description("a story explorer that a screen moves") as self:
             run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => ['Add one more line: Ace', 'Add one more line: Atlas'] };\nconst explorer = new Component();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify({ rows: shown.rows.filter((row) => row.is_example).map((row) => row.label), scenario: shown.scenarioName }));")
-            files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=_ux_map())).render(_story_map()))
+            files = GraphCanvas.of(_story_map(), _ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, json.dumps([["Add Line To Cart", "Add one more line"]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal({"rows": ["Ace", "Atlas"], "scenario": "Add one more line: Ace"}))
@@ -201,7 +201,7 @@ with description("a story explorer that a screen moves") as self:
                 "explorer.renderVals().rows.filter((row) => /^Then/.test(row.label || ''))[0].pick();\nconst shown = explorer.renderVals();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify(shown.scenarioName));")
-            files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=_ux_map())).render(_story_map()))
+            files = GraphCanvas.of(_story_map(), _ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, json.dumps([["Add Line To Cart", "Add one more line: Atlas"]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal("Add one more line: Atlas"))
@@ -252,7 +252,7 @@ with description("a story explorer that a screen moves") as self:
                                   "explorer.renderVals().rows.filter((row) => row.label === 'Pick Plans')[0].pick();\nconst shown = explorer.renderVals();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify(shown.rows.map((row) => row.label)));")
-            files = json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=UxMap.create())).render(story_map))
+            files = GraphCanvas.of(story_map, UxMap.create()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", closed, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal(["Onboard A Customer", "Choose Lines", "Pick Plans"]))
@@ -358,7 +358,7 @@ with description("a story explorer whose steps link domain terms to their classe
 
         with it("should unfold a member's lines when the member is clicked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].members[0].fold)); const member = boxes()[0].sections[0].members[0]; return [member.open, member.mark, member.detail.map((part) => part.text).join('')];")
-            expect(shown).to(equal([True, "▾", "    + total"]))
+            expect(shown).to(equal([True, "▾", "    // the total grows by the line's price"]))
 
     with context("whose box's right-hand edge is dragged"):
         with it("should open each box 360px wide"):
@@ -397,15 +397,15 @@ with description("a story explorer whose steps link domain terms to their classe
     with context("whose box shows the examples of what the reader picked"):
         with it("should show the examples a step names when its term is clicked in it"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in this step", [["cart", ["empty cart", ""]]]]))
+            expect(shown).to(equal(["in this step", [["Cart", ["cart", "empty cart", "none"]]]]))
 
         with it("should show the story's examples of a step that names none of its own, saying so"):
             shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in Choose Plan, since this step names none", [["cart", ["empty cart", ""]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+            expect(shown).to(equal(["in Choose Plan, since this step names none", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should show every example of the story when the story is picked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('Choose Plan').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in Choose Plan", [["cart", ["empty cart", ""]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+            expect(shown).to(equal(["in Choose Plan", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should show only the outline's row picked when an outline's example is picked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
@@ -420,19 +420,23 @@ with description("a story explorer whose steps link domain terms to their classe
     with context("whose filter shows only what is in scope"):
         with it("should start off, showing every member of a class"):
             shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals(); return [shown.scopedOnly, boxes()[0].sections.map((s) => s.members.length)];")
-            expect(shown).to(equal([False, [1]]))
+            expect(shown).to(equal([False, [2]]))
 
-        with it("should show only the members the picked step names in its words or its realization, once switched on"):
+        with it("should show the members the picked step names in its realization or as a column of the examples it shows, once switched on"):
             shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
-            expect(shown).to(equal([["+ add(line)"]]))
+            expect(shown).to(equal([["+ add(line)", "+ << composition >> lines: Line[]"]]))
 
         with it("should hide a member the picked step does not use, and say so"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
-            expect(shown).to(equal([0, True, "No member of Cart used in this step"]))
+            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
+            expect(shown).to(equal([0, True, "No member of Line used in this step"]))
+
+        with it("should show a member a column of the picked step's examples names, as the cart examples' lines name Cart's lines"):
+            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
+            expect(shown).to(equal([["+ << composition >> lines: Line[]"]]))
 
         with it("should show every member again once switched off"):
             shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.length);")
-            expect(shown).to(equal([1]))
+            expect(shown).to(equal([2]))
 
     with context("whose step group has a realization"):
         with it("should show a closed realization toggle under the group"):
@@ -458,3 +462,69 @@ with description("a story explorer whose steps link domain terms to their classe
     with context("whose step group has no realization"):
         with it("should show no realization toggle"):
             expect(_clicked(self.explorer, "return steps()[1].hasRealization;")).to(equal(False))
+
+
+# Runs the explorer's Component in Node with the test build stood in for (CanvasTests answering mode's results, or no
+# test build at all for "none"), presses the scenario's test button, and prints the marks and checks it then draws.
+_TESTED = """
+const code = require('fs').readFileSync(0, 'utf8');
+const mode = process.argv[1];
+const document = { createElement() { return {}; }, head: { appendChild(script) { setTimeout(() => script.onerror(), 0); } } };
+const window = { location: { hash: '' }, localStorage: { getItem() { return null; } } };
+const then = { step: 'Then the cart holds Atlas and Ace', passed: mode === 'pass', message: mode === 'pass' ? '' : 'expected [ Atlas ] to deeply equal [ Atlas, Ace ]' };
+if (mode !== 'none') globalThis.CanvasTests = { test: async () => [then] };
+class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
+const Component = new Function('DCLogic', 'window', 'document', code + '; return Component;')(DCLogic, window, document);
+const explorer = new Component();
+const untested = explorer.renderVals().rows.find((row) => row.is_scenario);
+(async () => {
+  await untested.test();
+  const rows = explorer.renderVals().rows;
+  const scenario = rows.find((row) => row.is_scenario);
+  console.log(JSON.stringify({ untested: untested.resultMark, story: rows.find((row) => row.is_story).resultMark,
+    scenario: [scenario.resultMark, scenario.resultTitle], checks: rows.filter((row) => row.checks.length).map((row) => [row.label, row.checks.map((check) => check.text)]) }));
+})();
+"""
+
+
+def _tested(mode: str) -> dict:
+    files = GraphCanvas.of(_story_map(), _ux_map()).files()
+    code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+    answer = subprocess.run(["node", "-e", _TESTED, mode], input=code, capture_output=True, text=True, check=True)
+    return json.loads(answer.stdout)
+
+
+with description("a story explorer whose scenarios a reader tests") as self:
+    with it("should mark a scenario not yet tested as having no result"):
+        expect(_tested("pass")["untested"]).to(equal("no result"))
+
+    with context("that a reader tests, whose Thens pass"):
+        with before.all:
+            self.tested = _tested("pass")
+
+        with it("should mark the scenario passed"):
+            expect(self.tested["scenario"][0]).to(equal("✓"))
+
+        with it("should mark its story passed"):
+            expect(self.tested["story"]).to(equal("✓"))
+
+        with it("should show each Then passed under the step group that holds it"):
+            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the cart holds Atlas and Ace"]]]))
+
+    with context("that a reader tests, whose Then fails"):
+        with before.all:
+            self.tested = _tested("fail")
+
+        with it("should mark the scenario failed"):
+            expect(self.tested["scenario"][0]).to(equal("✗"))
+
+        with it("should show the failing Then with its assertion's message under its step group"):
+            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace",
+                                                     ["✗ Then the cart holds Atlas and Ace: expected [ Atlas ] to deeply equal [ Atlas, Ace ]"]]]))
+
+    with context("that a reader tests on a canvas with no test build"):
+        with before.all:
+            self.tested = _tested("none")
+
+        with it("should mark the scenario as having no result, saying why"):
+            expect(self.tested["scenario"]).to(equal(["no result", "This canvas has no test build (fixtures/canvas-tests.js): render the canvas again to build it"]))

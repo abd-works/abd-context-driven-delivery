@@ -568,8 +568,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         practice, made once on its root, so every call in the session works on the same graph and the same practices
         and none rebuilds them; an action that writes files refreshes the graph with exactly those files. It reads back
         the graph saved on its root, so a session opened again, such as a ticket just activated, shows what was loaded
-        in it before. A session whose root has moved gets a new graph, with new practices, on the new root. It holds only
-        the practices the session works on, so turning one on or off makes it again with those."""
+        in it before. A session whose root has moved gets a new graph, with new practices, on the new root. It holds
+        every practice the session has, switched on or off, so turning one on or off changes only what a view of it
+        keeps (``SessionGraph.viewed``) and never makes it again."""
         return self.session_graph.graph
 
     @property
@@ -724,26 +725,19 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def practice(self, name: str) -> PracticeSessionOutput:
         """The practice called name in this session, on or off for it: the session's one instance of it, so a practice
-        turned off can be turned on again. One the session works on is opened in its graph first."""
-        found = self.practices.get(name) or self.session_practices.every.get(name)
+        turned off can be turned on again. It is opened in the session's graph first, which holds every practice."""
+        found = self.practices.get(name)
         if found is None:
             raise UnknownPracticeError(name)
         return found
 
     @property
     def practices(self) -> dict[str, PracticeSessionOutput]:
-        """The practices the session works on, by practice key, each the session's one instance of it: the ones its
-        graph holds, kept between calls with the graph, which opening here gives each practice to work in. A practice
-        switched off for the session is in ``own_practices`` and ``practice(name)``, and here only once an action works
-        on it (``take_up``)."""
+        """The practices the session works on, by practice key, each the session's one instance of it: every one its
+        graph holds, switched on or off, since switching a practice off changes only what the board and chat show.
+        Opening the graph here gives each practice the graph to work in."""
         outputs = self.session_practices.every
         return {key: outputs[key] for key in self.graph.practices.held}
-
-    def take_up(self, name: str) -> PracticeSessionOutput:
-        """The practice called name, held in the session's graph from now on, switched on or off: an action sent to
-        work on it works on it, since switching a practice off changes only what the board and chat show."""
-        self.session_practices.take_up(name)
-        return self.practice(name)
 
     @property
     @data_field(key="practices")

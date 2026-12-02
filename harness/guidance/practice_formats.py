@@ -9,9 +9,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.guidance.documents import document_in
 from harness.guidance.worked_session import NamedPaths, WorkedSession
-from harness.installation.data_class import data_field
+from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format, SourceDocument
 
 if TYPE_CHECKING:
@@ -93,6 +94,16 @@ class FormatAdapter:
         """rendered, in this format, keeping document hidden; as it is for a format that keeps no document."""
         return rendered
 
+    def draws_links_of(self, model: ObjectModel) -> bool:
+        """Whether this format draws model with links to the files its parts are written in, which only a model drawn
+        from the knowledge graph carries; a format that draws none says no."""
+        return False
+
+    def draws_links_from(self, files: list[Path]) -> bool:
+        """Whether this format draws a render of files with links, so the render draws the model the knowledge graph
+        holds of them; a format that draws none says no."""
+        return False
+
 
 def named_from(project: Path, path: Path) -> str:
     """path as a path from project, with forward slashes; as given when it is not under project."""
@@ -106,6 +117,19 @@ def named_from(project: Path, path: Path) -> str:
 PREVIEW_LENGTH = 40
 """How much of a render's content its ``repr`` shows: enough to tell two renders apart in a failing spec's message."""
 
+# The format a model drawn from the knowledge graph crosses to a render's worker process in, unless its practice says
+# otherwise; and the group of formats a person draws, which the graph reads from the document beside a drawing.
+_DRAWN_FORMAT = Format("json")
+_DIAGRAMS = "diagram"
+
+UNLINKED = (
+    "Drawn without links: every link comes from the session's knowledge graph, and it holds no node of what was "
+    "rendered (a sketch, text sent inline, a render in no session, or a file the graph does not read)."
+)
+"""What a render that draws links says when it drew none, since no node of the knowledge graph made what it drew."""
+UNLINKED_PARTS = "Drawn without links: {parts}. No node of the knowledge graph is written where each is, and every link comes from the graph."
+"""What a render drawn from the knowledge graph says of the parts it drew without a link: none of its nodes is at their place."""
+
 
 class Rendered:
     """What a format's adapter and a fidelity answer for a render: the content in the format written. It writes itself
@@ -113,10 +137,16 @@ class Rendered:
     drawing it is saved onto itself says so (``layout_kept``); only a render drawn in the server does, so it is not
     written with the two fields a worker process answers."""
 
-    def __init__(self, format: Format, content: Any, layout_kept: bool = False) -> None:
+    def __init__(self, format: Format, content: Any, layout_kept: bool = False, unlinked: str = "") -> None:
         self._format = Format(format)
         self._content = content
         self._layout_kept = layout_kept
+        self._unlinked = unlinked
+
+    @property
+    def unlinked(self) -> str:
+        """Why a render that draws links drew none (``UNLINKED``); empty for one that drew its links, or draws none."""
+        return self._unlinked
 
     @property
     def layout_kept(self) -> bool:
@@ -137,8 +167,14 @@ class Rendered:
 
     @classmethod
     def from_data(cls, data: dict[str, Any]) -> Rendered:
-        """A render as its two fields wrote it, such as the answer a render's worker process writes."""
-        return cls(Format(data["format"]), data["content"])
+        """A render as its two fields wrote it, and why it drew no links when the answer a render's worker process
+        writes (``answer``) says."""
+        return cls(Format(data["format"]), data["content"], unlinked=str(data.get("unlinked") or ""))
+
+    @property
+    def answer(self) -> dict[str, Any]:
+        """What a render's worker process writes back: its two fields, and why it drew no links."""
+        return {**data_of(self), "unlinked": self._unlinked}
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Rendered) and (self._format, self._content) == (other._format, other._content)
@@ -279,6 +315,9 @@ class RenderRequest:
     previous: str = ""
     folder: str = ""
     fidelity: FidelityGuidance | None = None
+    # The model the session's knowledge graph holds of what is rendered, each part carrying its links, which the render
+    # draws in place of the model content reads to; none when the graph holds no node of it, or the format draws no link.
+    drawn: ObjectModel | None = None
 
     @property
     def source_format(self) -> Format:
@@ -300,11 +339,14 @@ class RenderRequest:
     def from_files(cls, fidelity: FidelityGuidance, format: str, paths: NamedPaths, source: str | None = None, previous: str = "") -> RenderRequest:
         """The render of the files at paths into format at fidelity, with what it converts read from them, read from the
         project of the session its practice works in, in source, else in the format the fidelity works in. previous is
-        the target file as it is now, whose layout a diagram keeps. A renderer that links to other files, such as a
-        story map linking to each story's file, finds them in the folder the first path is, or sits in."""
+        the target file as it is now, whose layout a diagram keeps. A format that draws links, such as a story map
+        linking to each story's file, draws the model the session's knowledge graph holds of the files
+        (``drawn_from_graph``), whose parts carry their links, written from the folder the first path is, or sits in."""
         folder = _folder_holding(paths, fidelity.practice_guidance.session)
         request = cls(Format(format), source=Format(source), previous=previous, folder=folder, fidelity=fidelity)
-        return replace(request, content=fidelity.practice_guidance.formats.read(paths, request))
+        formats = fidelity.practice_guidance.formats
+        read = replace(request, content=formats.read(paths, request))
+        return replace(read, drawn=formats.drawn_from_graph(paths, read))
 
     def render(self) -> Rendered:
         """What this request renders to, through the formats of its fidelity's practice."""
@@ -425,6 +467,39 @@ class PracticeFormats:
         reading reads, the same table ``for_file`` picks a format from."""
         return frozenset(suffix for name in self._named for suffix in getattr(self.adapter_class(name), "suffixes", ()))
 
+    def drawn_from_graph(self, paths: NamedPaths, request: RenderRequest) -> ObjectModel | None:
+        """The model the session's knowledge graph holds of the files at paths, made current first, each part carrying
+        the links its node gives it (``drawn_in``), for a format that draws links of those files; none in no session,
+        for a format that draws none, for a drawing read back, which the graph reads from the document beside it rather
+        than from the drawing, or when the graph holds nothing of the files."""
+        session = self._practice.session
+        if session is None or request.format not in self or request.source_format.group == _DIAGRAMS:
+            return None
+        files = [session.paths.path_named(str(entry)) for entry in ([paths] if isinstance(paths, str) else paths or [])]
+        if not files or not self.adapter(request.format).draws_links_from(files):
+            return None
+        session.session_graph.current(CALLS_BEING_ANSWERED.current)
+        return self.drawn_in(session.graph, files)
+
+    def drawn_in(self, graph: Any, files: list[Path]) -> ObjectModel | None:
+        """The model graph, the session's knowledge graph, holds of files, each part carrying the links its node gives
+        it; none for a practice whose formats draw no link, as here."""
+        return None
+
+    def unlinked_parts(self, model: ObjectModel) -> list[str]:
+        """The parts of model, drawn from the graph, that carry no link, since no node is written at their place; none
+        for a practice whose parts each carry the links of the node they were made from, as here."""
+        return []
+
+    def drawn_order(self, model: ObjectModel) -> str:
+        """model, drawn from the graph, as a render's worker process is handed it: in this practice's JSON format, which
+        carries each part's links."""
+        return self.adapter(_DRAWN_FORMAT).render(model)
+
+    def drawn_from_order(self, text: str, request: RenderRequest) -> ObjectModel:
+        """The model drawn from the graph that text, a render order's, hands a worker process, for request to draw."""
+        return self.parse(_DRAWN_FORMAT, text)
+
     def read(self, paths: NamedPaths, request: RenderRequest) -> RenderContent:
         """What request converts from the files at paths: their text, one after another, read from the project of the
         session the practice works in. Formats that read their files another way, such as Stories' story tests, read
@@ -440,7 +515,7 @@ class PracticeFormats:
         source = request.source_format or self._practice.format
         if not self._named:
             return self._companion_render(request, source)
-        model = self._object_model(request.content, source)
+        model = request.drawn if request.drawn is not None else self._object_model(request.content, source)
         target = self.adapter(request.format)
         drawn_from = self._document_drawn_from(request.content, source)
         written = request._keeping_sketch_wording().written
@@ -448,7 +523,17 @@ class PracticeFormats:
             written = replace(written, previous=drawn_from.text)
         rendered = target.render(self.model_for(target, model), written)
         kept = drawn_from or self._document_of(request.content, source)
-        return Rendered(request.format, target.keeping(rendered, kept) if kept is not None else rendered)
+        return Rendered(request.format, target.keeping(rendered, kept) if kept is not None else rendered, unlinked=self._unlinked(request, target, model))
+
+    def _unlinked(self, request: RenderRequest, target: FormatAdapter, model: ObjectModel) -> str:
+        """Why target, which drew model for request, drew links of none of it, or of some of its parts; empty when it
+        drew every link, or draws none."""
+        if not target.draws_links_of(model):
+            return ""
+        if request.drawn is None:
+            return UNLINKED
+        parts = self.unlinked_parts(model)
+        return UNLINKED_PARTS.format(parts=", ".join(parts)) if parts else ""
 
     def _document_drawn_from(self, content: RenderContent, source: Format) -> SourceDocument | None:
         """The document content, a drawing in source, keeps hidden, which it was drawn from: a render back into that

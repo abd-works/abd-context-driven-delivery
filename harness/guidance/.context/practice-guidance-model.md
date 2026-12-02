@@ -238,14 +238,19 @@ for_file(file: Path): FormatAdapter
 	// a new model of the format that reads the file
 read(paths, request: RenderRequest): Any
 	// what a render converts from files: their text, read through the session's project
+drawn_from_graph(paths, request: RenderRequest): ObjectModel | None
+	// the model the session's knowledge graph holds of the files, each part carrying its links, for a format that draws
+	// links; none here, and for a practice whose formats draw none
 render(request: RenderRequest): Rendered
 	Interaction:
 		# no adapters: hand the request to the companion's practice
 		-> request.companion.practice_guidance.formats.render
-		# otherwise: read content into the object model, then render the target format
+		# otherwise: draw the model drawn from the graph, else read content into the object model, then render
 		-> parse
 		-> model_for
 		-> adapter(request.format).render(model, request.written)
+		# a format that draws links of a model no graph node made answers why it drew none (UNLINKED)
+		-> adapter(request.format).draws_links_of(model)
 parse(format: Format, content: Any): ObjectModel
 model_for(target: FormatAdapter, model: ObjectModel): ObjectModel
 
@@ -263,6 +268,8 @@ placed_in(file: str, text: str): Self
 	// by default: itself; a story map keeps the text as a source and names the file on every node
 reshape(rendered: str, existing: str): Reshaped | None
 	// by default: none, which leaves the writing to the Render action
+draws_links_of(model: ObjectModel): bool
+	// by default: no; a format that draws links to the files its parts are written in says yes
 
 ## Written (frozen)
 
@@ -271,17 +278,21 @@ format written as several files) and folder (where the files it links to are), o
 
 ## RenderRequest (frozen)
 
-format, content, source, previous, folder, fidelity
+format, content, source, previous, folder, fidelity, drawn
+	// drawn: the model the session's knowledge graph holds of what is rendered, its parts carrying their links; none
+	// when the graph holds no node of it, or the format draws no link
 ----
 written: Written
 from_files(fidelity, format, paths, source, previous): RenderRequest
-	// what it converts read from the files at paths, in the folder the first one is or sits in
+	// what it converts read from the files at paths, in the folder the first one is or sits in, and what the graph
+	// holds of them (PracticeFormats.drawn_from_graph)
 render(): Rendered
 	-> fidelity.practice_guidance.formats.render(self)
 
 ## Rendered
 
-The content of a render in the format it is written in: format, content; written as those two fields.
+The content of a render in the format it is written in: format, content; written as those two fields. It says why
+a render that draws links drew none (`unlinked`), and a worker process writes it back with that reason too (`answer`).
 
 ## Reshaped (frozen)
 

@@ -7,28 +7,59 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.installation.data_class import SourceFile, data_field
-from harness.markdown.markdown import link_words
+from harness.markdown.markdown import MarkdownText, link_words
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+    from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.graph.node_filter import Filter
     from harness.guidance.guidance import PracticeGuidance
 
 
 class GraphLoaded:
-    """What a load did: the saved graph read back, the working copies scanned, or the edited files read."""
+    """What a load did: the saved graph read back, the working copies scanned, or the edited files read; and, when it
+    rebuilt the whole graph, why, so a rebuild is never silent."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, rebuilt: GraphRebuilt | None = None) -> None:
         self._message = message
+        self._rebuilt = rebuilt
 
     @property
     @data_field
     def message(self) -> str:
-        return self._message
+        if self._rebuilt is None:
+            return self._message
+        return f"{self._message} Rebuilt the whole graph: {self._rebuilt.reason}."
+
+    @property
+    @data_field
+    def rebuilt_because(self) -> str:
+        """Why the load rebuilt the whole graph; empty when it did not."""
+        return "" if self._rebuilt is None else self._rebuilt.reason
+
+
+class ExplorerTrees:
+    """The explorer trees a view of a graph made current answers: each practice's tree, kept by the view's filter, and,
+    when making the graph current read it whole again, why, so a rebuild is never silent."""
+
+    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None) -> None:
+        self._trees = trees
+        self._rebuilt = rebuilt
+
+    @property
+    @data_field
+    def trees(self) -> list[ExplorerEntry]:
+        return list(self._trees)
+
+    @property
+    @data_field
+    def rebuilt_because(self) -> str:
+        """Why the graph was read whole again before the trees were kept; empty when it was not."""
+        return "" if self._rebuilt is None else self._rebuilt.reason
 
 
 class GraphSaved:
@@ -242,6 +273,67 @@ class FilteredNode(NodeAnswer):
         return list(self._rules)
 
 
+# The suffixes of a markdown file, whose lines opening with # are headings; in code they are comments.
+_MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
+
+
+class HeadingFold:
+    """A heading's section of a markdown node's source, which the source view folds: the anchor a link names the
+    heading by, and its lines, numbered as its file's are."""
+
+    def __init__(self, anchor: str, start_line: int, end_line: int) -> None:
+        self._anchor = anchor
+        self._start_line = start_line
+        self._end_line = end_line
+
+    @property
+    @data_field
+    def anchor(self) -> str:
+        return self._anchor
+
+    @property
+    @data_field
+    def start_line(self) -> int:
+        return self._start_line
+
+    @property
+    @data_field
+    def end_line(self) -> int:
+        return self._end_line
+
+
+# What a source reaches on a line: an operation or property it calls (``invokes``), or a class it reaches (``dependsOn``).
+ReachKind = Literal["call", "class"]
+# The kind of edge each kind of reach is kept as.
+_REACH_EDGES: dict[ReachKind, str] = {"call": "invokes", "class": "dependsOn"}
+
+
+class ReachedOn:
+    """A node a source reaches on one line of its file, which the source view opens in place under that line: a member it
+    calls, or a class it reaches."""
+
+    def __init__(self, node: Node, kind: ReachKind, line: int) -> None:
+        self._node = node
+        self._kind = kind
+        self._line = line
+
+    @property
+    @data_field
+    def node_id(self) -> str:
+        return self._node.node_id
+
+    @property
+    @data_field
+    def kind(self) -> ReachKind:
+        return self._kind
+
+    @property
+    @data_field
+    def line(self) -> int:
+        """The line, counted from 1, of the source's file it reaches the node on."""
+        return self._line
+
+
 class NodeSource(NodeAnswer):
     """A node's source: its file, text, and lines, and the class it belongs to when it is an operation or property. The
     node a person opens also lists every class, operation, and property the loaded graph holds, each as its own source,
@@ -289,3 +381,26 @@ class NodeSource(NodeAnswer):
     @data_field
     def members(self) -> list[NodeSource]:
         return list(self._members)
+
+    @property
+    @data_field
+    def reaches(self) -> list[ReachedOn]:
+        """Each member the node calls and each class it reaches, on each line of its file the edge to it keeps
+        (``named_on``); none on an edge that keeps no line, nor for a node no practice holds, which has no edges."""
+        if self._node.practice is None:
+            return []
+        edges = self._node.graph.edges
+        return [ReachedOn(edge.child, kind, line) for kind, edge_kind in _REACH_EDGES.items() for edge in edges.from_parent(edge_kind, self._node) for line in edge.named_on]
+
+    @property
+    @data_field
+    def heading_folds(self) -> list[HeadingFold]:
+        """Each heading's section of a node read from a markdown file that runs past its heading, read as every reader
+        of markdown reads headings (*MarkdownText.sections*), so the source view folds by them; none for a node of any
+        other file, where a line opening with # is a comment."""
+        source = self._node.source
+        if PurePosixPath(source.file or "").suffix.lower() not in _MARKDOWN_SUFFIXES:
+            return []
+        offset = (source.start_line or 1) - 1
+        sections = MarkdownText(source.text).sections()
+        return [HeadingFold(section.anchor, section.start_line + offset, section.end_line + offset) for section in sections if section.end_line > section.start_line]

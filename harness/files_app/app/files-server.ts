@@ -24,6 +24,9 @@ const BAD_REQUEST = 400
 const FORBIDDEN = 403
 const NOT_FOUND = 404
 const FAILED = 500
+// A read of a file (session.file) sends the paths of every file the page lists, which for a session working on a whole
+// repository runs well past Express's default 100 KB; under that limit Express refuses the read with 413 and an HTML page.
+const REPOSITORY_PATHS_BODY_LIMIT = '50mb'
 
 // The one chat route the page needs: telling the chat that opened it a failure, and sending it a failure's fix. The stages, practices and formats
 // selected are the session's guidance selection, reached through its routes. Opening or removing chats stays with the board.
@@ -103,7 +106,7 @@ async function answer(running: () => Promise<unknown>, response: Response): Prom
 export function createFilesApp(projects: ProjectConnections, port: number, staticRoot: string, drawio: DrawioViewer, explorer = new FileExplorer(), pageFiles = new PageFiles()): Express {
   const app = express()
   app.use(onlyThisMachine(port))
-  app.use(express.json())
+  app.use(express.json({ limit: REPOSITORY_PATHS_BODY_LIMIT }))
   for (const route of filesRoutes) app.post(`${API_ROOT}${route.path}`, (request, response) => void answer(async () => route.run(connectionOf(projects, request), request), response))
   // A .drawio file's link: start the viewer on the file and send the tab on to it. A viewer that does not start is shown
   // in the tab and told to the chat that opened the page, as the page tells every failure.

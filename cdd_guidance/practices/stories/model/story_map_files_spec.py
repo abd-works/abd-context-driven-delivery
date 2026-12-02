@@ -39,8 +39,8 @@ with description("the story files of a folder"):
     with it("should find a story map kept in a folder's .context"):
         expect(_named(self.root, StoryMapFiles(self.root).markdown_below())).to(equal(["shop/.context/story-map.md"]))
 
-    with it("should find each story's own file, outside the folders a scan never enters"):
-        expect(_named(self.root, StoryMapFiles(self.root).story_files_below())).to(
+    with it("should find each story's own scenarios file, outside the folders a scan never enters"):
+        expect(_named(self.root, StoryMapFiles(self.root).scenario_files_below())).to(
             equal(["shop/tests/place-order/submit_order_story.test.md"])
         )
 
@@ -131,11 +131,6 @@ with description("the story files of a project's .context"):
         self.folder.cleanup()
 
     with context("with the map's scenarios in story_tests beside it"):
-        with it("should find each story's own file there"):
-            expect(_named(self.root, StoryMapFiles(self.root / ".context").story_files_below())).to(
-                equal(["story_tests/manage-orders/place-order/submit_order_story.test.md"])
-            )
-
         with it("should read the scenarios from there"):
             expect(_named(self.root, StoryMapFiles(self.root / ".context").scenario_files_below())).to(
                 equal(["story_tests/manage-orders/place-order/submit_order_story.test.md"])
@@ -144,7 +139,7 @@ with description("the story files of a project's .context"):
     with context("for a folder that is not a .context"):
         with it("should not reach the story_tests beside it"):
             _write(self.root, "shop/notes.md", _MAP)
-            expect(StoryMapFiles(self.root / "shop").story_files_below()).to(equal([]))
+            expect(StoryMapFiles(self.root / "shop").scenario_files_below()).to(equal([]))
 
 
 with description("the story maps read from files listed in several formats"):

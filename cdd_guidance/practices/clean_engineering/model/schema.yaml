@@ -71,6 +71,7 @@ class:
   name: string
   belongsTo: module
   stereotypes?: [string]
+  description?: string
   baseClass?: class
   dependsOn?: [class]
   relationships?: [relationship]
@@ -134,6 +135,7 @@ operation:
   id: dotPath
   name: string
   belongsTo: class
+  concept?: string
   parameters?: [parameter]
   returnType: class | string
   body?: string
@@ -183,6 +185,7 @@ property:
   id: dotPath
   name: string
   belongsTo: class
+  concept?: string
   type: string
   value?: string
   hasType?: class

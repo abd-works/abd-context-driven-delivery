@@ -127,6 +127,10 @@ SHARED_STORY_TEXT = (
     '        world.shown = False\n'
 )
 LISTED = [STORY_MAP, TICKET_CODE, BOARD_CODE]
+# Seed: checkout-flow's story map drawn in drawio beside its markdown, as a render draws it.
+STORY_MAP_DRAWIO = ".context/story-map.drawio"
+# Seed: the scenarios of Delete Ticket that only its story tests in code hold, none of them in its markdown.
+CODE_ONLY_SCENARIOS = ("a ticket on the board is deleted", "a deleted ticket is looked up", "a deleted ticket leaves the board")
 # Seed: the examples the story test below takes its ticket from, a function of its module, not a class's operation,
 # and the constant its Then observes, CHECKOUT_TICKET on line 5.
 TICKET_EXAMPLES = "space/kanban/ticket_story_examples.py"
@@ -234,6 +238,16 @@ def seed_checkout_flow_with_graph_files(world, seed: SessionSeed = CHECKOUT_FLOW
         world.project.seed_file(path, text)
 
 
+def seed_story_map_drawing(world) -> None:
+    """Seed: checkout-flow's story map drawn in drawio beside its markdown, as the Stories practice renders it."""
+    from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
+
+    stories = session_of(world).practice("stories").guidance
+    root = world.project.root
+    drawn = DrawIOStoryMap().render(stories.formats.adapter("markdown").read_file(root / STORY_MAP, root / ".context", None))
+    world.project.seed_file(STORY_MAP_DRAWIO, drawn)
+
+
 def session_of(world):
     return world.Ticket.load(CHECKOUT_FLOW.name).session
 
@@ -242,7 +256,7 @@ def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> 
     """Each entry of the trees answered for paths and node_filter, in tree order, as its branch answers it once the
     page opens it, with the names of the entries above it from its tree's root down."""
     session = session_of(world)
-    pending = [(entry, []) for entry in reversed(list(world.data_of(session.graph_trees(paths=paths, node_filter=node_filter))))]
+    pending = [(entry, []) for entry in reversed(list(world.data_of(session.graph_trees(paths=paths, node_filter=node_filter))["trees"]))]
     while pending:
         entry, above = pending.pop()
         if entry["children_left_out"]:

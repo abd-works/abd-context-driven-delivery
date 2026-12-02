@@ -137,10 +137,4 @@ class Stories(PracticeGuidance):
         from project; on_file hears each file a read takes."""
         return ProjectStoryFiles(self.formats, project, on_file)
 
-    def story_tests(self, project: Path) -> dict[str, list[str]]:
-        """Each story test its fidelities declare in the session it works in, by its path from project, with the names
-        of the stories it holds: the acceptance tests a story map links each story to."""
-        outputs = [fidelity.session_output for fidelity in self.fidelities if fidelity.session_output is not None]
-        return self.story_files(project).story_tests([file for output in outputs for file in output.written.every_file()])
-
 StoryNode.practice_class = Stories

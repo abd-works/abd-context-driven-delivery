@@ -28,9 +28,10 @@ function laidOut(text: string): Rendering {
 
 // The file's text as its form draws it. Markdown and SVG go through DOMPurify, so no script or event handler the file
 // holds runs in the page; an HTML page is handed as it is to a sandboxed frame, whose scripts reach nothing outside it. A
-// markdown page carries a mark at the end of each of calloutLines, the lines that hold callouts.
-export function renderingOf(form: RenderedForm, text: string, calloutLines: number[] = []): Rendering {
-  if (form === 'markdown') return { form, html: markdownPage(text, calloutLines), problem: '' }
+// markdown page carries a mark at the end of each of calloutLines, the lines that hold callouts, and marks shownLine, the
+// line a link opened it at, for the page to scroll to.
+export function renderingOf(form: RenderedForm, text: string, calloutLines: number[] = [], shownLine = 0): Rendering {
+  if (form === 'markdown') return { form, html: markdownPage(text, calloutLines, 1, shownLine), problem: '' }
   if (form === 'svg') return { form, html: DOMPurify.sanitize(text, { USE_PROFILES: { svg: true, svgFilters: true } }), problem: '' }
   if (form === 'json') return laidOut(text)
   return { form, html: text, problem: '' }

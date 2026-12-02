@@ -40,6 +40,7 @@ class ShapeClassesAroundResources(PracticeGraphRule):
     # Requires a judge: whether a class is a doer acting on a data bag is read from what the two classes mean; the check matches their shapes.
     requires_judge = True
     node_types = ("OoadClass",)
+    reads_facts = frozenset({"data_bags_taken"})
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         return [
@@ -65,6 +66,7 @@ class DoNotInventParallelObjectModels(PracticeGraphRule):
     # Requires a judge: whether a class is a second model of a concept is read from what both classes mean; the check matches their fields.
     requires_judge = True
     node_types = ("OoadClass", *FOLDER_TYPES)
+    reads_facts = frozenset({"copied_fields", "copied_references", SECOND_REGISTRIES})
     scope = SCOPE_ALL
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
@@ -111,6 +113,7 @@ class LayerSeparation(PracticeGraphRule):
     # Requires a judge: whether a module only passes calls through is read from what it adds; the check compares signatures.
     requires_judge = True
     node_types = ("OoadClass", "Module", "Package")
+    reads_facts = frozenset({"forwards_to", "forwards_to_module"})
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         classes = [

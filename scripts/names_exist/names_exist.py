@@ -224,16 +224,32 @@ class _TopLevel:
         return name in self.names or "*" in self.names
 
 
+# How ruff is run: as a module of the Python running the check, from the project's ``checks`` extra.
+RUFF_COMMAND = (sys.executable, "-m", "ruff")
+
+
+class RuffDidNotRun(RuntimeError):
+    """ruff answered nothing, not even the empty list it prints when it finds no undefined name: it is not installed in
+    the Python running the check, or it failed. Read as no findings, every undefined name would pass unseen."""
+
+    def __init__(self, command: tuple[str, ...], reason: str) -> None:
+        super().__init__(
+            f"ruff did not run ({' '.join(command)}): {reason or 'it printed nothing'}. "
+            'Install ruff, a dependency of this project, into the Python running the check: pip install -e .'
+        )
+
+
 class PythonNames:
     """The names the repository's Python code uses that do not exist."""
 
-    def __init__(self, repo: Path = REPO, files: list[str] | None = None, reads_outside: bool = True) -> None:
+    def __init__(self, repo: Path = REPO, files: list[str] | None = None, reads_outside: bool = True, ruff: tuple[str, ...] = RUFF_COMMAND) -> None:
         """repo is the checkout read; files, when given, are the only files checked and read; reads_outside says whether
         the names the standard library and the imported packages define are read from their source, which takes about
-        a minute, or only those Python reports for the built-in types."""
+        a minute, or only those Python reports for the built-in types; ruff is the command that runs ruff."""
         self._repo = repo
         self._files = files
         self._reads_outside = reads_outside
+        self._ruff = tuple(ruff)
         self._modules = _ModuleIndex(repo)
 
     @cached_property
@@ -290,11 +306,11 @@ class PythonNames:
         for start in range(0, len(files), 400):
             batch = files[start:start + 400]
             run = subprocess.run(
-                [sys.executable, "-m", "ruff", "check", *given, "--no-cache", "--select", "F821,F822", "--output-format", "json", *batch],
+                [*self._ruff, "check", *given, "--no-cache", "--select", "F821,F822", "--output-format", "json", *batch],
                 cwd=self._repo, capture_output=True, text=True, encoding="utf-8",
             )
-            if run.returncode not in (0, 1):
-                raise RuntimeError(f"ruff could not check the files: {run.stderr.strip()}")
+            if run.returncode not in (0, 1) or not run.stdout.strip():
+                raise RuffDidNotRun(self._ruff, run.stderr.strip())
             for finding in json.loads(run.stdout or "[]"):
                 name = re.search(r"`([^`]+)`", finding["message"])
                 file = Path(finding["filename"]).resolve().relative_to(self._repo.resolve()).as_posix()

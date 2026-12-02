@@ -25,7 +25,9 @@ from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import WorkerProcess
 from harness.graph.file_lines import BuildReads
+from harness.graph.graph_manifest import GraphManifest
 from harness.graph.load_scope import LoadScope
+from harness.graph.rule_reach import RuleReach
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
@@ -126,7 +128,8 @@ class BuildOrderDocument(TypedDict):
     """A build order as the server writes it for the worker: the task, the scope the worker reads (its folder, the files
     it is limited to, and whether it stands on the whole working copy), the folder the graph is kept in, each chosen
     practice's source root, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
-    modules that register the practices and patterns the graph holds, and the keys of the practices it holds."""
+    modules that register the practices and patterns the graph holds, the keys of the practices it holds, and the
+    manifest of what the graph is read from, which the worker saves with it."""
 
     task: BuildTaskDocument
     folder: str
@@ -140,6 +143,7 @@ class BuildOrderDocument(TypedDict):
     state_file: str
     modules: list[str]
     held: list[str]
+    manifest: dict[str, object] | None
 
 
 class BuildOrder:
@@ -173,6 +177,7 @@ class BuildOrder:
             "state_file": str(before) if isinstance(before, Path) else "",
             "modules": sorted({type(item).__module__ for item in [*graph.practices.held.values(), *graph.applied_patterns.patterns]}),
             "held": sorted(graph.practices.held),
+            "manifest": None if graph.manifest is None else graph.manifest.record,
         })
 
     @classmethod
@@ -215,6 +220,13 @@ class BuildOrder:
     @property
     def modules(self) -> list[str]:
         return list(self._document.get("modules") or [])
+
+    @property
+    def manifest(self) -> GraphManifest | None:
+        """The manifest of what the graph is read from, which the worker saves with it: the server made it, hashing the
+        files before the worker reads them. None for a graph that keeps none."""
+        record = self._document.get("manifest")
+        return None if record is None else GraphManifest.from_record(record)
 
     def held_practices(self) -> list[PracticeGuidance]:
         """The practices the worker's graph holds: one of each the graph the order was made for holds, made anew from
@@ -393,6 +405,7 @@ class GraphBuild:
         if order.patterns_project is not None:
             graph.use_patterns_of(order.patterns_project)
         graph.overlays = order.overlays
+        graph.manifest = order.manifest
         graph.schema_edges.syncs = False
         with BuildReads():
             self._build(order.task, order.state)
@@ -424,30 +437,31 @@ class GraphBuild:
 
     def _carry_out(self, step: BuildStep) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
-        a refresh first drops the nodes read from the files in scope, and every rule's findings, since a rule over a
-        whole practice can change its finding on a node no file in scope holds. Both run every rule and rebuild each
-        practice's tree. A working copy's edges are the ones its practices read; its parsed objects never add schema
+        a refresh first drops the nodes read from the files in scope, then checks the node rules again only on the nodes
+        its change reaches (*RuleReach*), and a rule over a whole practice everywhere when the change reaches the facts
+        it reads, since such a rule can change its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the ones its practices read; its parsed objects never add schema
         edges of their own. A check only runs the rules on what the graph holds."""
         self.changed()
         if step is BuildStep.CHECK:
             self._check()
             return
         self.graph.schema_edges.syncs = False
+        reach = None
         if step is BuildStep.REFRESH:
+            reach = RuleReach(self.graph)
             self._forget(self.graph.scope.named or [])
-        self._read_working_copy()
+        self._read_working_copy(reach)
         self.graph.practices.rebuild_trees()
 
     def _forget(self, files: list[Path]) -> None:
-        """Drop the nodes read from files in every open practice, every edge that joins one of them, and every rule's
-        findings, so a refresh reads those files again from nothing."""
+        """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
+        reads those files again from nothing."""
         opened = self.graph.practices.opened.values()
         dropped: set[int] = set()
         for practice in opened:
             dropped |= practice.reading.in_graph.loading.forget_files(files)
         for practice in opened:
             practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-            practice.reading.in_graph.rule_run.renew()
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -467,16 +481,18 @@ class GraphBuild:
             place(practice)
         return ordered
 
-    def _check(self) -> None:
+    def _check(self, reach: RuleReach | None = None) -> None:
         """Put every open practice's nodes in source order, as a fresh build reads them, and run its graph rules: a rule
-        that reports the first of two nodes then reports the same node whichever build read them."""
+        that reports the first of two nodes then reports the same node whichever build read them. After a refresh, the
+        node rules run again only on the nodes its change reached, and the checks over a whole practice only when it
+        reached what they read."""
         opened = self.graph.practices.opened.values()
         for practice in opened:
             practice.reading.in_graph.put_in_source_order()
         for practice in opened:
-            practice.reading.in_graph.rule_run.check()
+            practice.reading.in_graph.rule_run.check(reach)
 
-    def _read_working_copy(self) -> None:
+    def _read_working_copy(self, reach: RuleReach | None = None) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own;
         link them once all are read; put every practice's nodes in source order, so an overlay that records a fact from
         the first of several nodes, such as a spec's subject, records the one a fresh build and a refresh both hold
@@ -492,7 +508,7 @@ class GraphBuild:
         for overlay in [*graph.applied_patterns.graph_overlays, *graph.applied_patterns.supplement_overlays_of(practices)]:
             overlay.read(graph)
         self._offer_overlay_types()
-        self._check()
+        self._check(reach)
 
     def _offer_overlay_types(self) -> None:
         """Offer the overlay schemas' node and relationship types in the filter lists before rules run."""

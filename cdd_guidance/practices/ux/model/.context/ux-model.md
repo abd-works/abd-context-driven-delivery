@@ -107,8 +107,6 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + show_scenario(scenario: Scenario | str): None
 + show_step(step: Step | str): None
 	// the node, or its key; each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
-+ lists(node: Story | Scenario | Step): bool
-	// true for a node it shows, or one with that node's key drawn on another graph
 + attach_domain_term(term: str): None
 
 ## StoryLink
@@ -126,7 +124,6 @@ A story, scenario, or step a screen shows: the Stories node once it is on the sc
 	// finds the node its target or key names in Stories' StoryTree and holds it from then on
 + found_in(written: WrittenStoryNodes, story_tree: StoryTree, written_in): Story | Scenario | Step | None
 	// the node it names, through the nodes by file a run of links shares
-+ names(node: Story | Scenario | Step): bool
 
 ## Region : UxNode
 
@@ -422,63 +419,76 @@ The `claude_design` format: one prototype page per screen (`screens/<slug>.dc.ht
 
 ## ClaudeDesignStoryMap
 
-The Claude Design story canvas — the story map, the story explorer, and the screens each story is shown on — is a Stories *DiagramStoryMap* drawn in `claude_design/story_canvas.py`, described in `claude_design/story_canvas.md`. It holds the UX map it is drawn with as a *ClaudeDesignUxMap*, which places the screens, and its *DesignCanvas*, which answers what the canvas project already holds. Its story explorer opens a class box for each domain term a step links, from its *ClassCards*, and shows each box's examples from its *ExampleTables*.
+The Claude Design story canvas — the story map, the story explorer, and the screens each story is shown on — is a Stories *DiagramStoryMap* drawn in `claude_design/story_canvas.py`, described in `claude_design/story_canvas.md`. It holds the UX map it is drawn with as a *ClaudeDesignUxMap*, which places the screens, and its *DesignCanvas*, which answers what the canvas project already holds. It is drawn from the session's knowledge graph (*StoryCanvasGraph*); its story explorer opens a class box for each domain term a step links, from its *ClassCards*, and shows each box's examples from its *ExampleTables*, both read from the graph.
+
+## StoryCanvasGraph
+
+The story map a design canvas draws, read from the Stories nodes of the session's knowledge graph (`claude_design/story_canvas_graph.py`), and what the canvas asks the graph about each part it draws: the node it was drawn from, the screens it is shown on (`shownOn`), where each story and scenario is written (the node's *Source*), and the class cards and example tables its steps open. The canvas reads every link it shows from the graph's edges, never from the files the graph was read from. Its scenarios, backgrounds, steps and outline rows are made in the canvas's classes by the Stories practice's *GraphStoryParts*, the one maker the Story UI's map uses too, which also keeps the node each part was made from (`node_of`).
+
++ StoryCanvasGraph(graph: Graph)
+------
++ graph: Graph
++ tree: StoryTree
++ class_cards: ClassCards
+	// the card of every class a step of the graph names or invokes, read once
++ example_tables: ExampleTables
+	// the examples of every class a card shows, read once
+----
++ drawn_on(canvas: StoryMap): StoryMap
+	// canvas, holding the graph's epics, sub-epics, stories, backgrounds, scenarios, steps and outline rows; StoryMapNotOnGraph when it holds no epic
++ node_of(part: StoryNode): Node
++ nodes_of(parts: list[StoryNode]): list[Node]
++ shown_on(part: StoryNode, screens: list[Screen]): list[Screen]
+	// the screens of the UX map its node's shownOn edges reach, a control's by its screen
++ place_of(part: StoryNode): str
+	// where its node is written, as an absolute path:line
 
 ## ClassCard
 
-One class as its model file writes it, which a story explorer class box shows (`claude_design/class_cards.py`): its heading as the title, with « » around its stereotypes; its language, the lines above the section's first rule; and its model, from the rule to the next heading as high. A section with no rule starts its model at its first member line, and one with neither is all language. Each line is read as plain words, without markdown's marks.
+A class as a story explorer class box shows it (`claude_design/class_cards.py`): its name with « » around its stereotypes; its language, the class's `description`; its members, one section for each `concept` they serve, each member's line with the lines a markdown model sets in under it; and each other class it depends on or associates with, by each spelling its text writes, with that class's card key. Each line is read as plain words, without markdown's marks.
 
-+ ClassCard(title: str, language: str, model: str, links: dict[str, str] = {})
++ ClassCard(title: str, language: str, sections: list[dict], links: dict[str, str] = {})
 ------
 + title: str
 + language: str
 	// the definition and the terms the class owns
-+ model: str
-	// the rule as a short dashed line, the members, tabs as spaces
++ sections: list[dict]
+	// `{n: concept, m: [{x: line, d: lines set in under it}]}`, tabs as spaces
 + links: dict[str, str]
-	// each other class of its model file it names, in each spelling it writes, with that class's card key
-+ name: str
-	// the title without its stereotypes
++ text: str
+	// its language and every member's lines, where the classes it names are found
 ----
-+ from_section(lines: list[str]): ClassCard
-	// a section's lines, its heading first
-+ linking(others: dict[str, ClassCard]): ClassCard
-	// this card with the other classes it names as whole words, in any case
 + shown(): dict
-	// `{title, language, model, links}`, as the explorer's data holds it
+	// `{title, language, sections, links}`, as the explorer's data holds it
 
 ## ClassCards
 
-The class card each domain term a step links opens, by the key the explorer names it with: the model file from the project's root, `#` and the heading's anchor. The first link into a model file reads every class it writes at that heading's level, so a class a box names opens its own box. A term linked to more than one class opens the one it is linked to most often.
+The class card each term a step names a class by opens, read from the knowledge graph, by the class node's id: each class a step `names` through a linked term, keeping the term the link writes, and each class holding an operation the step `invokes`, by its name; with the card of each class those depend on or associate with, so a class a box names opens its own box. A term linked to more than one class opens the one it is linked to most often.
 
-+ ClassCards(root: Path = None)
++ ClassCards(graph: Graph = None)
 ------
-+ root: Path
-	// the folder the steps name their files from
++ MEMBER_EDGES = (participants, owns)
++ ASSOCIATION_EDGES = (dependsOn, associates)
 ----
-+ read(steps: Iterable[Step]): ClassCards
-	// the terms each step's line as read links
++ read(steps: Iterable[Node]): ClassCards
++ key_of(class_node: Node): str
++ classes(): list[Node]
 + terms_in(text: str): dict[str, str]
-	// each linked term text names as a whole word, longest first, with its card key
-+ key_for(folder: Path, target: str): str
-	// the card key a link to target opens from folder, reading its model file the first time; empty when none
+	// each term text says as a whole word, longest first, with its card key
 + shown(): dict[str, dict]
 	// each card once, by its key
 
 ## ExampleTables
 
-The examples a story explorer class box shows (`claude_design/example_tables.py`), read from the markdown tables of each scenario file and of the markdown files it links: a table whose header row or first row links a class's heading holds that class's examples, a row each, named by its `example` column, else its first. A step group names the rows its words say; an outline's rows join the examples of each class a step that fills their placeholders links.
+The examples a story explorer class box shows (`claude_design/example_tables.py`), read from the knowledge graph: each class a card shows holds the examples that demonstrate it (`demonstratedThrough`), a row each from the row the example saves, named by its name. A step group names the rows of the examples its steps observe (`observes`); an outline's rows join the examples of each class a step that fills their placeholders links.
 
 + ExampleTables(cards: ClassCards)
-	-> ClassCards.key_for(folder, target)
 ------
 + rows: dict[str, list[dict]]
 	// each class's rows by its card key: table title (t), columns (c), values (v), name (n)
 ----
-+ read(steps: Iterable[Step]): ExampleTables
-	// the tables of each step's file and of the markdown files it links, each file once
-+ named_in(text: str): dict[str, list[int]]
-	// the rows whose names text says as whole words, by class, at their places
++ named_by(steps: Iterable[Node]): dict[str, list[int]]
+	// the rows of the examples steps observe, by class, at their places
 + outline(key: str, title: str, rows: Examples): list[int]
 	// an outline's own rows among key's, titled by the outline, added once
 + shown(): dict[str, list[dict]]

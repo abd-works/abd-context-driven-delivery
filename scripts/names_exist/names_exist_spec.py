@@ -10,12 +10,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from expects import be_empty, equal, expect
+from expects import be_empty, equal, expect, raise_error
 from mamba import after, before, description, it
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from names_exist import MissingName, PythonNames  # noqa: E402
+from names_exist import MissingName, PythonNames, RuffDidNotRun  # noqa: E402
 
 _FILES = {
     "holder.py": "from contextvars import ContextVar\n\n\n@contextmanager\ndef answering():\n    yield ContextVar('call')\n",
@@ -83,3 +83,17 @@ with description("the names a repository's Python code uses"):
     with description("with an argparse option read from the parsed arguments"):
         with it("should name only the parser's own members, which the standard library defines"):
             expect([found.name for found in _found_in(self, "options.py")]).to(equal(["add_argument"]))
+
+
+with description("a names check run where ruff does not run, as in a Python without ruff installed"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="names-exist-"))
+        (self.root / "holder.py").write_text(_FILES["holder.py"], encoding="utf-8")
+        not_ruff = (sys.executable, "-c", "import sys; sys.exit(1)")
+        self.check = PythonNames(self.root, ["holder.py"], reads_outside=False, ruff=not_ruff)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should refuse, naming the extra to install, rather than find no undefined name"):
+        expect(lambda: self.check.undefined_names()).to(raise_error(RuffDidNotRun))

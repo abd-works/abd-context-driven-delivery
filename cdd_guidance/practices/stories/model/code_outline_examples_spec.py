@@ -101,8 +101,8 @@ with description("a scenarios file with a Scenario Outline whose rows sit under 
 
             with it("should hold each row under the columns it was written with"):
                 expect(self.back.examples.table()).to(equal([
-                    {"example": "one copy", "scenario": "one copy", "quantity": "1", "total": "5"},
-                    {"example": "two copies", "scenario": "two copies", "quantity": "2", "total": "10"},
+                    {"scenario": "one copy", "quantity": "1", "total": "5"},
+                    {"scenario": "two copies", "quantity": "2", "total": "10"},
                 ]))
 
     with context("that is rendered to TypeScript"):

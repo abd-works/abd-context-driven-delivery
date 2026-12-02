@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import List
 
 from cdd_guidance.patterns.lern_domain_driven.lern_domain_driven import LernDomainDriven
+from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import FixturesNotBuilt
 
 _PATTERN = Path(__file__).resolve().parents[4]
 _STEP_LIBRARY_EXPORTS = ("installStoryHost", "withStory", "storyBindings")
@@ -22,8 +23,9 @@ _STEP_LIBRARY_EXPORTS = ("installStoryHost", "withStory", "storyBindings")
 _HOST_IT_GIVEN_WHENS = re.compile(r"host\.it\((?:(?!host\.)[\s\S])*?\{\s*whens\b")
 
 
-class StoryRuntimeMissing(RuntimeError):
-    """The project's step library lacks a piece the canvas fixtures replay scenarios through."""
+class StoryRuntimeMissing(FixturesNotBuilt):
+    """The project's step library lacks a piece the canvas fixtures replay scenarios through, so the fixtures cannot be
+    built."""
 
 
 class StoryRuntimeContract:

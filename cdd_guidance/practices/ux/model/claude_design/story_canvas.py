@@ -12,11 +12,10 @@ import json
 import re
 from functools import cached_property
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 from urllib.parse import quote, urlencode
 
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
-from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
 from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
@@ -31,13 +30,13 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramStory,
     DiagramStoryMap,
 )
-from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story, StoryMap, StoryNode
-from harness.graph.graph import Graph
+from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story, StoryNode
 from cdd_guidance.practices.ux.model.nodes import Screen
-from harness.guidance.practice_formats import Written
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 
 _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
-_SHOWN_ON = "shownOn"
 _CONTEXT_PANEL_STYLE = (
     f"body{{margin:0;background:{BACKGROUND}}}"
     ".cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}"
@@ -88,19 +87,19 @@ class ClaudeDesignStory(DiagramStory):
         return any(found is screen for _, _, found in self._served_screens(screens))
 
     def _served_screens(self, screens: List) -> Iterable[tuple]:
-        yield from self._step_screens(screens)
+        canvas = self.story_map
+        yield from self._step_screens(canvas)
         for scenario in [*self.backgrounds, *self.scenarios]:
             steps = _steps_of(scenario)
-            for screen in shown_on(scenario, screens):
+            for screen in canvas.shown_on(scenario):
                 yield scenario, (steps[0] if steps else None), screen
-        for screen in screens:
-            if screen.lists(self):
-                yield None, None, screen
+        for screen in canvas.shown_on(self):
+            yield None, None, screen
 
-    def _step_screens(self, screens: List) -> Iterable[tuple]:
+    def _step_screens(self, canvas: "ClaudeDesignStoryMap") -> Iterable[tuple]:
         for scenario in [*self.backgrounds, *self.scenarios]:
             for step in _steps_of(scenario):
-                for screen in shown_on(step, screens):
+                for screen in canvas.shown_on(step):
                     yield scenario, step, screen
 
 
@@ -144,25 +143,25 @@ def source_key(story: "Story", scenario: "Scenario | Background") -> str:
 
 
 class StoryCanvasSetup:
-    """What a story canvas is drawn with besides its story map: the canvas root (``workspace``), whose ``project``
-    folder holds what people already made on the canvas; the UX map whose screens it shows, the one the caller holds;
-    and where each story (``Story``) and scenario (``Story › Scenario``) sits in the story code (``sources``, its
-    ``path:line``), which the explorer offers to copy as an "open in the file viewer" request; the canvas's *title*,
-    the name its version is published under (``ux-mockup``), so the canvas names itself as its file does; and
-    *files_root*, the folder the story map's nodes name their files from (the project's root), where the class cards
-    the steps' domain terms open are read from the model files they link."""
+    """What a story canvas is drawn with: *story_graph*, the knowledge graph's story map the canvas is drawn from
+    (*StoryCanvasGraph*), which says which screens show each story, scenario and step, and which class cards and example
+    tables its steps open; the canvas root (``workspace``), whose ``project`` folder holds what people already made on
+    the canvas; the UX map whose screens it shows, the one the caller holds; where each story (``Story``) and scenario
+    (``Story › Scenario``) sits in the story code (``sources``, its ``path:line``), which the explorer offers to copy as
+    an "open in the file viewer" request; and the canvas's *title*, the name its version is published under
+    (``ux-mockup``), so the canvas names itself as its file does."""
 
-    def __init__(self, workspace: Optional[str] = None, ux_map: Optional[UxMap] = None, sources: Optional[Dict[str, str]] = None,
-                 title: str = "", files_root: Optional[Path] = None) -> None:
+    def __init__(self, story_graph: "StoryCanvasGraph", workspace: Optional[str] = None, ux_map: Optional[UxMap] = None,
+                 sources: Optional[Dict[str, str]] = None, title: str = "") -> None:
+        self.story_graph = story_graph
         self.title = title
-        self.files_root = files_root
         self.ux_map = ux_map
         self.sources = dict(sources or {})
         self.project = Path(workspace) / "project" if workspace else None
 
 
 class ClaudeDesignStoryMap(DiagramStoryMap):
-    """Claude Design canvas I/O. IS the format-typed tree root; render writes the canvas files."""
+    """Claude Design canvas I/O. IS the format-typed tree root, drawn from the knowledge graph; files writes the canvas."""
 
     epic_class = ClaudeDesignEpic
     story_map_page = "story-map"
@@ -176,43 +175,24 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     explorer_width = 1880
     explorer_height = 948
 
-    def __init__(self, graph: Optional[Graph] = None, setup: Optional["StoryCanvasSetup"] = None) -> None:
+    def __init__(self, setup: StoryCanvasSetup) -> None:
         """A canvas drawn with what setup gives it; the canvas keeps setup's UX map as a Claude Design map, which places
         the screens."""
-        super().__init__(graph)
-        setup = setup or StoryCanvasSetup()
-        # What every canvas this one renders is drawn with: the same UX map, sources, and project.
-        self._setup = setup
+        super().__init__()
+        self.story_graph = setup.story_graph
         self.screen_map = self._screen_map(setup.ux_map)
         self.sources = dict(setup.sources)
-        self.canvas = DesignCanvas(setup.title or (self.name if self.name and self.name != "StoryMap" else "Story Map"), setup.project)
-        self.class_cards = ClassCards(setup.files_root)
-        self.example_tables = ExampleTables(self.class_cards)
+        self.canvas = DesignCanvas(setup.title or "Story Map", setup.project)
 
-    def blank(self) -> "ClaudeDesignStoryMap":
-        """A canvas holding no story map, drawn with this canvas's setup."""
-        return type(self)(setup=self._setup)
+    def drawn_from_graph(self) -> "ClaudeDesignStoryMap":
+        """This canvas holding the story map of the knowledge graph its setup names (``StoryCanvasSetup.story_graph``), drawn
+        from the graph's Stories nodes, so every screen, class card and example it shows comes from the graph's edges."""
+        return self.story_graph.drawn_on(self)
 
-    def _copy_fields(self, original: StoryMap, copy_part) -> None:
-        """Take original as every story map copy does, and the class cards its steps' domain terms open, read from the
-        lines original's steps were read from, which a canvas's own steps no longer hold."""
-        super()._copy_fields(original, copy_part)
-        if isinstance(original, ClaudeDesignStoryMap):
-            self.class_cards = original.class_cards
-            self.example_tables = original.example_tables
-        else:
-            steps = _map_steps(original)
-            self.class_cards = ClassCards(self._setup.files_root).read(steps)
-            self.example_tables = ExampleTables(self.class_cards).read(steps)
-
-    def render(self, canonical: StoryMap, written: Written = Written()) -> str:
-        """The canvas files as JSON, drawn on a new canvas of canonical made with this canvas's setup, so canonical
-        keeps its own."""
-        drawn = self.copy_of(canonical)
-        return json.dumps(drawn.files(), indent=1, ensure_ascii=False)
-
-    def parse(self, text: str, file: str = "") -> "ClaudeDesignStoryMap":
-        raise NotImplementedError("A Claude Design canvas is rendered from the story map; it is not read back.")
+    def shown_on(self, node: StoryNode) -> List[Screen]:
+        """The screens of the canvas's UX map a step, scenario or story is shown on: its ``shownOn`` edges on the
+        knowledge graph the canvas is drawn from."""
+        return self.story_graph.shown_on(node, self.screen_map.screens)
 
     # -- canvas ---------------------------------------------------------------------------
 
@@ -368,8 +348,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         heads += [f'<script src="../{script}"></script>' for script in self._fixture_scripts()]
         return (template.replace("__STYLESHEETS__", "\n".join(heads))
                 .replace("__IMPORTS__", "\n".join(self._imports()))
-                .replace("__CARDS__", json.dumps(self.class_cards.shown(), ensure_ascii=False))
-                .replace("__EXAMPLES__", json.dumps(self.example_tables.shown(), ensure_ascii=False))
+                .replace("__CARDS__", json.dumps(self.story_graph.class_cards.shown(), ensure_ascii=False))
+                .replace("__EXAMPLES__", json.dumps(self.story_graph.example_tables.shown(), ensure_ascii=False))
+                .replace("__TESTS_SCRIPT__", json.dumps(self.tests_script))
                 .replace("__DATA__", json.dumps(tree, ensure_ascii=False)))
 
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
@@ -396,7 +377,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
-            _name_outline_rows(groups, scenario, self.example_tables)
+            _name_outline_rows(groups, scenario, self.story_graph.example_tables)
         return entry
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
@@ -412,7 +393,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         ends = _action_ends(scenario) if unnamed else []
         for step, phase in _phased_steps(scenario):
             waiting.take(step, phase)
-            named = shown_on(step, self.screen_map.screens)
+            named = self.shown_on(step)
             derived = [screen for screen in unnamed if screen not in named] if any(step is end for end in ends) else []
             shown = [screen for screen in [*named, *derived] if not self._blank(screen)]
             prototype = prototype or next((artboard_stem(s.prototype) for s in shown if s.prototype), "")
@@ -424,13 +405,25 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             groups[-1].take_all(waiting)
         elif waiting.lines:
             groups.append(waiting)
-        return [group.entry(self.class_cards, self.example_tables) for group in groups], prototype
+        return [self._group_entry(group) for group in groups], prototype
+
+    def _group_entry(self, group: "_StepGroup") -> dict:
+        """The group as the explorer's tree holds it, with the domain terms its steps name a class by, each with the key
+        of its class card (``m``), and the example rows its steps observe, by the key of their class and their places
+        among its rows (``e``), when it has any."""
+        entry = group.entry()
+        terms = self.story_graph.class_cards.terms_in(entry["x"])
+        if terms:
+            entry["m"] = terms
+        named = self.story_graph.example_tables.named_by(self.story_graph.nodes_of(group.steps))
+        if named:
+            entry["e"] = named
+        return entry
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
         """The screens that show the scenario or its story and name none of the steps they show, so CDD derives them."""
-        screens = self.screen_map.screens
         found: List[Screen] = []
-        for screen in [*shown_on(scenario, screens), *shown_on(story, screens)]:
+        for screen in [*self.shown_on(scenario), *self.shown_on(story)]:
             if not screen.step_keys and screen not in found:
                 found.append(screen)
         return found
@@ -438,7 +431,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     def _screen_of(self, scenario: "Scenario | Background", story: ClaudeDesignStory) -> tuple:
         """A scenario whose steps show no screen shows its own ``shownOn`` screen, else its story's:
         that screen's prototype, else its screenshot."""
-        own = shown_on(scenario, self.screen_map.screens) or shown_on(story, self.screen_map.screens)
+        own = self.shown_on(scenario) or self.shown_on(story)
         prototype = next((artboard_stem(screen.prototype) for screen in own if screen.prototype), "")
         image = next((screen.image for screen in own if screen.image and not self._blank(screen)), "")
         return prototype, image
@@ -474,6 +467,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return [name for name in self.canvas.project.artboards_in(self.screens_folder) if name != explorer]
 
     fixture_scripts = ("fixtures/canvas-fixtures.js",)
+    tests_script = "fixtures/canvas-tests.js"
+    """The fixtures' test build, beside their bundle, which the explorer's Test button loads to run the scenarios' Thens;
+    a pattern's fixtures builder writes it under this name."""
 
     def _fixture_scripts(self) -> List[str]:
         """A pattern's fixtures bundle, when the canvas has one: a screen inside the explorer loads its fixtures from it."""
@@ -501,21 +497,13 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return screens.copy_of(ux_map) if ux_map is not None else screens
 
 
-def shown_on(node: StoryNode, screens: Iterable[Screen]) -> List[Screen]:
-    """The screens a step, scenario or story is shown on: its ``shownOn`` edges, else the screens that list it, which
-    is how a story map drawn on its own graph finds the screens on the UX map's graph."""
-    edged = [edge.child for edge in node.graph.edges.from_parent(_SHOWN_ON, node)] if node.practice is not None else []
-    if edged:
-        return edged
-    return [screen for screen in screens if screen.lists(node)]
-
-
 class _StepGroup:
-    """The steps the explorer lists as one group, being gathered: each step's line in plain words (an And or But set
+    """The steps the explorer lists as one group, being gathered: each step, its line in plain words (an And or But set
     in), its phase, the realization each realized step's call graph gives, under its line, and the images of the screen
     the group ends on."""
 
     def __init__(self) -> None:
+        self.steps: List[Step] = []
         self.lines: List[str] = []
         self.phases: List[str] = []
         self.realized: List[str] = []
@@ -523,6 +511,7 @@ class _StepGroup:
 
     def take(self, step: Step, phase: str) -> None:
         line = f"{step.keyword} {plain_words(step.text)}"
+        self.steps.append(step)
         self.lines.append(("    " if step.keyword in ("And", "But") else "") + line)
         self.phases.append(phase)
         if step.call_graph:
@@ -530,31 +519,18 @@ class _StepGroup:
 
     def take_all(self, later: "_StepGroup") -> None:
         """Take the steps of later, which end on no screen, after this group's own."""
+        self.steps += later.steps
         self.lines += later.lines
         self.phases += later.phases
         self.realized += later.realized
 
-    def entry(self, class_cards: ClassCards, example_tables: ExampleTables) -> dict:
-        """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``); the domain
-        terms its text names, each with the key of its class card (``m``), the example rows its words name, by the key
-        of their class and their places among its rows (``e``), and its realizations (``z``), when it has any."""
-        text = "\n".join(self.lines)
-        entry = {"x": text, "i": self.images, "k": _kind_of(self.phases)}
-        terms = class_cards.terms_in(text)
-        if terms:
-            entry["m"] = terms
-        named = example_tables.named_in(text)
-        if named:
-            entry["e"] = named
+    def entry(self) -> dict:
+        """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and its
+        realizations (``z``), when it has any."""
+        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases)}
         if self.realized:
             entry["z"] = "\n\n".join(self.realized)
         return entry
-
-
-def _map_steps(story_map: StoryMap) -> List[Step]:
-    """Every step of every story's Backgrounds and scenarios, each And or But after the step it continues."""
-    return [step for story in story_map.descendants.stories() for scenario in [*story.backgrounds, *story.scenarios]
-            for step in _steps_of(scenario)]
 
 
 def _steps_of(scenario: "Scenario | Background") -> List[Step]:

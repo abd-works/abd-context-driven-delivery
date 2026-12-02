@@ -35,6 +35,11 @@ def _violations(fixture, slug: str) -> list:
     return [violation for entry in entries if entry is not None for violation in entry.violations]
 
 
+def _dependencies_to_own(fixture) -> list:
+    """The dependencies the fixture's Cart class should own, as the graph records them."""
+    return next(node for node in fixture.practice.reading.in_graph.nodes() if node.name == "Cart").get_fact("dependencies_to_own")
+
+
 with description("a rule that reads the whole code at once") as self:
     with context("of scope all"):
         with it("should be each rule this step adds"):
@@ -73,6 +78,19 @@ with description("a rule that reads the whole code at once") as self:
 
         with it("should not list one its constructor builds and keeps"):
             expect(_listed(_OWNED, examples.CART_BUILDS_IN_ITS_CONSTRUCTOR)).to(equal([]))
+
+        # CDR 0005, graph_incremental_heavy_spec: a refresh read the dependencies again in the order of their edges,
+        # which a refresh changes, so a class kept the same dependencies to own in another order than a fresh build.
+        with context("that reaches two, one of whose files is changed, then refreshed"):
+            with before.all:
+                self.held = practice_from_files(examples.CART_BUILDS_ONE_AND_LOOKS_UP_ANOTHER)
+                price_list = self.held.root / "shop/price_list.py"
+                price_list.write_text(examples.PRICE_LIST_IN_CENTS, encoding="utf-8")
+                self.held.practice.reading.graph.refresh([str(price_list)])
+                self.fresh = practice_from_files({**examples.CART_BUILDS_ONE_AND_LOOKS_UP_ANOTHER, "shop/price_list.py": examples.PRICE_LIST_IN_CENTS})
+
+            with it("should keep the dependencies to own a fresh build records, in its order"):
+                expect(_dependencies_to_own(self.held)).to(equal(_dependencies_to_own(self.fresh)))
 
     with context("about operations in different files that do the same work"):
         with before.all:

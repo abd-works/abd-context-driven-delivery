@@ -475,6 +475,10 @@ class WorkList:
             self._formats.append((None, ""))
             return self._made(self._held(named_entry))
         practice = named.practice
+        if self._session is not None:
+            # The session's graph holds every practice it has, this one among them: made here when it is not yet, it
+            # gives each the graph to work in.
+            _ = self._session.graph
         fidelity = named.guidance if named.guidance is not practice else practice.fidelities.current
         writer = fidelity if fidelity is not None else practice
         if named.format:
@@ -482,8 +486,6 @@ class WorkList:
             # being told: the chosen formats are the session's choice, which every chat and page of the session reads.
             writer.format = named.format
         self._formats.append((writer, named.format))
-        if self._session is not None:
-            self._session.take_up(practice.key)
         self._worked_at[practice] = fidelity
         return practice
 

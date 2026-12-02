@@ -3,7 +3,7 @@ import type { editor as monaco } from 'monaco-editor';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CallCatalog } from './call-expansion';
 import { LINE_HEIGHT, useCallouts, type CalloutsWithin, type GoToFile, type SourceCallout } from './source-callouts';
-import { foldMarkdownHeadings, useOpenAround, type SourceLines } from './source-folding';
+import { foldMarkdownHeadings, keepHeadingFolds, useOpenAround, type SourceLines } from './source-folding';
 import type { NodeSourceData } from '@cdd/harness/graph/graph';
 import { FixButton } from './FixButton';
 import type { ViolationFixes } from './violation-prompt';
@@ -29,7 +29,7 @@ export type SourceEditorInstance = Parameters<OnMount>[0];
 // whether long lines wrap, or scroll sideways (shift+wheel or a sideways swipe, since the page, not the editor, scrolls
 // up and down); and the editor and its Monaco once made, so the page can add its own gutter marks (each with the class
 // SOURCE_MARK) and menu actions, such as the Files app's comments, and bind its shortcuts. The file folds as Monaco folds
-// its language, by its classes, functions and blocks, and markdown by its headings. The callouts on the lines expandLines
+// its language, by its classes, functions and blocks, and markdown by the heading folds the session read for its source. The callouts on the lines expandLines
 // names open as the page asks, such as a node selected in the graph through a connector.
 type SourceHostProps = {
   openAround?: SourceLines[];
@@ -97,7 +97,11 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
   useCallouts(editor, shown, within, editorLineOf, expandLines, onGoToFile);
   useOpenAround(editor, openAround, text);
   useLineMarks(editor, origin, text, violation, openAround);
+  useEffect(() => {
+    if (editor) keepHeadingFolds(editor.getModel(), source.heading_folds, origin);
+  }, [editor, source.heading_folds, origin]);
   const onMount: OnMount = (made, monacoApi) => {
+    keepHeadingFolds(made.getModel(), source.heading_folds, origin);
     foldMarkdownHeadings(monacoApi);
     made.onDidContentSizeChange((size) => setContentHeight(size.contentHeight));
     made.getDomNode()?.addEventListener('wheel', (event) => scrollSideways(made, event), { passive: false });
@@ -138,17 +142,16 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
   );
 }
 
-// The callouts the source shows: the page's own, then, while the code may open calls, each call and class its code
-// reaches among the graph's members; and the callouts inside an open one, the calls its own code reaches.
+// The callouts the source shows: the page's own, then, while the code may open calls, each call and class the graph's
+// edges reach from its lines, its own and its members'; and the callouts inside an open one, those its own lines reach.
 function useSourceCallouts(source: NodeSourceData, language: string, callouts: SourceCallout[], opensCalls: boolean): { shown: SourceCallout[]; within: CalloutsWithin } {
   const members = source.members ?? NO_MEMBERS;
-  const owner = members.find((member) => member.node_id === source.node_id)?.owner ?? '';
-  const catalog = useMemo(() => new CallCatalog(members, owner), [members, owner]);
+  const catalog = useMemo(() => new CallCatalog([source, ...members]), [source, members]);
   const isCode = !PROSE_LANGUAGES.has(language);
   const shown = useMemo(() => {
-    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.file, startLine: source.start_line || 1, text: source.text ?? '', language }, [source.node_id]) : [];
+    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.file, startLine: source.start_line || 1, text: source.text ?? '' }, [source.node_id]) : [];
     return [...callouts, ...own];
-  }, [catalog, callouts, opensCalls, isCode, source, language]);
+  }, [catalog, callouts, opensCalls, isCode, source]);
   const within = useMemo(() => calloutsWithin(catalog), [catalog]);
   return { shown, within };
 }
@@ -225,10 +228,10 @@ function ViolationPlaceView({ rule, place, source, fixes }: { rule: string; plac
   );
 }
 
-// The callouts inside an open callout, among catalog's members: the calls and classes its code reaches; none for a
-// section a link opens, whose own file holds its callouts, or for a missing one.
+// The callouts inside an open callout, among catalog's members: the calls and classes the graph's edges reach from its
+// lines; none for a section a link opens, whose own file holds its callouts, or for a missing one.
 export function calloutsWithin(catalog: CallCatalog): CalloutsWithin {
-  return (callout, stack) => (callout.kind === 'section' || callout.kind === 'missing' ? [] : catalog.calloutsIn({ file: callout.path, startLine: callout.startLine, text: callout.text, language: languageFor(callout.path) }, stack));
+  return (callout, stack) => (callout.kind === 'section' || callout.kind === 'missing' ? [] : catalog.calloutsIn({ file: callout.path, startLine: callout.startLine, text: callout.text }, stack));
 }
 
 function languageFor(file: string): string {

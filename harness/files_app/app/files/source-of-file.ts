@@ -1,5 +1,5 @@
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import type { FileViolationData, SessionFileData } from '@cdd/space/session/session'
+import type { FileViolationData, RangeData, SessionFileData } from '@cdd/space/session/session'
 import type { SourceRule } from '@source-view/SourceView'
 import type { SourceCallout } from '@source-view/source-callouts'
 import type { ViolationFocus } from '@graph-app/graph/graph-selection'
@@ -38,10 +38,12 @@ const listOf = <Item>(list: unknown): Item[] => (Array.isArray(list) ? (list as 
 
 // How the graph explorer's source view reads a session's file: the whole file as one source, from its first line, so
 // each line the editor shows is that line of the file, with the members of the session's graph, from which a call opens
-// in place, in this file or another; none until the graph view read them.
+// in place, in this file or another, on the lines its members' edges reach it, none until the graph view read them; and
+// the heading folds the session answered for a markdown file, by which the source view folds it.
 export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []): NodeSourceData {
   const lines = file.text.split('\n').length
-  return { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, owner: '', file: file.path, files: [file.path], text: file.text, start_line: 1, end_line: lines, members }
+  const headingFolds = file.folds.filter(fold => fold.kind === 'section').map(fold => ({ anchor: fold.name, start_line: fold.range.start_line, end_line: fold.range.end_line }))
+  return { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, owner: '', file: file.path, files: [file.path], text: file.text, start_line: 1, end_line: lines, members, heading_folds: headingFolds, reaches: [] }
 }
 
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane
@@ -66,6 +68,24 @@ export function calloutsOf(file: SessionFileData): SourceCallout[] {
 
 function stepCallout({ kind, line, title, target }: SessionFileData['steps'][number]['callouts'][number]): SourceCallout {
   return { id: target.node_id, kind, line, title, path: target.file, startLine: target.start_line, endLine: target.end_line, text: withoutCallMarkers(target.text) }
+}
+
+// The first lines of the members to fold as a code file opens with no node selected, so it reads as an outline of its
+// classes: each block the session folds, an operation or property, that sits directly in a class it folds whole. A
+// module's own functions, and a block inside another block, stay open; a file the session folds no class in folds none.
+export function memberFoldLines(file: SessionFileData): number[] {
+  const classes = file.folds.filter(fold => fold.kind === 'class').map(fold => fold.range)
+  const blocks = file.folds.filter(fold => fold.kind === 'block').map(fold => fold.range)
+  const holds = (outer: RangeData, inner: RangeData) => outer !== inner && outer.start_line <= inner.start_line && inner.end_line <= outer.end_line
+  const members = blocks.filter(block => classes.some(holder => holds(holder, block)) && !blocks.some(outer => holds(outer, block)))
+  return [...new Set(members.map(member => member.start_line))].sort((first, second) => first - second)
+}
+
+// The line a link opens the file at for anchor, the name a markdown link gives a heading: the first line of the section
+// the session folds under that name (session.file folds of kind section); 0, no line, for no anchor or one no section has.
+export function headingLineOf(file: SessionFileData, anchor: string): number {
+  if (!anchor) return 0
+  return file.folds.find(fold => fold.kind === 'section' && fold.name === anchor)?.range.start_line ?? 0
 }
 
 // Whether the file is a story test whose steps reach code: its callouts are its steps' own, so a class it names, in a

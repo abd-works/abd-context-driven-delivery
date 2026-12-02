@@ -21,7 +21,7 @@ section: body
 
 | Source | Note |
 |--------|------|
-| `cdd_guidance/practices/ux/model/claude_design/class_cards.py` | `ClassCard.from_section` reads the card from the class model section the term links to (commit 9a3cd7d28) |
+| `cdd_guidance/practices/ux/model/claude_design/class_cards.py` | `ClassCards` reads the card from the knowledge graph: the class a step's term `names` or whose operation it `invokes`, its `description` and its members by `concept` (card d474cb9d8580) |
 | `cdd_guidance/practices/ux/model/claude_design/class_cards_spec.py` | exploratory-testing defect widget-7 |
 | `.sessions/story-explorer-class-boxes-docked-below-with-examples/story-explorer-class-boxes-docked-below-with-examples.md` | the class box docks below the stories, as wide as a card, and can still be resized (requested 2026-11-29) |
 
@@ -95,21 +95,21 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 | Source | Note |
 |--------|------|
 | `.sessions/story-explorer-class-boxes-docked-below-with-examples/story-explorer-class-boxes-docked-below-with-examples.md` | the box has three sections, in order: Language, Examples, Model (requested 2026-11-29) |
-| `test-area/pml-web/tests/story_tests/choose-lines/examples/choose_lines.examples.md` | each example table's header or first row links the class it holds examples of |
+| `cdd_guidance/practices/ux/model/claude_design/example_tables.py` | a class's examples are those that demonstrate it on the knowledge graph, an example a step writes beside a linked term (card d474cb9d8580) |
 
 #### Scenario: A class box shows the class's language, its examples and its model in that order
 
 *Given* the bookshop's class model writes Cart's definition above a rule and its members below it  
-  *And* the bookshop's examples file has a cart table whose header links Cart  
+  *And* a step writes the cart examples beside a linked cart, so they demonstrate Cart  
 *When* the Person opens the term Cart in a step  
 *Then* Cart's ++class box++ shows Language, Examples and Model, in that order  
-  *And* Language reads the definition and Model starts at the rule
+  *And* Language reads the definition and Model starts at the members below the rule
 
-#### Scenario: A class with no rule starts its model at its first member
+#### Scenario: A class box's model gathers the members under the concept each serves
 
-*Given* the bookshop's Cart aggregate writes its Line's definition and then `+ price: number`, with no rule  
-*When* the Person opens the term Line in a step  
-*Then* Line's Language reads the definition and its Model starts at `+ price: number`
+*Given* the domain model writes Cart's add and lines under the concept Lines  
+*When* the Person opens the term Cart in a step  
+*Then* Cart's Model shows Lines, holding add and lines in the order the model writes them
 
 ## Story: Narrow A Class Box's Examples To What Was Picked
 
@@ -157,9 +157,9 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 
 #### Scenario: With the filter on, a step that uses none of a class's members says so
 
-*Given* Choose Plan's Then steps name the cart but call none of its members  
+*Given* Choose Plan's Then steps name the line but call none of its members  
 *When* the Person picks those steps with the filter on  
-*Then* Cart's ++class box++ shows no member, saying no member of Cart is used in this step  
+*Then* Line's ++class box++ shows no member, saying no member of Line is used in this step  
 
 #### Scenario: With the filter off, a class box shows every member
 

@@ -14,11 +14,16 @@ from harness.process.process import RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon, ServerDidNotStart
 
 
+# The process ids the doubles name: the server already running, and the one a start spawns.
+_RUNNING_PID = 4242
+_SPAWNED_PID = 5151
+
+
 class _RecordingProcess(RunningProcess):
     """A process that records that it was asked to stop."""
 
     def __init__(self) -> None:
-        super().__init__(0)
+        super().__init__(_RUNNING_PID)
         self.stopped = False
 
     def stop(self, wait_seconds: float) -> None:
@@ -56,7 +61,7 @@ class _Daemon(ServerDaemon):
         self.spawned += 1
         if self._comes_up:
             self.answering = RunningServer(_RecordingProcess(), Path("served"))
-        return RunningProcess(0)
+        return RunningProcess(_SPAWNED_PID)
 
     def _command(self) -> list[str]:
         return []
@@ -66,6 +71,11 @@ class _Daemon(ServerDaemon):
 
     def _environment(self) -> dict[str, str]:
         return dict(os.environ)
+
+
+def _lines_logged(log: CappedLogFile) -> list[str]:
+    """The lines written to the log, each without the time it starts with."""
+    return [line.split(" ", 1)[1] for line in log.path.read_text(encoding="utf-8").splitlines()]
 
 
 with description("a long-running server") as self:
@@ -88,6 +98,11 @@ with description("a long-running server") as self:
         with it("should answer the server that came up"):
             expect(self.daemon.ensure().serves).to(equal(Path("served")))
 
+        # A server that stopped answering and was started again left no trace in its log (issue 112).
+        with it("should log that it started the server, with its pid, its port and why"):
+            self.daemon.ensure()
+            expect(_lines_logged(self.log)).to(equal(["started the double server as pid 5151 on port 47998: nothing answered on its port"]))
+
         with it("should stop nothing"):
             self.daemon.stop()
             expect(self.holder.stopped).to(equal(False))
@@ -105,6 +120,14 @@ with description("a long-running server") as self:
             self.daemon.stop()
             expect(self.holder.stopped).to(equal(True))
 
+        with it("should log that it stopped the server, with its pid, its port and why"):
+            self.daemon.stop()
+            expect(_lines_logged(self.log)).to(equal(["stopping the double server, pid 4242 on port 47998: asked to stop"]))
+
+        with it("should log a restart as the reason it stopped the server"):
+            self.daemon.restart()
+            expect(_lines_logged(self.log)).to(equal(["stopping the double server, pid 4242 on port 47998: restarting it"]))
+
     with context("that holds its port without answering"):
         with before.each:
             self.daemon = _Daemon(self.log, _Port(self.holder), comes_up=True)
@@ -121,6 +144,13 @@ with description("a long-running server") as self:
         with it("should start the server once the holder is stopped"):
             self.daemon.ensure()
             expect(self.daemon.spawned).to(equal(1))
+
+        with it("should log that it stopped the holder and started the server, with their pids, the port and why"):
+            self.daemon.ensure()
+            expect(_lines_logged(self.log)).to(equal([
+                "stopping the double server, pid 4242 on port 47998: it held the port without answering",
+                "started the double server as pid 5151 on port 47998: the process holding its port did not answer",
+            ]))
 
     with context("that never answers once started"):
         with before.each:

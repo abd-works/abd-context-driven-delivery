@@ -8,17 +8,17 @@ import type { SourceCallout } from '@source-view/source-callouts'
 import type { FileCallouts } from './file-callouts'
 import { FileSourceView, SCROLLING_PANE } from './file-source-view'
 import { renderingOf, type RenderedForm, type Rendering } from './file-rendering'
-import { headingAnchored } from './markdown-page'
+import { shownHeading } from './markdown-page'
 import { FILE_PATH, RenderedCallouts } from './rendered-callouts'
 import type { PageFrames } from './page-frames'
-import { calloutsOf } from './source-of-file'
+import { calloutsOf, headingLineOf } from './source-of-file'
 
 const NO_CALLOUTS: SourceCallout[] = []
 const NO_MEMBERS: NodeSourceData[] = []
 
 // What the source view takes; callouts, which reads another file's callouts for a section opened in place; frames,
 // which shows an HTML page running its own scripts; and anchor, the heading a link named, which the rendered page
-// scrolls to.
+// scrolls to, at the line of the session's section of that name.
 type FileViewProps = ComponentProps<typeof FileSourceView> & { callouts: FileCallouts; frames: PageFrames; anchor?: string }
 
 // Rendered and Source, the two ways a file with a rendered form shows; the one showing is pressed.
@@ -35,10 +35,11 @@ function RenderedToggleView({ rendered, onChoose }: { rendered: boolean; onChoos
   )
 }
 
-// Scrolls the heading of page that anchor names to the top of the pane it is drawn in, below the pane's head, which stays
-// in view; the window and the other pane stay where they are. A page in no pane scrolls the window to it.
-function showHeading(page: HTMLElement, anchor: string): void {
-  const heading = headingAnchored(page, anchor)
+// Scrolls the heading the page was drawn at, the line a link opened it at, to the top of the pane it is drawn in, below
+// the pane's head, which stays in view; the window and the other pane stay where they are. A page in no pane scrolls the
+// window to it.
+function showHeading(page: HTMLElement): void {
+  const heading = shownHeading(page)
   if (!heading) return
   const pane = page.closest<HTMLElement>(`.${SCROLLING_PANE}`)
   if (!pane) return heading.scrollIntoView({ block: 'start' })
@@ -53,7 +54,7 @@ const HEADING_MARGIN_PIXELS = 8
 // mark that opens them in place, and a press on a link follows it, to another file of the session or, for a web
 // address, to a tab of its own. The page is drawn again only when the file's text or the callouts shown change, so a
 // file read again as it was, as while a comment on it is sent, keeps the callouts a person opened.
-function MarkdownPageView({ path, html, shown, rendered, anchor }: { path: string; html: string; shown: SourceCallout[]; rendered: RenderedCallouts; anchor: string }) {
+function MarkdownPageView({ path, html, shown, rendered }: { path: string; html: string; shown: SourceCallout[]; rendered: RenderedCallouts }) {
   const page = useRef<HTMLDivElement>(null)
   const held = useRef(shown)
   held.current = shown
@@ -65,8 +66,8 @@ function MarkdownPageView({ path, html, shown, rendered, anchor }: { path: strin
   }, [html, drawn, rendered])
   // A file a link opened shows the heading the link named at the top of its pane, once the page is first drawn.
   useEffect(() => {
-    if (page.current) showHeading(page.current, anchor)
-  }, [html, anchor])
+    if (page.current) showHeading(page.current)
+  }, [html])
   const follow = (event: MouseEvent<HTMLElement>) => {
     if (rendered.follow(event.target as Element)) event.preventDefault()
   }
@@ -100,14 +101,14 @@ function FramedPageView({ path, html, frames }: { path: string; html: string; fr
 
 // The file drawn as its form draws it: markdown and SVG in the page, cleaned of scripts; an HTML page in a frame of its
 // own, running its scripts apart from the Files app; JSON laid out, or as its text with the reason it is not valid.
-function RenderedFileView({ path, rendering, shown, rendered, frames, anchor }: { path: string; rendering: Rendering; shown: SourceCallout[]; rendered: RenderedCallouts; frames: PageFrames; anchor: string }) {
+function RenderedFileView({ path, rendering, shown, rendered, frames }: { path: string; rendering: Rendering; shown: SourceCallout[]; rendered: RenderedCallouts; frames: PageFrames }) {
   if (rendering.form === 'html') return <FramedPageView path={path} html={rendering.html} frames={frames} />
   return (
     <div className={`file-rendered rendered-${rendering.form}`} aria-label={`${path} rendered`}>
       {rendering.problem ? <p className="files-note rendered-problem">{rendering.problem}</p> : null}
       {rendering.form === 'json' ? <pre dangerouslySetInnerHTML={{ __html: rendering.html }} /> : null}
       {rendering.form === 'svg' ? <div className="markdown-page" dangerouslySetInnerHTML={{ __html: rendering.html }} /> : null}
-      {rendering.form === 'markdown' ? <MarkdownPageView path={path} html={rendering.html} shown={shown} rendered={rendered} anchor={anchor} /> : null}
+      {rendering.form === 'markdown' ? <MarkdownPageView path={path} html={rendering.html} shown={shown} rendered={rendered} /> : null}
     </div>
   )
 }
@@ -136,14 +137,15 @@ function RenderableFileView({ form, callouts, frames, anchor = '', ...props }: F
   const { file } = props
   // The callouts the session answered for the file view's filters, on the rendered page as in the source view.
   const shown = useMemo(() => (isRendered && form === 'markdown' ? calloutsOf(file) : NO_CALLOUTS), [isRendered, form, file])
-  const rendering = useMemo(() => (isRendered ? renderingOf(form, file.text, [...new Set(shown.map(callout => callout.line))]) : null), [isRendered, form, file.text, shown])
+  const shownLine = headingLineOf(file, anchor)
+  const rendering = useMemo(() => (isRendered ? renderingOf(form, file.text, [...new Set(shown.map(callout => callout.line))], shownLine) : null), [isRendered, form, file.text, shown, shownLine])
   const rendered = useRenderedCallouts({ callouts, members: props.members, onGoToFile: props.onGoToFile })
   const toggle = <RenderedToggleView rendered={isRendered} onChoose={setRendered} />
   if (!rendering) return <FileSourceView {...props} toggle={toggle} />
   return (
     <div className="file-source">
       <div className="file-source-bar">{toggle}</div>
-      <RenderedFileView path={file.path} rendering={rendering} shown={shown} rendered={rendered} frames={frames} anchor={anchor} />
+      <RenderedFileView path={file.path} rendering={rendering} shown={shown} rendered={rendered} frames={frames} />
     </div>
   )
 }

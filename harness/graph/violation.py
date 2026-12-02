@@ -13,7 +13,7 @@ from harness.graph.location import Location
 from harness.installation.data_class import SourceFile, data_field
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node
+    from harness.graph.graph import Node, Source
     from harness.graph.graph_rules_collection import GraphRule
 
 # A judgment or scanner that cannot tie its finding to a file names this place.
@@ -214,12 +214,13 @@ class Violation:
         folders = [prefix.replace("\\", "/").strip("/") for prefix in prefixes if str(prefix).strip()]
         return any(location == folder or location.startswith(f"{folder}/") for folder in folders)
 
-    def in_file(self, location: str, file: Path) -> Violation:
-        """This violation named from location, with the lines around it read from file; a violation found on a node
-        still holds that node's rule."""
+    def quoted_from(self, location: str, source: Source) -> Violation:
+        """This violation named from location, with the lines around it quoted from the file source names: for a hit on
+        a node, the node's own Source, its file under the folder its practice read it from; for a judged finding, which
+        names no node, the file its judge named. A violation found on a node still holds that node's rule."""
         moved = copy.copy(self)
         moved._location = self._location.moved_to(location)
-        moved._source = self._lines_around(file)
+        moved._source = self._lines_around(Path(source.root) / source.file)
         return moved
 
     def _lines_around(self, file: Path) -> list[SourceLine]:

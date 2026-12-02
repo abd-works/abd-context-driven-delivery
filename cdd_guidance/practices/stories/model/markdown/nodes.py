@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, StepType, Scenario
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, path_from, source_at
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import DomainTermLinks, StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks
@@ -112,14 +112,12 @@ class MarkdownScenario(Scenario):
 
 def _example_tables(examples: "Examples") -> List[tuple]:
     """The examples as tables, in the order each first appears: (group, headers, each example's cells), one per group
-    and set of columns. A row that names its example in a column of its own keeps its columns as written, and its
-    group is the heading above its table, not a column."""
+    and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is the heading
+    above its table, not a column."""
     tables: Dict[tuple, tuple] = {}
-    for name, example in examples.items():
-        cells = example.cells()
+    for example in examples.values():
+        cells = example.table_cells
         group = str(cells.pop("group", None) or "")
-        if not example.is_named_by_its_row:
-            cells = {"example": name, **cells}
         tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append(cells)
     return list(tables.values())
 
@@ -245,10 +243,13 @@ class MarkdownStory(Story):
 
     def load_scenarios(self, sections: List[StorySection]) -> None:
         """Take a copy of each scenario of the sections headed with this story's name, once each, with the story's
-        own background and the examples the first scenario's background shares."""
+        own background and the examples the first scenario's background shares, and keep the heading of each section
+        read anywhere but where this story was."""
         took_examples = False
         seen = set()
         for section in (section for section in sections if section.names(self)):
+            if (section.file, section.line) != (self.source.file, self.source.start_line):
+                self.headings.add(section.file, section.line)
             section.give_notes(self)
             self._take_story_backgrounds(section.story_backgrounds)
             for scenario in section.scenarios:
@@ -421,9 +422,20 @@ class MarkdownStoryMap(StoryMap):
         placed = self.descendants.stories()
         for story in placed:
             story.load_scenarios(sections)
+        self._keep_tree_headings(sections)
         self._keep_unplaced([section for section in sections if not any(section.names(story) for story in placed)])
         if not self.increments and StoryMapFiles(root).thin_slicing() is not None:
-            self.slicing = ThinSlice.from_folder(root, self, root)
+            # Each increment names its thin slice from base, as every other node of the map names its file.
+            self.slicing = ThinSlice.from_folder(root, self, base or root)
+
+    def _keep_tree_headings(self, sections: List[StorySection]) -> None:
+        """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading
+        names it (``# Sub-epic: Pay``)."""
+        epics = self.descendants.epics()
+        for section in (section for section in sections if section.tree_heading is not None):
+            name, line = section.tree_heading
+            for epic in (epic for epic in epics if epic.name.strip() == name.strip()):
+                epic.headings.add(section.file, line)
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the
@@ -456,6 +468,16 @@ class MarkdownStoryMap(StoryMap):
             pending.extend((child, f"{epic_folder}/{child.slug}") for child in epic.epics)
         return files
 
+    def draws_links_from(self, files: List[Path]) -> bool:
+        """A story map written as markdown links its stories when every file is a story map; a scenarios file is
+        written back as it was read, with no link of the map's."""
+        return bool(files) and all(is_story_map_file(file) for file in files)
+
+    def draws_links_of(self, model: StoryMap) -> bool:
+        """Whether model is written as a story map, whose stories link to their files, rather than as the scenarios
+        document it was read from."""
+        return not (isinstance(model, MarkdownStoryMap) and model.scenario_document is not None)
+
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """Write canonical, copied into a markdown map when it is in another format. Written in a folder, each story
         that has its own markdown file there links to it; a story with no file stays plain text."""
@@ -464,7 +486,7 @@ class MarkdownStoryMap(StoryMap):
         if document is not None:
             return document.text()
         previous = written.previous or None
-        links = StoryMapLinks(story_map, str(written.folder)) if written.folder is not None else None
+        links = StoryMapLinks(written.folder) if written.folder is not None else None
         replaced = self._replaced_outline(previous)
         if replaced is not None:
             replaced.lend_to(story_map)

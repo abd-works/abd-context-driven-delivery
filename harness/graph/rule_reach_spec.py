@@ -1,0 +1,120 @@
+"""The rules a refresh runs again: a refresh of a file checks the node rules again only on the nodes the change reaches,
+the nodes read from the files it read and those one edge away from them, before the change and after it, and each
+node whose facts or place changed; every other node keeps the violations found on it before. A check over the whole
+practice runs again only when a fact it reads changed, or a node of its types came or went. CDR 0005, build step 6
+(harness/graph/.context/cdr/0005-session-graph-is-cached-and-filters-never-build.md)."""
+
+import sys
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from expects import be_empty, contain, equal, expect  # noqa: E402
+from mamba import before, context, description, it  # noqa: E402
+
+from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files  # noqa: E402
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall  # noqa: E402
+from harness.graph.rule_fixture import RuleFixture  # noqa: E402
+
+_PRICE_LIST = "class PriceList:\n    def price(self, sku: str) -> int:\n        return len(sku)\n"
+# A shop whose cart holds the price list it is handed, and a ledger nothing uses, whose operation takes five parameters.
+_SHOP = {
+    "shop/price_list.py": _PRICE_LIST,
+    "shop/cart.py": (
+        "from shop.price_list import PriceList\n\n\n"
+        "class Cart:\n"
+        "    def __init__(self, prices: PriceList) -> None:\n        self.prices = prices\n\n"
+        "    def total(self, sku: str) -> int:\n        return self.prices.price(sku)\n"
+    ),
+    "shop/ledger.py": "class Ledger:\n    def record(self, day, amount, payer, payee, note):\n        return day\n",
+}
+_PRICE_LIST_IN_CENTS = _PRICE_LIST + "\n# priced in cents\n"
+# The shop as a module whose card names a seam term, Basket, that no class of it declares: a finding of the check over the
+# whole practice that compares each module's card with its code (``card_drift``).
+_SHOP_MODULE = {
+    **_SHOP,
+    "shop/.context/module-context.md": (
+        "# shop\n*Shop* is what shop keeps.\n\n- **Seam (terms):** Cart, Basket\n- **Dependencies (one-way):** *(none)*\n\n"
+        "## Constraint\n\nUse the seam only.\n"
+    ),
+}
+_CARD_CHECK = "seam-names-current-code"
+_PRICE_LIST_WITH_BASKET = _PRICE_LIST + "\n\nclass Basket:\n    def size(self) -> int:\n        return 0\n"
+
+
+def _violations(fixture: RuleFixture) -> list[tuple[str, str, str]]:
+    """Every violation on the fixture's nodes, as the node, the rule and the message, sorted."""
+    nodes = fixture.practice.reading.in_graph.nodes()
+    return sorted((node.node_id, violation.rule, violation.message) for node in nodes for violation in node.rules.violations)
+
+
+def _checked_nodes(lines: list[str]) -> list[str]:
+    """The names of the nodes whose rules a refresh's progress says it checked: ``clean_engineering · rules · 2/9 ·
+    OoadClass Cart``."""
+    return [line.rsplit(" ", 1)[-1] for line in lines if " · rules · " in line]
+
+
+def _checks_run(lines: list[str]) -> list[str]:
+    """The slugs of the checks over the whole practice a refresh's progress says it ran: ``clean_engineering · rule
+    deep-module · 3/40``."""
+    return [line.split(" · ")[1].removeprefix("rule ") for line in lines if " · rule " in line]
+
+
+def _refreshed(files: dict[str, str], price_list: str) -> tuple[RuleFixture, list[str]]:
+    """The files read whole, then refreshed after the price list is written as price_list, with the refresh's progress."""
+    held = practice_from_files(files)
+    written = held.root / "shop/price_list.py"
+    written.write_text(price_list, encoding="utf-8")
+    progress: list[str] = []
+    with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=progress.append)):
+        held.practice.reading.graph.refresh([str(written)])
+    return held, progress
+
+
+with description("a graph refreshed with one changed file") as self:
+    with before.all:
+        self.held, self.progress = _refreshed(_SHOP, _PRICE_LIST_IN_CENTS)
+        self.fresh = practice_from_files({**_SHOP, "shop/price_list.py": _PRICE_LIST_IN_CENTS})
+
+    with it("should check the rules again on the nodes read from that file"):
+        expect(_checked_nodes(self.progress)).to(contain("PriceList", "price"))
+
+    with it("should check the rules again on a node one edge away from them"):
+        expect(_checked_nodes(self.progress)).to(contain("Cart"))
+
+    with it("should not check the rules again on a node the change does not reach"):
+        expect([name for name in _checked_nodes(self.progress) if name in {"Ledger", "record"}]).to(be_empty)
+
+    with it("should keep the violation found before on a node it does not check again"):
+        expect([rule for node_id, rule, message in _violations(self.held) if node_id.endswith(":record:Ledger")]).to(contain("limit-operation-parameters"))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+    with context("with a module card, which a check over the whole practice compares with the module's code"):
+        with context("that the change leaves as the code holds it"):
+            with before.all:
+                self.held, self.progress = _refreshed(_SHOP_MODULE, _PRICE_LIST_IN_CENTS)
+                self.fresh = practice_from_files({**_SHOP_MODULE, "shop/price_list.py": _PRICE_LIST_IN_CENTS})
+
+            with it("should not run that check again"):
+                expect(_checks_run(self.progress)).not_to(contain(_CARD_CHECK))
+
+            with it("should keep what that check found before"):
+                expect([rule for node_id, rule, message in _violations(self.held) if "Basket" in message]).to(equal([_CARD_CHECK]))
+
+            with it("should hold the violations a fresh build of the changed files finds"):
+                expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+        with context("that the change brings in line with the code"):
+            with before.all:
+                self.held, self.progress = _refreshed(_SHOP_MODULE, _PRICE_LIST_WITH_BASKET)
+                self.fresh = practice_from_files({**_SHOP_MODULE, "shop/price_list.py": _PRICE_LIST_WITH_BASKET})
+
+            with it("should run that check again"):
+                expect(_checks_run(self.progress)).to(contain(_CARD_CHECK))
+
+            with it("should hold the violations a fresh build of the changed files finds"):
+                expect(_violations(self.held)).to(equal(_violations(self.fresh)))

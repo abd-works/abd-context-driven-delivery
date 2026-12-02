@@ -88,6 +88,8 @@ class FakeFilesServer implements CddApi {
   membersAnswer: unknown = undefined
   choicesAnswer: unknown = undefined
   isChoicesAnswered = false
+  // Why graph_trees says the session's graph was read whole again before it kept the trees; empty when it was not.
+  rebuiltBecause = ''
   // What graph_fix_prompt answers: the fix Python writes, or none when the view no longer shows the rule broken.
   fixPrompt = FIX_PROMPT
   private readonly waiting: (() => void)[] = []
@@ -187,9 +189,9 @@ class FakeFilesServer implements CddApi {
     return CHECKOUT_FLOW_NODES.filter(node => !node.parent && this.holds(node, paths)).map(root => this.entry(root, paths, true))
   }
 
-  private async heldTrees(paths: string[]): Promise<ExplorerEntryData[]> {
+  private async heldTrees(paths: string[]): Promise<{ trees: ExplorerEntryData[]; rebuilt_because: string }> {
     if (this.held) await this.held
-    return this.trees(paths)
+    return { trees: this.trees(paths), rebuilt_because: this.rebuiltBecause }
   }
 
   // A node read from a file's lines answers that range; any other, such as a practice's root or a folder, answers each
@@ -505,7 +507,7 @@ describe('Open Several Files From Graph Nodes', () => {
     it('should read ticket.py with its folds', async () => {
       const { page, server, stop } = await selectedActivate()
       stop()
-      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, rules: true })
+      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, folds: true, rules: false })
       expect(page.state.file?.path).toBe(TICKET_CODE)
     })
 
@@ -616,6 +618,16 @@ describe('Show A Graph Read That Failed', () => {
     })
   })
 
+  describe('with session.graph_trees answering that the graph was read whole again first', () => {
+    it('should tell the Person why in a toast', async () => {
+      const server = new FakeFilesServer()
+      server.rebuiltBecause = 'the saved graph was made by other code'
+      const { page, stop } = await showingGraph(server)
+      stop()
+      expect(page.state.toasts).toContain("The session's graph was read whole again: the saved graph was made by other code")
+    })
+  })
+
   describe('with session.graph_members answering something other than a list', () => {
     it('should keep the trees and hold no member', async () => {
       const server = new FakeFilesServer()
@@ -697,7 +709,7 @@ describe("Open A Relationship's Member In Its Own File", () => {
 })
 
 describe('Show Rules Only When Asked', () => {
-  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its rules for its folds', () => {
+  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its folds', () => {
     it('should show no broken rule in ticket.py', async () => {
       const { page, stop } = await showingGraph()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))

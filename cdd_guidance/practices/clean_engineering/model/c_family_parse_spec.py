@@ -90,6 +90,21 @@ export class BoardReader {
         reader = _class(TypeScriptCleanEngineeringModel().parse(source), "BoardReader")
         expect([op.name for op in reader.operations]).to(equal(["apply", "refreshPressed"]))
 
+    with it("should read a class whose method holds a brace in a string, with each method and the class's own lines"):
+        source = """
+export class FilesGraph {
+  private get shown(): string[] {
+    return this.nodes.filter(node => node !== '{')
+  }
+
+  async filterTo(filter: string): Promise<void> {
+    return
+  }
+}
+"""
+        graph = _class(TypeScriptCleanEngineeringModel().parse(source), "FilesGraph")
+        expect((graph is not None) and ([op.name for op in graph.operations], graph.line, graph.end_line)).to(equal((["shown", "filterTo"], 2, 10)))
+
 
     with it("should read a method whose return type is an object of named fields, with that type and its own body"):
         source = """
