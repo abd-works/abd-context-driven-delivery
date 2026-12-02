@@ -106,6 +106,13 @@ section: body
 *Then* the report panel shows the report's text  
   *And* it says the report's saved graph is out of date in place of its graph's rules
 
+#### Scenario: Say a validate did not finish
+
+*Given* checkout-flow's latest story_map report was left by a validate cut off before it saved its result  
+*When* the Person opens the story_map report  
+*Then* the report panel says the validate did not finish, in place of counting violations  
+  *And* it offers to validate the story_map again
+
 #### Scenario: Read the board with an out-of-date report
 
 > From `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate-fidelity-outputs.story.shared.py`, generated 2026-11-16 from the story test's code.
