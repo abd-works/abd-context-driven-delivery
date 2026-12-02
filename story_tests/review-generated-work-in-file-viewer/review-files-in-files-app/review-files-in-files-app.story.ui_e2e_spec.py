@@ -29,6 +29,7 @@ from files_app_browser import (
     FilesStack,
     all_session_files,
     drawio_editor,
+    folders_opened_to,
     lines_in_order,
 )
 from space.kanban.graph_view_examples import CHECKOUT_FLOW
@@ -43,6 +44,7 @@ TICKET_FIRST_LINE = "class Ticket:"
 def listed(page, path: str):
     """The entry of path, once every file under the session's root is listed."""
     all_session_files(page)
+    folders_opened_to(page, path)
     entry = page.locator(f'button.file-entry[title="{path}"]')
     entry.wait_for(timeout=SHOWN_MILLISECONDS)
     return entry
@@ -108,6 +110,8 @@ with description("Review Files In Files App") as self:
         with context("Story: List This Session Or All Session Files, Scenario: List this session's own files in a folder with no git, Example: a plain folder"):
             with before.all:
                 self.page = self.stack.open(PLAIN_WORK, STORY_MAP_FIDELITIES)
+                self.page.get_by_role("button", name="This session", exact=True).click()
+                folders_opened_to(self.page, PLAIN_SKETCH)
                 self.page.locator(f'button.file-entry[title="{PLAIN_SKETCH}"]').wait_for(timeout=SHOWN_MILLISECONDS)
 
             with after.all:

@@ -26,6 +26,7 @@ class DependTowardStability(PracticeGraphRule):
 
     slug = "depend-toward-stability"
     node_types = ("Module",)
+    reads_facts = frozenset({IMPORTED_MODULES_FACT})
     requires_judge = True
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:

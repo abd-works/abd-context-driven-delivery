@@ -1051,6 +1051,29 @@ with description("a practice"):
                     saved = self.fidelity.session_output.validation_reports.new()
                     expect(saved.name).to(contain(saved.made_at.moment.strftime("%Y%m%dT%H%M%S")))
 
+                # A validate cut off before it saves its result, such as by its cdd server restarting, leaves the
+                # report it claimed; that report must never read as a clean one.
+                with it("should read a report claimed but not yet written as not finished"):
+                    expect(self.fidelity.session_output.validation_reports.new().is_finished).to(equal(False))
+
+                with it("should say in a claimed report that its validate has not finished"):
+                    expect(self.fidelity.session_output.validation_reports.new().text).to(contain("not finished"))
+
+                with it("should read an empty report, as an earlier validate claimed one, as not finished"):
+                    claimed = self.fidelity.session_output.validation_reports.new()
+                    claimed.file.write_text("", encoding="utf-8")
+                    expect(claimed.is_finished).to(equal(False))
+
+                with it("should read a report once its result is written as finished"):
+                    claimed = self.fidelity.session_output.validation_reports.new()
+                    claimed.write("# Graph rule validation\n")
+                    expect(claimed.is_finished).to(equal(True))
+
+                with it("should leave no other file beside a report once its result is written"):
+                    claimed = self.fidelity.session_output.validation_reports.new()
+                    claimed.write("# Graph rule validation\n")
+                    expect([path.name for path in claimed.file.parent.iterdir()]).to(equal([claimed.name]))
+
             with context("whose file is written"):
                 with it("should be read by the session's file manager, though the practice's own folder is elsewhere"):
                     (self.work / ".context").mkdir()
@@ -1245,7 +1268,8 @@ with description("a practice"):
             self.turned_off.practice("ddd").enable(False)
             self.saved = json.loads((self.turned_off.record_folder / "session.json").read_text(encoding="utf-8"))
             self.later = Sessions(self.turned_off_repo).held.load(self.turned_off.record_folder).practice("ddd").enabled
-            self.working = sorted(self.turned_off.practices)
+            self.working = sorted(self.turned_off.session_practices.working)
+            self.held = sorted(self.turned_off.practices)
             self.shown = data_of(self.turned_off.show())["practices"]["ddd"]
             self.colour = self.turned_off.practice("ddd").guidance.colour
 
@@ -1260,8 +1284,11 @@ with description("a practice"):
         with it("should read as turned off from the same folder later"):
             expect(self.later).to(equal(False))
 
-        with it("should be left out of the practices the session works on"):
+        with it("should be left out of the practices switched on for the session"):
             expect(self.working).to(equal(["bdd", "clean_engineering", "stories", "ux"]))
+
+        with it("should stay in the session's graph, which holds every practice, so switching it off builds nothing"):
+            expect(self.held).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
         with it("should still be shown, turned off, so a toggle can turn it on again"):
             expect(self.shown["enabled"]).to(equal(False))
@@ -1275,9 +1302,9 @@ with description("a practice"):
         with context("that is turned on again"):
             with before.all:
                 self.turned_off.practice("ddd").enable(True)
-                self.working_again = sorted(self.turned_off.practices)
+                self.working_again = sorted(self.turned_off.session_practices.working)
 
-            with it("should be among the practices the session works on"):
+            with it("should be among the practices switched on for the session"):
                 expect(self.working_again).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("with harness/guidance as the tree for clean engineering, stories, and bdd"):

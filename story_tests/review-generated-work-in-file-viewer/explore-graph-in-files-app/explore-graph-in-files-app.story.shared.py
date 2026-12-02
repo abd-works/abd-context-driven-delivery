@@ -116,10 +116,12 @@ def _(s):
     def _(world):
         expect((world.operations, world.parameters)).to(equal(({"activate", "close", "delete", "reread"}, set())))
 
+    # The session's graph holds the whole working copy, so the steps of checkout-flow's story tests invoke Ticket.delete
+    # even though the page lists none of them: operations carry invokedBy, and a step's invokes edge reaches them.
     @s.then("the connectors and rules offered narrow to the ones operations carry")
     def _(world):
         operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
-        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["owns", "hasParameter", "invokes"], True)))
+        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy"], True)))
 
 
 @shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a connector keeps the nodes on that edge")
@@ -245,7 +247,9 @@ def _(s):
     @s.then("Board.reread, from board.py, is among them with its lines, so the call to it in Ticket.delete opens in place")
     def _(world):
         reread = world.members["reread"]
-        expect((reread["file"].endswith("board.py"), reread["owner"], "delete" in world.members)).to(equal((True, "Board", True)))
+        # Ticket.delete reaches it on line 9 of ticket.py, the line its invokes edge keeps (named_on), where it opens.
+        reached = [(reach["node_id"], reach["kind"], reach["line"]) for reach in world.members["delete"]["reaches"]]
+        expect((reread["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(reread["node_id"], "call", 9)])))
 
 
 @shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")

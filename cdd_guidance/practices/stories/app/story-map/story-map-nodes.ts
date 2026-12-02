@@ -256,7 +256,11 @@ export class ExampleOnPage {
     return this.example.node
   }
 
-  // The example's fields by column, its name under `example`.
+  get name(): string {
+    return this.example.name
+  }
+
+  // The example's fields by column, as its table writes them: its name under the column that names it.
   get fields(): Record<string, string> {
     return this.example.fields
   }

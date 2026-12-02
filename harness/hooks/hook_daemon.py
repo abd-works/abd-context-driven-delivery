@@ -296,13 +296,13 @@ class HookDaemon(ServerDaemon):
             return
         self.address_file.remove()
 
-    def stop(self) -> None:
+    def stop(self, reason: str = "its checkout closed") -> None:
         """Stop this checkout's daemon, whichever layout started it, and remove its address files, so no daemon outlives
         its checkout. Closing the checkout's worktree calls this. Only the daemon that answers on this checkout's port as
         this checkout's, or as one of the older layout, is stopped; a daemon that will not stop is logged and left, so
         the close goes on and reports the folder it could not remove."""
         try:
-            super().stop()
+            super().stop(reason)
         except (ProcessNotStopped, HookPortTaken) as still_running:
             logger.warning("the hook daemon of %s keeps running after its checkout closed: %s", self.repo, still_running)
         self.address_file.remove()

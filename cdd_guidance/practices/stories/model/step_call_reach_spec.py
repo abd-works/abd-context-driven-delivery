@@ -80,6 +80,13 @@ def _invoked_by(graph: Graph, when: str) -> list[str]:
     return sorted(f"{edge.child.source.file}:{edge.child.get_fact('owner')}.{edge.child.name}" for edge in graph.edges.from_parent("invokes", step))
 
 
+
+def _named_on(graph: Graph, when: str) -> list[int]:
+    """The lines of its story test each invokes edge of the When called when is named on."""
+    stories = graph.practices.named("stories").reading.in_graph
+    step = next(node for node in stories.nodes("When") if node.name == when)
+    return [line for edge in graph.edges.from_parent("invokes", step) for line in edge.named_on]
+
 with description("a step of a story test in code that calls an operation") as self:
     with before.all:
         self.folder = tempfile.TemporaryDirectory()
@@ -97,6 +104,9 @@ with description("a step of a story test in code that calls an operation") as se
     with context("that two classes it imports declare, on a receiver the file builds as one of them"):
         with it("should invoke the operation of the class the file built the receiver as"):
             expect(_invoked_by(self.graph, "when the Person clears it")).to(equal(["space/kanban/board.py:Board.delete"]))
+
+        with it("should keep on the invokes edge the line of its block that calls the operation"):
+            expect(_named_on(self.graph, "when the Person clears it")).to(equal([10]))
 
     with context("that two classes it imports declare, on a receiver no line of the file gives a class"):
         with it("should invoke neither"):

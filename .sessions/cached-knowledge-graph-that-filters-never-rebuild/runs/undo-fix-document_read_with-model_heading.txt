@@ -1,0 +1,10 @@
+fix taken out: document_read_with; edit: model_heading; 141 s
+  clean_engineering nodes: only held 2, only built 2
+    clean_engineering:OoadClass:harness/graph/model_node.py:ModelChildren: facts differ: bases: held ['_RecordedList', 'list'], built ['_RecordedList']; written_in: held {'markdown': ['harness/graph/.context/graph-model.md', 261, 277]}, built {'markdown': ['harness/graph/.context/graph-populate-model.md', 264, 267]}
+    clean_engineering:Operation:harness/graph/model_node.py:reconcile:ModelChildren: facts differ: written_in: held {'markdown': ['harness/graph/.context/graph-model.md', 275, 275]}, built None
+    only held: ["clean_engineering:OoadClass:harness/graph/model_node.py:ModelChildren", "OoadClass", "harness/graph/model_node.py", 80, 107, "{\"bases\": [\"_RecordedList\", \"list\"], \"bold_interaction_lines\": [], \"bold_invariant_lines\": [], \"composes_peers\": false, \"constructs\": [], \"held_fields\": {},
+    only held: ["clean_engineering:Operation:harness/graph/model_node.py:reconcile:ModelChildren", "Operation", "harness/graph/model_node.py", 86, 101, "{\"body_fingerprint\": \"fe14e4cc920dc99a205dcf4d\", \"body_text\": \"consumed: set[int] = set()\\nreconciled = []\\nfor source in sources:\\n    match = self._ma
+    only built: ["clean_engineering:OoadClass:harness/graph/model_node.py:ModelChildren", "OoadClass", "harness/graph/model_node.py", 80, 107, "{\"bases\": [\"_RecordedList\"], \"bold_interaction_lines\": [], \"bold_invariant_lines\": [], \"composes_peers\": false, \"constructs\": [], \"held_fields\": {}, \"method_
+    only built: ["clean_engineering:Operation:harness/graph/model_node.py:reconcile:ModelChildren", "Operation", "harness/graph/model_node.py", 86, 101, "{\"body_fingerprint\": \"fe14e4cc920dc99a205dcf4d\", \"body_text\": \"consumed: set[int] = set()\\nreconciled = []\\nfor source in sources:\\n    match = self._ma
+  clean_engineering edges: only held 1, only built 0
+    only held: ["association", "clean_engineering:OoadClass:harness/graph/model_node.py:ModelChildren", "clean_engineering:OoadClass:harness/graph/model_node.py:ModelNode"]

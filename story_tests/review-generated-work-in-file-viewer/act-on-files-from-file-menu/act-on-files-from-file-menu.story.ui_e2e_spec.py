@@ -23,14 +23,27 @@ from files_app_browser import (
     STORY_REVIEW,
     UNDECLARED_NOTE,
     FilesStack,
+    folders_opened_to,
 )
 from space.session import Sessions
 
 STORY_MAP_FIDELITIES = "stories-story-map"
 
 
+def no_practice_selected(stack: FilesStack) -> None:
+    """Stories, story-review's one practice, turned off, as its dot on the chat bar turns it off: with no practice
+    selected, All files lists every file in the session's folders, those no fidelity declares among them."""
+    Sessions(stack.project).named(STORY_REVIEW).toggle_guidance("practice", "stories")
+
+
+def markdown_chosen(stack: FilesStack) -> None:
+    """The markdown format chosen beside story-review's code, as its chip on the chat bar chooses it, so the selection
+    shows the story map, written in markdown."""
+    Sessions(stack.project).named(STORY_REVIEW).toggle_guidance("format", "markdown")
+
+
 def all_files(page) -> None:
-    """Every file in the session's folders listed, whatever the stages, practices and formats selected."""
+    """Every file in the session's folders that the stages, practices and formats selected show."""
     page.get_by_role("button", name="All files", exact=True).click()
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -53,9 +66,12 @@ with description("Story: Delete File Or Folder From File Menu") as self:
 
     with context("Scenario: Delete a file after confirming"):
         with before.all:
-            # Given the Files app lists review/.context/notes.md, under the session's roots
+            # Given the Files app lists review/.context/notes.md, under the session's roots: a file no fidelity declares,
+            # which All files lists while no practice is selected
+            no_practice_selected(self.stack)
             self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
             all_files(self.page)
+            folders_opened_to(self.page, REVIEW_NOTE)
             self.entry = self.page.locator(f'button.file-entry[title="{REVIEW_NOTE}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
             # When the Person right-clicks notes.md and chooses Delete
@@ -88,9 +104,11 @@ with description("Story: Validate File Or Folder From File Menu") as self:
 
     with context("Scenario: Validate a file a fidelity declares"):
         with before.all:
-            # Given the session shows Stories' story map, which declares review/.context/story-map.md
+            # Given the session shows Stories' story map, which declares review/.context/story-map.md, in markdown
+            markdown_chosen(self.stack)
             self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
             all_files(self.page)
+            folders_opened_to(self.page, REVIEW_MAP)
             entry = self.page.locator(f'button.file-entry[title="{REVIEW_MAP}"]')
             entry.wait_for(timeout=SHOWN_MILLISECONDS)
             # When the Person right-clicks story-map.md and chooses Validate
@@ -116,10 +134,14 @@ with description("Story: Add File Or Folder To Practice") as self:
 
     with context("Scenario: Add a folder to a practice"):
         with before.all:
-            # Given the Files app shows the session's files in their folders, review/checkout among them
+            # Given the Files app shows the session's files in their folders, review/checkout among them: its scenarios
+            # file is of no fidelity yet, so All files lists it while no practice is selected; the file menu still offers
+            # Stories, a practice of the session switched off
+            no_practice_selected(self.stack)
             self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
             all_files(self.page)
             self.page.get_by_role("button", name="Folders", exact=True).click()
+            folders_opened_to(self.page, f"{REVIEW_SCENARIOS}/")
             folder = self.page.locator(f'button.file-folder[title="{REVIEW_SCENARIOS}"]')
             folder.wait_for(timeout=SHOWN_MILLISECONDS)
             # When the Person right-clicks review/checkout and points at Add to practice
@@ -154,23 +176,19 @@ with description("Story: List Every File In Session Folders") as self:
 
     with context("Scenario: List every file in the session's folders"):
         with before.all:
-            # Given review/notes.txt is a file no fidelity declares, which the stages, practices and formats selected leave
-            # out: story-review's chosen code format leaves out even its story map, so the selection lists no file
+            # Given review/notes.txt is a file no fidelity declares, and no practice is selected
+            no_practice_selected(self.stack)
             self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
-            self.page.get_by_role("button", name="All session files").click()
-            self.page.locator(".files-side").locator(".file-list, p.files-note:not(:has-text('Reading the files'))").first.wait_for(timeout=SHOWN_MILLISECONDS)
-            self.selected = listed_titles(self.page)
             # When the Person lists all files, pressing All files, the first of the scope buttons
             self.first_scope = self.page.get_by_role("group", name="Files listed").get_by_role("button").first.get_attribute("aria-label")
             all_files(self.page)
-            self.page.locator(f'button.file-entry[title="{UNDECLARED_NOTE}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+            for path in (UNDECLARED_NOTE, REVIEW_NOTE, REVIEW_MAP):
+                folders_opened_to(self.page, path)
+                self.page.locator(f'button.file-entry[title="{path}"]').wait_for(timeout=SHOWN_MILLISECONDS)
             self.everything = listed_titles(self.page)
 
         with after.all:
             self.page.close()
-
-        with it("Given the selection does not list review/notes.txt"):
-            expect(self.selected).not_to(contain(UNDECLARED_NOTE))
 
         with it("Then All files is the first of the scope buttons"):
             expect(self.first_scope).to(equal("All files"))

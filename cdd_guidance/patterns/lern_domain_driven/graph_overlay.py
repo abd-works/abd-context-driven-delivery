@@ -62,6 +62,10 @@ class LernOverlay(GraphOverlay):
         """LERN is constrained to TypeScript: a node read from code in another language carries none of its rules."""
         return node.file_language not in _OTHER_CODE_LANGUAGES
 
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file a scan of the working copy at root lists: the overlay reads them all for the files of its tiers."""
+        return scanned_files(Path(root).resolve())
+
     def read(self, graph: Graph) -> None:
         if not graph.folder:
             return

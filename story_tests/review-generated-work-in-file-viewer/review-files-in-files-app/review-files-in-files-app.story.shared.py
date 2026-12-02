@@ -36,6 +36,7 @@ from space.kanban.session_board_examples import (
     LINE_30_COMMENT,
     LINE_40_COMMENT,
     ORDER_FILE,
+    ORDER_CLASS_TEXT,
     ORDER_TEXT,
     PLACE_CONTEXT_FILL,
     PLACE_LINES,
@@ -185,6 +186,33 @@ def _(s):
         expect(folds).to(equal([("Order", "class", *ORDER_CLASS_LINES), ("place", "block", 12, 14)]))
 
 
+# Seed: a markdown file whose # Checkout, on line 1, holds ## Place an order on line 3 and ## Pay on line 6, and whose
+# code block on lines 8 to 10 holds a line that reads as a heading.
+README = "README.md"
+README_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```\n# not a heading\n```\nCard or invoice.\n"
+
+
+@shared_stories.scenario("Fold Classes And Operations", "Fold a markdown file by its headings")
+def _(s):
+    @s.given("checkout-flow's session holds README.md, whose # Checkout holds ## Place an order and ## Pay")
+    def _(world):
+        seed_checkout_flow(world)
+        world.project.seed_file(README, README_TEXT)
+
+    @s.when("the Person views README.md")
+    def _(world):
+        opened = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file(path=README, folds=True))
+        world.sections = [(fold["name"], fold["range"]["start_line"], fold["range"]["end_line"]) for fold in opened["folds"] if fold["kind"] == "section"]
+
+    @s.then("the source view offers a fold of each heading over its section, # Checkout over both of the others")
+    def _(world):
+        expect(world.sections).to(equal([("checkout", 1, 11), ("place-an-order", 3, 4), ("pay", 6, 11)]))
+
+    @s.but_("a heading inside a code block folds nothing")
+    def _(world):
+        expect([name for name, _start, _end in world.sections if name == "not-a-heading"]).to(equal([]))
+
+
 @shared_stories.scenario("Fold Classes And Operations", "Fold the file with Folds on and Rules off")
 def _(s):
     @s.given("checkout-flow's session holds order.py")
@@ -193,6 +221,7 @@ def _(s):
 
     @s.and_("checkout-flow's graph places the class Order on lines 5 to 41 of order.py, and found vocabulary-traces-to-source broken on lines 12 to 14")
     def _(world):
+        world.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
         world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
 
     @s.when("the Person views order.py with Folds on and Rules off")

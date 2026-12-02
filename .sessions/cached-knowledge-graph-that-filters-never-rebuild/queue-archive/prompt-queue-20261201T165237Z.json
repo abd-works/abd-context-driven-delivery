@@ -1,0 +1,448 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "3dfee55d92cb",
+      "text": "CDR 0005: fix cross-file relinking until the differential spec passes 17 of 17 \u2014 module facts on add/delete/rename, renamed class heading, renamed Python operation, renamed bounded context, renamed TypeScript file, fact order",
+      "steps": [
+        {
+          "text": "Map each named fault to the commit that fixed it",
+          "state": "done"
+        },
+        {
+          "text": "Add each fix's removal to the runner",
+          "state": "done"
+        },
+        {
+          "text": "Run each fix-removed edit one at a time (every fault caught; fact order and kept blocks only in worker mode)",
+          "state": "done"
+        },
+        {
+          "text": "Add the missing unit examples (renamed bounded context, model_written forget, kept blocks on a reopened graph, fact order)",
+          "state": "done"
+        },
+        {
+          "text": "Section 4: every linker walks kept and read-now nodes; proved by a term_links_spec example that fails with a one-sided linker",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and fix every failure",
+          "state": "done"
+        },
+        {
+          "text": "Report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "95d007820cda",
+      "text": "CDR 0005: SessionGraph.current() test-first \u2014 hash, compare with the manifest, refresh only the changed, added and removed files, or rebuild whole on a fallback",
+      "steps": [
+        {
+          "text": "Read the build's save path, the session graph and the candidate files of practices, overlays and supplements",
+          "state": "done"
+        },
+        {
+          "text": "Graph key and candidate files of a loaded graph (unit spec, red then green)",
+          "state": "done"
+        },
+        {
+          "text": "current(): hash, compare with the manifest, one refresh of the changed, added and removed files; nothing read when nothing changed (unit spec with a fake build)",
+          "state": "done"
+        },
+        {
+          "text": "current() fallbacks rebuild whole with their reason: kept_for(graph_key) refuses the saved graph, the graph is stale, more than a quarter changed",
+          "state": "done"
+        },
+        {
+          "text": "The worker saves the manifest with the graph: the build order carries the manifest hashed before the read",
+          "state": "done"
+        },
+        {
+          "text": "SessionGraph.current() writes ChatLog.graph_rebuilt for each rebuild",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and the differential spec (graph_incremental_heavy_spec.py)",
+          "state": "done"
+        },
+        {
+          "text": "Report card 95d007820cda as Bolt (graph_trees answering rebuilt_because moved to a47a3fba1e59, which drops load_files)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "a47a3fba1e59",
+      "text": "CDR 0005: always keep the whole session graph \u2014 practice, format, stage, node-filter and file-list changes become filters; delete _read_listed, listed, as_it_is_now and holding's time records",
+      "steps": [
+        {
+          "text": "Find why the differential spec fails its 4 Python-slice edits (refresh keeps Stories Example nodes a full build lacks); fix it if it is the refresh, else name the file, change and robot to the lead at once",
+          "state": "in_progress"
+        },
+        {
+          "text": "graph_trees reads through current() instead of load_files and answers rebuilt_because, with the Files app and its five story tests updated (moved from 95d007820cda)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Folded in from refactor 7 [45d3fdbb2c27]: make the graph's Filter (harness/graph/node_filter.py) the one way a view narrows nodes, answered from the cached graph and never a rebuild, so each view switched over later only sends a Filter",
+          "state": "pending"
+        },
+        {
+          "text": "Whole session graph always: held is every practice; practice, format, stage, node-filter and file-list changes become filters",
+          "state": "pending"
+        },
+        {
+          "text": "Delete _read_listed, listed, as_it_is_now and holding's time records, after checking every caller (graph_node_ranges, SessionFile)",
+          "state": "pending"
+        },
+        {
+          "text": "Run the unit tier and the differential spec; fix every failure",
+          "state": "pending"
+        },
+        {
+          "text": "Report card a47a3fba1e59 as Bolt",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "0c0ef5fca362",
+      "text": "Refactor 6 of every-view-reads-the-knowledge-graph (see its handoff): board and chat bar read files and violations through the graph \u2014 fidelity -> files, root files, has output, format made and the changed-file check from nodes' source files instead of declared-path globs; ticket.violations_of via return_nodes(paths, violations); judged findings saved as node violations in the saved graph instead of regexed from report markdown. Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "robot": "Bolt"
+    },
+    {
+      "id": "ff8fa897faf2",
+      "text": "This ticket's idea file now also holds the stories moved in from the deleted backlog item Judge And Fix Work From Chat Bar And Board, under \"Live graph in the work: generate refreshes and judges, Fix is its own action\". The change was committed on main, so read it there: `git show main:.sessions/cached-knowledge-graph-that-filters-never-rebuild/cached-knowledge-graph-that-filters-never-rebuild.md`. Plan them after the cache work you are already on (refresh equal to a full build, the manifest, filters only), since each relies on it. Then build them in this order: (1) Load Graph And Show Violations When A Session Opens: opening a session loads its cached graph and shows every violation on the board and the chat bar, with no validate run; (2) Refresh Graph After Generate: generate refreshes the files it wrote itself; (3) Judge Rules During Generate: generate ends with the rule-by-rule judgment saved with the graph's hits, as one action; (4) Fix Graph Violations: Fix as an action of its own on a rule, a file, or every violation, read from the latest graph, taking both the checked hits and the judged findings, and leaving out a hit a judge marked a false positive (the person's decision D5); (5) Validate judges the graph's violations: Validate stays everywhere (board tiles, chat bar, Files app file menu, `/actions-validate`); it sends judges over the graph's violations to find false positives, runs the judged-only rules, and puts all of it into one report (the person's decision D3; see section 5 of live-graph-plan.md); (6) Open Board Side Panel From Chat Bar. Put each on the story map under its feature first, and choose each boundary's flow before writing code, as the TDD rule `flow-chosen-before-code` says.",
+      "steps": [
+        {
+          "text": "Read the ticket's live-graph section and CDR 0005",
+          "state": "done"
+        },
+        {
+          "text": "Read the story map and the story-map rules",
+          "state": "done"
+        },
+        {
+          "text": "Read the board, chat bar, generate and validate code the stories touch",
+          "state": "done"
+        },
+        {
+          "text": "Put the six stories on the story map under their features (added Load Graph And Show Violations When A Session Opens; five were there)",
+          "state": "done"
+        },
+        {
+          "text": "Validate the story map (graph rules via graph.load_files: no hit on the edited stories; validate and render refuse paths outside the harness/graph root)",
+          "state": "done"
+        },
+        {
+          "text": "Write live-graph-plan.md: per story, feature, boundaries and flow, specs and tiers, cache card it waits on",
+          "state": "done"
+        },
+        {
+          "text": "Report phase 1 to the lead (Rivet, card ff8fa897faf2)",
+          "state": "done"
+        },
+        {
+          "text": "Phase 2: build stories 1 to 6 in order once the lead says the cache cards are done",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Follow the person's five decisions recorded in live-graph-plan.md: D1 build the two violation-count stories with story 1; D2 no chat bar heavy test: the person checks each chat bar change, captured by claude plugin test and the server-tier story specs; D3 Validate stays and judges the graph's violations; D4 generate ends with a closing operation of its own; D5 Fix takes checked hits and judged findings",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "d50a45467ddf",
+      "text": "CDR 0005: run again only the rules a change reaches \u2014 node rules on changed nodes and their neighbours, whole-practice checks only when a fact they read changed \u2014 kept only while the differential spec stays green",
+      "steps": [
+        {
+          "text": "Read the refresh's rule path (renew, check, node rules) and every whole-practice check",
+          "state": "in_progress"
+        },
+        {
+          "text": "Profile a one-file refresh: time spent forgetting, reading, linking, compared facts, and rules",
+          "state": "pending"
+        },
+        {
+          "text": "Node rules run again only on the changed files' nodes and the nodes one edge away, before and after (unit spec first)",
+          "state": "pending"
+        },
+        {
+          "text": "Whole-practice checks declare the facts they read and run again only when one changed (unit spec first)",
+          "state": "pending"
+        },
+        {
+          "text": "Run the differential spec; keep each shortcut only while it stays green",
+          "state": "pending"
+        },
+        {
+          "text": "Run the unit tier and fix every failure",
+          "state": "pending"
+        },
+        {
+          "text": "Report card d50a45467ddf as Sparky",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "e1155ef8f1aa",
+      "text": "CDR 0005: verification mode (CDD_GRAPH_VERIFY), the never-stale and fallback heavy specs, the timing spec and the e2e example; record measured times in the CDR",
+      "robot": "Bolt"
+    },
+    {
+      "id": "d0b9c130a710",
+      "text": "CDR 0005: weigh the ideas folded in from the backlog \u2014 filter indexes and a remembered view, a parse cache keyed by git blob, rule results cached by fact checksum, timing story tests",
+      "robot": "Bolt"
+    },
+    {
+      "id": "45d3fdbb2c27",
+      "text": "Refactor 7 of every-view-reads-the-knowledge-graph (see its handoff; after refactors 1-6 and the cache): one filter behind every view \u2014 every view's node filtering (Story UI scope and increments, canvas, board violations, Files app chips) sent as the graph's Filter (harness/graph/node_filter.py) and answered from the cached graph, never a rebuild. Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "robot": "Bolt"
+    },
+    {
+      "id": "bd756d48d7f1",
+      "text": "CDR 0005: update graph-working-copy.md and the graph and session module-context.md files, then run the unit tier",
+      "robot": "Bolt"
+    },
+    {
+      "id": "d474cb9d8580",
+      "text": "Refactor 1 of every-view-reads-the-knowledge-graph (handoff: git show origin/every-view-reads-the-knowledge-graph:.sessions/every-view-reads-the-knowledge-graph/handoff-20261130T232750.md): story explorer and class cards read the knowledge graph. ProjectStoryCanvas builds the canvas from a detached markdown read, so shownOn never runs and class_cards.py follows step term links into *-model.md files itself. Build the canvas from the session graph's Stories nodes; class cards from step.names plus classes reached by step.invokes; screens from shownOn; example tables from demonstrates; example rows from observes. Add the class description and member concept facts to the Clean Engineering/DDD readings and schema. Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "steps": [
+        {
+          "text": "Read guidance, module contexts and the canvas, class card, example table code",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: class description and member concept facts in the CE/DDD readings",
+          "state": "done"
+        },
+        {
+          "text": "Add class description and member concept facts to readings and schema",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: canvas built from the session graph's Stories nodes (shownOn, source)",
+          "state": "done"
+        },
+        {
+          "text": "Build ProjectStoryCanvas from the session graph",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: class cards from step.names and step.invokes; example tables from demonstrates, rows from observes",
+          "state": "pending"
+        },
+        {
+          "text": "Class cards and example tables read the graph",
+          "state": "pending"
+        },
+        {
+          "text": "Run the unit tier, fix failures, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "7f48ea901256",
+      "text": "Refactor 2 of every-view-reads-the-knowledge-graph (see its handoff): read each node's own Source instead of walking files \u2014 StoryMapLinks (stories/model/markdown/links.py), ClassModelLinks (clean_engineering/model/diagram/class_links.py, matches by name), canvas_comment.py node -> markdown file/line, NodeSpans._heading_above (space/session/files/node_spans.py), Violation._lines_around (harness/graph/violation.py). Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "steps": [
+        {
+          "text": "Read the handoff, inventory sections 2, 3, 7, 8, and the five places that walk files; check git diff for others' changes (none on these files)",
+          "state": "done"
+        },
+        {
+          "text": "Stories records where a story's and a sub-epic's section is headed in its scenarios file (headed_in fact on the node, read by StoryReading.headings_of): failing spec, then change",
+          "state": "done"
+        },
+        {
+          "text": "NodeSpans widens with the node's headings from the graph and drops _heading_above (story spec: turn off the heading search, two examples fail; then pass)",
+          "state": "done"
+        },
+        {
+          "text": "canvas_comment node -> markdown file and line from the node's Source and its headed_in, no StoryMapFiles walk: failing spec, then change",
+          "state": "done"
+        },
+        {
+          "text": "StoryMapLinks and ClassModelLinks: not changed. The render parses the file's text into a detached model with no sources, often in a worker process with no graph loaded, so reading node sources needs the render to draw the graph-held model (worker reading the saved graph): reported to the lead as its own card",
+          "state": "done"
+        },
+        {
+          "text": "Violation source lines from the node's Source (its practice's saved source root), not a file the report guesses: failing spec, then change; context documents renamed in_file to quoted_from",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and fix every failure it shows",
+          "state": "in_progress"
+        },
+        {
+          "text": "Report card 7f48ea901256 as Rivet (no commit; the lead commits)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "ed66bf6eeaa0",
+      "text": "Refactor 3 of every-view-reads-the-knowledge-graph (see its handoff): Files app link callouts, folds and anchors from the graph \u2014 SessionFile.callouts from step names edges, the target node's Source, the story's places, and a new links edge for plain doc -> doc links; code folds from SessionFile.folds (sent, never read) instead of code-outline.ts; heading folds and the three TS heading-anchor copies from node ranges. Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "steps": [
+        {
+          "text": "Read the handoff, guidance and module context; choose Flow B",
+          "state": "done"
+        },
+        {
+          "text": "CE TS reader: blank strings and comments so a brace in a string keeps its class (failing spec first)",
+          "state": "done"
+        },
+        {
+          "text": "Code folds from SessionFile.folds via memberFoldLines; delete code-outline.ts; the page always asks for folds",
+          "state": "done"
+        },
+        {
+          "text": "Heading anchors: the page opens at the session's section fold named by the anchor (headingLineOf, shownHeading); drawio links carry the anchor; remove headingAnchored and drawio-link's heading reading",
+          "state": "done"
+        },
+        {
+          "text": "Heading folds: SessionFile section folds, NodeSource.heading_folds, graph source view folds by them",
+          "state": "done"
+        },
+        {
+          "text": "Link callouts from graph edges: report the design gap (no graph change)",
+          "state": "pending"
+        },
+        {
+          "text": "Update harness/files_app module context",
+          "state": "done"
+        },
+        {
+          "text": "Run tsc, Files app and graph app vitest, and the unit tier; fix failures",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Pixel"
+    },
+    {
+      "id": "caacd469b5dc",
+      "text": "Refactor 4 of every-view-reads-the-knowledge-graph (see its handoff; after refactor 3, same files): calls in source views from invokes edges \u2014 a call-site line fact on invokes/observes (clean_engineering/reading/call_links.py, stories realization_links.py); replace CallCatalog's regexes (harness/graph/app/source/call-expansion.ts) and StoryTestCode.line_naming (space/session/files/file_steps.py); CLASS_KINDS from the reading's class types. Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "robot": "Pixel"
+    },
+    {
+      "id": "75a7d12b6518",
+      "text": "Refactor 5 of every-view-reads-the-knowledge-graph (see its handoff): Story UI reads the knowledge graph \u2014 tree from the Stories nodes' child lists and facts instead of StoryMap.load re-parsing the file (edits still through the model object); story -> acceptance tests from the story node's places, not name matching; increments and ticket scope as graph edges. Failing spec first; unit tier only; commit to branch cached-knowledge-graph-that-filters-never-rebuild and push.",
+      "steps": [
+        {
+          "text": "Read guidance, inventory section 4, module contexts; check others' diffs",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: increments on the graph (graph_reading_spec) and the map shown from the graph with story tests from places (graph_story_map_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Record increments on the graph (schema, recording): green",
+          "state": "done"
+        },
+        {
+          "text": "GraphStoryMap builds the shown map from StoryTree; StoryTree.story_tests from places",
+          "state": "done"
+        },
+        {
+          "text": "show / open_in_session / every edit answer the map from the graph; drop name-matched acceptance tests",
+          "state": "done"
+        },
+        {
+          "text": "Run story map edits spec and the Stories specs; fix failures",
+          "state": "done"
+        },
+        {
+          "text": "Run unit tier and Story UI TS tests; update module context; report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Widget"
+    },
+    {
+      "id": "856e47a68208",
+      "text": "Run the Thens on the design canvas, add a Test button with pass or fail on each scenario, and find out what check_screen.cjs is (one card, one robot; moved from the backlog item Integrate Stories With The Canvas Explorer). (1) Test A Scenario's Thens On The Canvas: today the canvas fixtures record Givens only. `canvas-fixtures.ts` installs a story host whose `it()` records and discards the body, and `build-canvas-fixtures.mjs` replaces vitest's `expect` with a no-op, so Thens never run on the canvas. Add a second story host that runs `beforeEach` and `it` bodies, swap in a real `expect` for a test build (`@vitest/expect` looks suitable but is unverified in the browser), and keep the no-op for the normal bundle if size matters. Prove it on pml-web's Choose Lines walk. (2) Test button: add a Test button to the story explorer panel (`explorer.dc.html`), for each scenario and each story, which runs that scenario's steps through the story host from (1); show a pass mark, a fail mark or \"no result\" on each explorer scenario, and pass or fail on each step with the failing assertion's message. A canvas cannot start local processes, so the button runs only what is in the page; results vanish on reload unless written to the `db` capability (rule `write: admin`, unverified for a viewer). (3) `check_screen.cjs`, a session tool in pml-web, is said to run a screen's logic against each scenario in Node, outside CDD. Find it, run it, and report what it does, whether CDD already covers it (the walk, the screen walk report), and whether it should be promoted into `harness/design_canvas/` or dropped. Report before building anything for part 3. The full plan is in git: `git show 96e283b7d:.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md` (Feature: Check Screens Against Their Scenarios).",
+      "steps": [
+        {
+          "text": "Read the backlog plan, canvas-fixtures.ts, build-canvas-fixtures.mjs, explorer.dc.html and the design canvas module context",
+          "state": "done"
+        },
+        {
+          "text": "Part 3 first, report only: find check_screen.cjs in pml-web, run it, and say whether CDD already covers it",
+          "state": "done"
+        },
+        {
+          "text": "Flow A: run a real expect in the browser end to end on pml-web's Choose Lines stories (test build of the fixtures)",
+          "state": "done"
+        },
+        {
+          "text": "Failing test, then the test host: runs beforeEach and it bodies with a real expect; normal bundle keeps the no-op",
+          "state": "pending"
+        },
+        {
+          "text": "Test button on each scenario and story in the explorer, with pass, fail or no result, and each step's failing assertion",
+          "state": "pending"
+        },
+        {
+          "text": "Run the unit tier and the canvas TS tests; fix every failure",
+          "state": "pending"
+        },
+        {
+          "text": "Report card 856e47a68208 as Dash",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    },
+    {
+      "id": "ebf40393db2a",
+      "text": "Keep concept groups in class-model renders (moved from the backlog item .sessions/_backlog/keep-concept-groups-in-class-model-renders.md). In a class model such as pml-web's src/.context/domain-model.md, each class's properties and operations are grouped by concept, with a blank line between groups. The markdown parser reads the groups and keeps their order, but the whiteboard render drops the blank lines, and drawio likely does too, so every card shows one unbroken list. Carry each group break from the markdown member list into the card's text: a blank line on whiteboard cards and a separator in drawio. Spec first: render a class with two property groups and two operation groups, and check that the breaks are still in the rendered card. Unit tier only.",
+      "steps": [
+        {
+          "text": "Read the class-model markdown parser, the whiteboard and drawio renders, and where group breaks are kept",
+          "state": "done"
+        },
+        {
+          "text": "Spec: a class with two property groups and two operation groups keeps its breaks on the whiteboard card (strengthened to every concept; passes: commit 38f71fe72 already puts a blank line before each concept)",
+          "state": "done"
+        },
+        {
+          "text": "Whiteboard card text keeps a blank line between groups (already true, no change needed)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: the same class keeps a blank line between groups in drawio, and its card grows to hold them (3 examples red)",
+          "state": "done"
+        },
+        {
+          "text": "Drawio card keeps a blank line between groups and counts its shown lines in its height",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and fix every failure",
+          "state": "pending"
+        },
+        {
+          "text": "Delete the backlog file and report card ebf40393db2a as Cog",
+          "state": "pending"
+        }
+      ],
+      "robot": "Cog"
+    }
+  ]
+}

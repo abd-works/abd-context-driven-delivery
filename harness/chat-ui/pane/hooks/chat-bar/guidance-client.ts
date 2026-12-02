@@ -23,10 +23,16 @@ export async function currentGuidance($: EngineInterface): Promise<GuidanceSelec
   return ((await read($, guidance)) as GuidanceSelectionData | null) ?? null
 }
 
+// A read naming a session.json that is not there, as once the session was closed and moved to .sessions/_complete:
+// the server's SessionNotFoundError, as the chat hears it directly or from the other lane.
+const SESSION_NOT_FOUND = 'SessionNotFoundError'
+
 // Follow the session's guidance selection for as long as the chat's mod runs: read it, then wait for each change.
 // sessionFileOf names the session the bar shows, which a chat switching sessions changes. Before anyone chose stages,
-// the session answers its ticket's stage selected itself.
-export async function followGuidance($: EngineInterface, sessionFileOf: () => Promise<string>): Promise<void> {
+// the session answers its ticket's stage selected itself. A read that says the session is not there reads the board
+// again with readOpenSession, so sessionFileOf names the session the chat has open now, main once its own was closed,
+// and forgets the selection drawn from the closed one.
+export async function followGuidance($: EngineInterface, sessionFileOf: () => Promise<string>, readOpenSession: () => Promise<void>): Promise<void> {
   let failed = 0
   for (;;) {
     const session = await sessionFileOf()
@@ -40,11 +46,21 @@ export async function followGuidance($: EngineInterface, sessionFileOf: () => Pr
       await accept($, answer)
       failed = 0
     } catch (failure) {
+      if (isSessionNotFound(failure)) {
+        await update($, guidance, () => null)
+        await readOpenSession()
+        await pause($)
+        continue
+      }
       failed += 1
       if (failed === FAILED_READS_SHOWN) await shownAsFailure($, 'The chat bar has not read the stages, practices and formats selected for ten tries', 'Following the session, calling session.guidance_selection_after')(failure)
       await pause($)
     }
   }
+}
+
+function isSessionNotFound(failure: unknown): boolean {
+  return failure instanceof Error && failure.message.includes(SESSION_NOT_FOUND)
 }
 
 // The part of the selection a press toggles, as Session.toggle_guidance names it.

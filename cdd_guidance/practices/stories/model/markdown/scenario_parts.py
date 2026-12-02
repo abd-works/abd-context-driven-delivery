@@ -26,6 +26,9 @@ class StorySection:
         self.file = file
         # The line of the file the heading is on (line, where the section opens); 0 for a section with no heading.
         self.line = line if heading is not None else 0
+        # The name and line of the heading the whole file is written under (``# Sub-epic: Pay``), which heads the
+        # epic or sub-epic that holds the section's story; none when the file has no such heading.
+        self.tree_heading: Optional[tuple[str, int]] = None
         # The heading as read, which names the story the section becomes once that story is made.
         self.heading_line = HeadingLine(None, name, heading) if heading is not None else None
         # The section's lines as read, its heading first.

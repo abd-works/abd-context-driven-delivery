@@ -1,7 +1,8 @@
 """The slow tiers on a cadence: heavy every hour and e2e every day on main, started when the health report is read.
 
-The test runner, git and the clock are faked at the boundary *TestCadence* reaches them through, so nothing here runs
-scripts/test.ps1 or git. test_runs_heavy_spec.py runs the real runner, git and processes."""
+The test runner, git, the hook daemons and the clock are faked at the boundary *TestCadence* and a run's worktree reach
+them through, so nothing here runs scripts/test.ps1, git or a hook daemon. test_runs_heavy_spec.py runs the real runner,
+git and processes."""
 import atexit
 import json
 import os
@@ -15,8 +16,10 @@ from pathlib import Path
 from expects import be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
-from harness.release.test_run_examples import NOON, THIS_PROCESS, Clock, GitStub, RunnerStub
-from harness.release.test_runs import RunOutcome, TestCadence, TestRun, TestRunRecord, TestRunRecordUnreadable, TestTier, main_checkout
+from harness.release.test_run_examples import NOON, THIS_PROCESS, Clock, GitStub, HookDaemonsStub, RunnerStub, WorktreeGitStub
+from harness.release.run_worktree import RunWorktree
+from harness.release.test_runs import (RunOutcome, TestCadence, TestRun, TestRunRecord, TestRunRecordUnreadable, TestTier,
+                                       main_checkout)
 from harness.git.git import RepoConnectError
 from harness.process.lock_file import LockFile
 from harness.process.process import RunningProcess
@@ -378,6 +381,57 @@ with description("the test cadence") as self:
 
         with it("should not be a new failure"):
             expect(self.cadence.run_now(TestTier.HEAVY).is_new_failure).to(be_false)
+
+
+with description("a run's worktree") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="run-worktree-"))
+        self.record = TestRunRecord(self.folder / "home", self.folder)
+        self.tier_folder = self.record.folder / "test-run-worktrees" / "heavy"
+        self.daemons = HookDaemonsStub()
+        self.said = []
+        self.worktree = RunWorktree(self.record, TestRun(TestTier.HEAVY, "abc123", NOON), WorktreeGitStub(), self.daemons,
+                                    say=self.said.append)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("whose tier started the worktree's hook daemon"):
+        with before.each:
+            worktree = self.worktree
+            with worktree.made() as folder:
+                (folder / ".hook-server").mkdir()
+                (folder / ".hook-server" / "server.log").write_text("serving", encoding="utf-8")
+
+        with it("should stop that hook daemon once the run ends, before its folder is removed"):
+            expect(self.daemons.stopped).to(equal([(self.tier_folder, True)]))
+
+        with it("should leave no folder behind"):
+            expect(self.tier_folder.exists()).to(be_false)
+
+    with context("that finds the folder a run before left"):
+        with before.each:
+            (self.tier_folder / ".hook-server").mkdir(parents=True)
+            worktree = self.worktree
+            with worktree.made() as folder:
+                self.made_in = folder
+
+        with it("should stop the left folder's hook daemon before removing it"):
+            expect(self.daemons.stopped[0]).to(equal((self.tier_folder, True)))
+
+        with it("should make the worktree in the tier's own folder"):
+            expect(self.made_in).to(equal(self.tier_folder))
+
+    with context("that finds a folder a run before worked in beside the tier's own, while a file in the tier's own was held"):
+        with before.each:
+            self.beside = self.tier_folder.with_name("heavy-run-2026-11-15-11-00-00")
+            self.beside.mkdir(parents=True)
+            worktree = self.worktree
+            with worktree.made():
+                pass
+
+        with it("should remove it"):
+            expect(self.beside.exists()).to(be_false)
 
 
 with description("the main checkout the cadence runs in") as self:

@@ -17,7 +17,7 @@ export * from './support'
 export { step } from './step-capture'
 export { STAMP, fixtureRoot, resetSessions, writeInto, writeSession } from '../test-utils/fixture-repo'
 
-const CHAT_GONE_MILLISECONDS = 12_000
+const CHAT_GONE_MILLISECONDS = 22_000
 const CHAT_CHECKED_IN_MILLISECONDS = 10_000
 
 // Seed: the lines Generate and Validate write to a session log on a fidelity, as fixture-repo.ts writes them.
@@ -32,7 +32,8 @@ export function seedActive(ticket: string): void {
 // What the chat was given, as the cdd-board mod took it at its check-ins.
 export const receivedBy = (chat: FakeChat): string[] => chat.received.map(command => command.text)
 
-// A chat that stopped checking in counts as gone only after a few seconds, so a page waits for the header to say so.
+// A chat that stopped checking in counts as gone only after three idle check-ins (harness/chat CHAT_GONE_SECONDS, 15 s),
+// so a page waits for the header to say so.
 export async function waitForNoChat(page: Page): Promise<void> {
   await expect(page.getByText('No chat connected: load the cdd-board mod in a chat to send commands')).toBeVisible({ timeout: CHAT_GONE_MILLISECONDS })
 }

@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from expects import be, contain, equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -137,15 +137,6 @@ with description("a screen that shows stories"):
 
         with it("should write the keys a fresh build writes"):
             expect((self.screen.scenario_keys, self.screen.step_keys)).to(equal(([self.keys[0]], [self.keys[1]])))
-
-    with context("with a copy of the story map drawn on another graph"):
-        with before.each:
-            self.screen = Screen("Catalog", 0)
-            self.screen.show_story("Browse Product Catalog")
-            _map, self.copy, _scenario = story_map_on(Graph())
-
-        with it("should list the copy by its key"):
-            expect(self.screen.lists(self.copy)).to(be(True))
 
 
 _SCENARIO_LINK = "[Browse Product Catalog › Products are listed](story_tests/browse/browse_story.test.md#scenario-products-are-listed)"

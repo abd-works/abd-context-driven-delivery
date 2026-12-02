@@ -10,21 +10,21 @@ with the folders that read takes, for each read: what one read finds stays on th
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
+from harness.installation.context_config import ContextConfig
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.schema_conformance import EXEMPT_FACT
 
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
@@ -42,8 +42,6 @@ from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestC
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 
-# How the name of a model document the practice reads ends, in a ``.context`` folder: ``graph-model.md``.
-_MODEL_DOCUMENT_ENDING = "-model.md"
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -122,7 +120,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         write is one node, holding the document's facts and relationships beside the code's, so a refresh of the
         document reads that code again too, and the node holds what the document says now, as a fresh read leaves it.
         A refresh of no model document reads no other file."""
-        documents = self.in_graph.loading.from_root(path.resolve() for path in files if path.name.endswith(_MODEL_DOCUMENT_ENDING))
+        documents = self.in_graph.loading.from_root(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING))
         if not documents:
             return []
         joined = {
@@ -131,6 +129,14 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             if node.source.file not in documents and any(place[0] in documents for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())
         }
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every code file under root in a language the practice reads, every document in a ``.context`` under it (the
+        class model documents, and each module card, whose words are facts of its module), and the project's config,
+        which chooses the tools and limits of its code measures and names its test code."""
+        config = ContextConfig(root).path
+        found = {*files_read_under(root, self.practice.formats.suffixes), *context_documents(root)}
+        return sorted(found | ({config} if config.is_file() else set()))
 
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class
@@ -353,11 +359,7 @@ class ModelDocuments:
             relative = file.relative_to(self._root).as_posix()
             report_progress(f"clean_engineering · model · {relative}")
             text = self._text_of(file)
-            model = self._model_described_by(text)
-            lines = CardLines(text)
-            for oclass in self._classes_of(model):
-                lines.place(oclass)
-            self._models[relative] = model
+            self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
             self._read_now.append(relative)
 
     def described_now(self) -> list[tuple[str, OoadClass]]:
@@ -375,6 +377,14 @@ class ModelDocuments:
     def _model_described_by(self, text: str) -> CleanEngineeringModel:
         """The class model a document's text describes, read in the practice's model document format."""
         return self._format().parse(text)
+
+    def model_of(self, relative: str) -> CleanEngineeringModel | None:
+        """The class model the document at relative, its path from the source root, describes, as the graph's read
+        holds it, each class at its card's lines; none for a file that is no model document the practice reads. A graph
+        read back from a saved file reads the documents under its source root the first time it is asked."""
+        if not self._read:
+            self.read()
+        return self._models.get(relative)
 
     def described_member(self, owner: str, name: str) -> Operation | Property | None:
         """The operation or property a document describes as owner.name; none when none does. A graph read back from a
@@ -394,8 +404,8 @@ class ModelDocuments:
         graph = self._reading.graph
         edited = graph.scope.edited_files
         folders = self._every_folder() if edited is None else {self._root, *(graph.scope.folders or [])}
-        named = {path for path in (edited or []) if path.name.endswith(_MODEL_DOCUMENT_ENDING)}
-        found = {model for folder in folders for model in (folder / ".context").glob(f"*{_MODEL_DOCUMENT_ENDING}")} | named
+        named = {path for path in (edited or []) if path.name.endswith(MODEL_DOCUMENT_ENDING)}
+        found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}")} | named
         return sorted(document for document in found if not self._read_by_another_practice(document))
 
     def _read_by_another_practice(self, document: Path) -> bool:

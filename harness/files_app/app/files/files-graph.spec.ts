@@ -88,6 +88,8 @@ class FakeFilesServer implements CddApi {
   membersAnswer: unknown = undefined
   choicesAnswer: unknown = undefined
   isChoicesAnswered = false
+  // Why graph_trees says the session's graph was read whole again before it kept the trees; empty when it was not.
+  rebuiltBecause = ''
   // What graph_fix_prompt answers: the fix Python writes, or none when the view no longer shows the rule broken.
   fixPrompt = FIX_PROMPT
   private readonly waiting: (() => void)[] = []
@@ -187,9 +189,9 @@ class FakeFilesServer implements CddApi {
     return CHECKOUT_FLOW_NODES.filter(node => !node.parent && this.holds(node, paths)).map(root => this.entry(root, paths, true))
   }
 
-  private async heldTrees(paths: string[]): Promise<ExplorerEntryData[]> {
+  private async heldTrees(paths: string[]): Promise<{ trees: ExplorerEntryData[]; rebuilt_because: string }> {
     if (this.held) await this.held
-    return this.trees(paths)
+    return { trees: this.trees(paths), rebuilt_because: this.rebuiltBecause }
   }
 
   // A node read from a file's lines answers that range; any other, such as a practice's root or a folder, answers each
@@ -277,6 +279,7 @@ describe('Switch Files App To Graph View', () => {
 
     it('should keep the open file open in the source view', async () => {
       const { page, stop } = await opened()
+      await page.open(STORY_MAP)
       const before = page.state.openPath
       page.fileBar.show('graph')
       await settled()
@@ -505,7 +508,7 @@ describe('Open Several Files From Graph Nodes', () => {
     it('should read ticket.py with its folds', async () => {
       const { page, server, stop } = await selectedActivate()
       stop()
-      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, rules: true })
+      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, folds: true, rules: false })
       expect(page.state.file?.path).toBe(TICKET_CODE)
     })
 
@@ -616,6 +619,16 @@ describe('Show A Graph Read That Failed', () => {
     })
   })
 
+  describe('with session.graph_trees answering that the graph was read whole again first', () => {
+    it('should tell the Person why in a toast', async () => {
+      const server = new FakeFilesServer()
+      server.rebuiltBecause = 'the saved graph was made by other code'
+      const { page, stop } = await showingGraph(server)
+      stop()
+      expect(page.state.toasts).toContain("The session's graph was read whole again: the saved graph was made by other code")
+    })
+  })
+
   describe('with session.graph_members answering something other than a list', () => {
     it('should keep the trees and hold no member', async () => {
       const server = new FakeFilesServer()
@@ -697,7 +710,7 @@ describe("Open A Relationship's Member In Its Own File", () => {
 })
 
 describe('Show Rules Only When Asked', () => {
-  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its rules for its folds', () => {
+  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its folds', () => {
     it('should show no broken rule in ticket.py', async () => {
       const { page, stop } = await showingGraph()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
@@ -811,6 +824,21 @@ describe('Open Violation In Files App Source', () => {
       expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
     })
 
+    // Found on 2026-12-02 (e2e tier): a session working in a folder of the project, such as story-review in review, names
+    // a violation's file from its practice's source root (.context/story-map.md), and selecting the rule opened a file
+    // the project does not hold, so the file view stayed on Opening.
+    describe("with the broken rule naming ticket.py from its practice's source root, kanban/ticket.py", () => {
+      it('should open the listed space/kanban/ticket.py at lines 460 to 465 when the Person selects the rule', async () => {
+        const { page, stop } = await showingGraph()
+        await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
+        await page.graph.toggle(entryNamed(page, 'Ticket'))
+        await page.graph.selectRule(entryNamed(page, 'activate'), ruleOf('keep-operations-small-focused', 'violating', [{ ...ACTIVATE_TOO_LONG, location: 'kanban/ticket.py' }]))
+        await settled()
+        stop()
+        expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
+      })
+    })
+
     // Found on 2026-11-22 (e2e tier): a rule that requires a judge lists a candidate, and the graph view treated it as a
     // rule that found nothing: no message on hover, and selecting it opened the node, not the candidate's lines.
     describe('with a rule that requires a judge listing activate as a candidate', () => {
@@ -869,6 +897,13 @@ describe('Fix Graph Violations From Files App', () => {
       const { page, server } = await activateShown()
       const outcome = await page.graph.fix()
       expect([filledIn(server), outcome]).toEqual([[FIX_PROMPT], { isSent: true, words: 'Sent to chat' }])
+    })
+
+    it('should send the fix straight to chat-1 while the repository sends fixes directly', async () => {
+      const { page, server } = await activateShown()
+      page.store.change(() => ({ sendsFixesDirectly: true }))
+      await page.graph.fix()
+      expect(server.posts.filter(post => post.path === '/chat/chat-1/send').map(post => post.body)).toEqual([{ kind: 'command', text: FIX_PROMPT }])
     })
 
     it('should offer Fix this one and Fix rule beside the broken rule, and Fix all on the view', async () => {

@@ -109,13 +109,14 @@ class SessionFileTools:
         listing = self.guidance.listing([])
         return [listing.of_folder(entry) for entry in self.session_files.in_workpath()]
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog
     def all_files(self) -> list[FileEntry]:
-        """List every file in this session's folders, the folder it works in and each file or folder a person added to its practices as a root, each once with its path from the project, whatever the stages, practices and formats selected: what the Files app's All files button lists; each listed, and the session's own work when the branch changed it. What git ignores, such as node_modules, is left out."""
-        listing = self.guidance.listing([])
-        return [listing.of_folder(entry) for entry in self.session_files.in_roots()]
+        """List every file in this session's folders, the folder it works in and each file or folder a person added to its practices as a root, each once with its path from the project, its format and the fidelities whose files it is: what the Files app's All files button lists. Each says whether the page shows it (is_listed) for the stages, practices and formats selected, by the rule ticket.root_files follows: shown while in a format selected, or none is, and of a fidelity of the practices selected in the stages selected; a file no fidelity declares shows only while no practice is selected; the session's sketch always shows. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
+        files = self.session_files
+        return files.listed_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
 
     @mcp
     @agent_tool
@@ -141,9 +142,9 @@ class SessionFileTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def check_changed_artifact(self, path: str) -> ChangedArtifact:
+    def check_changed_artifact(self, path: str, call: ToolCall | None = None) -> ChangedArtifact:
         """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes."""
-        return ChangedArtifact(self, path).check()
+        return ChangedArtifact(self, path, call).check()
 
     @long_call
     @mcp
@@ -301,10 +302,10 @@ class SessionLogTools:
     @skill
     @agent_instructions
     def handoff_session(self, next_focus: str = "") -> str:
-        """Write a compact handoff for this session so the next agent can continue, then commit and push it. Tailor it to {{next_focus}} when provided. Pass the same session argument to every session tool this calls. The caller hands the sub-agent the conversation's outcome, open work, corrections and decisions in the prompt, since the sub-agent cannot read this chat."""
+        """Write a compact handoff for this session so the next agent can continue, then commit and push it. Tailor it to {{next_focus}} when provided. Pass the same session argument to every session tool this calls. The caller hands the sub-agent the conversation's outcome, open work, corrections and decisions in the prompt, since the sub-agent cannot read this chat. When the chat's prompt queue is switched on, the caller also passes the chat's id, so the handoff carries that queue and its robots."""
         """Step 1 - Read the handoff format once via read_handoff_format."""
         tools(self.read_handoff_format)
-        """Step 2 - Draft the handoff markdown from what the caller passed in that format, tailored to {{next_focus}} when provided."""
+        """Step 2 - Draft the handoff markdown from what the caller passed in that format, tailored to {{next_focus}} when provided. When the chat's prompt queue is switched on, call prompt-queue.hand_off with chat set to that chat's id and paste the section it answers whole as the handoff's Prompt Queue section: it copies the queue file and gives each robot its own part, so the next chat rebuilds the queue and restarts each robot exactly where it was left."""
         """Step 3 - Write the handoff markdown to a file and call write_handoff with paths set to that file. Do not pass the handoff body."""
         tools(self.write_handoff)
         """Step 4 - Commit and push the handoff on the current branch with repo.push_commit (message: "Handoff: {session}"). Report the handoff path and the pushed commit."""
@@ -568,8 +569,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         practice, made once on its root, so every call in the session works on the same graph and the same practices
         and none rebuilds them; an action that writes files refreshes the graph with exactly those files. It reads back
         the graph saved on its root, so a session opened again, such as a ticket just activated, shows what was loaded
-        in it before. A session whose root has moved gets a new graph, with new practices, on the new root. It holds only
-        the practices the session works on, so turning one on or off makes it again with those."""
+        in it before. A session whose root has moved gets a new graph, with new practices, on the new root. It holds
+        every practice the session has, switched on or off, so turning one on or off changes only what a view of it
+        keeps (``SessionGraph.viewed``) and never makes it again."""
         return self.session_graph.graph
 
     @property
@@ -724,26 +726,19 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def practice(self, name: str) -> PracticeSessionOutput:
         """The practice called name in this session, on or off for it: the session's one instance of it, so a practice
-        turned off can be turned on again. One the session works on is opened in its graph first."""
-        found = self.practices.get(name) or self.session_practices.every.get(name)
+        turned off can be turned on again. It is opened in the session's graph first, which holds every practice."""
+        found = self.practices.get(name)
         if found is None:
             raise UnknownPracticeError(name)
         return found
 
     @property
     def practices(self) -> dict[str, PracticeSessionOutput]:
-        """The practices the session works on, by practice key, each the session's one instance of it: the ones its
-        graph holds, kept between calls with the graph, which opening here gives each practice to work in. A practice
-        switched off for the session is in ``own_practices`` and ``practice(name)``, and here only once an action works
-        on it (``take_up``)."""
+        """The practices the session works on, by practice key, each the session's one instance of it: every one its
+        graph holds, switched on or off, since switching a practice off changes only what the board and chat show.
+        Opening the graph here gives each practice the graph to work in."""
         outputs = self.session_practices.every
         return {key: outputs[key] for key in self.graph.practices.held}
-
-    def take_up(self, name: str) -> PracticeSessionOutput:
-        """The practice called name, held in the session's graph from now on, switched on or off: an action sent to
-        work on it works on it, since switching a practice off changes only what the board and chat show."""
-        self.session_practices.take_up(name)
-        return self.practice(name)
 
     @property
     @data_field(key="practices")

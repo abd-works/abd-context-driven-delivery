@@ -17,6 +17,7 @@ import {
   finishAgentTurn,
   startAgentTurn,
   startRobotAgent,
+  followRobotLaunch,
   startTurn,
   followQueueAnswer,
   followRobotMessage,
@@ -78,6 +79,10 @@ export const register: Register = on => {
 
   // The agent's task list in the chat is copied onto the prompt it works on, so the queue shows its steps.
   on('tool.call', async ($, e, next) => {
+    // A robot this chat's Agent call starts runs only once the call answered without an error.
+    if (e.agentId === undefined && e.tool === 'Agent') {
+      return followRobotLaunch($, e.tool_use_id, () => next(e))
+    }
     const ran = await next(e)
     if (PROMPT_QUEUE_TOOL.test(e.tool) && !isRefused(ran)) {
       await followQueueAnswer($, ran)

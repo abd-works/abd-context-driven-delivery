@@ -1,8 +1,10 @@
-"""The class cards the story explorer's steps open: each domain term a scenario file links to its class in a model file
-(``++[cart](../domain/domain-model.md#cart-entity)++``), with the section under that heading in the model file, which
-the explorer shows in a class box docked below the story explorer when a reader clicks the term in a step. A card holds
-the class's language and its model apart, and the other classes of its model file it names, so a reader opens an
-associated class from inside the box as from a step."""
+"""The class cards the story explorer's steps open, read from the knowledge graph: each class a step ``names`` through a
+linked domain term (``++[cart](../domain/domain-model.md#cart-entity)++``), keeping the term the link writes, and each
+class that owns an operation the step ``invokes``, so a class the code calls without a linked term shows too. A card
+holds the class's language (its ``description`` fact) apart from its members (the class's ``participants``, or the
+members a DDD building block ``owns``), gathered by the ``concept`` each serves, and the other classes it depends on
+or associates with, so a reader opens an associated class from inside the box as from a step. The explorer shows the
+card in a class box docked below the story explorer when a reader clicks the term in a step."""
 
 from __future__ import annotations
 
@@ -10,184 +12,169 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
-from cdd_guidance.practices.stories.model.markdown.links import DomainTermLinks
-from cdd_guidance.practices.stories.model.markdown.markup import MarkdownStep, plain_words
-from cdd_guidance.practices.stories.model.story_map import Step
-from harness.markdown.markdown import MarkdownText, heading_anchor
+from cdd_guidance.practices.stories.model.markdown.markup import plain_words
+from cdd_guidance.practices.stories.model.term_links import NAMED_TERMS
 
-# A model file a term's link can name a class in: domain-model.md, class-model.md, or any other *-model.md.
-MODEL_FILE_SUFFIX = "-model.md"
-# How a card shows a markdown rule (---) between a class's intro and its members.
-RULE_MARK = "– – –"
-_RULE = re.compile(r"^\s*-{3,}\s*$")
-# A public member line, which opens a class's model when no rule does.
-_MEMBER = re.compile(r"^\s*\+\s")
-_HEADING_MARKS = re.compile(r"^\s*#+\s*")
-# The line that opens a section of a model gathered by concept, at the start of a line: `// Lines`.
-_CONCEPT_MARK = "//"
+if TYPE_CHECKING:
+    from harness.graph.graph import Graph, Node
+
+# The edges a class records to its members: a Clean Engineering class's participants, a DDD building block's own.
+MEMBER_EDGES = ("participants", "owns")
+# The edges a class records to the other classes it works with, whose cards its box links.
+ASSOCIATION_EDGES = ("dependsOn", "associates")
+# A member written in a markdown model writes the lines set in under it as part of it; a member in code is its line.
+_MARKDOWN = ".md"
 _TAB_AS_SPACES = "    "
 
 
 @dataclass(frozen=True)
 class ClassCard:
-    """A class as its model file writes it: its heading, with « » around its stereotypes; its language, the lines under
-    the heading above the first rule (its definition and the terms it owns); and its model, the rule and every line
-    after it, up to the next heading as high or higher. A section with no rule starts its model at its first member
-    line (``+ add(line)``), and one with neither is all language."""
+    """A class as the explorer's class box shows it: its name with « » around its stereotypes; its language, its
+    definition and the terms it owns; its members, one section for each concept they serve, each member's line (``x``)
+    with the lines set in under it (``d``); and each other class it names, by each spelling its text writes, with the
+    key of that class's card."""
 
     title: str
     language: str
-    model: str
+    sections: List[Dict[str, object]]
     links: Dict[str, str] = field(default_factory=dict)
-
-    @classmethod
-    def from_section(cls, lines: list[str]) -> "ClassCard":
-        """The card of a section's lines, its heading first, as a reader says them (``plain_words``: no bold, italic or
-        link marks): each rule shown as a short dashed line, tabs as spaces."""
-        title = plain_words(_HEADING_MARKS.sub("", lines[0])).strip().replace("<<", "«").replace(">>", "»")
-        body = lines[1:]
-        rule = next((index for index, line in enumerate(body) if _RULE.match(line)), None)
-        if rule is None:
-            rule = next((index for index, line in enumerate(body) if _MEMBER.match(line)), len(body))
-        language, model = body[:rule], body[rule:]
-        return cls(title, _shown(language), _shown(model))
-
-    @property
-    def name(self) -> str:
-        """The class's name: its title without its stereotypes."""
-        return self.title.split("«", 1)[0].strip()
-
-    def linking(self, others: Dict[str, "ClassCard"]) -> "ClassCard":
-        """This card with the other classes of its model file it names as whole words, in any case, each spelling it
-        writes with the key of that class's card, so the explorer draws them as terms that open their boxes."""
-        names = {card.name.casefold(): key for key, card in others.items() if card.name and card.name != self.name}
-        if not names:
-            return self
-        pattern = re.compile(r"(?<!\w)(" + "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True)) + r")(?!\w)", re.IGNORECASE)
-        found = {match.group(1): names[match.group(1).casefold()] for match in pattern.finditer(f"{self.language}\n{self.model}")}
-        return ClassCard(self.title, self.language, self.model, found)
-
-    @property
-    def sections(self) -> List[Dict[str, object]]:
-        """Its model as the box folds it: one section for each concept its `// concept` lines name, each member in it
-        (``x``) with the lines set in under it (``d``); members before any concept, or in a model that names none, sit
-        in a section with no name. The rules between properties and operations are left out."""
-        sections: List[Dict[str, object]] = []
-        for line in self.model.split("\n"):
-            if not line.strip() or line.strip() == RULE_MARK:
-                continue
-            if line.startswith(_CONCEPT_MARK):
-                sections.append({"n": line[len(_CONCEPT_MARK):].strip(), "m": []})
-            elif line[:1].isspace() and sections and sections[-1]["m"]:
-                _set_in(sections[-1]["m"][-1], line)
-            else:
-                _open_section(sections)["m"].append({"x": line, "d": ""})
-        return sections
 
     def shown(self) -> Dict[str, object]:
         """The card as the explorer's data holds it."""
         return {"title": self.title, "language": self.language, "sections": self.sections, "links": dict(self.links)}
 
-
-def _set_in(member: Dict[str, str], line: str) -> None:
-    """Add line, set in under member, to the lines member's box unfolds to."""
-    member["d"] = f"{member['d']}\n{line}" if member["d"] else line
-
-
-def _open_section(sections: List[Dict[str, object]]) -> Dict[str, object]:
-    """The section a member line goes into: the last one, or a section with no name when none is open yet."""
-    if not sections:
-        sections.append({"n": "", "m": []})
-    return sections[-1]
-
-
-def _shown(lines: List[str]) -> str:
-    return "\n".join(RULE_MARK if _RULE.match(line) else plain_words(line).replace("\t", _TAB_AS_SPACES) for line in lines).strip("\n")
+    @property
+    def text(self) -> str:
+        """Its language and every member's lines, where the other classes it names are found."""
+        members = [f"{member['x']}\n{member['d']}" for section in self.sections for member in section["m"]]
+        return "\n".join([self.language, *members])
 
 
 class ClassCards:
-    """The class card each term the steps link opens, by the key the explorer names it with (the model file from the
-    folder the steps name their files from, ``#`` and the heading's anchor), and the card of every other class its model
-    file writes at the same heading level, so a class a box names opens its own box. A term linked to more than one class
-    opens the one it is linked to most often. Each model file is read once."""
+    """The class card each term the steps name a class by opens, by the key the explorer names it with (the class
+    node's id), and the card of each class a card's class depends on or associates with, so a class a box names opens
+    its own box. A term that names more than one class opens the one it names most often. Each file a member is written
+    in is read once, for the member's line."""
 
-    def __init__(self, root: Optional[Path] = None) -> None:
-        """Cards read from the model files the steps link, each step's file a path from root (the project's root)."""
-        self.root = Path(root or ".").resolve()
-        self._linked: Dict[str, Counter] = {}
-        self._cards: Dict[str, ClassCard] = {}
-        self._read_models: Dict[Path, Dict[str, ClassCard]] = {}
+    def __init__(self, graph: Optional[Graph] = None) -> None:
+        """Cards of the classes on graph; none without a graph."""
+        self._graph = graph
+        self._named: Dict[str, Counter] = {}
+        self._classes: Dict[str, Node] = {}
+        self._lines: Dict[Path, List[str]] = {}
 
-    def read(self, steps: Iterable[Step]) -> "ClassCards":
-        """Take the terms each of steps links, as the line it was read from writes them; these cards."""
+    def read(self, steps: Iterable[Node]) -> "ClassCards":
+        """Take each class steps name or invoke, and the classes each of those works with; these cards."""
         for step in steps:
-            self._read_step(step)
+            for term, named in self._terms_of(step):
+                self._named.setdefault(term, Counter())[self.key_of(named)] += 1
+                self._take(named)
+        for held in list(self._classes.values()):
+            for other in self._associated(held):
+                self._take(other)
         return self
 
+    def key_of(self, class_node: Node) -> str:
+        return class_node.node_id
+
+    def classes(self) -> List[Node]:
+        """The class of every card, in the order each was first taken."""
+        return list(self._classes.values())
+
     def terms_in(self, text: str) -> Dict[str, str]:
-        """Each linked term text names as a whole word, longest term first, with the key of the card it opens."""
-        if not self._linked:
+        """Each term a step names a class by that text says as a whole word, longest first, with the key of the card it
+        opens: a term linked once is a term wherever a step says it, as a reader knows it once it is defined."""
+        if not self._named:
             return {}
-        terms = sorted(self._linked, key=len, reverse=True)
-        pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in terms) + r")(?!\w)")
-        return {found.group(0): self._card_key_of(found.group(0)) for found in pattern.finditer(text)}
+        pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(self._named, key=len, reverse=True)) + r")(?!\w)")
+        return {found.group(0): self._named[found.group(0)].most_common(1)[0][0] for found in pattern.finditer(text)}
 
     def shown(self) -> Dict[str, Dict[str, object]]:
         """Each card a term or a card opens, by its key, once, as the explorer's data holds them."""
-        return {key: self._cards[key].shown() for key in sorted(self._cards)}
+        cards = {key: self._card_of(node) for key, node in self._classes.items()}
+        return {key: self._linked(key, cards).shown() for key in sorted(cards)}
 
-    def _card_key_of(self, term: str) -> str:
-        return self._linked[term].most_common(1)[0][0]
+    def _terms_of(self, step: Node) -> List[tuple]:
+        """Each term step names a class by, with the class: each term its ``names`` edges keep, and the name of the class
+        that owns each operation or property it invokes."""
+        if self._graph is None:
+            return []
+        found = [(term, edge.child) for edge in self._graph.edges.from_parent("names", step) for term in edge.facts.get(NAMED_TERMS, [])]
+        for edge in self._graph.edges.from_parent("invokes", step):
+            owner = self._class_of(edge.child)
+            if owner is not None:
+                found.append((owner.name, owner))
+        return found
 
-    def _read_step(self, step: Step) -> None:
-        line = step.line_as_read() if isinstance(step, MarkdownStep) else None
-        if not line or step.source is None or not step.source.file:
-            return
-        folder = (self.root / step.source.file).parent
-        for term, target in DomainTermLinks(line).targets().items():
-            key = self.key_for(folder, target)
-            if key:
-                self._linked.setdefault(term.strip(), Counter())[key] += 1
+    def _class_of(self, member: Node) -> Optional[Node]:
+        """The class that holds member: the nearest node above it of a type its practice reads as a class."""
+        above = self._graph.edges.direct_parent(member)
+        while above is not None and above.type not in above.practice.reading.class_types:
+            above = self._graph.edges.direct_parent(above)
+        return above
 
-    def key_for(self, folder: Path, target: str) -> str:
-        """The key of the card a link to target opens from folder, reading its model file the first time; empty when
-        target names no heading of a model file."""
-        path, _, anchor = target.partition("#")
-        if not anchor or not path.endswith(MODEL_FILE_SUFFIX):
-            return ""
-        model = (folder / path).resolve()
-        key = f"{self._named(model)}#{anchor}"
-        if model not in self._read_models:
-            self._read_models[model] = self._cards_of(model, anchor)
-            self._cards.update(self._read_models[model])
-        return key if key in self._cards else ""
+    def _take(self, class_node: Node) -> None:
+        self._classes.setdefault(self.key_of(class_node), class_node)
 
-    def _cards_of(self, model: Path, anchor: str) -> Dict[str, ClassCard]:
-        """The card of every heading of model at the level of the heading anchor names, each linking the others it
-        names; none when model is no file or holds no such heading."""
-        if not model.is_file():
-            return {}
-        text = model.read_text(encoding="utf-8")
-        document = MarkdownText(text)
-        headings = document.headings()
-        level = next((found[2] for found in headings if heading_anchor(found[3]) == anchor), None)
-        if level is None:
-            return {}
-        lines = text.splitlines()
-        cards: Dict[str, ClassCard] = {}
-        for found in headings:
-            if found[2] != level:
-                continue
-            section = document.anchored_lines(heading_anchor(found[3]))
-            if section is not None:
-                cards[f"{self._named(model)}#{heading_anchor(found[3])}"] = ClassCard.from_section(lines[section[0] - 1:section[1]])
-        return {key: card.linking(cards) for key, card in cards.items()}
+    def _associated(self, class_node: Node) -> List[Node]:
+        return [edge.child for kind in ASSOCIATION_EDGES for edge in self._graph.edges.from_parent(kind, class_node)
+                if edge.child.type in edge.child.practice.reading.class_types]
 
-    def _named(self, model: Path) -> str:
-        """model as a path from the root, or whole when it sits outside it."""
-        try:
-            return model.relative_to(self.root).as_posix()
-        except ValueError:
-            return model.as_posix()
+    def _card_of(self, class_node: Node) -> ClassCard:
+        stereotypes = "".join(f" «{stereotype}»" for stereotype in class_node.get_fact("stereotypes") or [])
+        language = _shown(str(class_node.get_fact("description") or "").split("\n"))
+        return ClassCard(f"{class_node.name}{stereotypes}", language, self._sections(class_node))
+
+    def _linked(self, key: str, cards: Dict[str, ClassCard]) -> ClassCard:
+        """The card of key, linking each class its class works with that has a card, in each spelling its text writes
+        the class's name, in any case, as a whole word."""
+        card = cards[key]
+        others = {other.name.casefold(): self.key_of(other) for other in self._associated(self._classes[key]) if self.key_of(other) in cards}
+        if not others:
+            return card
+        pattern = re.compile(r"(?<!\w)(" + "|".join(re.escape(name) for name in sorted(others, key=len, reverse=True)) + r")(?!\w)", re.IGNORECASE)
+        links = {found.group(1): others[found.group(1).casefold()] for found in pattern.finditer(card.text)}
+        return ClassCard(card.title, card.language, card.sections, links)
+
+    def _sections(self, class_node: Node) -> List[Dict[str, object]]:
+        """Its members in the order its source writes them, one section for each run of members that serve one
+        concept; members that serve none sit in a section with no name."""
+        members = [edge.child for kind in MEMBER_EDGES for edge in self._graph.edges.from_parent(kind, class_node)
+                   if edge.child.type not in edge.child.practice.reading.class_types]
+        members.sort(key=lambda member: member.source.start_line if member.source is not None else 0)
+        sections: List[Dict[str, object]] = []
+        for member in members:
+            concept = str(member.get_fact("concept") or "")
+            if not sections or sections[-1]["n"] != concept:
+                sections.append({"n": concept, "m": []})
+            sections[-1]["m"].append(self._member(member))
+        return sections
+
+    def _member(self, member: Node) -> Dict[str, str]:
+        """A member as the box shows it: its line, and, in a markdown model, the lines set in under it."""
+        lines = self._file_lines(member)
+        start = member.source.start_line if member.source is not None else 0
+        if not 0 < start <= len(lines):
+            return {"x": member.name, "d": ""}
+        set_in: List[str] = []
+        if member.source.file.endswith(_MARKDOWN):
+            for line in lines[start:]:
+                if not line.strip() or not line[:1].isspace():
+                    break
+                set_in.append(line)
+        return {"x": _shown([lines[start - 1].strip()]), "d": _shown(set_in)}
+
+    def _file_lines(self, member: Node) -> List[str]:
+        if member.source is None or not member.source.file:
+            return []
+        path = (Path(member.practice.reading.in_graph.source_root) / member.source.file).resolve()
+        if path not in self._lines:
+            self._lines[path] = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+        return self._lines[path]
+
+
+def _shown(lines: List[str]) -> str:
+    """lines as a reader says them (``plain_words``: no bold, italic or link marks), tabs as spaces."""
+    return "\n".join(plain_words(line).replace("\t", _TAB_AS_SPACES) for line in lines).strip("\n")

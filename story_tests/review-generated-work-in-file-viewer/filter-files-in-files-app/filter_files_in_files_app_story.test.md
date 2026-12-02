@@ -16,6 +16,45 @@ Map: [story-map.md](../../../.context/story-map.md#e-filter-files-in-files-app).
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../review-files-in-files-app/review_files_in_files_app_story.test.md#example-another-project) names it.
 
+## Story: Keep Folders Open In Files App
+
+Requested (the person, 2026-12-02): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Seen live on pml-web's main session the same day: All files opened all 515 of its folders, and opening one showed every folder under it open. Browser test: `keep-folders-open-in-files-app.story.ui_e2e_spec.py`; unit: `harness/files_app/app/files/file-bar.spec.ts`.
+
+#### Scenario: Open on All files, changed work in orange
+
+*Given* the branch of ticket checkout-flow changed *space/kanban/ticket.py*
+*When* the Person opens the Files app on checkout-flow
+*Then* All files is the scope shown
+*And* *space/kanban*, the top folder holding the changed file, shows in orange
+
+#### Scenario: Show only the top folders, each closed, as the tree shows
+
+Corrected by the person (2026-12-02): every folder starts closed, so All files shows only the top folders, as their screenshot of *src* and *tests/.context* both closed shows.
+
+*Given* the session of ticket design-review lists files in the top folder *design*, and in the folders inside it *design/.context* and *design/ux/design-canvas*
+*When* the file bar shows All files in their folders
+*Then* *design* is closed
+*And* *design/.context* and *design/ux/design-canvas* do not show
+
+#### Scenario: Open a folder one level
+
+*Given* *design* is closed, holding the folders *design/.context* and *design/ux/design-canvas*
+*When* the Person opens *design*
+*Then* *design* is open, showing *design/ux/design-canvas* closed
+
+#### Scenario: Keep each folder open or closed when the filter changes
+
+*Given* the Person opened *design*, and opened *design/.context* and closed it again
+*When* the Person lists This session, then All files again
+*Then* *design/.context* is still closed and *design* still open
+*And* *design/ux/design-canvas*, which the Person never opened, is still closed
+
+#### Scenario: Keep a folder open when the filter shows it apart from the folder it held alone
+
+*Given* the Person opened *design/ux/design-canvas/version-1/project*, shown as one row because *design/ux/design-canvas* held nothing else
+*When* a filter lists *design/ux/design-canvas/versions.json* too, so the two folders show as rows of their own
+*Then* *design/ux/design-canvas* is open
+
 ## Story: Filter Files By Format In Files App
 
 Requested 2026-11-16, the person: "Make sure design canvas is a filter option for UX, and that if selected a design canvas entry appears in the folder tree at the location where design canvas files / pointers live locally."
@@ -58,15 +97,28 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 ## Story: List Every File In Session Folders
 
-Requested (the person, 2026-11-26): an "All files" scope button, placed before the file bar's ▤ and Δ scope buttons, that shows every file and folder in the session's folders, "everything that is there, not only the files the fidelities name or the changed ones".
+Requested (the person, 2026-11-26): an "All files" scope button, placed before the file bar's ▤ and Δ scope buttons, that shows every file and folder in the session's folders, "everything that is there, not only the files the fidelities name or the changed ones". Corrected by the person (2026-12-02): "all files should respect practice filters": All files shows a file in a format selected when it belongs to a fidelity listed, and a file no fidelity declares only while no practice is selected (`SessionFiles.listed_by`, the rule `ticket.root_files` follows). Browser test: `list-all-files-for-selection.story.ui_e2e_spec.py`.
 
 #### Scenario: List every file in the session's folders
 
 *Given* the session works in *board*, and Stories writes under *board/.context* and *story_tests/checkout*
 *And* *board/notes.txt* is a file no fidelity declares
+*And* no practice is selected
 *When* the Person lists all files, pressing *All files*, the first of the scope buttons
-*Then* the file bar lists every file under *board* and under *story_tests/checkout*, *notes.txt* among them (`session.all_files`)
-*And* the stages, practices and formats selected leave none of them out
+*Then* the session reads every file under *board* and under *story_tests/checkout*, *notes.txt* among them (`session.all_files`)
+*And* each says whether the stages, practices and formats selected list it, so the file bar shows the files they list
+*And* with no practice selected they list every one of them, so the file bar lists each file once, *notes.txt* and *board/.context/story-map.md* among them
+
+#### Scenario: Leave out the files of a practice turned off
+
+Found live on pml-web's main session (2026-12-02): with Stories and DDD on and UX, Clean Engineering and BDD off, All files still listed *.claude*, *agents*, *src*, *tests* and root files such as *package.json*.
+
+*Given* the session of ticket checkout-flow has Stories and Clean Engineering on, and UX, DDD and BDD off
+*And* its project holds the story test *delete-ticket.story.shared.py*, the design canvas *design/ux/design-canvas/version-1/project/canvas.json* and *README.md*, a file no fidelity declares
+*When* the Files app opens on All files
+*Then* the file bar lists the story test, a file of Stories
+*And* it leaves out the design canvas, a file of UX, a practice turned off
+*And* it leaves out *README.md*, a file no fidelity declares, while a practice is selected
 
 #### Scenario: List each file once when roots overlap
 

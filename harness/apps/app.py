@@ -38,6 +38,8 @@ CDD_HOME_ARGUMENT = "--cdd-home"
 # How long a restarted server has to answer on one of its ports, and how often it is asked.
 RESTART_SECONDS = 30
 RESTART_CHECK_SECONDS = 0.25
+# The checkout this module is in, whose app folders an app server finds again in the code its lane's cdd server serves.
+CHECKOUT = Path(__file__).resolve().parents[2]
 # The TypeScript language adapter the install writes into the checkout, which every app's page imports as @cdd (each
 # vite.config.ts names it), so an app lists it among the folders its build reads.
 LANGUAGE_ADAPTER_FOLDER = Path(__file__).resolve().parents[2] / ".claude" / "language-adapters" / "typescript"
@@ -141,10 +143,20 @@ class AppServer:
     serves, as the board's server serves the Story UI editor, share one."""
 
     def __init__(self, script: NodeScript, ports: tuple[int, ...], probe: PortProbe | None = None, lane: ServerLane | None = None) -> None:
-        self._script = script
         self._file_ports = tuple(ports)
         self._probe = probe or PortProbe()
         self._lane = lane or ServerLane.from_home()
+        self._script = self._served(script)
+
+    def _served(self, script: NodeScript) -> NodeScript:
+        """The script in the code its lane's cdd server serves, so it runs that code whoever starts it: an install run
+        from a checkout starts the board from the pinned runtime, as the cdd server does. A script outside this checkout,
+        such as a spec's, or one the served code does not hold, runs where it is."""
+        home = self._lane.home
+        if not home.is_installed or not script.folder.resolve().is_relative_to(CHECKOUT):
+            return script
+        served = home.source / script.folder.resolve().relative_to(CHECKOUT)
+        return NodeScript(served, script.script) if (served / script.script).is_file() else script
 
     @property
     def ports(self) -> tuple[int, ...]:
@@ -179,15 +191,23 @@ class AppServer:
         is left for the chat that opens its app to start; answers whether it restarted."""
         if not self.stop():
             return False
+        self.start()
+        return True
+
+    def start(self) -> int:
+        """Start it in its folder on its own, so it outlives whoever started it and opens no console window, and wait
+        until it answers; answers the port it answers on. One already running is left as it is."""
+        running = self.port
+        if running is not None:
+            return running
         try:
-            self._start()
+            self._start_detached()
         except OSError as failed:
             raise AppServerNotRestarted(self, f"{' '.join(self.command)} did not start: {failed}") from failed
         self._wait_until(lambda: self.port is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
-        return True
+        return self.port
 
-    def _start(self) -> None:
-        """Start it in its folder on its own, so it outlives whoever started it and opens no console window."""
+    def _start_detached(self) -> None:
         subprocess.Popen(self.command, cwd=self._script.folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=_DETACHED, start_new_session=sys.platform != "win32")
 
     def stop(self) -> bool:
@@ -394,6 +414,31 @@ class AppPage:
         self.path = path
 
 
+class StoppedAppServers:
+    """The app servers an install stopped so it could replace the code they serve, each with the labels of the apps it
+    serves, to start again on that code once the install is done: nobody else starts a server a person started by hand,
+    so a board left stopped stays down until someone starts it by hand."""
+
+    def __init__(self, stopped: dict[AppServer, list[str]]) -> None:
+        self._stopped = stopped
+
+    @property
+    def labels(self) -> list[str]:
+        """The apps whose server was stopped, in the order registered."""
+        return [label for labels in self._stopped.values() for label in labels]
+
+    def start_again(self) -> list[str]:
+        """Start each stopped server again and say how each went: its apps and the port it answers on, or why it did
+        not start and how to start it by hand. One that does not start leaves the others to start."""
+        return [self._started(server, labels) for server, labels in self._stopped.items()]
+
+    def _started(self, server: AppServer, labels: list[str]) -> str:
+        try:
+            return f"{', '.join(labels)} on {server.start()}"
+        except AppServerNotRestarted as failed:
+            return f"{', '.join(labels)} did not start: {failed}"
+
+
 class Apps:
     """The one registry of apps: each module that owns an app makes it once and registers it here."""
 
@@ -409,6 +454,17 @@ class Apps:
     def registered(self) -> list[App]:
         """Every app registered, in the order registered."""
         return list(self._apps)
+
+    def stop_servers(self) -> StoppedAppServers:
+        """Stop every app's server that runs, so an install can replace the code it serves; two apps one server serves,
+        as the Kanban and the Story UI share the board's, stop it once. Answers the servers stopped, to start again."""
+        stopped: dict[AppServer, list[str]] = {}
+        for app in self._apps:
+            if app.server in stopped:
+                stopped[app.server].append(app.label)
+            elif app.server.stop():
+                stopped[app.server] = [app.label]
+        return StoppedAppServers(stopped)
 
     def named(self, label: str) -> App:
         """The registered app whose label is label, whatever its case and the spaces around it; one no module

@@ -1,9 +1,10 @@
-"""A session's file comments: what a person wrote on lines of a file in the viewer, kept in the session's work folder, and
-sent to a chat for the agent to act on. A comment is not sent, then sent, then processed once the chat's turn that
-worked on it has ended."""
+"""A session's comments: what a person wrote on lines of a file in the viewer, or on something the board shows, such as a
+violation in a report or a ticket, kept in the session's work folder, and sent to a chat for the agent to act on. A
+comment is not sent, then sent, then processed once the chat's turn that worked on it has ended."""
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypedDict
 
@@ -28,9 +29,11 @@ FileCommentState = Literal["not_sent", "sent", "processed"]
 
 
 class CommentRecord(TypedDict, total=False):
-    """One comment as file-comments.json holds it: the lines it is on and what they held, its words, and the chat,
-    message, and file text it was sent with."""
+    """One comment as file-comments.json holds it: the lines it is on and what they held, or the anchor and words of
+    what else it is on, its words, and the chat, message, and file text it was sent with."""
 
+    subject: str
+    about: str
     path: str
     start_line: int
     end_line: int
@@ -63,36 +66,40 @@ class CommentSending:
         self.sent_text = sent_text
 
 
-class FileComment:
-    """One comment on a range of a file, with the text the range held when the comment was written; the chat and
-    message it was sent in, and the whole file's text then, once it is sent."""
+class Comment(ABC):
+    """What every comment holds, whatever it is on: its words, and the chat and message it was sent in once it is sent."""
 
     # A comment's state is read from the chat's message, never kept twice: sent until the chat is done with the message.
 
-    def __init__(self, range: Range, text: str, sending: CommentSending | None = None) -> None:
-        self._range = range
+    def __init__(self, text: str, sending: CommentSending | None = None) -> None:
         self._text = text
         self._sending = sending or CommentSending()
 
     @classmethod
-    def from_record(cls, record: CommentRecord) -> FileComment:
+    def from_record(cls, record: CommentRecord) -> FileComment | SubjectComment:
+        """The comment record holds: on a subject when it names one, else on lines of a file."""
+        sending = CommentSending(record.get("chat", ""), record.get("message", ""), record.get("sent_text", ""))
+        if "subject" in record:
+            return SubjectComment(CommentSubject(record["subject"], record.get("about", "")), record["text"], sending)
         range = Range(record["path"], LineSpan(record["start_line"], record["end_line"]), record["selected_text"])
-        return cls(range, record["text"], CommentSending(record.get("chat", ""), record.get("message", ""), record.get("sent_text", "")))
+        return FileComment(range, record["text"], sending)
 
     @property
-    @data_field
-    def anchor(self) -> str:
-        """The lines the comment is on, such as src/checkout/order.py:L12-L14: one comment per range of a file."""
-        return self._range.anchor
-
-    @property
-    @data_field
-    def range(self) -> Range:
-        return self._range
+    @abstractmethod
+    def anchor(self) -> str: ...
 
     @property
     def path(self) -> str:
-        return self._range.path
+        """The file the comment is on, named from the project; empty for a comment on no file."""
+        return ""
+
+    @property
+    @abstractmethod
+    def prompt(self) -> str: ...
+
+    @property
+    @abstractmethod
+    def record(self) -> CommentRecord: ...
 
     @property
     @data_field
@@ -113,23 +120,57 @@ class FileComment:
         return NOT_SENT if sent.state in _UNDELIVERED else SENT
 
     @property
+    def sent_text(self) -> str:
+        """The whole file's text as it read when the comment was sent; empty before it is sent, and for a comment on no
+        file. What the chat changed is told from it once the comment is processed."""
+        return self._sending.sent_text
+
+    @abstractmethod
+    def reworded(self, text: str) -> FileComment | SubjectComment:
+        """This comment on the same place, saying text instead, not sent: a chat that had the old words never had these."""
+
+    @abstractmethod
+    def sent_in(self, sending: CommentSending) -> FileComment | SubjectComment:
+        """This comment, sent as sending says: to its chat, in its message, while its file read its text."""
+
+    @property
+    def _sending_record(self) -> CommentRecord:
+        return {"text": self._text, "chat": self._sending.chat, "message": self._sending.message, "sent_text": self._sending.sent_text}
+
+
+class FileComment(Comment):
+    """One comment on a range of a file, with the text the range held when the comment was written; the chat and
+    message it was sent in, and the whole file's text then, once it is sent."""
+
+    def __init__(self, range: Range, text: str, sending: CommentSending | None = None) -> None:
+        super().__init__(text, sending)
+        self._range = range
+
+    @property
+    @data_field
+    def anchor(self) -> str:
+        """The lines the comment is on, such as src/checkout/order.py:L12-L14: one comment per range of a file."""
+        return self._range.anchor
+
+    @property
+    @data_field
+    def range(self) -> Range:
+        return self._range
+
+    @property
+    def path(self) -> str:
+        return self._range.path
+
+    @property
     def prompt(self) -> str:
         """What the chat reads: the file and lines with the comment, then each line of the range marked >, as the
         report's Fix marks the lines it names."""
         return "\n".join([f"{self.path}:{self._range.start_line}-{self._range.end_line}: {self._text}", *self._range.quoted])
 
-    @property
-    def sent_text(self) -> str:
-        """The whole file's text as it read when the comment was sent; empty before it is sent. What the chat changed
-        is told from it once the comment is processed."""
-        return self._sending.sent_text
-
     def reworded(self, text: str) -> FileComment:
-        """This comment on the same lines, saying text instead, not sent: a chat that had the old words never had these."""
         return FileComment(self._range, text)
 
     def sent_in(self, sending: CommentSending) -> FileComment:
-        """This comment, sent as sending says: to its chat, in its message, while the file read its text."""
         return FileComment(self._range, self._text, sending)
 
     @property
@@ -139,11 +180,65 @@ class FileComment:
             "start_line": self._range.start_line,
             "end_line": self._range.end_line,
             "selected_text": self._range.content,
-            "text": self._text,
-            "chat": self._sending.chat,
-            "message": self._sending.message,
-            "sent_text": self._sending.sent_text,
+            **self._sending_record,
         }
+
+
+class CommentSubject:
+    """Something a person comments on that is not lines of a file, such as a violation in a validation report or a
+    ticket on the board: the anchor that names it, one comment to each, and the words that tell the chat what it is,
+    which the object it names writes, since only that object knows its own context."""
+
+    def __init__(self, anchor: str, about: str) -> None:
+        self._anchor = anchor
+        self._about = about
+
+    @property
+    @data_field
+    def anchor(self) -> str:
+        """What the comment is on, such as ticket checkout-flow."""
+        return self._anchor
+
+    @property
+    @data_field
+    def about(self) -> str:
+        """What the chat is told the subject is, a line at a time: for a violation its rule, report, and place; for a
+        ticket its title, stage, and text."""
+        return self._about
+
+
+class SubjectComment(Comment):
+    """One comment on a subject that is not lines of a file, with the words that say what the subject is as they read
+    when the comment was written; the chat and message it was sent in, once it is sent."""
+
+    def __init__(self, subject: CommentSubject, text: str, sending: CommentSending | None = None) -> None:
+        super().__init__(text, sending)
+        self._subject = subject
+
+    @property
+    @data_field
+    def anchor(self) -> str:
+        return self._subject.anchor
+
+    @property
+    @data_field
+    def subject(self) -> CommentSubject:
+        return self._subject
+
+    @property
+    def prompt(self) -> str:
+        """What the chat reads: the comment on what its anchor names, then what the subject is."""
+        return "\n".join([f"Comment on {self.anchor}: {self._text}", self._subject.about])
+
+    def reworded(self, text: str) -> SubjectComment:
+        return SubjectComment(self._subject, text)
+
+    def sent_in(self, sending: CommentSending) -> SubjectComment:
+        return SubjectComment(self._subject, self._text, sending)
+
+    @property
+    def record(self) -> CommentRecord:
+        return {"subject": self.anchor, "about": self._subject.about, **self._sending_record}
 
 
 @identity("session_file")
@@ -170,8 +265,19 @@ class FileComments:
     @property
     @data_field
     def comments(self) -> list[FileComment]:
-        """Every comment, in the order written."""
-        return [FileComment.from_record(record) for record in self._file.read().get("comments", [])]
+        """Every comment on lines of a file, in the order written."""
+        return [comment for comment in self._every if isinstance(comment, FileComment)]
+
+    @property
+    @data_field
+    def subject_comments(self) -> list[SubjectComment]:
+        """Every comment on a subject that is not lines of a file, such as a violation or a ticket, in the order written."""
+        return [comment for comment in self._every if isinstance(comment, SubjectComment)]
+
+    @property
+    def _every(self) -> list[FileComment | SubjectComment]:
+        """Every comment, on files and on subjects, in the order written."""
+        return [Comment.from_record(record) for record in self._file.read().get("comments", [])]
 
     @mcp
     @agent_tool
@@ -183,10 +289,33 @@ class FileComments:
     @mcp
     @agent_tool
     @noSessionLog
+    def show(self) -> FileComments:
+        """Return every comment of the session, on lines of files and on subjects such as violations and tickets, each with whether it is not sent, sent, or processed."""
+        return self
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def about(self, subject: str) -> list[SubjectComment]:
+        """List the comments on subject, something that is not lines of a file, such as ticket checkout-flow, as its comment_subject names it, each with whether it is not sent, sent, or processed."""
+        return [comment for comment in self.subject_comments if comment.anchor == subject]
+
+    @mcp
+    @agent_tool
+    @noSessionLog
     def add(self, path: str, start_line: int, end_line: int, text: str) -> FileComments:
         """Comment text on lines start_line to end_line of path, a file named from the project, keeping what those lines hold now; a new comment on the same lines replaces the one there. Returns every comment, the new one last."""
         added = FileComment(self._session.file(path).range(start_line, end_line), text)
-        self._save([*(comment for comment in self.comments if comment.anchor != added.anchor), added])
+        self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
+        return self
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def add_about(self, subject: str, about: str, text: str) -> FileComments:
+        """Comment text on subject, something that is not lines of a file, such as ticket checkout-flow or a violation in a report, as its comment_subject names it: the anchor subject and the words about, which say what it is and go to the chat with the comment. A new comment on the same subject replaces the one there. Returns every comment, the new one last among subject_comments."""
+        added = SubjectComment(CommentSubject(subject, about), text)
+        self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
         return self
 
     @mcp
@@ -195,7 +324,7 @@ class FileComments:
     def edit(self, anchor: str, text: str) -> FileComments:
         """Change the words of the comment at anchor, such as src/checkout/order.py:L12-L14, to text, keeping its lines; the edited comment is not sent, so the chat is sent the new words. Returns every comment."""
         edited = self._held(anchor).reworded(text)
-        self._save([edited if comment.anchor == anchor else comment for comment in self.comments])
+        self._save([edited if comment.anchor == anchor else comment for comment in self._every])
         return self
 
     @mcp
@@ -203,7 +332,7 @@ class FileComments:
     @noSessionLog
     def remove(self, anchor: str) -> FileComments:
         """Delete the comment at anchor, such as src/checkout/order.py:L12-L14."""
-        self._save([comment for comment in self.comments if comment.anchor != self._held(anchor).anchor])
+        self._save([comment for comment in self._every if comment.anchor != self._held(anchor).anchor])
         return self
 
     @mcp
@@ -225,7 +354,7 @@ class FileComments:
         if not fixes:
             return self
         anchors = {fix.anchor for fix in fixes}
-        self._save([*(comment for comment in self.comments if comment.anchor not in anchors), *fixes])
+        self._save([*(comment for comment in self._every if comment.anchor not in anchors), *fixes])
         self._sent(fixes, chat)
         return self
 
@@ -234,7 +363,7 @@ class FileComments:
     @noSessionLog
     def send_open(self, chat: str) -> FileComments:
         """Send every comment not yet sent to chat, a chat's id, in one prompt; the comments already sent are not sent again."""
-        open_comments = [comment for comment in self.comments if comment.state == NOT_SENT]
+        open_comments = [comment for comment in self._every if comment.state == NOT_SENT]
         if open_comments:
             self._sent(open_comments, chat)
         return self
@@ -244,26 +373,28 @@ class FileComments:
     @noSessionLog
     def clear_processed(self) -> FileComments:
         """Delete the comments the chat has processed, keeping the ones not sent or still sent."""
-        self._save([comment for comment in self.comments if comment.state != PROCESSED])
+        self._save([comment for comment in self._every if comment.state != PROCESSED])
         return self
 
-    def _sent(self, sending: list[FileComment], chat: str) -> None:
+    def _sent(self, sending: list[FileComment | SubjectComment], chat: str) -> None:
         """Queue the comments for chat in one message, then keep each as sent in it, with its file's text as it reads
-        now; a chat that is not connected refuses the message, and the comments stay not sent."""
+        now; a chat that is not connected refuses the message, and the comments stay not sent. The message goes into the
+        chat's prompt for the person to edit and send, or straight to the chat once the repository sends fixes directly
+        (*FixSending*, the board's Send fixes directly)."""
         prompt = "\n\n".join([*(comment.prompt for comment in sending), f"session={self.session_file}"])
-        message = Chat.load(chat).mailbox.queue("fill", prompt).message
+        message = Chat.load(chat).mailbox.queue(self._session.sessions.fix_sending.kind, prompt).message
         anchors = {comment.anchor for comment in sending}
-        texts = {path: self._session.session_files.read(path).text for path in {comment.path for comment in sending}}
-        kept = [comment.sent_in(CommentSending(chat, message, texts[comment.path])) if comment.anchor in anchors else comment for comment in self.comments]
+        texts = {path: self._session.session_files.read(path).text for path in {comment.path for comment in sending} if path}
+        kept = [comment.sent_in(CommentSending(chat, message, texts.get(comment.path, ""))) if comment.anchor in anchors else comment for comment in self._every]
         self._save(kept)
 
-    def _held(self, anchor: str) -> FileComment:
-        found = next((comment for comment in self.comments if comment.anchor == anchor), None)
+    def _held(self, anchor: str) -> FileComment | SubjectComment:
+        found = next((comment for comment in self._every if comment.anchor == anchor), None)
         if found is None:
             raise FileCommentNotFoundError(anchor)
         return found
 
-    def _save(self, comments: list[FileComment]) -> None:
+    def _save(self, comments: list[FileComment | SubjectComment]) -> None:
         self._file.write({"comments": [comment.record for comment in comments]})
 
     @property

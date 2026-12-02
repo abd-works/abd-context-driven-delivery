@@ -6,6 +6,7 @@ import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '@source-view/source-callouts'
 
 import { ChatContext } from './chat-context'
+import { FixSending } from './fix-sending'
 import { FileBar, publishedOf } from './file-bar'
 import { FileBrowser } from './file-browser'
 import { FileCallouts } from './file-callouts'
@@ -52,6 +53,8 @@ export class FilesPage {
   readonly callouts: FileCallouts
   readonly frames: PageFrames
   readonly linkedFile: LinkedFile
+  // The repository's Send fixes directly, which the page's header turns and every fix and comment it sends follows.
+  readonly fixSending: FixSending
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
@@ -73,6 +76,7 @@ export class FilesPage {
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, selected => this.showNodes(selected), link.chat)
     this.guidance = new GuidanceSelector(this)
+    this.fixSending = new FixSending(this.store, api, this.notices)
   }
 
   get state() {
@@ -90,8 +94,11 @@ export class FilesPage {
     window.addEventListener('unhandledrejection', onRejection)
     void this.list()
     // A link naming no session, such as the app's bare address, has nothing to ask cdd about: list() says so.
+    // The page opens on All files, every file in the session's folders.
+    if (this.link.namesFiles) this.showScope('everything')
     if (this.link.namesFiles) void this.readPlace()
     if (this.link.namesFiles) void this.foldKeys.read()
+    if (this.link.namesFiles) void this.fixSending.read()
     if (this.link.namesFiles && !this.link.isFolder) void this.readRootFiles()
     const stopFollowing = this.follow()
     const reread = () => void this.refreshShown()
@@ -165,10 +172,9 @@ export class FilesPage {
     try {
       const byFidelity = await this.filesByFidelity(this.asked)
       this.store.change(state => ({ byFidelity, isListing: false, entries: this.shownFrom({ ...state, byFidelity }) }))
-      const entries = this.state.entries
-      const first = this.link.file || entries.find(entry => entry.exists && !isDrawio(entry.path) && !publishedOf(entry))?.path || ''
-      // The file the link names opens as the link opened it, at the line it names.
-      if (first) await this.openAt(first)
+      // The file the link names opens as the link opened it, at the line or the heading it names; a link that names
+      // none opens none, leaving the file view to say Choose a file.
+      if (this.link.file) await this.openAt(this.link.file, this.link.anchor)
     } catch (failure) {
       this.store.change(() => ({ isListing: false, problem: `The files did not list: ${reasonOf(failure)}` }))
       this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_roots' })
@@ -227,17 +233,24 @@ export class FilesPage {
   // This session lists the files the branch changed; All session files lists every file of the fidelities listed, older
   // work included. The stages, practices and formats selected filter both. Each press reads the files again, so one
   // renamed, added or deleted on disk since the page opened is listed as it is now.
-  // All files lists every file in the session's folders, read again on each press, whatever is selected.
+  // All files lists every file in the session's folders the selection shows, read again on each press.
   showScope(scope: FilesScope): void {
     this.store.change(() => ({ scope }))
     if (scope === 'everything') return void this.readEveryFile()
     if (this.link.namesFiles && !this.link.isFolder && !this.state.isListing) void this.listAgain()
   }
 
-  // Every file in the session's folders, as the session lists them for All files.
+  // Every file in the session's folders, as the session lists them for All files, each saying whether the selection
+  // shows it; read afresh, so the list is empty until the session answers.
   private async readEveryFile(): Promise<void> {
+    this.store.change(() => ({ everyFile: null }))
+    await this.listEveryFileAgain()
+  }
+
+  // Every file in the session's folders read again, keeping the list shown until the session answers, as a selection
+  // change does: which of them the selection shows is the session's to say.
+  private async listEveryFileAgain(): Promise<void> {
     try {
-      this.store.change(() => ({ everyFile: null }))
       const everyFile = (await this.session.allFiles()) ?? []
       this.store.change(() => ({ everyFile }))
     } catch (failure) {
@@ -283,6 +296,7 @@ export class FilesPage {
       this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_roots' })
     }
     if (!this.link.isFolder) await this.readRootFiles()
+    if (this.state.scope === 'everything') await this.listEveryFileAgain()
   }
 
   // Why the list is empty: the formats chosen leave out files it would list, as the session says of each file it left out
@@ -349,7 +363,7 @@ export class FilesPage {
   }
 
   // The files of the nodes selected in the graph view, each once, in the order they were selected: the first is the open
-  // file, the others open beside it. Each is read with its folds, which unfold to the nodes selected in it.
+  // file, the others open beside it. Each is read with its folds, as every file is, which unfold to the nodes selected in it.
   async showNodes(selected: SelectedNode[]): Promise<void> {
     const [first, ...others] = [...new Set(selected.map(node => node.lines.path))]
     if (!first) return
@@ -363,7 +377,8 @@ export class FilesPage {
   // A file opened below the first: one that does not read, or answers no file, is shown and told, and the others open.
   private async readBeside(path: string): Promise<SessionFileData | null> {
     try {
-      return this.withRulesAsked(await this.callouts.file(path, true, this.state.reads.crossFile))
+      const { rules, crossFile } = this.state.reads
+      return this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
     } catch (failure) {
       this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} in the Files app`, { kind: 'file_display' })
       return null
@@ -378,12 +393,14 @@ export class FilesPage {
     return selected.length || !this.showsLinkedLine ? selected : this.link.linesIn(path)
   }
 
-  private async openAt(path: string): Promise<void> {
+  private async openAt(path: string, anchor = ''): Promise<void> {
     // A whiteboard on a board in Claude opens that board: the file only points at it.
-    const entry = this.fileBar.entries.find(each => each.path === path)
+    // Whatever scope lists, the file is looked for in every list the page holds, so a link's file opens on All files too.
+    const { entries, rootFiles, everyFile } = this.state
+    const entry = [...this.fileBar.entries, ...entries, ...(rootFiles ?? []), ...(everyFile ?? [])].find(each => each.path === path)
     const published = entry ? publishedOf(entry) : null
     if (entry && published?.kind === 'whiteboard' && published.link && (await this.openPublished(entry))) return
-    this.store.change(() => ({ openPath: path, file: null, openAnchor: '' }))
+    this.store.change(() => ({ openPath: path, file: null, openAnchor: anchor }))
     // A .drawio file shows in the draw.io editor beside the file list, which reads the file itself.
     if (isDrawio(path)) return this.stopRefreshing()
     await this.refreshOpen()
@@ -403,8 +420,7 @@ export class FilesPage {
     if (isWhiteboard(path)) return
     try {
       const { rules, crossFile } = this.state.reads
-      // A file opened from the graph view needs the folds its graph places, which only a read with rules answers.
-      const file = this.withRulesAsked(await this.callouts.file(path, rules || this.state.graph.selected.length > 0, crossFile))
+      const file = this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
       if (this.state.openPath !== path) return
       this.store.change(() => ({ file, problem: '' }))
       if (file) this.notices.fixes.showMissingLinksOf(file)
@@ -415,8 +431,7 @@ export class FilesPage {
     }
   }
 
-  // The file as the page shows it: a file opened from the graph is read with its rules for the folds the graph places,
-  // and its broken rules show only while Rules or Cross-file is on.
+  // The file as the page shows it: its broken rules show only while Rules or Cross-file is on.
   private withRulesAsked(file: SessionFileData | null): SessionFileData | null {
     const { rules, crossFile } = this.state.reads
     return file && !rules && !crossFile ? { ...file, violations: [] } : file

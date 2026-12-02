@@ -2,7 +2,7 @@
 
 *StoryMap* is one story map: epics, the sub-epics nested under them, the stories in each, and the increments that slice them, then each story's backgrounds and scenarios down to steps and examples. A nested epic is an epic whose parent is an epic. An increment is a thin slice: a name, an outcome, slicing notes, a decision, and the stories in that slice. Every node is a graph node (*ModelNode*), so a loaded model is also the stories practice's part of the knowledge graph.
 
-Each format is a *StoryMap* subclass with its own node subclasses, listed by `Stories` under `formats`: sketch, markdown, json, drawio, miro, python, typescript, javascript. A format's `copy_of(source)` copies any model into the format's node classes, starting from the format's `blank()` map, so the copy keeps the format's own settings (it is asked of a map, not its class, because a code format copies with its own `tests_root`; a UX map's `copy_of` is asked the same way); each epic, story, scenario, and background copied makes its parts as its class's `story_class`, `scenario_class`, `background_class`, and `step_class`. A `clone()` keeps each part's own class instead. Both read the node's one field list, `_copy_fields`. Every format meets the one format contract (*FormatAdapter*, harness/guidance), which *StoryMap* extends: `parse(text, file)` reads text in that format, `read_file(path, project, on_file)` opens a file of it, each node naming the file (`placed_in`), `opened_from(path, project)` is the map an edit to the file writes back, and `render(canonical, written)` writes a model out onto the file as it is now (*Written*). *StoryMapFiles* (`story_map_files.py`) is the one place that knows a story map's file name and a story's own file name, and finds the story map in or above a folder (`nearest`), the story map saved as JSON in it (`story_graph`, read by `JsonStoryMap.read_file`), the markdown maps below it (`markdown_below`), each story's own file below it (`story_files_below`), and the files scenarios are written in (`scenario_files_below`), entering each folder's `.context` and no folder a working-copy scan never enters (`skips_folder`). The Stories practice names itself on *StoryNode* (`StoryNode.practice_class = Stories`), so the model never imports its practice. Markdown, JSON, and the code formats carry scenarios, steps, and examples; the diagram formats (drawio, miro) stop at stories and still read increments. The Claude Design story canvas, which shows the stories on their screens, is a *DiagramStoryMap* the UX practice draws (`practices/ux/model/claude_design/story_canvas.py`).
+Each format is a *StoryMap* subclass with its own node subclasses, listed by `Stories` under `formats`: sketch, markdown, json, drawio, miro, python, typescript, javascript. A format's `copy_of(source)` copies any model into the format's node classes, starting from the format's `blank()` map, so the copy keeps the format's own settings (it is asked of a map, not its class, because a code format copies with its own `tests_root`; a UX map's `copy_of` is asked the same way); each epic, story, scenario, and background copied makes its parts as its class's `story_class`, `scenario_class`, `background_class`, and `step_class`. A `clone()` keeps each part's own class instead. Both read the node's one field list, `_copy_fields`. Every format meets the one format contract (*FormatAdapter*, harness/guidance), which *StoryMap* extends: `parse(text, file)` reads text in that format, `read_file(path, project, on_file)` opens a file of it, each node naming the file (`placed_in`), `opened_from(path, project)` is the map an edit to the file writes back, and `render(canonical, written)` writes a model out onto the file as it is now (*Written*). *StoryMapFiles* (`story_map_files.py`) is the one place that knows a story map's file name and a story's own file name, and finds the story map in or above a folder (`nearest`), the story map saved as JSON in it (`story_graph`, read by `JsonStoryMap.read_file`), the markdown maps below it (`markdown_below`), and the files scenarios are written in (`scenario_files_below`), entering each folder's `.context` and no folder a working-copy scan never enters (`skips_folder`). The Stories practice names itself on *StoryNode* (`StoryNode.practice_class = Stories`), so the model never imports its practice. Markdown, JSON, and the code formats carry scenarios, steps, and examples; the diagram formats (drawio, miro) stop at stories and still read increments. The Claude Design story canvas, which shows the stories on their screens, is a *DiagramStoryMap* the UX practice draws (`practices/ux/model/claude_design/story_canvas.py`).
 
 ```
 story_map = Stories().story_files(folder).story_map_in(folder)     # story-map.md (or .json), increments, scenarios
@@ -135,7 +135,31 @@ The scenarios a story map's stories take from the story tests that specify them:
 
 ## OpenedStoryMap / UnopenedStoryMap
 
-Where a story map was opened in a session: its file, the session's stories, its acceptance tests, and `save()`, which writes the map back and answers it. *UnopenedStoryMap* is a map read any other way: no file, no stories, and every save refused with StoryMapEditRefused.
+Where a story map was opened in a session: its file, the session's stories, `shown()`, the map as the session's knowledge graph holds its file, and `save()`, which writes the map back and answers what `shown()` answers. *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every save refused with StoryMapEditRefused.
+
+## GraphStoryMap
+
+The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what a render that draws links draws (*StoriesFormats.drawn_from_graph*). Each node sits at the path a read of one file by itself gives it, so an edit, which still goes through the map read from the file, finds the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
+
++ GraphStoryMap(tree: StoryTree, paths: list[Path], project: Path)
+	// the files, or the folders whose files, the map is made of
+----
++ story_map(): StoryMap
+	// the epics, sub-epics, stories, scenarios, steps and example rows the file holds, from the nodes' child lists and facts, each part made by GraphStoryParts; each story's acceptance tests from its places (`StoryTree.story_tests`); on a story map file, the increments of the thin slice beside it from the `increments` and `stories` edges
+
+## GraphStoryParts
+
+The parts of a story map a view of the knowledge graph's Stories nodes shows, made in one format's classes, each saying what its own node's facts say, and the node each was made from. *GraphStoryMap* and the UX practice's *StoryCanvasGraph* both make their scenarios, backgrounds, steps and example rows here, so a part shown in the Story UI and drawn on the canvas is made one way.
+
++ GraphStoryParts(tree: StoryTree, story_class: type = Story)
+	// story_class names the scenario and background classes, and theirs the step classes
+----
++ made(part: StoryNode, node: Node): StoryNode
+	// part, kept with node and given the description node keeps
++ node_of(part: StoryNode): Node | None
++ scenario(node: Node, order: int): Scenario
+	// with its steps, each step's keyword, chained steps and realization, and its outline's own example rows from their saved `row`
++ background(node: Node): Background
 
 ## Epic : StoryNode
 
@@ -309,6 +333,10 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// a field map by default
 + scope: StoryNode | None
 	// the node that shares this example: a background, a scenario, a sub-epic, an epic, or the story map
++ table_cells: dict
+	// its cells as its table writes them: a row that names it in a column of its own, such as `scenario`, keeps its columns as written; any other is named under `example` first; the heading its table sits under stays under `group`. The markdown format writes tables from it and the story explorer's example tables read it
++ row: dict[str, str]  <<data_field key="fields">>
+	// table_cells, each cell as text; the graph keeps it as the example's `row` fact
 ----
 + cells(): dict
 + clone(): Example
@@ -634,10 +662,37 @@ Each node's `record` is handed the node its parent was added as (and the file a 
 
 ## StoryMapLinks
 
-The `story-map.md` entry and story file each epic, sub-epic, and story links to.
+Where each epic, sub-epic and story of a story map drawn in a folder links, written as paths from that folder: the places each part carries from its node in the knowledge graph (*NodeLinks*). A part no node made, such as one of a map read from its file, carries none and is drawn as plain text. It walks no folder and matches no name.
 
-+ StoryMapLinks(story_map: StoryMap, root: Path)
-	// made once for the map placed in the folder root
-----
-+ story_file(story: Story): str
++ StoryMapLinks(folder: Path)
+	// the folder the drawing or document is written in
 + entry_for(node): str
+	// the node's story map entry, `story-map.md#anchor`
++ story_file(story: Story): str
+	// the story's own scenarios file, else the heading naming it in a file holding others, else its story test in code
++ target(node): LinkTarget | None
+	// a story's own file, else its entry: what a drawing's cell links to
++ story_path(story: Story): Path | None
++ screen_files(story: Story): list[tuple[str, Path]]
++ written(target: LinkTarget | None): str
++ code_link(target: LinkTarget | None): dict[str, str]
+	// the attributes the draw.io editor of VS Code and Cursor opens the target with, at its heading's line
++ relative(path: Path): str
+
+## NodeLinks
+
+The links an epic or a story's node in the knowledge graph gives the part made of it, carried on the part (`StoryNode.node_links`, copied with it into every format and across to a render's worker process in story-graph.json under `links`). Each place is a *LinkTarget*: the file, its heading's anchor and its line.
+
++ entry: LinkTarget | None
+	// the heading of the markdown story map the node was read from
++ file: LinkTarget | None
+	// a story's own scenarios file, or the heading naming it in a file holding others, else its first story test in code
++ screens: tuple[tuple[str, Path], ...]
+	// each screen a story is shown on whose prototype is a file in the folder the graph reads
+
+## GraphStoryLinks
+
+The *NodeLinks* of the knowledge graph's Stories nodes, each read from the node alone: its `Source`, the headings naming it in markdown scenarios files (`headings_of`), its story tests (`StoryTree.story_tests`) and its `shownOn` edges. A markdown file's headings are read once, for the anchors GitHub gives them.
+
++ GraphStoryLinks(tree: StoryTree)
++ of(node: Node): NodeLinks

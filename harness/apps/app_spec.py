@@ -12,7 +12,7 @@ from pathlib import Path
 from expects import be_a, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.apps.app import APPS, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppStatus, NodeScript, Npm, NpmRun, PortProbe
+from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe
 from harness.installation.data_class import data_of
 
 
@@ -101,6 +101,37 @@ class RecordingNpm(Npm):
         if made:
             (folder / made).mkdir(exist_ok=True)
         return NpmRun(0)
+
+
+class ServingLane:
+    """A lane whose cdd server serves the code in a folder, on the ports files name."""
+
+    def __init__(self, source: Path) -> None:
+        self.home = type("ServedHome", (), {"is_installed": True, "source": source})()
+
+    def app_ports(self, ports: tuple[int, ...]) -> tuple[int, ...]:
+        return ports
+
+
+class RunningServer(AppServer):
+    """An app server whose process is stubbed: it runs until stopped, and starts on its port, or refuses with why."""
+
+    def __init__(self, port: int, is_running: bool = True, refusal: str = "") -> None:
+        super().__init__(NodeScript(Path("app"), "serve.js"), (port,), NothingListening(), ServingLane(Path("served")))
+        self.is_running = is_running
+        self.refusal = refusal
+        self.starts = 0
+
+    def stop(self) -> bool:
+        was_running, self.is_running = self.is_running, False
+        return was_running
+
+    def start(self) -> int:
+        self.starts += 1
+        if self.refusal:
+            raise AppServerNotRestarted(self, self.refusal)
+        self.is_running = True
+        return self.ports[0]
 
 
 class NothingListening(PortProbe):
@@ -194,6 +225,29 @@ with description("an app's server"):
         with it("should stop nothing when stopped"):
             expect(AppServer(NodeScript(Path("app"), "serve.js"), (8778,), NothingListening()).stop()).to(equal(False))
 
+    with context("in this checkout, with its lane serving a copy that holds its script"):
+        with before.each:
+            self.served = Path(tempfile.mkdtemp(prefix="served-"))
+            (self.served / "space" / "kanban" / "app").mkdir(parents=True)
+            (self.served / "space" / "kanban" / "app" / "serve.js").write_text("", encoding="utf-8")
+
+        with after.each:
+            shutil.rmtree(self.served, ignore_errors=True)
+
+        with it("should run in the served copy, as the cdd server runs that code"):
+            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), (8778,), NothingListening(), ServingLane(self.served))
+            expect(server.folder).to(equal((self.served / "space" / "kanban" / "app").as_posix()))
+
+        with it("should run where it is when the served copy does not hold its script"):
+            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "absent.js"), (8778,), NothingListening(), ServingLane(self.served))
+            expect(server.folder).to(equal((CHECKOUT / "space" / "kanban" / "app").as_posix()))
+
+    with context("outside this checkout"):
+        with it("should run where it is"):
+            outside = Path(tempfile.gettempdir()) / "spec-app"
+            server = AppServer(NodeScript(outside, "serve.js"), (8778,), NothingListening(), ServingLane(Path(tempfile.gettempdir())))
+            expect(server.folder).to(equal(outside.as_posix()))
+
 
 with description("the registry of apps") as self:
     with before.each:
@@ -220,3 +274,49 @@ with description("the registry of apps") as self:
 
     with it("should refuse a label no module registered"):
         expect(lambda: App.load("Nowhere")).to(raise_error(AppNotRegistered))
+
+
+with description("the app servers an install stops") as self:
+    with before.each:
+        self.apps = Apps()
+        self.board = RunningServer(8778)
+        self.files = RunningServer(8790)
+        self.graph = RunningServer(8770, is_running=False)
+        for label, server in (("Kanban", self.board), ("Story UI", self.board), ("Files", self.files), ("Graph", self.graph)):
+            self.apps.register(App(label, AppPackage(Path("app")), AppPage(server)))
+
+    with it("should name each app whose server was running"):
+        expect(self.apps.stop_servers().labels).to(equal(["Kanban", "Story UI", "Files"]))
+
+    with it("should leave every server stopped"):
+        self.apps.stop_servers()
+        expect([self.board.is_running, self.files.is_running]).to(equal([False, False]))
+
+    with context("that are started again once the install is done"):
+        with it("should say each server's apps and the port it answers on"):
+            expect(self.apps.stop_servers().start_again()).to(equal(["Kanban, Story UI on 8778", "Files on 8790"]))
+
+        with it("should start a server two apps share once"):
+            self.apps.stop_servers().start_again()
+            expect(self.board.starts).to(equal(1))
+
+        with it("should leave a server that was not running stopped"):
+            self.apps.stop_servers().start_again()
+            expect(self.graph.starts).to(equal(0))
+
+    with context("one of which does not start again"):
+        with before.each:
+            self.board.refusal = "nothing answered on 8778 within 30 s"
+
+        with it("should say why it did not start and how to start it by hand"):
+            started = self.apps.stop_servers().start_again()
+            expect(started[0]).to(contain("Kanban, Story UI did not start", "nothing answered on 8778 within 30 s", "run that command in app"))
+
+        with it("should still start the others"):
+            self.apps.stop_servers().start_again()
+            expect(self.files.is_running).to(equal(True))
+
+    with context("none of which was running"):
+        with it("should have nothing to start again"):
+            stopped = Apps().stop_servers()
+            expect(stopped.start_again()).to(equal([]))

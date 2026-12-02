@@ -32,8 +32,7 @@ OnFile = Optional[Callable[[str], None]]
 class ProjectStoryFiles:
     """The story maps and story tests of one project, read by the Stories practice's formats: a folder's story map
     (``story_map_in``), the story map of files being edited (``story_map_of``), the map an edit to one file writes back
-    (``opened``), each story test with the stories it holds (``story_tests``), and the sources a story test brings
-    (``sources_of``). Every node names its file as a path from project."""
+    (``opened``), and the sources a story test brings (``sources_of``). Every node names its file as a path from project."""
 
     def __init__(self, formats, project: Path, on_file: OnFile = None) -> None:
         self._formats = formats
@@ -44,16 +43,6 @@ class ProjectStoryFiles:
     def code_readers(self) -> list[CodeStoryMap]:
         """The code formats the practice reads story tests in."""
         return [reader for reader in (self._formats.adapter(name) for name in self._formats) if isinstance(reader, CodeStoryMap)]
-
-    def story_tests(self, written: list[Path]) -> dict[str, list[str]]:
-        """Each story test among the written files, by its path from the project, with the names of the stories it
-        holds."""
-        held = {}
-        for path in sorted({file.resolve() for file in written}):
-            reader = self.reader_of(path)
-            if reader is not None:
-                held[path_from(self.project, path)] = [story.name for story in reader.story_file(path_from(self.project, path), path.read_text(encoding="utf-8"), self.project).stories]
-        return held
 
     def take_code_scenarios(self, model: StoryMap, paths: list[Path], code_project: Path) -> None:
         """Give each story of model the scenarios the story files in code among paths hold, each file named from the
@@ -70,12 +59,15 @@ class ProjectStoryFiles:
 
     def with_code_scenarios(self, model: StoryMap, root: Path) -> StoryMap:
         """model, the story map read below root, with the scenarios of every story file in code below root merged in
-        (``take_code_scenarios``); when model holds no epic, the map those story files are themselves
-        (``story_map_of``), so a project that writes its scenarios in code alone has its stories read too."""
+        (``take_code_scenarios``) and each story only those story files hold placed under the epics their folders name
+        (``_take_stories_only_code_holds``), as a read of those files alone places them; when model holds no epic, the
+        map those story files are themselves (``story_map_of``), so a project that writes its scenarios in code alone
+        has its stories read too."""
         code = self.code_story_files_in(root)
         if not model.epics:
             return self.story_map_of(code)
         self.take_code_scenarios(model, code, self.project)
+        self._take_stories_only_code_holds(model, [path.resolve() for path in code if self.reader_of(path) is not None])
         return model
 
     def code_story_files_in(self, root: Path) -> list[Path]:
@@ -165,11 +157,12 @@ class ProjectStoryFiles:
         return preferred_maps(maps + [found for found in self._maps_beside(tests + scenario_files) if found not in maps])
 
     def _take_map(self, merged: StoryMap, read: StoryMap) -> None:
-        """The epics of read onto merged, with the stories its scenarios files specify that it does not hold, each kept
-        under no epic as a read of the whole folder keeps them."""
+        """The epics of read onto merged, with the increments of the thin slice beside it and the stories its scenarios
+        files specify that it does not hold, each kept under no epic as a read of the whole folder keeps them."""
         merged.sources.take(read.sources)
         for epic in list(read.epics):
             merged.epics.append(epic)
+        merged.increments.extend(read.increments)
         merged.unplaced_stories.extend(story for story in read.unplaced_stories if story.name not in {held.name for held in merged.unplaced_stories})
 
     def _read_story_test(self, path: Path) -> StorySource:

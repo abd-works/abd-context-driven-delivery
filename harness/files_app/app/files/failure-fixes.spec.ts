@@ -31,7 +31,7 @@ class FakeFilesServer implements CddApi {
   }
 
   get sent(): Record<string, unknown>[] {
-    return this.posts.filter(post => post.path === `/chat/${CHECKOUT_CHAT}/send` && post.body.kind === 'command').map(post => post.body)
+    return this.posts.filter(post => post.path === `/chat/${CHECKOUT_CHAT}/send`).map(post => post.body)
   }
 }
 
@@ -68,9 +68,10 @@ describe('a failure the Files app shows', () => {
   })
 
   describe('with Fix pressed', () => {
-    async function fixed(chat = CHECKOUT_CHAT, isChatConnected = true) {
+    async function fixed(chat = CHECKOUT_CHAT, isChatConnected = true, sendsFixesDirectly = true) {
       const opened = page(chat)
       opened.server.isChatConnected = isChatConnected
+      opened.store.change(() => ({ sendsFixesDirectly }))
       opened.fixes.show(NOT_OPENED, OPENING, 'file_display')
       await opened.fixes.fix(NOT_OPENED)
       return { ...opened, shown: opened.store.state.failures[0]! }
@@ -91,6 +92,16 @@ describe('a failure the Files app shows', () => {
 
     it('should say the fix was sent', async () => {
       expect((await fixed()).shown.fix).toBe('sent')
+    })
+
+    describe('while the repository puts fixes in the prompt to edit', () => {
+      it("should put the fix command in the prompt of the chat that opened the page", async () => {
+        expect((await fixed(CHECKOUT_CHAT, true, false)).server.sent).toEqual([{ kind: 'fill', text: FIX_COMMAND }])
+      })
+
+      it('should say the fix waits in the prompt to edit and send', async () => {
+        expect((await fixed(CHECKOUT_CHAT, true, false)).shown.note).toBe("Put in the prompt of the chat that opened this page, to edit and send; it fixes it with these causes to check first.")
+      })
     })
 
     describe('on a page no chat opened', () => {

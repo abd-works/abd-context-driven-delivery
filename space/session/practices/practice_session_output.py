@@ -565,21 +565,32 @@ class WrittenFiles:
         claims, since a pattern such as DDD's ``{bounded_context}/{aggregate}/{aggregate}.py`` fits files of no domain.
         A page lists every file of the fidelities it shows. The session's sketch is every fidelity's, since it holds a
         section for each practice."""
-        if self._session.paths.is_sketch(file):
-            return True
-        if not (self._fidelity.declared.includes(self._session.repo.path_from_top(file)) or self._writes_code_to(file)):
-            return False
-        practice = self._fidelity.practice_guidance
-        return practice is None or practice.claims(file)
+        return bool(self.held_among([file]))
 
-    def _writes_code_to(self, file: Path) -> bool:
-        """Whether file is production code in a format this fidelity writes as a folder per module, under its root. Its
-        extension is looked at first: a page asks every fidelity about every file under the session's root, and finding
-        a file's real path asks the file system, so a file in no format it writes as code is answered without it."""
-        if not any(file.suffix in code_extensions(label) for label in self._fidelity.declared.code_folders()):
+    def held_among(self, files: Iterable[Path]) -> list[Path]:
+        """The files among files that are this fidelity's, each as ``holds`` decides it, asked in one go: a page asks
+        every fidelity about every file under the session's root, some 6,000 on a whole repository, so the extensions
+        it writes as code and the real paths of its roots are found once for all of them, not again for each file."""
+        paths = self._session.paths
+        code_suffixes = frozenset(extension for label in self._fidelity.declared.code_folders() for extension in code_extensions(label))
+        roots = [_PathText(paths.resolved(root)) for root in self._output.roots] if code_suffixes else []
+        practice = self._fidelity.practice_guidance
+        return [
+            file for file in files
+            if paths.is_sketch(file) or (self._names_or_writes_code_to(file, code_suffixes, roots) and (practice is None or practice.claims(file)))
+        ]
+
+    def _names_or_writes_code_to(self, file: Path, code_suffixes: frozenset[str], roots: list[_PathText]) -> bool:
+        """Whether one of the fidelity's outputs names file, or file is production code in a format it writes as a
+        folder per module, under one of roots, its real roots. The extension is looked at before the file's real path,
+        which asks the file system, and that real path is found once for the session (``SessionPaths.resolved``), not
+        again for every fidelity asked."""
+        if self._fidelity.declared.includes(self._session.repo.path_from_top(file)):
+            return True
+        if file.suffix not in code_suffixes:
             return False
-        roots = [root.resolve() for root in self._output.roots]
-        return any(root in file.resolve().parents for root in roots) and self._is_production_code(file.as_posix())
+        real = _PathText(self._session.paths.resolved(file))
+        return any(root.holds(real) for root in roots) and self._is_production_code(file.as_posix())
 
     def every_file(self) -> list[Path]:
         """Every file this fidelity declares that is in the session's checkout, worked on by the session or not: what a
@@ -709,6 +720,25 @@ class WrittenFiles:
         declared = PurePosixPath(name)
         placed = practice.placed_under(declared, root) if practice is not None else root / declared
         return f"{placed.as_posix()}{folder_mark}" if placed is not None else ""
+
+
+# Whether paths on this system name one file whatever their case, as Windows' do: pathlib compares them so.
+_CASE_FOLDED = os.path.normcase("Aa") != "Aa"
+
+
+class _PathText:
+    """A path as text compared the way pathlib compares paths, folded to lower case where case names no other file,
+    so whether one folder holds a file is read off the text: a page asks it of thousands of files for every fidelity,
+    and walking a path's parents makes a path for each of them."""
+
+    def __init__(self, path: Path) -> None:
+        text = str(path)
+        self.text = text.lower() if _CASE_FOLDED else text
+        self._as_folder = self.text if self.text.endswith(os.sep) else f"{self.text}{os.sep}"
+
+    def holds(self, other: _PathText) -> bool:
+        """Whether this folder is one of other's parents: other lies under it and is not it."""
+        return other.text != self.text and other.text.startswith(self._as_folder)
 
 
 def latest_version(file: Path) -> Path:

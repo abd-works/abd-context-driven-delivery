@@ -1,7 +1,6 @@
 """The walk of a story canvas's screens: each screen the explorer plays, rendered in Node at the step before its
 scenario's first Then and at its last Then, with the values each step names found or left out. Heavy: runs Node."""
 
-import json
 import tempfile
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import FixtureScreen, ScenarioSource
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
+from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.versions import CanvasVersions
@@ -197,7 +196,7 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
     story_map = story_map or _story_map()
     version = CanvasVersions(root).start_next()
     project = version.folder / "project"
-    for name, text in json.loads(ClaudeDesignStoryMap(setup=StoryCanvasSetup(ux_map=ux_map or _ux_map())).render(story_map)).items():
+    for name, text in GraphCanvas.of(story_map, ux_map or _ux_map()).files().items():
         (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
         (version.folder / name).write_text(text, encoding="utf-8")
     (project / "shop.js").write_text(_SHOP_JS, encoding="utf-8")

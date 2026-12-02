@@ -6,7 +6,7 @@ LERN's part of the Claude Design channel: the fixtures bundle a canvas screen ru
 
 ## The story runtime it needs
 
-The bundle replays each scenario through the project's own step library, `test-utils/story-test/`, by installing a story host that records each scenario's Givens and Whens instead of running them. The LERN pattern ships that runtime as `templates/test-utils/story-test/story-test.ts`; copy it into the step library folder when the project has none. `build` checks the contract first (`StoryRuntimeContract` in `story_runtime.py`) and stops with `StoryRuntimeMissing`, naming each missing piece, before it writes anything:
+The bundle replays each scenario through the project's own step library, `test-utils/story-test/`, by installing a story host that records each scenario's Givens and Whens instead of running them. The LERN pattern ships that runtime as `templates/test-utils/story-test/story-test.ts`; copy it into the step library folder when the project has none. `check` checks the contract (`StoryRuntimeContract` in `story_runtime.py`) and stops with `StoryRuntimeMissing`, a `FixturesNotBuilt`, naming each missing piece; `build` runs it before it writes anything, and the UX practice's `render_story_canvas` runs it before it reads the knowledge graph, so a render that cannot build its fixtures stops at once:
 
 - `story-test.ts` exports `installStoryHost`, `withStory`, and `storyBindings`; with `bindEntered` too (the pattern's runtime has it), a When's screen shows what the When enters.
 - The host's `it(name, fn, steps)` is given `{ whens }`, the When steps that Then runs before its body. Without them a screen past an action would show the Givens alone.
@@ -21,6 +21,13 @@ A bundle built without any of these still loads, but its fixtures skip every act
 - **`examples`** — Every example fixture export by name: outline rows, entered and expected values, refusal messages.
 - **`pasteFor(path)`** — Dev mode's seed paste for a screen path, its `{unique}` values filled.
 - **`repositories()`** — The in-memory repositories, for a screen opened before any fixture loads.
+
+## What the explorer's Test button gets
+
+`build` bundles the same entry a second time, to `canvas-tests.js` beside `canvas-fixtures.js`, as `CanvasTests`: vitest resolves there to `canvas-expect.mjs`, a real `expect` made from `@vitest/expect` and chai, with spies and a faked `Date` on `vi` (any other `vi` call fails by name). It adds about half again to the bundle, so the screens' bundle keeps the no-op `expect` and the story explorer loads the test build only when a reader presses Test.
+
+- **`test(story, scenario)`** — Runs the scenario's Thens as vitest runs them, through a second story host that runs each `beforeEach` and `it` body instead of recording it: each Then from empty stores, after the Givens and the Whens before it. Resolves to each Then, `{ step, passed, message }`, the message the failing assertion's own. The screens' bundle refuses with `CanvasBuiltWithoutExpect`, since its `expect` would pass every Then.
+- **`canTest`** — True in the test build only.
 
 ## Rules
 

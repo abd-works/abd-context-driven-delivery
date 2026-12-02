@@ -20,6 +20,7 @@ from space.session.session import Session
 from harness.process.capped_log_file import LOG_SIZE_LIMIT_BYTES
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.process.log_timestamp import LogTimestamp
+from harness.graph.graph_rebuilt import GraphRebuilt
 from space.session.session_log import LogLine
 from space.session.sessions import SERVED_SESSIONS, Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -75,6 +76,17 @@ with description("a session loop"):
 
         with it("should write nothing, leaving no folder where the worktree was"):
             expect(self.worktree.exists()).to(equal(False))
+
+    with context("whose graph a chat's call rebuilt whole"):
+        with it("should keep a graph line naming the reason and the chat"):
+            repo = Path(tempfile.mkdtemp())
+            transcript = repo / "chat.jsonl"
+            transcript.write_text("{}\n", encoding="utf-8")
+            call = ToolCall.sent({"conversation_id": "chat-g", "transcript_path": str(transcript)}, repo)
+            call.session.log.by(call.request.chat).graph_rebuilt(GraphRebuilt("the saved graph was made by other code"))
+            expect(call.session.log.path.read_text(encoding="utf-8")).to(
+                contain(f"graph rebuilt the whole graph: the saved graph was made by other code chat-g {transcript} 1")
+            )
 
     with context("marked by a tool call a chat sent"):
         with it("should point its next loop marker at that chat"):

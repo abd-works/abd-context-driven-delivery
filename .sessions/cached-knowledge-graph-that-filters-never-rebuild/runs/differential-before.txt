@@ -1,0 +1,22 @@
+a graph refreshed with the files an edit changed
+  of the LERN sample, which every practice reads in TypeScript and markdown
+    ✓ it should hold what a fresh build holds after a TypeScript class changes
+    ✓ it should hold what a fresh build holds after an operation a story's steps invoke is renamed
+    ✓ it should hold what a fresh build holds after a TypeScript file is added
+    ✓ it should hold what a fresh build holds after a TypeScript file is deleted
+    ✓ it should hold what a fresh build holds after a TypeScript file is renamed
+    ✓ it should hold what a fresh build holds after a bounded context's heading changes
+    ✓ it should hold what a fresh build holds after a story's scenario file changes
+    ✓ it should hold what a fresh build holds after the examples a story's steps observe change
+  of a slice of this repository, read in Python, markdown, and draw.io
+    ✓ it should hold what a fresh build holds after a Python class changes
+    ✓ it should hold what a fresh build holds after a Python file is added
+    ✓ it should hold what a fresh build holds after a Python file is deleted
+    ✓ it should hold what a fresh build holds after a Python file is renamed
+    ✓ it should hold what a fresh build holds after a class heading code links to changes in a model document
+    ✓ it should hold what a fresh build holds after an operation a story's steps invoke is renamed
+    ✓ it should hold what a fresh build holds after a story's scenario file changes
+    ✓ it should hold what a fresh build holds after a Python spec changes
+    ✓ it should hold what a fresh build holds after a screen stories are shown on is renamed in draw.io
+
+17 examples ran in 462.6739 seconds

@@ -278,15 +278,46 @@ with description("DrawIOBoundedContextMap"):
                 )
 
 
-with description("an aggregate view drawn in a folder that holds its domain model"):
+with description("an aggregate view drawn from the knowledge graph in the folder that holds its domain model"):
     with before.all:
         from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import class_name_in
+        from cdd_guidance.practices.ddd.ddd import Ddd
+        from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+        from harness.graph.rule_fixture import RuleFixture
         from harness.guidance.practice_formats import Written
 
-        folder = Path(tempfile.mkdtemp())
-        (folder / "domain-model.md").write_text(_MODEL, encoding="utf-8")
-        xml = DrawIOBoundedContextMap().render(MarkdownBoundedContextMap().parse(_MODEL), Written(folder=folder))
+        fixture = RuleFixture(Ddd, {".context/domain-model.md": _MODEL})
+        drawn = GraphDomainMap(fixture.practice.reading).drawn([fixture.root / ".context/domain-model.md"])
+        xml = DrawIOBoundedContextMap().render(drawn, Written(folder=fixture.root / ".context"))
         self.links = {class_name_in(holder.get("label", "")): holder.get("link", "") for holder in ET.fromstring(xml).iter("UserObject") if holder.get("link")}
 
     with it("should link each class card to its class's heading in the domain model"):
         expect(self.links["CustomerProfile"]).to(equal("domain-model.md#customerprofile-aggregate-root-entity"))
+
+
+_CART_CODE = '''\
+@aggregate_root
+@entity
+class Cart:
+    """Module: Ordering | custom · Cart"""
+
+    def add(self, book: str, quantity: int) -> None:
+        self.book = book
+'''
+
+
+with description("an aggregate view of code drawn from the knowledge graph"):
+    with before.all:
+        from cdd_guidance.practices.ddd.ddd import Ddd
+        from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+        from harness.graph.rule_fixture import RuleFixture
+        from harness.guidance.practice_formats import RenderRequest
+        from harness.markdown.format import Format
+
+        fixture = RuleFixture(Ddd, {"ordering/cart/cart.py": _CART_CODE})
+        drawn = GraphDomainMap(fixture.practice.reading).drawn([fixture.root / "ordering/cart/cart.py"])
+        fidelity = Ddd(fidelity="model").fidelities.current
+        self.text = RenderRequest(Format("drawio"), _CART_CODE, Format("python"), folder=str(fixture.root / "ordering" / "cart"), fidelity=fidelity, drawn=drawn).render().content
+
+    with it("should link each class card to the code its building block is declared in"):
+        expect('link="cart.py"' in self.text).to(equal(True))

@@ -23,6 +23,13 @@ PING_PATH = "/ping"
 MCP_PATH = "/mcp"
 # Where the stable lane's server sends a dev-lane chat's tool call for the dev lane's server to answer.
 LANE_CALL_PATH = "/lane-call"
+# Where the server is asked to finish the calls it is answering, taking no new ones, before its process is stopped.
+STOP_WHEN_IDLE_PATH = "/stop-when-idle"
+# The wait for an operation annotated ``@long_call``, for a restart, which waits for every running call to end, and for
+# a stop of the server's process, which waits as long for the calls it is answering.
+LONG_CALL_SECONDS = 600
+# How much longer than the server's own wait a stop waits for it to say its calls ended.
+_STOP_REPLY_MARGIN_SECONDS = 10
 # What one lane's server asks the other for when a chat of the other's lists its tools: the tools it serves, as data.
 BUILTIN_LIST_TOOLS = "cdd.list_tools"
 # The dev lane's home sits inside the stable lane's, in this folder, so one ``CDD_HOME`` names both.
@@ -39,6 +46,14 @@ class LaneUnreachable(Exception):
     def __init__(self, port: int, detail: str) -> None:
         super().__init__(f"the cdd server on port {port} did not answer a tool call sent from the other lane: {detail}")
         self.port = port
+
+
+class LaneConnectionReset(LaneUnreachable):
+    """The server on the other lane took a tool call and closed the connection before answering it, as one that restarts
+    or stops while answering does: the call may have run in part, so it is not sent again here."""
+
+    def __init__(self, port: int, detail: str) -> None:
+        super().__init__(port, f"it closed the connection while answering, so it restarted or stopped: {detail}")
 
 
 class PingReplyUnreadable(Exception):
@@ -131,6 +146,31 @@ class McpAddress:
             raise PingReplyUnreadable(self.port, text, "its ping reply does not say ok")
         return answer
 
+    def calls_left_after_waiting(self, wait_seconds: float) -> int | None:
+        """Ask the server on this port to take no new calls and to wait up to wait_seconds for the ones it is answering
+        to end, before its process is stopped; answers how many still run then. None when nothing on the port takes
+        the question, such as a server from before it was asked, which is then stopped as before."""
+        connection = http.client.HTTPConnection(self.HOST, self.port, timeout=wait_seconds + _STOP_REPLY_MARGIN_SECONDS)
+        try:
+            body = json.dumps({"wait_seconds": wait_seconds})
+            connection.request("POST", STOP_WHEN_IDLE_PATH, body=body, headers={"Content-Type": "application/json"})
+            reply = connection.getresponse()
+            text = reply.read().decode("utf-8", errors="replace")
+        except (OSError, http.client.HTTPException):
+            return None
+        finally:
+            connection.close()
+        return self._calls_left(reply.status, text)
+
+    def _calls_left(self, status: int, text: str) -> int | None:
+        """How many calls the server says still run; None for a reply that is not its answer."""
+        if status != 200:
+            return None
+        try:
+            return int(json.loads(text)["running_calls"])
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            return None
+
     def send_lane_call(self, call: SentCall, reply_seconds: float) -> LaneReply:
         """Hand call to the server on this port and wait up to reply_seconds for its reply: the tool's answer, or the
         failure that stopped it."""
@@ -139,6 +179,8 @@ class McpAddress:
             connection.request("POST", LANE_CALL_PATH, body=json.dumps(call.as_sent()), headers={"Content-Type": "application/json"})
             reply = connection.getresponse()
             return LaneReply.read(json.loads(reply.read().decode("utf-8")))
+        except ConnectionResetError as reset:
+            raise LaneConnectionReset(self.port, str(reset) or type(reset).__name__) from reset
         except (OSError, http.client.HTTPException, json.JSONDecodeError) as failure:
             raise LaneUnreachable(self.port, str(failure)) from failure
         finally:

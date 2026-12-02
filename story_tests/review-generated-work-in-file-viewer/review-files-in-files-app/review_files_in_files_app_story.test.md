@@ -630,6 +630,8 @@ Inherited from the graph's Unfold Calls And Classes In Source: the Files app reu
 
 #### Scenario: Fold a markdown file by its headings
 
+Changed 2026-11-30 (every-view-reads-the-knowledge-graph, refactor 3): the session answers a markdown file's heading folds (`session.file` folds of kind *section*, each named by the anchor a link names its heading by), read as every reader of markdown reads headings (`MarkdownText.sections`), and the source view folds by them in place of a heading search of its own; so this scenario has steps in the Python story tiers.
+
 *Given* checkout-flow's session holds *README.md*, whose *# Checkout* holds *## Place an order* and *## Pay*
 *When* the Person views *README.md*
 *Then* the source view offers a fold of each heading over its section, *# Checkout* over both of the others
@@ -798,6 +800,18 @@ Found on 2026-11-23 (exploratory testing, pixel-05; the person's answer: refuse 
 *And* checkout-flow's file comments hold *order.py:L12-L14* with that comment
 *And* the Person can Send File Comments To Chat with it
 
+#### Scenario: Comment on text selected in the rendered view
+
+Requested 2026-12-02, the person: "can comments work in rendered mode as well, e.g. select text, same exact thing?"
+
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows story-review's story map *review/.context/story-map.md* rendered as the page it describes
+*And* the Person has selected the text from *Handle Ticket Deletion* to *Delete Ticket*, drawn from lines 6 and 7
+*When* the Person adds the [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *name these as person goals* to the selection
+*Then* story-review's file comments hold *review/.context/story-map.md:L6-L7* with that comment, the same comment the source view keeps for those lines
+*And* a comment marker shows beside *Handle Ticket Deletion* on the rendered page, not sent
+*And* the Person can open, edit, delete and send it from that marker as from the source view's
+*But* text selected inside a callout opened in place offers no comment, since it shows another file's lines
+
 #### Scenario: Keep file comments when the page reloads
 
 *Given* checkout-flow's file comments hold *order.py:L12-L14*
@@ -855,6 +869,18 @@ session=.sessions/checkout-flow/session.json
 *Then* the *checkout-chat* queue holds one fill naming *order.py:12-14* and *order.py:30-31*, each with its lines and comment
 *And* the markers beside lines 12 and 30 show their comments as sent
 *But* *order.py:L40-L41* is not sent again
+
+#### Scenario: Send a comment straight to the chat while fixes send directly
+
+Requested 2026-12-02, the person: "toggle the chat send mode like we have in board, e.g. send to chat box so user can edit message, or send directly to chat".
+
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*And* the Person turned Send fixes directly on, in the Files app's head or the CDD Kanban's, which is one setting for the repository
+*And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
+*When* the Person sends that comment to the chat
+*Then* the *checkout-chat* queue holds a command reading the comment's lines and words, sent to run without editing, not a fill
+*And* the comment marker beside line 12 shows the comment as sent
+*But* once the Person turns Send fixes directly off again, the next comment sent waits in *checkout-chat*'s prompt as a fill
 
 #### Scenario: Keep the comment unsent when the chat is not connected
 

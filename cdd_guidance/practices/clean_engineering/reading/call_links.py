@@ -26,6 +26,7 @@ from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIB
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
+    from cdd_guidance.practices.clean_engineering.reading.code_file import SpanReach
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 _ABSTRACT_MARK = re.compile(r"@abstractmethod|^\s*(?:public\s+|protected\s+)?abstract\s", re.MULTILINE)
@@ -142,8 +143,8 @@ class CallLinks:
     can be told for is joined to nothing, and counted on its class by why (``unresolved_calls_on_outside_objects``,
     ``unresolved_calls_on_untyped_values``, ``unresolved_calls_otherwise``). Each class depends on each other class its
     members create, call, read, or name as a value (``dependsOn``), and the edge keeps how it reaches that class
-    (``reached``) and the members that do (``through``). The file the member is written in reads its body
-    (``CodeFile.reach_of``)."""
+    (``reached``) and the members that do (``through``). Each edge keeps the lines of the caller's file that name what
+    it reaches (``named_on``). The file the member is written in reads its body (``CodeFile.reach_of``)."""
 
     def __init__(self, reading: "GraphReading") -> None:
         self._reading = reading
@@ -160,24 +161,26 @@ class CallLinks:
             reach = self._index.file(caller.source.file).reach_of(self._index.span_of(caller))
             called = [member for member in dict.fromkeys(reach.members) if member is not caller]
             for member in called:
-                guessed = {JOINED_FACT: [JOINED_BY_A_GUESS]} if reach.joined_only_by_a_guess(member) else None
-                self._graph.edges.relate("invokes", caller, member, guessed)
+                guessed = {JOINED_FACT: [JOINED_BY_A_GUESS]} if reach.joined_only_by_a_guess(member) else {}
+                self._graph.edges.relate("invokes", caller, member, {**guessed, **reach.named_on(member, caller.source.start_line)})
             if not called and self._calls_nothing_by_design(caller):
                 caller.set_fact(EXEMPT_FACT, ["invokes"])
             owner = self._index.class_declaring(caller)
             if owner is not None:
-                self._depend(owner, caller, reach.classes)
+                self._depend(owner, caller, reach)
                 unjoined.setdefault(id(owner), Counter()).update(reach.unresolved_calls)
         for node in in_graph.nodes("OoadClass"):
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
 
-    def _depend(self, owner: "Node", caller: "Node", reached: "list[tuple[Node, str]]") -> None:
-        """Record that owner depends on each other class caller reaches, with how it reaches it and through caller."""
-        for other, how in reached:
+    def _depend(self, owner: "Node", caller: "Node", reach: "SpanReach") -> None:
+        """Record that owner depends on each other class caller reaches, with how it reaches it, through caller, and on
+        the lines caller names it."""
+        for other, how in reach.classes:
             if other is not owner:
-                self._graph.edges.relate("dependsOn", owner, other, {REACHED_FACT: [how], THROUGH_FACT: [caller.name]})
+                named = reach.class_named_on(other, caller.source.start_line)
+                self._graph.edges.relate("dependsOn", owner, other, {REACHED_FACT: [how], THROUGH_FACT: [caller.name], **named})
 
     def _calls_nothing_by_design(self, caller: "Node") -> bool:
         """Whether caller is a member that has nothing to call: an abstract one, whose subclasses do the work, or one

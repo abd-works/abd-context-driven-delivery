@@ -1,28 +1,35 @@
-"""Where each class card of a diagram links: the class's heading in the model document the diagram is drawn beside,
-else the code file and line the class was read from.
-
-A diagram is written in the folder of the model document it draws (``shop-model.md``, ``domain-model.md``,
-``class-model.md``), so each card links to the first heading of a model document in that folder whose words start
-with the class's name, by the anchor GitHub and VS Code give that heading. A class no heading names links to the code
-it was read from, when its source names a code file that is there. A diagram drawn for a board in Claude, which
-opens only a web address, links each place where its checkout's origin shows it.
+"""Where each class card of a diagram links: the place the class's node in the knowledge graph gives it, carried on the
+class (``OoadClass.node_place``): its heading in the model document that describes it, else the code file and line it is
+declared on (*GraphClassModel*). A class no node made, such as one of a model read from text, is drawn without a link. A
+diagram drawn for a board in Claude, which opens only a web address, links each place where its checkout's origin shows
+it.
 """
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
-from typing import Dict, NamedTuple, Optional
+from typing import NamedTuple, Optional
 
 from harness.catalog_generator.git_citation import GitCitation
-from harness.markdown.markdown import MarkdownText, heading_anchor
+from harness.markdown.format import Format
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, Module, OoadClass
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 
-# How the name of a model document ends: `shop-model.md`, `domain-model.md`, `class-model.md`.
-MODEL_DOCUMENT_ENDING = "-model.md"
-# The class a heading names: the first word of its words, `Order` in `Order <<Aggregate Root>>` or `Order : Entity`.
-_NAMED_CLASS = re.compile(r"^\W*([A-Za-z_][\w.]*)")
+
+class DrawsClassLinks:
+    """A class diagram's format, which links each class card and each module box to the place its node in the knowledge
+    graph gives it: a drawing of a model document, of module cards, of code, or of a folder of them draws its classes
+    and modules from the graph."""
+
+    def draws_links_from(self, files: list[Path]) -> bool:
+        return all(self._drawn_from_graph(path) for path in files)
+
+    def draws_links_of(self, model: object) -> bool:
+        return True
+
+    def _drawn_from_graph(self, path: Path) -> bool:
+        return path.is_dir() or path.name.endswith(MODEL_DOCUMENT_ENDING) or path.name == CARD_NAME or Format.from_extension(path.suffix).is_code
 
 
 class ClassPlace(NamedTuple):
@@ -36,45 +43,21 @@ class ClassPlace(NamedTuple):
 
 
 class ClassModelLinks:
-    """The place each class of a diagram written in folder links to: its heading in a model document there, else the
-    code it was read from; linked from the folder, or, with a citation, where the checkout's origin shows it."""
+    """The place each class of a diagram written in folder links to, as its node gives it: linked from the folder, or,
+    with a citation, where the checkout's origin shows it."""
 
     def __init__(self, folder: Path, citation: Optional[GitCitation] = None) -> None:
         self._folder = Path(folder).resolve()
         self._citation = citation
-        self._headings: Dict[str, ClassPlace] = {}
-        for document in sorted(self._folder.glob(f"*{MODEL_DOCUMENT_ENDING}")):
-            self._read_headings(document)
 
-    def place_of(self, oclass: OoadClass) -> Optional[ClassPlace]:
-        """The class's heading in a model document in the folder, else the code file and line its source names; none
-        when it has neither."""
-        return self._headings.get(oclass.name) or self._code_place(oclass)
-
-    def _read_headings(self, document: Path) -> None:
-        """Each class a heading of document names, at that heading's anchor, the first heading of a name winning; a
-        heading whose words another heading also has takes ``-1``, ``-2`` as GitHub numbers it."""
-        seen: Dict[str, int] = {}
-        for _start, _end, _level, words in MarkdownText(document.read_text(encoding="utf-8")).headings():
-            anchor = heading_anchor(words)
-            count = seen.get(anchor)
-            seen[anchor] = 0 if count is None else count + 1
-            named = _NAMED_CLASS.match(words)
-            if named is None:
-                continue
-            numbered = anchor if count is None else f"{anchor}-{count + 1}"
-            self._headings.setdefault(named.group(1), ClassPlace(document, numbered, 0, self._link(document, numbered, 0)))
-
-    def _code_place(self, oclass: OoadClass) -> Optional[ClassPlace]:
-        """The code file and line the class's source names, when that file is there and is not a markdown document."""
-        source = getattr(oclass, "source", None)
-        if source is None or not source.root or not source.file or source.file == "." or source.file.endswith(".md"):
+    def place_of(self, part: OoadClass | Module) -> Optional[ClassPlace]:
+        """The place the node of part, a class or a module, gives it, with the link to it; none for a part no node
+        made."""
+        target = part.node_place
+        if target is None:
             return None
-        path = Path(source.root, source.file).resolve()
-        if not path.is_file():
-            return None
-        line = oclass.line or source.start_line or 1
-        return ClassPlace(path, "", line, self._link(path, "", line))
+        line = 0 if target.anchor else target.line
+        return ClassPlace(target.path, target.anchor, line, self._link(target.path, target.anchor, line))
 
     def _link(self, path: Path, anchor: str, line: int) -> str:
         """The link to path at anchor, or at line in code: from the folder, or where the citation's origin shows it."""
@@ -88,4 +71,3 @@ class ClassModelLinks:
             return Path(os.path.relpath(path, self._folder)).as_posix()
         except ValueError:  # another drive on Windows
             return path.as_posix()
-

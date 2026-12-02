@@ -19,7 +19,9 @@ describe('A ticket a person clicks', () => {
   that('has its own chat open', () => {
     it('should show its chat at the top of the board', async () => {
       const { page } = await board.page()
-      await board.chat('chat-ticket', TICKET).checkIn()
+      const chat = board.chat('chat-ticket', 'abd · first words', board.root)
+      chat.openSession(TICKET)
+      await chat.checkIn()
       await page.chat.refresh()
       await page.reader.refresh()
       page.cards.open(page.board.tickets.find(ticket => ticket.name === TICKET)!)
@@ -30,7 +32,7 @@ describe('A ticket a person clicks', () => {
   that('has no chat open of its own while main has one', () => {
     it('should show main’s chat at the top of the board', async () => {
       const { page } = await board.page()
-      await board.chat('chat-main', 'main').checkIn()
+      await board.chat('chat-main', 'abd · other words', board.root).checkIn()
       await page.chat.refresh()
       await page.reader.refresh()
       page.cards.open(page.board.tickets.find(ticket => ticket.name === TICKET)!)

@@ -128,6 +128,13 @@ class RenderResult:
         return self.rendered.format
 
     @property
+    @data_field
+    def unlinked(self) -> str:
+        """Why a render that draws links drew none, since the knowledge graph held no node of what it drew; empty for a
+        render that drew its links, or draws none."""
+        return self.rendered.unlinked
+
+    @property
     def saved(self) -> list[Path]:
         """The files this render saved; none for a render that answers its content."""
         return []

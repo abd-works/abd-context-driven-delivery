@@ -207,11 +207,13 @@ _SHOP_MODEL = """# Shop model
 
 ### Order <<Aggregate Root>>
 
+------
 + number: str
 
-### Order
+### OrderLine <<Entity>>
 
-A second heading of the same words, so the anchor of the class's own heading is told apart from it.
+------
++ quantity: int
 """
 
 
@@ -222,18 +224,23 @@ def _linked_by_name(text: str) -> dict:
     return {class_name_in(holder.attrib.get("label", "")): holder.attrib.get("link", "") for holder in ET.fromstring(text).iter("UserObject") if holder.attrib.get("link")}
 
 
-with description("a class diagram drawn in a folder that holds its model document") as self:
+with description("a class diagram drawn from the knowledge graph in the folder that holds its model document") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
-        (self.folder / "shop-model.md").write_text(_SHOP_MODEL, encoding="utf-8")
-        self.text = DrawIOCleanEngineeringModel().render(_shop(), Written(folder=self.folder))
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.rule_fixture import RuleFixture
+
+        fixture = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_MODEL})
+        drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / ".context/shop-model.md"])
+        self.text = DrawIOCleanEngineeringModel().render(drawn, Written(folder=fixture.root / ".context"))
         self.links = _linked_by_name(self.text)
 
     with it("should link a class card to its class's heading in the model document beside the diagram"):
         expect(self.links["Order"]).to(equal("shop-model.md#order-aggregate-root"))
 
-    with it("should leave a class the model document has no heading for unlinked"):
-        expect("OrderLine" in self.links).to(equal(False))
+    with it("should leave a class drawn from text, which no node of the graph made, unlinked"):
+        text = DrawIOCleanEngineeringModel().render(_shop(), Written(folder=Path(tempfile.mkdtemp())))
+        expect(_linked_by_name(text)).to(equal({}))
 
     with it("should read a linked card back as its class"):
         read = DrawIOCleanEngineeringModel().parse(self.text)

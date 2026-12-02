@@ -43,7 +43,13 @@ describe('File Callouts', () => {
     it('should send the session the files listed and the node filter with the read of a file', async () => {
       const { callouts: page, session } = callouts(ROOT_FILES, ['observes'])
       await page.file(SCENARIOS, true, false)
-      expect(session.reads).toEqual([[SCENARIOS, true, false, false, [SCENARIOS, MODEL], { relationships: ['observes'] }]])
+      expect(session.reads).toEqual([[SCENARIOS, true, false, true, [SCENARIOS, MODEL], { relationships: ['observes'] }]])
+    })
+
+    it("should ask the session for the file's folds with Rules and Cross-file off, so a code file opens as an outline of its classes", async () => {
+      const { callouts: page, session } = callouts(ROOT_FILES)
+      await page.file(SCENARIOS, false, false)
+      expect(session.reads[0]?.[3]).toBe(true)
     })
 
     it('should draw the callouts the session answers, keeping none back', async () => {

@@ -413,7 +413,7 @@ A rule broken at one place: the rule and the practice that checks it, the node i
 + from_data(data: dict): Violation
 + by_rule(violations: list[Violation]): dict[str, list[Violation]]
 + is_under(prefixes: list[str]): bool
-+ in_file(location: str, file: Path): Violation
++ quoted_from(location: str, source: Source): Violation
 ---<<annotated with>>--> SourceFile
 ---<<keeps>>--> SourceLine
 

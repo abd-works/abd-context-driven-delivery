@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.location import Location
+from harness.graph.practice_reading import PracticeReading, files_read_under
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -20,12 +21,13 @@ from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDE
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_recording import StorySource, imported_files
-from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT
+from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
+from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, StoryMapFiles, is_story_map_file
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -94,6 +96,14 @@ class StoriesReading(PracticeReading):
         imports its fixtures from or the Examples table of a markdown story."""
         return node.type == EXAMPLE_TYPE
 
+    def headings_of(self, node: Node) -> list[Location]:
+        """The headings a story or an epic is written under in scenarios files other than the one it was read from (its
+        own HEADED_IN_FACT, never one of the story above it): a story's ``Story:`` heading in markdown or its story call
+        in a story test in code, a sub-epic's ``Sub-epic:`` heading, each one line."""
+        if not node.has_fact(HEADED_IN_FACT):
+            return []
+        return [Location(file, line) for file, line in node.get_fact(HEADED_IN_FACT) or []]
+
     @cached_property
     def story_tree(self) -> StoryTree:
         """The story map as this practice's graph holds it, read through its edges and saved facts: what every reader of
@@ -146,6 +156,21 @@ class StoriesReading(PracticeReading):
     def _story_files(self, on_file=None):
         """The story maps and story tests under the practice's root, each node naming its file from the root."""
         return self.practice.story_files(self.root, on_file)
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file in the folders root's story files sit in (root and, for a project's ``.context``, the story_tests
+        beside it), in a ``.context`` or not, with an ending a story map, a scenarios file, or a story test in a code
+        format the practice reads may have; each story map saved as JSON there; and the nearest story map at or above
+        root, which a map kept above it is read from."""
+        files = StoryMapFiles(root)
+        readers = self.practice.story_files(root).code_readers
+        code = {Path(ending).suffix for reader in readers for ending in reader.story_file_suffixes}
+        code |= {suffix for reader in readers if isinstance(reader, ScriptStoryMap) for suffix in reader.language.suffixes}
+        suffixes = {*STORY_MAP_SUFFIXES, *self.practice.formats.suffixes, *code}
+        found = {path for folder in files.story_folders() for path in files_read_under(folder, suffixes)}
+        found |= {path for folder in files.story_folders() for path in files_read_under(folder, {".json"}) if path.name == STORY_GRAPH_FILE}
+        nearest = files.nearest()
+        return sorted(found | ({nearest} if nearest is not None else set()))
 
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link
@@ -392,6 +417,7 @@ class StoryLinks:
         self.clean = clean
         self.graph = tree.stories.graph
         self.imported_files = ImportedFiles(Path(self.stories.in_graph.source_root), self.graph.scope.folder)
+        self.lines = StepLines(tree)
 
     @cached_property
     def modules(self) -> set:
@@ -447,7 +473,7 @@ class StoryLinks:
         matched = [member for member in matched if self._is_tested_code(member)]
         epic = self.tree.epic_of(step) if matched else None
         for operation in matched:
-            self.graph.edges.relate("invokes", step, operation)
+            self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
             self.graph.edges.relate("invokedBy", operation, step)
             module = self._module_of(operation)
             if module is not None and epic is not None:

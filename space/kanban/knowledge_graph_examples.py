@@ -68,15 +68,18 @@ BILLING_REPORT = TicketScope(
 
 
 def roots_loaded(graph: Graph, project: Path) -> dict[str, str]:
-    """Interaction: each practice tree the graph loaded, by practice, with the folders it was read from, from the
-    project: each of the practice's session roots the graph's load named."""
+    """Interaction: each practice tree the Graph app shows (its inventory), by practice, with the folders it was read
+    from, from the project: each of the practice's session roots the graph's load named."""
     named = set(graph.scope.named or [])
-    read = {practice.key: [root for root in practice.session_roots if root in named] for practice in graph.practices.chosen}
+    shown = [graph.practices.held[key] for key in graph.inventory().practices]
+    read = {practice.key: [root for root in practice.session_roots if root in named] for practice in shown}
     return {key: ", ".join(root.relative_to(project.resolve()).as_posix() for root in roots) for key, roots in read.items()}
 
 
 def files_read(graph: Graph, project: Path) -> list[str]:
-    """Interaction: every file a node the graph shows was read from, from the project."""
-    sources = (node.source for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes())
+    """Interaction: every file a node of a practice tree the Graph app shows (its inventory) was read from, from the
+    project."""
+    shown = (graph.practices.held[key] for key in graph.inventory().practices)
+    sources = (node.source for practice in shown for node in practice.reading.in_graph.nodes())
     files = (Path(source.root, source.file).resolve() for source in sources if source.file and source.root)
     return sorted({file.relative_to(project.resolve()).as_posix() for file in files if file.is_file()})

@@ -40,6 +40,8 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
     if (path.endsWith('/fidelity-files')) return this.fidelityFiles(body.fidelities as string[], (body.linked as string[] | null) ?? (body.fidelities as string[])) as Result
     if (path.endsWith('/root-files')) return this.rootFilesFor((body.linked as string[] | null) ?? []) as Result
+    // session.all_files answers the files under the root by the same rule, for every fidelity of the practices selected.
+    if (path.endsWith('/all-files')) return this.rootFilesFor(this.listed()) as Result
     return null
   }
 
@@ -344,6 +346,18 @@ describe('Head The Files App With Where The Files Are', () => {
   })
 })
 
+// The person (2026-12-02): "when we open up new file viewer we shouldn't have a file in the right panel, it should be
+// empty".
+describe('Open Files App On No File', () => {
+  it('should open no file when the link names none', async () => {
+    const server = new FakeFilesServer()
+    server.stages = ['discovery']
+    const { page, stop } = await following(server)
+    stop()
+    expect(page.state.openPath).toBe('')
+  })
+})
+
 describe('Review All Session Files Or This Session', () => {
   async function discovery(formats: string[] = [], practices = ['stories', 'ddd']): Promise<FilesPage> {
     const server = new FakeFilesServer()
@@ -355,6 +369,29 @@ describe('Review All Session Files Or This Session', () => {
     stop()
     return page
   }
+
+  // The person (2026-12-02): "all files should respect practice filters".
+  describe('that lists All files', () => {
+    it('should leave out a file of no fidelity while a practice is selected', async () => {
+      const page = await discovery()
+      page.showScope('everything')
+      await settled()
+      expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/stories-story-map.md', '.context/story-flow.md'])
+    })
+
+    it('should list the files again for the selection once a practice is turned off', async () => {
+      const server = new FakeFilesServer()
+      server.stages = ['discovery']
+      server.rootFiles = ROOT_FILES
+      const { page, stop } = await following(server)
+      page.showScope('everything')
+      await settled()
+      await page.guidance.toggle('practice', 'stories')
+      await settled()
+      stop()
+      expect(page.fileBar.entries.map(each => each.path)).toEqual([])
+    })
+  })
 
   describe('that has All session files pressed', () => {
     it('should list every file under the root of the stages and practices selected', async () => {
@@ -390,9 +427,10 @@ describe('Review All Session Files Or This Session', () => {
     })
   })
 
-  describe('that lists This session, its default', () => {
+  describe('that lists This session', () => {
     it('should list only the files the branch changed', async () => {
       const page = await discovery()
+      page.showScope('session')
       expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/story-flow.md'])
     })
   })
@@ -850,7 +888,7 @@ describe('Send Files App Failures To Chat', () => {
     describe('that the person comes back to twice', () => {
       it('should send the failure to the chat once', async () => {
         const server = new UnreadableFileServer()
-        const page = new FilesPage(server, new FilesLink(STAGE_LINK))
+        const page = new FilesPage(server, new FilesLink(`${STAGE_LINK}&file=.context/stories-story-map.md`))
         const stop = page.start()
         await settled()
         window.dispatchEvent(new Event('focus'))
@@ -1071,6 +1109,26 @@ describe('Open A File At A Line From A Link', () => {
         expect(page.linesShownIn('src/order.py')).toEqual([])
       })
     })
+  })
+})
+
+// A link in a diagram names a heading of the file it opens by its anchor (drawio-link.ts); the page opens the file at that
+// heading, found by the session's section folds of the file, as a link followed in the page is.
+describe('Open A File At A Heading From A Link', () => {
+  const HEADING_LINK = `${STAGE_LINK}&file=.context%2Fstories-story-map.md&anchor=s-author----register-agent-toolsets`
+
+  it('should read the anchor its link names', () => {
+    expect(new FilesLink(HEADING_LINK).anchor).toBe('s-author----register-agent-toolsets')
+  })
+
+  it('should read no anchor from a link that names no file', () => {
+    expect(new FilesLink(`${STAGE_LINK}&anchor=s-author`).anchor).toBe('')
+  })
+
+  it('should open the file the link names at that anchor', async () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink(HEADING_LINK))
+    await started(page)
+    expect([page.state.openPath, page.state.openAnchor]).toEqual(['.context/stories-story-map.md', 's-author----register-agent-toolsets'])
   })
 })
 

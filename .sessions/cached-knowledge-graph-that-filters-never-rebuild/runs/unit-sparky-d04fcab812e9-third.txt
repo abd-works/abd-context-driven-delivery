@@ -1,0 +1,457 @@
+﻿
+Python story tests (81)
+
+[story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate .. 
+story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes] 81 files, 26.2 s
+
+Mamba specs (431)
+
+[cdd_guidance/actions .. cdd_guidance/actions/grill_context] 6 files, 19.7 s
+
+[cdd_guidance/actions/improvement .. cdd_guidance/actions/render] 6 files, 12.4 s
+
+[cdd_guidance/actions/render .. cdd_guidance/actions/satisfy] 4 files, 15.4 s
+
+[cdd_guidance/actions/sketch .. cdd_guidance/patterns/cdd_web_domain_access] 12 files, 18.5 s
+
+[cdd_guidance/actions/validate/validate_spec.py] 1 files, 65.2 s
+
+[cdd_guidance/patterns/cdd_web_domain_access .. cdd_guidance/practices/bdd] 25 files, 14.9 s
+
+[cdd_guidance/practices/bdd .. cdd_guidance/practices/clean_engineering] 15 files, 14.6 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 6 files, 19.8 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 3 files, 29.7 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 2 files, 10.2 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 23 files, 19.1 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 6 files, 15.9 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/ddd] 3 files, 22.3 s
+
+[cdd_guidance/practices/ddd .. cdd_guidance/practices/ddd] 5 files, 7.8 s
+
+[cdd_guidance/practices/ddd .. cdd_guidance/practices/ddd] 4 files, 27.7 s
+
+[cdd_guidance/practices/ddd .. cdd_guidance/practices/ddd] 3 files, 4 s
+
+[cdd_guidance/practices/ddd .. cdd_guidance/practices/stories] 31 files, 19.5 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/stories] 13 files, 25.5 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/stories] 1 files, 25 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/stories] 2 files, 21.6 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/stories] 7 files, 6.6 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/stories] 7 files, 7 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/stories] 2 files, 8.1 s
+
+[cdd_guidance/practices/stories .. cdd_guidance/practices/ux] 15 files, 13.7 s
+
+[cdd_guidance/practices/stories/model/story_map_edits_spec.py] 1 files, 143.4 s
+
+[cdd_guidance/practices/ux .. cdd_guidance/practices/ux] 15 files, 8.1 s
+
+[cdd_guidance/practices/ux .. harness/catalog_generator] 22 files, 14 s
+
+[harness/catalog_generator .. harness/git] 21 files, 28.7 s
+
+[harness/graph .. harness/graph] 1 files, 5.4 s
+
+[harness/graph .. harness/graph] 6 files, 22.1 s
+
+[harness/graph .. harness/graph] 1 files, 24.4 s
+
+[harness/graph .. harness/guidance] 18 files, 6.6 s
+
+[harness/graph/app .. harness/graph] 7 files, 15.8 s
+
+[harness/guidance .. harness/markdown] 32 files, 29.8 s
+
+[harness/markdown .. harness/process] 15 files, 25 s
+
+[harness/process .. scripts] 11 files, 20 s
+
+[scripts/names_exist .. space/kanban] 5 files, 17.2 s
+
+[space/kanban .. space/session] 10 files, 5.6 s
+
+[space/kanban/kanban_tools_spec.py] 1 files, 42.1 s
+
+[space/session .. space/session] 1 files, 33.7 s
+
+[space/session .. space/session] 2 files, 3.6 s
+
+[space/session .. space/session/practices] 9 files, 17.4 s
+
+[space/session .. space/session/validation] 3 files, 8.1 s
+
+[space/session/practices .. space/session] 7 files, 24 s
+
+[space/session/validation .. 
+story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar] 8 files, 13.3 s
+
+[story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board .. 
+story_tests/move-work-forward-on-session-board/integrate-practice-content-editor-apps-on-board] 3 files, 12.9 s
+
+[story_tests/move-work-forward-on-session-board/maintain-tickets .. 
+story_tests/move-work-forward-on-session-board/maintain-tickets] 1 files, 15.1 s
+
+[story_tests/move-work-forward-on-session-board/maintain-tickets .. 
+story_tests/move-work-forward-on-session-board/maintain-tickets] 1 files, 19.9 s
+
+[story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy .. 
+story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy] 1 files, 14.5 s
+
+[story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy .. 
+story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy] 1 files, 16.1 s
+
+[story_tests/move-work-forward-on-session-board/see-work-on-session-board .. 
+story_tests/move-work-forward-on-session-board/see-work-on-session-board] 2 files, 17.6 s
+
+[story_tests/move-work-forward-on-session-board/steer-ticket-sessions .. 
+story_tests/move-work-forward-on-session-board/steer-ticket-sessions] 1 files, 31.1 s
+
+[story_tests/move-work-forward-on-session-board/steer-ticket-sessions .. 
+story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board] 2 files, 21.9 s
+
+[story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board .. 
+story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board] 1 files, 12.7 s
+
+[story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board .. 
+story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board] 3 files, 6.1 s
+
+[story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/valid
+ate-fidelity-outputs.story.domain.spec.py] 1 files, 35.4 s
+
+[story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app .. 
+story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app] 1 files, 13.5 s
+
+[story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore-graph-in-files-app.story.server.sp
+ec.py] 1 files, 34.9 s
+
+[story_tests/review-generated-work-in-file-viewer/review-files-in-files-app .. 
+story_tests/review-generated-work-in-file-viewer/review-files-in-files-app] 1 files, 24.2 s
+
+[story_tests/review-generated-work-in-file-viewer/review-files-in-files-app .. 
+story_tests/review-generated-work-in-file-viewer/review-files-in-files-app] 1 files, 9.8 s
+
+[story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app .. 
+story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app] 1 files, 25 s
+
+[story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app .. 
+story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app] 1 files, 5.3 s
+
+[story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph .. tools/echo] 4 files, 
+35.4 s
+
+[tools/error_display .. tools/sub_agent] 6 files, 10.1 s
+
+Over the budget in parallel, run again alone (3)
+
+[story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate .. 
+story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules] 3 files, 7.5 s
+
+Over the budget in parallel, run again alone (71)
+
+[cdd_guidance/actions/diagnose .. cdd_guidance/actions/partition] 5 files, 6.7 s
+
+[cdd_guidance/actions/render .. cdd_guidance/practices/clean_engineering] 5 files, 18.8 s
+
+[cdd_guidance/actions/validate/validate_spec.py] 1 files, 41.8 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 2 files, 13.4 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 1 files, 14 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/clean_engineering] 2 files, 6 s
+
+[cdd_guidance/practices/clean_engineering .. cdd_guidance/practices/ddd] 2 files, 5.8 s
+
+[cdd_guidance/practices/ddd .. cdd_guidance/practices/stories] 8 files, 18.7 s
+
+[cdd_guidance/practices/stories .. harness/graph/app] 15 files, 15.6 s
+
+[harness/graph .. harness/release] 9 files, 12.7 s
+
+[harness/graph/graph_spec.py] 1 files, 16.2 s
+
+[scripts/names_exist .. space/session] 8 files, 15.3 s
+
+[space/kanban/kanban_tools_spec.py] 1 files, 21 s
+
+[space/session .. tools/prompt_queue] 6 files, 12.3 s
+
+[space/session/practices .. space/session] 4 files, 9.8 s
+
+[space/session/session_spec.py] 1 files, 17.7 s
+
+Examples over the unit budget of 100 ms, run alone (make them fast, or move them to a *_heavy_spec.py):
+  cdd_guidance/actions/render/render_spec.py  (21 examples, 2.8 s)
+         216 ms  Render saving what it makes beside its source / a story map rendered to whiteboard / it should save 
+the board file beside the markdown, titled with the file's name
+         183 ms  Render saving what it makes beside its source / a story map's whiteboard file rendered to drawio with 
+no source named / it should read the file as the whiteboard its name says it is
+         169 ms  Render saving what it makes beside its source / a story map rendered to whiteboard / it should answer 
+with the writes that put the whole board on a new board in Claude
+  tools/prompt_queue/prompt_queue_spec.py  (18 examples, 2.6 s)
+         211 ms  PromptQueue / that the person sends cards to another chat / whose first card has a file attached / it 
+keeps the file, since the other chat is told where it is
+         203 ms  PromptQueue / that the person sends cards to another chat / that are selected, one done and one not / 
+it keeps a copy of the sent cards in the queue archive
+         182 ms  PromptQueue / that the person sends cards to another chat / that are selected, one done and one not / 
+it carries each card's steps with their states, and whether it is done
+  space/session/session_spec.py  (21 examples, 2.4 s)
+         140 ms  a session's guidance selection / that has Discovery and Stories selected / that has two format chips 
+pressed at the same moment / it should keep both presses, diagram on and markdown off
+         139 ms  a session / that a hook event reads / with a named session opened after the hook server started / it 
+should open the same graph on the next call in that session
+         135 ms  a session's guidance selection / that has Discovery and Stories selected / that has every stage 
+turned off / it should keep the stages chosen
+  space/session/files/session_files_spec.py  (15 examples, 2.2 s)
+         230 ms  session.delete_file / that names a folder holding a root a person added to a practice / it should 
+keep the folder and every file in it
+         192 ms  session.delete_file / that names the session's own session.json / it should refuse it and keep the 
+record
+         172 ms  session.delete_file / that names the folder holding the session's session.json / it should refuse it 
+and keep the folder
+  space/session/session_graph_spec.py  (11 examples, 1.6 s)
+         183 ms  a session's graph / asked for the lines of a class whose file has gone since the graph read it / it 
+should refuse, naming the file that is not there
+         174 ms  a session's graph / asked for the trees of both code files / it should answer the Clean Engineering 
+tree holding both classes
+         161 ms  a session's graph / asked, as the viewer asks, for a file one line longer than the viewer shows / it 
+should refuse it, naming the file, its lines and the most the viewer shows
+  space/session/practices/practice_session_output_spec.py  (9 examples, 1.3 s)
+         223 ms  a practice's root in a session / that a person adds a file to / it should keep the file itself as a 
+root of every fidelity of the practice
+         161 ms  a practice's root in a session / that a person adds a file to / it should be a root the session reads 
+its files under
+         161 ms  a practice's root in a session / that a person adds a folder to, beside the roots its fidelities have 
+/ it should be a root of every fidelity of the practice
+  harness/mcp/cdd_home_spec.py  (8 examples, 1.2 s)
+         230 ms  a cdd home's Claude Code plugins / that serves a checkout / whose board mod has since changed / it 
+should give it a new version
+         165 ms  a cdd home's Claude Code plugins / that serves a checkout / whose board mod has since changed / it 
+should publish the changed mod
+         153 ms  a cdd home's Claude Code plugins / that serves a checkout / it should list the board and prompt queue 
+mods beside the cdd plugin
+  cdd_guidance/actions/generate/generate_spec.py  (7 examples, 1.1 s)
+         208 ms  a generate action on practice guidance / with a session open / that generates two fidelities TDD 
+supplements / it should give the TDD process once
+         193 ms  a generate action on practice guidance / with a session open / that generates two fidelities TDD 
+supplements / it should open with the TDD process, before the first rule
+         188 ms  a generate action on practice guidance / with a session open / that generates BDD development for a 
+module the session writes its specs under / it should record the unit tier for that module in session.json
+  space/kanban/kanban_tools_spec.py  (8 examples, 1.1 s)
+         190 ms  the board tools / with a project whose sessions folder holds a ticket and a backlog item / that adds 
+a backlog item / it should show the item in the Backlog with its text
+         145 ms  the board tools / with a project whose sessions folder holds a ticket and a backlog item / that sets 
+a stage's limit below the tickets it holds / it should count every ticket in the stage but main, which draws no card
+         137 ms  the board tools / with a project whose sessions folder holds a ticket and a backlog item / that sets 
+a stage's limit below the tickets it holds / it should show the stage over its limit
+  cdd_guidance/practices/ux/model/claude_design/project_story_canvas_spec.py  (7 examples, 1.0 s)
+         239 ms  a project's story canvas rendered in one call / when the project keeps one canvas and it is already 
+published / rendered again after that publish, with one screen changed / it should name exactly the files that differ 
+from the publish, to publish those
+         171 ms  a project's story canvas rendered in one call / when the fixtures build / it should hand the walk the 
+prototype a production view stands beside, by the screen's slug
+         170 ms  a project's story canvas rendered in one call / when the fixtures build / it should draw every screen 
+in the canvas's one theme, named once
+  harness/graph/graph_spec.py  (4 examples, 0.6 s)
+         177 ms  a graph opened on a folder / that is refreshed with a file an action wrote / and a second file is 
+written and refreshed / it should keep the first file's classes and add the second's
+         144 ms  a graph opened on a folder / that is refreshed with a file an action wrote / and the file is deleted 
+and refreshed / it should drop its classes
+         131 ms  a graph opened on a folder / that is refreshed with the folder holding the files an action wrote / 
+and one file is moved out of the folder and the folder refreshed / it should hold only what the folder holds now
+  space/session/practices/proposed_roots_spec.py  (4 examples, 0.5 s)
+         153 ms  a fidelity's proposed roots / for the names the ticket gives / it should propose the package named 
+for Clean Engineering's code
+         141 ms  a fidelity's proposed roots / for the names the ticket gives / it should propose the sub-epic named, 
+and not its sibling, for the scenarios
+         129 ms  a fidelity's proposed roots / that an agent asks a fidelity for the roots it proposes / it should 
+answer the pieces the names name, in a project whose branch changed nothing
+  cdd_guidance/practices/stories/rules/stories_examples_spec.py  (3 examples, 0.5 s)
+         210 ms  stories TypeScript story-test examples / then-observes-an-example / it should flag a Then that names 
+no example where a domain model is written, and accept one that names it
+         148 ms  stories TypeScript story-test examples / example-role-names / it should require 
+entered/stored/expected exports
+         105 ms  stories TypeScript story-test examples / story-name-captures-system-mechanic / it should flag Handle 
+Request and accept Submit Order
+  harness/mcp/mcp_host_projects_spec.py  (3 examples, 0.4 s)
+         193 ms  a cdd server answering every chat / with calls that name different projects / with a session open in 
+each project / it should log each call in the session of the project it names
+         139 ms  a cdd server answering every chat / with calls that name different projects / with a session open in 
+each project / it should work each action in the session of the project it names
+         107 ms  a cdd server answering every chat / with calls that name different projects / it should leave the 
+other project's files out of each answer
+  cdd_guidance/practices/clean_engineering/rules/depend_toward_stability_spec.py  (3 examples, 0.4 s)
+         183 ms  a module that imports another module / through a package inside it / it should be listed on the 
+module, since a package is a part of the module that holds it
+         124 ms  a module that imports another module / that is its child module, a folder beneath it with a module 
+card of its own / it should be listed, since a child module is another module the parent relies on
+         109 ms  a module that imports another module / that is a package inside itself, a folder beneath it with no 
+module card / it should not be listed, since a module's own part is not another module it relies on
+  harness/installation/language_adapter_spec.py  (2 examples, 0.4 s)
+         292 ms  a language adapter / the installation of an annotated toolset / written in part over a folder that 
+holds files it does not write / it should leave them, since another install's toolsets may have written them
+         101 ms  a language adapter / the installation of an annotated toolset / it should keep every file it writes 
+in the install record, so clean removes them
+  story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-gr
+aph/check_code_metrics_against_clean_engineering_limits_story.test.py  (2 examples, 0.4 s)
+         207 ms  Check Code Metrics Against Clean Engineering Limits / Report a rule's failing example and pass its 
+repaired example / it Then <rule> reports the failing example
+         168 ms  Check Code Metrics Against Clean Engineering Limits / Report a rule's failing example and pass its 
+repaired example / it it reports nothing in the repaired example
+  story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_graph_rules_when_an_artifact_chang
+es_story.test.py  (2 examples, 0.4 s)
+         195 ms  Check Graph Rules When An Artifact Changes / A fixed story map leaves the chat bar's count / it the 
+chat bar counts no violation on stories-story-map
+         176 ms  Check Graph Rules When An Artifact Changes / An edited story map's broken rule is counted on the chat 
+bar / it the chat bar counts 1 violation on stories-story-map
+  space/session/validation/violation_history_spec.py  (1 examples, 0.4 s)
+         367 ms  a session's violation history / that is rebuilt from its saved reports alone / it should write the 
+history again rather than add to it
+  cdd_guidance/practices/clean_engineering/rules/code_fidelity_rules_spec.py  (2 examples, 0.4 s)
+         181 ms  a rule Clean Engineering states at the model fidelity / on a class whose operations have no bodies / 
+it should still report an operation that takes five parameters
+         179 ms  a rule Clean Engineering states at the model fidelity / on a class whose operations have no bodies / 
+it should report the class nothing uses, since a design nobody uses is one to fix
+  cdd_guidance/practices/stories/model/scenario_layouts_spec.py  (3 examples, 0.4 s)
+         148 ms  two stories written in every layout a project keeps its scenarios in / it should draw in the story 
+explorer the stories, scenarios and steps the graph reads, in every layout that writes steps
+         105 ms  two stories written in every layout a project keeps its scenarios in / it should give a validate of a 
+story's own markdown file its scenario, beside TypeScript
+         101 ms  two stories written in every layout a project keeps its scenarios in / it should give a validate of 
+the sub-epic's markdown file every scenario it writes, beside Python
+  harness/graph/graph_json_spec.py  (3 examples, 0.3 s)
+         145 ms  a graph / that has loaded a folder / it should save serialized json in the folder context
+         102 ms  a graph / that has loaded a folder / that is forced to reload / it should save the rebuilt graph
+         102 ms  a graph / that has loaded a folder / with a file changed after the saved graph was written / it 
+should read the changed file once it is refreshed
+  cdd_guidance/actions/validate/validate_spec.py  (2 examples, 0.3 s)
+         188 ms  a validate action on practice guidance / with no rule passed / it should document graph JSON in 
+validate instructions
+         136 ms  two validate calls running at once on one cdd server / it should check each call against the rules of 
+its own guidance
+  cdd_guidance/practices/tdd/rules/coverage_rules_spec.py  (2 examples, 0.3 s)
+         188 ms  a public operation TDD checks for a test in the graph / that a way the project's config names 
+reaches, as a graph rule's check, a published tool or hook, or a registered class's override / it should pass, leaving 
+listed only the helpers nothing calls
+         120 ms  a public operation TDD checks for a test in the graph / that overrides a base a catalogue scanning 
+folders holds, as a pattern's graph overlay overrides read / it should pass, leaving listed only the helper nothing 
+calls
+  cdd_guidance/practices/ddd/model/whiteboard/whiteboard_bounded_context_map_spec.py  (1 examples, 0.3 s)
+         276 ms  a DDD board saved as its file / it should title the bounded context map with its file's name, 
+bounded-context-map
+  cdd_guidance/practices/clean_engineering/rules/refuse_unreadable_input_spec.py  (2 examples, 0.3 s)
+         152 ms  a read that cannot parse what it was given / as the rule's guidance shows it, in its failing and its 
+repaired example / it should be reported in the failing example and pass in the repaired one
+         113 ms  a read that cannot parse what it was given / written in TypeScript, around JSON.parse / it should be 
+reported, and pass once it throws a named failure
+  cdd_guidance/practices/stories/scenarios_code_render_spec.py  (2 examples, 0.3 s)
+         134 ms  the story tests of Pack Orders, in a project with their story map / that are rendered to markdown 
+scenarios by their folder / it should answer a scenarios file for each story, in its sub-epic's folder
+         116 ms  the story tests of Pack Orders, in a project with their story map / that are rendered to markdown 
+scenarios by their folder / it should write a story's scenarios into its own file
+  space/session/session_log_spec.py  (2 examples, 0.2 s)
+         110 ms  a session a chat switches to / whose every practice has a chosen root / it should not ask about roots
+         110 ms  a session loop / whose log reached its size limit / it should number the next loop on from it
+  cdd_guidance/practices/practice_rules_spec.py  (1 examples, 0.2 s)
+         185 ms  how each graph rule of a practice is decided, as its rule text says it / it should be marked in the 
+document on every rule a graph rule checks, not typed there
+  harness/hooks/hook_spec.py  (1 examples, 0.2 s)
+         176 ms  a hook server answering a project that keeps its own pattern / with an edit in the project / it 
+should answer with the pattern's hook
+  cdd_guidance/practices/ddd/rules/ddd_rules_spec.py  (1 examples, 0.1 s)
+         140 ms  DDD tactical rules (python .examples) / private-method-naming on TypeScript aggregates / it should 
+not flag repository lifecycle that delegates snapshot to the aggregate
+  cdd_guidance/practices/stories/stories_spec.py  (1 examples, 0.1 s)
+         134 ms  Stories / that is constructed with fidelity scenarios / with a story test under story_tests read 
+without the story map it names, whose sub-epic holds two stories / it should hold the sub-epic with both stories the 
+map gives it
+  space/session/handoff_spec.py  (1 examples, 0.1 s)
+         119 ms  a session writing a handoff / with a project whose current session is named / it should ignore a 
+session open in another checkout
+  space/session/current_session_spec.py  (1 examples, 0.1 s)
+         113 ms  the session a tool call opens / that a chat switches to a name no session has / that asks for it to 
+be made / it should make the session and open it
+  scripts/names_exist/names_exist_spec.py  (1 examples, 0.1 s)
+         111 ms  a names check run where ruff does not run, as in a Python without the checks extra / it should 
+refuse, naming the extra to install, rather than find no undefined name
+  cdd_guidance/practices/tdd/module_tiers_spec.py  (1 examples, 0.1 s)
+         110 ms  the test tiers TDD records for a module's tests / in a session whose record names a module whose 
+folder is no longer there / it should not report a module whose folder is there
+  space/kanban/ticket_checkout_spec.py  (1 examples, 0.1 s)
+         108 ms  the worktrees and branches a checkout's sessions list / right after an activated ticket is closed 
+with its branch deleted / it should no longer list the ticket's branch
+  space/kanban/kanban_spec.py  (1 examples, 0.1 s)
+         108 ms  a ticket / that has just been started / it should give its session's path as its repository's whole 
+folder while its session works in the whole repository
+  space/session/test_tiers_spec.py  (1 examples, 0.1 s)
+         106 ms  the test tiers a session records for its modules / with the unit and server tiers recorded for a 
+module / then the web tier recorded for the same module, and the unit tier for another / it should add the tier to the 
+module's own, under the module's one path
+  space/session/session_record_spec.py  (1 examples, 0.1 s)
+         103 ms  a session's record / changed by two callers at the same moment, each through its own sessions / it 
+should keep every caller's change
+  cdd_guidance/practices/clean_engineering/measures/code_measures_spec.py  (1 examples, 0.1 s)
+         101 ms  a limit on a code measure / on a class whose measure is past its limit / it should report more 
+methods than the limit
+  cdd_guidance/practices/ux/model/story_link_spec.py  (1 examples, 0.1 s)
+         101 ms  a screen that shows stories / with the story map on the screen's graph / it should record the story 
+shown on the screen
+
+469/512 files passed
+FAILED harness/mcp/tool_calls_spec.py
+FAILED scripts/names_exist/names_exist_spec.py
+FAILED cdd_guidance/actions/render/render_spec.py
+FAILED tools/prompt_queue/prompt_queue_spec.py
+FAILED space/session/session_spec.py
+FAILED space/session/files/session_files_spec.py
+FAILED space/session/session_graph_spec.py
+FAILED space/session/practices/practice_session_output_spec.py
+FAILED harness/mcp/cdd_home_spec.py
+FAILED cdd_guidance/actions/generate/generate_spec.py
+FAILED space/kanban/kanban_tools_spec.py
+FAILED cdd_guidance/practices/ux/model/claude_design/project_story_canvas_spec.py
+FAILED harness/graph/graph_spec.py
+FAILED space/session/practices/proposed_roots_spec.py
+FAILED cdd_guidance/practices/stories/rules/stories_examples_spec.py
+FAILED harness/mcp/mcp_host_projects_spec.py
+FAILED cdd_guidance/practices/clean_engineering/rules/depend_toward_stability_spec.py
+FAILED harness/installation/language_adapter_spec.py
+FAILED story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-t
+he-graph/check_code_metrics_against_clean_engineering_limits_story.test.py
+FAILED story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_graph_rules_when_an_artifact_
+changes_story.test.py
+FAILED space/session/validation/violation_history_spec.py
+FAILED cdd_guidance/practices/clean_engineering/rules/code_fidelity_rules_spec.py
+FAILED cdd_guidance/practices/stories/model/scenario_layouts_spec.py
+FAILED harness/graph/graph_json_spec.py
+FAILED cdd_guidance/actions/validate/validate_spec.py
+FAILED cdd_guidance/practices/tdd/rules/coverage_rules_spec.py
+FAILED cdd_guidance/practices/ddd/model/whiteboard/whiteboard_bounded_context_map_spec.py
+FAILED cdd_guidance/practices/clean_engineering/rules/refuse_unreadable_input_spec.py
+FAILED cdd_guidance/practices/stories/scenarios_code_render_spec.py
+FAILED space/session/session_log_spec.py
+FAILED cdd_guidance/practices/practice_rules_spec.py
+FAILED harness/hooks/hook_spec.py
+FAILED cdd_guidance/practices/ddd/rules/ddd_rules_spec.py
+FAILED cdd_guidance/practices/stories/stories_spec.py
+FAILED space/session/handoff_spec.py
+FAILED space/session/current_session_spec.py
+FAILED cdd_guidance/practices/tdd/module_tiers_spec.py
+FAILED space/kanban/ticket_checkout_spec.py
+FAILED space/kanban/kanban_spec.py
+FAILED space/session/test_tiers_spec.py
+FAILED space/session/session_record_spec.py
+FAILED cdd_guidance/practices/clean_engineering/measures/code_measures_spec.py
+FAILED cdd_guidance/practices/ux/model/story_link_spec.py

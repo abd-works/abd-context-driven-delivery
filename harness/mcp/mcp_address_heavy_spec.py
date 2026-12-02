@@ -1,14 +1,16 @@
-"""The cdd server's port reached for real: a port where another program answers the ping with text that is not JSON, and
-one where nothing listens for a tool call the other lane hands it."""
+"""The cdd server's port reached for real: a port where another program answers the ping with text that is not JSON, one
+where nothing listens for a tool call the other lane hands it, and one whose server resets the connection while answering,
+as a server restarting under a call does."""
 
 import socket
+import struct
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.mcp.mcp_address import LaneUnreachable, McpAddress, PingReplyUnreadable
+from harness.mcp.mcp_address import LaneConnectionReset, LaneUnreachable, McpAddress, PingReplyUnreadable
 
 
 class _PlainTextPage(BaseHTTPRequestHandler):
@@ -51,6 +53,25 @@ def _serving(page: type) -> HTTPServer:
     server = HTTPServer((McpAddress.HOST, 0), page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
+
+
+class _ResettingServer:
+    """A server that takes one tool call and resets its connection without answering, as a cdd server killed for a
+    restart does: closing with a zero linger sends a reset, not an orderly close."""
+
+    def __init__(self) -> None:
+        self.listener = socket.create_server((McpAddress.HOST, 0))
+        self.port = self.listener.getsockname()[1]
+        threading.Thread(target=self._reset_one, daemon=True).start()
+
+    def _reset_one(self) -> None:
+        connection, _ = self.listener.accept()
+        connection.recv(65536)
+        connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        connection.close()
+
+    def close(self) -> None:
+        self.listener.close()
 
 
 class _SentCall:
@@ -119,3 +140,16 @@ with description("the cdd server's port reached") as self:
 
         with it("should refuse a tool call handed to it, naming the port"):
             expect(lambda: self.address.send_lane_call(_SentCall(), 2.0)).to(raise_error(LaneUnreachable, contain(f"port {self.address.port}")))
+
+    with context("that the other lane's server is meant to answer, while it resets the connection answering"):
+        with before.each:
+            self.server = _ResettingServer()
+            self.address = McpAddress(self.server.port)
+
+        with after.each:
+            self.server.close()
+
+        with it("should refuse the tool call at once, naming the port and that the server restarted or stopped"):
+            expect(lambda: self.address.send_lane_call(_SentCall(), 5.0)).to(
+                raise_error(LaneConnectionReset, contain(f"port {self.address.port}", "restarted or stopped"))
+            )

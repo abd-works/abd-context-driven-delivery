@@ -1447,7 +1447,7 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
               {columns.map((column) => (
                 <td key={column}>
                   {column in example.fields
-                    ? <ExampleCellEditor key={`${example.id}-${example.fields[column]}`} label={`${column} of ${example.fields.example}`} value={example.fields[column]!} onSave={(value) => edit(() => example.editField(column, value))} />
+                    ? <ExampleCellEditor key={`${example.id}-${example.fields[column]}`} label={`${column} of ${example.name}`} value={example.fields[column]!} onSave={(value) => edit(() => example.editField(column, value))} />
                     : null}
                 </td>
               ))}

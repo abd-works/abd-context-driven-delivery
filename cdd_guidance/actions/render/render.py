@@ -249,7 +249,7 @@ class Render(GuidanceAction):
             raise CanvasCommentNeedsAnchor(board)
         graph = self.graph
         graph.reads.hold_whole()
-        comment = CanvasComment(canvas, anchor, graph, self._stories_root(), self.session.work_root)
+        comment = CanvasComment(canvas, anchor, graph, self.session.work_root)
         answer = comment.answer
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
@@ -263,13 +263,6 @@ class Render(GuidanceAction):
         """The folders the session's UX practice writes under, where it keeps its design canvas."""
         ux = self._practice_output("ux")
         return [Path(ux.folder)] if ux is not None else []
-
-    def _stories_root(self) -> Path:
-        """The folder the session's Stories practice writes under, whose story files hold the scenarios; the work root
-        when the session has no Stories practice or its folder is not written yet."""
-        stories = self._practice_output("stories")
-        folder = Path(stories.folder) if stories is not None else None
-        return folder if folder is not None and folder.is_dir() else self.session.work_root
 
     def _stories_fidelity(self, name: str):
         """The Stories fidelity called name among the session's practices; none when the session works on no Stories."""

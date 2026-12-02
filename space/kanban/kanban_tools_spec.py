@@ -6,10 +6,11 @@ import json
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
+from expects import be_above_or_equal, be_below, be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -146,6 +147,14 @@ def judged(project: ProjectTools) -> None:
     project.report("sign-up", "stories-story-map-20261031T041200")
     (project.sessions / "sign-up" / "validation-reports" / "stories-story-map-20261031T041200.md").write_text(JUDGED_REPORT, encoding="utf-8")
 
+
+# A session folder of a few thousand files: modules of code, each part with its spec, and a module card.
+ROOT_FILES_MODULES = 40
+ROOT_FILES_PER_MODULE = 25
+# How long root_files asked again may hold the server over those files: every fidelity asked the disk for each code
+# file's real path, and its project's, again for each file, which took some 12 seconds here on a quiet machine; finding
+# each once takes under 2 there, and about 7 under the unit tier's eight parallel processes.
+ROOT_FILES_BUDGET_SECONDS = 10.0
 
 STORY_MAP_PASSED = (
     "2026-10-31T01:00:00Z generate /work stories story_map markdown stories no-chat",
@@ -315,6 +324,33 @@ with description("the board tools") as self:
                     report = self.report
                     expect(report["rules"][0]["violations"][0]["source"][0]["text"]).to(equal("pets line 10"))
 
+            # A practice can read its files from a folder of its own below the session's root, such as its .context; the
+            # saved graph keeps that folder, and each hit names its node's file from it.
+            with context("with a practice read from a folder below the session's root"):
+                with before.all:
+                    def below(project: ProjectTools) -> dict:
+                        pet_visits_reports(project)
+                        practice_root = project.root / ".context"
+                        (practice_root / "docs").mkdir(parents=True)
+                        (practice_root / "docs" / "map.md").write_text("".join(f"practice line {number}\n" for number in range(1, 21)), encoding="utf-8")
+                        (project.root / "docs").mkdir()
+                        (project.root / "docs" / "map.md").write_text("".join(f"project line {number}\n" for number in range(1, 21)), encoding="utf-8")
+                        practice = saved_practice("clean_engineering", "node-1", "docs/map.md", 12, ("domain-nouns-only", "Name the story with a verb"))
+                        practice.source_root = str(practice_root)
+                        reports = project.sessions / "pet-visits" / "validation-reports"
+                        (reports / "clean-engineering-modules-20261031T041200.json").write_text(json.dumps(saved_graph(practice)), encoding="utf-8")
+                        return modules_report(project)
+
+                    self.report = ProjectTools.answer_of(below)
+
+                with it("should name the violation's file from the project's root, through the practice's folder"):
+                    report = self.report
+                    expect(report["rules"][0]["violations"][0]["location"]).to(equal(".context/docs/map.md"))
+
+                with it("should show the source lines of the node's file in the practice's folder"):
+                    report = self.report
+                    expect(report["rules"][0]["violations"][0]["source"][0]["text"]).to(equal("practice line 10"))
+
             with it("should return exactly the fields a Violation marks as its data"):
                 report = self.report
                 expect(set(report["rules"][0]["violations"][0])).to(equal(set(DataClass(Violation).fields)))
@@ -371,6 +407,23 @@ with description("the board tools") as self:
                     with it("should still show the judged report"):
                         report = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
                         expect(report["path"]).to(equal(".sessions/pet-visits/validation-reports/stories-story-map-20261031T041200.md"))
+
+                    # A validate cut off before it saved its result, such as by its cdd server restarting, leaves the
+                    # empty report it claimed; the board shows it as not finished, never as 0 violations.
+                    with context("that was cut off before it saved its result"):
+                        with before.each:
+                            cut_off = self.project.sessions / "pet-visits" / "validation-reports" / "stories-story-map-20261031T060000.md"
+                            cut_off.write_text("", encoding="utf-8")
+                            self.cut_off = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
+
+                        with it("should show the cut-off report"):
+                            expect(self.cut_off["path"]).to(equal(".sessions/pet-visits/validation-reports/stories-story-map-20261031T060000.md"))
+
+                        with it("should say the report is not finished"):
+                            expect(self.cut_off["is_finished"]).to(equal(False))
+
+                        with it("should list no rules for it"):
+                            expect(self.cut_off["rules"]).to(equal([]))
 
                     # A judgment is a result even when validate saved no graph beside the report.
                     with context("that its agent has judged since"):
@@ -959,6 +1012,34 @@ with description("the board tools") as self:
                 with it("should name no DDD fidelity for code that only fits a DDD file pattern"):
                     expect([slug for slug in self.root_files["lib/billing/billing.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
 
+        # Reported 2026-12-02 (#116): root_files on a session working on the whole repository, some 6,000 files, held the
+        # cdd server's one interpreter for half a minute, so other chats' calls, such as board.overview, timed out. Every
+        # fidelity asked the file system for each code file's real path, and for its project's, again for each file.
+        with context("with a few thousand files under its root"):
+            with before.all:
+                def timed_root_files(project: ProjectTools) -> tuple[int, float]:
+                    sign_up(project)
+                    for module in range(ROOT_FILES_MODULES):
+                        folder = project.root / "src" / f"module_{module}"
+                        (folder / ".context").mkdir(parents=True)
+                        (folder / ".context" / "module-context.md").write_text("# Module\n", encoding="utf-8")
+                        for number in range(ROOT_FILES_PER_MODULE):
+                            (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
+                            (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
+                    project.call("ticket.root_files", ticket="sign-up")
+                    started = time.perf_counter()
+                    entries = project.call("ticket.root_files", ticket="sign-up")
+                    return len(entries), time.perf_counter() - started
+
+                self.listed, self.seconds = ProjectTools.answer_of(timed_root_files)
+
+            with it("should list every file"):
+                expect(self.listed).to(be_above_or_equal(ROOT_FILES_MODULES * (2 * ROOT_FILES_PER_MODULE + 1)))
+
+            # The chat bar asks again on every change of the selection, so it is the answer asked again that is timed.
+            with it("should answer again within its time budget, so other chats' calls on the server do not wait behind it"):
+                expect(self.seconds).to(be_below(ROOT_FILES_BUDGET_SECONDS))
+
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):
                 def acceptance_tests(project: ProjectTools) -> dict:
@@ -1210,6 +1291,26 @@ with description("the board tools") as self:
 
             with it("should count each finding of the judgment"):
                 expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 5}))
+
+        # A later validate cut off before it saved its result, such as by its cdd server restarting, leaves the empty
+        # report it claimed: the fidelity is not validated, and the board offers to validate it again.
+        with context("with a later validate cut off before it saved its result"):
+            with before.all:
+                def cut_off(project: ProjectTools) -> None:
+                    reports = project.sessions / "sign-up" / "validation-reports"
+                    reports.mkdir(parents=True, exist_ok=True)
+                    (reports / "stories-story-map-20261031T060000.md").write_text("", encoding="utf-8")
+
+                self.ticket = ticket_of(sign_up_board(*STORY_MAP_PASSED, then=cut_off), "sign-up")
+
+            with it("should name validate as the next action"):
+                expect(next_action_of(self.ticket)).to(equal("validate"))
+
+            with it("should say the fidelity's latest validate did not finish"):
+                expect(progress_in(self.ticket, "stories-story-map")["is_validate_unfinished"]).to(equal(True))
+
+            with it("should count no violations"):
+                expect(violation_counts_of(self.ticket)).to(equal({}))
 
     # (S) Person --> Send Next Fidelity Action
     with context("with a ticket whose next fidelity has violations"):

@@ -50,10 +50,11 @@ class PlainFolderServer implements CddApi {
   }
 }
 
-// The page with its files listed and order.py open, as the person finds it.
+// The page with its files listed and order.py open, listing This session, as the person finds it once they press it.
 async function pageWithOrderOpen(server: CddApi = new FakeFilesServer()): Promise<FilesPage> {
   const page = new FilesPage(server, new FilesLink(`?files=checkout-flow&fidelity=stories-story-map&file=${ORDER}`))
   page.start()()
+  page.showScope('session')
   await new Promise(resolve => setTimeout(resolve, 0))
   return page
 }
@@ -96,10 +97,10 @@ describe('Switch File Bar Between Folders And List', () => {
         expect([page.fileBar.isOpen(folderShown(page, 'src/checkout')!), named(folderShown(page, 'src/checkout'))]).toEqual([true, [CART, ORDER]])
       })
 
-      it('should keep every other folder open, as every folder starts open', async () => {
+      it('should keep every other top folder closed, as every folder starts closed', async () => {
         const page = await pageWithOrderOpen()
         page.fileBar.show('folders')
-        expect(page.fileBar.isOpen(folderShown(page, '.context')!)).toBe(true)
+        expect(page.fileBar.isOpen(folderShown(page, '.context')!)).toBe(false)
       })
 
       it('should list the files in the order the link names them once shown as a list again', async () => {
@@ -110,23 +111,27 @@ describe('Switch File Bar Between Folders And List', () => {
       })
     })
 
-    describe('that has a folder closed', () => {
-      it('should hide its files', async () => {
+    describe('that has a folder opened and closed again', () => {
+      const closedAgain = async () => {
         const page = await pageWithOrderOpen()
-        page.fileBar.toggleFolder('.context')
+        page.fileBar.toggleFolder(folderShown(page, '.context')!)
+        page.fileBar.toggleFolder(folderShown(page, '.context')!)
+        return page
+      }
+
+      it('should hide its files', async () => {
+        const page = await closedAgain()
         expect(page.fileBar.isOpen(folderShown(page, '.context')!)).toBe(false)
       })
 
       it('should show them once opened again', async () => {
-        const page = await pageWithOrderOpen()
-        page.fileBar.toggleFolder('.context')
-        page.fileBar.toggleFolder('.context')
+        const page = await closedAgain()
+        page.fileBar.toggleFolder(folderShown(page, '.context')!)
         expect(page.fileBar.isOpen(folderShown(page, '.context')!)).toBe(true)
       })
 
       it('should keep it closed once a filter changes the files listed', async () => {
-        const page = await pageWithOrderOpen()
-        page.fileBar.toggleFolder('.context')
+        const page = await closedAgain()
         page.store.change(state => ({ entries: state.entries.slice(1) }))
         page.store.change(state => ({ entries: [entry(STORY_MAP, true), ...state.entries] }))
         expect(page.fileBar.isOpen(folderShown(page, '.context')!)).toBe(false)
@@ -175,7 +180,7 @@ describe('List This Session Or All Session Files', () => {
   describe('with order.py changed and the story map and cart.py not', () => {
     const onlyOrderChanged = () => pageWithOrderOpen(new FakeFilesServer([STORY_MAP, CART]))
 
-    describe('that lists This session, its default', () => {
+    describe('that lists This session', () => {
       it('should list order.py alone', async () => {
         const page = await onlyOrderChanged()
         expect(page.fileBar.entries.map(each => each.path)).toEqual([ORDER])
@@ -201,7 +206,7 @@ describe('List This Session Or All Session Files', () => {
       return page
     }
 
-    describe('that lists This session, its default', () => {
+    describe('that lists This session', () => {
       it('should list the files its fidelities declare that are there, a file of none left out', async () => {
         const page = await plainFolder()
         expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP, ORDER, SKETCH])
@@ -212,6 +217,13 @@ describe('List This Session Or All Session Files', () => {
         expect(page.fileBar.sessionWorkCount).toBe(3)
       })
     })
+  })
+
+  // The person (2026-12-02): "all files should respect practice filters". session.all_files says which it shows.
+  it('should list in All files only the files the session says it shows', () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
+    page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))
+    expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP])
   })
 
   it('should keep a published design canvas in This session, which opens at its link', () => {
@@ -245,10 +257,96 @@ describe('folder tree of the files', () => {
   it('should open every folder down to the open file once shown as folders, a closed one included', async () => {
     const page = new FilesPage(new NestedFilesServer(), new FilesLink(`?files=checkout-flow&fidelity=clean-engineering-code&file=src/checkout/order.py`))
     page.start()()
+    page.showScope('session')
     await new Promise(resolve => setTimeout(resolve, 0))
-    page.fileBar.toggleFolder('src/checkout')
+    page.fileBar.toggleFolder(folderShown(page, 'src/checkout')!)
     page.fileBar.show('folders')
-    expect(page.state.fileBar.closedFolders).toEqual([])
+    expect(page.fileBar.isOpen(folderShown(page, 'src/checkout')!)).toBe(true)
+  })
+})
+
+// Keep Folders Open In Files App, the person 2026-12-02, as
+// story_tests/review-generated-work-in-file-viewer/filter-files-in-files-app/filter_files_in_files_app_story.test.md
+// writes it: the tree shows only its top folders, each closed, a folder opens one level, and each folder keeps the
+// state the person gave it while a filter changes the files listed.
+describe('Keep Folders Open In Files App', () => {
+  const SESSION_LOG = '.sessions/checkout-flow/session.log'
+  const CANVAS_VERSIONS = 'design/ux/design-canvas/versions.json'
+  const CANVAS = 'design/ux/design-canvas/version-1/project/canvas.json'
+  const NOTE = 'design/.context/notes.md'
+
+  // A page listing a tree of top folders, .sessions and design, each holding folders of its own.
+  function pageListing(paths: string[]): FilesPage {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
+    page.store.change(() => ({ scope: 'all', entries: paths.map(path => entry(path)) }))
+    return page
+  }
+  const isOpenAt = (page: FilesPage, path: string): boolean => page.fileBar.isOpen(folderShown(page, path)!)
+
+  describe('with a tree of nested folders', () => {
+    const page = () => pageListing([SESSION_LOG, NOTE, CANVAS_VERSIONS, CANVAS])
+
+    it('should close each top folder as the tree shows', () => {
+      const shown = page()
+      expect(['.sessions/checkout-flow', 'design'].map(path => isOpenAt(shown, path))).toEqual([false, false])
+    })
+
+    it('should close each folder inside a top folder as the tree shows', () => {
+      const shown = page()
+      expect(['design/.context', 'design/ux/design-canvas'].map(path => isOpenAt(shown, path))).toEqual([false, false])
+    })
+
+    describe('that has a folder inside a top folder opened', () => {
+      it('should open it', () => {
+        const shown = page()
+        shown.fileBar.toggleFolder(folderShown(shown, 'design/ux/design-canvas')!)
+        expect(isOpenAt(shown, 'design/ux/design-canvas')).toBe(true)
+      })
+
+      it('should keep the folder inside it closed', () => {
+        const shown = page()
+        shown.fileBar.toggleFolder(folderShown(shown, 'design/ux/design-canvas')!)
+        expect(isOpenAt(shown, 'design/ux/design-canvas/version-1/project')).toBe(false)
+      })
+
+      it('should keep it open once a filter changes the files listed', () => {
+        const shown = page()
+        shown.fileBar.toggleFolder(folderShown(shown, 'design/ux/design-canvas')!)
+        shown.store.change(state => ({ entries: state.entries.filter(each => each.path !== NOTE) }))
+        shown.store.change(state => ({ entries: [...state.entries, entry(NOTE)] }))
+        expect(isOpenAt(shown, 'design/ux/design-canvas')).toBe(true)
+      })
+
+      it('should keep it open once a filter shows it apart from the folder it held alone', () => {
+        const shown = pageListing([NOTE, CANVAS])
+        shown.fileBar.toggleFolder(folderShown(shown, 'design/ux/design-canvas/version-1/project')!)
+        shown.store.change(state => ({ entries: [...state.entries, entry(CANVAS_VERSIONS)] }))
+        expect(isOpenAt(shown, 'design/ux/design-canvas')).toBe(true)
+      })
+    })
+
+    it('should open on All files', () => {
+      const opened = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
+      opened.start()()
+      expect(opened.state.scope).toBe('everything')
+    })
+
+    it('should mark each folder holding a changed file, at any depth, and no other', () => {
+      const shown = pageListing([NOTE, CANVAS])
+      shown.store.change(state => ({ entries: [...state.entries.filter(each => each.path !== CANVAS), entry(CANVAS, true)] }))
+      expect(['design', 'design/.context'].map(path => shown.fileBar.holdsChange(folderShown(shown, path)!))).toEqual([true, false])
+    })
+
+    describe('that has a top folder opened and closed again', () => {
+      it('should keep it closed once a filter changes the files listed', () => {
+        const shown = page()
+        shown.fileBar.toggleFolder(folderShown(shown, 'design')!)
+        shown.fileBar.toggleFolder(folderShown(shown, 'design')!)
+        shown.store.change(state => ({ entries: state.entries.filter(each => each.path !== NOTE) }))
+        shown.store.change(state => ({ entries: [...state.entries, entry(NOTE)] }))
+        expect(isOpenAt(shown, 'design')).toBe(false)
+      })
+    })
   })
 })
 
@@ -335,22 +433,6 @@ describe('a whiteboard file in the file bar', () => {
     it('should be marked as a whiteboard, not missing', () => {
       expect(entryClassesOf(unpublished(WHITEBOARD, 'whiteboard'), false)).toBe('file-entry is-whiteboard')
     })
-  })
-})
-
-describe('a page whose first file is a whiteboard', () => {
-  it('should open the first file that is not published in Claude, not the whiteboard', async () => {
-    const server: CddApi = {
-      async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-        if (path.endsWith('/show')) return { practices: {} } as Result
-        if (path.endsWith('/fidelity-files')) return byFidelity(body, { whiteboard: [{ ...entry('.context/story-map.whiteboard', true), published_kind: 'whiteboard' }], markdown: [entry(STORY_MAP, true)] }) as Result
-        return null
-      },
-    }
-    const page = new FilesPage(server, new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
-    page.start()()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(page.state.openPath).toBe(STORY_MAP)
   })
 })
 

@@ -79,9 +79,13 @@ class DiagramClass(OoadClass, DiagramNode):
         return CELL_WIDTH
 
     def height(self) -> int:
-        member_count = len(self.properties) + len(self.operations)
-        folded = sum(CLASS_TITLE_HEIGHT + (len(item.properties) + len(item.operations)) * LINE_HEIGHT + 2 * SECTION_PAD for item in self.folded)
-        return max(CELL_MIN_HEIGHT, CLASS_TITLE_HEIGHT + member_count * LINE_HEIGHT + 2 * SECTION_PAD + folded)
+        folded = sum(CLASS_TITLE_HEIGHT + item.member_line_count() * LINE_HEIGHT + 2 * SECTION_PAD for item in self.folded)
+        return max(CELL_MIN_HEIGHT, CLASS_TITLE_HEIGHT + self.member_line_count() * LINE_HEIGHT + 2 * SECTION_PAD + folded)
+
+    def member_line_count(self) -> int:
+        """How many lines the card's members take: one for each member; a format that writes more lines among them, such
+        as a concept's name, counts its own."""
+        return len(self.properties) + len(self.operations)
 
     def property_lines(self) -> List[str]:
         """Each property as its card writes it, with the relationship written on it when no arrow can show it."""
@@ -127,6 +131,10 @@ class ImportedClass(DiagramClass):
 
 class DiagramModule(Module, DiagramNode):
     """Module on a page: purpose, seam, nesting, height. Channel fills the label."""
+
+    drawn_from: Optional[ClassPlace] = None
+    """Where the module is described, which its box links to: the module card its folder's node is described in; none
+    when the diagram is drawn in no folder, or no node made the module."""
 
     # How many seam terms the card lists before it ends the list with `...`.
     seam_bullets = MODULE_MAX_SEAM_BULLETS
@@ -298,3 +306,6 @@ class ModulesView:
             name: module if isinstance(module, DiagramModule) else channel.load_module_cell(module)
             for name, module in self._forest.by_name.items()
         }
+        links = channel.class_links
+        for cell in self._cells.values():
+            cell.drawn_from = links.place_of(cell) if links is not None else None

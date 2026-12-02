@@ -43,6 +43,7 @@ from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, PROGRESS_CAC
 from space.session.session_log import LogLine
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
+from space.session.files.file_comments import CommentSubject
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
@@ -95,17 +96,23 @@ def _ticket_stage_of(session: Session) -> str:
 # Before anyone chose stages for a session, its guidance selection shows its ticket's stage selected.
 GuidanceSelection.start_on_ticket_stage_with(_ticket_stage_of)
 
+# What the lines a comment's subject tells the chat are joined with.
+_LINE = "\n"
+
 
 class TicketPrompts:
     """*TicketPrompts* are what a ticket asks its chat to do for it, each naming the ticket's session, because a prompt
     runs in whichever chat it is sent to, whose open session can be another ticket's."""
 
-    def __init__(self, ticket: str, session_file: str) -> None:
-        self._ticket = ticket
-        self._session_file = session_file
+    def __init__(self, ticket: Ticket) -> None:
+        self._of = ticket
+
+    @property
+    def _ticket(self) -> str:
+        return self._of.name
 
     def _in_session(self, prompt: str) -> str:
-        return f"{prompt} session={self._session_file}"
+        return f"{prompt} session={self._of.session.session_file_from_project}"
 
     @property
     @data_field
@@ -143,6 +150,17 @@ class TicketPrompts:
             "session's latest handoff. When the switch says the session's roots are unchecked, set them up with "
             "session.set_up_roots before generating anything, so they cover exactly the pieces the ticket works on."
         )
+
+    @property
+    @data_field
+    def comment_subject(self) -> CommentSubject:
+        """What a comment on the ticket is on, and what the chat is told the ticket is: its name, title, stage, and
+        text. The comment's prompt names the ticket's session, as every file comment's does."""
+        ticket = self._of
+        about = [f"Ticket {ticket.name}, titled {ticket.title}, in {ticket.column.name}."]
+        if ticket.text.strip():
+            about.append(f"Its text: {ticket.text.strip()}")
+        return CommentSubject(f"ticket {ticket.name}", _LINE.join(about))
 
 
 class StagePlace:
@@ -193,7 +211,7 @@ class TicketCheckoutTools:
     @mcp
     @agent_tool
     def assign_chat(self, chat: str = "") -> Ticket:
-        """Make chat, the id of a connected chat, ticket's chat, kept in its session.json, so every command the board sends for ticket goes there and no chat named after it is looked for; an empty chat gives ticket back to the chat named after it."""
+        """Make chat, the id of a connected chat, ticket's chat, kept in its session.json, so every command the board sends for ticket goes there and no other chat is looked for; an empty chat gives ticket back to the chat that has its session open, or works in its worktree."""
         self.session.checkout.assign_chat(chat)
         self.forget_reads()
         return self.in_answer()
@@ -691,7 +709,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     def prompts(self) -> TicketPrompts:
         """What the ticket asks its chat to do for it, worded here beside the tools they name: split it, write its
         handoff, set up its roots, close its session, and start as its new chat."""
-        return TicketPrompts(self.name, self._session.session_file_from_project)
+        return TicketPrompts(self)
 
     @property
     @data_field
@@ -712,8 +730,9 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @data_field(key="working_chat", reference=True)
     def chat(self) -> Chat | None:
         """The connected chat the ticket works in, which every command the board sends for it goes to, sent by its id as
-        working_chat: the chat a person assigned to it, else the one named after the ticket, else the one working in its
-        worktree. None while no such chat is connected."""
+        working_chat: the chat a person assigned to it, else the one that has its session open in the repository's own
+        folder, else the one working in its worktree, each found by its id, never by its title. None while no such chat
+        is connected."""
         return self.checkout.chat
 
     @property
@@ -1071,6 +1090,10 @@ class LoggedWork:
         """This work with its latest validate failed, so validate is to do again."""
         return LoggedWork([action for action in self.done_actions if action == _generate()], True, self.lines_logged)
 
+    def not_validated(self) -> LoggedWork:
+        """This work with its latest validate not finished, so validate is to do again and no violations are known."""
+        return LoggedWork([action for action in self.done_actions if action != _validate()], False, self.lines_logged)
+
     def validated(self, steps: list[str]) -> LoggedWork:
         """This work with its latest validate passed, its done actions in the order of steps, its stage's."""
         return LoggedWork([action for action in steps if action in (*self.done_actions, _validate())], False, self.lines_logged)
@@ -1137,6 +1160,8 @@ class FidelityProgress(Work):
         done_verbs |= {_validate()} if validated else set()
         logged = LoggedWork([action for action in required.stage.steps if action in done_verbs], has_violations, len(naming))
         read = cls(required, logged, ticket)
+        if read.is_validate_unfinished:
+            return cls(required, logged.not_validated(), ticket)
         judged = read._with_violations() if read._is_judged_failing else read
         return judged._with_accepted_left_out()
 
@@ -1152,12 +1177,6 @@ class FidelityProgress(Work):
     def ticket(self) -> Ticket:
         """The ticket this progress is on, sent by its name, which with its fidelity names the progress."""
         return self._ticket
-
-    def holds(self, file: Path) -> bool:
-        """Whether file is one of this fidelity's in its ticket's session, changed by the session or not; none while its
-        practice works in no session."""
-        output = self._required.fidelity.session_output
-        return output is not None and output.written.holds(file)
 
     @property
     @data_field(reference=True)
@@ -1258,6 +1277,14 @@ class FidelityProgress(Work):
         if self._logged.has_violations:
             states[_validate()] = "in_progress"
         return ActionStates(states)
+
+    @property
+    @data_field
+    def is_validate_unfinished(self) -> bool:
+        """Whether its latest validate never saved its result, because it is still running or was cut off, such as by
+        its cdd server restarting: validate is then to do again, and its report says it is not finished."""
+        latest = self.latest_report
+        return latest is not None and not latest.is_finished
 
     @property
     @data_field

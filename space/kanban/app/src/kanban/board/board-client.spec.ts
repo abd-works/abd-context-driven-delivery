@@ -224,17 +224,22 @@ describe('Arrange Board And Details', () => {
   })
 
   describe('Expand Board Or Details', () => {
-    it('should give one region the page', () => {
+    it('should open with the board over the whole page', () => {
       const { page } = board.unreadPage()
-      page.layout.toggleRegion('board')
       expect(page.store.state.expandedRegion).toBe('board')
     })
 
-    it('should bring the other back on a second press', () => {
+    it('should bring the details back when the board is collapsed', () => {
+      const { page } = board.unreadPage()
+      page.layout.toggleRegion('board')
+      expect(page.store.state.expandedRegion).toBeNull()
+    })
+
+    it('should give the board the page again on a second press', () => {
       const { page } = board.unreadPage()
       page.layout.toggleRegion('board')
       page.layout.toggleRegion('board')
-      expect(page.store.state.expandedRegion).toBeNull()
+      expect(page.store.state.expandedRegion).toBe('board')
     })
   })
 })

@@ -11,12 +11,19 @@ add, the UX practice's render_story_canvas operation does the same render with t
 """
 from pathlib import Path
 
+import cdd_guidance.practices  # noqa: F401 - registers the practices a graph reads
 from cdd_guidance.patterns.lern_domain_driven.lern_domain_driven import LernDomainDriven
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
+from harness.graph.graph import Graph
 
 # The project's absolute root: the story canvas refuses a relative one (ProjectRootNotAbsolute).
 project_root = Path("{{project root}}").resolve()
+
+# The knowledge graph the canvas is drawn from: the story map and its scenarios, the domain model their steps link, and
+# the UX map whose screens show them, each practice read from its root, as the session's graph reads them.
+graph = Graph()
+graph.load_working_copy(str(project_root), {"stories": "{{stories root}}", "ddd": "{{domain model root}}", "ux": "{{ux root}}"})
 
 # One screen for each story. The fixture bar has already run the scenario's Whens up to the step group on show; the
 # markup reads each domain object the steps bound under its own name ({{ order.… }}) and keeps only its position per
@@ -41,7 +48,7 @@ screen = StoryScreen(
     artboard="/screens/{{screen slug}}.dc.html",
 )
 
-# One call: the story map below the Stories root and ux.json in the UX root, the scenarios' fixtures run through the real
+# One call: the story map of the knowledge graph and ux.json in the UX root, the scenarios' fixtures run through the real
 # domain (it stops with FixturesNotBuilt, rendering nothing, when they cannot be built: say what failed and stop, never
 # write states by hand into the screens in its place), each screen written and named on the UX map, the story map and
 # the explorer rendered into the working version, and the walk of every screen at every step group written to walk.md.
@@ -49,6 +56,7 @@ canvas = ProjectStoryCanvas(
     project_root=project_root,
     ux_root=project_root / "{{ux root}}",
     stories_root=project_root / "{{stories root}}",
+    graph=graph,
     fixtures=LernDomainDriven().canvas_fixtures(project_root),
     # The canvas is named ux-mockup for the whole repository; name the increment, feature, epic or module it covers
     # here to name it {scope}-ux-mockup instead.

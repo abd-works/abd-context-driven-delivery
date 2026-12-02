@@ -52,6 +52,12 @@ GUIDANCE_PARAMETER = (
     "A list runs this action once per slug. A module:Class ref is that slug after lookup. "
     "Any other string is text this action runs once."
 )
+# What every guidance action tells the agent before it acts: an agent working through a queue of prompts or an agent
+# workflow puts the action's instructions on that queue, so the work runs in the queue's order and is tracked there.
+QUEUE_INSTRUCTIONS = (
+    "If you are using an active agent queuing system or agent workflow, queue these instructions using that tool "
+    '(for example /queue "these instructions").'
+)
 _TOOLSET_REF = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
 _GUIDANCE_SLUG = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$")
 # One word written the way a slug or a name is, in any case, with hyphens or underscores: sent alone it is meant as a
@@ -469,6 +475,10 @@ class WorkList:
             self._formats.append((None, ""))
             return self._made(self._held(named_entry))
         practice = named.practice
+        if self._session is not None:
+            # The session's graph holds every practice it has, this one among them: made here when it is not yet, it
+            # gives each the graph to work in.
+            _ = self._session.graph
         fidelity = named.guidance if named.guidance is not practice else practice.fidelities.current
         writer = fidelity if fidelity is not None else practice
         if named.format:
@@ -476,8 +486,6 @@ class WorkList:
             # being told: the chosen formats are the session's choice, which every chat and page of the session reads.
             writer.format = named.format
         self._formats.append((writer, named.format))
-        if self._session is not None:
-            self._session.take_up(practice.key)
         self._worked_at[practice] = fidelity
         return practice
 
@@ -685,6 +693,7 @@ class GuidanceAction:
     """
 
     parameter_notes = {"guidance": GUIDANCE_PARAMETER}
+    instructions_note = QUEUE_INSTRUCTIONS
     injects_rules: ClassVar[bool] = True
     """Whether the action hands the agent its listed Guidance's rules after it returns; an action that only records
     what exists, such as Document, sets it false."""
@@ -899,10 +908,12 @@ class FidelityActionRunner:
         """Whether action is a guidance action whose operation takes the guidance a caller names."""
         return issubclass(action.toolset_class, GuidanceAction) and "guidance" in inspect.signature(action.operation).parameters
 
-    def run(self, action: Action, fidelity: FidelityGuidance, arguments: dict[str, Any]) -> Any:
-        """Run action on fidelity. A ``format`` the operation does not take is the format the fidelity works in."""
+    def run(self, action: Action, fidelity: FidelityGuidance, arguments: dict[str, Any], call: ToolCall | None = None) -> Any:
+        """Run action on fidelity, made for call, the tool call it was started inside, so a graph build it starts runs
+        in a worker process when that call answers a chat. A ``format`` the operation does not take is the format the
+        fidelity works in."""
         practice = fidelity.practice_guidance
-        made = action.toolset_class(session=practice.session if practice is not None else None)
+        made = action.toolset_class(session=practice.session if practice is not None else None, call=call)
         taken = inspect.signature(action.operation).parameters
         format = "" if "format" in taken else str(arguments.pop("format", "") or "")
         made.work.take_fidelity(fidelity, format)

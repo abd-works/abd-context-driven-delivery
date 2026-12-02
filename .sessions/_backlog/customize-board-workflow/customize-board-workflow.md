@@ -4,6 +4,63 @@
 
 **Slicing notes:** board-enhancements "Workflow Enhancements"; it changes the board's own structure, so it comes after the board is finished.
 
+## Increment 1: Swim Lanes
+
+Requested (2026-12-01): a person adds swim lanes to the board, each named for what the lane is for.
+
+- A lane stretches across Discovery, Specification and Implementation; it does not cross the Backlog or Done.
+- The add and remove controls (+ and −) for lanes sit right after the Discovery column's name.
+- Each lane has a name that says what the lane is for.
+- The CDD kanban agent tools gain addLane and removeLane, so an agent adds and removes lanes as a person does on the board.
+
+### Feature: Work Tickets In Swim Lanes → Arrange Swim Lanes
+
+#### Story: Add Swim Lane
+
+*Person*. Requested (2026-12-01): a person presses + after the Discovery column's name and names the new lane by what it is for; the lane appears across Discovery, Specification and Implementation and is saved in `.sessions/_board.json`.
+
+#### Story: Remove Swim Lane
+
+*Person*. Requested (2026-12-01): a person presses − after the Discovery column's name and chooses the lane to remove; the lane is gone from the board.
+
+#### Story: Display Swim Lanes
+
+*Board App*. Requested (2026-12-01): each lane is a band across the three stage columns with its name at its start; Backlog and Complete stay single columns the full height of the board.
+
+#### Story: Add And Remove Swim Lanes Through Board Tools
+
+*Agent*. Requested (2026-12-01): the kanban agent tools addLane and removeLane (`lane.add` and `lane.remove` in Python) add a named lane and remove one, as the board's + and − do.
+
+#### Story: Move Ticket Into Swim Lane
+
+*Person*. Requested (2026-12-01): a ticket is placed in a lane, and moves along the stages inside its lane.
+
+### Feature: Work Tickets In Swim Lanes → Deliver Swim Lane Work On Its Branch
+
+#### Story: Create Lane Branch With Lane
+
+*Board App*. Requested (2026-12-01): adding a lane creates its git branch.
+
+#### Story: Open Ticket Session On Lane Branch
+
+*Board App*. Requested (2026-12-01): a ticket added to a lane gets its session and worktree on a branch from the lane's branch.
+
+#### Story: Merge Ticket Into Lane Branch When It Leaves Lane
+
+*Board App*. Requested (2026-12-01): when a ticket leaves the lane with its implementation done, its session merges into the lane's branch only, never main, and closes.
+
+#### Story: Record Lane Work In Lane File
+
+*Board App*. Requested (2026-12-01): the lane records what each merged ticket did in a `lane.md` under `.sessions/`.
+
+#### Story: Create Ready For Hardening Child Ticket
+
+*Board App*. Requested (2026-12-01): a ticket that leaves the lane leaves behind a "ready for hardening" child ticket.
+
+#### Story: Harden Lane By Moving Parent To Hardening
+
+*Person*. Requested (2026-12-01): moving the parent to Hardening merges the lane's branch and runs the hardening fidelity of every practice active on the ticket.
+
 ## Notes from the backlog
 
 From `board-enhancements.md`, "Worklow ENhancements":
@@ -58,6 +115,10 @@ Requested on 2026-11-10: the board displays itself from the customized workflow,
 #### Story: Track Ticket Status Through Workflow
 
 *Board App*. Requested (2026-11-10): the board records the stage each ticket is in, when it entered and left each stage, which todo list steps are done and which column policies it meets, and shows that status on the ticket card and in its details. Built today (checked 2026-11-10): the session log records timestamped move, done and in-progress lines per stage (`StageMarks`, `ticket.py:447-479`), and the card shows its column, done or in progress, and its age. Missing: when it left each stage, todo steps, and policies met.
+
+#### Story: Scope Ticket Stories Through Graph Edges
+
+*Session*. Requested (2026-12-01), moved from the cached-knowledge-graph ticket (Widget's follow-up to refactor 5 of every-view-reads-the-knowledge-graph): the session graph reads a ticket's idea file as a node with a `scopes` edge to each story it names, so the Story UI and the board answer a ticket's scope from that edge. Today `StoryMap.scope` matches the names `IdeaFile.stories` finds by a regex over `Story:` headings, and `open_in_session` picks the story map file by a declared-path glob instead of the file the graph read the map from.
 
 #### Story: Show Stage Practices From Customized Workflow
 

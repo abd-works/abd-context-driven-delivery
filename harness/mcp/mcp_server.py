@@ -42,7 +42,7 @@ from harness.installation.repository_toolsets import RUNNING_CHECKOUT, Repositor
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_annotations import LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
 from harness.mcp.claude_plugins import ClaudePlugins
-from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, PROJECT_HEADER, LaneReply
+from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LANE_CALL_PATH, LONG_CALL_SECONDS, MCP_PATH, PING_PATH, PROJECT_HEADER, STOP_WHEN_IDLE_PATH, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 from harness.mcp.server_lanes import ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
@@ -57,8 +57,12 @@ PONG = "pong"
 BUILTIN_RESTART_TOOL = "cdd.restart"
 # How long a chat waits for a call before it hears that the call is still running.
 CALL_SECONDS = 10
-# The wait for an operation annotated ``@long_call``, and for a restart, which waits for every running call to end.
-LONG_CALL_SECONDS = 600
+# How long a server asked to stop keeps new calls held when no stop follows, such as after a stop that failed: far longer
+# than a stop takes once the server has said its calls ended.
+_STOP_HOLD_SECONDS = 120
+# How long a server asked to stop waits, once its calls have ended, before it says so: a call's answer is written to its
+# chat just after the call ends, and a stop that came at once would cut that answer off.
+_ANSWERS_SENT_SECONDS = 1.0
 # What loading a toolset's module, making the toolset, or reading a tool's schema raises when that toolset's code or
 # configuration is wrong. The server skips that toolset or tool and serves the rest; anything else stops the start.
 _LEGAL_MCP_NAME = re.compile(r"[A-Za-z0-9_.-]+")
@@ -923,6 +927,16 @@ class McpHost:
         tools = self._checkout_toolsets.tools
         return {"is_restarted": True, "tools": len(tools) + len(self._checkout_toolsets.prompts), "exceptions": self._checkout_toolsets.skipped.as_data}
 
+    def close_for_stop(self, wait_seconds: float) -> int:
+        """Take no new calls, and wait up to wait_seconds for the running ones to end, before this server's process is
+        stopped, as a repin or an install restarts it; answers how many still run. Should the stop not come, the held
+        calls run after a while."""
+        still_running = self._restart_gate.close_for_stop(wait_seconds)
+        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._restart_gate.reopen)
+        reopening.daemon = True
+        reopening.start()
+        return still_running
+
     def _publish_mods(self) -> None:
         """Publish the chat bar and the prompt queue from the code the server now runs into its own lane's marketplace,
         so a chat watching the published copy reloads it with the server's restart rather than at the next install."""
@@ -1152,11 +1166,15 @@ class HttpEndpoints:
         from harness.mcp.listening_loop import _ListeningLoop
 
         daemon.this_process.publish(self._host.checkout_toolsets.repo)
+        ended = "it stopped listening"
         try:
             server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
             asyncio.run(server.serve(sockets=[listener]), loop_factory=_ListeningLoop(server).new_event_loop)
+        except BaseException as failure:
+            ended = f"{type(failure).__name__}: {failure}"
+            raise
         finally:
-            daemon.this_process.withdraw()
+            daemon.this_process.withdraw(ended)
 
     def app(self, port: int) -> Any:
         """The web app answering on port."""
@@ -1174,6 +1192,7 @@ class HttpEndpoints:
             routes=[
                 Route(PING_PATH, self._answer_ping),
                 Route(LANE_CALL_PATH, self._answer_lane_call, methods=["POST"]),
+                Route(STOP_WHEN_IDLE_PATH, self._answer_stop_when_idle, methods=["POST"]),
                 Route(MCP_PATH, endpoint=StreamableHTTPASGIApp(manager)),
             ],
             lifespan=lambda _app: manager.run(),
@@ -1194,6 +1213,20 @@ class HttpEndpoints:
             return JSONResponse(LaneReply(await self._answer_off_loop(call)).as_data)
         except _LaneCallFailed as failed:
             return JSONResponse(LaneReply.failed(failed.failure).as_data)
+
+    async def _answer_stop_when_idle(self, request: Request) -> JSONResponse:
+        """Take no new calls and wait for the running ones to end, up to the wait asked for, then say how many still
+        run: the server's process is stopped next. Only a process on this machine may ask: a browser page is refused."""
+        import anyio.to_thread
+        from starlette.responses import JSONResponse
+
+        if request.headers.get("origin"):
+            return JSONResponse({"refused": "a browser page may not stop the cdd server"}, status_code=403)
+        asked = await request.json()
+        wait_seconds = min(float(asked.get("wait_seconds", LONG_CALL_SECONDS)), LONG_CALL_SECONDS)
+        still_running = await anyio.to_thread.run_sync(self._host.close_for_stop, wait_seconds)
+        await asyncio.sleep(_ANSWERS_SENT_SECONDS)
+        return JSONResponse({"running_calls": still_running})
 
     async def _answer_off_loop(self, call: ToolCall) -> object:
         """The call's answer, run on a worker thread; a failure is raised as *_LaneCallFailed*, which carries it back."""

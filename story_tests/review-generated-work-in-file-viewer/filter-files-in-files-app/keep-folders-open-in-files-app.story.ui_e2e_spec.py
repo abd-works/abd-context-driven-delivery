@@ -1,0 +1,135 @@
+"""Keep Folders Open In Files App in a real browser, on the Files app served for real (files_app_browser.FilesStack).
+
+Scenarios: filter_files_in_files_app_story.test.md, Story: Keep Folders Open In Files App. Found live on pml-web's main
+session (2026-12-02): every folder of All files opened as the page opened, 515 of them, and opening one showed its whole
+subtree open."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from files_app_browser import DESIGN_REVIEW, SHOWN_MILLISECONDS, FilesStack
+
+FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,ux-mockup,clean-engineering-code"
+# Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its All files, holds a
+# changed file.
+CHANGED_FOLDER = "space/kanban"
+# design-review's All files tree, as the seeded project lays it out for its selection, every practice on: design is its
+# top folder; design/.context and design/ux/design-canvas sit one level in, the design canvas listed in design-canvas
+# itself, not in version-1/project.
+DESIGN = "design"
+DESIGN_CONTEXT = "design/.context"
+DESIGN_CANVAS = "design/ux/design-canvas"
+
+
+def folder(page, path: str):
+    return page.locator(f'ul.file-tree li[role=treeitem]:has(> button.file-folder[title="{path}"])')
+
+
+def is_open(page, path: str) -> bool:
+    return folder(page, path).get_attribute("aria-expanded") == "true"
+
+
+def is_shown(page, path: str) -> bool:
+    return folder(page, path).count() > 0
+
+
+def press_folder(page, path: str) -> None:
+    folder(page, path).locator("> button.file-folder").click()
+
+
+def list_scope(page, scope: str) -> None:
+    """The file bar listing scope, once the scope button shows pressed: This session may list no file of design-review,
+    whose branch changed none."""
+    page.get_by_role("button", name=scope, exact=True).click()
+    page.get_by_role("button", name=scope, exact=True, pressed=True).wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+ORANGE = "rgb(229, 83, 26)"
+
+
+def shown_colour(page, selector: str) -> str:
+    return page.locator(selector).first.evaluate("element => getComputedStyle(element).color")
+
+
+with description("Story: Keep Folders Open In Files App") as self:
+    with before.all:
+        self.stack = FilesStack()
+
+    with after.all:
+        self.stack.close()
+
+    with context("Scenario: Open on All files, changed work in orange"):
+        with before.all:
+            self.page = self.stack.open("checkout-flow", FIDELITIES)
+            folder(self.page, CHANGED_FOLDER).wait_for(timeout=SHOWN_MILLISECONDS)
+
+        with after.all:
+            self.page.close()
+
+        with it("Then All files is the scope shown"):
+            expect(self.page.get_by_role("button", name="All files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
+
+        with it("And a top folder holding a changed file shows in orange"):
+            expect(shown_colour(self.page, f'ul.file-tree button.file-folder.is-changed[title="{CHANGED_FOLDER}"]')).to(equal(ORANGE))
+
+    with context("Scenario: Show only the top folders, each closed, as the tree shows"):
+        with before.all:
+            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            list_scope(self.page, "All files")
+            folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
+
+        with after.all:
+            self.page.close()
+
+        with it("Then the top folder is closed"):
+            expect(is_open(self.page, DESIGN)).to(equal(False))
+
+        with it("And no folder inside it shows"):
+            expect([is_shown(self.page, path) for path in (DESIGN_CONTEXT, DESIGN_CANVAS)]).to(equal([False, False]))
+
+    with context("Scenario: Open a folder one level"):
+        with before.all:
+            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            list_scope(self.page, "All files")
+            folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
+            press_folder(self.page, DESIGN)
+            folder(self.page, DESIGN_CANVAS).wait_for(timeout=SHOWN_MILLISECONDS)
+
+        with after.all:
+            self.page.close()
+
+        with it("Then the folder opened is open"):
+            expect(is_open(self.page, DESIGN)).to(equal(True))
+
+        with it("And the folder inside it shows, closed"):
+            expect([is_shown(self.page, DESIGN_CANVAS), is_open(self.page, DESIGN_CANVAS)]).to(equal([True, False]))
+
+    with context("Scenario: Keep each folder open or closed when the filter changes"):
+        with before.all:
+            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            list_scope(self.page, "All files")
+            folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
+            press_folder(self.page, DESIGN)
+            folder(self.page, DESIGN_CONTEXT).wait_for(timeout=SHOWN_MILLISECONDS)
+            press_folder(self.page, DESIGN_CONTEXT)
+            press_folder(self.page, DESIGN_CONTEXT)
+            list_scope(self.page, "This session")
+            list_scope(self.page, "All files")
+            folder(self.page, DESIGN_CONTEXT).wait_for(timeout=SHOWN_MILLISECONDS)
+
+        with after.all:
+            self.page.close()
+
+        with it("Then the folder the person opened and closed again is still closed"):
+            expect(is_open(self.page, DESIGN_CONTEXT)).to(equal(False))
+
+        with it("And the folder the person opened is still open"):
+            expect(is_open(self.page, DESIGN)).to(equal(True))
+
+        with it("And the folder the person never opened is still closed"):
+            expect(is_open(self.page, DESIGN_CANVAS)).to(equal(False))

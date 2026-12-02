@@ -1,13 +1,19 @@
 // (S) Claude Code --> Check In With CDD
 // The chat bar checks in with cdd every second through chat.check_in. When check-ins keep failing, the bar shows the
 // server's own words for the failure, such as the LaneUnreachable a restarting dev lane gives, never a JSON parse error
-// from reading those words as the commands the check-in answers.
+// from reading those words as the commands the check-in answers. A check-in Claude Code itself fails, while the chat's
+// connection to cdd is down or reconnecting, shows as cdd not answering, with Claude Code's own words after it.
 import { expect, test } from 'claude-code/testing'
 
 // Seed: the folder the chat works in.
 const FOLDER = 'C:/work/shop'
 // Seed: what the cdd server answered chat.check_in while the dev lane restarted (debug report 2026-11-20).
 const LANE_UNREACHABLE = 'LaneUnreachable: the cdd server on port 47801 did not answer a tool call sent from the other lane: [WinError 10054] An existing connection was forcibly closed by the remote host'
+// Seed: what Claude Code's own MCP client threw for chat.check_in while the dev lane's server stopped answering and was
+// started again (debug report 2026-11-30, issue 112).
+const HOST_FAILURE = '{} is not iterable'
+// How Claude Code words a refused call in the test kit: the plugin and the call, then the refusal's own words.
+const HOST_FAILURE_AS_THROWN = `cdd-board: $.mcp.call: ${HOST_FAILURE}`
 // The check-in's period, in milliseconds, and how many periods the test lets pass: more than the ten failed check-ins
 // the bar waits for before it shows one.
 const CHECK_IN_MS = 1000
@@ -27,16 +33,21 @@ const NOT_A_LIST = { content: [{ type: 'text', text: '{}' }], isError: false }
 
 type CheckInReply = { content: { type: string; text: string }[]; isError: boolean; structuredContent?: object }
 
+// What the stubbed Claude Code answers a chat.check_in call with: the cdd server's reply, or a refusal of the call itself.
+type CheckInAnswer = { value: CheckInReply } | { deny: string }
+
 /** A chat in FOLDER, with CDD installed there, whose cdd server answers chat.check_in with the server's failure text,
  * flagged isError or not; every other tool fails. Answers each failure the bar showed, in order. */
 function chatWhoseCheckInFails(on: TestOn, isError: boolean) {
-  return chatWhoseCheckInAnswers(on, { content: [{ type: 'text', text: LANE_UNREACHABLE }], isError })
+  return chatWhoseCheckInAnswers(on, { value: { content: [{ type: 'text', text: LANE_UNREACHABLE }], isError } })
 }
 
-/** A chat in FOLDER, with CDD installed there, whose cdd server answers chat.check_in with reply; every other tool
- * fails. Answers each failure the bar showed, in order, and how many check-in periods have passed. */
-function chatWhoseCheckInAnswers(on: TestOn, reply: CheckInReply) {
+/** A chat in FOLDER, with CDD installed there, whose chat.check_in Claude Code answers with answer: the server's reply or
+ * a refusal of the call; every other tool fails. Answers each failure the bar showed, in order, and how many check-in
+ * periods have passed. */
+function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer, periodsToRun = PERIODS) {
   const shown: string[] = []
+  let checkIns = 0
   const stored: Record<string, { value: unknown; version: number }> = {}
   let periods = 0
   const keyOf = (e: unknown) => {
@@ -50,7 +61,10 @@ function chatWhoseCheckInAnswers(on: TestOn, reply: CheckInReply) {
   on('command.register', () => ({ value: undefined }))
   on('mcp.call', (_, e) => {
     const tool = (e as { tool: string }).tool
-    if (tool === 'chat.check_in') return { value: reply }
+    if (tool === 'chat.check_in') {
+      checkIns += 1
+      return answer
+    }
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('tool.list', () => ({ value: [] }))
@@ -60,7 +74,7 @@ function chatWhoseCheckInAnswers(on: TestOn, reply: CheckInReply) {
   on('clock.after', () => new Promise(() => undefined))
   on('clock.sleep', () => ({ value: undefined }))
   on('clock.every', (_, e) => {
-    if ((e as { ms: number }).ms !== CHECK_IN_MS || periods >= PERIODS) return new Promise(() => undefined)
+    if ((e as { ms: number }).ms !== CHECK_IN_MS || periods >= periodsToRun) return new Promise(() => undefined)
     periods += 1
     return new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1))
   })
@@ -76,7 +90,7 @@ function chatWhoseCheckInAnswers(on: TestOn, reply: CheckInReply) {
   on('fs.exists', () => ({ value: true }))
   on('fs.read', () => ({ value: '{}' }))
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' } }))
-  return { shown, periodsPassed: () => periods }
+  return { shown, periodsPassed: () => periods, checkInsMade: () => checkIns }
 }
 
 const start = ($: { session: { start: (e: object) => Promise<unknown> } }) => $.session.start({ cwd: FOLDER, surface: 'desktop', isInteractive: true })
@@ -109,9 +123,19 @@ test("a check-in the server flags as failed shows the server's text, naming chat
   expect(await checkInFailureShown(shown)).toBe(`This chat has not reached cdd for 10 check-ins: chat.check_in failed: ${LANE_UNREACHABLE}`)
 })
 
+// Reported 2026-11-30 (issue 112): while the dev lane's server stopped answering and was started again, Claude Code's own
+// MCP client failed chat.check_in, and the bar showed only its words, '{} is not iterable', saying nothing of cdd.
+test("a check-in Claude Code itself fails shows as cdd not answering, with Claude Code's words after it", async ($, on) => {
+  const { shown } = chatWhoseCheckInAnswers(on, { deny: HOST_FAILURE })
+
+  await start($)
+
+  expect(await checkInFailureShown(shown)).toBe(`This chat has not reached cdd for 10 check-ins: cdd did not answer (plugin:cdd:cdd): ${HOST_FAILURE_AS_THROWN}`)
+})
+
 // Reported 2026-11-30: a check-in answered with JSON that was not a list showed '{} is not iterable'.
 test("a check-in answered with JSON that is not a list shows the server's text, naming chat.check_in", async ($, on) => {
-  const { shown } = chatWhoseCheckInAnswers(on, NOT_A_LIST)
+  const { shown } = chatWhoseCheckInAnswers(on, { value: NOT_A_LIST })
 
   await start($)
 
@@ -121,7 +145,7 @@ test("a check-in answered with JSON that is not a list shows the server's text, 
 // Reported 2026-11-30: a busy server answered chat.check_in as still running, which the chat hears as its data, and
 // the bar counted each such check-in as failed.
 test('a check-in the server answers as still running, read as its data, is not a failed check-in', async ($, on) => {
-  const { shown, periodsPassed } = chatWhoseCheckInAnswers(on, STILL_RUNNING_AS_DATA)
+  const { shown, periodsPassed } = chatWhoseCheckInAnswers(on, { value: STILL_RUNNING_AS_DATA })
 
   await start($)
 
@@ -130,10 +154,26 @@ test('a check-in the server answers as still running, read as its data, is not a
 })
 
 test('a check-in the server flags as still running is not a failed check-in', async ($, on) => {
-  const { shown, periodsPassed } = chatWhoseCheckInAnswers(on, STILL_RUNNING_FLAGGED)
+  const { shown, periodsPassed } = chatWhoseCheckInAnswers(on, { value: STILL_RUNNING_FLAGGED })
 
   await start($)
 
   expect(await checkInFailureShown(shown)).toBeUndefined()
   expect(periodsPassed()).toBe(PERIODS)
+})
+
+// Reported 2026-12-02 (card board-comment-send-reaches-chat): an idle chat checks in only every five seconds, so after a
+// repin restarted cdd it stayed unreached until its next idle check-in, and the board's Send in that gap failed with
+// the chat not connected. A chat whose check-in failed checks in again at the next tick, idle or not, until one answers.
+// Seed: past the sixty ticks a chat checks in every second after it last worked, then ten idle ticks.
+const IDLE_PERIODS = 70
+
+test('an idle chat whose check-in failed checks in again at the next tick', async ($, on) => {
+  const { checkInsMade, periodsPassed } = chatWhoseCheckInAnswers(on, { deny: HOST_FAILURE }, IDLE_PERIODS)
+
+  await start($)
+  for (let tries = 0; tries < WAITS && periodsPassed() < IDLE_PERIODS; tries += 1) await new Promise(resolve => setTimeout(resolve, WAIT_MS))
+  await new Promise(resolve => setTimeout(resolve, WAIT_MS))
+
+  expect(checkInsMade()).toBe(IDLE_PERIODS)
 })

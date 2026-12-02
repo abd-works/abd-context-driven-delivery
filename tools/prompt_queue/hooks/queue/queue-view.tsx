@@ -365,8 +365,9 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   )
 }
 
-/** One robot on its own line: the robot, which opens its queue to the right and closes it again, its name, and how many
- * of its items are done, such as 3/5. */
+/** One robot on its own line: the robot, which opens its queue to the right and closes it again, its name, how many
+ * of its items are done, such as 3/5, and "not started" until an Agent call launched its sub-agent, so a robot named
+ * on a card never reads as one that runs. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -378,7 +379,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
     ? <elements.Svg key={`robot-${number}`} source={robotSvgOf(place)} alt={`${name}, a robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
     : <Text key={`robot-${number}`} color={LOOK.accent}>🤖</Text>
 
-  const progress = `${items.filter(item => item.is_done).length}/${items.length}`
+  const progress = `${items.filter(item => item.is_done).length}/${items.length}${state.startedRobots.includes(name) ? '' : ` ${NOT_STARTED}`}`
   const theme = isOpen ? '' : themeOf(state.themes, name)
   // The see-through Button lies over the whole row, robot, name, count and theme, so a press anywhere on it opens the
   // queue.
@@ -405,6 +406,9 @@ function themeOf(themes: Record<string, string>, name: string): string {
   const named = name.trim().toLowerCase()
   return Object.entries(themes).find(([robot]) => robot.trim().toLowerCase() === named)?.[1] ?? ''
 }
+
+/** Beside a robot no Agent call has launched a sub-agent for: a name on a card is not a robot that runs. */
+const NOT_STARTED = 'not started'
 
 /** The text columns a robot's picture takes, so the row's press area reaches past it to the name and the count. */
 const ROBOT_COLUMNS = 3

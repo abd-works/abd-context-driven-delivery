@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from harness.agent_tools.progress import report_progress
 from harness.guidance.practice_catalogue import UnknownPractice
@@ -15,10 +15,19 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
 
+class SwitchedOn(Protocol):
+    """What switches a graph's practices on for the views of it: the keys of the practices switched on (``working``),
+    as a session the graph works for switches them; the graph holds the others too, and no view shows them."""
+
+    @property
+    def working(self) -> list[str]: ...
+
+
 class GraphPractices:
     """The practices one graph holds, which the graph makes once and keeps (``graph.practices``): every practice it was
-    given (``held``), the ones a load reads, each on the source root its part of the graph keeps (``chosen``), and the
-    ones open in it now, which hold its nodes (``opened``). It is always the same practice objects, the ones the graph
+    given (``held``), the ones a load reads, each on the source root its part of the graph keeps (``chosen``), the ones
+    open in it now, which hold its nodes (``opened``), and the ones its views show (``shown``): those the session it
+    works for switches on (``switched_on_by``), else every one. It is always the same practice objects, the ones the graph
     was given, so code that holds a practice keeps it: a practice is looked up by its key only for a call that names it
     by the key it sent (``named``), and code that knows the practice's class asks for it by that class (``of``,
     ``loaded``). It holds a saved graph's practices and rebuilds each open practice's tree; the build takes every other
@@ -32,6 +41,18 @@ class GraphPractices:
         self.opened: dict[str, PracticeGuidance] = {}
         # The practices the next load reads, each from the source root its part keeps.
         self.chosen: list[PracticeGuidance] = []
+        # What switches the practices on for the graph's views: the session the graph works for, which holds every
+        # practice it has in the graph and shows those switched on; none for a graph no session holds, which shows all.
+        self.switched_on_by: SwitchedOn | None = None
+
+    @property
+    def shown(self) -> dict[str, PracticeGuidance]:
+        """The practices the graph's views show, by key: those switched on (``switched_on_by``), else every one held. A
+        practice switched off is held and read all the same, so switching it on again builds nothing."""
+        if self.switched_on_by is None:
+            return dict(self.held)
+        working = self.switched_on_by.working
+        return {key: practice for key, practice in self.held.items() if key in working}
 
     def named(self, key: str) -> PracticeGuidance:
         """The practice called key, opened in the graph on the folder it last loaded the first time it is asked for: the

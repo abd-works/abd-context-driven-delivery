@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from harness.graph.explorer import ExplorerEntry
-from harness.graph.graph import MARKDOWN_SUFFIXES, FilterRequest, Graph, Node
-from harness.markdown.markdown import MarkdownText
+from harness.graph.graph import FilterRequest, Graph, Node
+from harness.graph.location import Location
 from space.session.files.session_files import NamedPathNotFoundError
 
 
@@ -22,30 +22,13 @@ class NodeSpans:
         self._root = root
         self._seen: set[str] = set()
         self._spans: dict[Path, tuple[int, int]] = {}
-        # The name of the node collected first, the one the spans are for.
-        self._name = ""
 
     @property
     def spans(self) -> dict[Path, tuple[int, int]]:
         """Each file's first and last line the node covers. In a markdown file that heads the node's part with a heading
         of its own, such as a story map's story or sub-epic in its scenarios file (``## Story: Delete Ticket``), the
-        span starts at that heading, not at the first scenario below it."""
-        return {path: (self._heading_above(path, start), end) for path, (start, end) in self._spans.items()}
-
-    def _heading_above(self, path: Path, start: int) -> int:
-        """The line of the last heading at or above start that names the node, after its kind (``Sub-epic: Remove
-        Tickets``); start itself when none does or the file is not markdown."""
-        if not self._name or path.suffix.lower() not in MARKDOWN_SUFFIXES:
-            return start
-        text = MarkdownText(path.read_text(encoding="utf-8"))
-        named = [text.text.count("\n", 0, offset) + 1 for offset, _end, _level, title in text.headings() if title.split(":", 1)[-1].strip() == self._name]
-        return max((line for line in named if line <= start), default=start)
-
-    def file_of(self, node_id: str) -> Path | None:
-        """The file whose lines the node node_id was read from, while it is there; none for a node the graph does not
-        hold or one read from no lines."""
-        node = self._graph.node(node_id)
-        return self._lines_file(node) if node is not None and node.source is not None else None
+        span starts at that heading, which the graph keeps on the node, not at the first scenario below it."""
+        return dict(self._spans)
 
     def collect(self, node_id: str) -> NodeSpans:
         """Widen the spans with the lines node_id covers in its file and the lines of the nodes it is made of, wherever
@@ -70,8 +53,6 @@ class NodeSpans:
         node = self._graph.node(node_id)
         if node_id in self._seen or node is None or node.source is None:
             return []
-        if not self._seen:
-            self._name = node.name
         self._seen.add(node_id)
         if below_lines and self._used_from_elsewhere(node):
             return []
@@ -85,9 +66,10 @@ class NodeSpans:
         return node.practice is not None and node.practice.reading.is_used_from_elsewhere(node)
 
     def _widen_with(self, node: Node) -> bool:
-        """Widen the spans with the lines node was read from, and the lines of each other format it is written in
-        (``Node.places``), such as the story test that writes again a scenario its markdown writes; whether it was read
-        from any. Lines of a file the request leaves out open nothing, and the nodes below still do."""
+        """Widen the spans with the lines node was read from, the lines of each other format it is written in
+        (``Node.places``), such as the story test that writes again a scenario its markdown writes, and each heading its
+        practice says it is written under in another file, such as a story's heading in its scenarios file; whether it
+        was read from any. Lines of a file the request leaves out open nothing, and the nodes below still do."""
         path = self._lines_file(node)
         if path is None:
             return False
@@ -98,11 +80,17 @@ class NodeSpans:
         return True
 
     def _other_places(self, node: Node) -> list[tuple[Path, tuple[int, int]]]:
-        """The file and lines of each format node is written in besides its own file's, while that file is there."""
+        """The file and lines of each format node is written in besides its own file's, and of each heading it is
+        written under in another file, while that file is there."""
         root = Path(node.source.root or self._root)
-        others = [place for place in node.other_places if place.file and place.line]
+        others = [place for place in [*node.other_places, *self._headings_of(node)] if place.file and place.line]
         found = [((root / place.file).resolve(), (place.line, place.end_line or place.line)) for place in others]
         return [(path, lines) for path, lines in found if path.is_file()]
+
+    def _headings_of(self, node: Node) -> list[Location]:
+        """Each heading node's practice says node is written under in a file other than its own; none for a node of no
+        practice."""
+        return node.practice.reading.headings_of(node) if node.practice is not None else []
 
     def _kept(self, path: Path) -> bool:
         """Whether the request keeps the file at path: every file when it names no paths, else one it names or one

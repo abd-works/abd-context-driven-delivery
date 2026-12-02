@@ -17,12 +17,17 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
+from harness.mcp.tool_calls import SLOW_CALLS
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
 
-# The mod checks in every second, so a chat silent for this long has gone.
-CHAT_GONE_SECONDS = 5
+# An idle chat's mod checks in this often; one that works checks in every second.
+IDLE_CHECK_IN_SECONDS = 5
+# A chat silent for this long has gone. A cdd server restarting, as a repin restarts it, drops the check-ins made while
+# it is down, so a chat whose mod is still loaded can miss two idle check-ins; it stays connected through them, and a
+# send in the gap waits for its next check-in, which its mod makes every second until one is answered again.
+CHAT_GONE_SECONDS = IDLE_CHECK_IN_SECONDS * 3
 # A person can rename a chat at any time, so its title is read again this often.
 TITLE_READ_SECONDS = 30
 NANOSECONDS_PER_SECOND = 1_000_000_000
@@ -618,3 +623,30 @@ class CheckInLocks:
 
 
 CHECK_IN_LOCKS = CheckInLocks()
+
+
+# What a chat is sent when one of its calls has held a cdd server thread past its budget: run the debug session's fix
+# on that call, which logs the defect, finds the cause in a sub-agent, and pushes the fix or opens a pull request.
+SLOW_CALL_REQUEST = (
+    '/space-session-debug-session choice=fix details="The cdd server says {tool}, called from this chat, has held one '
+    "of its threads for over {seconds:g} seconds. Every chat shares the server's one interpreter, so while it runs, "
+    "other chats' calls can time out (as in defect #113). Find what it is doing: py-spy dump --pid {pid} (in the CDD "
+    "checkout's .venv) shows the thread that holds the interpreter (active+gil) and its stack. Fix the cause, most "
+    "likely work that should run in a worker process (harness/agent_tools WorkerProcess) or a read that should be "
+    'smaller, with a failing spec first; push it to main where you may, else open a pull request."'
+)
+
+
+class SlowCallRequest:
+    """The request a chat is sent when one of its calls held a cdd server thread past its budget: a submit of the debug
+    session's fix, naming the tool, the seconds and the server's process, so the chat finds and fixes the cause."""
+
+    def send(self, call: ToolCall, seconds: float) -> None:
+        """Send it to call's chat; a call from no chat has no one to send it to."""
+        if not call.chat_id:
+            return
+        text = SLOW_CALL_REQUEST.format(tool=call.request.tool, seconds=seconds, pid=os.getpid())
+        Chat(CHATS_FOLDER.path / call.chat_id).send("submit", text)
+
+
+SLOW_CALLS.tell_with(SlowCallRequest().send)

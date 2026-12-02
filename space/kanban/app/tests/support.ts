@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { fixtureRoot } from '../test-utils/fixture-repo'
+import { fixtureRoot, openSession } from '../test-utils/fixture-repo'
 
 export const BOARD_POST_HEADERS = { 'X-CDD-Board': '1' }
 export const ACCENT = 'rgb(229, 83, 26)'
@@ -27,7 +27,42 @@ export async function startBoard(port: number, env: Record<string, string> = {})
   return { url, stop: () => board.kill() }
 }
 
+// The checkout the board app belongs to, and the Python of its virtual environment, which runs the install's code.
+const CHECKOUT = join(APP_ROOT, '..', '..', '..')
+const VENV_PYTHON = [join(CHECKOUT, '.venv', 'Scripts', 'python.exe'), join(CHECKOUT, '.venv', 'bin', 'python')]
+const RESTART_EVERYTHING = join(APP_ROOT, 'test-utils', 'restart_everything_board.py')
+
+function runRestartEverything(port: number, ...words: string[]): Promise<string> {
+  const python = VENV_PYTHON.find(path => existsSync(path)) ?? 'python'
+  const running = spawn(python, [RESTART_EVERYTHING, ...words], {
+    cwd: CHECKOUT,
+    env: { ...process.env, PYTHONPATH: CHECKOUT, PYTHONUTF8: '1', BOARD_PORT: String(port), BOARD_PROJECT: fixtureRoot },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  running.stdout!.on('data', chunk => (output += chunk))
+  running.stderr!.on('data', chunk => (output += chunk))
+  return new Promise((done, failed) => running.on('close', code => (code === 0 ? done(output) : failed(new Error(`restart_everything_board.py ${words.join(' ')} exited ${code}: ${output}`)))))
+}
+
+// What an install with --restart-everything does to the board of a spec's own on port: stops its server, waits while
+// the install would run, then does what the install does with the servers it stopped. Answers what it printed.
+export function restartEverythingOn(port: number, installSeconds: number): Promise<string> {
+  return runRestartEverything(port, 'restart', String(port), String(installSeconds))
+}
+
+// Stops whatever board server answers on port, as the install would, so a spec leaves none behind.
+export function stopBoardServerOn(port: number): Promise<string> {
+  return runRestartEverything(port, 'stop', String(port))
+}
+
+// The board opens over the whole page; a spec that reads the details below it collapses the board first.
 export async function openBoard(page: Page): Promise<void> {
+  await openExpandedBoard(page)
+  await page.getByRole('button', { name: 'Collapse board' }).click()
+}
+
+async function openExpandedBoard(page: Page): Promise<void> {
   await page.goto('/')
   await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 20_000 })
 }
@@ -38,16 +73,14 @@ const TALL_PAGE = { width: 1600, height: 1600 }
 
 export async function openWholeBoard(page: Page): Promise<void> {
   await page.setViewportSize(TALL_PAGE)
-  await openBoard(page)
-  await page.getByRole('button', { name: 'Expand board' }).click()
+  await openExpandedBoard(page)
 }
 
-// A reload reads the board from its files again, and draws it as it opens, with the details below it; the whole board
-// is expanded again so the step's screen shows the cards it reads.
+// A reload reads the board from its files again, and draws it as it opens, over the whole page, so the step's screen
+// shows the cards it reads.
 export async function readBoardAgain(page: Page): Promise<void> {
   await page.reload()
   await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 20_000 })
-  await page.getByRole('button', { name: 'Expand board' }).click()
 }
 
 export const card = (page: Page, ticket: string): Locator => page.locator(`.ticket-card[data-ticket="${ticket}"]`)
@@ -196,17 +229,25 @@ export class FakeChat {
   isBusy = false
   readonly id: string
   readonly name: string
+  private readonly folder: string
   private readonly request: APIRequestContext
   private timer: ReturnType<typeof setInterval> | undefined
 
-  constructor(request: APIRequestContext, chat: string, name: string) {
+  // folder is where the chat works, as its mod reports it; none for a chat that names none.
+  constructor(request: APIRequestContext, chat: string, name: string, folder = '') {
     this.request = request
     this.id = chat
     this.name = name
+    this.folder = folder
+  }
+
+  // Opens ticket's session in this chat, as its sessions.switch does: the cdd server keeps it by the chat's id.
+  openSession(ticket: string): void {
+    openSession(this.folder, ticket, this.id)
   }
 
   private async poll(): Promise<void> {
-    const answer = await this.request.post(`/api/chat/${this.id}/check-in`, { headers: BOARD_POST_HEADERS, data: { is_busy: this.isBusy, name: this.name } })
+    const answer = await this.request.post(`/api/chat/${this.id}/check-in`, { headers: BOARD_POST_HEADERS, data: { is_busy: this.isBusy, name: this.name, folder: this.folder } })
     const commands = (await answer.json()) as { kind: string; text: string }[]
     this.received.push(...commands)
   }

@@ -14,6 +14,10 @@ from cdd_guidance.practices.ddd.ddd import Ddd
 
 
 class WebDomainAccessOverlay(GraphOverlay):
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file a scan of the working copy at root lists: the overlay reads them all for the files of its tiers."""
+        return scanned_files(Path(root).resolve())
+
     def read(self, graph: Graph) -> None:
         ddd = graph.practices.loaded(Ddd)
         if not graph.folder or ddd is None:

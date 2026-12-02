@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable
 from harness.graph.violation import Violation
 
 from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
@@ -82,11 +82,13 @@ class CheckedGraph:
     def save(self, text: str) -> None:
         """Save text, the call's report, into each claimed report file, with the violations of the graph this call
         checked kept beside each under the same name, and record each in the session's violation history: the hits its
-        fidelity's practice found in the files the call checked, accepted or not."""
+        fidelity's practice found in the files the call checked, accepted or not. The report's text is written last, so
+        a call cut off before then leaves each report saying it has not finished."""
+        for checked in self._checked_fidelities:
+            self.save_at(checked.report.saved_graph)
         self._reports.save(text)
         history = self._session.folder.violation_history
         for checked in self._checked_fidelities:
-            self.save_at(checked.report.saved_graph)
             history.record(checked.report, self.found_by(checked.fidelity), self._built_from)
 
     @property
@@ -239,10 +241,14 @@ class CheckedGraph:
         return [self._built_at(self._reports.graph_file())]
 
     def _session_saved(self) -> list[Path]:
-        """The session's saved graph, read from the file its graph saves in; none when nothing is saved there."""
+        """The session's saved graph, read from the file its graph saves in; none when nothing that can be used is saved
+        there, so the graph is built from what the fidelities wrote instead."""
         saved_file = self._session.graph.saved_file
-        self._checked = saved_file.read()
-        return [saved_file.path] if self._checked is not None else []
+        try:
+            self._checked = saved_file.read()
+        except SavedGraphUnusable:
+            return []
+        return [saved_file.path]
 
     def _read_named(self) -> list[Path]:
         """The graph files the call names, one path or several, each read as the graph it holds: one file is checked as

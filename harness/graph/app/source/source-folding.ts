@@ -11,50 +11,34 @@ export type FoldKey = { key: string; command: string };
 
 type FoldEditor = Pick<monaco.IStandaloneCodeEditor, 'getAction' | 'trigger'>;
 
-const HEADING = /^(#{1,6})\s/;
-const FENCE = /^\s*(```|~~~)/;
 // The folds a selected node opens up from: every fold around its first line, however deep.
 const EVERY_LEVEL = 100;
 
-// Where each markdown heading's section runs: from its heading to the line before the next heading of its level or
-// above, a heading in a code block being no heading.
-function headingRanges(lines: string[]): SourceLines[] {
-  const open: { level: number; start: number }[] = [];
-  const ranges: SourceLines[] = [];
-  const close = (level: number, end: number) => {
-    while (open.length && open[open.length - 1].level >= level) {
-      const held = open.pop()!;
-      if (end > held.start) ranges.push({ start: held.start, end });
-    }
-  };
-  let fenced = false;
-  lines.forEach((line, index) => {
-    fenced = FENCE.test(line) ? !fenced : fenced;
-    const level = fenced ? 0 : (HEADING.exec(line)?.[1].length ?? 0);
-    if (!level) return;
-    close(level, lastWritten(lines, index));
-    open.push({ level, start: index + 1 });
-  });
-  close(1, lastWritten(lines, lines.length));
-  return ranges.sort((left, right) => left.start - right.start);
-}
+// A model as the folding provider is handed it, named by its address.
+type FoldedModel = { uri: { toString: () => string } };
+// A heading's section as the session read it (NodeSource.heading_folds), numbered as its file's lines.
+type HeadingFold = { start_line: number; end_line: number };
 
-// The last line before index that is not blank, so a section folds without the blank lines before the next heading.
-function lastWritten(lines: string[], index: number): number {
-  let line = index;
-  while (line > 0 && !lines[line - 1].trim()) line -= 1;
-  return line;
+// The heading folds of each model a source view shows, numbered as the editor's lines, by the model's address.
+const headingFolds = new Map<string, SourceLines[]>();
+
+// Keeps the heading folds of the source an editor shows for its model, each moved from its file's lines to the editor's,
+// whose first line is the source's origin; Monaco asks the provider for them as it folds the model.
+export function keepHeadingFolds(model: FoldedModel | null, folds: HeadingFold[] = [], origin = 1): void {
+  if (!model) return;
+  headingFolds.set(String(model.uri), folds.map((fold) => ({ start: fold.start_line - origin + 1, end: fold.end_line - origin + 1 })));
 }
 
 const folded = new WeakSet<object>();
 
 // Markdown folds by its headings, as an IDE folds it: Monaco folds code by its own reading of the language, and
-// markdown by nothing but region markers, so each Monaco a page loads is given this one provider, once.
+// markdown by nothing but region markers, so each Monaco a page loads is given this one provider, once, which answers
+// the heading folds the session read for the source each model shows (keepHeadingFolds).
 export function foldMarkdownHeadings(monacoApi: Monaco): void {
   if (folded.has(monacoApi)) return;
   folded.add(monacoApi);
   monacoApi.languages.registerFoldingRangeProvider('markdown', {
-    provideFoldingRanges: (model: monaco.ITextModel) => headingRanges(model.getLinesContent()),
+    provideFoldingRanges: (model: FoldedModel) => headingFolds.get(String(model.uri)) ?? [],
   });
 }
 

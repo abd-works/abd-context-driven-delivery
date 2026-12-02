@@ -158,3 +158,17 @@ Observed (`code_use_rules.py` `MergeOneClassPackages`).
 *Given* the coupons package holds Coupon and Voucher
 *When* the graph rules run
 *Then* merge-one-class-packages lists nothing
+
+#### Scenario: List a one-class package whose only other file is its README
+
+*Given* the coupons package holds only Coupon
+*And* a README saying what the folder holds
+*When* the graph rules run
+*Then* merge-one-class-packages lists coupons
+
+#### Scenario: Pass a one-class package that keeps a document beside its class
+
+*Given* the coupons package holds only Coupon and its README
+*And* the coupon rules document beside Coupon
+*When* the graph rules run
+*Then* merge-one-class-packages lists nothing

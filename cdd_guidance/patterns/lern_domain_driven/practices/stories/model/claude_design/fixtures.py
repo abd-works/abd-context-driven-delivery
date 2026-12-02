@@ -10,15 +10,18 @@ import json
 import os
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable, List
 
 from cdd_guidance.patterns.lern_domain_driven.lern_domain_driven import LernDomainDriven
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.story_runtime import StoryRuntimeContract
+from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
 
 _HERE = Path(__file__).resolve().parent
 _ENTRY_TEMPLATE = _HERE / "canvas-fixtures.ts"
 _BUILD_SCRIPT = _HERE / "build-canvas-fixtures.mjs"
+# The real expect the test build bundles in place of vitest's, copied beside the build script, which reaches it there.
+_REAL_EXPECT = _HERE / "canvas-expect.mjs"
 
 
 class LernCanvasFixtures:
@@ -29,6 +32,8 @@ class LernCanvasFixtures:
     shared_story_glob = "*.story.shared.ts"
     examples_glob = "*.examples.ts"
     seed_pastes_module = "test-utils/seed-overlay/seed-pastes"
+    # The test build, beside the screens' bundle, by the name the story explorer's Test button loads it by.
+    tests_bundle = PurePosixPath(ClaudeDesignStoryMap.tests_script).name
 
     def __init__(self, workspace: str | Path, story_test_folder: str | None = None, resettables: Iterable[str] = ()) -> None:
         """*resettables*: ``module#export`` names (module relative to the workspace, without .ts) of other test state
@@ -38,6 +43,7 @@ class LernCanvasFixtures:
         self.workspace = Path(workspace)
         self.story_test_folder = story_test_folder or LernDomainDriven.story_test_folder
         self.resettables = list(resettables)
+        self.runtime = StoryRuntimeContract(self.workspace, self.story_test_folder)
 
     def shared_story_files(self) -> List[Path]:
         return sorted((self.workspace / self.tests_folder).rglob(self.shared_story_glob))
@@ -61,22 +67,34 @@ class LernCanvasFixtures:
                 .replace("__RESETTABLES__", ", ".join(f"resettable{index}" for index in range(len(self.resettables))))
                 .replace("__STORIES__", json.dumps(list(story_names), ensure_ascii=False)))
 
+    def check(self) -> None:
+        """Stop with *StoryRuntimeMissing*, a *FixturesNotBuilt*, naming each piece missing, when the workspace's step
+        library lacks the story runtime contract (StoryRuntimeContract)."""
+        self.runtime.check()
+
     def build(self, story_names: Iterable[str], out_file: str | Path) -> Path:
-        """Write the entry beside the workspace's sources and bundle it to *out_file* with esbuild. Stops first, naming
-        what is missing, when the workspace's step library lacks the story runtime contract (StoryRuntimeContract):
-        a bundle built without it skips every action and hands the screens nothing."""
-        StoryRuntimeContract(self.workspace, self.story_test_folder).check()
+        """Write the entry beside the workspace's sources and bundle it twice with esbuild: to *out_file* for the
+        screens, with a no-op expect, and to ``tests_bundle`` beside it as the test build, whose real expect runs the
+        scenarios' Thens for the explorer's Test button and adds about half again to the bundle. Stops first, naming
+        what is missing, when the workspace's step library lacks the story runtime contract (StoryRuntimeContract): a
+        bundle built without it skips every action and hands the screens nothing."""
+        self.check()
         work = self.workspace / self.work_folder
         work.mkdir(parents=True, exist_ok=True)
         entry = work / "canvas-fixtures.ts"
         entry.write_text(self.entry(story_names), encoding="utf-8")
-        script = work / _BUILD_SCRIPT.name
-        shutil.copyfile(_BUILD_SCRIPT, script)
+        for source in (_BUILD_SCRIPT, _REAL_EXPECT):
+            shutil.copyfile(source, work / source.name)
         out = Path(out_file).resolve()
         out.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["node", str(script), str(entry), str(out)], cwd=self.workspace, check=True,
-                       shell=os.name == "nt", capture_output=True, text=True)
+        self._bundle(entry, out)
+        self._bundle(entry, out.with_name(self.tests_bundle), "--test")
         return out
+
+    def _bundle(self, entry: Path, out: Path, *mode: str) -> None:
+        script = entry.with_name(_BUILD_SCRIPT.name)
+        subprocess.run(["node", str(script), str(entry), str(out), *mode], cwd=self.workspace, check=True,
+                       shell=os.name == "nt", capture_output=True, text=True)
 
     def _seed_pastes(self, work: Path) -> str:
         """Dev mode's seed pastes, when the workspace has them; otherwise no screen has any."""

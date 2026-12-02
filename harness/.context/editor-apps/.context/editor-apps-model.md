@@ -310,6 +310,8 @@ Every edit answers the **story map**, not the node it changed (`standard-mutatio
 + open_in_session(*, call) -> StoryMap  <<classmethod>> <<mcp>> <<agent_tool>>
 	// the first story map file the open session's Stories practice declares: the page with no file follows the session open in the project, so a ticket activated on the board shows its own map on the next read
 + show() -> StoryMap  <<mcp>> <<agent_tool>>
+	-> self.opened.shown
+	// the map as the session's knowledge graph holds its file (GraphStoryMap), never the file parsed again: the graph is made current first (SessionGraph.current), so only the files changed since it read them are read again
 + new_epic(name: str) -> StoryMap  <<mcp>> <<agent_tool>>
 	-> self.opened.save
 + descendants: Descendants
@@ -318,14 +320,14 @@ Every edit answers the **story map**, not the node it changed (`standard-mutatio
 	-> self.opened.save
 	// refuses with StoryMapEditRefused when it keeps no increments (no slicing)
 + opened: OpenedStoryMap | UnopenedStoryMap
-	// save() writes the map to its file and the chosen formats and answers the map; acceptance_tests_of(story) the story tests that hold a story; a map opened from no file refuses every save
+	// save() writes the map to its file and the chosen formats and answers shown(), the map as the session's knowledge graph holds its file; a map opened from no file is shown as it was read and refuses every save
 	// refuses with StoryMapEditRefused, writing nothing, while refusal says why
 
 ### Story (extended)
 
 + acceptance_tests: list[str]  <<data_field>>
-	// the session's story tests that hold it, as paths from the project: shown as links, never edited (decided 2026-11-12 by the person); a link opens the file in the chat bar's file viewer of the chat the Story UI editor was opened beside (Chat.send open_file), not in the Story UI (decided 2026-11-12, implementation)
-	-> self.story_map.acceptance_tests_of
+	// the story tests in code that write its scenarios, as paths from the project: shown as links, never edited (decided 2026-11-12 by the person); a link opens the file in the chat bar's file viewer of the chat the Story UI editor was opened beside (Chat.send open_file), not in the Story UI (decided 2026-11-12, implementation)
+	-> self.story_test_files, which GraphStoryMap fills from the story node's places (StoryTree.story_tests), not by matching story names; none on a story read from its file alone
 
 ### Scenario (extended)
 
@@ -341,9 +343,9 @@ Every edit answers the **story map**, not the node it changed (`standard-mutatio
 <<language_adapter typescript>> <<agent_toolset>>: one row of a scenario's examples table, edited through the story map like every other node (decided 2026-11-12, implementation: the Story UI's example rows edit through the model, not a copy of it).
 
 + row: dict[str, str]  <<data_field key="fields">>
-	// its row of its table: its name under `example`, then its fields, each as text
+	// its row as its table writes it (table_cells), each cell as text: its name under the column that names it, `example` added first only when no column of its own does; the page names each cell by the example's name, not by a column
 + segment_prefix = "example:"
-+ naming_columns = ("example", "name")
++ naming_columns = ("example", "name", "scenario")
 ----
 + edit_field(field: str, value: str) -> StoryMap  <<mcp>> <<agent_tool>>
 	// the column that names it (`example`, or `name` while it says its name) renames it; a column its row does not have is refused with StoryMapEditRefused

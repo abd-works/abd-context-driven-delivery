@@ -55,6 +55,11 @@ class GraphOverlay:
     def read(self, graph: Graph) -> None:
         """Add this pattern's nodes and edges to the practices ``graph`` holds."""
 
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file this overlay's read of a graph of the folder root reads, as a practice names its own
+        (``PracticeReading.candidate_files``), so a graph's manifest keys them; none for an overlay that reads none."""
+        return []
+
     def adds_rules_to(self, node: Node) -> bool:
         """Whether node carries the rules this overlay adds: every node does, unless the pattern is constrained to a
         language, as LERN is to TypeScript."""

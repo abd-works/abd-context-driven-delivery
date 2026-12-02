@@ -122,16 +122,16 @@ class TicketCheckout:
 
     @property
     def chat(self) -> Chat | None:
-        """The connected chat the ticket works in. A chat a person assigned to it, kept in its session.json, is its chat
-        and no other is looked for. Unassigned, it is the chat named after the ticket, as the board names the chat it
-        opens for it, else the one working in its worktree or a folder inside it. None while no such chat is connected,
-        and the board offers to open one."""
+        """The connected chat the ticket works in, found by its id and the folder it works in, never by its title, which
+        a person can rename and a chat of another repository can share. A chat a person assigned to it, kept in its
+        session.json, is its chat and no other is looked for. Unassigned, it is the one that has its session open in the
+        repository's own folder, which the cdd server keeps by the chat's id, else the one working in its worktree or a
+        folder inside it. None while no such chat is connected, and the board offers to open one."""
         chats = self._ticket.board.chats
         assigned = self._ticket.session.checkout.assigned_chat
         if assigned:
             return next((chat for chat in chats if chat.id == assigned), None)
-        named = self._ticket.board.reads.chat_named(self._ticket.name)
-        return named or self._chat_in_worktree(chats)
+        return self._ticket.board.reads.chat_with_session_open(self._ticket.name) or self._chat_in_worktree(chats)
 
     def _chat_in_worktree(self, chats: list[Chat]) -> Chat | None:
         worktree = self.worktree

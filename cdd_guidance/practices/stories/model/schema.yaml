@@ -1,4 +1,4 @@
-[epic]
+[epic | increment]
 
 storyNode:
   fidelity: story_map
@@ -42,6 +42,15 @@ subEpic:
     - verb-noun-format
     - branch-on-mechanical-uniqueness
     - child-count-fits-layer
+
+increment:
+  fidelity: story_map
+  id: dotPath
+  stories?: [story]
+  where:
+    - id is the text slugs from the root to this node, joined by dots
+    - stories are the stories this increment delivers, in the order its thin slice lists them; each stays under its own epic
+    - a story is delivered by one increment at most
 
 story:
   fidelity: story_map

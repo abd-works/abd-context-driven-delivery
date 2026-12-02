@@ -10,8 +10,6 @@ import contextlib
 import json
 import os
 import re
-import shutil
-import stat
 import subprocess
 import sys
 import threading
@@ -22,12 +20,14 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from harness.e2e_review.e2e_review import RUN_STAMP_FORMAT, ScheduledReview
+from harness.process.file_swap import FileSwap
 from harness.installation.data_class import data_field
 from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git, RepoConnectError
 from harness.process.lock_file import LockFile
 from harness.process.process import BackgroundStart, PythonInterpreter, RunningProcess
 from harness.process.starter_bound_job import StarterBoundJob
+from harness.release.run_worktree import RunWorktree
 
 TEST_SCRIPT = Path("scripts") / "test.ps1"
 MAIN_BRANCH = "main"
@@ -46,14 +46,6 @@ RUN_RECORDED_VARIABLE = "CDD_TEST_RUN_RECORDED"
 # another process puts a new record in the file's place.
 RECORD_BUSY_SECONDS = 5
 RECORD_BUSY_POLL_SECONDS = 0.01
-# Under the record's folder, the detached worktree each tier's run works in.
-WORKTREES_FOLDER = "test-run-worktrees"
-# How long git may take to check a commit's files out into a run's worktree, or to remove it.
-WORKTREE_SECONDS = 600
-# The packages npm installed beside a package.json, which git does not keep and a run's worktree borrows.
-INSTALLED_PACKAGES = "node_modules"
-# The language adapters an install writes into the checkout, which git does not keep and a run's worktree copies.
-INSTALLED_ADAPTERS = Path(".claude") / "language-adapters"
 # How long a run started by hand waits between looks at whether another process's run has ended.
 WAIT_SECONDS = 10
 # How many of a run's last output lines its result keeps, enough to name what failed.
@@ -354,7 +346,7 @@ class TestRunRecord:
         self.folder.mkdir(parents=True, exist_ok=True)
         beside = self.path.with_name(f"{RECORD_FILE}.{os.getpid()}.writing")
         beside.write_text(json.dumps(runs, indent=2), encoding="utf-8")
-        self._while_busy(lambda: os.replace(beside, self.path))
+        FileSwap(self.path, RECORD_BUSY_SECONDS, RECORD_BUSY_POLL_SECONDS).swap_in(beside)
 
     def _while_busy(self, reach_file: Callable[[], str | None]) -> str | None:
         """What reach_file answers, tried again while Windows refuses the file because another process is putting a
@@ -367,99 +359,6 @@ class TestRunRecord:
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(RECORD_BUSY_POLL_SECONDS)
-
-
-# What the scheduled e2e run captures in its worktree, brought back to the checkout where its screens are reviewed.
-CAPTURED_BY_RUN = Path(".sessions") / ScheduledReview.RELEASE
-
-
-class RunWorktree:
-    """The folder a run's tier works in: a detached git worktree of the checkout, holding the files of the commit the
-    run records. The checkout's own folder goes on changing while a tier runs, so a tier run there tests whatever
-    commit the folder has reached, under the name of the one it started on."""
-
-    def __init__(self, record: TestRunRecord, run: TestRun) -> None:
-        self._checkout = record.checkout
-        self._commit = run.commit
-        self.folder = record.folder / WORKTREES_FOLDER / run.tier.value
-        self._git = Git(self._checkout)
-
-    @contextlib.contextmanager
-    def made(self) -> Iterator[Path]:
-        """The worktree's folder while the tier runs, removed after; one a killed run left is removed first."""
-        self._remove()
-        self.folder.parent.mkdir(parents=True, exist_ok=True)
-        self._git.run("worktree", "add", "--detach", str(self.folder), self._commit, timeout=WORKTREE_SECONDS)
-        try:
-            self._borrow_installed_packages()
-            self._copy_installed_adapters()
-            yield self.folder
-        finally:
-            self._bring_back_captures()
-            # A file a process of the tier still holds keeps the folder; the next run removes it first, or fails naming it.
-            with contextlib.suppress(OSError):
-                self._remove()
-
-    def _borrow_installed_packages(self) -> None:
-        """Link each package.json's installed packages from the checkout, since git keeps none and a tier needs them."""
-        for package in self._git.run("ls-files", "--", "*package.json").splitlines():
-            installed = self._checkout / Path(package).parent / INSTALLED_PACKAGES
-            borrowed = self.folder / Path(package).parent / INSTALLED_PACKAGES
-            if Path(package).name == "package.json" and installed.is_dir() and borrowed.parent.is_dir():
-                self._link(installed, borrowed)
-
-    def _copy_installed_adapters(self) -> None:
-        """Copy the language adapters the checkout's install wrote, which every app's page imports and git does not
-        keep. They are copied, not linked: nothing then needs giving back before the worktree is removed, and a tier
-        that writes among them, or a removal that goes wrong, cannot reach the person's own installed folder."""
-        installed = self._checkout / INSTALLED_ADAPTERS
-        if installed.is_dir():
-            shutil.copytree(installed, self.folder / INSTALLED_ADAPTERS)
-
-    def _link(self, installed: Path, borrowed: Path) -> None:
-        if sys.platform == "win32":
-            import _winapi
-
-            _winapi.CreateJunction(str(installed), str(borrowed))
-        else:
-            os.symlink(installed, borrowed, target_is_directory=True)
-
-    def _return_installed_packages(self) -> None:
-        """Take every link to the checkout's installed packages away, so removing the worktree removes none of them."""
-        for folder, names, _ in os.walk(self.folder):
-            if INSTALLED_PACKAGES not in names:
-                continue
-            names.remove(INSTALLED_PACKAGES)
-            borrowed = Path(folder) / INSTALLED_PACKAGES
-            if borrowed.is_symlink() or borrowed.is_junction():
-                os.rmdir(borrowed) if sys.platform == "win32" else borrowed.unlink()
-
-    def _bring_back_captures(self) -> None:
-        captured = self.folder / CAPTURED_BY_RUN
-        if captured.is_dir():
-            shutil.copytree(captured, self._checkout / CAPTURED_BY_RUN, dirs_exist_ok=True)
-
-    def _remove(self) -> None:
-        if self.folder.exists():
-            self._return_installed_packages()
-            if not self._git.succeeds("worktree", "remove", "--force", str(self.folder)):
-                shutil.rmtree(self._reachable_beyond_path_limit(), onexc=self._removed_once_writable)
-        self._git.succeeds("worktree", "prune")
-
-    def _reachable_beyond_path_limit(self) -> Path:
-        """The folder as Windows opens paths past 260 characters, which git checks out under core.longpaths and
-        Windows otherwise refuses to remove."""
-        if sys.platform != "win32" or str(self.folder).startswith("\\\\?\\"):
-            return self.folder
-        return Path("\\\\?\\" + str(self.folder.resolve()))
-
-    def _removed_once_writable(self, remove: Callable[[str], None], path: str, error: BaseException) -> None:
-        """Remove path again once it is writable: the install marks the folders of its language adapters read-only,
-        and a copy keeps that, which Windows refuses to remove. A failure for another reason is raised as it was."""
-        if not isinstance(error, PermissionError):
-            raise error
-        os.chmod(path, stat.S_IWRITE)
-        remove(path)
 
 
 class TestRunner:

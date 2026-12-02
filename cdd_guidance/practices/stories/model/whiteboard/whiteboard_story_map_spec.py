@@ -73,15 +73,18 @@ _LINKED_MAP = """# (E) Onboard A Customer
 """
 
 
-def _checkout(files: dict) -> Path:
-    """A git checkout on branch main whose origin is github.com/org/shop, holding files."""
-    import tempfile
+class _GraphCheckout:
+    """files read into a knowledge graph in a folder made a git checkout on branch main whose origin is
+    github.com/org/shop, and the story map of its story-map.md as the graph's nodes hold it."""
 
-    root = Path(tempfile.mkdtemp())
-    for relative, text in files.items():
-        (root / relative).parent.mkdir(parents=True, exist_ok=True)
-        (root / relative).write_text(text, encoding="utf-8")
-    return _checkout_of(root)
+    def __init__(self, files: dict) -> None:
+        from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+        from cdd_guidance.practices.stories.stories import Stories
+        from harness.graph.rule_fixture import RuleFixture
+
+        self._fixture = RuleFixture(Stories, files)
+        self.root = _checkout_of(self._fixture.root)
+        self.story_map = GraphStoryMap(self._fixture.practice.reading.story_tree, [self.root / "story-map.md"], self.root).story_map()
 
 
 def _checkout_of(root: Path) -> Path:
@@ -93,15 +96,13 @@ def _checkout_of(root: Path) -> Path:
     return root
 
 
-with description("a story map drawn on a Claude whiteboard in a folder of a git checkout") as self:
+with description("a story map drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout") as self:
     with before.all:
-        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
-
-        self.root = _checkout({
+        checkout = _GraphCheckout({
             "story-map.md": _LINKED_MAP,
             "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
         })
-        self.text = WhiteboardStoryMap().render(MarkdownStoryMap().parse(_LINKED_MAP), Written(folder=self.root))
+        self.text = WhiteboardStoryMap().render(checkout.story_map, Written(folder=checkout.root))
         self.cards = {line.splitlines()[-1]: line for line in (element.text for element in Whiteboard.from_text(self.text).elements if element.role == "story")}
 
     # A board opens only a web address, so a story's file is linked where its checkout's origin shows it.
@@ -118,13 +119,11 @@ with description("a story map drawn on a Claude whiteboard in a folder of a git 
 
     with context("whose stories a UX map on its graph shows on screens"):
         with before.all:
-            import tempfile
+            from cdd_guidance.practices.stories.model.fixtures.shown_story_map import ShownStoryMap
 
-            from cdd_guidance.practices.stories.model.fixtures.shown_story_map import shown_folder, shown_story_map
-
-            root = shown_folder(Path(tempfile.mkdtemp()) / "shop")
-            _checkout_of(root)
-            self.shown = WhiteboardStoryMap().render(shown_story_map(root), Written(folder=root))
+            shown = ShownStoryMap()
+            _checkout_of(shown.root)
+            self.shown = WhiteboardStoryMap().render(shown.story_map, Written(folder=shown.root))
             elements = Whiteboard.from_text(self.shown).elements
             self.screens = [element for element in elements if element.role == "screen"]
             self.select_card = next(element for element in elements if element.role == "story" and "Select Sim" in element.text)

@@ -9,6 +9,7 @@ import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '@source-view/source-callouts'
+import { sendingKindOf } from './fix-sending'
 import { reasonOf, saidBy } from './reason'
 
 // Where this browser remembers whether the person opened the graph view's node filter.
@@ -29,6 +30,15 @@ export function listAnswered<Item>(tool: string, answer: unknown): Item[] {
   if (answer === null || answer === undefined) return []
   if (Array.isArray(answer)) return answer as Item[]
   throw new Error(`${tool} answered no list: ${saidBy(answer)}`)
+}
+
+// The trees graph_trees answered, and why the session's graph was read whole again before they were kept, empty when
+// it was not: none is no tree, and anything without its list of trees is that tool's failure, as listAnswered says.
+export function treesAnswered(answer: unknown): { trees: ExplorerEntryData[]; rebuiltBecause: string } {
+  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '' }
+  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown }
+  if (!Array.isArray(answered.trees)) throw new Error(`session.graph_trees answered no trees: ${saidBy(answer)}`)
+  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause: typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '' }
 }
 
 // The choices graph_filter_choices answered: none offers nothing, and anything without its lists of node types, those
@@ -112,8 +122,9 @@ export class FilesGraph {
     this.store.change(({ graph }) => ({ graph: { ...graph, readFor, isReading: true, log: [], problem: '' } }))
     void this.followProgress(readFor)
     try {
-      const trees = listAnswered<ExplorerEntryData>('session.graph_trees', await this.session.graphTrees(paths, this.nodeFilter))
+      const { trees, rebuiltBecause } = treesAnswered(await this.session.graphTrees(paths, this.nodeFilter))
       this.store.change(({ graph }) => (graph.readFor === readFor ? { graph: { ...graph, trees, branches: {}, isReading: false } } : {}))
+      if (rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${rebuiltBecause}`)
       await this.readOpenBranches(readFor)
     } catch (failure) {
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: [], isReading: false, problem: `The graph did not read: ${reasonOf(failure)}` } }))
@@ -271,8 +282,8 @@ export class FilesGraph {
   }
 
   // Fix this one, Fix rule or Fix all: the fix Python writes for the broken rules the view shows, as the trees were read
-  // for the files listed and the node filter, fills the prompt of the chat that opened the page for the person to
-  // review and send. A page no chat opened, a view that no longer shows the rule broken, or a chat that does not take
+  // for the files listed and the node filter, goes to the chat that opened the page: into its prompt for the person to
+  // review and send, or straight to it, as the repository's Send fixes directly says (fix-sending.ts). A page no chat opened, a view that no longer shows the rule broken, or a chat that does not take
   // it, says why in a toast.
   async fix({ rule = '', nodeId = '' }: GraphFix = {}): Promise<FixOutcome> {
     const context = 'A Fix in the Files app graph view, calling session.graph_fix_prompt'
@@ -286,7 +297,7 @@ export class FilesGraph {
         this.notices.fail(rule ? `The graph view no longer shows ${rule} broken there: read the files again if it should be.` : 'The graph view shows no broken rule to fix.', context)
         return NOT_SENT
       }
-      await ChatClientGenerated.named(this.api, this.chat).send('fill', prompt)
+      await ChatClientGenerated.named(this.api, this.chat).send(sendingKindOf(this.store.state), prompt)
       return SENT_TO_CHAT
     } catch (failure) {
       this.notices.fail(`The fix was not sent: ${reasonOf(failure)}`, context, { kind: 'graph_view' })
@@ -296,10 +307,19 @@ export class FilesGraph {
 
   // Selects a rule entry carries: a broken rule opens the lines its violations name, unfolded, as a selected node opens
   // its own; any other rule opens the node it sits under.
+  // The file a violation names, as the file bar lists it: the graph names it from its practice's source root, such as
+  // .context/story-map.md for a session working in review, while the page opens files named from the project.
+  private listedPathOf(location: string): string {
+    const listed = this.paths
+    if (listed.includes(location)) return location
+    const under = listed.filter(path => path.endsWith(`/${location}`))
+    return under.length === 1 ? under[0]! : location
+  }
+
   async selectRule(entry: ExplorerEntryData, rule: GraphRuleData): Promise<void> {
     const named = isFailing(rule) ? rule.violations.filter(hit => hit.location && hit.line) : []
     if (!named.length) return this.select(entry)
-    const selected = named.map(hit => ({ nodeId: entry.node_id, lines: violationRange(hit) }))
+    const selected = named.map(hit => ({ nodeId: entry.node_id, lines: { ...violationRange(hit), path: this.listedPathOf(hit.location) } }))
     this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
     await this.showNodes(selected)
   }

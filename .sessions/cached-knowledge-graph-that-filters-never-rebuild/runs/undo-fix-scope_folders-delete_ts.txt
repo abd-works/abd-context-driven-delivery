@@ -1,0 +1,7 @@
+fix taken out: scope_folders; edit: delete_ts; 7 s
+  clean_engineering nodes: only held 1, only built 1
+    clean_engineering:Module:src/onboarding: facts differ: exempt_relationships: held None, built ['participants']; holds_production_code: held True, built False; imported_classes_by_file: held {'src/onboarding/onboarding-step.ts': []}, built None; public_source_files: held 1, built 0; sibling_imports: held {'onboarding-step.ts': []}, built None
+    only held: ["clean_engineering:Module:src/onboarding", "Module", "src/onboarding", 1, 1, "{\"card_dependencies\": [], \"card_seam_terms\": [], \"child_parent_in_context\": false, \"dependencies\": [], \"described_in\": \"src/onboarding/.context/module-context.md\", \"file_import_cycles\": [], \"forwards_to_mod
+    only built: ["clean_engineering:Module:src/onboarding", "Module", "src/onboarding", 1, 1, "{\"card_dependencies\": [], \"card_seam_terms\": [], \"child_parent_in_context\": false, \"dependencies\": [], \"described_in\": \"src/onboarding/.context/module-context.md\", \"exempt_relationships\": [\"participants\"],
+  clean_engineering violations: only held 1, only built 0
+    only held: ["conforms-to-schema", "clean_engineering:Module:src/onboarding", "Module 'onboarding' has no participants relationship to Module | Package | OoadClass | Class | Operation, which the clean_engineering practice schema requires."]

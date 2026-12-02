@@ -1,0 +1,2 @@
+fault taken out: none; edit: python_class; 161 s
+NO DIFFERENCE

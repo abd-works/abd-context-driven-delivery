@@ -23,6 +23,7 @@ from harness.installation.install_target import is_temporary
 from harness.installation.files import CommandInstallation, FileInstallation, RulesInstallation, SkillInstallation, command
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_diagnostics import Deployed, InstallDiagnosis
+from harness.installation.install_ignores import InstallIgnores
 from harness.installation.install_lock import InstallLock
 from harness.installation.install_target import InstallTarget
 from harness.installation.install_record import InstallRecord, LastInstall
@@ -194,7 +195,7 @@ class InstallRun:
             print(installer.red_report(self.diagnosis), file=sys.stderr)
 
     def _save_installed_files(self) -> None:
-        """Tidy the folder this run wrote into and save its record."""
+        """Tidy the folder this run wrote into, save its record, and leave the files kept for this machine out of git."""
         installer = self._installer
         if self._replace:
             # Only after a full wipe and republish do the enrolled MCP names hold the whole catalog; a partial install
@@ -202,6 +203,7 @@ class InstallRun:
             self._remove_skills_naming_missing_mcp()
         installer.record.prune_empty_skill_folders()
         installer.record.save()
+        InstallIgnores(installer.path).write()
         installer.last_install.remember(installer.target)
 
     def _install_all(self, toolsets: Iterable[ToolsetReference | AgentToolSet]) -> None:
@@ -437,7 +439,7 @@ class Installer:
         1. Fetch origin's tags and merge the latest release into this checkout. A fetch or merge that fails or conflicts, or an origin with no release tag, stops here, before anything is stopped: tell the person and wait.
         2. Stop every app's server.
         3. Restart the cdd server on this checkout's commit: its lane (stable from main, dev from a ticket's worktree) serves the release just merged, and the chats point at that lane, so the chat bar's version shows it.
-        4. Install every toolset: skills, commands, rules, MCP, and hooks. This is the long step, about a minute.
+        4. Install every toolset: skills, commands, rules, MCP, and hooks, then start again the app servers step 2 stopped, on the code just installed, so a board the person has open comes back. This is the long step, about a minute.
         5. Ping the cdd server.
         6. Reconnect this chat: when the cdd server reads failed, reconnect it, or ask the person to run ``/reload-plugins``.
         7. Read ``diagnostics.json`` in the install folder (latest ``diagnose_install`` report) and paste the summary: color, channel deltas, cdd server.

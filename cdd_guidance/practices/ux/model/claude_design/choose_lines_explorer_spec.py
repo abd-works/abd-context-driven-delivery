@@ -1,21 +1,25 @@
 """Mamba spec for the story explorer drawn from a real project's scenario files: pml-web's Choose Lines sub-epic, copied
 into ``test-area/pml-web`` with its story map, domain model and UX map. The expected tree beside this spec is the Choose
 Lines part of pml-web's published explorer (``ux/design-canvas/version-7``), each scenario file named from the
-project's root, with the domain terms (``m``) and the Given and When realizations (``z``) each step group carries. The
-example rows each group names (``e``), read from the tables of the scenario files and the examples file they link, are
-new since that version, so the tree is compared without them and they are checked on their own."""
+project's root, with the domain terms (``m``), each keyed by its class's node on the knowledge graph, and the Given and
+When realizations (``z``) each step group carries. The example rows each group names (``e``), the examples its steps
+observe on the graph, are new since that version, so the tree is compared without them and they are checked on their
+own. The graph holds the examples a scenarios file writes, such as an outline's rows; the sub-epic's shared examples
+file (``choose_lines.examples.md``) is read into no Example node, so its rows, such as plan Atlas, show in no box."""
 
 import json
+import shutil
 import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, description, it
 
+import cdd_guidance.practices  # noqa: F401 - registers the practices a graph reads
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import EXPLORER_FILE, CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures, ProjectStoryCanvas
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.graph.graph import Graph
 
 _PROJECT = Path(__file__).resolve().parents[5] / "test-area" / "pml-web"
 _EXPECTED = Path(__file__).with_name("choose_lines_explorer.expected.json")
@@ -41,20 +45,25 @@ def _without_examples(node):
 
 
 def _drawn_tree() -> tuple:
-    """The explorer's tree as the story canvas draws it from the project's story map, scenario files and UX map, and
-    the example rows of each class it holds."""
-    canvas = ProjectStoryCanvas(_PROJECT, _PROJECT / "ux", _PROJECT / "tests", NoCanvasFixtures([]))
-    story_map = canvas.story_map()
-    ux_map = JsonUxMap().parse(json.loads((_PROJECT / "ux" / "ux.json").read_text(encoding="utf-8")))
-    setup = StoryCanvasSetup(ux_map=ux_map, sources=canvas.sources(story_map), files_root=_PROJECT)
-    page = json.loads(ClaudeDesignStoryMap(setup=setup).render(story_map))[f"project/{EXPLORER_FILE}"]
+    """The explorer's tree as the story canvas draws it from the knowledge graph of the project's story map, scenario
+    files, domain model and UX map, read from a copy of the project in a folder of its own, and the example rows of
+    each class it holds."""
     with tempfile.TemporaryDirectory() as folder:
-        written = Path(folder) / EXPLORER_FILE
+        root = (Path(folder) / "pml-web").resolve()
+        shutil.copytree(_PROJECT, root)
+        graph = Graph()
+        graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
+        canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))
+        ux_map = JsonUxMap().parse(json.loads((root / "ux" / "ux.json").read_text(encoding="utf-8")))
+        page = canvas.drawn(ux_map).files()[f"project/{EXPLORER_FILE}"]
+        explorer = Path(folder) / "explorer"
+        written = explorer / EXPLORER_FILE
         written.parent.mkdir(parents=True)
         written.write_text(page, encoding="utf-8")
-        tree = CanvasExplorer(Path(folder)).tree()
+        tree = CanvasExplorer(explorer).tree()
+        named_from = root.as_posix() + "/"
     examples = json.loads(page.split("classExamples() {\nreturn ", 1)[1].split(";\n}", 1)[0])
-    return _named_from(tree, _PROJECT.as_posix() + "/"), examples
+    return _named_from(tree, named_from), examples
 
 
 with description("the story explorer drawn from pml-web's Choose Lines scenario files") as self:
@@ -69,8 +78,9 @@ with description("the story explorer drawn from pml-web's Choose Lines scenario 
     with it("should group each scenario's steps as pml-web's explorer does, with its terms and realizations"):
         expect(_without_examples(self.choose_lines)).to(equal(self.expected))
 
-    with it("should name the example rows of each class a step group's words say, from the tables that link the class"):
-        add_line = next(story for story in self.choose_lines["s"] if story["n"] == "Add Line To Cart")
-        named = add_line["c"][0]["t"][0]["e"]
-        expect({key.rsplit("#", 1)[1]: [self.examples[key][place]["n"] for place in places] for key, places in named.items()}).to(equal(
-            {"plan-aggregate-root-entity": ["Atlas"], "cart-aggregate-root-entity": ["empty cart"]}))
+    with it("should name an outline's rows for each class its step group links, titled by the outline"):
+        voucher = next(story for story in self.choose_lines["s"] if story["n"] == "Apply Voucher")
+        named = voucher["c"][0]["t"][0]["e"]
+        expect({key.rsplit(":", 1)[1]: [(self.examples[key][place]["t"], self.examples[key][place]["n"]) for place in places]
+                for key, places in named.items()}).to(equal({
+                    name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "Line", "AppliedVoucher")}))

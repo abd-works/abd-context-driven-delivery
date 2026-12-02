@@ -1,0 +1,11 @@
+{
+  "chat": "3b127888-ea8b-48fd-afbf-ff4a46dc116b",
+  "taken_off": "2026-12-02T18:11:34.810459+00:00",
+  "prompts": [
+    {
+      "id": "f56d1a87902e",
+      "text": "Files app link callouts from graph edges (Pixel's gap from ed66bf6eeaa0; the person decided 2026-12-01): D1 one generic markdown reading in the framework owns document and heading nodes and a links edge; D2 a links edge from the story map's story to its scenarios file; D3 one line fact shared by names, links, invokes and observes edges; D4 a broken link is a link-target-exists violation on the failure band; D5 callouts always read the cached graph, and the Rules and Cross-file toggles are removed once rules and edges read fast from it. Then SessionFile.callouts answers from edges and the regex link reading is deleted. After Pixel's caacd469b5dc and Bolt's a47a3fba1e59.",
+      "robot": "Pixel"
+    }
+  ]
+}

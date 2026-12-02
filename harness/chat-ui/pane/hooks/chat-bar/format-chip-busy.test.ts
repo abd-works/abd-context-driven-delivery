@@ -1,6 +1,8 @@
 // Requested 2026-11-26 from pml-web: a press on a format chip can take a while to filter, and nothing showed it was
 // working. While session.toggle_guidance runs, the pressed chip shows the busy wheel and the bar says what it filters
 // by; both clear once the answer lands, and a second press while one runs starts no second toggle.
+// The bar reads the board and follows the session's guidance selection once the chat starts, never while it draws, so
+// each test starts the chat and waits for the chip before pressing it.
 import { expect, test } from 'claude-code/testing'
 
 const BAND = {
@@ -14,6 +16,8 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 type Engine = Parameters<Parameters<typeof test>[1]>[0]
 
 const FOLDER = 'C:/work/shop'
+// The wait before the bar follows the guidance selection again, as while the first board read has not named the session.
+const GUIDANCE_RETRY_MS = 1000
 const SESSION_FILE = `${FOLDER}/.sessions/main/session.json`
 
 // Seed: the main ticket, open in the chat's folder.
@@ -23,7 +27,8 @@ const MAIN = {
   progress: [], column: { name: 'Discovery' }, is_closed: false, is_active: true, is_open: true, parent_choices: [], drop_targets: [], is_done: false,
   next: null, agent_context: '', worktree: FOLDER, new_chat_link: '', session_path: '', working_chat: null, stage_work: [], next_place: null, previous_place: null, dropped_work: [],
 }
-const OVERVIEW = { project: 'shop', is_clone: false, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
+// Seed: the board of the chat's folder, a git repository: in a plain folder the bar shows only Create the git repository.
+const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [], fidelities: [], columns: [{ name: 'Discovery', tickets: [{ name: 'main' }] }], active: MAIN }
 
 // Seed: the session's guidance selection, offering the markdown group, as session.guidance_selection answers it.
 const selection = (version: number, isChosen: boolean) => ({
@@ -31,7 +36,8 @@ const selection = (version: number, isChosen: boolean) => ({
   formats: [{ label: 'markdown', offered: 1, formats: ['markdown'], is_selected: isChosen }],
 })
 
-/** A chat whose session offers the markdown chip, and whose toggle answers only when the test lets it. */
+/** A chat in FOLDER, with CDD installed there, whose session offers the markdown chip, and whose toggle answers only
+ * when the test lets it. */
 function chatWithFormatChip(on: TestOn) {
   const toggles: string[] = []
   let answerToggle: () => void = () => undefined
@@ -44,6 +50,10 @@ function chatWithFormatChip(on: TestOn) {
   on('session.root', () => ({ value: FOLDER }))
   on('session.id', () => ({ value: 'chat-1' }))
   on('session.messages', () => ({ value: [] }))
+  on('session.start', (_, e) => ({ cwd: (e as { cwd: string }).cwd }))
+  on('command.register', () => ({ value: undefined }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', () => ({ value: '{}' }))
   on('mcp.call', (_, e) => {
     const tool = (e as { tool: string }).tool
     if (tool === 'board.overview') return answer(OVERVIEW)
@@ -63,7 +73,11 @@ function chatWithFormatChip(on: TestOn) {
   on('ui.status', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
   on('ui.invalidate', () => ({ value: undefined }))
-  on('clock.after', () => new Promise(() => undefined))
+  // Only the guidance selection's retry comes round, so the bar follows the selection once the board names the session.
+  on('clock.after', (_, e) => {
+    if ((e as { ms: number }).ms !== GUIDANCE_RETRY_MS) return new Promise(() => undefined)
+    return new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1))
+  })
   on('clock.every', () => new Promise(() => undefined))
   // The busy wheel turns on each sleep while the toggle runs, so a sleep that answers at once would turn it forever.
   on('clock.sleep', () => new Promise(() => undefined))
@@ -77,7 +91,11 @@ function chatWithFormatChip(on: TestOn) {
   return { toggles, answer: () => answerToggle() }
 }
 
+const start = ($: Engine) => $.session.start({ cwd: FOLDER, surface: 'desktop', isInteractive: true })
+
 const WAIT_MS = 20
+const WAITS = 50
+const CHIP = 'format-chip-markdown'
 
 const settled = () => new Promise(resolve => setTimeout(resolve, WAIT_MS))
 
@@ -87,10 +105,23 @@ async function drawn($: Engine) {
   return $.ui.mount({ ...BAND, surface: 'desktop' })
 }
 
-// The bar with the markdown chip pressed, its toggle still running.
-async function pressedOnce($: Engine) {
-  const bar = await drawn($)
-  void bar.press({ key: 'format-chip-markdown' })
+// The bar of a started chat, drawn once it shows the markdown chip: the board and the selection are read after the start.
+async function drawnWithChip($: Engine) {
+  await start($)
+  let bar = await drawn($)
+  for (let tries = 0; tries < WAITS && !(await bar.find({ type: 'Button', key: CHIP })); tries += 1) {
+    await bar.unmount()
+    bar = await drawn($)
+  }
+  return bar
+}
+
+// The bar with the markdown chip pressed, drawn again once its toggle runs: the press answers only when the toggle does,
+// so the test waits for the toggle call rather than for the press.
+async function pressedOnce($: Engine, chat: ReturnType<typeof chatWithFormatChip>) {
+  const bar = await drawnWithChip($)
+  void bar.press({ key: CHIP })
+  for (let tries = 0; tries < WAITS && !chat.toggles.length; tries += 1) await settled()
   await bar.unmount()
   return drawn($)
 }
@@ -98,9 +129,9 @@ async function pressedOnce($: Engine) {
 const filteringLineOf = (ui: Awaited<ReturnType<typeof drawn>>) => ui.find({ type: 'Text', text: /filtering by markdown/ })
 
 test('a pressed format chip says the bar is filtering by it while its toggle runs', async ($, on) => {
-  chatWithFormatChip(on)
+  const chat = chatWithFormatChip(on)
 
-  const ui = await pressedOnce($)
+  const ui = await pressedOnce($, chat)
 
   expect(await filteringLineOf(ui)).toBeDefined()
   await ui.unmount()
@@ -108,7 +139,7 @@ test('a pressed format chip says the bar is filtering by it while its toggle run
 
 test('the filtering line clears once the toggle answers', async ($, on) => {
   const chat = chatWithFormatChip(on)
-  ;(await pressedOnce($)).unmount()
+  ;(await pressedOnce($, chat)).unmount()
 
   chat.answer()
   const ui = await drawn($)
@@ -119,9 +150,9 @@ test('the filtering line clears once the toggle answers', async ($, on) => {
 
 test('a second press while the toggle runs starts no second toggle', async ($, on) => {
   const chat = chatWithFormatChip(on)
-  const ui = await pressedOnce($)
+  const ui = await pressedOnce($, chat)
 
-  void ui.press({ key: 'format-chip-markdown' })
+  void ui.press({ key: CHIP })
   await settled()
 
   expect(chat.toggles).toHaveLength(1)

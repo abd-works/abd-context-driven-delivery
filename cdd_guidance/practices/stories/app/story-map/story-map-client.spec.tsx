@@ -285,6 +285,17 @@ describe("a scenario's example row on the page", () => {
     fireEvent.blur(cell)
     await waitFor(() => expect(posted.at(-1)).toEqual({ path: `/api/example/${encodeURIComponent(EXAMPLE)}/edit-field`, body: { field: 'status', text: 'not running' } }))
   })
+
+  it('should name each cell by the example, whatever column its table names it in', async () => {
+    const story = WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!
+    const scenario = story.scenarios[0]!
+    const namedByScenario: StoryMapData = {
+      ...WITH_EXAMPLES,
+      epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...story, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, fields: { scenario: 'Story UI editor', status: 'running' } }] }] }] }] }],
+    }
+    await openedPage({ '/show': namedByScenario }, CHAT)
+    expect(screen.getByRole('textbox', { name: 'status of Story UI editor' })).toBeTruthy()
+  })
 })
 
 // (S) Refactor Story UI App To Web Domain Access: an epic's and a sub-epic's descriptions are edited on screen.

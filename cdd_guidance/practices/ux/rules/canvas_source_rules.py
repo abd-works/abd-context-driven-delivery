@@ -61,7 +61,8 @@ class ScreenFilesFromProduction(PracticeGraphRule):
     """Every file a canvas screen loads (its scripts, its stylesheets, the artboards it draws through dc-import, and
     what those load) traces to the product's own code: the render records each copy's source in
     ``screen-sources.json``, and a source in the UX practice's folder, where prototypes live, or one nobody recorded,
-    is reported by name with where it came from."""
+    is reported by name with where it came from. A screen drawn from prototype code is work not yet built: its
+    message says so, and that building the story's production view and mounting it clears it."""
 
     slug = "screen-files-from-production"
     node_types = ("UxMap",)
@@ -87,8 +88,9 @@ class ScreenFilesFromProduction(PracticeGraphRule):
                 findings.append(Finding(node, f"Screens {shown} load {path}, which screen-sources.json does not trace to any source; "
                                               f"copy it from the product's code through the screen's markup files and render again."))
             elif origin.get("kind") != FIXTURES and not _production(origin.get("from", ""), ux_folder):
-                findings.append(Finding(node, f"Screens {shown} load {path}, copied from {origin.get('from')}, which is not the "
-                                              f"product's code; load the production file, or a converted copy of it, instead."))
+                findings.append(Finding(node, f"Screens {shown}: not yet built in production; drawn by the prototype's {path} "
+                                              f"(copied from {origin.get('from')}). Build its production view (ux-front-end-code) "
+                                              f"and mount it on the canvas to clear this."))
         return findings
 
 

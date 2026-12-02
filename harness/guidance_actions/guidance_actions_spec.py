@@ -247,15 +247,9 @@ with description("a guidance action"):
             from harness.guidance_actions import GuidanceAction
 
             self.ux = Ux()
+            # The session's graph holds every practice, switched on or off, so its practices are every one it has.
             every = {"stories": SimpleNamespace(guidance=Stories()), "ux": SimpleNamespace(guidance=self.ux)}
-            self.taken_up = []
-            session = SimpleNamespace(
-                name="sign-up",
-                practices={"stories": every["stories"]},
-                own_practices=every,
-                overlays=[],
-                take_up=lambda key: self.taken_up.append(key) or every[key],
-            )
+            session = SimpleNamespace(name="sign-up", practices=every, own_practices=every, overlays=[], graph=None)
             self.action = GuidanceAction(session)
 
         with it("should work on the slug of a fidelity of the practice switched off, sent alone, at that fidelity"):
@@ -267,10 +261,9 @@ with description("a guidance action"):
             self.action._work_on(["stories-story-map", "ux-ia"])
             expect([practice.key for practice in self.action.listed()]).to(equal(["stories", "ux"]))
 
-        with it("should work on a mapping whose toolset is the slug of the practice switched off, and hold it in the session's graph"):
+        with it("should work on a mapping whose toolset is the slug of the practice switched off"):
             self.action._work_on({"toolset": "ux", "fidelity": "ia"})
             expect(self.action.listed()).to(equal([self.ux]))
-            expect(self.taken_up).to(equal(["ux"]))
 
         with it("should read a slug of the practice it works on as guidance, not text"):
             self.action._work_on("stories-story-map")
@@ -575,6 +568,12 @@ with description("a guidance action"):
             expect(seen).to(contain("Render.render"))
             expect(seen).to(contain("Validate.validate"))
             expect(seen).to(contain("Validate.create_rule"))
+
+        with it("should tell the agent on every action CDD ships to queue its instructions in an active agent queue"):
+            from harness.guidance_actions.guidance_actions import QUEUE_INSTRUCTIONS
+
+            told = [docstring for _, guidance_tools, _, _ in self.shipped for _, docstring in guidance_tools]
+            expect([QUEUE_INSTRUCTIONS in docstring for docstring in told]).to(equal([True] * len(told)))
 
 def _call_taking_action():
     """A guidance action with a tool that takes the call it serves, as any toolset's tool can."""

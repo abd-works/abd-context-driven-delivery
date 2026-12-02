@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, McpToolResult, PromptSubmitAttachment } from 'claude-code'
+import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, McpToolResult, PromptSubmitAttachment, ToolCallResult } from 'claude-code'
 
 import type { PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
 import { EMPTY_TASK_NOTICE, isTaskAwaited, noticeAfterChange, personsWords } from './awaited-task'
@@ -21,6 +21,7 @@ const QUEUE_INSTRUCTIONS = [
   'prompt-queue.show reads the queue again. Mark a prompt done only once its work is done; never take one off that you have not done.',
   `A prompt whose text starts with ${'"[decision required]"'} waits for the person's answer; pass over it.`,
   'When you take a prompt, first call prompt-queue.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.',
+  'Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.',
   'Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with prompt-queue.set_steps',
   'and take its own card off with prompt-queue.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.',
   'Keep the order done, then being worked, then not started.',
@@ -62,6 +63,9 @@ const isPlaying = atom({ plugin: 'prompt-queue', key: 'isPlaying' } as const, fa
 const sentCards = atom({ plugin: 'prompt-queue', key: 'sentCards' } as const, {} as Record<string, string>)
 /** Each robot's sub-agent id, from this chat's Agent call that started it, so its next card is sent to that sub-agent. */
 const robotAgents = atom({ plugin: 'prompt-queue', key: 'robotAgents' } as const, {} as Record<string, string>)
+/** The robots started by an Agent call that has not answered yet, by that call's id, with what the robot held before:
+ * a call that answers with an error started no robot, so what it took is given back. */
+const robotLaunches = atom({ plugin: 'prompt-queue', key: 'robotLaunches' } as const, {} as Record<string, RobotLaunch>)
 /** The sub-agents in a turn now, so a robot that stopped is told from one still working. */
 const workingAgents = atom({ plugin: 'prompt-queue', key: 'workingAgents' } as const, [] as string[])
 /** Which check on each sub-agent is the current one: each turn it starts or ends moves it on, so an older check ends quietly. */
@@ -106,6 +110,8 @@ export type QueueState = {
   tasks: SubAgentTask[]
   /** Each robot's theme, one sentence, by its name as the queue spells it: shown beside a robot whose cards are closed. */
   themes: Record<string, string>
+  /** The robots whose sub-agent an Agent call launched: any other robot on the queue shows it has not started. */
+  startedRobots: string[]
   notice: string
   /** The cards selected to send to another chat. */
   selected: string[]
@@ -135,6 +141,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     expandedAgents: await read($, expandedAgents),
     tasks: robotsOf((await read($, queue)).prompts, await read($, tasks)),
     themes: (await read($, queue)).themes ?? {},
+    startedRobots: Object.keys(await read($, robotAgents)),
     notice: await read($, notice),
     selected: selectedOn((await read($, queue)).prompts, await read($, selected)),
     chatChoices: await read($, chatChoices),
@@ -369,7 +376,7 @@ async function forgetRobotsNoCardNames($: EngineInterface): Promise<void> {
   const isNamed = (robot: string) => prompts.some(prompt => isSameRobot(prompt.robot, robot))
   const before = robotsOf(prompts, await read($, tasks)).map((robot, place) => agentNameOf(robot, place))
   const openNames = (await read($, expandedAgents)).map(place => before[place]).filter((name): name is string => name !== undefined)
-  await update($, tasks, described => described.filter(task => isNamed(task.name)))
+  await update($, tasks, described => described.filter(task => isNamed(task.name ?? '')))
   await update($, robotAgents, agents => keptFor(agents, isNamed))
   await update($, sentCards, cards => keptFor(cards, isNamed))
   const after = robotsOf(prompts, await read($, tasks)).map((robot, place) => agentNameOf(robot, place))
@@ -480,6 +487,7 @@ async function takeRobotsOff($: EngineInterface): Promise<void> {
   }
   await update($, tasks, () => [])
   await update($, robotAgents, () => ({}))
+  await update($, robotLaunches, () => ({}))
   await update($, expandedAgents, () => [])
 }
 
@@ -771,7 +779,7 @@ function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string[] {
     "Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with prompt-queue.add_interruption;",
     'or give it to a robot as a new item: prompt-queue.add, then prompt-queue.assign with the robot\'s name, so it stands in that robot\'s queue alone. Take it off this goal when it goes elsewhere,',
     "then call prompt-queue.show and check each card stands once, in the robot's queue you meant.",
-    "Give every card you add its steps with prompt-queue.set_steps as you add it, so the queue shows the plan before anyone starts.",
+    "Give every card you add its steps with prompt-queue.set_steps as you add it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.",
     "Give one robot for each card that can run on its own, so independent work runs at the same time: never stack independent cards on one robot because robots are already running.",
     "Work that waits on a robot's result goes to that robot, after the card it waits on, and only work that needs the result of that card or changes the same files goes there, so no robot waits on another or hands its result over.",
     "In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.",
@@ -1064,10 +1072,10 @@ export function agentNameOf(task: SubAgentTask, place: number): string {
  * handed its next open card: this chat is asked to send the robot the card's words exactly, and to mark the card done
  * when the robot reports it finished. A robot whose next open card is the one it was last handed is still working it
  * and is passed over; one whose earlier card was opened again is handed that card. With nothing to hand out, this chat
- * is asked nothing. Work given to no robot is grouped first.
+ * is asked nothing. Work given to no robot stays this chat's own: only the sub-agents button groups cards into robots,
+ * so cards that come onto the queue later, such as a handoff's steps for this chat, never gain a robot nobody gave them.
  */
 export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
-  await groupIntoTasks($)
   const held = (await read($, queue)).prompts
   const sent = await read($, sentCards)
   const handed: { robot: string; card: QueuedPrompt }[] = []
@@ -1088,14 +1096,18 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
 
 /** What this chat is asked when robots are due their next card: who gets which words, and how to hand them over. A
  * robot whose sub-agent is known is sent its words by that sub-agent's id; one not started yet is started with the
- * Agent tool, its description starting with the robot's name, so the queue learns which sub-agent is that robot. */
+ * Agent tool, its description starting with the robot's name, so the queue learns which sub-agent is that robot. Each
+ * start goes in a message of its own: several Agent calls in one message have all failed together, starting none. */
 function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Record<string, string>, chat: string): string {
   return [
     "Hand out the robots' next cards. Send each robot its card's words exactly as written below, followed by one line: " +
       `"Before you start, break card [<card id>] into a discrete task list of your own plan, and put it on the card with prompt-queue.set_steps(chat=\\"${chat}\\", prompt=\\"<card id>\\", steps=[...]); ` +
       'keep it as your own task list too, and as you finish each task tick it with prompt-queue.step_done(chat, prompt, step=N), so the queue shows your progress."',
     'When a card already has steps, work them, adding or changing steps with prompt-queue.set_steps as the robot learns more.',
-    'Start or message every robot below all in one message, one Agent or SendMessage call each, so the robots run at the same time rather than one after another.',
+    'Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: ' +
+      'a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.',
+    'An Agent call that returned an error started no robot: start that robot again, alone in its own message. ' +
+      'Never tell the person a robot is running until its Agent call returned a launched agent.',
     'Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.',
     'Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.',
     'When a robot tells you it finished, mark its card done with prompt-queue.done; its next card follows.',
@@ -1125,10 +1137,48 @@ export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput
   const started = await next({ ...spawn, description: `${robot}: ${spawn.description.replace(NAMED_DESCRIPTION, '')}` })
   const agentId = 'agentId' in started ? started.agentId : undefined
   if (agentId !== undefined) {
+    const launch = { robot, agentBefore: (await read($, robotAgents))[robot], cardBefore: (await read($, sentCards))[robot] }
+    await update($, robotLaunches, launches => ({ ...launches, [spawn.tool_use_id]: launch }))
     await update($, robotAgents, agents => ({ ...agents, [robot]: agentId }))
     await noteCardHanded($, robot, spawn.prompt)
   }
   return started
+}
+
+/** A robot an Agent call started, with the sub-agent and the card the robot held before the call. */
+type RobotLaunch = { robot: string; agentBefore?: string; cardBefore?: string }
+
+/** This chat's Agent call: a robot it started runs only once the call answered without an error. A call that answered
+ * with an error, was refused or threw started no robot, so the robot goes back to the sub-agent and the card it held
+ * before, and the next hand-out starts it again. */
+export async function followRobotLaunch($: EngineInterface, toolUseId: string, call: () => Promise<ToolCallResult>): Promise<ToolCallResult> {
+  try {
+    const ran = await call()
+    await settleRobotLaunch($, toolUseId, ran.isError !== true && ran.deny === undefined)
+    return ran
+  } catch (thrown) {
+    await settleRobotLaunch($, toolUseId, false)
+    throw thrown
+  }
+}
+
+async function settleRobotLaunch($: EngineInterface, toolUseId: string, isLaunched: boolean): Promise<void> {
+  const launch = (await read($, robotLaunches))[toolUseId]
+  if (launch === undefined) {
+    return
+  }
+  await update($, robotLaunches, ({ [toolUseId]: _, ...others }) => others)
+  if (isLaunched) {
+    return
+  }
+  await update($, robotAgents, agents => keptOrGivenBack(agents, launch.robot, launch.agentBefore))
+  await update($, sentCards, cards => keptOrGivenBack(cards, launch.robot, launch.cardBefore))
+}
+
+/** A record kept by robot name with the robot's entry set back to what it held before, or taken out when it held none. */
+function keptOrGivenBack(byRobot: Record<string, string>, robot: string, before: string | undefined): Record<string, string> {
+  const { [robot]: _, ...others } = byRobot
+  return before === undefined ? others : { ...others, [robot]: before }
 }
 
 /** This chat sent a robot's sub-agent a message naming a card: that card is handed out, so play does not hand it again. */

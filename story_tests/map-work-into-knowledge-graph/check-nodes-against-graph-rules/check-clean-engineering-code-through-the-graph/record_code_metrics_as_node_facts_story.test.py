@@ -121,7 +121,7 @@ with story("Measure Code With The Project's Chosen Tools"):
             expect(self.reported).to(have_len(1))
             expect(self.reported[0]).to(contain("'lizard'", "'paths_through'", "is not installed"))
         with and_("its fix says to install the tool the config names, with the command"):
-            expect(self.reported[0]).to(contain("Fix: install lizard, the tool .context/config.json names for this measure, with: pip install", 'pip install -e ".[measures]"'))
+            expect(self.reported[0]).to(contain("Fix: install lizard, the tool .context/config.json names for this measure, with: pip install", '(or, from a CDD checkout: pip install -e .)'))
     with scenario("Leave out a measure the project says is not measured"):
         with given("the shop project's config writes `not measured` for copied code blocks in Python"):
             self.shop = shop_project(config=NOT_MEASURING_COPIES, files={CART_FILE: CART, **SHOP_CARD})

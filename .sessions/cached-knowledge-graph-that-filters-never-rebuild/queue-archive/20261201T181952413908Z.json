@@ -1,0 +1,30 @@
+{
+  "chat": "3b127888-ea8b-48fd-afbf-ff4a46dc116b",
+  "taken_off": "2026-12-01T18:19:52.413908+00:00",
+  "prompts": [
+    {
+      "id": "0776293e3466",
+      "text": "Read this handoff, `corrections.log` in this folder, `live-graph-plan.md`, and CDR 0005.",
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e37b2a29cce4",
+      "text": "`prompt-queue.show` (chat `26974c3d-78be-4990-84ae-09bfdfcba597`) to see each card's steps and robot.",
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "4660194df7f8",
+      "text": "Give each robot its card back, all in one message (SendMessage to its agent id, or a new background Agent with the card's words if a resume fails). Tell each one to name its card id and robot in every report, to fix every failing test it meets, and not to commit.",
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "d5470aec4822",
+      "text": "Start with Gizmo's d474cb9d8580, Widget's 75a7d12b6518 and Bolt's a47a3fba1e59, because Rivet's 28fe572a99b5 and the later refactors wait on them.",
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

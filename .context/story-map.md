@@ -521,6 +521,10 @@ Built (2026-11-12): on the board, driven by its screen story in `story_tests/mov
 
 Requested (2026-11-23, after the person deleted share-read-only-projects-in-the-board-tools-spec from `.sessions/_backlog/` by hand); Built (2026-11-23): a selected Backlog card, or a selected child row inside its parent's card, offers Delete, which after one confirmation removes the item's markdown file, or its whole folder for a parent with its children or a ticket moved back, and redraws the Backlog without it; a child's file goes alone and its parent stays (`BacklogItem.delete`, `IdeaPlace.remove`, `backlog-item-view.tsx` `DeleteItemView`). Driven by the same three tiers.
 
+### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-comment-on-ticket)
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a ticket's card, as on a violation in its report, offers Add comment, which sends the person's comment to the chat with the ticket and its context: its name, title, stage, text and session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`).
+
 ### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-tag-ticket-session)
 
 Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "tagging sessions"): a person adds tags to a ticket's session, and the card shows them. Built today (checked 2026-11-11): none; `session.json` holds no tags (`sessions.py:276`).
@@ -663,6 +667,58 @@ Requested (2026-11-10): the board records the stage each ticket is in, when it e
 
 Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.
 
+## (E) Work Tickets In Swim Lanes
+
+A swim lane is a named band across the Discovery, Specification and Implementation columns, never across Backlog or Complete, so a team can run several streams of work side by side, each saying in its name what it is for. A lane is meant to become the equivalent of a git branch: tickets in it work on the lane's branch, merge back into it as they finish, and the lane is hardened and merged as a whole. Requested (2026-12-01).
+
+### (E) Arrange Swim Lanes
+
+#### (S) Person --> Add Swim Lane
+
+Requested (2026-12-01): the + after the Discovery column's name adds a lane, and the person names it by what the lane is for; the name is saved with the board in `.sessions/_board.json`.
+
+#### (S) Person --> Remove Swim Lane
+
+Requested (2026-12-01): the − after the Discovery column's name removes a lane.
+
+#### (S) Board App --> Display Swim Lanes
+
+Requested (2026-12-01): each lane is a band across the Discovery, Specification and Implementation columns with its name at its start; Backlog and Complete stay single columns the full height of the board.
+
+#### (S) Agent --> Add And Remove Swim Lanes Through Board Tools
+
+Requested (2026-12-01): an agent adds and removes lanes through the board's agent tools, the same verbs as the board (`addLane`, `removeLane` in TypeScript), as the `cdd-web-domain-access` pattern asks.
+
+#### (S) Person --> Move Ticket Into Swim Lane
+
+Requested (2026-12-01): a ticket is placed in a lane, and moves along the stages inside its lane.
+
+### (E) Deliver Swim Lane Work On Its Branch
+
+#### (S) Board App --> Create Lane Branch With Lane
+
+Requested (2026-12-01): adding a lane creates its git branch.
+
+#### (S) Board App --> Open Ticket Session On Lane Branch
+
+Requested (2026-12-01): a ticket added to a lane gets its session and worktree on a branch from the lane's branch.
+
+#### (S) Board App --> Merge Ticket Into Lane Branch When It Leaves Lane
+
+Requested (2026-12-01): when a ticket leaves the lane with its implementation done, its session merges into the lane's branch only, never main, and closes.
+
+#### (S) Board App --> Record Lane Work In Lane File
+
+Requested (2026-12-01): the lane records what each merged ticket did in a `lane.md` under `.sessions/`.
+
+#### (S) Board App --> Create Ready For Hardening Child Ticket
+
+Requested (2026-12-01): a ticket that leaves the lane leaves behind a "ready for hardening" child ticket.
+
+#### (S) Person --> Harden Lane By Moving Parent To Hardening
+
+Requested (2026-12-01): moving the parent to Hardening merges the lane's branch and runs the hardening fidelity of every practice active on the ticket.
+
 ## (E) Show Board Quickly
 
 Intended (`.sessions/_backlog/show-board-quickly.md`): `board.show` takes about 1.6 s per call (profiled), which makes `space/kanban/kanban_tools_spec.py` take about 200 s for 198 examples and slows the chat bar and the board. Goal: `kanban_tools_spec` under 60 s and a faster chat bar. The change is in shared modules, so reinstall after it.
@@ -740,6 +796,10 @@ Observed: Fix sends the chat the rule, the error at its file and line, and the c
 #### (S) Person --> [Accept Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-accept-report-violation)
 
 Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
+
+#### (S) Person --> [Comment On Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-comment-on-report-violation)
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
 
 #### (S) Board App --> [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band)
 
@@ -1433,6 +1493,10 @@ Built (2026-11-15): the file bar's Changed button, with its count, lists only th
 
 Requested (2026-11-26): an All files button before the file bar's ▤ and Δ scope buttons lists every file in the session's folders, its workpath and each root its practices write under, whatever the stages, practices and formats selected, not only the files the fidelities name or the branch changed (`session.all_files`, `SessionFiles.in_roots`).
 
+### (S) Person --> [Keep Folders Open In Files App](../story_tests/review-generated-work-in-file-viewer/filter-files-in-files-app/filter_files_in_files_app_story.test.md#story-keep-folders-open-in-files-app)
+
+Requested (the person, 2026-12-02, from the pml-web chat): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Built (2026-12-02): the file bar keeps each folder the person opened or closed, by every path its row stands for, and opens only the top folders of a folder it was never given (`file-bar.ts` *FileBar* `isOpen`, `toggleFolder`, `openFolders`).
+
 ### (S) Person --> Follow Chat Bar Selection In Files App
 
 Built (2026-11-15): the chat bar sends its selected fidelity dots at check-in (`Chat.check_in` `selected_fidelities`, `Chat.show`); the Files app reads them every second and, while any it lists are selected, shows only their files, its practice toggles following the dots (`files-page.ts` `filesShown`, `isShown`). Requested (the person, 2026-11-15): "make sure that the filter in the Files window is inherited from the filter in the chatbar", pointing at the chat bar's fidelity dots.
@@ -1918,6 +1982,10 @@ Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); B
 ### (S) Person --> [Narrow A Class Box's Examples To What Was Picked](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-narrow-a-class-boxs-examples-to-what-was-picked)
 
 Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): the examples a box shows follow what was picked in the story tree: a story shows every example its steps name, a scenario outline's example shows only that row, and a step shows the examples it names, or its story's when it names none, saying so (`explorer.dc.html` `examplesOf`; each step group's `e` in `story_canvas.py`).
+
+### (S) Person --> [Narrow A Class Box's Model To What Was Picked](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-narrow-a-class-boxs-model-to-what-was-picked)
+
+Requested (2026-12-01, from the pml-web chat); Built (2026-12-01): a filter in the story explorer's header; when on, each class box's model shows only the members the story, scenario, outline row or step picked names in its steps' words or realizations, or as a column of its examples, and says so when it uses none; when off, every member.
 
 ### (S) Person --> [Fold A Class Box's Sections, Concepts And Members](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-fold-a-class-boxs-sections-concepts-and-members)
 
@@ -2759,9 +2827,13 @@ Requested (2026-11-06, "story UI -> board/chat integration"): an increment that 
 
 ## (E) Check Work In Generate
 
+### (S:system) Session --> Load Graph And Show Violations When A Session Opens
+
+Requested (`board-enhancements.md`, "better graph integration - eg load up from on session open show all violations as a result of graph no need for explicit run"; moved here on 2026-11-30 from the deleted backlog item Judge And Fix Work From Chat Bar And Board): opening a session loads its cached knowledge graph, refreshing only the files changed since the graph was saved (`SessionGraph.current()`, CDR 0005), and every violation the graph's rules find shows on the board and the chat bar, with no validate run. A file changed in the session afterwards refreshes only that file and updates the counts. The board's tiles and the chat bar's dots count those violations as Count Fidelity Violations From Live Graph and Count Session Violations From Live Graph say; this story is the load that gives them a graph to count from. Not built (checked 2026-11-30): a session's graph is opened only when a tool first asks for it (`SessionGraph.graph`), and the counts come from the latest validation report (`FidelityProgress.violation_count`, `space/kanban/ticket.py`).
+
 ### (S) Generate --> [Refresh Graph After Generate](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-refresh-graph-after-generate)
 
-Requested (2026-11-06, "generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph rebuilds those files at once, without a separate load or Validate run. Built today (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
+Requested (2026-11-06, "generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph refreshes those files at once, without a separate load or Validate run. Built today (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
 
 ### (S) Knowledge Graph --> [Attach Violations To Latest Graph](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-attach-violations-to-latest-graph)
 

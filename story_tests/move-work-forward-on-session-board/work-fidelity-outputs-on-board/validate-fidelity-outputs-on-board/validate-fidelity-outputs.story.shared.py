@@ -10,7 +10,10 @@ Covered by the board app's TypeScript client specs in space/kanban/app, not here
 operation: Display Violations Band (both: board-page-view.tsx draws the band); Fix Report Violations (all four: the
 board app writes the fix message, and reads an open report again after a tool call); Open Validation Report "Open a
 violation's file at its line" (the Files app marks the line); Validate Fidelity "Send the fidelity to validate" (the
-board app writes the command) and "Keep Validate off with nothing to check".
+board app writes the command) and "Keep Validate off with nothing to check". Comment On Report Violation "Comment
+on a violation of a folder" is covered by space/kanban/report_prompts_spec.py, which builds a violation on a folder
+with no line, as no seeded report holds one; the board's comment box and its button are covered by the board's
+validate-fidelity-outputs.story.ui.spec.ts.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from expects import contain, equal, expect, raise_error
 from cdd_guidance.practices.stories.stories import Stories
 from space.kanban.session_board_examples import (
     BILLING_REPORT,
+    CHECKOUT_CHAT,
     CHECKOUT_FLOW,
     ENTITY_ROOT_FILE,
     PET_VISITS,
@@ -49,6 +53,8 @@ REPORTS = f".sessions/{CHECKOUT_FLOW.name}/validation-reports"
 REPORT_WITHOUT_GRAPH = ReportSeed(STORY_MAP_REPORT, text="### verb-noun-format: 1 violation(s)\n")
 # A graph saved before the saved graph's shape had a version, as every report saved before shape 2 holds it.
 REPORT_WITH_OUTDATED_GRAPH = ReportSeed(STORY_MAP_REPORT, graph={key: value for key, value in STORY_MAP_GRAPH.items() if key != "version"})
+# What a validate cut off before it saved its result leaves: the report it claimed, empty, newer than the one before it.
+CUT_OFF_REPORT = ReportSeed("stories-story-map-20261101T110000", text="")
 EARLIER_TACTICS_GRAPH =f"{REPORTS}/ddd-tactics-20200101T000000.json"
 EARLIER_TACTICS_GRAPH_TEXT = "[]"
 # Validate dates each report by the clock, so a report's name is matched, not spelled out.
@@ -270,6 +276,27 @@ def _(s):
         expect((world.report["is_out_of_date"], world.report["rules"])).to(equal((True, [])))
 
 
+@shared_stories.scenario("Open Validation Report", "Say a validate did not finish")
+def _(s):
+    @s.given("checkout-flow's latest story_map report was left by a validate cut off before it saved its result")
+    def _(world):
+        seed_checkout_flow_held_on_violations(world.project)
+        world.project.seed_report(CHECKOUT_FLOW, CUT_OFF_REPORT)
+
+    @s.when("the Person opens the story_map report")
+    def _(world):
+        world.progress = world.Ticket.load(CHECKOUT_FLOW.name).work.progress_of(STORY_MAP)
+        world.report = world.data_of(world.progress.report())
+
+    @s.then("the report panel says the validate did not finish, in place of counting violations")
+    def _(world):
+        expect((world.report["is_finished"], world.report["rules"])).to(equal((False, [])))
+
+    @s.and_("it offers to validate the story_map again")
+    def _(world):
+        expect(world.progress.next_action).to(equal("validate"))
+
+
 @shared_stories.scenario("Open Validation Report", "Read the board with an out-of-date report")
 def _(s):
     @s.given("checkout-flow's latest story_map report has a graph saved in a shape the graph no longer writes")
@@ -479,3 +506,100 @@ def _(s):
     @s.and_("the file is left as it was")
     def _(world):
         expect((world.project.root / ACCEPTED_FILE).read_text(encoding="utf-8")).to(equal(UNREADABLE_ACCEPTED))
+
+
+# --- Comment On Report Violation ------------------------------------------------------------------------------------
+
+# Interaction: the words a person comments on the story map's violation, then changes it to.
+RENAME_COMMENT = "Rename it to Place Order"
+SUBMIT_COMMENT = "Call it Submit Order"
+
+
+def story_map_hit_subject(world) -> dict:
+    """What a comment on the story map's one violation is on, as the report the board opens names it."""
+    rule = story_map_report(world)["rules"][0]
+    return rule["violation_prompts"][0]["comment_subject"]
+
+
+def comment_on_story_map_hit(world, text: str) -> dict:
+    """The Person's comment on the story map's one violation, kept in checkout-flow's session, as the board adds it."""
+    subject = story_map_hit_subject(world)
+    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=subject["anchor"], about=subject["about"], text=text)
+    return subject
+
+
+def comments_on(world, anchor: str) -> list[dict]:
+    return world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.about(subject=anchor))
+
+
+def fills_to(world, chat: str) -> list[str]:
+    """The fills sent to chat, oldest first."""
+    newest_first = world.data_of(world.Chat.load(chat).messages())
+    return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
+
+
+@shared_stories.scenario("Comment On Report Violation", "Comment on a violation and send it to the chat")
+def _(s):
+    @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb")
+    def _(world):
+        seed_checkout_flow_held_on_violations(world.project)
+
+    @s.and_("a chat is connected")
+    def _(world):
+        world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+        world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=CHECKOUT_CHAT)
+
+    @s.when("the Person comments Rename it to Place Order on that violation and sends it")
+    def _(world):
+        world.subject = comment_on_story_map_hit(world, RENAME_COMMENT)
+        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send(anchor=world.subject["anchor"], chat=CHECKOUT_CHAT)
+
+    @s.then("the chat's prompt is filled with one message, for the person to edit and send, holding the comment Rename it to Place Order")
+    def _(world):
+        world.fills = fills_to(world, CHECKOUT_CHAT)
+        expect((len(world.fills), RENAME_COMMENT in world.fills[0])).to(equal((1, True)))
+
+    @s.and_("the message names the verb-noun-format rule and what it asks for, the stories-story-map fidelity, checkout-flow's story_map report, the error at .context/story-map.md:6 with the content that failed, and checkout-flow's session")
+    def _(world):
+        sent = world.fills[0]
+        expect(sent).to(contain("verb-noun-format", STORY_MAP, STORY_MAP_REPORT, f"{STORY_MAP_FILE}:6: Name the story with a verb", "> 6 |", f"session=.sessions/{CHECKOUT_FLOW.name}/session.json"))
+
+    @s.and_("the violation shows the comment as sent")
+    def _(world):
+        expect([comment["state"] for comment in comments_on(world, world.subject["anchor"])]).to(equal(["sent"]))
+
+
+@shared_stories.scenario("Comment On Report Violation", "Keep a comment on a violation without sending it")
+def _(s):
+    @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6")
+    def _(world):
+        seed_checkout_flow_held_on_violations(world.project)
+
+    @s.when("the Person comments Rename it to Place Order on that violation and only adds it")
+    def _(world):
+        world.subject = comment_on_story_map_hit(world, RENAME_COMMENT)
+
+    @s.then("checkout-flow's session keeps the comment on that violation, not sent")
+    def _(world):
+        kept = [(comment["text"], comment["state"]) for comment in comments_on(world, world.subject["anchor"])]
+        expect(kept).to(equal([(RENAME_COMMENT, "not_sent")]))
+
+    @s.and_("the chat receives nothing")
+    def _(world):
+        expect(fills_to(world, CHECKOUT_CHAT)).to(equal([]))
+
+
+@shared_stories.scenario("Comment On Report Violation", "Comment again on the same violation")
+def _(s):
+    @s.given("the Person commented Rename it to Place Order on verb-noun-format at .context/story-map.md line 6, not sent")
+    def _(world):
+        seed_checkout_flow_held_on_violations(world.project)
+        world.subject = comment_on_story_map_hit(world, RENAME_COMMENT)
+
+    @s.when("the Person comments Call it Submit Order on that violation")
+    def _(world):
+        comment_on_story_map_hit(world, SUBMIT_COMMENT)
+
+    @s.then("checkout-flow's session keeps one comment on that violation, saying Call it Submit Order")
+    def _(world):
+        expect([comment["text"] for comment in comments_on(world, world.subject["anchor"])]).to(equal([SUBMIT_COMMENT]))

@@ -509,3 +509,142 @@ def _(s):
     @s.and_("the idea stays in the Backlog")
     def _(world):
         expect(world.kept.is_file()).to(equal(True))
+
+
+# --- Comment On Ticket ----------------------------------------------------------------------------------------------
+
+# Interaction: the words a person comments on checkout-flow.
+REFUNDS_COMMENT = "Split out the refunds"
+# Seed: the chat that works on checkout-flow, checked in.
+TICKET_CHAT = "checkout-chat"
+
+
+def seed_checkout_flow_with_text(world) -> None:
+    world.project.seed_session(CHECKOUT_FLOW)
+    world.project.seed_session_file(CHECKOUT_FLOW, f"{CHECKOUT_FLOW.name}.md", idea_file_text(CHECKOUT_FLOW.title, CHECKOUT_FLOW_TEXT))
+
+
+def seed_ticket_chat(world) -> None:
+    world.Chat.load(TICKET_CHAT).check_in(is_busy=False)
+    world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=TICKET_CHAT)
+
+
+def checkout_flow_comments(world):
+    return world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments
+
+
+def comment_on_checkout_flow(world, text: str) -> dict:
+    """The Person's comment on checkout-flow, kept in its session, on what the board names as its comment subject."""
+    subject = ticket_in(board_of(world), CHECKOUT_FLOW.name)["prompts"]["comment_subject"]
+    checkout_flow_comments(world).add_about(subject=subject["anchor"], about=subject["about"], text=text)
+    return subject
+
+
+def comments_on_checkout_flow(world, anchor: str) -> list[dict]:
+    return world.data_of(checkout_flow_comments(world).about(subject=anchor))
+
+
+def fills_to_ticket_chat(world) -> list[str]:
+    newest_first = world.data_of(world.Chat.load(TICKET_CHAT).messages())
+    return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
+
+
+@shared_stories.scenario("Comment On Ticket", "Comment on a ticket and send it to the chat")
+def _(s):
+    @s.given("the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.")
+    def _(world):
+        seed_checkout_flow_with_text(world)
+
+    @s.and_("a chat is connected")
+    def _(world):
+        seed_ticket_chat(world)
+
+    @s.when("the Person comments Split out the refunds on checkout-flow and sends it")
+    def _(world):
+        world.subject = comment_on_checkout_flow(world, REFUNDS_COMMENT)
+        checkout_flow_comments(world).send(anchor=world.subject["anchor"], chat=TICKET_CHAT)
+
+    @s.then("the chat's prompt is filled with one message, for the person to edit and send, holding the comment Split out the refunds")
+    def _(world):
+        world.fills = fills_to_ticket_chat(world)
+        expect((len(world.fills), REFUNDS_COMMENT in world.fills[0])).to(equal((1, True)))
+
+    @s.and_("the message names the ticket checkout-flow, its title Checkout flow, the stage it is in, its text Pay for the basket., and checkout-flow's session")
+    def _(world):
+        stage = ticket_in(board_of(world), CHECKOUT_FLOW.name)["column"]["name"]
+        expect(world.fills[0]).to(contain(f"ticket {CHECKOUT_FLOW.name}", CHECKOUT_FLOW.title, f"in {stage}.", CHECKOUT_FLOW_TEXT, f"session=.sessions/{CHECKOUT_FLOW.name}/session.json"))
+
+    @s.and_("checkout-flow shows the comment as sent")
+    def _(world):
+        expect([comment["state"] for comment in comments_on_checkout_flow(world, world.subject["anchor"])]).to(equal(["sent"]))
+
+
+@shared_stories.scenario("Comment On Ticket", "Keep a comment on a ticket without sending it")
+def _(s):
+    @s.given("the ticket checkout-flow")
+    def _(world):
+        seed_checkout_flow_with_text(world)
+
+    @s.when("the Person comments Split out the refunds on checkout-flow and only adds it")
+    def _(world):
+        world.subject = comment_on_checkout_flow(world, REFUNDS_COMMENT)
+
+    @s.then("checkout-flow's session keeps the comment on checkout-flow, not sent")
+    def _(world):
+        kept = [(comment["text"], comment["state"]) for comment in comments_on_checkout_flow(world, world.subject["anchor"])]
+        expect(kept).to(equal([(REFUNDS_COMMENT, "not_sent")]))
+
+    @s.and_("the chat receives nothing")
+    def _(world):
+        expect(fills_to_ticket_chat(world)).to(equal([]))
+
+
+@shared_stories.scenario("Comment On Ticket", "Send a kept comment on a ticket later")
+def _(s):
+    @s.given("the Person commented Split out the refunds on checkout-flow, not sent")
+    def _(world):
+        seed_checkout_flow_with_text(world)
+        world.subject = comment_on_checkout_flow(world, REFUNDS_COMMENT)
+
+    @s.and_("a chat is connected")
+    def _(world):
+        seed_ticket_chat(world)
+
+    @s.when("the Person sends that comment")
+    def _(world):
+        checkout_flow_comments(world).send_open(chat=TICKET_CHAT)
+
+    @s.then("the chat's prompt is filled with one message holding the comment Split out the refunds and the ticket checkout-flow")
+    def _(world):
+        fills = fills_to_ticket_chat(world)
+        expect((len(fills), REFUNDS_COMMENT in fills[0], f"ticket {CHECKOUT_FLOW.name}" in fills[0])).to(equal((1, True, True)))
+
+    @s.and_("checkout-flow shows the comment as sent")
+    def _(world):
+        expect([comment["state"] for comment in comments_on_checkout_flow(world, world.subject["anchor"])]).to(equal(["sent"]))
+
+
+@shared_stories.scenario("Comment On Ticket", "Clear a ticket's comment once the chat has worked on it")
+def _(s):
+    @s.given("the Person sent the comment Split out the refunds on checkout-flow to the chat")
+    def _(world):
+        seed_checkout_flow_with_text(world)
+        seed_ticket_chat(world)
+        world.subject = comment_on_checkout_flow(world, REFUNDS_COMMENT)
+        checkout_flow_comments(world).send(anchor=world.subject["anchor"], chat=TICKET_CHAT)
+
+    @s.and_("the chat's turn that worked on it has ended")
+    def _(world):
+        chat = world.Chat.load(TICKET_CHAT)
+        taken = world.data_of(chat.check_in(is_busy=False))
+        chat.confirm(message=taken[0]["message"], is_shown=True)
+        chat.check_in(is_busy=True)
+        chat.check_in(is_busy=False)
+
+    @s.when("the Person clears the processed comments")
+    def _(world):
+        checkout_flow_comments(world).clear_processed()
+
+    @s.then("checkout-flow's session keeps no comment on checkout-flow")
+    def _(world):
+        expect(comments_on_checkout_flow(world, world.subject["anchor"])).to(equal([]))

@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any, Callable, TypeAlias, TypedDict
 
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeRecord
+from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.location import Location
 from harness.graph.violation import Violation, ViolationData
 from harness.installation.data_class import data_of
@@ -30,8 +32,9 @@ GRAPH_FILE_NAME = "graph.json"
 WRITTEN_IN_FACT = "written_in"
 # The shape this code writes. A saved graph of any other shape is read as no saved graph, so the next load replaces it.
 # Shape 6 names the story map's class StoryMap, where shape 5 named it StoryModel; shape 7 keeps each edge's facts, such
-# as how a class reaches the class it depends on, which a graph saved in shape 6 lacks.
-SAVED_SHAPE_VERSION = 7
+# as how a class reaches the class it depends on, which a graph saved in shape 6 lacks; shape 8 may keep the manifest of
+# what the graph was made from (``GraphManifest``) beside its practices.
+SAVED_SHAPE_VERSION = 8
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
@@ -70,12 +73,14 @@ class PracticeRecord(TypedDict):
 
 
 class GraphDocument(TypedDict, total=False):
-    """``graph.json`` as a whole: its shape version, the overlays it was loaded with, and each practice by key."""
+    """``graph.json`` as a whole: its shape version, the overlays it was loaded with, each practice by key, and the
+    manifest of what it was made from, when it was saved with one."""
 
     version: int
     overlays: list[str]
     practices: dict[str, PracticeRecord]
     held_beside: list[str]
+    manifest: dict[str, Any]
 
 
 class PracticeChangesRecord(TypedDict):
@@ -96,6 +101,18 @@ class SavedGraphOutdated(Exception):
         super().__init__(f"{source or 'The saved graph'} is in shape {version!r}, not {SAVED_SHAPE_VERSION}; load the working copy again.")
         self.source = source
         self.version = version
+
+
+class SavedGraphUnusable(Exception):
+    """A saved graph a load cannot use, with the reason (``rebuilt``) the whole graph is read from the working copy
+    instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is
+    missing, or it was made from other code, practices, roots or overlays. The reason goes into the progress, the answer
+    and the session's log, so a rebuild is never silent."""
+
+    def __init__(self, path: Path, rebuilt: GraphRebuilt) -> None:
+        super().__init__(f"The saved graph at {path} cannot be used: {rebuilt.reason}.")
+        self.path = path
+        self.rebuilt = rebuilt
 
 
 class SavedNode:
@@ -279,12 +296,24 @@ class SavedPractice:
 class SavedGraph:
     """Every practice a folder's saved graph keeps, with the pattern overlays it was loaded with. A graph kept for the
     files a validate checks also names the folders of the other files the graph held (``held_beside``): a rule over a
-    whole practice compared the checked files with those too, so its hits depend on them."""
+    whole practice compared the checked files with those too, so its hits depend on them. A graph saved with its
+    manifest keeps it beside the practices, so the two are written and read together and can never disagree."""
 
-    def __init__(self, overlays: list[str], practices: dict[str, SavedPractice], held_beside: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        overlays: list[str],
+        practices: dict[str, SavedPractice],
+        held_beside: list[str] | None = None,
+        manifest: GraphManifest | None = None,
+    ) -> None:
         self.overlays = list(overlays)
         self.practices = dict(practices)
         self.held_beside = list(held_beside or [])
+        self.manifest = manifest
+
+    def with_manifest(self, manifest: GraphManifest) -> SavedGraph:
+        """This saved graph keeping manifest, what it was made from."""
+        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest)
 
     @classmethod
     def from_graph(cls, graph: Graph, files: list[str] | None = None) -> SavedGraph:
@@ -297,13 +326,15 @@ class SavedGraph:
 
     @classmethod
     def from_document(cls, document: GraphDocument, source: str = "") -> SavedGraph:
-        """The saved graph a JSON document holds; ``SavedGraphOutdated`` when it is in another shape."""
+        """The saved graph a JSON document holds; ``SavedGraphOutdated`` when it is in another shape, and
+        ``GraphManifestUnreadable`` when the manifest it keeps is not one."""
         version = document.get("version")
         if version != SAVED_SHAPE_VERSION:
             raise SavedGraphOutdated(source, version)
         practices = document.get("practices") or {}
         kept = {name: SavedPractice.from_record(name, record) for name, record in practices.items()}
-        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []))
+        manifest = GraphManifest.from_record(document["manifest"]) if "manifest" in document else None
+        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest)
 
     @classmethod
     def from_text(cls, text: str, source: str = "") -> SavedGraph:
@@ -345,7 +376,11 @@ class SavedGraph:
             "overlays": list(self.overlays),
             "practices": {name: practice.record for name, practice in self.practices.items()},
         }
-        return {**document, "held_beside": list(self.held_beside)} if self.held_beside else document
+        if self.held_beside:
+            document["held_beside"] = list(self.held_beside)
+        if self.manifest is not None:
+            document["manifest"] = self.manifest.record
+        return document
 
     @property
     def text(self) -> str:
@@ -362,19 +397,31 @@ class SavedGraph:
         return SavedGraph(self.overlays, {key: self.practices[key] for key in keys if key in self.practices})
 
     def merged_over(self, older: SavedGraph | None) -> SavedGraph:
-        """This graph, keeping the practices an older saved graph holds that this one did not load."""
+        """This graph, keeping the practices an older saved graph holds that this one did not load, and this graph's
+        manifest, never the older one's: a manifest says what one build read, and the older practices were not read by
+        it, so a graph saved with no manifest keeps none, and the next check of it makes the graph again."""
         kept = dict(older.practices) if older is not None else {}
         kept.update(self.practices)
-        return SavedGraph(self.overlays, kept)
+        return SavedGraph(self.overlays, kept, manifest=self.manifest)
 
     def holds(self, practice_roots: dict[str, Path], overlays: list[str]) -> bool:
         """True when this saved graph holds every practice asked for, each read from the same folder, with the same
         overlays applied."""
+        return not self.differences_from(practice_roots, overlays)
+
+    def differences_from(self, practice_roots: dict[str, Path], overlays: list[str]) -> list[str]:
+        """Each way this saved graph is not a load of practice_roots with overlays: a practice it does not hold, one it
+        read from another folder, or other overlays; none when it holds them all. Practices it holds besides are fine."""
+        reasons = []
         for name, root in practice_roots.items():
             saved = self.practices.get(name)
-            if saved is None or Path(saved.source_root).resolve() != Path(root).resolve():
-                return False
-        return self.overlays == list(overlays)
+            if saved is None:
+                reasons.append(f"the saved graph holds no {name}")
+            elif Path(saved.source_root).resolve() != Path(root).resolve():
+                reasons.append(f"the saved graph read {name} from {Path(saved.source_root).resolve().as_posix()}, not {Path(root).resolve().as_posix()}")
+        if self.overlays != list(overlays):
+            reasons.append(f"the saved graph applied {_overlays_named(self.overlays)}, not {_overlays_named(list(overlays))}")
+        return reasons
 
     def scope_name(self, practice_key: str, placement: RenderPlacement, root: Path) -> str:
         """What the practice's nodes were read from, as a name a declared path's one named part takes: the one file's
@@ -393,6 +440,10 @@ class SavedGraph:
     def violations(self, practices: list[str] | None = None) -> list[Violation]:
         """Every violation the saved practices hold; with practices, only those the named practices found."""
         return [violation for name, saved in self.practices.items() if not practices or name in practices for violation in saved.violations]
+
+
+def _overlays_named(overlays: list[str]) -> str:
+    return ", ".join(Path(overlay).name for overlay in overlays) if overlays else "no overlay"
 
 
 class SavedFiles:
@@ -453,27 +504,50 @@ class SavedGraphFile:
         # Written whole and swapped in, so a chat reading it never meets half a graph another chat's worker is saving.
         self._file = JsonFile(self.path, compact=True)
 
-    def read(self) -> SavedGraph | None:
-        """The saved graph; none when there is no file, or it is not a saved graph of the shape this code writes. The
-        file is a copy of what a load reads from the folder, so a load reads the folder again instead."""
+    def read(self) -> SavedGraph:
+        """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
+        or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
+        of what a load reads from the folder, so a load reads the folder again instead, and says why."""
         if not self._file.exists():
-            return None
+            raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
         try:
             return SavedGraph.from_document(self._file.read(), str(self.path))
-        except (JsonFileUnreadable, SavedGraphOutdated):
-            return None
+        except JsonFileUnreadable as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph cannot be read: {unreadable.cause}")) from unreadable
+        except SavedGraphOutdated as outdated:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
+        except GraphManifestUnreadable as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
 
     def save(self, saved: SavedGraph) -> Path:
-        """Write saved over what the file holds: the practices it keeps that saved does not hold stay in the file."""
-        return self._file.write(saved.merged_over(self.read()).document)
+        """Write saved over what the file holds: the practices it keeps that saved does not hold stay in the file. A file
+        that cannot be used keeps nothing worth keeping, since a load would not read it, so saved replaces it."""
+        try:
+            older: SavedGraph | None = self.read()
+        except SavedGraphUnusable:
+            older = None
+        return self._file.write(saved.merged_over(older).document)
 
-    def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph | None:
-        """The saved graph, when it holds these practices, each on the same root, and these overlays. It is not checked
-        against the files' dates: a file changed since reaches the graph only when an action refreshes it."""
+    def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
+        """The saved graph, when it holds these practices, each on the same root, and these overlays;
+        ``SavedGraphUnusable`` naming each difference when it does not. It is not checked against the files: a file
+        changed since reaches the graph only when an action refreshes it."""
         saved = self.read()
-        if saved is None or not saved.holds(practice_roots, overlays):
-            return None
+        reasons = saved.differences_from(practice_roots, overlays)
+        if reasons:
+            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons))
+        return saved
+
+    def kept_for(self, graph_key: GraphKey) -> SavedGraph:
+        """The saved graph, when the manifest it keeps was made under graph_key: the same shape, code, practices, roots
+        and overlays. ``SavedGraphUnusable`` when it keeps no manifest, or names each difference when the keys differ."""
+        saved = self.read()
+        if saved.manifest is None:
+            raise SavedGraphUnusable(self.path, GraphRebuilt("the saved graph keeps no manifest of the files it was made from"))
+        reasons = graph_key.differences_from(saved.manifest.graph_key)
+        if reasons:
+            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons))
         return saved
 
 

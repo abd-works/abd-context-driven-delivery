@@ -10,7 +10,7 @@ from pathlib import Path
 
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import McpAddress
+from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon
@@ -54,6 +54,21 @@ class McpDaemon(ServerDaemon):
         source = str(answer.get("source") or "")
         projects = tuple(str(project) for project in answer.get("projects") or [])
         return RunningServer(RunningProcess(int(answer.get("pid") or 0)), Path(source) if source else None, projects=projects)
+
+    def restart(self) -> RunningServer:
+        """Restart the server, as a repin or an install does, once the calls it is answering end: it takes no new ones
+        meanwhile, and the restart waits for them up to the long calls' own limit, so a long call such as a validate
+        is not cut off half way. A server restarting itself, from one of its own calls, does not wait for that call."""
+        self._let_running_calls_end()
+        return super().restart()
+
+    def _let_running_calls_end(self) -> None:
+        running = self.running()
+        if running is None or running.pid == os.getpid():
+            return
+        left = self.address.calls_left_after_waiting(LONG_CALL_SECONDS)
+        if left:
+            self.log.write_line(f"restarting {self}, pid {running.pid}, with {left} calls still running after {LONG_CALL_SECONDS:g} seconds")
 
     def status(self, running: RunningServer) -> str:
         """How the server runs, as an install reports it: its process, and the code it serves, pinned or on disk."""
@@ -122,6 +137,9 @@ class ServedCheckout:
         keeps its folders open on Windows, so they outlive the removal empty and the copy writes into them. Answers
         where they went."""
         target = self._home.pinned_checkout / ide_folder / "language-adapters"
+        # An install run from the runtime itself wrote them there already; removing the target would remove the source.
+        if target.resolve() == written.resolve():
+            return target
         shutil.rmtree(target, ignore_errors=True)
         shutil.copytree(written, target, dirs_exist_ok=True)
         return target
@@ -148,14 +166,17 @@ class ServingProcess:
     def __init__(self, home: CddHome, address: McpAddress) -> None:
         self.home = home
         self.address = address
+        # The server's log, where it says when it answers and when it ends, beside what it writes to its output.
+        self.log = CappedLogFile(home.log_path)
 
     def claim_port(self) -> socket.socket | None:
         """A listening socket on the server port, or ``None`` when another server already holds it."""
         return ExclusivePort(self.address.HOST, self.address.port).claim()
 
     def publish(self, source: Path) -> None:
-        """Write the address and pid for tools that look for the server without calling it."""
+        """Write the address and pid for tools that look for the server without calling it, and log that it answers."""
         self.home.state_file.write({"url": self.address.url, "port": self.address.port, "pid": os.getpid(), "source": str(source)})
+        self.log.write_line(f"the cdd server, pid {os.getpid()}, answers on port {self.address.port}, serving {source}")
 
     def end_with_owner(self) -> None:
         """When ``CDD_SERVER_OWNER`` names the process this server belongs to, end this server once that process has
@@ -165,7 +186,10 @@ class ServingProcess:
             return
         threading.Thread(target=self._end_after, args=(owner,), name="cdd-server-owner", daemon=True).start()
 
-    def withdraw(self) -> None:
+    def withdraw(self, reason: str) -> None:
+        """Log that this server ended and why, and withdraw its address when it is still the one published. A server
+        the operating system ends at once, as a stop does on Windows, logs nothing here; the stop logs it instead."""
+        self.log.write_line(f"the cdd server, pid {os.getpid()}, on port {self.address.port} ended: {reason}")
         if self.is_this_process():
             self.home.state_path.unlink(missing_ok=True)
 
@@ -176,6 +200,6 @@ class ServingProcess:
     def _end_after(self, owner: RunningProcess) -> None:
         while owner.alive:
             time.sleep(OWNER_CHECK_SECONDS)
-        self.withdraw()
+        self.withdraw(f"the process it belongs to, pid {owner.pid}, ended")
         # The server's threads would keep the process alive past its owner; nothing is left to clean up after withdraw.
         os._exit(0)

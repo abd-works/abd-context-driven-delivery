@@ -14,7 +14,8 @@ from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
-from harness.graph.practice_reading import PracticeReading
+from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.installation.context_config import ContextConfig
 from harness.graph.model_node import schema_sync_paused
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -66,6 +67,13 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     types = BddNodeTypes()
     # A describe's states and observations are listed as its spec writes them, in turn, not kind by kind.
     source_ordered_types = frozenset({"Description", "Context", "Observation"})
+
+    def candidate_files(self, root: Path) -> list[Path]:
+        """Every file under root in a language the practice reads specs in, a spec or not, since a file is told for a
+        spec by its name and, for a ``test_*.py``, by the tests it declares, which an edit can change; and the project's
+        config, which names its test code."""
+        config = ContextConfig(root).path
+        return sorted({*files_read_under(root, self.practice.formats.suffixes), *({config} if config.is_file() else set())})
 
     def read_working_copy(self) -> None:
         """Each spec file's language model reads its describe tree, whose spec, descriptions, contexts, and observations

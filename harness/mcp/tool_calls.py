@@ -26,6 +26,40 @@ Reporter = Callable[[str], None]
 ToolWork = Callable[[ToolCall, Reporter], SentValue]
 # The fewest seconds between two progress reports a caller hears; the reports in between are dropped.
 _REPORT_SECONDS = 0.25
+# How long a chat's call may hold its server thread before that chat is told: every chat shares the server's one
+# interpreter, so a call still running a minute in is likely holding up every other chat's calls (defect #113). A call
+# whose time limit is longer, such as one annotated ``@long_call``, is given its own limit.
+SLOW_CALL_SECONDS = 60.0
+
+
+class SlowCalls:
+    """How the server tells a chat that one of its calls has held a server thread past its budget, so the chat finds
+    the cause and fixes it: the one teller the module that reaches chats registers when it is imported
+    (``SLOW_CALLS.tell_with(tell)``, harness/chat), so the server tells a chat without importing it. The process keeps
+    one (``SLOW_CALLS``); with no teller registered, nobody is told."""
+
+    def __init__(self) -> None:
+        self._tell: Callable[[ToolCall, float], None] | None = None
+
+    def tell_with(self, tell: Callable[[ToolCall, float], None] | None) -> Callable[[ToolCall, float], None] | None:
+        """Have tell(call, seconds) tell call's chat that call held its thread past seconds. Answers the teller it
+        replaces, so a caller that registers its own for a while can put that one back."""
+        replaced, self._tell = self._tell, tell
+        return replaced
+
+    def tell(self, call: ToolCall, seconds: float) -> None:
+        """Tell call's chat, when a teller is registered. A teller that cannot reach the chat, because the chat has gone
+        or its folder cannot be written, is logged, since the server's event loop runs this and must go on answering
+        every chat."""
+        if self._tell is None:
+            return
+        try:
+            self._tell(call, seconds)
+        except (OSError, LookupError):
+            logger.exception("could not tell chat %s that %s held a server thread past %g seconds", call.chat_id, call.request.tool, seconds)
+
+
+SLOW_CALLS = SlowCalls()
 
 class ThrottledReporter:
     """Passes a tool's progress reports on to reporter, at most one each quarter second; the reports in between are
@@ -95,11 +129,13 @@ class _RunningCall:
         if reporter is not None:
             reporter(message)
 
-    def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None]) -> None:
-        """Run work on a worker thread; on_end hears when the run is over. The run is its own task, so a caller that
-        stops waiting does not cancel it."""
-        self._task = asyncio.get_running_loop().create_task(anyio.to_thread.run_sync(work, self.call, self.report))
-        self._task.add_done_callback(lambda _: on_end(self))
+    def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None], on_slow: Callable[[_RunningCall, float], None], budget: float) -> None:
+        """Run work on a worker thread; on_end hears when the run is over, and on_slow when it is still running after
+        budget seconds. The run is its own task, so a caller that stops waiting does not cancel it."""
+        loop = asyncio.get_running_loop()
+        self._task = loop.create_task(anyio.to_thread.run_sync(work, self.call, self.report))
+        watch = loop.call_later(budget, lambda: None if self.has_ended else on_slow(self, budget))
+        self._task.add_done_callback(lambda _: (watch.cancel(), on_end(self)))
 
     def end(self) -> None:
         """The run is over, with whatever outcome it had; every caller waiting for it hears it now."""
@@ -143,9 +179,13 @@ class _ToolCalls:
     """Every tool call whose caller was told it is still running, by call identity, whether its run is still going or
     has ended and keeps its outcome for that caller to collect."""
 
-    def __init__(self, work: ToolWork) -> None:
+    def __init__(self, work: ToolWork, budget: float = SLOW_CALL_SECONDS) -> None:
         # What answers a call on its worker thread, with a reporter for its progress.
         self._work = work
+        # How long a chat's call may hold its thread before its chat is told, and the tools a chat was told about:
+        # each once while the server runs, so one slow tool sends one request, not one per call.
+        self._budget = budget
+        self._told: set[str] = set()
         # The run each caller told its call is still running will ask for again, kept until that caller hears its
         # outcome: an outcome dropped before then is a run started again, which answers "still running" once more.
         self._promised: dict[str, _RunningCall] = {}
@@ -156,7 +196,7 @@ class _ToolCalls:
         ended, instead of starting the work again; an identical call still within its time limit does not, because it
         began before whatever changed since, so a read made after a change answers from that change."""
         identity = call.identity
-        running = self._promised.get(identity) or self._start(call, reporter)
+        running = self._promised.get(identity) or self._start(call, reporter, max(self._budget, seconds))
         try:
             outcome = await running.answer(seconds)
         finally:
@@ -166,10 +206,19 @@ class _ToolCalls:
             self._promised[identity] = running
         return outcome
 
-    def _start(self, call: ToolCall, reporter: Reporter | None) -> _RunningCall:
+    def _start(self, call: ToolCall, reporter: Reporter | None, budget: float) -> _RunningCall:
         running = _RunningCall(call, reporter)
-        running.start(self._work, self._end)
+        running.start(self._work, self._end, self._held_too_long, budget)
         return running
+
+    def _held_too_long(self, running: _RunningCall, budget: float) -> None:
+        """Tell the chat that asked that its call has held its thread past budget, once for each tool; a call made in
+        process answers no chat, so there is no one to tell."""
+        call = running.call
+        if not call.request.answers_a_chat or call.request.tool in self._told:
+            return
+        self._told.add(call.request.tool)
+        SLOW_CALLS.tell(call, budget)
 
     def _end(self, running: _RunningCall) -> None:
         running.end()

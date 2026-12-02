@@ -203,8 +203,9 @@ What one read of a board finds, each read once when first asked for: its tickets
 + children_of(ticket: Ticket): list[Ticket]
 	// the tickets whose session names ticket's as its parent, found once per board read
 	-> Session.parent
-+ chat_named(name: str): Chat
-	// the first chat connected now that goes by name
++ chat_with_session_open(session: str): Chat
+	// the first chat connected now, working in the repository's own folder, that has session open, as the cdd server keeps it by the chat's id
+	-> OpenSessions.name_for
 
 ## BoardFile
 
@@ -415,7 +416,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + is_active: bool
 	// data field: its session is the one saved as open
 + << composition >> prompts: TicketPrompts
-	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_roots, close_session, new_chat), each naming its session; the page sends them as Python worded them
+	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_roots, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
 + can_edit: bool
 	// data field: whether its text and tags may be edited: false for main, which `edit_text` and `tag` refuse with MainStaysOpenError
 + is_open: bool
@@ -438,7 +439,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + board_fields: OwnedFields
 	// the fields the board keeps for it in its session.json (`record.extra("ticket")`): its stage, mark, and dropped work
 + << association >> chat: Chat
-	// reference data field `working_chat`, sent by its id: the connected chat working in its worktree or a folder inside it, else one whose mod names no folder and that is titled by the ticket's name; none while no chat works on it
+	// reference data field `working_chat`, sent by its id: the chat a person assigned to it, else the connected chat that has its session open in the repository's own folder, else the one working in its worktree or a folder inside it, each found by its id and folder, never by its title; none while no chat works on it
 	-> TicketCheckout.chat
 + << composition >> stage_work: list[StageWork]
 	// data field: its work in each stage taken together, which a stage head's action bar shows and acts on
@@ -621,8 +622,9 @@ A ticket's progress on each fidelity the board requires whose practice its sessi
 	// the folder of its own worktree; empty while it has none
 	-> Board.worktrees
 + << association >> chat: Chat
-	// the connected chat working in its worktree or a folder inside it, else one with no folder titled by the ticket's name
+	// the assigned chat, else the connected chat that has its session open in the repository's own folder, else the one working in its worktree or a folder inside it; never found by its title
 	-> Board.chats
+	-> BoardReads.chat_with_session_open
 + close_choices: LeaveChoices
 	// `ticket.close_choices`: a handoff, a commit and push of its work branch while a checkout has it, and a merge, branch delete, and worktree delete for its own branch; none chosen at first
 + open()
@@ -1057,11 +1059,26 @@ Whether the graph a validation checked is saved beside its report, and whether i
 + << composition >> violations: list[Violation]
 	// data field
 + << composition >> violation_prompts: list[ViolationPrompts]
-	// data field: what each violation's Fix (`fix`) and False (`false`) send its ticket's chat, one for each of violations in the same order, each naming the ticket's session
+	// data field: what each violation's Fix (`fix`) and False (`false`) send its ticket's chat, one for each of violations in the same order, each naming the ticket's session, and what a comment on it is on (`comment_subject`)
 + fix_prompt: str
 	// data field: fix every violation of the rule, read from the report at report_path
 + identity: tuple
 	// its rule's slug and its violations' practice, location, line, and message: a saved graph holds its whole practice's hits, so two fidelities of one practice report the same broken rule
+----
+
+## ViolationPrompts
+
+What a report's Fix and False buttons send a ticket's chat about one violation, and what a comment on it is on, in the report's own words, so the agent needs no second validate to find out what failed.
+
++ ViolationPrompts(fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str)
+	// report_path: the report, from the project, that lists the violation, which a comment on it names
+------
++ fix: str
+	// data field: fix this violation in every format of the fidelity, then validate the rule on the files changed
++ false_positive: str
+	// data field `false`: the finding is wrong; investigate the rule and its check, leaving the judged content alone
++ << composition >> comment_subject: CommentSubject
+	// data field: one comment to each rule at each place of a fidelity, anchored {fidelity} violation {rule} at {place}; the chat is told the rule and what it asks for, the fidelity, the report, and the error with the lines around it
 ----
 
 ## ReportFile
@@ -1189,6 +1206,6 @@ The classes below belong to other modules and are modelled in those modules' own
 
 ## Violation
 
-`harness/graph/violation.py`: one place a rule is broken, the one shape for graph hits and judged findings. `rule`, `practice`, `location`, `line`, `message`, and `source` (the numbered `SourceLine`s around the line, once `in_file(location, file)` has read them) are data fields. A judged finding is `Violation(FoundBy(rule), message, Location(file, line))`. A report reads the graph saved beside it through `SavedGraph.from_file` (`harness/graph/saved_graph.py`), the one reader of a saved graph document and of the node list `graph.return_nodes` answers with, groups its hits with `Violation.by_rule`, and reads the rules a scanner checks now from its session's graph, `graph.applied_patterns.checks_of(practice, saved.overlays)` (`harness/graph/pattern_overlays.py`), which asks the report's own practice with the overlays the graph was saved with, through the patterns the session's graph already holds.
+`harness/graph/violation.py`: one place a rule is broken, the one shape for graph hits and judged findings. `rule`, `practice`, `location`, `line`, `message`, and `source` (the numbered `SourceLine`s around the line, once `quoted_from(location, source)` has read them from the file a Source names: a hit's node file under the folder its practice read it from, which the saved graph keeps, or the file a judged finding names) are data fields. A judged finding is `Violation(FoundBy(rule), message, Location(file, line))`. A report reads the graph saved beside it through `SavedGraph.from_file` (`harness/graph/saved_graph.py`), the one reader of a saved graph document and of the node list `graph.return_nodes` answers with, groups its hits with `Violation.by_rule`, and reads the rules a scanner checks now from its session's graph, `graph.applied_patterns.checks_of(practice, saved.overlays)` (`harness/graph/pattern_overlays.py`), which asks the report's own practice with the overlays the graph was saved with, through the patterns the session's graph already holds.
 
 `FileManager` and `FileEntry` (`space/session/files/file_manager.py`) list folders for `board.folders`, through the board's `Sessions.file_manager`, and are the entries `fidelity-progress.files` sends.

@@ -1,7 +1,8 @@
 """Send A Failure To Be Fixed in a real browser, on the Files app served for real (files_app_browser.FilesStack): the
-failure band's Fix asks the real cdd server for the failure's most common causes (failure.describe) and sends the fix
-command to the chat that opened the page (chat.send), which a chat checking in with that server takes from its mailbox.
-No Claude chat runs here: the command the chat takes is what its chat bar would run.
+failure band's Fix asks the real cdd server for the failure's most common causes (failure.describe) and puts the fix
+command in the prompt of the chat that opened the page (chat.send, a fill, while the repository's Send fixes directly is
+off, as it is until someone turns it on), which a chat checking in with that server takes from its mailbox. No Claude
+chat runs here: the fill the chat takes is what its chat bar would put in its prompt.
 
 Scenarios: send_failure_to_be_fixed_story.test.md."""
 
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from expects import contain, equal, expect, start_with
 from mamba import after, before, context, description, it
 
-from files_app_browser import SHOWN_MILLISECONDS, FilesStack, all_session_files
+from files_app_browser import SHOWN_MILLISECONDS, FilesStack, all_session_files, folders_opened_to
 from harness.mcp.spec_support import SpecChat
 from tools.error_display.failure import FAILURE_KINDS
 
@@ -44,10 +45,11 @@ def _seed_bookshop(root: Path) -> None:
     (root / f".sessions/{BOOKSHOP}/session.log").write_text("", encoding="utf-8")
 
 
-def _opened(stack: FilesStack, ticket: str, chat: str = ""):
-    """The Files app on ticket's story map files, opened by chat, or by no chat."""
+def _opened(stack: FilesStack, ticket: str, chat: str = "", file: str = ""):
+    """The Files app on ticket's story map files, opened by chat, or by no chat, on file when the link names one: a link
+    that names no file opens none."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    named = {"files": ticket, "fidelity": FIDELITY, "project": str(stack.project), **({"chat": chat} if chat else {})}
+    named = {"files": ticket, "fidelity": FIDELITY, "project": str(stack.project), **({"chat": chat} if chat else {}), **({"file": file} if file else {})}
     page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode(named)}")
     return page
 
@@ -68,7 +70,8 @@ def _failure_saying(page, said: str):
 
 
 def _fix_commands(taken: list[dict]) -> list[str]:
-    return [command["text"] for command in taken if command["kind"] == "command"]
+    """The fix commands the chat took to put in its prompt, as Send fixes directly being off sends them."""
+    return [command["text"] for command in taken if command["kind"] == "fill"]
 
 
 def _details_of(command: str) -> str:
@@ -85,7 +88,7 @@ with description("Story: Send Failure To Be Fixed") as self:
 
     with context("Scenario: Send links that lead nowhere to be fixed"):
         with before.all:
-            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT)
+            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT, STORY_MAP)
             self.shown = _failure_saying(self.page, MISSING_POLICY)
             self.before_fix = self.shown.locator(".failure-fix-button").inner_text()
             _checked_in(self.stack)
@@ -103,7 +106,7 @@ with description("Story: Send Failure To Be Fixed") as self:
         with it("Then the failure band lists the most common causes of a link to a file or heading that is not there"):
             expect(self.causes).to(equal(list(FAILURE_KINDS.named("missing_link").causes)))
 
-        with it("And the chat lens-chat is sent the fix command with those causes"):
+        with it("And the fix command with those causes is put in the prompt of the chat lens-chat"):
             expect(_details_of(self.sent[0])).to(contain(MISSING_POLICY, *self.causes))
 
         with it("And the fix command is the debug session command with the fix chosen"):
@@ -112,7 +115,9 @@ with description("Story: Send Failure To Be Fixed") as self:
     with context("Scenario: Send a file that cannot be shown to be fixed"):
         with before.all:
             self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT)
-            all_session_files(self.page)
+            # The thin slice listed in All files, as the page opens on it: a press of another scope lists the files again,
+            # and a list read after the file is gone leaves it out, with nothing left to press
+            folders_opened_to(self.page, THIN_SLICE)
             entry = self.page.locator(f'button.file-entry[title^="{THIN_SLICE}"]')
             entry.wait_for(timeout=SHOWN_MILLISECONDS)
             (self.stack.project / THIN_SLICE).unlink()
@@ -137,18 +142,19 @@ with description("Story: Send Failure To Be Fixed") as self:
         with it("Then the failure band lists the most common causes of a file that cannot be shown, the first that the file was moved, renamed or deleted"):
             expect(self.causes[0]).to(start_with("The file was moved, renamed or deleted after the page listed it"))
 
-        with it("And the chat lens-chat is sent the fix command, whose details hold the failure, its context and each of those causes"):
+        with it("And the fix command, whose details hold the failure, its context and each of those causes, is put in the prompt of the chat lens-chat"):
             expect(_details_of(self.sent[0])).to(contain(f"did not open {THIN_SLICE}", self.context_said, *self.causes))
 
-        with it("And the failure band says the fix was sent"):
-            expect(self.note).to(start_with("Sent to the chat that opened this page"))
+        with it("And the failure band says the fix waits in the chat's prompt to edit and send"):
+            expect(self.note).to(start_with("Put in the prompt of the chat that opened this page, to edit and send"))
 
     with context("Scenario: Dismiss a failure"):
         with before.all:
-            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT)
+            self.page = _opened(self.stack, BOOKSHOP, LENS_CHAT, STORY_MAP)
             _failure_saying(self.page, MISSING_POLICY).locator(".failure-fix-dismiss").click()
             self.page.locator(".failure-fix").first.wait_for(state="detached", timeout=SHOWN_MILLISECONDS)
             all_session_files(self.page)
+            folders_opened_to(self.page, STORY_MAP)
             self.page.locator(f'button.file-entry[title^="{STORY_MAP}"]').click()
             self.page.locator(".file-rendered, .view-lines").first.wait_for(timeout=SHOWN_MILLISECONDS)
 

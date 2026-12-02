@@ -12,6 +12,7 @@ a shared board.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
@@ -148,13 +149,20 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
     epic_class = WhiteboardEpic
     increment_class = DiagramIncrement
 
+    def draws_links_from(self, files: List[Path]) -> bool:
+        """A board links each story's card, whichever story files it is drawn from."""
+        return True
+
+    def draws_links_of(self, model: StoryMap) -> bool:
+        return True
+
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """Draw canonical as a board; the elements a previous board held stay where people put them. Written in a
         folder of a checkout with an origin, each story's name links to its own file there."""
         drawn = self.copy_of(canonical)
         citation = GitCitation.from_branch(written.folder) if written.folder is not None else None
         if citation is not None:
-            links = StoryMapLinks(drawn, str(written.folder))
+            links = StoryMapLinks(written.folder)
             for story in drawn.descendants.stories():
                 story.take_links(links, citation)
         return drawn.board().drawn_over(str(written.previous))

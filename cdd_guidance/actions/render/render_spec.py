@@ -35,6 +35,7 @@ from harness.agent_tools.recipe import RecipeLineFailed
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.data_class import data_of
+from harness.guidance.practice_formats import UNLINKED
 from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -267,20 +268,16 @@ with description("Render"):
         rendered = Stories(fidelity="scenarios").fidelities.current.render_files("markdown", str(folder), "python")
         expect(str(rendered.content)).to(contain("Scenario: Show the products in stock"))
 
-    with it("should link a rendered story map to the story files beside the map it reads"):
+    # Every link comes from a session's knowledge graph, so a render in no session has none to draw, and says so.
+    with it("should draw a story map rendered in no session without links, and say so"):
         folder = Path(tempfile.mkdtemp(prefix="render-links-"))
         story_map = folder / "story-map.md"
         story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         story_file = folder / "orders" / "browse_product_catalog_story.test.md"
         story_file.parent.mkdir(parents=True)
         story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
-        Render().render(
-            _STORIES,
-            format="drawio",
-            paths=[str(story_map)],
-            source="markdown",
-        )
-        expect((folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+        results = Render().render(_STORIES, format="drawio", paths=[str(story_map)], source="markdown")
+        expect((results[0].unlinked, 'link="' in (folder / "story-map.drawio").read_text(encoding="utf-8"))).to(equal((UNLINKED, False)))
 
 
 with description("Render publishing a whiteboard file to its board in Claude") as self:
@@ -592,6 +589,10 @@ with description("Render saving what it makes beside its source") as self:
         with it("should answer with what it made, since it has no source to save beside"):
             results = Render().render(_STORIES, format="drawio", paths=[], content=_STORY_MAP, source="md")
             expect(str(results[0].content)).to(contain("mxGraphModel"))
+
+        with it("should say it drew the text without links, since the knowledge graph holds no node of it"):
+            results = Render().render(_STORIES, format="drawio", paths=[], content=_STORY_MAP, source="md")
+            expect(results[0].unlinked).to(equal(UNLINKED))
 
 
 with description("A render whose worker process failed"):
@@ -1059,31 +1060,43 @@ with description("Render asked for a path, in a session") as self:
 
     # Exploratory testing, r3-widget-05 and widget-09: a .md file with no source named was read in the format the
     # fidelity works in, Python for a class model, and refused as Python that does not parse.
+    # A class diagram in a session is drawn from the session's knowledge graph, which the render reads first, so one
+    # render serves the examples that only read what it saved.
     with context("that is a class model in markdown, with no source named, at a fidelity that works in Python"):
-        with before.each:
-            model = self.project.root / "src" / "ordering" / ".context" / "ordering-model.md"
+        with before.all:
+            self.modelled = ThrowawayProject()
+            model = self.modelled.root / "src" / "ordering" / ".context" / "ordering-model.md"
             model.parent.mkdir(parents=True)
             model.write_text(_CLASS_MODEL, encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="drawio", paths=["src/ordering/.context/ordering-model.md"])
+            self.modelled_results = Render().for_call(ToolCall({}, self.modelled.root)).render(
+                "clean-engineering-model", format="drawio", paths=["src/ordering/.context/ordering-model.md"])
+
+        with after.all:
+            self.modelled.close()
 
         with it("should read the file as the markdown its name says it is"):
-            expect(Path(self.results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
+            expect(Path(self.modelled_results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
 
         with it("should save the drawing beside the model, under the name the fidelity declares for the module"):
-            expect(Path(self.results[0].path)).to(equal(self.project.root / "src" / "ordering" / ".context" / "ordering-model.drawio"))
+            expect(Path(self.modelled_results[0].path)).to(equal(self.modelled.root / "src" / "ordering" / ".context" / "ordering-model.drawio"))
 
     # The dev lane's server, 2026-11-22: a render read a module card's `**Purpose:**` line as Python, because the files
     # it read in the format the fidelity works in were named by a folder, a sketch's name, or a source the call named.
     with context("that is a module's .context folder of markdown, with no source named, at a fidelity that works in Python"):
-        with before.each:
-            folder = self.project.root / "src" / "ordering" / ".context"
+        with before.all:
+            self.foldered = ThrowawayProject()
+            folder = self.foldered.root / "src" / "ordering" / ".context"
             folder.mkdir(parents=True)
             (folder / "ordering-model.md").write_text(_CLASS_MODEL, encoding="utf-8")
             (folder / "module-context.md").write_text(_MODULE_CARD.format(module="ordering"), encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="drawio", paths=["src/ordering/.context"])
+            self.foldered_results = Render().for_call(ToolCall({}, self.foldered.root)).render(
+                "clean-engineering-model", format="drawio", paths=["src/ordering/.context"])
+
+        with after.all:
+            self.foldered.close()
 
         with it("should read the folder's files as the markdown their names say they are"):
-            expect(Path(self.results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
+            expect(Path(self.foldered_results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
 
     with context("that is a sketch, with no source named, at a fidelity that works in Python"):
         with before.each:
@@ -1259,6 +1272,18 @@ _CANVAS_SCENARIOS = """\
 | one copy | 1 |
 | three copies | 3 |
 """
+# The scenarios of Find Book, held in the scenarios file of its sub-epic, Browse Books, which is named for no story.
+_CANVAS_SUB_EPIC_FILE = "story_tests/browse-books/browse_books_story.test.md"
+_CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
+
+## Story: Find Book
+
+#### Scenario: Find a book by its title
+
+*Given* the ++shelf++ holds ++two books++
+*When* the **Customer** searches for a title
+*Then* the book with that title is listed
+"""
 # The UX map the canvas is drawn with: the book list shows its story; find book shows the scenario the comment is not on.
 _CANVAS_UX_MAP = {
     "name": "Bookshop",
@@ -1276,6 +1301,7 @@ with description("A comment a person left on a published design canvas") as self
         files = {
             ".context/story-map.md": _CANVAS_STORY_MAP,
             _CANVAS_STORY_FILE: _CANVAS_SCENARIOS,
+            _CANVAS_SUB_EPIC_FILE: _CANVAS_SUB_EPIC_SCENARIOS,
             "ux/ux.json": json.dumps(_CANVAS_UX_MAP, indent=2),
             "ux/design-canvas/versions.json": json.dumps({"version-1": _CANVAS_LINK}),
             "ux/design-canvas/version-1/project/canvas.json": "{}",
@@ -1309,6 +1335,14 @@ with description("A comment a person left on a published design canvas") as self
     with context("anchored to a scenario's name"):
         with it("should name the scenario and the line of its heading"):
             expect(self.answer("List every book")).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
+
+    with context("anchored to a story whose scenarios its sub-epic's scenarios file holds"):
+        with it("should name that scenarios file at the story's heading"):
+            expect(self.answer("Find Book")).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L3"))
+
+    with context("anchored to a scenario its sub-epic's scenarios file holds"):
+        with it("should name that scenarios file at the scenario's heading"):
+            expect(self.answer("Find a book by its title")).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L5"))
 
     with context("anchored to an outline's row, by its example's name"):
         with it("should name the example and its outline, at the line of its row"):

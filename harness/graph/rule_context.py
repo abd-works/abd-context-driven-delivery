@@ -7,12 +7,16 @@ which is all a node read back from graph.json holds.
 from __future__ import annotations
 
 from functools import cached_property
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, TypeVar
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Node
     from harness.guidance.guidance import PracticeGuidance
+
+
+# What a check works out from a whole practice.
+T = TypeVar("T")
 
 
 class RuleCheckContext:
@@ -21,6 +25,16 @@ class RuleCheckContext:
     def __init__(self, practice: PracticeGuidance) -> None:
         self.practice = practice
         self.graph = practice.reading.graph
+        # What one or more checks work out from the whole practice, by what works it out, kept for the checks after.
+        self._worked_out: dict[Callable[[RuleCheckContext], object], object] = {}
+
+    def worked_out(self, working: Callable[[RuleCheckContext], T]) -> T:
+        """What working works out from this practice's nodes and edges, worked out once for every check of one run of
+        the practice's rules: several checks read the same analysis of the whole practice, such as how its code is used,
+        and the nodes do not change while the rules run."""
+        if working not in self._worked_out:
+            self._worked_out[working] = working(self)
+        return self._worked_out[working]  # type: ignore[return-value]
 
     @cached_property
     def read_node_types(self) -> frozenset[str]:

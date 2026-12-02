@@ -8,6 +8,7 @@ import { ChatAdapter, chatRoutes } from '@cdd/harness/chat/chat'
 import { failureRoutes, type FailureData } from '@cdd/tools/error_display/failure'
 import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
 import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
+import { boardRoutes } from '@cdd/space/kanban/board'
 import { ticketRoutes } from '@cdd/space/kanban/ticket'
 import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
 import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
@@ -24,18 +25,24 @@ const BAD_REQUEST = 400
 const FORBIDDEN = 403
 const NOT_FOUND = 404
 const FAILED = 500
+// A read of a file (session.file) sends the paths of every file the page lists, which for a session working on a whole
+// repository runs well past Express's default 100 KB; under that limit Express refuses the read with 413 and an HTML page.
+const REPOSITORY_PATHS_BODY_LIMIT = '50mb'
 
 // The one chat route the page needs: telling the chat that opened it a failure, and sending it a failure's fix. The stages, practices and formats
 // selected are the session's guidance selection, reached through its routes. Opening or removing chats stays with the board.
 const CHAT_ROUTES = ['/chat/:chat/send']
 // The ticket routes the page lists its files through, every fidelity's files in one call, and reads the violations the
 // file menu displays through.
+const BOARD_ROUTES = ['/board/show', '/board/set-sends-fixes-directly']
 const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/root-files', '/ticket/:ticket/violations-of']
 
 // The Files app reads a session's files, a fidelity's files, and the comments on them, follows the cdd server's progress
 // while its graph view reads the graph, turns the session's practices on or off, tells the chat that opened it, and
-// and asks for the most common causes of a failure its Fix button sends that chat (failure.describe); it never reads the
-// CDD Kanban board, and never reads a whiteboard file, which only points at its board in Claude.
+// and asks for the most common causes of a failure its Fix button sends that chat (failure.describe); of the CDD Kanban
+// board it reads and turns only Send fixes directly (board.show, board.set_sends_fixes_directly), the repository's one
+// switch for how fixes and comments reach a chat, and it never reads a whiteboard file, which only points at its board in
+// Claude.
 export const filesRoutes: CddRoute[] = [
   ...sessionRoutes,
   ...formatAlignmentRoutes,
@@ -46,6 +53,7 @@ export const filesRoutes: CddRoute[] = [
   ...failureRoutes,
   ...chatRoutes.filter(route => CHAT_ROUTES.includes(route.path)),
   ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path)),
+  ...boardRoutes.filter(route => BOARD_ROUTES.includes(route.path)),
 ]
 
 // A request naming a project folder that is not there, such as a ticket's worktree removed while its Files tab stays
@@ -103,7 +111,7 @@ async function answer(running: () => Promise<unknown>, response: Response): Prom
 export function createFilesApp(projects: ProjectConnections, port: number, staticRoot: string, drawio: DrawioViewer, explorer = new FileExplorer(), pageFiles = new PageFiles()): Express {
   const app = express()
   app.use(onlyThisMachine(port))
-  app.use(express.json())
+  app.use(express.json({ limit: REPOSITORY_PATHS_BODY_LIMIT }))
   for (const route of filesRoutes) app.post(`${API_ROOT}${route.path}`, (request, response) => void answer(async () => route.run(connectionOf(projects, request), request), response))
   // A .drawio file's link: start the viewer on the file and send the tab on to it. A viewer that does not start is shown
   // in the tab and told to the chat that opened the page, as the page tells every failure.

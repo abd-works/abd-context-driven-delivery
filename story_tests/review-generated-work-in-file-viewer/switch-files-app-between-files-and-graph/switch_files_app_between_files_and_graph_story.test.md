@@ -122,6 +122,29 @@ Requested 2026-11-16: "scenarios not rendering in graph". The Files app listed f
 *When* the Person switches the file bar to the graph view  
 *Then* Delete Ticket holds its scenario and its steps, read from its scenarios file
 
+#### Scenario: A story map listed with only markdown chosen holds no scenario only code holds
+
+Requested 2026-12-01: "you only see things in the formats that are chosen": markdown shows the story map and its scenarios, never a scenario only a story test in code holds.
+
+*Given* the Files app chooses only the markdown formats and lists checkout-flow's story map and Delete Ticket's scenarios  
+*When* the Person switches the file bar to the graph view  
+*Then* Delete Ticket holds the scenario its markdown holds  
+  *And* none of the scenarios only its story tests in code hold
+
+#### Scenario: A story map listed with only the diagram chosen holds the map alone
+
+*Given* checkout-flow's story map is drawn in drawio beside its markdown  
+  *And* the Files app chooses only the diagram formats and lists the story map's drawio  
+*When* the Person switches the file bar to the graph view  
+*Then* the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket  
+  *And* holds no scenario
+
+#### Scenario: A story map listed with code chosen holds its scenarios and its story tests
+
+*Given* the Files app chooses the markdown and code formats and lists checkout-flow's story map, Delete Ticket's scenarios and its story tests in code  
+*When* the Person switches the file bar to the graph view  
+*Then* Delete Ticket holds the scenario its markdown holds and the scenarios only its story tests in code hold
+
 ## Story: Filter Graph Like The File List
 
 ### Evidence

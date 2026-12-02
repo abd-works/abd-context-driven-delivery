@@ -11,12 +11,9 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from space.kanban.format_choice import FormatChoice
 from space.kanban.overlay_choice import OverlayChoice
 from space.session.files.file_manager import FileEntry
-from space.session.practices.practice_session_output import publication_of
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from space.kanban.ticket import FidelityProgress, TicketWork
+    from space.kanban.ticket import TicketWork
     from space.session import Session
 
 
@@ -55,17 +52,8 @@ class TicketChoices:
     @noSessionLog
     def root_files(self, linked: list[str] | None = None) -> list[FileEntry]:
         """Return every file under the folder ticket's session works in, each with its path from the project, whether the branch changed it, its format, and the fidelities whose files it is (none for a file no fidelity declares), the link a design canvas or a whiteboard is published at, whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names, and whether it is the session's own work (is_session_work)."""
-        session = self.session
-        progress = self.work.progress
-        repo = session.repo.root
-        listing = session.guidance.listing(linked or [])
-        return [listing.of_root(self._root_file(entry, repo / entry.path, progress)) for entry in session.session_files.under_root()]
-
-    @staticmethod
-    def _root_file(entry: FileEntry, file: Path, progress: list[FidelityProgress]) -> FileEntry:
-        """entry with the fidelities whose file it is and the link it is published at. file is made once and asked of
-        every fidelity, so the path text, its parts and its hash, which each fidelity's check reads, are worked out once."""
-        return entry.belonging_to([each.fidelity.slug for each in progress if each.holds(file)]).linked(publication_of(file))
+        files = self.session.session_files
+        return files.listed_by(self.session.guidance.listing(linked or []), files.under_root())
 
     @mcp
     @agent_tool

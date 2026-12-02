@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from bisect import bisect_left
 import functools
 import threading
 import html
@@ -12,7 +13,7 @@ import stat
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Generic, Iterator, Literal, TypeAlias, TypeVar, get_args, get_origin, get_type_hints
+from typing import Any, Callable, ClassVar, Generic, Iterator, Literal, NamedTuple, TypeAlias, TypeVar, get_args, get_origin, get_type_hints
 
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
@@ -119,6 +120,14 @@ def heading_anchor(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", shown.strip().lower()).replace(" ", "-")
 
 
+class HeadingSection(NamedTuple):
+    """One heading's section of a markdown document: the anchor a link names it by, and its lines, counted from 1."""
+
+    anchor: str
+    start_line: int
+    end_line: int
+
+
 def _section_heading(label: str) -> str:
     if label.casefold() in {"context", "contexts", "overview"}:
         return "Overview"
@@ -136,6 +145,8 @@ class MarkdownText:
         self._text = text
         # Its headings, found once: the text never changes, and every section read of it asks for them.
         self._found_headings: list[tuple[int, int, int, str]] | None = None
+        # The line, counted from 1, each of its headings sits on, in their order, counted once with them.
+        self._heading_lines: list[int] | None = None
 
     @property
     def text(self) -> str:
@@ -220,21 +231,48 @@ class MarkdownText:
         """The lines, counted from 1, of the section under the heading a link names by anchor, such as
         ``story-delete-ticket`` for ``## Story: Delete Ticket``: its heading through its last line with text before the
         next heading as high or higher; none when no heading has that anchor."""
-        found = next((index for index, item in enumerate(self.headings()) if heading_anchor(item[3]) == anchor), None)
-        return self._section_lines(found) if found is not None else None
+        found = next((section for section in self.sections() if section.anchor == anchor), None)
+        return (found.start_line, found.end_line) if found is not None else None
+
+    def sections(self) -> list[HeadingSection]:
+        """Each heading's section, in the order written: the anchor a link names it by, unique in the document as
+        GitHub makes it (the second ``## Register`` is ``register-1``), and its lines from its heading through its last
+        line with text before the next heading as high or higher. A viewer folds and finds headings by these, so every
+        reader of the document agrees where a section is and what it is called."""
+        seen: dict[str, int] = {}
+        found: list[HeadingSection] = []
+        for index, (_start, _end, _level, heading) in enumerate(self.headings()):
+            plain = heading_anchor(heading)
+            repeats = seen.get(plain, -1) + 1
+            seen[plain] = repeats
+            found.append(HeadingSection(f"{plain}-{repeats}" if repeats else plain, *self._section_lines(index)))
+        return found
 
     def section_lines(self, line: int) -> tuple[int, int] | None:
         """The lines, counted from 1, of the section whose heading sits on line: its heading through its last line with
         text before the next heading as high or higher; none when no heading sits on line."""
-        found = next((index for index, item in enumerate(self.headings()) if self._text.count("\n", 0, item[0]) + 1 == line), None)
-        return self._section_lines(found) if found is not None else None
+        lines = self._lines_of_headings()
+        found = bisect_left(lines, line)
+        return self._section_lines(found) if found < len(lines) and lines[found] == line else None
 
     def _section_lines(self, found: int) -> tuple[int, int]:
         headings = self.headings()
         start, _heading_end, level, _heading = headings[found]
         end = next((position for position, _e, next_level, _h in headings[found + 1 :] if next_level <= level), len(self._text))
-        first = self._text.count("\n", 0, start) + 1
+        first = self._lines_of_headings()[found]
         return first, first + self._text[start:end].rstrip().count("\n")
+
+    def _lines_of_headings(self) -> list[int]:
+        """The line each heading sits on, in order, counted in one pass over the text, so a document read section by
+        section, such as a story map whose every node asks for its own section, does not count its lines again."""
+        if self._heading_lines is None:
+            lines, line, counted_to = [], 1, 0
+            for start, _end, _level, _heading in self.headings():
+                line += self._text.count("\n", counted_to, start)
+                counted_to = start
+                lines.append(line)
+            self._heading_lines = lines
+        return self._heading_lines
 
     def _child_blocks(self, parent_heading: str) -> list[tuple[str, str]]:
         wanted = parent_heading.casefold()

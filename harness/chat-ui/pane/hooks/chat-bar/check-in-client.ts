@@ -6,7 +6,7 @@ import { commandOf, filledPrompt, REFUSED_WITHIN_MILLISECONDS } from '../shared/
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { chatTool, post } from '../board-chat/board'
-import { CddToolFailed, CddToolStillRunning, listReplyOf } from '../shared/cdd-tool'
+import { CddNotAnswering, CddToolFailed, CddToolStillRunning, listReplyOf } from '../shared/cdd-tool'
 import { currentChatName } from '../board-chat/chat-name'
 import { awaitTurn, chatWorked, finish, forgetTurn, isChatBusy, isSubmitWaiting, submitRan, submitWaits, turnsSoFar } from '../board-chat/chat-turns'
 import { after } from '../shared/clock'
@@ -115,10 +115,12 @@ const FAILED_CHECK_INS_SHOWN = 10
 const failedCheckIns = atom({ plugin: 'cdd-board', key: 'failedCheckIns' } as const, 0)
 
 // The check-in every second, or, between an idle chat's check-ins, the read of its selection: a failure shows once it
-// keeps happening, with the reason the last one gave and how long it has gone on.
+// keeps happening, with the reason the last one gave and how long it has gone on. A chat whose last check-in failed,
+// such as while a repin restarts cdd, checks in at every tick, idle or not, so cdd reaches it again within a second of
+// answering, and the board's sends to it are taken.
 export async function keepInTouch($: EngineInterface, chat: string, isCheckIn: boolean): Promise<void> {
   try {
-    if (!isCheckIn) return
+    if (!isCheckIn && (await read($, failedCheckIns)) === 0) return
     await checkIn($, chat)
     await update($, failedCheckIns, () => 0)
   } catch (failure) {
@@ -131,8 +133,12 @@ export async function keepInTouch($: EngineInterface, chat: string, isCheckIn: b
 }
 
 // A failed cdd tool shows the server's own text under the tool's name, such as "chat.check_in failed: LaneUnreachable:
-// ...", so the person reads why the server failed rather than what the bar made of its answer.
+// ...", so the person reads why the server failed rather than what the bar made of its answer. A call Claude Code failed
+// before cdd answered says cdd did not answer, naming the server as /mcp lists it, with Claude Code's own text after it,
+// such as "cdd did not answer (plugin:cdd:cdd): {} is not iterable", so the person knows to wait for cdd to start again
+// or reconnect it. The bar names no lane or port: which lane answers is the server's choice for the chat's folder.
 function namedFailure(failure: unknown): unknown {
+  if (failure instanceof CddNotAnswering) return `cdd did not answer (${failure.server}): ${failure.message}`
   return failure instanceof CddToolFailed ? `${failure.tool} failed: ${failure.message}` : failure
 }
 

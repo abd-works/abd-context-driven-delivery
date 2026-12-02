@@ -313,6 +313,23 @@ def all_session_files(page: Page) -> None:
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
 
+def folders_opened_to(page: Page, path: str, seconds: float = SHOWN_MILLISECONDS / 1000) -> None:
+    """Each closed folder above path opened, as a person opens them one level at a time: only the top folders of the file
+    bar's tree open as it shows, so a file deeper down is listed once the folders above it are open. Returns once the
+    file bar shows path, or when seconds have passed, leaving the caller's own wait to say what is missing."""
+    closed_above = """path => [...document.querySelectorAll('ul.file-tree li[role=treeitem][aria-expanded=false] > button.file-folder')]
+        .map(folder => folder.title).filter(title => path.startsWith(title + '/'))"""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if page.locator(f'.file-entry[title^="{path}"]').count():
+            return
+        closed = page.evaluate(closed_above, path)
+        if closed:
+            page.locator(f'button.file-folder[title="{closed[0]}"]').click()
+        else:
+            time.sleep(0.1)
+
+
 def tab_opened_by(page: Page, entry) -> str:
     """The address of the browser tab a press on entry opens, as a page no chat opened opens a board in Claude; the tab
     is closed once read."""
@@ -384,6 +401,22 @@ def mark_on(page: Page, text: str):
         if box and row and abs((box["y"] + box["height"] / 2) - (row["y"] + row["height"] / 2)) < row["height"] / 2:
             return mark
     return None
+
+
+def marks_laid_out(page: Page, text: str, seconds: float = SHOWN_MILLISECONDS / 1000) -> None:
+    """Returns once the line reading text has its callout mark and every mark has stayed where it is for half a second,
+    or when seconds have passed: the page adds a file's marks as the calls in it are read, those into another file last,
+    and the editor folds and lays out its lines meanwhile, so a mark found on the first one shown can sit beside another
+    line by the time it is pressed."""
+    places = "() => [...document.querySelectorAll('.callout-mark')].map(mark => Math.round(mark.getBoundingClientRect().top))"
+    deadline = time.monotonic() + seconds
+    before = None
+    while time.monotonic() < deadline:
+        now = page.evaluate(places)
+        if now == before and mark_on(page, text) is not None:
+            return
+        before = now
+        time.sleep(0.5)
 
 
 def open_callout_on(page: Page, text: str) -> None:

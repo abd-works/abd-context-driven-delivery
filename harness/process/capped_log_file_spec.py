@@ -11,6 +11,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from harness.process.capped_log_file import CappedLogFile
+from harness.process.log_timestamp import LogTimestamp
 
 _LIMIT = 100
 
@@ -55,3 +56,28 @@ with description("a log file kept under a size"):
     with context("that is not there yet"):
         with it("should say it did not roll"):
             expect(self.log.roll_when_full()).to(equal(False))
+
+    with context("with a line written to it"):
+        with before.each:
+            self.path.write_text("first line\n", encoding="utf-8")
+            self.log.write_line("stopping the cdd server, pid 4242 on port 47801: restarting it")
+            self.written = self.path.read_text(encoding="utf-8").splitlines()
+
+        with it("should add it after the lines already there"):
+            expect(self.written[0]).to(equal("first line"))
+
+        with it("should end it with the words it was given"):
+            expect(self.written[1].endswith(" stopping the cdd server, pid 4242 on port 47801: restarting it")).to(equal(True))
+
+        # The time a stop or start happened, so a server that stopped answering can be traced in its log.
+        with it("should start it with the time it was written"):
+            expect(str(LogTimestamp.read(self.written[1].split(" ")[0]))).to(equal(self.written[1].split(" ")[0]))
+
+    with context("with a line written to it while its folder is not there"):
+        with before.each:
+            self.missing = CappedLogFile(self.path.parent / "gone" / "server.log")
+            self.missing.write_line("stopping the hook daemon, pid 4242 on port 47900: its checkout closed")
+
+        # A stop as a worktree closes must not make a folder inside the worktree being removed.
+        with it("should make no folder for it"):
+            expect(self.missing.path.parent.exists()).to(equal(False))

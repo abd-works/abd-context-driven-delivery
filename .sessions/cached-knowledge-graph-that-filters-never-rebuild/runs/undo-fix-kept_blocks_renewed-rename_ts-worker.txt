@@ -1,0 +1,5 @@
+fix taken out: kept_blocks_renewed; edit: rename_ts; as a worker; 7 s
+  ddd nodes: only held 1, only built 1
+    ddd:EntityRoot:src/account-credentials/account-credentials.ts:AccountCredentials: facts differ: unresolved_calls_otherwise: held 2, built 3
+    only held: ["ddd:EntityRoot:src/account-credentials/account-credentials.ts:AccountCredentials", "EntityRoot", "src/account-credentials/account-credentials.ts", 33, 270, "{\"bases\": [], \"bold_interaction_lines\": [], \"bold_invariant_lines\": [], \"composes_peers\": true, \"constructs\": [], \"delegating_oper
+    only built: ["ddd:EntityRoot:src/account-credentials/account-credentials.ts:AccountCredentials", "EntityRoot", "src/account-credentials/account-credentials.ts", 33, 270, "{\"bases\": [], \"bold_interaction_lines\": [], \"bold_invariant_lines\": [], \"composes_peers\": true, \"constructs\": [], \"delegating_oper

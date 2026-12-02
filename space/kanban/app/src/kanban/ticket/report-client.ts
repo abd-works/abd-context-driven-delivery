@@ -9,8 +9,9 @@ export const locationOf = (violation: ViolationData): string => (violation.line 
 // Whether a rule that requires a judge listed violation for a reading: a candidate, which nothing has decided is wrong.
 export const isCandidate = (violation: ViolationData): boolean => violation.severity === 'candidate'
 
-// What a violation's Fix and False send, which Python writes beside each violation of a rule, in the same order.
-const promptsOf = (rule: ReportRuleData, violation: ViolationData) => rule.violation_prompts[rule.violations.indexOf(violation)]
+// What Python writes beside each violation of a rule, in the same order: what its Fix and False send, and what a comment
+// on it is on.
+export const promptsOf = (rule: ReportRuleData, violation: ViolationData) => rule.violation_prompts[rule.violations.indexOf(violation)]
 
 // A Fix button's title says where the fix goes, as the repository's board sends fixes.
 export const fixTitleOn = (board: BoardClient): string => (board.sendsFixesDirectly ? 'Send this fix to the chat' : "Put this fix in the chat's prompt to edit and send")
@@ -92,6 +93,11 @@ export class ReportClient {
 
   get isOutOfDate(): boolean {
     return this.report.is_out_of_date
+  }
+
+  // Whether the validate that wrote the report saved its result: one still running, or cut off, has none to show.
+  get isFinished(): boolean {
+    return this.report.is_finished
   }
 
   // Graph hits and judged findings together, as Python counts them, without the ones a person accepted.

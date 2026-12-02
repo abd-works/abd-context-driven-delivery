@@ -16,7 +16,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
-from harness.chat.chat import KEPT_MESSAGES, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
+from harness.chat.chat import SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
 from harness.installation.data_class import data_of
 
 CHAT = "ad6c04ab-chat"
@@ -57,6 +57,20 @@ with description("a chat") as self:
         Chat.kept_messages = KEPT_MESSAGES
         os.environ.pop("CDD_CHATS_FOLDER", None)
         os.environ.pop("CLAUDE_CONFIG_DIR", None)
+
+    # Defect #113: a call held a cdd server thread for minutes and every chat's calls timed out, with nobody told why.
+    with context("whose call held a cdd server thread past its budget"):
+        with before.each:
+            Chat.load(CHAT).check_in(is_busy=True, name="repo · first words")
+            call = ToolCall.sent({"paths": ["src"]}, "C:\dev\repo", ToolRequest(tool="validate.validate", chat=ChatPointer(CHAT), answers_a_chat=True))
+            SlowCallRequest().send(call, 60)
+            self.sent = Chat.load(CHAT).messages()[0]
+
+        with it("should be sent the debug session's fix as a message it submits, even while its turn runs"):
+            expect(self.sent.kind).to(equal("submit"))
+
+        with it("should be asked to diagnose and fix the call, naming the tool and how long it held the thread"):
+            expect(self.sent.text).to(contain("/space-session-debug-session choice=fix", "validate.validate", "over 60 seconds", "py-spy dump --pid"))
 
     with context("with no chat checked in"):
         with it("should list no chats"):
@@ -165,12 +179,28 @@ with description("a chat") as self:
                 with it("should go by the new title from the transcript it kept"):
                     expect(Chats.load().list()[0].name).to(equal("Renamed review"))
 
+        # An idle chat's mod checks in every IDLE_CHECK_IN_SECONDS, and a cdd server restarting, as a repin restarts it,
+        # drops the check-ins made while it is down: the chat's mod is still loaded, so a send must still reach it.
+        with context("that missed its idle check-ins while the cdd server restarted"):
+            with before.each:
+                CLOCK[0] += IDLE_CHECK_IN_SECONDS * 2 + 1
+
+            with it("should still be listed"):
+                expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+
+            with it("should take a command sent to it"):
+                Chat.load(CHAT).send("fill", "Comment on ticket main: send me")
+                expect(_said(Chat.load(CHAT).check_in(is_busy=False))).to(equal([("fill", "Comment on ticket main: send me")]))
+
         with context("that has gone quiet"):
             with before.each:
-                CLOCK[0] += 6
+                CLOCK[0] += CHAT_GONE_SECONDS
 
             with it("should not be listed"):
                 expect(Chats.load().list()).to(be_empty)
+
+            with it("should refuse a command sent to it"):
+                expect(lambda: Chat.load(CHAT).send("fill", "a comment")).to(raise_error(ChatNotConnectedError))
 
         # (S) Person --> Send Command To Chat
         with context("that has been sent a command"):

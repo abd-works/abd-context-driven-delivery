@@ -86,12 +86,15 @@ export type FilesState = {
   // Every failure the page met and still shows, each with its Fix button, until a person dismisses it.
   failures: ShownFailure[]
   toasts: string[]
+  // Whether a fix or a comment the page sends goes straight to the chat, or into its prompt to edit: the repository's
+  // Send fixes directly, the CDD Kanban's switch too; none until read.
+  sendsFixesDirectly: boolean | null
   // The file or folder a person right-clicked and where, whose menu shows there; none while no menu shows.
   // While it asks to confirm a delete, isConfirmingDelete.
   menu: { path: string; x: number; y: number; isConfirmingDelete?: boolean } | null
-  // The folders a person closed: every other folder is open, so a folder a filter change brings is open too. Its width
-  // is what the person dragged it to, in pixels.
-  fileBar: { isOpen: boolean; view: 'list' | 'folders' | 'graph'; closedFolders: string[]; width: number }
+  // Each folder a person opened (true) or closed (false), by its path, kept whatever the filters list; a folder not in
+  // it is closed. Its width is what the person dragged it to, in pixels.
+  fileBar: { isOpen: boolean; view: 'list' | 'folders' | 'graph'; openFolders: Record<string, boolean>; width: number }
 }
 
 // How wide the file bar may be dragged, in pixels: narrow enough to give the open file the page, wide enough for deep
@@ -121,8 +124,9 @@ export const NO_FILES: FilesState = {
   problem: '',
   failures: [],
   toasts: [],
+  sendsFixesDirectly: null,
   menu: null,
-  fileBar: { isOpen: true, view: 'folders', closedFolders: [], width: FILE_BAR_WIDTH.usual },
+  fileBar: { isOpen: true, view: 'folders', openFolders: {}, width: FILE_BAR_WIDTH.usual },
 }
 
 // A change to the state, applied by the store that holds it.

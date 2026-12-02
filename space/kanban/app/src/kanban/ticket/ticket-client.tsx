@@ -7,6 +7,7 @@ import { TicketMove, TicketNewParent, TicketPlacedBefore, TicketPulledOut, Ticke
 import { TicketChat } from '../chat/chat-client'
 import { TicketChatOpening } from './ticket-chat-opening'
 import { TicketChatPrompts } from './ticket-chat-prompts'
+import { TicketComments } from './ticket-comments'
 import { TicketDrops } from './ticket-drops'
 import { TicketFace } from './ticket-face'
 import { TicketNextStep } from './ticket-next-step'
@@ -80,6 +81,11 @@ export class TicketClient extends TicketClientGenerated {
   // the ticket already holds.
   get sessionClient(): SessionClientGenerated {
     return new SessionClientGenerated(this.api, this.session)
+  }
+
+  // Its comments, on the ticket and on each violation its reports list, kept in its session and sent to its chat.
+  get comments(): TicketComments {
+    return new TicketComments(this, this.page)
   }
 
   // The chat working on this ticket, which Python names, and every command the board sends for it goes to.

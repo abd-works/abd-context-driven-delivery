@@ -38,6 +38,12 @@ if ($env:RUN_CAPTURES -eq "1") {
     New-Item -ItemType Directory -Force $captures | Out-Null
     Set-Content -Path (Join-Path $captures 'step.txt') -Value 'a captured screen'
 }
+if ($env:RUN_HOOK_DAEMON_PID_FILE) {
+    # As the hook specs do: a hook command run in the checkout starts its hook daemon, which outlives the command.
+    $worktree = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    & $env:RUN_PYTHON -c "import sys; from harness.hooks.hook_daemon import HookDaemon; print(HookDaemon(sys.argv[1]).ensure().pid)" $worktree |
+        Set-Content -Path $env:RUN_HOOK_DAEMON_PID_FILE
+}
 if ($env:RUN_EXIT -eq "1") { Write-Host "0/1 files passed"; exit 1 }
 Write-Host "1/1 files passed"
 exit 0
@@ -105,11 +111,15 @@ with description("a tier run") as self:
         (folder / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
         return folder
 
-    def start(self, seconds: int = 0, checkout: Path | None = None, exit_code: int = 0, captures: bool = False) -> subprocess.Popen:
-        """A run of the heavy tier started by hand, its stand-in tier working for seconds."""
+    def start(self, seconds: int = 0, checkout: Path | None = None, exit_code: int = 0, captures: bool = False,
+              hook_daemon: bool = False) -> subprocess.Popen:
+        """A run of the heavy tier started by hand, its stand-in tier working for seconds, and starting the hook daemon
+        of the worktree it works in when hook_daemon is set."""
         self.pid_file = self.root / f"tier-{len(self.started)}.pid"
+        self.hook_daemon_pid_file = self.root / f"hook-daemon-{len(self.started)}.pid"
         env = {**os.environ, "PYTHONPATH": str(REPOSITORY), "PYTHONIOENCODING": "utf-8", "RUN_SECONDS": str(seconds),
-               "RUN_EXIT": str(exit_code), "RUN_PID_FILE": str(self.pid_file), "RUN_CAPTURES": str(int(captures))}
+               "RUN_EXIT": str(exit_code), "RUN_PID_FILE": str(self.pid_file), "RUN_CAPTURES": str(int(captures)),
+               "RUN_PYTHON": sys.executable, "RUN_HOOK_DAEMON_PID_FILE": str(self.hook_daemon_pid_file) if hook_daemon else ""}
         process = subprocess.Popen([sys.executable, "-m", "harness.release.test_runs", "heavy", str(checkout or self.checkout), str(self.home)],
                                    cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace")
@@ -291,6 +301,63 @@ with description("a tier run") as self:
 
         with it("should leave no worktree folder behind once it ends"):
             expect(self.left.exists()).to(be_false)
+
+    with context("whose tier starts the hook daemon of the worktree it works in, as the hook specs do"):
+        with before.all:
+            self.make_checkout()
+            self.output = self.ended(self.start(hook_daemon=True))
+            self.hook_daemon = RunningProcess(int(self.hook_daemon_pid_file.read_text(encoding="utf-8-sig").strip() or 0))
+
+        with after.all:
+            if self.hook_daemon.alive:
+                self.hook_daemon.stop(ENDED_SECONDS)
+            self.end_runs()
+
+        with it("should run"):
+            expect(self.output).to(contain("heavy passed on"))
+
+        with it("should leave no hook daemon of its worktree running once it ends"):
+            expect(self.hook_daemon.alive).to(be_false)
+
+        with it("should leave no worktree folder behind once it ends"):
+            expect((self.home / "test-run-worktrees" / "heavy").exists()).to(be_false)
+
+    with context("that finds the worktree a run before left, a file in it held open by a process that still runs"):
+        with before.all:
+            self.make_checkout()
+            self.worktrees = self.home / "test-run-worktrees"
+            self.left = self.worktrees / "heavy"
+            held = self.left / ".hook-server" / "server.log"
+            held.parent.mkdir(parents=True)
+            self.holder = subprocess.Popen([sys.executable, "-c", "import sys, time\nheld = open(sys.argv[1], 'a')\nprint('held', flush=True)\n"
+                                            "time.sleep(120)", str(held)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+            self.started.append(self.holder)
+            self.holder.stdout.readline()
+            self.output = self.ended(self.start())
+
+        with after.all:
+            self.end_runs()
+
+        with it("should run"):
+            expect(self.output).to(contain("heavy passed on"))
+
+        with it("should say which folder it could not remove, and why"):
+            expect(self.output).to(contain(f"could not remove {self.left}"))
+
+        with it("should leave the held folder for a later run"):
+            expect(self.left.exists()).to(be_true)
+
+        with context("and run again once that process has ended"):
+            with before.all:
+                self.holder.kill()
+                self.holder.wait(ENDED_SECONDS)
+                self.again = self.ended(self.start())
+
+            with it("should run"):
+                expect(self.again).to(contain("heavy passed on"))
+
+            with it("should leave no worktree folder behind, the held one removed too"):
+                expect(list(self.worktrees.iterdir())).to(equal([]))
 
     with context("whose tier captures screens under the scheduled release"):
         with before.all:

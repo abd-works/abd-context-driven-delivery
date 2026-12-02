@@ -337,35 +337,61 @@ with description("a class view whose links between pages are drawn card to card 
         expect(bool(self.across.from_side and self.across.to_side)).to(be_true)
 
 
-def _checkout(files: dict) -> Path:
-    """A git checkout on branch main whose origin is github.com/org/shop, holding files."""
-    import subprocess
-    import tempfile
+_ORDERS_DOCUMENT = ".context/orders-model.md"
+_ORDERS_MODEL = """# orders
 
-    root = Path(tempfile.mkdtemp())
-    for relative, text in files.items():
-        (root / relative).write_text(text, encoding="utf-8")
-    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
-    subprocess.run(["git", "-C", str(root), "remote", "add", "origin", "https://github.com/org/shop.git"], check=True)
-    return root
+## orders
+
+### Cart <<Aggregate Root>>
+
+------
++ lines: List[Line]
+----
++ checkout(payment: str): None
+
+### Line <<Entity>>
+
+------
++ quantity: int
+"""
 
 
-with description("a class model drawn on a Claude whiteboard in a folder of a git checkout that holds its model document") as self:
+class _GraphCheckout:
+    """files read into a knowledge graph in a folder made a git checkout on branch main whose origin is
+    github.com/org/shop."""
+
+    def __init__(self, files: dict) -> None:
+        import subprocess
+
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from harness.graph.rule_fixture import RuleFixture
+
+        self._fixture = RuleFixture(CleanEngineering, files)
+        self.root = self._fixture.root
+        self.reading = self._fixture.practice.reading
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "remote", "add", "origin", "https://github.com/org/shop.git"], check=True)
+
+
+with description("a class model drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout") as self:
     with before.all:
-        self.source = orders_class_model()
-        self.root = _checkout({"orders-model.md": "# orders\n\n## Cart <<Aggregate Root>>\n\n## Line\n"})
-        self.text = WhiteboardCleanEngineeringModel().render(self.source, Written(folder=self.root))
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+
+        checkout = _GraphCheckout({_ORDERS_DOCUMENT: _ORDERS_MODEL})
+        self.drawn = GraphClassModel(checkout.reading).drawn([checkout.root / _ORDERS_DOCUMENT])
+        self.text = WhiteboardCleanEngineeringModel().render(self.drawn, Written(folder=checkout.root / ".context"))
         self.cards = cards_of(Whiteboard.from_text(self.text))
+        self.unlinked = cards_of(Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(orders_class_model(), Written(folder=checkout.root))))
 
     # A board opens only a web address, so the heading is linked where the checkout's origin shows the document.
     with it("should end a class's card with a link to its heading in the model document"):
-        expect(self.cards["Cart"].text.splitlines()[-1]).to(equal("[orders-model.md](https://github.com/org/shop/blob/main/orders-model.md#cart-aggregate-root)"))
+        expect(self.cards["Cart"].text.splitlines()[-1]).to(equal("[orders-model.md](https://github.com/org/shop/blob/main/.context/orders-model.md#cart-aggregate-root)"))
 
-    with it("should draw no link on the card of a class the model document has no heading for"):
-        expect("](" in self.cards["PricedLine"].text).to(equal(False))
+    with it("should draw no link on the card of a class drawn from text, which no node of the graph made"):
+        expect("](" in self.unlinked["PricedLine"].text).to(equal(False))
 
     with it("should read back every module, class, property, operation and base"):
-        expect(summary(WhiteboardCleanEngineeringModel().parse(self.text))).to(equal(summary(self.source)))
+        expect(summary(WhiteboardCleanEngineeringModel().parse(self.text))).to(equal(summary(self.drawn)))
 
 
 with description("a modules view drawn on a Claude whiteboard") as self:

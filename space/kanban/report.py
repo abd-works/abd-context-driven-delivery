@@ -6,11 +6,14 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from harness.graph.graph import Source
+from harness.graph.location import Location
 from harness.graph.saved_graph import SavedGraph, SavedGraphOutdated
 from harness.graph.violation import UNKNOWN_LOCATION, Violation
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.rule import Rule
 from harness.installation.data_class import data_field
+from space.session.files.file_comments import CommentSubject
 from space.session.validation.validation_judgment import Judgment
 from space.session.validation.validation_report import ValidationReport
 
@@ -75,10 +78,12 @@ class ViolationPrompts:
     """What a report's Fix and False buttons send a ticket's chat about one violation, in the report's own words, so the
     agent needs no second validate to find out what failed."""
 
-    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation) -> None:
+    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str) -> None:
         self._fidelity = fidelity
         self._rule = rule
         self._violation = violation
+        # The report, as a path from the project, that lists the violation, which a comment on it names.
+        self._report_path = report_path
 
     @property
     @data_field
@@ -111,6 +116,20 @@ class ViolationPrompts:
             "",
             f"Find why {rule} reported this: read the rule's text and the check that judges it, and run it on the content marked >. Say whether the rule's wording, its check, or what the check read is wrong, then correct that test first. Change none of the content the finding names. If the finding turns out to be right, say why and change nothing.",
         ]), self._fidelity)
+
+    @property
+    @data_field
+    def comment_subject(self) -> CommentSubject:
+        """What a comment on this violation is on, one comment to each rule at each place of a fidelity, and what the
+        chat is told it is: the rule and what it asks for, the fidelity, the report that lists it, and the error with
+        the content around it. The comment's prompt names the session, as every file comment's does."""
+        slug, rule, violation = self._fidelity.slug, self._rule.slug, self._violation
+        place = f"{violation.location}:{violation.line}" if violation.line else violation.location
+        return CommentSubject(f"{slug} violation {rule} at {place}", _LINE.join([
+            f"A violation of the {slug} rule {rule}, listed in the validation report {self._report_path}.",
+            f"{rule}: {self._rule.body}",
+            *_error_lines(violation),
+        ]))
 
 
 class ReportRule:
@@ -159,7 +178,7 @@ class ReportRule:
     @data_field
     def violation_prompts(self) -> list[ViolationPrompts]:
         """What each violation's Fix and False send, one for each of violations, in the same order."""
-        return [ViolationPrompts(self._fidelity, self._rule, violation) for violation in self._violations]
+        return [ViolationPrompts(self._fidelity, self._rule, violation, self._report_path) for violation in self._violations]
 
     @property
     @data_field
@@ -197,11 +216,13 @@ class SavedGraphStanding:
 
 class Report:
     """The rules a validation found broken. With no report it is empty, and it says when it has no saved graph, or its
-    saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it."""
+    saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it. A report
+    whose validate never finished says so, and lists no rules, since it has no result to list them from."""
 
-    def __init__(self, source: ReportSource | None = None, rules: list[ReportRule] | None = None, standing: SavedGraphStanding | None = None) -> None:
+    def __init__(self, source: ReportSource | None = None, rules: list[ReportRule] | None = None, standing: SavedGraphStanding | None = None, is_finished: bool = True) -> None:
         source = source or ReportSource()
         standing = standing or SavedGraphStanding()
+        self._is_finished = is_finished
         self._path = source.path
         self._text = source.text
         self._rules = list(rules or [])
@@ -215,7 +236,8 @@ class Report:
         rules = {rule.identity: rule for report in reversed(reports) for rule in report.rules}
         accepted = {rule.identity: rule for report in reversed(reports) for rule in report.accepted}
         standing = SavedGraphStanding(all(report.has_saved_graph for report in reports), any(report.is_out_of_date for report in reports))
-        return cls(ReportSource(folder), list(reversed(rules.values())), standing).leaving_out(list(reversed(accepted.values())))
+        is_finished = all(report.is_finished for report in reports)
+        return cls(ReportSource(folder), list(reversed(rules.values())), standing, is_finished).leaving_out(list(reversed(accepted.values())))
 
     def within(self, path: str) -> Report:
         """This report holding only the violations in path, a file or a folder named from the project, as a violation's
@@ -223,7 +245,7 @@ class Report:
         place = PurePosixPath(path.replace(chr(92), "/").strip("/"))
         rules = [rule.within(place) for rule in self._rules]
         standing = SavedGraphStanding(self._has_saved_graph, self._is_out_of_date)
-        return Report(ReportSource(self._path, self._text), [rule for rule in rules if rule.count], standing)
+        return Report(ReportSource(self._path, self._text), [rule for rule in rules if rule.count], standing, self._is_finished)
 
     def leaving_out(self, accepted: list[ReportRule]) -> Report:
         """This report saying which violations it leaves out because a person accepted them, under the rule each breaks."""
@@ -249,6 +271,14 @@ class Report:
     @data_field
     def has_saved_graph(self) -> bool:
         return self._has_saved_graph
+
+    @property
+    @data_field
+    def is_finished(self) -> bool:
+        """Whether the validate that wrote the report saved its result. One still running, or cut off, such as by its
+        cdd server restarting, has not, so the board shows it as not finished and offers to validate again, never as a
+        report with no violations."""
+        return self._is_finished
 
     @property
     @data_field
@@ -308,10 +338,13 @@ class ReportFile:
 
     @classmethod
     def from_fidelity(cls, fidelity: FidelityGuidance) -> ReportFile | None:
-        """The latest report of fidelity in the session its practice works in that has its result, else its latest;
-        none when it has none. Validate saves a report before the agent judges it, so a report with no judgment and no
-        saved graph yet does not hide an earlier one that has its result."""
+        """The latest report of fidelity in the session its practice works in when its validate never finished, so the
+        board says so; else the latest that has its result, else its latest; none when it has none. Validate saves a
+        report before the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier
+        one that has its result."""
         own = [cls(report) for report in fidelity.session_output.validation_reports.listed()]
+        if own and not own[-1].is_finished:
+            return own[-1]
         with_result = [report for report in own if report.has_result]
         return (with_result or own or [None])[-1]
 
@@ -337,6 +370,10 @@ class ReportFile:
         return self._report.has_result
 
     @property
+    def is_finished(self) -> bool:
+        return self._report.is_finished
+
+    @property
     def is_judged_failing(self) -> bool:
         """Whether the judgment fails a rule with a finding nobody accepted. The judged files are read, for the content
         an acceptance is matched on, only once the project holds an acceptance: the board asks this on every read."""
@@ -352,8 +389,11 @@ class ReportFile:
         """The rules broken on the nodes of the saved graph, then each rule the agent's judgment fails that the graph did
         not hit, each without the violations a person accepted, which the report lists apart. The candidates of a rule
         that requires a judge give way to the judgment's findings on that rule, since the judge has then read them. A
-        saved graph in a shape the graph no longer writes gives no rules, and the report says it is out of date."""
+        saved graph in a shape the graph no longer writes gives no rules, and the report says it is out of date. A report
+        whose validate never finished gives no rules, and says it is not finished."""
         text = self.text
+        if not self.is_finished:
+            return Report(self._source, [], is_finished=False)
         has_graph = self._graph.is_file()
         try:
             graph_hits = self._graph_hits() if has_graph else {}
@@ -452,7 +492,7 @@ class ReportFile:
     def _has_newer_report(self, earlier: FidelityGuidance) -> bool:
         """Whether an earlier fidelity was validated after this report was written, so its own report answers for its rules."""
         latest = ReportFile.from_fidelity(earlier)
-        return latest is not None and latest._report.is_newer_than(self._report)
+        return latest is not None and latest.is_finished and latest._report.is_newer_than(self._report)
 
     def _rule_named(self, name: str) -> Rule:
         """The rule a graph hit or a judgment names, as this report's fidelity describes it; a rule no fidelity
@@ -497,12 +537,20 @@ class ReportFile:
         """A finding names the judged file by its name alone, or no file; one that names another file keeps that file's path."""
         named = finding.location
         location = judged_file if named in ("", UNKNOWN_LOCATION) or Path(named).name == Path(judged_file).name else named
-        return finding.in_file(location, self._file_in_repository(location))
+        return finding.quoted_from(location, Source.from_root("", Location(str(self._file_in_repository(location)), finding.line)))
 
     def _violation_of(self, hit: Violation) -> Violation:
-        """A hit as the saved graph names it, from the workpath, named from the project with the lines around it."""
-        file = self._workpath / hit.location
-        return hit.in_file(self._repo.path_from_top(file), file)
+        """A hit as the saved graph names it, at its node's Source: the node's file under the folder its practice read
+        it from, which the saved graph keeps, named from the project with the lines around it."""
+        root = self._source_root_of(hit)
+        return hit.quoted_from(self._repo.path_from_top(root / hit.location), Source.from_root(str(root), Location(hit.location, hit.line, hit.end_line)))
+
+    def _source_root_of(self, hit: Violation) -> Path:
+        """The folder the practice that found hit read its node's file from, as the saved graph keeps it; the workpath
+        for a practice saved with none."""
+        saved = self._checked_graph.practices.get(hit.practice)
+        root = saved.root_in(self._workpath) if saved is not None else self._workpath
+        return Path(root).resolve()
 
     def _file_in_repository(self, location: str) -> Path:
         """The file location names, a path from the project; the repository's top, which is no file, for a location

@@ -28,9 +28,13 @@ body{margin:0}
 .sm-nomark{display:none}
 .sm-line{display:flex;align-items:stretch}
 .sm-line>.sm-row{flex:1 1 auto;min-width:0}
-.sm-copy{flex-shrink:0;align-self:center;margin-left:2px;padding:2px 6px;border:1px solid transparent;border-radius:4px;background:transparent;color:#4A4A52;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
-.sm-line:hover .sm-copy{color:#9B9BA8;border-color:#2A2A2A}
-.sm-copy:hover{color:#E5531A!important;border-color:#E5531A!important}
+.sm-test{flex-shrink:0;align-self:center;margin-left:2px;padding:2px 6px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#9B9BA8;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
+.sm-test:hover{color:#E5531A;border-color:#E5531A}
+.sm-result{flex-shrink:0;align-self:center;margin-left:4px;font:600 12px/1 'JetBrains Mono',ui-monospace,monospace;color:#6B6B76;white-space:nowrap}
+.sm-result-none{font-size:10px;font-weight:400}
+.sm-result-pass,.sm-check-pass{color:#5FB878}
+.sm-result-fail,.sm-check-fail{color:#E5484D}
+.sm-check{display:block;margin-top:2px;white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace}
 .sm-resize{width:6px;flex-shrink:0;cursor:col-resize;background:#0B0B0B;border-left:1px solid #2A2A2A}
 .sm-resize:hover{background:#E5531A}
 .sm-w-260{width:260px}.sm-w-280{width:280px}.sm-w-300{width:300px}.sm-w-320{width:320px}.sm-w-340{width:340px}.sm-w-360{width:360px}.sm-w-380{width:380px}.sm-w-400{width:400px}.sm-w-420{width:420px}.sm-w-440{width:440px}.sm-w-460{width:460px}.sm-w-480{width:480px}.sm-w-500{width:500px}.sm-w-520{width:520px}.sm-w-540{width:540px}.sm-w-560{width:560px}.sm-w-580{width:580px}.sm-w-600{width:600px}.sm-w-620{width:620px}.sm-w-640{width:640px}.sm-w-660{width:660px}.sm-w-680{width:680px}.sm-w-700{width:700px}.sm-w-720{width:720px}.sm-w-740{width:740px}.sm-w-760{width:760px}.sm-w-780{width:780px}.sm-w-800{width:800px}.sm-w-820{width:820px}.sm-w-840{width:840px}.sm-w-860{width:860px}.sm-w-880{width:880px}.sm-w-900{width:900px}.sm-w-920{width:920px}.sm-w-940{width:940px}.sm-w-960{width:960px}.sm-w-980{width:980px}.sm-w-1000{width:1000px}
@@ -38,15 +42,16 @@ body{margin:0}
 .sm-given:hover{background:transparent}
 .sm-icon{flex-shrink:0;align-self:center;color:#9B9BA8}
 .sm-k0 .sm-icon,.sm-on .sm-icon,.sm-box .sm-icon{color:#E5531A}
-.sm-box{background:rgba(229,83,26,0.14);box-shadow:inset 3px 0 0 #E5531A;border-radius:0}
-.sm-box:hover{background:rgba(229,83,26,0.20)}
-.sm-box-top{border-radius:4px 4px 0 0;margin-top:2px}
-.sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px}
-.sm-box-top.sm-box-bottom{border-radius:4px}
-.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.38);box-shadow:inset 6px 0 0 #E5531A}
-.sm-step-on:hover{background:rgba(229,83,26,0.44)}
+.sm-row.sm-box{background:none;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A;border-radius:0}
+.sm-row.sm-box:hover{background:none}
+.sm-box-top{border-radius:4px 4px 0 0;margin-top:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A,inset 0 1px 0 #E5531A}
+.sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A,inset 0 -1px 0 #E5531A}
+.sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
+.sm-step-on{color:#FFFFFF;font-weight:600;background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
+.sm-step-on:hover{background:none}
 .sm-k4{padding-left:34px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
-.sm-sel{background:rgba(229,83,26,0.18);box-shadow:inset 3px 0 0 #E5531A;color:#E8E8ED;font-weight:600}
+.sm-sel{background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A;color:#E8E8ED;font-weight:600}
+.sm-sel:hover{background:none}
 .sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#4A4A52}
 .sm-dot.sm-shot{color:#E5531A}
 .sm-btn{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:4px 10px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#E8E8ED;cursor:pointer}
@@ -95,6 +100,28 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 </helmet>
 <div style="width: 100%; min-width: 1100px; height: 100vh; min-height: 700px; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0B0B">
 <div style="display: flex; flex: 1 1 auto; min-height: 0">
+<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ true }}">
+<div class="sm-panel {{panelWidthClass}}" style="flex-shrink: 0; height: 100%; box-sizing: border-box; border-right: 1px solid #2A2A2A; background: #111113; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #2A2A2A">
+<a class="sm-btn" href="/Main.dc.html" aria-label="Back to the story map">← Story map</a>
+<div style="flex-grow: 1"></div>
+<button type="button" class="sm-btn sm-scope-toggle" aria-pressed="{{scopePressed}}" title="Show in each class box only what the story or step you picked uses, or everything" onClick="{{toggleScope}}">{{scopeLabel}}</button>
+<button type="button" class="sm-btn" onClick="{{collapseAll}}">Collapse all</button>
+<button type="button" class="sm-btn" onClick="{{reset}}">Reset</button>
+<button type="button" class="sm-btn" onClick="{{next}}">Play next</button>
+<button type="button" class="sm-btn" aria-label="Hide the story map" onClick="{{hidePanel}}">«</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 0; padding: 8px; overflow-y: auto; flex: 1 1 auto; min-height: 0">
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="12">
+<div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if><sc-for list="{{row.checks}}" as="check" hint-placeholder-count="0"><span class="{{check.cls}}">{{check.text}}</span></sc-for></span></div><sc-if value="{{row.canTest}}" hint-placeholder-val="{{ false }}"><span class="{{row.resultCls}}" title="{{row.resultTitle}}">{{row.resultMark}}</span><button type="button" class="sm-test" title="{{row.testTitle}}" aria-label="{{row.testTitle}}" onClick="{{row.test}}">Test</button></sc-if></div>
+</sc-for>
+</div>
+</div>
+<div class="sm-resize" onMouseDown="{{startResize}}" title="Drag to resize"></div>
+</sc-if>
+<sc-if value="{{panelHidden}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="sm-btn" aria-label="Show the story map" onClick="{{showPanel}}" style="height: 100%; padding: 8px; border-radius: 0">»</button>
+</sc-if>
 <div style="position: relative; flex: 1 1 auto; min-width: 0; height: 100%; background: #0B0B0B; overflow: auto">
 __IMPORTS__
 <sc-if value="{{showShot}}" hint-placeholder-val="{{ true }}">
@@ -111,27 +138,6 @@ __IMPORTS__
 </div>
 </sc-if>
 </div>
-<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ true }}">
-<div class="sm-resize" onMouseDown="{{startResize}}" title="Drag to resize"></div>
-<div class="sm-panel {{panelWidthClass}}" style="flex-shrink: 0; height: 100%; box-sizing: border-box; border-left: 1px solid #2A2A2A; background: #111113; display: flex; flex-direction: column">
-<div style="display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #2A2A2A">
-<a class="sm-btn" href="/Main.dc.html" aria-label="Back to the story map">← Story map</a>
-<div style="flex-grow: 1"></div>
-<button type="button" class="sm-btn" onClick="{{collapseAll}}">Collapse all</button>
-<button type="button" class="sm-btn" onClick="{{reset}}">Reset</button>
-<button type="button" class="sm-btn" onClick="{{next}}">Play next</button>
-<button type="button" class="sm-btn" aria-label="Hide the story map" onClick="{{hidePanel}}">»</button>
-</div>
-<div style="display: flex; flex-direction: column; gap: 0; padding: 8px; overflow-y: auto; flex: 1 1 auto; min-height: 0">
-<sc-for list="{{rows}}" as="row" hint-placeholder-count="12">
-<div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if></span></div><sc-if value="{{row.canCopy}}" hint-placeholder-val="{{ false }}"><button type="button" class="sm-copy" title="{{row.copyTitle}}" aria-label="{{row.copyTitle}}" data-location="{{row.copyLocation}}" data-title="{{row.copyName}}" onClick="{{copyFromButton}}">{{row.copyLabel}}</button></sc-if></div>
-</sc-for>
-</div>
-</div>
-</sc-if>
-<sc-if value="{{panelHidden}}" hint-placeholder-val="{{ false }}">
-<button type="button" class="sm-btn" aria-label="Show the story map" onClick="{{showPanel}}" style="height: 100%; padding: 8px; border-radius: 0">«</button>
-</sc-if>
 </div>
 <sc-if value="{{boxesOpen}}" hint-placeholder-val="{{ false }}">
 <div class="sm-card-divider" role="separator" aria-orientation="horizontal" title="Drag to resize" onPointerDown="{{startDockResize}}"></div>
@@ -156,6 +162,7 @@ __IMPORTS__
 <div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="model {{box.key}}"><span class="sm-fold">{{box.modelMark}}</span>Model</div>
 <sc-if value="{{box.modelOpen}}" hint-placeholder-val="{{ true }}">
 <div class="sm-card-body sm-model">
+<sc-if value="{{box.noMembers}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">{{box.membersNote}}</div></sc-if>
 <sc-for list="{{box.sections}}" as="concept" hint-placeholder-count="2">
 <sc-if value="{{concept.named}}" hint-placeholder-val="{{ true }}"><div class="sm-concept sm-fold-line" role="button" title="Fold or unfold this concept" data-card="{{concept.fold}}"><span class="sm-fold">{{concept.mark}}</span>{{concept.name}}</div></sc-if>
 <sc-if value="{{concept.open}}" hint-placeholder-val="{{ true }}">
@@ -184,7 +191,8 @@ try { return Number(window.localStorage.getItem('design-canvas.explorer-width'))
 startResize(event) {
 if (event && event.preventDefault) event.preventDefault();
 const move = (moved) => {
-const width = Math.min(1000, Math.max(260, Math.round((window.innerWidth - moved.clientX) / 20) * 20));
+// The explorer sits on the left, so its width is how far from the window's left edge the divider is dragged.
+const width = Math.min(1000, Math.max(260, Math.round(moved.clientX / 20) * 20));
 this.setState({ panelWidth: width });
 };
 const stop = () => {
@@ -251,6 +259,16 @@ if (term) { this.openBox(term.getAttribute('data-card')); return; }
 const section = target ? target.closest('.sm-card-section, .sm-fold-line') : null;
 if (section) this.foldSection(section.getAttribute('data-card'));
 }
+wordsOf(text) {
+// The names a text says, each as one lower-case word, so a member's name is found whatever case the text writes it in.
+return new Set(String(text || '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean));
+}
+memberName(text) {
+// A member's name: the first word of its line after its visibility mark and any stereotype, written « » or << >>, such
+// as add in + add(line) and lines in + << composition >> lines: Line[].
+const found = /^\s*[+\-#~]?\s*(?:(?:«[^»]*»|<<[^>]*>>)\s*)*([A-Za-z_]\w*)/.exec(String(text || ''));
+return found ? found[1].toLowerCase() : '';
+}
 exampleTables(rows) {
 // Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
 const tables = [];
@@ -287,19 +305,6 @@ let tries = 0;
 const wait = () => { if (typeof CanvasFixtures !== 'undefined') { this.forceUpdate(); return; } if (tries++ < 100) setTimeout(wait, 100); };
 wait();
 }
-copyOpenRequest(location, title) {
-const text = 'Open in the file viewer: ' + location + ' (' + title + ')';
-const done = () => { this.setState({ copied: location }); setTimeout(() => { if (this.state && this.state.copied === location) this.setState({ copied: null }); }, 1500); };
-const fallback = () => {
-const area = document.createElement('textarea');
-area.value = text;
-document.body.appendChild(area);
-area.select();
-try { document.execCommand('copy'); done(); } catch (problem) { window.prompt('Copy this request:', text); }
-area.remove();
-};
-try { navigator.clipboard.writeText(text).then(done, fallback); } catch (problem) { fallback(); }
-}
 componentWillUnmount() {
 window.removeEventListener('hashchange', this.followHash);
 window.removeEventListener('storage', this.followHash);
@@ -322,6 +327,75 @@ return CanvasFixtures.scenarios(story).filter((name) => name.indexOf(prefix) ===
 }
 const pattern = new RegExp('^' + template.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$');
 return CanvasFixtures.scenarios(story).filter((name) => pattern.test(name)).map((name) => ({ name: name, label: name.match(pattern).slice(1).join(' · ') }));
+}
+canvasTests() {
+// The fixtures' test build, CanvasTests, whose real expect runs the Thens on stores of its own, so a test never changes
+// a screen. It is loaded on the first Test only: it is half again the size of the screens' bundle.
+if (typeof CanvasTests !== 'undefined') return Promise.resolve(CanvasTests);
+if (!this.testBuild) {
+const build = __TESTS_SCRIPT__;
+const missing = 'This canvas has no test build (' + build + '): render the canvas again to build it';
+this.testBuild = new Promise((resolve, reject) => {
+const script = document.createElement('script');
+script.src = '../' + build;
+script.onload = () => (typeof CanvasTests !== 'undefined' ? resolve(CanvasTests) : reject(new Error(missing)));
+script.onerror = () => reject(new Error(missing));
+document.head.appendChild(script);
+});
+this.testBuild.catch(() => { this.testBuild = null; });
+}
+return this.testBuild;
+}
+testOf(story, scenario) {
+return ((this.state && this.state.tests) || {})[story + ' › ' + scenario] || { mark: 'no result', title: 'Not tested yet: press Test to run its Thens on this canvas', thens: [] };
+}
+keepTest(story, scenario, result) {
+this.setState({ tests: Object.assign({}, (this.state && this.state.tests) || {}, { [story + ' › ' + scenario]: result }) });
+}
+async testScenario(story, scenario) {
+// An outline is tested row by row, each row's Thens named with the row they ran on.
+this.keepTest(story, scenario, { mark: '…', title: 'Testing', thens: [] });
+let result;
+try {
+const tests = await this.canvasTests();
+const rows = this.outlineRows(story, scenario);
+const thens = [];
+for (const name of (rows.length ? rows.map((row) => row.name) : [scenario])) {
+(await tests.test(story, name)).forEach((then) => thens.push(Object.assign({ example: rows.length ? name : '' }, then)));
+}
+const failed = thens.filter((then) => !then.passed).length;
+result = !thens.length ? { mark: 'no result', title: 'This scenario has no Then to test', thens: thens }
+: { mark: failed ? '✗' : '✓', title: failed ? failed + ' of ' + thens.length + ' Thens failed' : 'All ' + thens.length + ' Thens passed', thens: thens };
+} catch (problem) {
+result = { mark: 'no result', title: problem && problem.message ? problem.message : String(problem), thens: [] };
+}
+this.keepTest(story, scenario, result);
+}
+async testStory(story) {
+for (const scenario of story.c) if (!scenario.b) await this.testScenario(story.n, scenario.n);
+}
+storyTest(story) {
+// A story fails when one of its scenarios fails, passes when every one passed, and has no result otherwise.
+const marks = story.c.filter((scenario) => !scenario.b).map((scenario) => this.testOf(story.n, scenario.n).mark);
+if (marks.indexOf('✗') >= 0) return { mark: '✗', title: 'A scenario failed' };
+if (marks.indexOf('…') >= 0) return { mark: '…', title: 'Testing' };
+if (marks.length && marks.every((mark) => mark === '✓')) return { mark: '✓', title: 'Every scenario passed' };
+return { mark: 'no result', title: 'Not every scenario has been tested' };
+}
+testControls(shown, label, run) {
+// Hidden until the canvas Test runs Thens reliably (the person, 2026-12-02: "no result and Test don't work; hide for now and fix later").
+if (!this.testsShown) return { canTest: false };
+const cls = shown.mark === '✓' ? 'sm-result sm-result-pass' : shown.mark === '✗' ? 'sm-result sm-result-fail' : 'sm-result sm-result-none';
+return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, resultCls: cls, testTitle: 'Run the Thens of ' + label + ' on this canvas', test: run };
+}
+checksOf(story, scenario, at) {
+// Each Then a test ran, under the step group that holds its line (keywords aside), or under the last group when none does.
+const said = (line) => line.replace(/^\s*(Given|When|Then|And|But)\s+/, '').trim();
+const groupOf = (then) => { const found = scenario.t.findIndex((group) => group.x.split('\n').some((line) => said(line) === said(then.step))); return found >= 0 ? found : scenario.t.length - 1; };
+return this.testOf(story, scenario.n).thens.filter((then) => groupOf(then) === at).map((then) => ({
+cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
+text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
+}));
 }
 classCards() {
 return __CARDS__;
@@ -370,7 +444,6 @@ const chev = (open) => ({ mark: '›', markCls: open ? 'sm-chev sm-open' : 'sm-c
 const camel = (stem) => stem.split('-').map((part, k) => (k ? part.charAt(0).toUpperCase() + part.slice(1) : part)).join('');
 const flat = [];
 S.forEach((s, g) => s.c.forEach((sc, ci) => { if (!sc.b) sc.t.forEach((tp, ti) => flat.push([g, ci, ti])); }));
-const copyOf = (location, title) => (location ? { canCopy: true, copyTitle: 'Copy a request to open ' + location, copyLabel: (this.state && this.state.copied) === location ? 'copied' : 'open ⧉', copyLocation: location, copyName: title } : { canCopy: false });
 const exampleOf = (g, c) => { const rowsOf = this.outlineRows(S[g].n, (S[g].c[c] || { n: '' }).n); if (!rowsOf.length) return null; return (g === st.g && c === st.c && st.x && rowsOf.some((r) => r.name === st.x)) ? st.x : rowsOf[0].name; };
 // An outline's steps name its columns as placeholders ({example}, ${plan}, <plan>); with one of its rows on show they
 // read that row's values, as the scenario's Examples table gives them (r, by row), and keep the placeholders otherwise.
@@ -419,21 +492,21 @@ const g = storyAt.get(s);
 const from = rows.length;
 (() => {
 const sk = 's' + g;
-rows.push(Object.assign({ label: s.n, is_story: true, ...copyOf(s.f, s.n), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
+rows.push(Object.assign({ label: s.n, is_story: true, ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...copyOf(sc.f, s.n + ' › ' + sc.n), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(s.n, sc.n), sc.n, () => this.testScenario(s.n, sc.n))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
 this.outlineRows(s.n, sc.n).forEach((ex) => rows.push({ label: ex.label, is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name, { kind: 'example', g: g, c: ci, x: ex.name }) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
+sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(s.n, sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
 });
 })();
 rows.slice(from).forEach((row) => { row.indent = indent(depth); });
 });
 };
 T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
-rows.forEach((row) => { if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); });
+rows.forEach((row) => { if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
 const cards = this.classCards();
 const examples = this.classExamples();
 // The examples a class box shows: those of the story, scenario, outline row or step the reader picked that the steps
@@ -447,45 +520,62 @@ const inStory = () => named(story.c.reduce((all, sc) => all.concat(sc.t), []));
 const rowLabel = (c, x) => { const row = x ? this.outlineRows(story.n, (story.c[c] || { n: '' }).n).find((r) => r.name === x) : null; return row ? row.label : null; };
 let places = [];
 let where = 'in ' + story.n;
+// The step groups in scope, whose words and realizations name the members the scope uses.
+let groups = story.c.reduce((all, sc) => all.concat(sc.t), []);
+let usedWhere = where;
 if (scope.kind === 'scenario' && story.c[scope.c]) {
 places = named(story.c[scope.c].t);
 where = 'in ' + story.c[scope.c].n;
+groups = story.c[scope.c].t;
+usedWhere = where;
 } else if (scope.kind === 'example' && story.c[scope.c]) {
 const label = rowLabel(scope.c, scope.x);
 places = named(story.c[scope.c].t).filter((i) => table[i] && table[i].t === story.c[scope.c].n && table[i].n === label);
 where = 'for ' + (label || scope.x);
+groups = story.c[scope.c].t;
+usedWhere = where;
 } else if (scope.kind === 'step' && story.c[scope.c] && story.c[scope.c].t[scope.t]) {
 // A step that fills an outline's placeholders names the outline's row on show, not all of its rows.
 const label = rowLabel(scope.c, scope.g === st.g && scope.c === st.c ? exampleOf(scope.g, scope.c) : null);
 places = named([story.c[scope.c].t[scope.t]]).filter((i) => !table[i] || table[i].t !== story.c[scope.c].n || label === null || table[i].n === label);
 where = 'in this step';
+groups = [story.c[scope.c].t[scope.t]];
+usedWhere = where;
 if (!places.length) { places = inStory(); where = 'in ' + story.n + ', since this step names none'; }
 } else {
 places = inStory();
 }
 const rows = places.filter((i, k) => places.indexOf(i) === k).map((i) => table[i]).filter(Boolean);
-return { tables: this.exampleTables(rows), where: where };
+const said = groups.map((tp) => tp.x + '\n' + (tp.z || '')).concat(rows.map((row) => row.c.join(' '))).join('\n');
+return { tables: this.exampleTables(rows), where: where, used: this.wordsOf(said), usedWhere: usedWhere };
 };
+// With the filter on, a class box shows only the members its scope uses: those the steps in scope name in their words
+// or their realizations, or that are a column of the examples in scope. A concept left with no member is left out.
+const scopedOnly = Boolean(st.scopedOnly);
+const inScope = (member, used) => !scopedOnly || used.has(this.memberName(member.x));
 const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
 const card = cards[key];
 const shown = examplesOf(key);
 const folded = (this.state && this.state.folded) || {};
 const open = (part) => !folded[part + ' ' + key];
+const sections = (card.sections || []).map((section, at) => {
+const conceptOpen = !folded['concept ' + at + ' ' + key];
+return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
+members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown.used)).map(({ member, place }) => {
+const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
+return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
+showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
+}) };
+}).filter((section) => !scopedOnly || section.members.length);
 return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
 style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
 // A concept starts unfolded and a member's set-in lines start folded, so a box reads as each concept's members.
-sections: (card.sections || []).map((section, at) => {
-const conceptOpen = !folded['concept ' + at + ' ' + key];
-return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
-members: section.m.map((member, place) => {
-const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
-return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
-showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
-}) };
-}),
+sections: sections,
+noMembers: scopedOnly && (card.sections || []).some((section) => section.m.length) && !sections.length,
+membersNote: 'No member of ' + card.title.split('«')[0].trim() + ' used ' + shown.usedWhere,
 languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
 });
 const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: '', t: [{ x: '', i: [] }] };
@@ -532,13 +622,16 @@ boxesOpen: boxes.length > 0,
 dockStyle: 'height: ' + this.dockHeight() + 'px',
 pickInDock: (event) => this.pickInDock(event),
 startDockResize: (event) => this.startDockResize(event),
-copyFromButton: (event) => { const button = event && event.currentTarget; if (button) this.copyOpenRequest(button.getAttribute('data-location'), button.getAttribute('data-title')); },
 panelOpen: !st.hidden,
 panelWidthClass: 'sm-w-' + this.panelWidth(),
 startResize: (event) => this.startResize(event),
 panelHidden: Boolean(st.hidden),
 hidePanel: () => this.setState({ hidden: true, hash: hash }),
 showPanel: () => this.setState({ hidden: false, hash: hash }),
+scopedOnly: scopedOnly,
+scopeLabel: scopedOnly ? 'In scope only' : 'Showing everything',
+scopePressed: scopedOnly ? 'true' : 'false',
+toggleScope: () => this.setState({ scopedOnly: !scopedOnly, hash: hash }),
 collapseAll: () => this.setState({ hash: hash, open: { e0: true } }),
 reset: () => this.setState({ g: first, c: scenarioOf(first, 0), t: 0, i: 0, hash: hash, open: startOpen() }),
 next: () => { const f = flat[(at + 1) % flat.length]; go(f[0], f[1], f[2]); }

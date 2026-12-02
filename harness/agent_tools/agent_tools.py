@@ -140,6 +140,10 @@ class AgentToolSetOrigin:
     """What an agent reads about a parameter, by its name, after the description of every tool on this toolset that
     takes it; a guidance action explains its ``guidance`` parameter this way."""
 
+    instructions_note: ClassVar[str] = ""
+    """What an agent reads after the description of every tool and instructions on this toolset, such as how a guidance
+    action is queued; empty for a toolset that adds nothing."""
+
     @functools.cached_property
     def class_markdown(self) -> Markdown:
         """The markdown beside this toolset's class, which expands a tool's one-word description into its section."""
@@ -1080,13 +1084,15 @@ class AgentTool(AgentToolDestination):
         return self._with_parameter_notes(self._with_sub_agent_preamble(body))
 
     def _with_parameter_notes(self, text: str) -> str:
-        """text followed by the note its toolset gives each parameter this tool takes, once each."""
+        """text followed by the note its toolset gives each parameter this tool takes, once each, then the note its
+        toolset gives every tool."""
         try:
             parameters = inspect.signature(self.callable).parameters
         except (TypeError, ValueError):
-            return text
-        for parameter, note in self.toolset.parameter_notes.items():
-            if parameter in parameters and note not in text:
+            parameters = {}
+        notes = [note for parameter, note in self.toolset.parameter_notes.items() if parameter in parameters]
+        for note in [*notes, self.toolset.instructions_note]:
+            if note and note not in text:
                 text = f"{text}\n\n{note}" if text else note
         return text
 

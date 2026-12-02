@@ -110,6 +110,10 @@ class ProjectTestCode:
         self._root = Path(root)
         self._patterns = list(patterns)
         self._declares_tests: dict[str, bool] = {}
+        # The root's real path, found once, and each absolute file's path from it, found once per path text: a page asks
+        # every fidelity about every file under a session's root, and on Windows each real path asks the disk.
+        self._real_root: Path | None = None
+        self._from_root: dict[str, str] = {}
 
     @property
     def root(self) -> Path:
@@ -138,13 +142,22 @@ class ProjectTestCode:
 
     def _relative(self, file: str | Path | None) -> str:
         """The file named from the project's root, with forward slashes; a path outside the root as it is given."""
-        path = Path(str(file or ""))
+        named = str(file or "")
+        if not named:
+            return ""
+        if named not in self._from_root:
+            self._from_root[named] = self._named_from_root(Path(named))
+        return self._from_root[named]
+
+    def _named_from_root(self, path: Path) -> str:
         if path.is_absolute():
+            if self._real_root is None:
+                self._real_root = self._root.resolve()
             try:
-                path = path.resolve().relative_to(self._root.resolve())
+                path = path.resolve().relative_to(self._real_root)
             except ValueError:
                 pass
-        return path.as_posix() if str(file or "") else ""
+        return path.as_posix()
 
     def _holds_tests(self, path: str) -> bool:
         """Whether a file named `test_*.py` outside a folder of tests declares a test function, as pytest collects it.

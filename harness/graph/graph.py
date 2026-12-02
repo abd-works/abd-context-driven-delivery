@@ -14,10 +14,9 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
-from harness.graph.edge import Display, Edge, EdgeFacts, EdgeIndex, EdgeType
+from harness.graph.edge import Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.file_lines import FileLines, PathKind
-from harness.markdown.markdown import MarkdownText
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -29,6 +28,7 @@ from harness.graph.graph_rules_collection import GraphRulesCollection
 from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOverlays
+from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
@@ -36,6 +36,9 @@ from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValu
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.graph_manifest import GraphManifest
+    from harness.graph.graph_rebuilt import GraphRebuilt
+    from harness.graph.rule_reach import RuleReach
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 class GraphFailure(Exception):
@@ -256,13 +259,14 @@ class Source:
 
     def _call_end(self, lines: list[str], start: int) -> int:
         if PurePosixPath(self.file or "").suffix.lower() in MARKDOWN_SUFFIXES:
-            return self._section_end(lines, start)
+            return self._section_end(start)
         return self._code_call_end(lines, start)
 
-    def _section_end(self, lines: list[str], start: int) -> int:
+    def _section_end(self, start: int) -> int:
         """In markdown, where prose's apostrophes and links are no code: the last line of the section a heading on start
-        opens, or start's own line for a step or any other line."""
-        section = MarkdownText("\n".join(lines)).section_lines(start + 1)
+        opens, or start's own line for a step or any other line. The file's document is parsed once a build
+        (``FileLines.document``), so a file of many headings is not scanned again for each node read from it."""
+        section = FileLines(self._full_path()).document.section_lines(start + 1)
         return section[1] if section is not None else start + 1
 
     def _code_call_end(self, lines: list[str], start: int) -> int:
@@ -428,9 +432,13 @@ class Node:
             self._rules = GraphRulesCollection.from_node(self)
         return self._rules
 
-    def forget_rules(self) -> None:
-        """Make this node's rules fresh when next read, with no violation found yet."""
+    def forget_rules(self, keeping: frozenset[str] = frozenset()) -> None:
+        """Make this node's rules fresh, with no violation found yet but those the rules of keeping found here, which no
+        check finds again."""
+        kept = [violation for violation in self._rules.violations if violation.rule in keeping] if self._rules is not None else []
         self._rules = None
+        for violation in kept:
+            self.rules.restore(violation)
 
     @property
     def file_language(self) -> str | None:
@@ -681,8 +689,8 @@ class NodeTree:
 
 
 class Inventory:
-    """Every open practice as the explorer's inventory shows it, with the pattern overlays applied and those available,
-    read from the graph."""
+    """Every open practice the graph's views show (``graph.practices.shown``) as the explorer's inventory shows it, with
+    the pattern overlays applied and those available, read from the graph."""
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
@@ -690,7 +698,8 @@ class Inventory:
     @property
     @data_field
     def practices(self) -> dict[str, PracticeInventory]:
-        return {key: PracticeInventory(practice) for key, practice in self._graph.practices.opened.items()}
+        shown = self._graph.practices.shown
+        return {key: PracticeInventory(practice) for key, practice in self._graph.practices.opened.items() if key in shown}
 
     @property
     @data_field
@@ -809,10 +818,11 @@ class GraphExplorer:
     @mcp
     @agent_tool
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
-        """Return the explorer tree of each practice the filter names, or of every loaded practice when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them. Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
+        """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them. Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
         wanted = Filter(self, filter)
         opened = self.practices.opened
-        named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else list(opened.values())
+        shown = self.practices.shown
+        named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
         return [tree.opened() for practice in named if (tree := practice.reading.in_graph.root.tree.serialize().kept_by(wanted)) is not None]
 
     @mcp
@@ -1121,27 +1131,41 @@ class PracticeRuleRun:
         labels.update(schema.rule_label(node.type, slug) for node in failing for slug in node.failed_rules)
         return labels
 
-    def check(self) -> None:
+    def check(self, reach: RuleReach | None = None) -> None:
         """Run every graph rule the practice checks, over the whole practice, then node by node, and record each
         violation on the node it was found on. A practice names the rules it checks itself (``practice.reading.checks()``),
-        with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``)."""
+        with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``).
+        After a refresh, reach says what its change reached (*RuleReach*): each node it reached is checked again from
+        nothing, and every other node keeps what the node rules found on it before, since nothing they read there
+        changed. A check over the whole practice runs again only when the change reached what it reads, and finds again
+        everywhere what it found; every node keeps what the others found."""
         practice = self._part.practice
         checks = list(practice.reading.checks().values())
         if not checks:
             return
         context = RuleCheckContext(practice)
-        for index, check in enumerate(checks, start=1):
-            report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(checks)}")
+        whole = [check for check in checks if _checks_whole_practice(check)]
+        run = [check for check in whole if reach is None or reach.reaches(check, practice)]
+        if reach is not None:
+            kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
+            self._forget_found(reach.reached, {check.slug for check in run}, kept)
+        for index, check in enumerate(run, start=1):
+            report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
-        self._check_each_node(context)
+        both = {check.slug for check in run if type(check).check is not PracticeGraphRule.check}
+        self._check_each_node(context, reach.reached if reach is not None else None, both)
 
-    def renew(self) -> None:
-        """Forget every node's rules, its root's among them, so each is made fresh when next read and the next check
-        finds each violation again."""
-        self._part.graph.build.changed()
-        for node in [self._part.root, *self._part.nodes()]:
-            node.forget_rules()
+    def _forget_found(self, reached: set[int], run: set[str], kept: frozenset[str]) -> None:
+        """Forget every violation on the nodes reached and the practice's root but those of the checks over the whole
+        practice that do not run again (kept), and on every other node those of the checks over the whole practice that
+        run again (run), so each check finds them again."""
+        self._part.root.forget_rules(kept)
+        for node in self._part.nodes():
+            if id(node) in reached:
+                node.forget_rules(kept)
+            else:
+                node.rules.forget_found(run)
 
     def offer_overlay_types(self, overlays: list[GraphOverlay]) -> None:
         """Offer the node and relationship types the overlays' schemas give the practice in the explorer's filter, before
@@ -1154,19 +1178,30 @@ class PracticeRuleRun:
             # A kind no edge was recorded under is listed after the ones the tree shows.
             part.edge_index.offer(EdgeType(kind, EdgeType.from_kind(kind, "relationship").order, display))
 
-    def _check_each_node(self, context: RuleCheckContext) -> None:
-        """A node another practice's class covers skips that practice's checks, which already ran on the class."""
+    def _check_each_node(self, context: RuleCheckContext, reached: set[int] | None, both: set[str]) -> None:
+        """Run the node rules on every node, or, after a refresh, on the nodes reached, and on every other node only the
+        rules of both, which check each node as well as the whole practice, so their findings there were forgotten. A
+        node another practice's class covers skips that practice's checks, which already ran on the class."""
         covering = self._covering_classes()
         nodes = self._part.nodes()
+        checked = nodes if reached is None else [node for node in nodes if id(node) in reached]
         key = self._part.practice.key
-        for index, node in enumerate(nodes, start=1):
-            report_progress(f"{key} · rules · {index}/{len(nodes)} · {node.type} {node.name}")
-            skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
-            for rule in node.rules:
-                if not rule.runs or rule.slug in skipped:
-                    continue
-                for finding in rule.check(context):
-                    rule.record(finding)
+        for index, node in enumerate(checked, start=1):
+            report_progress(f"{key} · rules · {index}/{len(checked)} · {node.type} {node.name}")
+            self._check_node(node, context, covering, None)
+        if reached is not None and both:
+            for node in nodes:
+                if id(node) not in reached:
+                    self._check_node(node, context, covering, both)
+
+    def _check_node(self, node: Node, context: RuleCheckContext, covering: list, only: set[str] | None) -> None:
+        """Run on node each rule that runs there, or only the rules of only when given, and record what each finds."""
+        skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
+        for rule in node.rules:
+            if not rule.runs or rule.slug in skipped or (only is not None and rule.slug not in only):
+                continue
+            for finding in rule.check(context):
+                rule.record(finding)
 
     def _inside(self, node: Node, spans: dict[str, list[tuple[int, int]]]) -> bool:
         """Whether node's lines overlap one of the class spans of its file."""
@@ -1189,6 +1224,11 @@ class PracticeRuleRun:
             found.append((frozenset(other.reading.checks()), spans))
         return found
 
+
+def _checks_whole_practice(check: PracticeGraphRule) -> bool:
+    """Whether check runs over the whole practice (``check_practice``), whose findings on a node can change when any
+    node of the practice changes."""
+    return type(check).check_practice is not PracticeGraphRule.check_practice
 
 class PracticeRestore:
     """What one practice takes back from saved records, which its part of the graph makes once and keeps
@@ -1341,6 +1381,9 @@ class Graph(GraphExplorer):
         # The folder a session's graph is saved in, the session's own folder; none for a graph no session holds, such as
         # the graph tool's, which saves in the folder it loads.
         self.kept_in: Path | None = None
+        # What the nodes the graph holds were read from (CDR 0005 §2), saved with them; none when that is not known,
+        # as for a graph read only in part, or read whole by a load that was not made current.
+        self.manifest: GraphManifest | None = None
         # The pattern overlays this graph applies, each pattern made once, and the project whose patterns they are
         # chosen among; none for a graph no project holds, which chooses among the patterns CDD ships.
         self.applied_patterns = PatternOverlays()
@@ -1417,11 +1460,12 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def load_practice_roots(self, call: ToolCall | None = None) -> GraphLoaded:
-        """Read each practice this graph holds from the files under the folders its session names for it (its session
-        roots: the practice's folder and every folder added to one of its fidelities), with the overlays the graph
+        """Read each practice this graph's views show from the files under the folders its session names for it (its
+        session roots: the practice's folder and every folder added to one of its fidelities), with the overlays the graph
         applies: the Graph app's whole load, with no folder or practice named by the caller. It holds the nodes
         ``load_files`` gives for the same files, each node's file named from the project's root. A session's graph holds
-        only the practices its session works on, so a practice turned off is never read. A practice no session works in
+        every practice the session has, and shows only those switched on (``graph.practices.shown``), so a practice
+        turned off is not read here and offers no tree, no roots, and no filter choice. A practice no session works in
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
         return self.reads.practice_roots(_builds_apart(call))
 
@@ -1449,6 +1493,12 @@ class Graph(GraphExplorer):
             self.overlays = list(overlays or [])
             return self.reads.edited_files(_builds_apart(call))
 
+    def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
+        """Make the graph hold the whole working copy as it is now before it is read: every practice it holds read
+        from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
+        saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
+        return self.reads.current(_builds_apart(call))
+
     @mcp
     @agent_tool
     def refresh(self, paths: list[str], call: ToolCall | None = None) -> GraphLoaded:
@@ -1465,9 +1515,12 @@ class Graph(GraphExplorer):
     def save_json(self) -> GraphSaved:
         """Write the serialized graph and answer with the path written. A session's graph is written into the session's own folder (``.sessions/<session>/graph.json``), never the project's ``.context``; a graph no session holds is written into the loaded folder's ``.context``. Name the path it answers when you render from the graph, so the render draws this graph and not an older one saved elsewhere.
 
-        Practices already on disk that are not part of this load stay in the file.
+        Practices already on disk that are not part of this load stay in the file. The graph is saved with the manifest of the files it was read from when it knows them, so the next session that opens it reads again only the files changed since.
         """
-        return GraphSaved("" if self.scope.folder is None else str(self.saved_file.save(SavedGraph.from_graph(self))))
+        if self.scope.folder is None:
+            return GraphSaved("")
+        saved = SavedGraph.from_graph(self)
+        return GraphSaved(str(self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))))
 
     @property
     def saved_file(self) -> SavedGraphFile:
