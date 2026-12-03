@@ -41,6 +41,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.diagnostics.probe_outcome import raised_by_a_bug
+from harness.graph.graph import FILE_NODE_TYPE
 from harness.graph.saved_graph import SavedNode, SavedPractice
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, identity, language_adapter
@@ -303,10 +304,12 @@ class GraphReading:
     joins the same two nodes by the same kind, never by the lines or ids a format gives them."""
 
     def __init__(self, practice: SavedPractice) -> None:
-        self._nodes = {node.node_id: node for node in practice.nodes}
-        self._by_identity = {node.identity: node.node_id for node in practice.nodes if node.identity}
+        # A markdown document's File node describes the file, not the model its formats each hold, so it is left out.
+        held = [node for node in practice.nodes if node.type != FILE_NODE_TYPE]
+        self._nodes = {node.node_id: node for node in held}
+        self._by_identity = {node.identity: node.node_id for node in held if node.identity}
         self._by_label: dict[tuple[str, str], list[str]] = {}
-        for node in practice.nodes:
+        for node in held:
             self._by_label.setdefault((node.type, node.name), []).append(node.node_id)
         joined = [edge for edge in practice.edges if edge.parent in self._nodes and edge.child in self._nodes]
         self._edges = [(edge.kind, edge.parent, edge.child) for edge in joined]
