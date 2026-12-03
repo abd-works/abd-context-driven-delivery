@@ -9,6 +9,7 @@ import html
 import inspect
 import os
 import re
+from urllib.parse import unquote
 import stat
 import time
 from dataclasses import dataclass, replace
@@ -120,6 +121,26 @@ def heading_anchor(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", shown.strip().lower()).replace(" ", "-")
 
 
+class MarkdownLink(NamedTuple):
+    """One markdown link a document writes to another file: the line it sits on, counted from 1, its words, the file it
+    names from the linking one, and the anchor of the heading it names there, empty when it names none."""
+
+    line: int
+    words: str
+    file: str
+    anchor: str
+
+    @property
+    def target(self) -> str:
+        """The link's target as the document writes it, such as ``../domain-model.md#cart``."""
+        return f"{self.file}#{self.anchor}" if self.anchor else self.file
+
+
+# A markdown link to another file: its words, the file named from the linking one, without a title, and the anchor of
+# the heading it names there. An image, a place in the same document and a page outside the project are none.
+_FILE_LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(\s*<?([^)\s#:>]+)(?:#([^)\s>]+))?>?(?:\s+[\"'][^)]*)?\)")
+
+
 class HeadingSection(NamedTuple):
     """One heading's section of a markdown document: the anchor a link names it by, and its lines, counted from 1."""
 
@@ -205,6 +226,18 @@ class MarkdownText:
                     headings.append(recorded)
             offset += len(line)
         return headings
+
+    def links(self) -> list[MarkdownLink]:
+        """Each link the document writes to another file, in the order written; none inside a code fence, where a
+        bracket followed by a parenthesis is code."""
+        found: list[MarkdownLink] = []
+        fence: str | None = None
+        for number, line in enumerate(self._text.splitlines(), start=1):
+            fence, consumed = self._fence_update(fence, line)
+            if consumed or fence is not None:
+                continue
+            found.extend(MarkdownLink(number, words, unquote(file), unquote(anchor or "")) for words, file, anchor in _FILE_LINK.findall(line))
+        return found
 
     def slice_heading(self, heading: str) -> str:
         if not heading:

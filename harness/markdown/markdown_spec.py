@@ -297,6 +297,22 @@ with description("a markdown document's sections"):
             )
 
 
+with description("the links a markdown document writes to other files"):
+    with before.each:
+        self.links = MarkdownText(
+            "Stock comes from the [shelf epic](../shelf/story-map.md#e-stock-shelf), priced in [the list](prices.md \"Prices\").\n"
+            "See ![the board](board.png), [the guide](https://example.com/guide) and [the epic](#e-board).\n"
+            "```\n"
+            "handlers[name](event)\n"
+            "```\n"
+        ).links()
+
+    with it("should list each link to a file with its line, its words, its file and the anchor it names, in the order written"):
+        expect([(link.line, link.words, link.file, link.anchor) for link in self.links]).to(
+            equal([(1, "shelf epic", "../shelf/story-map.md", "e-stock-shelf"), (1, "the list", "prices.md", "")])
+        )
+
+
 with description("a parsed document shared between readers"):
     with before.each:
         self.document = MarkdownText(

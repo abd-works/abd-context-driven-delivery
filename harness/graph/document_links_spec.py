@@ -107,3 +107,58 @@ with description("a markdown link between two files the graph reads"):
 
         with it("should hold the links a fresh read holds"):
             expect(_links(self.graph)).to(equal(_links(self.fresh)))
+
+
+_STOCK = "shelf/.context/story-map.md"
+# Seed: a board map whose third line links to the shelf map's Stock Shelf epic, whose fourth links to a heading the
+# shelf map does not have, and whose fifth to a file not there.
+_LINKING_MAP = (
+    "# Story Map — Board\n\n"
+    "Stock comes from the [shelf epic](../../shelf/.context/story-map.md#e-stock-shelf).\n"
+    "Returns go to the [returns epic](../../shelf/.context/story-map.md#e-take-returns).\n"
+    "Prices are kept in [the price list](../prices/list.md).\n\n"
+    "# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n"
+)
+
+
+def _link_edges(graph: Graph) -> list:
+    """Each links edge from the board map: the type and first line of the node it reaches, the lines it is named on,
+    and the words the link writes on each."""
+    return sorted(
+        (edge.child.type, edge.child.source.start_line, edge.named_on, edge.facts.get("link_words", []))
+        for practice in graph.practices.opened.values()
+        for edge in practice.reading.in_graph.edge_index.of("links")
+        if edge.parent.source.file == _BOARD
+    )
+
+
+def _missing_links(graph: Graph) -> list:
+    """What the board map's File node records of the links it writes whose target is not there."""
+    board = graph.practices.opened["stories"].reading.in_graph.file_node(_BOARD)
+    return board.get_fact("missing_links") or []
+
+
+with description("a markdown link to a heading of a file the graph reads"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        for name, text in ((_BOARD, _LINKING_MAP), (_STOCK, _SHELF_MAP)):
+            _write(self.root, name, text)
+        self.graph = _read(self.root)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that the target's practice read a node from"):
+        with it("should reach the node read from that heading, on the line the link is written, with the link's words"):
+            expect(_link_edges(self.graph)).to(equal([("Epic", 5, [3], ["3 shelf epic"])]))
+
+    with context("that names a heading its target does not have, or a file not there"):
+        with it("should record on the linking file each missing target, with its line, its words and what is missing"):
+            expect(_missing_links(self.graph)).to(
+                equal(
+                    [
+                        {"line": 4, "words": "returns epic", "link": "../../shelf/.context/story-map.md#e-take-returns", "missing": f"{_SHELF} has no heading #e-take-returns"},
+                        {"line": 5, "words": "the price list", "link": "../prices/list.md", "missing": "board/prices/list.md is not there"},
+                    ]
+                )
+            )
