@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable, List, Optional
 
+from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
@@ -580,7 +581,7 @@ class ModuleSourceFacts:
         self._module.public_source_internal = public.internal_notes()
 
 
-class CleanEngineeringModel(OoadNode, FormatAdapter):
+class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
     _semantic_type_name = "CleanEngineeringModel"
     # The kind of module this model holds; a format's model names its own.
     module_type: type = Module
@@ -636,6 +637,11 @@ class CleanEngineeringModel(OoadNode, FormatAdapter):
             if found is not None:
                 return found
         return None
+
+    @property
+    def written_parts(self) -> List[OoadClass]:
+        """Every class, the parts its formats write with an identity (``MintedIdentities``)."""
+        return self.every_class()
 
     def every_class(self) -> List[OoadClass]:
         """Every class in every module, nested modules included, in module order."""

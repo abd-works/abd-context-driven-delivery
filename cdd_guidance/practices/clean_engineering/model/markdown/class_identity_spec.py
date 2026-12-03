@@ -2,10 +2,11 @@
 is named without the mark, and a renamed class is written with its identity, so the class its document describes and
 the class its code or drawing writes are known as one."""
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, match
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel, MarkdownOoadClass
+from harness.markdown.identity_mark import IDENTITY_SHAPE
 
 _DOCUMENT = (
     "# shop/ledger\n"
@@ -45,3 +46,39 @@ with description("a class model document whose class headings carry identity mar
 
         with it("should write the new name with the class's identity"):
             expect(self.written).to(contain("## Book <!-- id:cl-4k2p9x -->\n"))
+
+    with context("with a class added to its module"):
+        with before.all:
+            grown = MarkdownCleanEngineeringModel().parse(_DOCUMENT)
+            grown.modules[0].classes.append(MarkdownOoadClass("Journal", 2))
+            self.written = MarkdownCleanEngineeringModel().render(grown)
+            self.journal = MarkdownCleanEngineeringModel().parse(self.written).modules[0].classes[1]
+
+        with it("should write the added class with an identity minted for it"):
+            expect(self.journal.identity).to(match(IDENTITY_SHAPE))
+
+        with it("should keep the identity of the class it read"):
+            expect(self.written).to(contain("## Ledger <!-- id:cl-4k2p9x -->\n"))
+
+
+_UNMARKED = _DOCUMENT.replace(" <!-- id:cl-4k2p9x -->", "")
+
+
+with description("a class model document whose class headings carry no identity marks"):
+    with context("that is written back with a class added"):
+        with before.all:
+            grown = MarkdownCleanEngineeringModel().parse(_UNMARKED)
+            grown.modules[0].classes.append(MarkdownOoadClass("Journal", 2))
+            self.written = MarkdownCleanEngineeringModel().render(grown)
+
+        with it("should write the added class without an identity"):
+            expect(self.written).not_to(contain("<!-- id:"))
+
+    with context("whose identities are minted once"):
+        with before.all:
+            self.minted = MarkdownCleanEngineeringModel().parse(_UNMARKED)
+            self.minted.mint_identities()
+            self.written = MarkdownCleanEngineeringModel().render(self.minted)
+
+        with it("should write the class with the identity minted for it"):
+            expect(_ledger(MarkdownCleanEngineeringModel().parse(self.written)).identity).to(equal(_ledger(self.minted).identity))

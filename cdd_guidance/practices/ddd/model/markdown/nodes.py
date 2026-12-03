@@ -195,7 +195,7 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         self._index = 0
         self._read_title()
         self._read_contexts()
-        return self
+        return self.keeping_read_parts()
 
     def _read_title(self) -> None:
         """The map's own name from its `# ` heading, the lines above it, and the lines between it and the first `## `
@@ -235,6 +235,7 @@ class MarkdownBoundedContextMap(BoundedContextMap):
 
     def _text(self, source: BoundedContextMap) -> str:
         """source as markdown: what it writes round its title, each context's own lines, then the event map."""
+        source.mint_added_identities()
         heading = source.title or ("Domain Model" if source.has_class_cards else "Bounded Context Map")
         lines = [*source.opening, ""] if source.opening else []
         lines.extend([f"{_TITLE}{heading}", ""])

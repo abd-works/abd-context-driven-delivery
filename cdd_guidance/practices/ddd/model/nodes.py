@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph
 from harness.markdown.markdown import heading_anchor
@@ -642,7 +643,7 @@ class BoundedContext(DomainNode, Module):
         return outer + [self]
 
 
-class BoundedContextMap(FormatAdapter):
+class BoundedContextMap(MintedIdentities, FormatAdapter):
     """The bounded contexts of a domain, each holding its aggregates and the contexts nested in it. Each format
     subclasses the map and names the context type it reads and writes, which names its own aggregate type; each
     context loads its own children."""
@@ -671,6 +672,11 @@ class BoundedContextMap(FormatAdapter):
     def every_context(self) -> list[BoundedContext]:
         """Every context on the map, each before the contexts nested in it."""
         return [found for context in self.contexts for found in context.every_context]
+
+    @property
+    def written_parts(self) -> list[BoundedContext | Aggregate]:
+        """Every context and aggregate, the parts its formats write with an identity (``MintedIdentities``)."""
+        return [*self.every_context, *self.every_aggregate]
 
     @property
     def holds_document_words(self) -> bool:

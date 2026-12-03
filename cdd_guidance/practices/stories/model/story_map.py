@@ -20,7 +20,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
-from harness.graph.saved_graph import minted_identity
+from harness.graph.minted_identities import MintedIdentities
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, data_field, identity, language_adapter
@@ -1435,7 +1435,7 @@ class Epic(CodeHeld):
 @identity("file")
 @language_adapter(language="typescript")
 @agent_toolset
-class StoryMap(StoryNode, FormatAdapter):
+class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     """A story map: its epics, and the increments that deliver its stories. One opened in a session through its tools
     (``load``) holds the file it was read from (an *OpenedStoryMap*) and saves itself there after every edit."""
 
@@ -1612,20 +1612,6 @@ class StoryMap(StoryNode, FormatAdapter):
             pending[:0] = held
         return found
 
-    @property
-    def carries_identities(self) -> bool:
-        """Whether any of its parts carries an identity: a map whose formats have been given identities, so each part
-        added to it is given one as it is written (``mint_added_identities``)."""
-        return any(part.identity for part in self.written_parts)
-
-    def mint_identities(self) -> None:
-        """Give every part that carries no identity one minted for it (``minted_identity``), never made from its name:
-        the migration that marks a map once, and what every write of a marked map does for the parts added since, so
-        the next read of any format knows each part as the same node."""
-        for part in self.written_parts:
-            if not part.identity:
-                part.identity = minted_identity(part.semantic_type())
-
     @mcp
     @agent_tool
     def give_identities(self) -> "StoryMap":
@@ -1634,27 +1620,6 @@ class StoryMap(StoryNode, FormatAdapter):
         identities and the graph knows each part read from two formats as one node. Return the map."""
         self.mint_identities()
         return self.opened.save()
-
-    def mint_added_identities(self) -> None:
-        """Give each part added since its map was read (``keeping_read_parts``) an identity minted for it, when the
-        map carries identities: what every write of a marked map does, so a part added in one format is known in the
-        next. A part read from a file that carries none keeps none until the map's identities are minted once
-        (``mint_identities``)."""
-        if not self.carries_identities:
-            return
-        for part in self.written_parts:
-            if not part.identity and id(part) not in self._read_parts:
-                part.identity = minted_identity(part.semantic_type())
-
-    # The parts a format read the map with (``keeping_read_parts``), by object: what a write leaves without an identity
-    # when the file carried none for it. Empty for a map no format read, whose every part is written anew.
-    _read_parts: frozenset[int] = frozenset()
-
-    def keeping_read_parts(self) -> "StoryMap":
-        """This map, remembering the parts it was read with, so a write mints identities only for the parts added since;
-        a format's reading calls it once it has read the whole map."""
-        self._read_parts = frozenset(id(part) for part in self.written_parts)
-        return self
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._increments if isinstance(part, Increment) else self._epics

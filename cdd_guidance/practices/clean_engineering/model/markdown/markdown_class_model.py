@@ -513,7 +513,7 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
             self._cards.read(text, headings)
         else:
             self._read_modules(text)
-        return self
+        return self.keeping_read_parts()
 
     def _read_modules(self, text: str) -> None:
         """A plain model document: a module under each `#` heading."""
@@ -558,6 +558,7 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
 
 
     def _written(self) -> str:
+        self.mint_added_identities()
         if self._cards is not None:
             return self._cards.render()
         return "\n".join(module.render() for module in self.modules)
