@@ -25,9 +25,12 @@ MCP_PATH = "/mcp"
 LANE_CALL_PATH = "/lane-call"
 # Where the server is asked to finish the calls it is answering, taking no new ones, before its process is stopped.
 STOP_WHEN_IDLE_PATH = "/stop-when-idle"
-# The wait for an operation annotated ``@long_call``, for a restart, which waits for every running call to end, and for
-# a stop of the server's process, which waits as long for the calls it is answering.
+# The wait for an operation annotated ``@long_call``.
 LONG_CALL_SECONDS = 600
+# How long a restart, or a stop of the server's process, waits for the calls the server is answering to end before it
+# stops it with them still running: a restart held up longer than this means something is stuck, and every chat waits
+# on the closed server meanwhile.
+RESTART_WAIT_SECONDS = 30
 # How much longer than the server's own wait a stop waits for it to say its calls ended.
 _STOP_REPLY_MARGIN_SECONDS = 10
 # What one lane's server asks the other for when a chat of the other's lists its tools: the tools it serves, as data.
