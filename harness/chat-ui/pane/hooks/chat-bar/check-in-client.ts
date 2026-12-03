@@ -51,6 +51,17 @@ async function ranOrFilled($: EngineInterface, chat: string, command: ChatComman
   return ''
 }
 
+// The engine drops a submitted prompt in the same states, such as after the person stopped the session and has typed
+// nothing since: a comment the board sent would be lost. It waits in the prompt box instead, as a refused command does.
+async function submittedOrFilled($: EngineInterface, text: string): Promise<string> {
+  const refusal = await submitted($, text)
+  if (!refusal) return ''
+  const unfilled = await filledPrompt($, text).catch(reasonOf)
+  if (unfilled) return `${refusal}; ${unfilled}`
+  $.ui.toast(`The chat would not take the board's message (${refusal}), so it is in the prompt box: press Enter to send it`)
+  return ''
+}
+
 // Why the chat did not show the command, or nothing once it did. A file to open is shown in the chat bar's file viewer,
 // never in the chat: a Story UI editor this chat opened sends a story's acceptance test so.
 function shown($: EngineInterface, chat: string, command: ChatCommandData): Promise<string> {
@@ -59,7 +70,7 @@ function shown($: EngineInterface, chat: string, command: ChatCommandData): Prom
   // A kind this bar does not know is refused, never submitted: an older bar submitted a refresh's text as the
   // person's own message.
   if (command.kind !== 'command' && command.kind !== 'submit') return Promise.resolve(`this chat bar does not know the command kind ${command.kind}: run /reload-plugins`)
-  return command.text.startsWith('/') ? ranOrFilled($, chat, command) : submitted($, command.text)
+  return command.text.startsWith('/') ? ranOrFilled($, chat, command) : submittedOrFilled($, command.text)
 }
 
 // The board shows each message as shown or failed, so a message the chat could not take is never silent. A fill waits

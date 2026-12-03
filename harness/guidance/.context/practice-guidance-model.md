@@ -240,7 +240,8 @@ read(paths, request: RenderRequest): Any
 	// what a render converts from files: their text, read through the session's project
 drawn_from_graph(paths, request: RenderRequest): ObjectModel | None
 	// the model the session's knowledge graph holds of the files, each part carrying its links, for a format that draws
-	// links; none here, and for a practice whose formats draw none
+	// links, the graph refreshed with exactly those files and the files its practices read with them, never made
+	// current whole; none here, and for a practice whose formats draw none
 render(request: RenderRequest): Rendered
 	Interaction:
 		# no adapters: hand the request to the companion's practice

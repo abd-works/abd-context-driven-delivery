@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Optional
 from urllib.parse import urlsplit
 
 from harness.process.process import LOOPBACK_CONNECT_SECONDS
+from harness.installation.data_class import data_fields
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
@@ -34,6 +35,7 @@ class CaptureFailed(Exception):
     """The capture could not look at the application at all, such as when the process list cannot be read."""
 
 
+@data_fields
 @dataclasses.dataclass
 class ScreenResult:
     """Reachability verdict for one screen during a smoke test."""
@@ -44,6 +46,7 @@ class ScreenResult:
     status_code: int
 
 
+@data_fields
 @dataclasses.dataclass
 class SmokeTestResult:
     """Results of a smoke test run against the stubbed application."""
@@ -53,6 +56,7 @@ class SmokeTestResult:
     inventory_path: str
 
 
+@data_fields
 @dataclasses.dataclass
 class PageCapture:
     """One captured page from a scout or complete-capture run."""
@@ -63,6 +67,7 @@ class PageCapture:
     aria_path: str
 
 
+@data_fields
 @dataclasses.dataclass
 class FailedPage:
     """A page the browser could not load or snapshot, with the browser's reason, so it can be captured again."""
@@ -71,6 +76,7 @@ class FailedPage:
     reason: str
 
 
+@data_fields
 @dataclasses.dataclass
 class ScoutResult:
     """Results of the Phase 0 app scout."""
@@ -89,6 +95,7 @@ class ScoutResult:
         return [p.slug for p in self.page_captures]
 
 
+@data_fields
 @dataclasses.dataclass
 class CaptureResult:
     """Results of a Phase N complete-capture run."""

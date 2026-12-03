@@ -44,17 +44,18 @@ body{margin:0}
 .sm-k0 .sm-icon,.sm-on .sm-icon,.sm-box .sm-icon{color:#E5531A}
 .sm-row.sm-box{background:none;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A;border-radius:0}
 .sm-row.sm-box:hover{background:none}
-.sm-box-top{border-radius:4px 4px 0 0;margin-top:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A,inset 0 1px 0 #E5531A}
-.sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A,inset 0 -1px 0 #E5531A}
-.sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
-.sm-step-on{color:#FFFFFF;font-weight:600;background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A}
-.sm-step-on:hover{background:none}
-/* The picked step group or example row inside its scenario's box: a darker orange than the box, thick on the left and
-   thin top and bottom, no fill, so it stands apart from the box's other rows; the box keeps its right-hand edge. */
-.sm-row.sm-box.sm-step-on{background:none;border-left:6px solid #B8420F;border-top:1px solid #B8420F;border-bottom:1px solid #B8420F;box-shadow:inset -1px 0 0 #E5531A}
+.sm-box-top{border-radius:4px 4px 0 0;margin-top:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
+.sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
+.sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
+.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F}
+.sm-step-on:hover{background:rgba(229,83,26,0.16)}
+/* The picked step group or example row inside its scenario's box: a thicker, darker orange bar flush at the box's left
+   and a light orange shading, with no lines across, so it stands apart from the box's other rows; the box keeps its
+   right-hand edge. */
+.sm-row.sm-box.sm-step-on,.sm-row.sm-box.sm-step-on:hover{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F,inset -1px 0 0 #E5531A}
 .sm-k4{padding-left:34px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
-.sm-sel{background:none;box-shadow:inset 6px 0 0 #E5531A,inset 0 0 0 1px #E5531A;color:#E8E8ED;font-weight:600}
-.sm-sel:hover{background:none}
+.sm-sel{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F;color:#E8E8ED;font-weight:600}
+.sm-sel:hover{background:rgba(229,83,26,0.16)}
 .sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#4A4A52}
 .sm-dot.sm-shot{color:#E5531A}
 .sm-btn{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:4px 10px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#E8E8ED;cursor:pointer}

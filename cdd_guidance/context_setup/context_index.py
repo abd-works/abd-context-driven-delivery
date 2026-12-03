@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import sys
 import json
 from pathlib import Path
 from functools import cached_property
@@ -13,6 +14,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.installation.files import skill
 from harness.markdown.front_matter import FrontMatter
 from harness.mcp.mcp_annotations import mcp
+from harness.installation.data_class import data_fields
 
 if TYPE_CHECKING:
     import faiss
@@ -21,6 +23,7 @@ if TYPE_CHECKING:
 
 # ── Index entries and results ────────────────────────────────────────────────
 
+@data_fields
 @dataclasses.dataclass
 class IndexedSegment:
     """One segment file a SegmentIndex holds: where it is, its section label (the file's stem), and the view its front
@@ -40,12 +43,14 @@ class IndexedSegment:
         """This segment as a search answers it, with its relevance score."""
         return RankedChunk(path=self.path, section=self.section, view=self.view, score=score)
 
+@data_fields
 @dataclasses.dataclass
 class RankedChunk(IndexedSegment):
     """One retrieved segment with its relevance score in [0, 1]; higher is more relevant."""
 
     score: float
 
+@data_fields
 @dataclasses.dataclass
 class EmbedResult:
     """Summary of a completed embed() call."""
@@ -54,6 +59,7 @@ class EmbedResult:
     segment_count: int
     views_covered: list[str]  # sorted list of distinct view tags found in segments
 
+@data_fields
 @dataclasses.dataclass
 class SearchResult:
     """Ordered list of ranked chunks from a search() call."""
@@ -129,9 +135,25 @@ class EmbeddingProvider(Protocol):
     def embed_query(self, text: str) -> list[float]:
         ...
 
+class EmbeddingLibraryNotInstalled(RuntimeError):
+    """The live embedding provider's library, openai, is not installed in the Python that embeds, such as the one the
+    cdd server runs on, so nothing can be embedded: it names that Python and the command that installs the library."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"Embedding needs the openai library, which is not installed in the Python that runs this ({sys.executable}). "
+            f'Install it with: "{sys.executable}" -m pip install "openai>=1.40.0" (or, from a CDD checkout: pip install -e .), '
+            "then restart the cdd server."
+        )
+
+
 def _openai_client() -> Any:
-    """The live OpenAI client, which reads its key from the environment when it is made."""
-    from openai import OpenAI
+    """The live OpenAI client, which reads its key from the environment when it is made; *EmbeddingLibraryNotInstalled*
+    when the openai library is not installed."""
+    try:
+        from openai import OpenAI
+    except ModuleNotFoundError as missing:
+        raise EmbeddingLibraryNotInstalled() from missing
 
     return OpenAI()
 

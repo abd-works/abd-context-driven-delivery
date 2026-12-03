@@ -8,10 +8,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import before, description, context, it
 
-from harness.mcp.restart_gate import _RestartGate
+from harness.mcp.restart_gate import ServerStopping, _RestartGate
 
 # How long the holder stays inside the gate: long enough for this thread, which goes to the gate as soon as the holder
 # is inside, to reach it before the holder lets go.
@@ -117,16 +117,21 @@ with description("a restart gate closed for a stop of the server") as self:
             calling.join()
             expect(left).to(equal(1))
 
+    # Reported 2026-12-02: two installs waited up to ten minutes each for a long render, and every new call, such as a
+    # sessions.switch, hung behind them, its caller told only "still running" again and again.
     with context("with no tool call running"):
-        with it("should hold a new call until it is opened again"):
+        with it("should refuse a new call at once, saying the server is about to restart, rather than hold it"):
             self.gate.close_for_stop(5)
-            opener = threading.Timer(HOLD_SECONDS, lambda: (self.events.append("opened"), self.gate.reopen()))
-            opener.start()
+            running_call = self.gate.running_call
+            expect(lambda: running_call().__enter__()).to(raise_error(ServerStopping, contain("about to restart")))
+
+        with it("should run new calls again once it is opened, as after a stop that never came"):
+            self.gate.close_for_stop(5)
+            self.gate.reopen()
             running_call = self.gate.running_call
             with running_call():
                 self.events.append("call started")
-            opener.join()
-            expect(self.events).to(equal(["opened", "call started"]))
+            expect(self.events).to(equal(["call started"]))
 
         with it("should answer a second ask at once, before it is opened again"):
             self.gate.close_for_stop(5)

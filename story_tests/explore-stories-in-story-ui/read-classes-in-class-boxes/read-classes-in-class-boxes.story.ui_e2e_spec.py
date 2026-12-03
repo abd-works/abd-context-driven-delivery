@@ -33,7 +33,7 @@ class ExplorerInBrowser:
     def __init__(self) -> None:
         self._project = LinkedTermsProject()
         self._folder = Path(tempfile.mkdtemp(prefix="cdd-explorer-e2e-"))
-        page_file = write_explorer_page(self._project.explorer(), self._folder)
+        page_file = write_explorer_page(self._project.explorer(), self._folder, self._project.graph_script())
         self._playwright = sync_playwright().start()
         self._browser = self._playwright.chromium.launch()
         self.page = self._browser.new_page(viewport={"width": WIDTH, "height": 800})
