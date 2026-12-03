@@ -179,8 +179,16 @@ class GraphReads:
         graph's when the graph holds none, then read again only the files changed, added, or removed, in one refresh
         that saves the graph with the new manifest. Read the whole working copy again instead when the graph is stale,
         the saved graph cannot be used, its graph key differs, or more than a quarter of the files changed, and answer
-        why; none when only the changed files were read, or none had changed. A graph open on no folder reads nothing."""
+        why; none when only the changed files were read, or none had changed. A graph open on no folder reads nothing.
+
+        While another call is changing a graph that already holds the whole working copy, such as a refresh an
+        after-edit check started, the graph is read as last held and nothing is read again: that change may run for
+        minutes, and the files changed since are read by the next current once it ends (#121). A graph holding less
+        waits for the change, since it has nothing whole to be read from yet."""
         graph = self._graph
+        if self.changing.is_held_elsewhere and self._holds_whole_read():
+            report_progress("Reading the graph as last held, while another call changes it")
+            return None
         with self.changing:
             if graph.scope.folder is None or not graph.practices.held:
                 return None
@@ -196,6 +204,12 @@ class GraphReads:
             else:
                 self._read_changed(check, apart)
             return rebuilt
+
+    def _holds_whole_read(self) -> bool:
+        """Whether the graph holds the whole working copy as some current read it, with the manifest of that read and
+        no failed refresh since."""
+        graph = self._graph
+        return graph.manifest is not None and graph.scope.over_whole and self._stale_because is None
 
     def _choose_every_practice(self, folder: Path) -> None:
         """Choose every practice the graph holds on folder, as a current graph reads them; a graph that held others, or

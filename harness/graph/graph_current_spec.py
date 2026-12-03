@@ -7,9 +7,11 @@ import json
 import os
 import shutil
 import tempfile
+import threading
+import time
 from pathlib import Path
 
-from expects import be_none, equal, expect
+from expects import be_below, be_none, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
@@ -293,3 +295,81 @@ with description("a graph made current before it is read"):
 
         with it("should hold the saved graph again, running its rules, and read no file"):
             expect([(run.step, run.named, run.from_saved) for run in self.build.runs]).to(equal([(BuildStep.CHECK, None, True)]))
+
+
+class _ChangingElsewhere:
+    """Another call changing the graph, as a refresh in its worker does: it holds the graph's changing lock from a
+    thread of its own until it is let go."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._held = threading.Event()
+        self._let_go = threading.Event()
+        self._thread = threading.Thread(target=self._hold, args=(graph.reads.changing,), daemon=True)
+        self._thread.start()
+        self._held.wait()
+
+    def _hold(self, changing) -> None:
+        with changing:
+            self._held.set()
+            self._let_go.wait()
+
+    def let_go(self) -> None:
+        self._let_go.set()
+        self._thread.join()
+
+
+# Defect #121: a read that is no after-edit check, such as the story map giving its nodes identities, waited minutes on
+# the graph's changing lock behind a refresh the after-edit checks had started.
+with description("a graph read while another call is changing it"):
+
+    with before.each:
+        self.folder = _working_copy()
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that holds the whole working copy, with one file changed since"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder)
+            _write(self.folder, "src/item_3.py", "class Item3:\n    def sell(self) -> None:\n        return None\n")
+            changing = _ChangingElsewhere(self.graph)
+            started = time.monotonic()
+            self.rebuilt = self.graph.current()
+            self.seconds = time.monotonic() - started
+            changing.let_go()
+
+        with it("should be read as last held at once, never waiting for the change"):
+            expect(self.seconds).to(be_below(1.0))
+
+        with it("should answer that nothing was rebuilt"):
+            expect(self.rebuilt).to(be_none)
+
+        with it("should run no build of its own"):
+            expect(self.build.runs).to(equal([]))
+
+        with context("that is read again once the change ends"):
+
+            with before.each:
+                self.graph.current()
+
+            with it("should run one refresh naming the file changed since"):
+                expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_3.py"])]))
+
+    with context("that holds nothing read whole yet"):
+
+        with before.each:
+            self.graph, self.build = _opened(self.folder)
+            changing = _ChangingElsewhere(self.graph)
+            reading = threading.Thread(target=self.graph.current, daemon=True)
+            reading.start()
+            reading.join(0.05)
+            self.waited = reading.is_alive()
+            changing.let_go()
+            reading.join()
+
+        with it("should wait for the change, since it has nothing whole to be read from"):
+            expect(self.waited).to(equal(True))
+
+        with it("should read the whole working copy once the change ends"):
+            expect([run.step for run in self.build.runs]).to(equal([BuildStep.READ]))
