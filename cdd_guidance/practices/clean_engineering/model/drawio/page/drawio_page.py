@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from harness.drawio import CellStyle, DrawioCell, DrawioPage
+from harness.drawio import IDENTITY_FIELD, CellStyle, DrawioCell, DrawioPage
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.diagram.geometry import Point, Segment, segments_cross
 
@@ -112,7 +112,8 @@ def _as_one_cell(cell: DrawioCell) -> ET.Element:
     element = cell.element
     if element.get('id') is not None:
         return element
-    whole = ET.Element('mxCell', attrib={**element.attrib, 'id': cell.id, 'value': cell.label})
+    carried = {IDENTITY_FIELD: cell.identity} if cell.identity else {}
+    whole = ET.Element('mxCell', attrib={**element.attrib, 'id': cell.id, 'value': cell.label, **carried})
     whole.extend(list(element))
     return whole
 

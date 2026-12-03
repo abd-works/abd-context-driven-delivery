@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import List, Optional, Tuple
 
-from harness.drawio import CellStyle
+from harness.drawio import IDENTITY_FIELD, CellStyle
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import (
@@ -61,8 +61,11 @@ class DrawioVertex:
         """The vertex's cell; inside a UserObject that carries its id, words and link when it links to where it is
         described."""
         place = getattr(self, 'drawn_from', None)
-        if place is not None:
-            holder = ET.SubElement(root_el, 'UserObject', attrib={'label': self.html(), 'link': place.link, 'id': self.cell_id})
+        identity = getattr(self, 'identity', '')
+        if place is not None or identity:
+            linked = {'link': place.link} if place is not None else {}
+            carried = {IDENTITY_FIELD: identity} if identity else {}
+            holder = ET.SubElement(root_el, 'UserObject', attrib={'label': self.html(), **linked, 'id': self.cell_id, **carried})
             cell = ET.SubElement(holder, 'mxCell')
         else:
             cell = ET.SubElement(root_el, 'mxCell')

@@ -14,6 +14,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
 _CART = "export class Cart {\n  total() { return 1; }\n}\n"
+_LEDGER = "export class Ledger {  // id:cl-7m3q1z\n  total() { return 1; }\n}\n"
 
 
 _STORY_MAP = (
@@ -98,3 +99,13 @@ with description("a node's identity"):
 
         with it("should leave a node whose line carries none without an identity"):
             expect(_story(self.stories, "Draw Columns").identity).to(equal(""))
+
+    with context("that a code class's declaration carries"):
+        with before.all:
+            (self.root / "src" / "ledger.ts").write_text(_LEDGER, encoding="utf-8")
+            self.ledger = Graph()
+            self.ledger.load_files(str(self.root), ["clean_engineering"], ["src/ledger.ts"])
+
+        with it("should be the identity of the class the code declares"):
+            in_graph = self.ledger.practices.named("clean_engineering").reading.in_graph
+            expect(in_graph.node_with_identity("cl-7m3q1z").name).to(equal("Ledger"))

@@ -64,6 +64,7 @@ class JsonOoadClass(OoadClass):
     @classmethod
     def from_record(cls, record: JsonRecord, sequential_order: int) -> "JsonOoadClass":
         loaded = cls(record["name"], record.get("sequentialOrder", sequential_order), record.get("intent", ""))
+        loaded.identity = str(record.get("id", "") or "")
         loaded.collaborators = list(record.get("collaborators", []))
         loaded.stereotypes = list(record.get("stereotypes", []))
         loaded.bases = list(record.get("bases", []))

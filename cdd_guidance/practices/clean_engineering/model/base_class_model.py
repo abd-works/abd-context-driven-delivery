@@ -236,6 +236,8 @@ class OoadClass(OoadNode):
         """Copy what the class itself says; its properties and operations are reconciled as children."""
         assert isinstance(source, OoadClass)
         self.name = source.name
+        # A copy in another format is the same class, so it carries the identity every format writes it with.
+        self.identity = source.identity
         self.intent = source.intent
         self.stereotypes = list(source.stereotypes)
         self.module_path = list(source.module_path)
@@ -274,6 +276,7 @@ class OoadClass(OoadNode):
 
     def as_record(self) -> dict:
         return {
+            **({"id": self.identity} if self.identity else {}),
             "name": self.name,
             "sequentialOrder": self.sequential_order,
             "intent": self.intent,

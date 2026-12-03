@@ -26,6 +26,7 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import (
     OperationShape,
 )
 from cdd_guidance.practices.source_code import MeasuredBody
+from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from harness.guidance.practice_formats import Written
 
 
@@ -208,9 +209,14 @@ class CodeClass(OoadClass):
         interface, or a class with the bases it declares. An interface takes no decorators, so its stereotypes are
         marked in its doc comment."""
         if self.is_contract:
-            return [""] + self._doc(DocComment.from_class(self, marked=True).text()) + self._interface_declaration()
+            return [""] + self._doc(DocComment.from_class(self, marked=True).text()) + self.identified(self._interface_declaration())
         lines = [""] + self._doc(self._doc_intent()) + self._stereotype_decorators()
-        return lines + self._class_declaration(self.declared_bases(known_names))
+        return lines + self.identified(self._class_declaration(self.declared_bases(known_names)))
+
+    def identified(self, declaration: List[str]) -> List[str]:
+        """declaration with the class's identity commented at the end of its first line (``IdentityComment``), so the
+        class its code writes is known as the one its model document or drawing writes; as it is for none."""
+        return IdentityComment(declaration).on(self.identity, self.language)
 
     def _doc(self, intent: str) -> List[str]:
         """A one-line doc comment for a one-line intent; a block, a line for each line of it, for a longer one."""

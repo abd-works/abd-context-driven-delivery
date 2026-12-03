@@ -56,7 +56,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import (
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts, with_concepts
-from harness.drawio import CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
+from harness.drawio import IDENTITY_FIELD, CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.practice_formats import Written
 
 _EDGE_BASE_STYLE = 'edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;'
@@ -282,6 +282,7 @@ class _ClassDiagramReader:
             if not name:
                 continue
             oclass = DrawIOClass(name=_plain_class_name(name), sequential_order=1)
+            oclass.identity = cell.get(IDENTITY_FIELD, '')
             _take_members(oclass, props, ops)
             oclass.stereotypes = stereotypes + [item for item in marks_in(name) if item not in stereotypes]
             for folded in self._folded_classes(cell.get('value', '')):
