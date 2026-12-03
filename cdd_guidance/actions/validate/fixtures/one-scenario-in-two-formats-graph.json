@@ -1,0 +1,63 @@
+{
+  "version": 8,
+  "overlays": [],
+  "practices": {
+    "stories": {
+      "source_root": ".",
+      "root_facts": {},
+      "nodes": [
+        {
+          "node_id": "stories:Scenario:shop/pay.md:pays a due bill",
+          "name": "pays a due bill",
+          "type": "Scenario",
+          "identity": "sc-4k2p9x",
+          "practice": "stories",
+          "file": "shop/pay.md",
+          "line": 3,
+          "end_line": 8,
+          "stage": "",
+          "facts": {}
+        },
+        {
+          "node_id": "stories:Scenario:shop/pay_story.test.py:pays a due bill",
+          "name": "pays a due bill",
+          "type": "Scenario",
+          "identity": "sc-4k2p9x",
+          "practice": "stories",
+          "file": "shop/pay_story.test.py",
+          "line": 12,
+          "end_line": 20,
+          "stage": "",
+          "facts": {}
+        }
+      ],
+      "edges": [],
+      "violations": [
+        {
+          "rule": "scenario-names-its-outcome",
+          "practice": "stories",
+          "node_id": "stories:Scenario:shop/pay.md:pays a due bill",
+          "subject": "Scenario `pays a due bill`",
+          "location": "shop/pay.md",
+          "line": 3,
+          "end_line": 8,
+          "message": "Scenario 'pays a due bill' names no outcome.",
+          "severity": "error",
+          "source": []
+        },
+        {
+          "rule": "scenario-names-its-outcome",
+          "practice": "stories",
+          "node_id": "stories:Scenario:shop/pay_story.test.py:pays a due bill",
+          "subject": "Scenario `pays a due bill`",
+          "location": "shop/pay_story.test.py",
+          "line": 12,
+          "end_line": 20,
+          "message": "Scenario 'pays a due bill' names no outcome.",
+          "severity": "error",
+          "source": []
+        }
+      ]
+    }
+  }
+}

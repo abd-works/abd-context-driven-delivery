@@ -23,6 +23,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject
 _FIXTURES = Path(__file__).resolve().with_name("fixtures")
 _SAVED_GRAPH = _FIXTURES / "saved-graph" / ".context" / "graph.json"
 _NODE_LIST = _FIXTURES / "sample-graph-violations.json"
+_ONE_SCENARIO_TWICE = _FIXTURES / "one-scenario-in-two-formats-graph.json"
 
 
 def _checked(named):
@@ -51,6 +52,18 @@ with description("a validate call's checked graph"):
 
         with it("should name the practice that found each violation"):
             expect(self.violations[1].practice).to(equal("ddd"))
+
+    # One scenario is written in its markdown and again in its story test; both carry its identity, so they are one node.
+    with context("that holds one node read from two formats, each found breaking one rule"):
+        with before.each:
+            self.graph, self.throwaway = _checked(str(_ONE_SCENARIO_TWICE))
+            self.violations = self.graph.violations()
+
+        with after.each:
+            self.throwaway.close()
+
+        with it("should report the finding once, against the node"):
+            expect([violation.location for violation in self.violations]).to(equal(["shop/pay.md"]))
 
     with context("that was named the node list graph.return_nodes answers with"):
         with before.each:
