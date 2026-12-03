@@ -7,7 +7,10 @@ from types import SimpleNamespace
 from expects import equal, expect
 from mamba import context, description, it
 
+from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import NodeSource
+from harness.graph.lines_reached import ReachedOn
+from harness.installation.data_class import data_of
 
 # Seed: a story map's scenarios node, its text from line 3 of its file: ## Story on line 3 holds the scenario on line 5,
 # whose code block holds a line that reads as a heading.
@@ -45,17 +48,22 @@ def node_reaching(name: str, type: str, edges: dict[str, list]) -> SimpleNamespa
     return SimpleNamespace(node_id=f"desk/lamp.py::{name}", name=name, type=type, source=source, graph=graph, practice=CODE)
 
 
-def edge_to(child: SimpleNamespace, lines: list[int]) -> SimpleNamespace:
-    return SimpleNamespace(child=child, named_on=lines)
+def edge_to(kind: str, child: SimpleNamespace, lines: list[int]) -> SimpleNamespace:
+    return SimpleNamespace(kind=kind, child=child, child_id=child.node_id, named_on=lines)
 
 
 with description("a node's source that reaches other nodes"):
     with context("that is an operation calling another on two lines"):
         with it("should reach the operation it calls on each line its invokes edge keeps"):
-            switch_on = NodeSource(node_reaching("Lamp.switch_on", "Operation", {"invokes": [edge_to(LIGHT, [14, 15])]}))
+            switch_on = NodeSource(node_reaching("Lamp.switch_on", "Operation", {"invokes": [edge_to("invokes", LIGHT, [14, 15])]}))
             expect([(reach.node_id, reach.kind, reach.line) for reach in switch_on.reaches]).to(equal([(LIGHT.node_id, "call", 14), (LIGHT.node_id, "call", 15)]))
 
     with context("that is a class reaching another class"):
         with it("should reach the class on each line its dependsOn edge keeps"):
-            lamp = NodeSource(node_reaching("Lamp", "OoadClass", {"dependsOn": [edge_to(BULB, [8])]}))
+            lamp = NodeSource(node_reaching("Lamp", "OoadClass", {"dependsOn": [edge_to("dependsOn", BULB, [8])]}))
             expect([(reach.node_id, reach.kind, reach.line) for reach in lamp.reaches]).to(equal([(BULB.node_id, "class", 8)]))
+
+    with context("that is sent to a view"):
+        with it("should send each reach as the edge it follows and the line it is on"):
+            edge = Edge(EdgeType.from_kind("invokes", "relationship"), "desk/lamp.py::Lamp.switch_on", LIGHT.node_id, {"named_on": ["14"]})
+            expect(data_of(ReachedOn(edge, 14))).to(equal({"edge": {"kind": "invokes", "display": "relationship", "parent": "desk/lamp.py::Lamp.switch_on", "child": LIGHT.node_id, "facts": {"named_on": ["14"]}}, "line": 14}))
