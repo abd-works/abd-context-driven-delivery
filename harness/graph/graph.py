@@ -59,6 +59,10 @@ class Call:
 
 # The files a slice reads as markdown sections rather than code: a story map's and a scenario file's text.
 MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
+# The node a practice holds for a whole markdown file it reads (``PracticeNodes.file_node``), and the relationship from it
+# to each node read from that file.
+FILE_NODE_TYPE = "File"
+CONTAINS = "contains"
 # The fact a node keeps the fidelity it was read at under (``Node.read_at``).
 READ_AT_FIDELITY = "read_at_fidelity"
 
@@ -992,13 +996,31 @@ class PracticeNodes:
         node.place(location)
         self.hold(node)
         node.forget_rules()
+        self._contain_in_its_file(node, location)
         return node
+
+    def _contain_in_its_file(self, node: Node, location: Location) -> None:
+        """Hold the markdown file node was read from as a File node, named by the file and placed at all of it, that
+        contains node: so a view asks the graph which nodes a document holds. A code file gets none, since its classes
+        and modules already stand for it."""
+        if node.type == FILE_NODE_TYPE or Path(location.file).suffix.lower() not in MARKDOWN_SUFFIXES:
+            return
+        holding = self.add_file(FILE_NODE_TYPE, location.file, Path(location.file).name)
+        self.graph.edges.relate(CONTAINS, holding, node)
+
+    def file_node(self, relative: str) -> Node | None:
+        """The File node of the markdown file at relative, under the practice's source root; none for a file it read
+        no node from."""
+        return self._by_id.get(self._file_node_id(FILE_NODE_TYPE, relative))
+
+    def _file_node_id(self, type: str, relative: str) -> str:
+        return f"{self.practice.key}:{type}:{relative}"
 
     def add_file(self, type: str, relative: str, name: str = "") -> Node:
         """The practice's node of type for the whole file or folder at relative, under its source root, such as a
         pattern's tier file or an aggregate's folder: the one it holds, else one made and added with no parsed object
         behind it. name defaults to the file's stem."""
-        node_id = f"{self.practice.key}:{type}:{relative}"
+        node_id = self._file_node_id(type, relative)
         held = self._by_id.get(node_id)
         if held is not None:
             return held
