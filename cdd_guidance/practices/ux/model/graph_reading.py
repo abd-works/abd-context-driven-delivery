@@ -20,6 +20,7 @@ from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.skipped_folders import skips_folder
+from harness.markdown.format import Format
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from cdd_guidance.practices.stories.stories import Stories
@@ -74,6 +75,7 @@ class UxReading(PracticeReading):
 
     reads_after = (Stories, CleanEngineering, Ddd)
     types = UxNodeTypes()
+    places_files_by_content = True
     node_types = (
         "UxMap",
         "Screen",
@@ -105,7 +107,26 @@ class UxReading(PracticeReading):
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root, in a ``.context`` or not, with an ending one of the practice's map formats reads: each
         is read to see whether it holds a UX map."""
-        return files_read_under(root, {suffix for format in _UxMapFiles(self)._formats for suffix in format.map_file_suffixes})
+        return files_read_under(root, _UxMapFiles(self).suffixes)
+
+    def holds_none_of_its_model(self, file: Path) -> bool:
+        """Whether file, a drawing or a board under the root, holds no UX map, as the map the reading keeps of it says
+        (``maps``), read again once it was written since: every practice draws its model in those formats, so a drawing
+        or board that draws no UX screen is another practice's, such as a story map in an epic's ``.context``. A page,
+        a canvas or a document is UX's by where it is written, since a story canvas or a hand-written mockup page holds
+        no map. A drawing that holds a map the format cannot read is not answered so, since it is kept among the files
+        that could not be read."""
+        map_files = _UxMapFiles(self)
+        drawn = Format.from_extension(file.suffix).group in Format.WRITTEN_TOGETHER
+        if self.in_graph is None or not drawn or file.suffix.lower() not in map_files.suffixes:
+            return False
+        root, resolved = self.root.resolve(), file.resolve()
+        if root not in resolved.parents:
+            return False
+        try:
+            return self.maps.of(resolved.relative_to(root).as_posix()) is None
+        except map_files.not_a_map_failures:
+            return False
 
     def read_working_copy(self) -> None:
         """Read each UX map file under the root, or among the edited files, onto the graph, then link every screen and
@@ -196,6 +217,11 @@ class _UxMapFiles:
         ]
 
     @property
+    def suffixes(self) -> set[str]:
+        """The endings of the files the practice's map formats read."""
+        return {suffix for format in self._formats for suffix in format.map_file_suffixes}
+
+    @property
     def not_a_map_failures(self) -> tuple[type[Exception], ...]:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
         with for text that is not its format, and a link to a screen the map lacks."""
@@ -232,7 +258,7 @@ class _UxMapFiles:
 
     def _candidates(self, root: Path) -> list[Path]:
         """Each file under root with an ending some format reads, in a fixed order."""
-        suffixes = {suffix for format in self._formats for suffix in format.map_file_suffixes}
+        suffixes = self.suffixes
         edited = self._reading.graph.scope.edited_files
         if edited is not None:
             named = (path.resolve() for path in edited)
@@ -320,15 +346,17 @@ class UxMapsRead:
     """The map each UX map file holds, as the UX reading read it, by the file's path from the reading's root: a render
     of the file, or written over it, draws from it rather than reading the file again. A refresh read in a worker
     process hands this process the map's nodes but not the map it read, and a graph read back from a saved file read no
-    file here, so a file written since, or never read here, is read again (*DocumentsRead*)."""
+    file here, so a file written since, or never read here, is read again (*DocumentsRead*). A file that holds no UX map
+    is kept as holding none, until it is written again."""
 
     def __init__(self, reading: UxReading) -> None:
         self._reading = reading
-        self._held: dict[str, UxMap] = {}
+        self._held: dict[str, UxMap | None] = {}
         self._read = DocumentsRead()
 
-    def hold(self, relative: str, ux_map: UxMap) -> None:
-        """Keep ux_map as the map the file at relative, named from the root, holds: the reading just read it."""
+    def hold(self, relative: str, ux_map: UxMap | None) -> None:
+        """Keep ux_map as the map the file at relative, named from the root, holds, none for a file that holds no UX
+        map: the reading just read it."""
         self._held[relative] = ux_map
         self._read.read(relative, self._reading.root / relative)
 
@@ -339,6 +367,8 @@ class UxMapsRead:
             return self._held[relative]
         found = _UxMapFiles(self._reading).map_file(file)
         if found is None:
+            if file.is_file():
+                self.hold(relative, None)
             return self._held.get(relative)
         self.hold(relative, found.parsed())
         return self._held[relative]

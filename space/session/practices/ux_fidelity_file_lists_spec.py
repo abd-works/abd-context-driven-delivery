@@ -1,0 +1,102 @@
+"""The files UX's ia and mockup fidelities list in a session, by the fidelity each file's UX map shows: a map with only
+screens, regions and transitions is information architecture, and one whose screens hold controls is a mockup, whatever
+the file is called, once the session's knowledge graph has read it. A drawing or board that draws no UX screen, such as
+another practice's drawing in an epic's .context, is no UX fidelity's, though UX's patterns name it."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from cdd_guidance.practices.ux.model.drawio.nodes import DrawioUxMap
+from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
+from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
+from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
+from space.session import Sessions
+from space.session.spec_support.throwaway_project import ExampleHome
+
+_FIDELITIES = ("ia", "mockup")
+
+
+def _bookshop(with_controls: bool) -> UxMap:
+    """Book Details, whose region Add To Cart holds Quantity when with_controls."""
+    ux_map = UxMap.create("Bookshop")
+    details = Screen("Book Details", 0)
+    region = Region("Add To Cart", 0)
+    if with_controls:
+        region.append_control(Control("Quantity", 0))
+    details.append_region(region)
+    ux_map.append_screen(details)
+    return ux_map
+
+
+def _files() -> dict[str, str]:
+    """Each file of the session's folder, by its path from the folder."""
+    ia, mockup = _bookshop(False), _bookshop(True)
+    return {
+        # The information architecture saved under a mockup's name, and a mockup saved under the information
+        # architecture's: each belongs where its map says, not where its name says.
+        "shop/.context/browse-books.drawio": DrawioUxMap.create().render(ia),
+        "shop/.context/browse-books.whiteboard": WhiteboardUxMap.create().render(ia),
+        "shop/.context/information-architecture.drawio": DrawioUxMap.create().render(mockup),
+        "shop/buy-a-book.html": HtmlUxMap.create().render(mockup),
+        # A drawing and a board that draw no UX screen: another practice's, as every practice draws in these formats.
+        "shop/.context/story-map.drawio": '<mxfile><diagram name="Story Map"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>\n',
+        "shop/.context/story-map.whiteboard": '{"elements": []}\n',
+    }
+
+
+def _listed(session, fidelity: str) -> list[str]:
+    """The files the UX fidelity lists in session that are there, by their path from the project."""
+    written = session.practice("ux").fidelities[fidelity].session_output.written
+    return sorted(entry.path.replace("\\", "/") for entries in written.files().values() for entry in entries if entry.exists)
+
+
+def _held(session, work: Path, name: str) -> list[str]:
+    """The UX fidelities that hold the file name, as a page that sorts files by fidelity asks."""
+    return [fidelity for fidelity in _FIDELITIES if session.practice("ux").fidelities[fidelity].session_output.written.holds(work / name)]
+
+
+with description("the files UX's fidelities list in a session working in a folder of its own") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="ux-fidelity-file-lists-")).resolve()
+        (self.repo / ".git").mkdir()
+        self.work = self.repo / "work"
+        for name, text in _files().items():
+            (self.work / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / name).write_text(text, encoding="utf-8")
+        Sessions(self.repo).switch("alpha", self.work, create=True)
+        self.session = Sessions(self.repo).current()
+        self.session.graph.load_working_copy(str(self.work), {"ux": str(self.work)}, force=True)
+        self.after_read = {fidelity: _listed(self.session, fidelity) for fidelity in _FIDELITIES}
+        self.held_after_read = {name: _held(self.session, self.work, name) for name in _files()}
+
+    with after.all:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with context("that its graph has read"):
+        with it("should list the drawing and board whose map holds no control at ia"):
+            expect(self.after_read["ia"]).to(equal(["work/shop/.context/browse-books.drawio", "work/shop/.context/browse-books.whiteboard"]))
+
+        with it("should list the drawing and page whose map holds a control at mockup, and no drawing or board that draws no UX screen"):
+            expect(self.after_read["mockup"]).to(equal(["work/shop/.context/information-architecture.drawio", "work/shop/buy-a-book.html"]))
+
+        with it("should hold each file at the fidelity its map shows, and a drawing or board that draws no UX screen at none"):
+            expect(self.held_after_read).to(equal(_HELD))
+
+
+_HELD = {
+    "shop/.context/browse-books.drawio": ["ia"],
+    "shop/.context/browse-books.whiteboard": ["ia"],
+    "shop/.context/information-architecture.drawio": ["mockup"],
+    "shop/buy-a-book.html": ["mockup"],
+    "shop/.context/story-map.drawio": [],
+    "shop/.context/story-map.whiteboard": [],
+}

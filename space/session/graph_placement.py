@@ -16,11 +16,15 @@ class GraphPlacement:
     of the practice is written at (``FidelityFiles``), each named as a path in the graph's folder. The graph decides the
     fidelity of every file it placed. A file it placed at none, because the practice's reading does not read it into
     nodes, such as a drawing of a story map beside the markdown map it reads, or because the graph has not read it yet,
-    is not the graph's to decide: a fidelity's file list still finds it by the pattern the fidelity declares."""
+    is not the graph's to decide: a fidelity's file list still finds it by the pattern the fidelity declares, unless the
+    practice's reading says the file holds none of its model (``PracticeReading.holds_none_of_its_model``). A practice
+    whose files are placed by what they hold (``PracticeReading.places_files_by_content``) has each placed file listed
+    at its fidelity whatever the fidelity's declared paths call it."""
 
     def __init__(self, graph: Graph, practice: PracticeGuidance) -> None:
         folder = Path(graph.folder)
-        self._files = practice.reading.fidelity_files
+        self._reading = practice.reading
+        self._files = self._reading.fidelity_files
         self._folder = folder
         self._placed = {folder / file: file for file in self._files.placed}
 
@@ -36,3 +40,13 @@ class GraphPlacement:
         """The fidelity file, a path in the graph's folder, is written at; empty when the graph placed it at none."""
         placed = self._placed.get(file)
         return self._files.fidelity_of(placed) if placed is not None else ""
+
+    @property
+    def by_content(self) -> bool:
+        """Whether a placed file is its fidelity's whatever the paths that fidelity declares call it."""
+        return self._reading.places_files_by_content
+
+    def holds_none_of(self, file: Path) -> bool:
+        """Whether file, a path in the graph's folder the graph placed at no fidelity, holds none of the practice's model,
+        as its reading reads it: no fidelity of the practice lists or holds it."""
+        return file not in self._placed and self._reading.holds_none_of_its_model(file)

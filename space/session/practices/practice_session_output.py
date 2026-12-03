@@ -574,7 +574,9 @@ class WrittenFiles:
         it writes as code and the real paths of its roots are found once for all of them, not again for each file. A
         file the session's graph placed at another fidelity of the practice that declares it is that fidelity's, not
         this one's, and one it placed here needs no claim of the practice's; the practice's claim decides only the
-        files the graph placed nowhere (*GraphPlacement*)."""
+        files the graph placed nowhere (*GraphPlacement*). A practice whose files are placed by what they hold, such as
+        UX, has a file it placed here held whatever the fidelity's declared paths call it, and a file its reading says
+        holds none of its model held by none of its fidelities."""
         paths = self._session.paths
         code_suffixes = frozenset(extension for label in self._fidelity.declared.code_folders() for extension in code_extensions(label))
         roots = [_PathText(paths.resolved(root)) for root in self._output.roots] if code_suffixes else []
@@ -585,8 +587,9 @@ class WrittenFiles:
             if paths.is_sketch(file)
             or (
                 not (placement is not None and self._listed_elsewhere(placement, file))
-                and self._names_or_writes_code_to(file, code_suffixes, roots)
+                and (self._placed_here_by_content(placement, file) or self._names_or_writes_code_to(file, code_suffixes, roots))
                 and (practice is None or (placement is not None and placement.fidelity_of(file) == self._fidelity.name) or practice.claims(file))
+                and not (placement is not None and placement.holds_none_of(file))
             )
         ]
 
@@ -713,23 +716,35 @@ class WrittenFiles:
         """The files a declared pattern names: each file the session's knowledge graph placed at this fidelity from the
         nodes of its practice it read there (*GraphPlacement*), and each file the pattern's search found (searched, by
         glob) but the ones the graph placed at another fidelity of the practice that declares them. A file belongs to
-        the fidelity its nodes say, whatever pattern it fits. The search is kept for the files the practice's reading
-        reads into no node, or has not read yet, and waits on that reading. A name used twice in one declared path must
-        be the same text both times."""
+        the fidelity its nodes say, whatever pattern it fits; for a practice whose files are placed by what they hold,
+        such as UX, a file placed here in the format label is listed whatever the pattern calls it, and a file its
+        reading says holds none of its model is left out. The search is kept for the files the practice's reading reads
+        into no node, or has not read yet, and waits on that reading. A name used twice in one declared path must be the
+        same text both times."""
         placement = self._placement()
         if placement is None:
             return [file for file in searched[declared.glob] if self._names(label, declared, file)]
-        kept = [file for file in searched[declared.glob] if not self._listed_elsewhere(placement, file)]
+        kept = [file for file in searched[declared.glob] if not self._listed_elsewhere(placement, file) and not placement.holds_none_of(file)]
         placed = placement.placed_at(self._fidelity.name)
-        return sorted({file for file in [*kept, *placed] if self._names(label, declared, file)}, key=lambda file: file.as_posix())
+        named = {file for file in [*kept, *placed] if self._names(label, declared, file)}
+        by_content = {file for file in placed if placement.by_content and Format.from_extension(file.suffix) == Format(label)}
+        return sorted(named | by_content, key=lambda file: file.as_posix())
 
     def _listed_elsewhere(self, placement: GraphPlacement, file: Path) -> bool:
-        """Whether the graph placed file at another fidelity of this practice, one whose declared outputs list it."""
+        """Whether the graph placed file at another fidelity of this practice, one whose declared outputs list it, or,
+        for a practice whose files are placed by what they hold, one that writes the file's format."""
         fidelity = placement.fidelity_of(file)
         if not fidelity or fidelity == self._fidelity.name:
             return False
         other = self._output.practice.fidelities.entries.get(fidelity)
-        return other is not None and other.declared.includes(self._session.repo.path_from_top(file))
+        if other is None:
+            return False
+        written_there = placement.by_content and Format.from_extension(file.suffix) in {Format(label) for label in other.outputs}
+        return written_there or other.declared.includes(self._session.repo.path_from_top(file))
+
+    def _placed_here_by_content(self, placement: GraphPlacement | None, file: Path) -> bool:
+        """Whether the graph placed file at this fidelity, for a practice whose files are placed by what they hold."""
+        return placement is not None and placement.by_content and placement.fidelity_of(file) == self._fidelity.name
 
     def _names(self, label: str, declared: DeclaredFile, file: Path) -> bool:
         """Whether the declared pattern, of the format label, names file."""

@@ -62,6 +62,11 @@ class PracticeReading:
     rule_types: dict[str, tuple[str, ...]] = {}
     """Node types that also carry the rules the schema gives other types, such as every story node's rules on a story."""
 
+    places_files_by_content: bool = False
+    """Whether a file this reading placed at a fidelity (``fidelity_files``) is that fidelity's whatever the paths the
+    fidelity declares call it, and no other fidelity's: what a UX map file holds, not its name, says whether it is
+    information architecture or a mockup. Otherwise a placed file is listed only where a declared path names it."""
+
     types: PracticeNodeTypes = PracticeNodeTypes()
     """What the practice says of its node types to the graph's shared tables (``NODE_TYPE_TABLES``): its schema keys,
     child lists and edge order, the relationships its nodes' evidence decides, and the types a session's stories
@@ -84,6 +89,13 @@ class PracticeReading:
         """The files this practice's nodes were read from, each at the fidelity it is written at, as the graph holds them
         now: which files belong to a fidelity comes from what the graph read from them."""
         return FidelityFiles(self)
+
+    def holds_none_of_its_model(self, file: Path) -> bool:
+        """Whether file, one a format of this practice could be written in, holds none of the practice's model, so it is
+        none of its fidelities' whatever a declared path calls it, such as another practice's drawing in an epic's
+        ``.context``; no for every file by default, and for a file the reading cannot tell of without reading it into
+        the graph."""
+        return False
 
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at, by the file as the graph names it. Its own file,

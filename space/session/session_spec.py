@@ -1493,6 +1493,10 @@ with description("a session whose branch changed code in the folder it works in"
 
 # UX's front-end code is reviewed against the screens it was built from: its view code is Clean Engineering's code to
 # review, so the files a person reviews for it are the IA's and the mockup's, the design canvas opening at its link.
+# The information architecture's drawing draws a UX screen: a drawing that draws none is another practice's.
+_CHECKOUT_SITE_MAP = '<mxfile host="drawio-ux"><diagram name="Site Map"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>'
+
+
 with description("a session whose UX work has an information architecture, a published design canvas, and view code") as self:
     with before.each:
         self.home = ExampleHome()
@@ -1501,7 +1505,7 @@ with description("a session whose UX work has an information architecture, a pub
         self.work = self.repo / "work"
         canvas = self.work / "ux" / "design-canvas"
         written = {
-            self.work / "checkout" / ".context" / "information-architecture.drawio": "<mxfile/>",
+            self.work / "checkout" / ".context" / "information-architecture.drawio": _CHECKOUT_SITE_MAP,
             canvas / "version-1" / "project" / "canvas.json": "{}",
             canvas / "versions.json": json.dumps({"version-1": "https://claude.ai/artifact/checkout-canvas"}),
             self.work / "checkout" / "OrderView.tsx": "export function OrderView() {}",
