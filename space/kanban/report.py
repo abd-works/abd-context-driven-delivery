@@ -186,9 +186,10 @@ class ReportRule:
         """Fix every violation of the rule the report found, read from the report itself."""
         return _in_session(f"Fix all violations of {self._rule.slug} found in this report: {self._report_path}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}", self._fidelity)
 
-    def within(self, place: PurePosixPath) -> ReportRule:
-        """This rule holding only its violations in place, a file or a folder named from the project."""
-        inside = [violation for violation in self._violations if PurePosixPath(violation.location) == place or place in PurePosixPath(violation.location).parents]
+    def within(self, place: PurePosixPath, nodes: set[str]) -> ReportRule:
+        """This rule holding only its violations in place, a file or a folder named from the project: each on one of
+        nodes, the nodes the graph places there, or naming a file there."""
+        inside = [violation for violation in self._violations if (violation.node_id and violation.node_id in nodes) or PurePosixPath(violation.location) == place or place in PurePosixPath(violation.location).parents]
         return ReportRule(self._fidelity, self._rule, inside, self._report_path)
 
     @property
@@ -239,11 +240,12 @@ class Report:
         is_finished = all(report.is_finished for report in reports)
         return cls(ReportSource(folder), list(reversed(rules.values())), standing, is_finished).leaving_out(list(reversed(accepted.values())))
 
-    def within(self, path: str) -> Report:
-        """This report holding only the violations in path, a file or a folder named from the project, as a violation's
-        location names it; a rule with none there is left out, and so is an acceptance."""
+    def within(self, path: str, nodes: set[str]) -> Report:
+        """This report holding only the violations in path, a file or a folder named from the project: each on one of
+        nodes, the nodes the knowledge graph places in path in any format they are written in, or whose location names a
+        file there, as a judged finding on no node does; a rule with none there is left out, and so is an acceptance."""
         place = PurePosixPath(path.replace(chr(92), "/").strip("/"))
-        rules = [rule.within(place) for rule in self._rules]
+        rules = [rule.within(place, nodes) for rule in self._rules]
         standing = SavedGraphStanding(self._has_saved_graph, self._is_out_of_date)
         return Report(ReportSource(self._path, self._text), [rule for rule in rules if rule.count], standing, self._is_finished)
 

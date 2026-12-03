@@ -979,10 +979,19 @@ class TicketWork:
 
     def violations_of(self, path: str) -> Report:
         """The rules the latest reports of every fidelity with violations find broken in path, a file or a folder named
-        from the project, with only their violations there."""
+        from the project, with only their violations there: those on the nodes the session's knowledge graph places in
+        path, in any format they are written in, and those naming a file there."""
         reports = [entry.report() for entry in self.progress if entry.has_violations]
         session = self._ticket.session
-        return Report.from_reports(session.paths.from_project(session.reports_folder), reports).within(path)
+        report = Report.from_reports(session.paths.from_project(session.reports_folder), reports)
+        return report.within(path, self._placed_in(path) if report.rules else set())
+
+    def _placed_in(self, path: str) -> set[str]:
+        """The ids of the nodes the session's knowledge graph places in path, a file or a folder named from the project,
+        in any format they are written in; none for a path outside the project, which the graph reads nothing from."""
+        session = self._ticket.session
+        paths = session.paths.in_project([path])
+        return {found.node.node_id for found in session.graph.return_nodes({"paths": paths})} if paths else set()
 
     def progress_of(self, slug: str) -> FidelityProgress:
         """The progress of the fidelity slug names, such as stories-story-map. Only that fidelity's progress is read,
