@@ -1,0 +1,109 @@
+"""A markdown link from one file the graph reads to another, held on the graph as a links edge from the first file's File
+node to the second's, so a view asks the graph which documents a document points to, and which point to it, without
+reading every file again. A refresh keeps the edges as a fresh read draws them: a file read again links again, a file
+kept whose target was read again links to the target's new File node, and a file kept that names a file just added
+links to it."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+
+_BOARD = "board/.context/story-map.md"
+_SHELF = "shelf/.context/story-map.md"
+_TILL = "till/.context/story-map.md"
+_MODEL = "board/.context/board-model.md"
+# Seed: the board's map links to the shelf's map at one of its epics, to a page outside the project, to a place in
+# itself, and to a file no practice reads; the shelf's map links back to the board's.
+_BOARD_MAP = (
+    "# Story Map — Board\n\n"
+    "Stock comes from the [shelf map](../../shelf/.context/story-map.md#e-stock-shelf); see also [the guide](https://example.com/guide),"
+    " [the board epic](#e-move-work-on-board) and [the notes](notes.txt).\n\n"
+    "# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n"
+)
+_SHELF_MAP = "# Story Map — Shelf\n\nBack to the [board](../../board/.context/story-map.md).\n\n# (E) Stock Shelf\n\n## (E) Fill Shelf\n\n### (S) Person --> Fill Shelf\n"
+_TILL_MAP = "# Story Map — Till\n\n# (E) Take Payment\n\n## (E) Charge Card\n\n### (S) Person --> Charge Card\n"
+# Seed: a Clean Engineering model of the board, which another practice reads, linking to the board's map and to the
+# till's map before the till has one.
+_BOARD_MODEL = (
+    "# board\n\nStories: [board map](story-map.md); payment: [till map](../../till/.context/story-map.md).\n\n"
+    "## **Board** <<Entity>>\n\nThe board shows columns.\n\n+ Board()\n------\n"
+)
+
+
+def _links(graph: Graph) -> list:
+    """Each links edge the graph holds, by the practice and file of each end."""
+    return sorted(
+        (edge.parent.practice.key, edge.parent.source.file, edge.child.practice.key, edge.child.source.file)
+        for practice in graph.practices.opened.values()
+        for edge in practice.reading.in_graph.edge_index.of("links")
+    )
+
+
+def _read(root: Path) -> Graph:
+    """The graph a fresh read of every file of root the practices read holds."""
+    graph = Graph()
+    files = [name for name in (_BOARD, _SHELF, _TILL, _MODEL) if (root / name).is_file()]
+    graph.load_files(str(root), ["stories", "clean_engineering"], files)
+    return graph
+
+
+def _write(root: Path, name: str, text: str) -> None:
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_text(text, encoding="utf-8")
+
+
+with description("a markdown link between two files the graph reads"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        for name, text in ((_BOARD, _BOARD_MAP), (_SHELF, _SHELF_MAP), (_MODEL, _BOARD_MODEL)):
+            _write(self.root, name, text)
+        self.graph = _read(self.root)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that the graph has read"):
+        with it("should link the File node of each file to the File node of each file it links to, once each, across practices"):
+            expect(_links(self.graph)).to(
+                equal(
+                    [
+                        ("clean_engineering", _MODEL, "stories", _BOARD),
+                        ("stories", _BOARD, "stories", _SHELF),
+                        ("stories", _SHELF, "stories", _BOARD),
+                    ]
+                )
+            )
+
+    with context("whose target, read by another practice, was written again and refreshed"):
+        with before.all:
+            _write(self.root, _BOARD, _BOARD_MAP.replace("Open Board", "Show Board"))
+            self.graph.refresh([str(self.root / _BOARD)])
+            self.fresh = _read(self.root)
+
+        with it("should hold the links a fresh read holds"):
+            expect(_links(self.graph)).to(equal(_links(self.fresh)))
+
+    with context("whose target was added and refreshed"):
+        with before.all:
+            _write(self.root, _TILL, _TILL_MAP)
+            self.graph.refresh([str(self.root / _TILL)])
+            self.fresh = _read(self.root)
+
+        with it("should hold the links a fresh read holds"):
+            expect(_links(self.graph)).to(equal(_links(self.fresh)))
+
+    with context("whose file was written to link to nothing and refreshed"):
+        with before.all:
+            _write(self.root, _MODEL, _BOARD_MODEL.replace("Stories: [board map](story-map.md); payment: [till map](../../till/.context/story-map.md).", "No links."))
+            self.graph.refresh([str(self.root / _MODEL)])
+            self.fresh = _read(self.root)
+
+        with it("should hold the links a fresh read holds"):
+            expect(_links(self.graph)).to(equal(_links(self.fresh)))

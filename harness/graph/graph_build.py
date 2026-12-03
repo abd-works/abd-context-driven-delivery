@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, TypedDict
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import KeptWorkerProcess
+from harness.graph.document_links import DocumentLinks
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.load_scope import LoadScope
@@ -529,15 +530,17 @@ class GraphBuild:
 
     def _read_working_copy(self, reach: RuleReach | None = None) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own;
-        link them once all are read; put every practice's nodes in source order, so an overlay that records a fact from
-        the first of several nodes, such as a spec's subject, records the one a fresh build and a refresh both hold
-        first; add the applied overlays' nodes; then run every practice's rules."""
+        link them once all are read, and the markdown files they read to the files those link to (*DocumentLinks*);
+        put every practice's nodes in source order, so an overlay that records a fact from the first of several nodes,
+        such as a spec's subject, records the one a fresh build and a refresh both hold first; add the applied overlays'
+        nodes; then run every practice's rules."""
         graph = self.graph
         if graph.scope.folder is None:
             return
         practices = self._in_reading_order()
         for practice in practices:
             practice.reading.read()
+        DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
         for overlay in [*graph.applied_patterns.graph_overlays, *graph.applied_patterns.supplement_overlays_of(practices)]:
