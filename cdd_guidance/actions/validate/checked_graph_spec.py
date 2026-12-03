@@ -148,12 +148,12 @@ with description("a validate call's checked graph"):
 _STORY_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
 _UNPLACED = (
     "# Sub-epic: Take Orders\n\n"
-    "## Story: Gift Order\n\n#### Scenario: Gift one book\n\n*Given* a Customer\n*When* the Customer gifts a book\n*Then* the gift is sent\n\n"
+    "## Story: Gift Order <!-- id:st-gift01 -->\n\n#### Scenario: Gift one book\n\n*Given* a Customer\n*When* the Customer gifts a book\n*Then* the gift is sent\n\n"
     "## Story: Wrap Order\n\n#### Scenario: Wrap one book\n\n*Given* a Customer\n*When* the Customer wraps a book\n*Then* the book is wrapped\n"
 )
 
 
-with description("a validate call's checked graph in a session that names its stories"):
+with description("a validate call's checked graph in a session that links its stories"):
     with before.each:
         from harness.graph.rule_fixture import RuleFixture
         from cdd_guidance.practices.stories.stories import Stories
@@ -161,7 +161,7 @@ with description("a validate call's checked graph in a session that names its st
         fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, "story_tests/sell-books/take-orders/take_orders_story.test.md": _UNPLACED})
         self.throwaway = ThrowawayProject()
         session = ToolCall(project=self.throwaway.root).session
-        session.keep_text("## Story: Gift Order\n")
+        session.keep_text("## Story: Gift Order <!-- id:st-gift01 -->\n")
         saved = self.throwaway.root / "stories-graph.json"
         saved.write_text(SavedGraph.from_graph(fixture.practice.reading.graph).text, encoding="utf-8")
         self.found = CheckedGraph(session, [], NamedToCheck(graph=str(saved))).found()
@@ -169,7 +169,7 @@ with description("a validate call's checked graph in a session that names its st
     with after.each:
         self.throwaway.close()
 
-    with it("should keep a violation on a story it names"):
+    with it("should keep a violation on a story it links"):
         expect(any("Gift Order" in violation.described for violation in self.found)).to(equal(True))
 
     with it("should leave out a violation on a story map node outside those stories, another increment's work"):

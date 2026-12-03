@@ -71,15 +71,15 @@ From the person, 2026-11-12:
 
 ### Feature: Work Fidelity Outputs On Board → Review Fidelity Outputs On Board
 
-#### Story: List Ticket Files
+#### Story: List Ticket Files <!-- id:st-yhev2p -->
 
 *Person*. Requested (2026-11-12, "this is a filter eg a checkbox on the file viewer at the top where tabs are; you click only changed files listed"): the tabs list every file of the fidelity, changed or not, and a checkbox at the top filters them to the files the ticket's branch changed. List Ticket Context Files, the ticket's own context file and folders, stays out of this ticket ("done already", `harness/.context/grill-answers.md`).
 
-#### Story: Browse Ticket Files By Practice
+#### Story: Browse Ticket Files By Practice <!-- id:st-d5hfp0 -->
 
 *Person*. Requested (2026-11-12): the practice filters sit along the top, each by its short form, to waste less space. Every file is a tab along the top, grouped by practice and colored by practice. Opening the files from the chat bar's Files button presets the filters, which the person toggles.
 
-#### Story: Open Session Files From Details
+#### Story: Open Session Files From Details <!-- id:st-0wkqcv -->
 
 *Person*. Intended (`.sessions/_backlog/review-work-in-board-files.md` "session information -> link to file or folders"): each file or folder the session information names opens from where it is named. Built today (checked 2026-11-10): the details open the session folder, the stage's files and the latest handoff (`details-view.tsx:37-55`). Missing: the workpath link opens the root chooser rather than the folder.
 
@@ -89,19 +89,19 @@ From the person, 2026-11-12:
 
 *Person*. Intended (`.sessions/_backlog/review-work-in-board-files.md` "integrate with monaco viewer OR native file rendering"): files open in an editor-grade viewer, or rendered as the file type.
 
-#### Story: Save Edited File
+#### Story: Save Edited File <!-- id:st-t4zgvp -->
 
 *Person*. Requested (2026-11-12, "clicking edit opens in edit mode and can be saved"): Edit turns the viewer's file editable, and Save writes the text to the file on disk through the file manager.
 
-#### Story: Add Comment To File Selection
+#### Story: Add Comment To File Selection <!-- id:st-fpcp4a -->
 
 *Person*. Intended (`.sessions/_backlog/review-work-in-board-files.md` "select some text in file view and add comment that gets sent to chat like in design view"): a person selects text in a file and sends a comment on it to the chat.
 
-#### Story: Send File Comments To Chat
+#### Story: Send File Comments To Chat <!-- id:st-f36j3p -->
 
 *Person*. Requested (2026-11-12, "finish editing press enter; added to chat q"): Enter finishes a comment and adds it to the chat queue with the file's path, the selected lines, the selected text and the comment. Send all, at the top left of the viewer, sends every comment not yet sent (2026-11-12).
 
-#### Story: Mark File Comment Processed
+#### Story: Mark File Comment Processed <!-- id:st-wrldrn -->
 
 *Chat*. Requested (2026-11-12, "chat process comment and changes files ... comment is at processed stage; comment --> not sent, sent, processed"): a sent comment becomes processed once the chat's turn that worked on it has ended.
 
@@ -109,10 +109,10 @@ From the person, 2026-11-12:
 
 *Board App*. Requested (2026-11-12, "then viewer is updated to reflect changes"): when a comment on the open file is processed, the viewer shows the file's new text.
 
-#### Story: Clear Processed File Comments
+#### Story: Clear Processed File Comments <!-- id:st-y2fzxj -->
 
 *Person*. Requested (2026-11-12, "a clear processed comments button"): clearing removes the processed comments and keeps the rest.
 
-#### Story: Show AI Changes As Diff
+#### Story: Show AI Changes As Diff <!-- id:st-rcbyo1 -->
 
 *Board App*. Intended (`.sessions/_backlog/review-work-in-board-files.md` "change viewer from ai change like vscode / cursor"): the viewer marks what the agent changed in a file, as VS Code and Cursor do.

@@ -239,3 +239,12 @@ with description("a story map with notes and identities shown from the knowledge
 
     with it("should show each scenario with the identity its heading carries"):
         expect(_first_scenario(self.shown, "Gift Order").identity).to(equal("sc-000004"))
+
+    with context("whose scenarios file writes a story the story map does not hold"):
+        with before.all:
+            unplaced = _NOTED_SCENARIOS + "\n## Story: Wrap Order <!-- id:st-000005 -->\n\n#### Scenario: Wrap an order\n\n*Given* a Customer with an open order\n"
+            fixture = RuleFixture(Stories, {_MAP_FILE: _NOTED_MAP, _SCENARIOS_FILE: unplaced})
+            self.unplaced = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / _SCENARIOS_FILE], fixture.root).story_map()
+
+        with it("should show that story with the identity its heading carries"):
+            expect(_stories(self.unplaced)["Wrap Order"].identity).to(equal("st-000005"))

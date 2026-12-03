@@ -295,16 +295,12 @@ class SavedPractice:
                 todo.extend(children.get(node_id, []))
         return found
 
-    def outside(self, names: list[str], types: frozenset[str]) -> set[str]:
-        """The ids of the practice's nodes of types that are neither named one of names (matched ignoring case and
-        spacing) nor held under one, through the practice's edges: what lies outside the work those names scope."""
-        wanted = {self._name_key(name) for name in names}
-        inside = self.held_under({node.node_id for node in self.nodes if self._name_key(node.name) in wanted})
+    def outside(self, identities: list[str], types: frozenset[str]) -> set[str]:
+        """The ids of the practice's nodes of types that neither carry one of identities nor are held under one that
+        does, through the practice's edges: what lies outside the work those identities scope."""
+        wanted = set(identities)
+        inside = self.held_under({node.node_id for node in self.nodes if node.identity and node.identity in wanted})
         return {node.node_id for node in self.nodes if node.type in types and node.node_id not in inside}
-
-    def _name_key(self, name: str) -> str:
-        """name as ``outside`` matches it: lower case, with its spacing made single."""
-        return " ".join(name.lower().split())
 
     @property
     def violated(self) -> SavedPractice:

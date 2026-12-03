@@ -216,6 +216,7 @@ class ScenarioFileReading:
 
     def _open_section(self, name: str, heading: Optional[str]) -> StorySection:
         section = StorySection(name, heading, self.number, self.rel)
+        section.identity = self.identity if heading is not None else ""
         if self.tree_heading is not None:
             section.tree_heading = (self.tree_heading.said[1], self.tree_heading_line)
         if not self.sections:

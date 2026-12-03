@@ -61,13 +61,13 @@ From the Clean Engineering metrics backlog:
 
 Validate at Clean Engineering's modules, model and code fidelities checks what one file at a time cannot see. The other half of this feature is [Check Clean Engineering Across Files](check-clean-engineering-across-files.md).
 
-#### Story: Record Code Metrics As Node Facts
+#### Story: Record Code Metrics As Node Facts <!-- id:st-7j5w6f -->
 
 - Each function, class and module node in the knowledge graph carries its measures as facts, so a measure is read like any other fact on the model.
 - The measures the removed gate used: paths through a function (cyclomatic complexity), readability score (cognitive complexity), lines, parameters; a class's total complexity, method count and the classes it depends on; a group of methods sharing no data with the rest of their class (cohesion).
 - Measured, as built, with lizard and the practice's own reader. The older scripts `.sessions/release-1-2-fixes/clean-engineering-review/scripts/metrics_gate.py` and `code-metrics-trend.md` used lizard, complexipy, cohesion and grimp. They need a metrics venv and Node tools, which the practice would have to install or check for.
 
-#### Story: Record Module Measures As Node Facts
+#### Story: Record Module Measures As Node Facts <!-- id:st-ngstt9 -->
 
 Requested on 2026-11-22: the item names functions, classes and modules, and listed no measure for a module. The exploratory testing of release 1.2 found that defects gather by module (see [code-metrics.md](../release-1-2-fixes/exploratory-testing/analysis/code-metrics.md)), so a module carries its own measures.
 
@@ -83,7 +83,7 @@ Requested on 2026-11-22: the item names functions, classes and modules, and list
 - Decided on 2026-11-22: the other measures the defect analysis proposed for a module are left out (lines of production code as a measure of its own, stories with no failure scenario, published operations with no test of a refused argument, formats with no there-and-back test, production changes with no test in the same commit).
 - Open question: which of the older script's measures fail validate past a limit, and which are only reported?
 
-#### Story: Check Code Metrics Against Clean Engineering Limits
+#### Story: Check Code Metrics Against Clean Engineering Limits <!-- id:st-1p6tki -->
 
 - Clean Engineering's code fidelity (`cdd_guidance/practices/clean_engineering/clean_engineering.md`) states its size and complexity limits as named rules, and Validate checks them at the model and code fidelities.
 - The limits: a function over 10 paths, a readability score over 15, over 50 lines, or over 5 parameters; a class over 100 total complexity or 30 methods; a class that depends on more classes than before; a group of methods sharing no data with the rest of their class.

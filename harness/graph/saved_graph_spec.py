@@ -285,25 +285,25 @@ with description("a graph's pattern overlays asked which rules a practice checks
         expect(self.graph.overlays).to(equal([]))
 
 
-def _node(node_id: str, name: str, type: str) -> dict:
-    return {"node_id": node_id, "name": name, "type": type, "practice": "stories"}
+def _node(node_id: str, name: str, type: str, identity: str = "") -> dict:
+    return {"node_id": node_id, "name": name, "type": type, "practice": "stories", "identity": identity}
 
 
 def _edge(parent: str, child: str) -> dict:
     return {"parent": parent, "child": child, "kind": "decomposedInto"}
 
 
-with description("a saved graph scoping a practice to the work some names cover") as self:
+with description("a saved graph scoping a practice to the work some story identities cover") as self:
     with before.each:
         from harness.graph.saved_graph import SAVED_SHAPE_VERSION
-        nodes = [_node("e", "Maintain Tickets", "Epic"), _node("s1", "Add Child Ticket", "Story"), _node("c1", "Add a child", "Scenario"),
-                 _node("t1", "then the card holds it", "Then"), _node("s2", "Open Board", "Story"), _node("c2", "Open it", "Scenario"),
+        nodes = [_node("e", "Maintain Tickets", "Epic"), _node("s1", "Add Child Ticket", "Story", "st-child1"), _node("c1", "Add a child", "Scenario"),
+                 _node("t1", "then the card holds it", "Then"), _node("s2", "Open Board", "Story", "st-board1"), _node("c2", "Open it", "Scenario"),
                  _node("f", "organize.story.ui.spec.ts", "PlaywrightSpec")]
         edges = [_edge("e", "s1"), _edge("s1", "c1"), _edge("c1", "t1"), _edge("e", "s2"), _edge("s2", "c2"), _edge("e", "f")]
         document = {"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": edges}}}
-        self.outside = SavedGraph.from_document(document).practices["stories"].outside(["add child ticket"], frozenset({"Epic", "Story", "Scenario", "Then"}))
+        self.outside = SavedGraph.from_document(document).practices["stories"].outside(["st-child1"], frozenset({"Epic", "Story", "Scenario", "Then"}))
 
-    with it("should leave the named story and everything under it inside"):
+    with it("should leave the story of that identity and everything under it inside"):
         expect(self.outside & {"s1", "c1", "t1"}).to(equal(set()))
 
     with it("should put the other stories, their scenarios, and the epic outside"):

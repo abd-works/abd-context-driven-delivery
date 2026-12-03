@@ -298,7 +298,7 @@ Every edit answers the **story map**, not the node it changed (`standard-mutatio
 + increments: list[Increment]  <<data_field>>
 	// in order, read from the thin slice beside a markdown story map (its slicing)
 + scope: list[str]  <<data_field>>
-	// the addresses of its stories the session it was opened in names (OpenedStoryMap.session_stories, descendants.stories_named): the part of the map the ticket covers, which the Story UI shows; none when the session names none (decided 2026-11-12: the model owns the ticket's scope, not a page query)
+	// the addresses of its stories the session it was opened in links by identity (OpenedStoryMap.session_story_identities: the idea file's Story: headings, a heading with no identity linked first to the story of that name on the knowledge graph): the part of the map the ticket covers, which the Story UI shows; none when the session names none (decided 2026-11-12: the model owns the ticket's scope, not a page query)
 + slicing: ThinSlice | None
 	// the file that keeps its increments and writes them on a save; none for a map that keeps none, such as a scenario file
 ----

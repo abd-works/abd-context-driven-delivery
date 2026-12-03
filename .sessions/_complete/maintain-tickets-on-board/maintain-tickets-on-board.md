@@ -30,50 +30,50 @@ From `mod-ideas.md`, "Kanban and session tracking" (build order 4, "Finish the K
 
 ### Feature: Maintain Tickets
 
-#### Story: Edit Ticket Text
+#### Story: Edit Ticket Text <!-- id:st-oxxuwr -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md`): a double click on a card's text edits it; a session ticket's text is a markdown file in its session folder that the session's instructions refer to, so the board and the agent read the same text.
 
-#### Story: Reorder Tickets In Column
+#### Story: Reorder Tickets In Column <!-- id:st-2buejm -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md`): a ticket dragged up or down within its column keeps that place.
 
-#### Story: Tag Ticket Session
+#### Story: Tag Ticket Session <!-- id:st-crwdyo -->
 
 *Person*. Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "tagging sessions"): a person adds tags to a ticket's session, and the card shows them.
 
-#### Story: Delete Ticket
+#### Story: Delete Ticket <!-- id:st-xjmcav -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md`): Delete on a card removes the ticket and its session folder.
 
 ### Feature: See Work On Session Board
 
-#### Story: Expand Ticket From Empty Area
+#### Story: Expand Ticket From Empty Area <!-- id:st-f19mul -->
 
 *Person*. Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "click any empty area to expand ticket"): a press anywhere on a card that is not a control expands it.
 
 ### Feature: Organize Ticket Hierarchy
 
-#### Story: Add Child Ticket
+#### Story: Add Child Ticket <!-- id:st-jcqiem -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md`): a person adds a child ticket to a parent by hand. Built today (checked 2026-11-10): `ticket.create(parent=…)` records the parent (`ticket.py:94`, `sessions.py:268-275`) and Split asks the chat for one child per story. Missing: adding a single child by hand on the board.
 
-#### Story: Display Child Tickets In Parent
+#### Story: Display Child Tickets In Parent <!-- id:st-euqvw8 -->
 
 *Board App*. Intended (`.sessions/session-board/ticket-enhancements.md`): a parent's card holds its child tickets stacked inside it, with the parent's title small above them.
 
-#### Story: Expand Parent Ticket
+#### Story: Expand Parent Ticket <!-- id:st-5w5xmn -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md`): a parent collapses to its own card and expands to show its children.
 
-#### Story: Detach Child Ticket
+#### Story: Detach Child Ticket <!-- id:st-t3gk3f -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md`): a child pulled out of its parent becomes a ticket of its own beside it and moves independently.
 
-#### Story: Reassign Ticket Parent
+#### Story: Reassign Ticket Parent <!-- id:st-ksg8wj -->
 
 *Person*. Intended (`.sessions/session-board/ticket-enhancements.md` "Add a ticket as a child of a different parent" and "Make a child independent of its parent"; `harness/.context/ux/ticket-ui.drawio` "add and remove a child"): a ticket made the child of a different parent leaves its old parent, and a child taken off its parent becomes a ticket with no parent. Was: Move Child Ticket To Another Parent.
 
-#### Story: Place Parent At Leftmost Child Stage
+#### Story: Place Parent At Leftmost Child Stage <!-- id:st-j97a83 -->
 
 *Board App*. Intended (`harness/.context/ux/ticket-ui.drawio` "parents cant be dragged; they change stage by taking on the stage of the leftmost ticket"): a parent sits in the stage of its child furthest back on the board and moves only as its children move; a person cannot drag a parent.

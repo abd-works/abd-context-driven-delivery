@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Optional, Sequence
 
 from harness.markdown.markdown import MarkdownText
 
+from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
+
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.practice_reading import PracticeReading
@@ -62,6 +64,13 @@ class StoryTree:
             epic = above if self.is_epic(above) else epic
             above = self._edges.direct_parent(above)
         return epic
+
+    def story_map_files(self) -> list[Path]:
+        """The story map files the graph read the map's epics from, each once, in the order the map lists its epics:
+        the files a reader opens to see the map, as paths under the practice's root."""
+        tops = self._below(self.stories.in_graph.root, "decomposedInto", EPIC_TYPES)
+        files = [epic.source.file for epic in tops if epic.source is not None and epic.source.file and is_story_map_file(epic.source.file)]
+        return [Path(self.stories.root) / file for file in dict.fromkeys(files)]
 
     def sub_epics(self, epic: Node) -> list[Node]:
         """The sub-epics directly under epic, in the order the map lists them."""

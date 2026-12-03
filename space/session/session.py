@@ -649,9 +649,10 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         return self.idea_file.text
 
     @property
-    def stories(self) -> list[str]:
-        """The stories its idea file names: this session's increment, which generate and validate work on."""
-        return self.idea_file.stories
+    def story_identities(self) -> list[str]:
+        """The identities of the stories its idea file links: this session's increment, which generate and validate
+        work on, found on the knowledge graph by the identity each story carries."""
+        return self.idea_file.story_identities
 
     def keep_text(self, text: str) -> None:
         """Write text under its idea file's heading, making the file, headed with its title, when it has none."""

@@ -1529,14 +1529,14 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @mcp
     @agent_tool
     def open_in_session(cls, *, call: ToolCall) -> "StoryMap":
-        """Return the story map of the session open in the project: the first story map file its Stories practice
-        declares there, so a page that follows the open session shows the ticket activated last."""
-        stories = call.session.graph.practices.of(cls.practice_class)
-        story_map = next(iter(stories.fidelities))
-        made = [entry.path for entries in story_map.session_output.written.files().values() for entry in entries if entry.exists]
-        if not made:
-            raise StoryNodeNotFound(f"{call.session.name}: no story map", cls)
-        return cls.load(made[0], call=call).show()
+        """Return the story map of the session open in the project: the first story map file the session's knowledge
+        graph read the map's epics from, so a page that follows the open session shows the ticket activated last."""
+        session = call.session
+        session.session_graph.current()
+        read = session.graph.practices.of(cls.practice_class).reading.story_tree.story_map_files()
+        if not read:
+            raise StoryNodeNotFound(f"{session.name}: no story map", cls)
+        return cls.load(session.paths.from_project(read[0]), call=call).show()
 
     @property
     @data_field
@@ -1584,9 +1584,11 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @property
     @data_field
     def scope(self) -> List[str]:
-        """The stories of this map the session it was opened in names, by address: the part of the map that session's
-        ticket covers. None when the session names no story, or the map was opened in no session."""
-        return [story.address for story in self.descendants.stories_named(self.opened.session_stories)]
+        """The stories of this map the session it was opened in links, by address, in the order its ticket links them:
+        the part of the map that session's ticket covers, found by the identity each story carries. None when the
+        session links no story, or the map was opened in no session."""
+        held = {story.identity: story for story in self.descendants.stories() if story.identity}
+        return [held[identity].address for identity in self.opened.session_story_identities if identity in held]
 
     @property
     def parts(self) -> List["StoryNode"]:

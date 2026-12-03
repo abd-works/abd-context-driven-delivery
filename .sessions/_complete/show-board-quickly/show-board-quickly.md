@@ -23,14 +23,14 @@ From `speed-up-board-show.md`:
 
 ### Feature: Show Board Quickly
 
-#### Story: Check Ticket Branches Once Per Board Build
+#### Story: Check Ticket Branches Once Per Board Build <!-- id:st-2k5h1c -->
 
 *Board App* (technical). Intended (`.sessions/_backlog/show-board-quickly.md` cause 1): `TicketCheckout._found_branch` → `Branch.exists` → `Repo.has_ref` runs one `git show-ref` per check, about 70 ms each and about 7 per `board.show` (`space/kanban/ticket_checkout.py`, `space/repo/repo.py`); one board build checks each branch once.
 
-#### Story: Cache Practice Guidance By File And Change Time
+#### Story: Cache Practice Guidance By File And Change Time <!-- id:st-wjbfgi -->
 
 *Board App* (technical). Intended (`.sessions/_backlog/show-board-quickly.md` cause 2): practice guidance markdown is read and parsed again for every session (`harness/guidance/guidance.py`, `harness/markdown/markdown.py`); it is cached by file and modification time.
 
-#### Story: Read Session File Once Per Board Build
+#### Story: Read Session File Once Per Board Build <!-- id:st-f7uk2f -->
 
 *Board App* (technical). Intended (`.sessions/_backlog/show-board-quickly.md` cause 3): `session.json` is read thousands of times over a few `board.show` calls (`harness/installation/json_file.py`); one board build reads each session file once.

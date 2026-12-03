@@ -446,13 +446,15 @@ class MarkdownStoryMap(StoryMap):
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the
-        scenarios of every section headed with that name, read where the first of them stands in its scenarios file. A
-        section with no scenarios specifies nothing, so it keeps no story."""
+        scenarios of every section headed with that name, read where the first of them stands in its scenarios file and
+        carrying the identity its heading there carries. A section with no scenarios specifies nothing, so it keeps no
+        story."""
         for section in sections:
             if not section.scenarios or any(section.names(story) for story in self.unplaced_stories):
                 continue
             story = self.story_class(section.name.strip(), len(self.unplaced_stories) + 1)
             story.source = source_at(section.file, section.line)
+            story.identity = section.identity
             story.load_scenarios(sections)
             self.unplaced_stories.append(story)
 

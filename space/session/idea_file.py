@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from harness.markdown.identity_mark import IdentityMark
+
 _HEADING = "# "
 _STORY = re.compile(r"^#+\s*Story:\s*(.+?)\s*$")
 
@@ -38,28 +40,33 @@ class IdeaFile:
         return "\n".join(body).strip()
 
     @property
-    def stories(self) -> list[str]:
-        """The stories it names under its `Story:` headings, in order: the stories its work is about."""
-        return [story for story, _ in self._story_sections()]
+    def story_identities(self) -> list[str]:
+        """The identities of the stories its `Story:` headings link, in order: the stories of the story map its work is
+        about. Each heading links its story by the identity mark at its end (``<!-- id:st-4k2p9x -->``), the one the
+        story carries in every format the map is written in, so a story renamed since is still the one it links; a
+        heading that carries none links no story yet."""
+        return [IdentityMark(line).identity for line in self._lines if self._names_a_story(line) and IdentityMark(line).identity]
 
-    def _story_sections(self) -> list[tuple[str, list[str]]]:
-        """Each `Story:` heading's name and the lines under it, up to the next heading."""
-        sections: list[tuple[str, list[str]]] = []
-        for line in self._lines:
-            heading = self._story_heading(line)
-            if heading is not None:
-                sections.append((heading, []))
-            elif sections:
-                sections[-1][1].append(line)
-        return [(story, lines) for story, lines in sections if story]
+    def link_stories(self, identities: dict[str, str]) -> None:
+        """Link each `Story:` heading that carries no identity to the story identities holds for the name it gives, by
+        writing that identity at its end; a heading identities names no story for stays as it is, and the file is not
+        written when no heading is linked."""
+        lines = self._path.read_text(encoding="utf-8").splitlines(keepends=True) if self.exists() else []
+        linked = [self._linked(line, identities) for line in lines]
+        if linked != lines:
+            self._path.write_text("".join(linked), encoding="utf-8")
 
-    def _story_heading(self, line: str) -> str | None:
-        """The story a `Story:` heading names; empty for any other heading, which ends a story's section; none for a
-        line that is no heading."""
-        story = _STORY.match(line)
-        if story:
-            return story.group(1)
-        return "" if line.startswith("#") else None
+    def _linked(self, line: str, identities: dict[str, str]) -> str:
+        """line carrying the identity of the story it names, when it is a `Story:` heading with none that identities
+        holds one for; else line as it is."""
+        mark = IdentityMark(line)
+        story = _STORY.match(mark.words)
+        if story is None or mark.identity:
+            return line
+        return mark.on(identities.get(story.group(1), ""))
+
+    def _names_a_story(self, line: str) -> bool:
+        return _STORY.match(IdentityMark(line).words) is not None
 
     def write(self, heading: str, text: str) -> None:
         """Write the whole file: heading, when there is one, then text under it."""

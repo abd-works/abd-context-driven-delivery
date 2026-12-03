@@ -26,6 +26,9 @@ class StorySection:
         self.file = file
         # The line of the file the heading is on (line, where the section opens); 0 for a section with no heading.
         self.line = line if heading is not None else 0
+        # The identity the heading's mark names (``<!-- id:st-4k2p9x -->``), which a story the map does not hold takes;
+        # empty for a heading with none, or a section with no heading.
+        self.identity = ""
         # The name and line of the heading the whole file is written under (``# Sub-epic: Pay``), which heads the
         # epic or sub-epic that holds the section's story; none when the file has no such heading.
         self.tree_heading: Optional[tuple[str, int]] = None

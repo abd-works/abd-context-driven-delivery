@@ -70,8 +70,16 @@ class OpenedStoryMap:
         """The fidelity of the session's Stories practice that declares the file: the story map for story-map.md,
         scenarios for a scenario file, acceptance tests for a story test. A session that moved the practice's root
         (outputs.<practice>.root) puts the file under that root, so a fidelity whose files the session lists there
-        declares it too."""
-        return next(fidelity for fidelity in self._stories.fidelities if fidelity.declared.includes(self.file) or self._lists(fidelity))
+        declares it too. A file the session's knowledge graph read the map from is at the fidelity the graph placed it
+        at, wherever it lies."""
+        placed = self._placed_at
+        return next(fidelity for fidelity in self._stories.fidelities if fidelity.name == placed or fidelity.declared.includes(self.file) or self._lists(fidelity))
+
+    @property
+    def _placed_at(self) -> str:
+        """The fidelity the session's knowledge graph placed the file at; empty when it placed it at none."""
+        placement = self._session.session_graph.placement(self._stories.key)
+        return placement.fidelity_of(self._path) if placement is not None else ""
 
     def _lists(self, fidelity: FidelityGuidance) -> bool:
         """Whether the session lists the file among the fidelity's files, which are paths from the project."""
@@ -133,9 +141,13 @@ class OpenedStoryMap:
         return shown
 
     @property
-    def session_stories(self) -> list[str]:
-        """The stories the session names: the part of the map its ticket covers."""
-        return self._session.stories
+    def session_story_identities(self) -> list[str]:
+        """The identities of the stories the session's ticket links: the part of the map it covers. A `Story:` heading
+        of its idea file that carries no identity yet is linked first to the story of that name the session's knowledge
+        graph holds (``identities_on_graph``), so from then on the ticket covers that story whatever it is renamed to."""
+        idea = self._session.idea_file
+        idea.link_stories({name: identity for (kind, name), identity in self.identities_on_graph.items() if kind == "Story"})
+        return idea.story_identities
 
     @property
     def _story_files(self) -> ProjectStoryFiles:
@@ -247,7 +259,7 @@ class UnopenedStoryMap:
         self._story_map = story_map
 
     @property
-    def session_stories(self) -> list[str]:
+    def session_story_identities(self) -> list[str]:
         return []
 
     def shown(self) -> StoryMap:

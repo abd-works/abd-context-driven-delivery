@@ -47,6 +47,8 @@ TOOLSETS = (
 # were regrouped, so the edits below run on fixed text rather than on a story map that keeps changing.
 STORIES = Path(__file__).resolve().parent / "fixtures" / "repository-story-map"
 MAP_FILE = ".context/story-map.md"
+# A story map named after its product, in a folder no fidelity of Stories declares.
+MOVED_MAP_FILE = "docs/checkout-story-map.md"
 THIN_SLICE_FILE = ".context/thin-slice.md"
 CHAT_BAR_FOLDER = "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
 SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
@@ -92,6 +94,8 @@ HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
 ### (S) Person --> Open Kanban Side Panel From Chat Bar
 ### (S) Person --> Trace Story Through Artifacts
 """
+# The idea file of the checkout-flow session, whose Story: headings link the stories its ticket covers.
+IDEA_FILE = ".sessions/checkout-flow/checkout-flow.md"
 STORY_UI_STORY = f"{SUB_EPIC}.open-story-ui-side-panel-from-chat-bar"
 # The checkout-flow story map with identities, a blank line between its headings, which no format writes.
 SPACED_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
@@ -296,6 +300,16 @@ with description("a story map edited through its tools") as self:
 
         with it("should show that session's story map"):
             expect(self.opened["file"]).to(equal(MAP_FILE))
+
+    with context("opened on the session open in a project whose story map lies where its fidelity declares none"):
+        with before.all:
+            project = StoryMapProject()
+            project.write(MOVED_MAP_FILE, project.text(MAP_FILE))
+            project.map.unlink()
+            self.opened = project.call("story-map.open_in_session")
+
+        with it("should show the story map file the knowledge graph read the map from"):
+            expect(self.opened["file"]).to(equal(MOVED_MAP_FILE))
 
     with context("opened on story-map.md"):
         with before.all:
@@ -707,14 +721,35 @@ with description("a story map edited through its tools") as self:
             expect(self.project.story_at(self.shown, "Trace Story Through Artifacts")["acceptance_tests"]).to(equal([]))
 
     # (S) Open Story UI On Ticket Scope: the story map says which part of it the ticket's session covers.
-    with context("opened in a session whose ticket names its stories"):
+    with context("opened in a session whose ticket links its stories"):
         with before.all:
-            project = StoryMapProject()
-            project.write(".sessions/checkout-flow/checkout-flow.md", "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n## Story: Open Kanban Side Panel From Chat Bar\n")
+            project = StoryMapProject(SPACED_MAP)
+            project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n\n## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n")
             self.shown = project.call("story-map.open_in_session")
 
-        with it("should scope the map to the stories the session names"):
+        with it("should scope the map to the stories the session links"):
             expect(self.shown["scope"]).to(equal([_node(f"{SUB_EPIC}.open-story-ui-side-panel-from-chat-bar"), _node(f"{SUB_EPIC}.open-kanban-side-panel-from-chat-bar")]))
+
+    with context("opened in a session whose ticket links a story renamed on the map since"):
+        with before.all:
+            project = StoryMapProject(SPACED_MAP.replace("Open Story UI Side Panel From Chat Bar", "Open Story UI Beside The Chat"))
+            project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n")
+            self.shown = project.call("story-map.open_in_session")
+
+        with it("should scope the map to that story under its new name"):
+            expect(self.shown["scope"]).to(equal([_node(f"{SUB_EPIC}.open-story-ui-beside-the-chat")]))
+
+    with context("opened in a session whose ticket names a story by a heading with no identity"):
+        with before.all:
+            self.project = StoryMapProject(SPACED_MAP)
+            self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar\n")
+            self.shown = self.project.call("story-map.open_in_session")
+
+        with it("should scope the map to the story of that name on the knowledge graph"):
+            expect(self.shown["scope"]).to(equal([_node(f"{SUB_EPIC}.open-kanban-side-panel-from-chat-bar")]))
+
+        with it("should link the heading to that story by writing its identity on it"):
+            expect(self.project.text(IDEA_FILE)).to(contain("## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n"))
 
     with context("opened in a session that names no story"):
         with before.all:
