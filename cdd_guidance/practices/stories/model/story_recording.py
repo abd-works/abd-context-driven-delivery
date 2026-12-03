@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from harness.graph.graph import Node, Source, as_code_writes
 from harness.graph.location import Location
 
-from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, source_at
+from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, is_story_map_file, source_at
 
 if TYPE_CHECKING:
     from harness.graph.graph import Source
@@ -25,6 +25,8 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.story_map import Background, Step, Story, StoryMap, StoryNode
 
+# The drawings a story map or thin slice is rendered to beside its markdown, which draw the nodes the markdown holds.
+_DRAWING_SUFFIXES = (".drawio", ".whiteboard")
 _EXPORT_CONST = re.compile(r"export const (\w+)")
 _DOMAIN_CLASS = re.compile(r"\bclass\s+([A-Z]\w*)\b")
 _NAMED_IMPORT = re.compile(r"import\s*(?:type\s*)?\{(?P<names>[^}]+)\}\s*from\s*['\"](?P<module>[^'\"]+)['\"]")
@@ -224,9 +226,9 @@ class StoryRecording:
         self._cursor: dict[str, int] = {}
         # The graph node each story object was recorded as, which an increment relates to the stories it delivers.
         self._nodes: dict[int, Node] = {}
-        # The drawio story map drawn beside each markdown story map a node was read from, by the markdown's file; empty
-        # for a file with no drawing beside it.
-        self._drawings: dict[str, str] = {}
+        # The drawings beside each markdown story map or thin slice a node was read from, by the markdown's file: its
+        # drawio and its whiteboard, each while it is there.
+        self._drawings: dict[str, list[str]] = {}
 
     def write(self) -> None:
         for epic in self.story_map.epics:
@@ -254,25 +256,26 @@ class StoryRecording:
         return node
 
     def _place_in_drawing(self, node: Node) -> None:
-        """Record that node, read from a markdown story map, is drawn in the drawio story map beside it too
-        (``Node.written_at``, on no line, since a drawing has none): the map is read once, from its markdown, and a view
-        that lists only the drawing, as one choosing only the diagram formats does, still holds the map's nodes."""
-        drawing = self._drawing_of(node.source.file or "")
-        if drawing:
+        """Record that node, read from a markdown story map or thin slice, is drawn in the drawio and the whiteboard
+        rendered beside it too (``Node.written_at``, on no line, since a drawing has none): the map is read once, from
+        its markdown, and a view that lists only the drawings, as one choosing only the diagram formats does, still holds
+        the map's nodes, and each drawing is placed at the fidelity the markdown is."""
+        for drawing in self._drawings_of(node.source.file or ""):
             node.written_at(Location(drawing, 0, 0))
 
-    def _drawing_of(self, file: str) -> str:
-        """The drawio story map beside the markdown story map at file, named as file is; empty for any other file, or
-        a map with no drawing beside it."""
+    def _drawings_of(self, file: str) -> list[str]:
+        """The drawings beside the markdown story map or thin slice at file, named as file is; none for any other file,
+        or one with no drawing beside it."""
         if file not in self._drawings:
-            self._drawings[file] = self._drawing_beside(file) if file.endswith(".md") and is_story_map_file(file) else ""
+            drawn = file.endswith(".md") and (is_story_map_file(file) or PurePosixPath(file).name in THIN_SLICING_FILES)
+            self._drawings[file] = self._drawings_beside(file) if drawn else []
         return self._drawings[file]
 
-    def _drawing_beside(self, story_map: str) -> str:
-        """The drawio file beside the markdown story map at story_map, named as it is, while it is there."""
-        drawing = PurePosixPath(story_map).with_suffix(".drawio")
+    def _drawings_beside(self, markdown: str) -> list[str]:
+        """The drawio and whiteboard files beside the markdown at markdown, named as it is, each while it is there."""
         root = self._in_graph.source_root
-        return drawing.as_posix() if root and (Path(root) / drawing).is_file() else ""
+        drawings = [PurePosixPath(markdown).with_suffix(suffix) for suffix in _DRAWING_SUFFIXES]
+        return [drawing.as_posix() for drawing in drawings if root and (Path(root) / drawing).is_file()]
 
     def node_of(self, story_object: "StoryNode") -> Optional[Node]:
         """The graph node story_object was recorded as; none for one not recorded, such as a story of another map."""

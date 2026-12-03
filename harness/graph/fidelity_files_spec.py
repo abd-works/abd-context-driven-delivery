@@ -20,6 +20,7 @@ _SCENARIOS = (
     "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario: Order one book\n\n"
     "*Given* a Customer with an empty basket\n*When* the Customer places an order for one book\n*Then* the order holds one line\n"
 )
+_THIN_SLICE = "# Thin slicing\n\n## Increments\n\n### Increment 1: First\n\n**Stories in this increment:**\n\n- *Place Order*\n"
 _DOMAIN_MODEL = "# Domain Model\n\n## Sales | custom\n\n### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ id: string\n----\n+ checkOut(): void\n"
 _CONTEXT_MAP = "# Bounded Context Map — Shop\n\n## Sales | custom\n\n### Cart\n\nCart - the cart\n"
 _STORY_TEST = '''from story_test import given, scenario, story, then, when
@@ -87,6 +88,26 @@ with description("the files a practice's fidelity is written in, as the graph re
 
         with it("should hold the story test with bodies at the acceptance tests fidelity"):
             expect(self.stories.of("acceptance_tests")).to(equal(["story_tests/sell-books/take-orders/place_order_story.test.py"]))
+
+    # A story map and its thin slice are read from their markdown; the drawio and the whiteboard rendered beside each
+    # draw the same nodes, so they are placed where the markdown is, though no reading reads a drawing.
+    with context("with a story map and a thin slice, each drawn as a drawio and a whiteboard beside it"):
+        with before.all:
+            files = {
+                ".context/story-map.md": _MAP,
+                ".context/story-map.drawio": "<mxfile/>",
+                ".context/story-map.whiteboard": "{}",
+                ".context/thin-slice.md": _THIN_SLICE,
+                ".context/thin-slice.drawio": "<mxfile/>",
+                ".context/thin-slice.whiteboard": "{}",
+            }
+            self.drawn = RuleFixture(Stories, files).practice.reading.fidelity_files
+
+        with it("should hold the map, the thin slice and every drawing of them at the story map fidelity"):
+            expect(self.drawn.of("story_map")).to(equal([
+                ".context/story-map.drawio", ".context/story-map.md", ".context/story-map.whiteboard",
+                ".context/thin-slice.drawio", ".context/thin-slice.md", ".context/thin-slice.whiteboard",
+            ]))
 
     # One class in two formats is one node: its code, the file with the most detail, carries what its reading recorded.
     with context("with a class a model document describes and code with a body declares"):
