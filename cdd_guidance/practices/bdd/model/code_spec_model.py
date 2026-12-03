@@ -8,6 +8,7 @@ import textwrap
 from typing import Callable, Iterable, List, Optional, Tuple, Union
 
 from cdd_guidance.practices.source_code import CallGraph
+from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, JAVASCRIPT, PYTHON, TYPESCRIPT, BraceCall, CodeBody, CodeLanguage, InsideLines, WrittenBlock
 from harness.graph.graph import Graph
 
@@ -123,12 +124,18 @@ class CodeBddModel(BddModel):
             opened, closing, closed = written.lead + written.heading, written.closing, written.close
         else:
             opened = self._gap(len(parents), first) + self._foreign(node.written and node.written.lead_body, indent)
-            opened.append(f"{indent}{self.block_open(self._kind(node, len(parents)), node.name)}")
+            opened.extend(IdentityComment([f"{indent}{self.block_open(self._kind(node, len(parents)), node.name)}"]).on(node.identity, self.language))
             closing = self._foreign(node.written and node.written.closing_body, inner)
             closed = [f"{indent}{line}" for line in self.block_close()]
         if isinstance(node, Observation):
             return opened + self._render_body(node, path, written) + closed
         return opened + self._render_inside(node, path, written) + closing + closed
+
+    def _identified(self, node: BehaviorBlock) -> BehaviorBlock:
+        """node, carrying the identity its opening line comments (``IdentityComment``), so the block a sketch writes and
+        the block this spec writes are known as one through a rename; none for a line that comments none."""
+        node.identity = IdentityComment(node.written.heading if node.written is not None else []).identity
+        return node
 
     def _render_body(self, observation: Observation, path: tuple, written: Optional[WrittenBlock]) -> List[str]:
         inner = self._indents(path)[1]
@@ -309,7 +316,7 @@ class PythonBddModel(CodeBddModel):
     def _reader(self, statement: ast.With, parent: ParentBlock) -> Callable[[List[str], int], object]:
         """Adds the block under parent in its place among the children, then reads it."""
         kind, name = self._block_kind(statement), statement.items[0].context_expr.args[0].value
-        return lambda lead, order: self._node(statement, parent.add_child(kind, name, order), lead)
+        return lambda lead, order: self._identified(self._node(statement, parent.add_child(kind, name, order), lead))
 
     def _block_kind(self, statement: ast.stmt) -> str:
         if not isinstance(statement, ast.With) or not statement.items:
@@ -379,7 +386,7 @@ class TypeScriptBddModel(CodeBddModel):
 
     def _reader(self, call: "DescribeCall", parent: ParentBlock) -> Callable[[List[str], int], object]:
         """Adds the call's block under parent in its place among the children, then reads it."""
-        return lambda lead, order: self._node(call, parent.add_child(call.behavior_kind, call.name, order), lead)
+        return lambda lead, order: self._identified(self._node(call, parent.add_child(call.behavior_kind, call.name, order), lead))
 
     def _node(self, call: "DescribeCall", node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
         node.line, node.end_line = call.first_line + 1, call.last_line + 1
