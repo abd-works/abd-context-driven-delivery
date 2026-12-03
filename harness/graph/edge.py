@@ -45,9 +45,9 @@ GATHERED: Display = "gathered"
 # after them.
 _DIRECT_KIND_ORDER = 2
 _RELATIONSHIP_KIND_ORDER = 7
-# Kinds no one filters by: belongsTo is the back-edge of every child list, and scopes and contains (a markdown file's File
+# Kinds no one filters by: belongsTo is the back-edge of every child list, and scopes and holds (a markdown file's File
 # node to each node read from it) are left out of the explorer tree.
-_NOT_OFFERED = frozenset({"belongsTo", "scopes", "contains"})
+_NOT_OFFERED = frozenset({"belongsTo", "scopes", "holds"})
 
 
 class EdgeType:

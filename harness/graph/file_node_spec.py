@@ -1,5 +1,5 @@
 """A markdown file a practice reads, held on the graph as a File node: one node for the whole file, named by the file,
-which contains each node read from it, so a view asks the graph which nodes a file holds instead of reading the file
+which holds each node read from it, so a view asks the graph which nodes a file holds instead of reading the file
 again. A code file a practice reads gets none, since its classes and modules already stand for it."""
 
 import shutil
@@ -46,9 +46,9 @@ with description("a markdown file a practice reads"):
         with it("should place the File node at the whole file"):
             expect((self.file.source.file, self.file.source.start_line, self.file.source.end_line)).to(equal((_MAP_FILE, 1, _STORY_MAP.count("\n"))))
 
-        with it("should contain each node read from the file"):
-            contained = {edge.child.name for edge in self.graph.edges.from_parent("contains", self.file)}
-            expect(contained).to(contain("Open Board", "Draw Columns", "Display Board"))
+        with it("should hold each node read from the file"):
+            held = {edge.child.name for edge in self.graph.edges.from_parent("holds", self.file)}
+            expect(held).to(contain("Open Board", "Draw Columns", "Display Board"))
 
     with context("beside a code file a practice reads"):
         with before.all:

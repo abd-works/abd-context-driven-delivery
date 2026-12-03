@@ -76,11 +76,11 @@ with description("the graph's reading of one document") as self:
                 expect(bool(_reading(["Remove Cart Line"]).lacking_from(_identified_reading([("Remove Cart Line", "st-000002")])))).to(be_false)
 
     with context("compared with a markdown reading that holds the File node of its document"):
-        with it("should lack neither the File node nor the nodes it contains, which describe the file, not the model"):
+        with it("should lack neither the File node nor the nodes it holds, which describe the file, not the model"):
             markdown = _reading(["Remove Cart Line"])
             practice = SavedPractice.from_fields("stories", "", {}, [_node("file", "File", "story-map.md"), _node("review-cart", "SubEpic", "Review Cart"), _node("Remove Cart Line", "Story", "Remove Cart Line")], [
                 Edge.from_record({"parent": "review-cart", "child": "Remove Cart Line", "kind": "decomposedInto", "order": 1, "display": "direct"}),
-                Edge.from_record({"parent": "file", "child": "Remove Cart Line", "kind": "contains", "order": 7, "display": "relationship"}),
+                Edge.from_record({"parent": "file", "child": "Remove Cart Line", "kind": "holds", "order": 7, "display": "relationship"}),
             ], [])
             expect(bool(_reading(["Remove Cart Line"], "drawio-").lacking_from(GraphReading(practice)))).to(be_false)
 

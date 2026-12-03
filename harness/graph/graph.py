@@ -60,9 +60,9 @@ class Call:
 # The files a slice reads as markdown sections rather than code: a story map's and a scenario file's text.
 MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
 # The node a practice holds for a whole markdown file it reads (``PracticeNodes.file_node``), and the relationship from it
-# to each node read from that file.
+# to each node read from that file: a File node holds the nodes read from it.
 FILE_NODE_TYPE = "File"
-CONTAINS = "contains"
+HOLDS = "holds"
 # The fact a node keeps the fidelity it was read at under (``Node.read_at``).
 READ_AT_FIDELITY = "read_at_fidelity"
 
@@ -1001,12 +1001,12 @@ class PracticeNodes:
 
     def _contain_in_its_file(self, node: Node, location: Location) -> None:
         """Hold the markdown file node was read from as a File node, named by the file and placed at all of it, that
-        contains node: so a view asks the graph which nodes a document holds. A code file gets none, since its classes
+        holds node: so a view asks the graph which nodes a document holds. A code file gets none, since its classes
         and modules already stand for it."""
         if node.type == FILE_NODE_TYPE or Path(location.file).suffix.lower() not in MARKDOWN_SUFFIXES:
             return
         holding = self.add_file(FILE_NODE_TYPE, location.file, Path(location.file).name)
-        self.graph.edges.relate(CONTAINS, holding, node)
+        self.graph.edges.relate(HOLDS, holding, node)
 
     def file_node(self, relative: str) -> Node | None:
         """The File node of the markdown file at relative, under the practice's source root; none for a file it read
