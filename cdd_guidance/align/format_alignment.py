@@ -41,7 +41,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.diagnostics.probe_outcome import raised_by_a_bug
-from harness.graph.saved_graph import SavedPractice
+from harness.graph.saved_graph import SavedNode, SavedPractice
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.markdown.format import Format
@@ -266,18 +266,23 @@ class AlignmentResult:
 
 
 class GraphDifference:
-    """The nodes and edges one graph reading holds and another lacks, each named as a person reads it."""
+    """The nodes and edges one graph reading holds and another lacks, each named as a person reads it, and the nodes
+    both hold under one identity that the other calls by another name."""
 
-    def __init__(self, nodes: set[tuple[str, str]], edges: set[tuple[str, str, str]]) -> None:
-        self._nodes = nodes
-        self._edges = edges
+    def __init__(self, nodes: Iterable[tuple[str, str]], edges: Iterable[tuple[str, str, str]], renamed: Iterable[tuple[str, str, str]] = ()) -> None:
+        self._nodes = list(nodes)
+        self._edges = set(edges)
+        # (type, name, the name the reading that lacks it calls it by) for each node renamed in one of the two.
+        self._renamed = list(renamed)
 
     def __bool__(self) -> bool:
-        return bool(self._nodes or self._edges)
+        return bool(self._nodes or self._edges or self._renamed)
 
     @property
     def node_names(self) -> list[str]:
-        return [f"{type} '{name}'" for type, name in sorted(self._nodes)]
+        named = [f"{type} '{name}'" for type, name in self._nodes]
+        renamed = [f"{type} '{name}' (renamed from '{was}')" for type, name, was in self._renamed]
+        return sorted([*named, *renamed])
 
     @property
     def edge_names(self) -> list[str]:
@@ -292,23 +297,52 @@ class GraphDifference:
 
 
 class GraphReading:
-    """What the knowledge graph reads from one document: its nodes, each by type and name, and the edges between them,
-    each by kind and the two nodes it joins. Two readings are compared by those names, never by the lines or ids a
-    format happens to give them."""
+    """What the knowledge graph reads from one document: its nodes and the edges between them. Two readings are compared
+    node by node by the identity each format carries for a node, so a rename is one renamed node and two nodes of one name
+    stay two; a node that carries no identity yet is matched by its type and name. An edge is the same edge when it
+    joins the same two nodes by the same kind, never by the lines or ids a format gives them."""
 
     def __init__(self, practice: SavedPractice) -> None:
-        named = {node.node_id: (node.type, node.name) for node in practice.nodes}
-        self._nodes = set(named.values())
-        joined = [edge for edge in practice.edges if edge.parent in named and edge.child in named]
-        self._edges = {(edge.kind, "{} '{}'".format(*named[edge.parent]), "{} '{}'".format(*named[edge.child])) for edge in joined}
+        self._nodes = {node.node_id: node for node in practice.nodes}
+        self._by_identity = {node.identity: node.node_id for node in practice.nodes if node.identity}
+        self._by_label: dict[tuple[str, str], list[str]] = {}
+        for node in practice.nodes:
+            self._by_label.setdefault((node.type, node.name), []).append(node.node_id)
+        joined = [edge for edge in practice.edges if edge.parent in self._nodes and edge.child in self._nodes]
+        self._edges = [(edge.kind, edge.parent, edge.child) for edge in joined]
+        self._edge_keys = set(self._edges)
 
     @property
     def is_empty(self) -> bool:
         return not self._nodes
 
     def lacking_from(self, other: GraphReading) -> GraphDifference:
-        """What other holds that this reading lacks."""
-        return GraphDifference(other._nodes - self._nodes, other._edges - self._edges)
+        """What other holds that this reading lacks: its nodes this reading holds no match for, its nodes this reading
+        calls by another name, and its edges between nodes this reading does not join the same way."""
+        matched = {node_id: self._match(node) for node_id, node in other._nodes.items()}
+        missing = [(node.type, node.name) for node_id, node in other._nodes.items() if matched[node_id] is None]
+        renamed = [
+            (node.type, node.name, self._nodes[matched[node_id]].name) for node_id, node in other._nodes.items()
+            if matched[node_id] is not None and self._nodes[matched[node_id]].name != node.name
+        ]
+        edges = {
+            (kind, other._label(parent), other._label(child)) for kind, parent, child in other._edges
+            if (kind, matched[parent], matched[child]) not in self._edge_keys
+        }
+        return GraphDifference(missing, edges, renamed)
+
+    def _match(self, node: SavedNode) -> str | None:
+        """The id of this reading's node that is node: the one carrying its identity, else one of its type and name
+        that carries no identity of another; none when this reading holds no such node."""
+        if node.identity and node.identity in self._by_identity:
+            return self._by_identity[node.identity]
+        same = self._by_label.get((node.type, node.name), [])
+        unclaimed = [node_id for node_id in same if not node.identity or not self._nodes[node_id].identity]
+        return unclaimed[0] if unclaimed else None
+
+    def _label(self, node_id: str) -> str:
+        node = self._nodes[node_id]
+        return f"{node.type} '{node.name}'"
 
 
 class _FidelityAlignment:
