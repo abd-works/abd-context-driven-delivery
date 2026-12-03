@@ -27,6 +27,16 @@ _CHECKED_CART_SPEC = (
     "from mamba import description, it\n\nfrom src.checks.cart_examples import check_cart\n\n"
     "with description('a checked cart'):\n    with it('should check out'):\n        check_cart()\n"
 )
+# Test support that names the cart but calls only the shelf, and a spec using it: a refresh of the cart leaves its calls
+# as they were.
+_SHELF_EXAMPLES = (
+    "from src.shop.cart import Cart\nfrom src.shop.shelf import Shelf\n\n\ndef shelved():\n    return Shelf().count()\n\n\n"
+    "def carted() -> Cart:\n    return Cart\n"
+)
+_SHELVED_SPEC = (
+    "from mamba import description, it\n\nfrom src.checks.shelf_examples import shelved\n\n"
+    "with description('a shelved count'):\n    with it('should count the shelf'):\n        shelved()\n"
+)
 _FILES = {
     "src/shop/cart.py": _CART,
     "src/shop/shelf.py": _SHELF,
@@ -34,6 +44,8 @@ _FILES = {
     "src/shop/shelf_spec.py": _SHELF_SPEC,
     "src/checks/cart_examples.py": _CART_EXAMPLES,
     "src/shop/checked_cart_spec.py": _CHECKED_CART_SPEC,
+    "src/checks/shelf_examples.py": _SHELF_EXAMPLES,
+    "src/shop/shelved_spec.py": _SHELVED_SPEC,
 }
 
 
@@ -81,7 +93,7 @@ with description("the specs a refresh of one code file links"):
     with after.all:
         self.counted.stop()
 
-    with context("whose names other specs use for things of their own"):
+    with context("whose names other specs use for things of their own, and test support names but calls nothing of"):
         with it("should link only the specs whose observations reached the file"):
             expect(sorted(set(self.counted.files))).to(equal(["src/shop/cart_spec.py", "src/shop/checked_cart_spec.py"]))
 

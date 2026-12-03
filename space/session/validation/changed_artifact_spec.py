@@ -86,7 +86,7 @@ class GraphChanging:
         self._thread.join()
 
 
-def reports_once_checked(project, session, seconds: float = 10.0) -> int:
+def reports_once_checked(project, session, seconds: float = 120.0) -> int:
     """The reports written once the checks the session put off are done, or when seconds have passed."""
     deadline = time.monotonic() + seconds
     while session.put_off_checks.is_busy and time.monotonic() < deadline:

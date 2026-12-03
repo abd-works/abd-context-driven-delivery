@@ -97,8 +97,8 @@ class ChangedArtifact:
 class PutOffChecks:
     """The after-edit checks of one session put off while another call changed its graph, which the session holds
     (``session.put_off_checks``). One thread of its own waits for the change to end, then runs every check put off by
-    then at once, each in its thread, so their refreshes join into one (``GraphReads.refreshed``); a check put off
-    while those run waits for the next round. A check that fails is logged in the session's log, with its trace in
+    then at once, each in a daemon thread, so their refreshes join into one (``GraphReads.refreshed``) and a process
+    ending never waits on one; a check put off while those run waits for the next round. A check that fails is logged in the session's log, with its trace in
     session.err, since no call is left to answer it."""
 
     def __init__(self, session: Session) -> None:
@@ -133,7 +133,7 @@ class PutOffChecks:
                 if not waiting:
                     self._running = False
                     return
-            checks = [threading.Thread(target=self._check, args=(path, call), name=f"put-off-check {path}") for path, call in waiting.items()]
+            checks = [threading.Thread(target=self._check, args=(path, call), name=f"put-off-check {path}", daemon=True) for path, call in waiting.items()]
             for check in checks:
                 check.start()
             for check in checks:

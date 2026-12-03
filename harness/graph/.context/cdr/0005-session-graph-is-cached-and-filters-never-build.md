@@ -132,6 +132,15 @@ E2E tier (one example): in the Files app, switching a format chip redraws the gr
    - recompute compared facts (CDR 0004) only for the folders and classes the changed files touch.
 
    Every shortcut is kept only if the differential, sequence, and same-findings specs stay green. Until then a refresh runs every rule, which is slow but right.
+
+   **Measured on the whole repository** (one process, every practice, about 11 minutes to build whole; the machine was loaded by other runs, so read the times as a trend). The rule shortcuts (`RuleReach`: node rules on the changed nodes and those one edge away, whole-practice checks only when a fact they read changed) were already in. Profiling showed that 80% of a one-file refresh went to linking, not to rules: Clean Engineering worked out the calls of every member, and BDD linked the observations of every spec.
+   - Before: refreshing `harness/graph/load_scope.py` took 1009 s under the profiler.
+   - Clean Engineering now links calls, statements, and fields again only for the files it read again, the files holding a node that lost an edge, and the files whose text names a class it read or dropped, or a member name declared a different number of times than before (`RelinkedFiles`, worked out once for each read). For `load_scope.py` that is 20 files.
+   - BDD now links again only the specs it read again, the specs that lost an edge, the specs holding test support whose calls changed, and the specs naming such support or a name Clean Engineering changed (`RelinkedSpecs`). Test support linked again counts as changed only when it calls other members than before (`CallLinks` answers `calls_changed`), so a common helper's name no longer pulls in hundreds of specs. Before that narrowing, the same refresh linked 641 of 719 specs.
+   - After: unprofiled, a one-file refresh took 193 s to 464 s on the loaded machine. Under the profiler, a refresh that linked no spec took 348 s. Of that, the Clean Engineering read took 189 s: calls 83 s for about 750 members (the code index starts cold on each read), fields 64 s (now limited to the relinked files), the unused-classes practice check 61 s, and type linking 21 s.
+   - What is left to cut: the code index's answers are forgotten on each read, so the relinked members' reach is worked out from nothing. The unused-classes check walks every operation whenever a fact it reads changes. The Stories term links re-read every file.
+
+   Each shortcut is proved by `graph_incremental_heavy_spec.py` (a refreshed graph equals a fresh build) and by the unit specs `call_links_refresh_spec.py` and `observation_links_refresh_spec.py`, which count what a refresh links.
 7. **Verification mode** (`CDD_GRAPH_VERIFY`), on in the heavy specs.
 8. **Never-stale and fallback heavy specs**, then the timing spec and the e2e example. Record the measured times in this CDR.
 9. Update `harness/graph/.context/graph-working-copy.md`, `module-context.md`, and `space/session/.context/module-context.md`. Run the unit tier, then the heavy and e2e tiers in the background.

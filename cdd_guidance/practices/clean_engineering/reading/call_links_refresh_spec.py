@@ -5,6 +5,7 @@ of members, not of every member the graph holds (#124), and leaves the same call
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.reading import call_links
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
@@ -108,3 +109,48 @@ with description("the calls a refresh links after a file is added"):
     with context("that declares a member another file's call names"):
         with it("should link that call as a fresh build of every file links it"):
             expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+# Seed: a till holding the cart, and shelves each holding a tag, which name nothing of the cart's.
+_HOLDERS = {
+    "shop/cart.py": _CART,
+    "shop/till.py": "from shop.cart import Cart\n\n\nclass Till:\n    def __init__(self) -> None:\n        self.cart = Cart()\n",
+    "shop/tag.py": "class Tag:\n    def label(self) -> str:\n        return 'tag'\n",
+    **{
+        f"shop/rack_{number}.py": f"from shop.tag import Tag\n\n\nclass Rack{number}:\n    def __init__(self) -> None:\n        self.tag = Tag()\n"
+        for number in range(4)
+    },
+}
+
+
+def _held(practice) -> list:
+    """Each relationship of a class to the class a field of its holds, by kind and the two classes' names."""
+    in_graph = practice.reading.in_graph
+    return sorted((kind, edge.parent.name, edge.child.name) for kind in ("composition", "aggregation", "association") for edge in in_graph.edge_index.of(kind))
+
+
+with description("the fields a refresh of one file links"):
+    with before.all:
+        self.fixture = practice_from_files(_HOLDERS)
+        self.whole = _held(self.fixture.practice)
+        self.holders: list[str] = []
+        self.original = call_links.FieldLinks._link_field
+        holders, original = self.holders, self.original
+
+        def counting(field_links, holder, name):
+            holders.append(holder.source.file)
+            return original(field_links, holder, name)
+
+        call_links.FieldLinks._link_field = counting
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+        call_links.FieldLinks._link_field = self.original
+
+    with after.all:
+        call_links.FieldLinks._link_field = self.original
+
+    with context("in a graph of many classes holding others"):
+        with it("should link the fields of the classes of the file read again and of the files that name its class"):
+            expect(sorted(set(self.holders))).to(equal(["shop/till.py"]))
+
+        with it("should leave the relationships a whole read relates"):
+            expect(_held(self.fixture.practice)).to(equal(self.whole))

@@ -29,6 +29,7 @@ from cdd_guidance.practices.clean_engineering.measures.checked_measures import C
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import CallLinks, ClassLinks, FieldLinks
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
@@ -78,6 +79,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.measuring_tools: dict[str, type[MeasuringTool]] = dict(TOOLS)
         # The choices read, with the session, or the folder the graph reads from, they were read for.
         self._chosen_tools: tuple[object, ChosenTools] | None = None
+        # Each member the last refresh linked again that now calls other members than it did; none after a whole read.
+        self.calls_changed: list[Node] | None = None
+        # The files the last read links, worked out once for its linking passes.
+        self.relinked_files: RelinkedFiles | None = None
 
     @property
     def chosen_tools(self) -> ChosenTools:
@@ -150,8 +155,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         with schema_sync_paused():
             self.model_documents.read()
             CodeRead(self).read()
+        self.relinked_files = RelinkedFiles(self)
         ClassLinks(self).link()
-        CallLinks(self).link()
+        self.calls_changed = CallLinks(self).link()
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()

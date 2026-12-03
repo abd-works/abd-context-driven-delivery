@@ -20,7 +20,6 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
 )
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -51,7 +50,7 @@ class StatementLinks:
         self._test_code = reading.test_code
 
     def link(self) -> None:
-        relinked = RelinkedFiles(self._reading)
+        relinked = self._reading.relinked_files
         members = [*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")]
         classes = [node for node in self._in_graph.nodes("OoadClass") if node.name != MODULE_FUNCTION_HOLDER and not node.has_fact(DESCRIBED_FACT)]
         held: dict[str, list[tuple[int, int]]] = {}

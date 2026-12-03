@@ -21,7 +21,6 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     THROUGH_FACT,
 )
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 
 if TYPE_CHECKING:
@@ -103,13 +102,18 @@ class FieldLinks:
     whether a class builds a part is what its dependency on the part keeps."""
 
     def __init__(self, reading: "GraphReading") -> None:
+        self._reading = reading
         self._graph = reading.graph
         self._in_graph = reading.in_graph
         self._answers = reading.code_index.answers
 
     def link(self) -> None:
+        """Relate each class to the class each of its fields holds: every class on a whole read, and on a refresh the
+        classes of the files it links (``RelinkedFiles``), since a class in no such file holds the same classes in its
+        fields and its members reach what they reached, so its relationships stay as the graph holds them."""
+        relinked = self._reading.relinked_files
         for holder in self._in_graph.nodes("OoadClass"):
-            if not holder.has_fact(DESCRIBED_FACT):
+            if not holder.has_fact(DESCRIBED_FACT) and relinked.links(holder.source.file):
                 for name in holder.get_fact("held_fields") or {}:
                     self._link_field(holder, name)
 
@@ -152,19 +156,20 @@ class CallLinks:
         self._graph = reading.graph
         self._index = reading.code_index
 
-    def link(self) -> None:
+    def link(self) -> "list[Node] | None":
         """Record an ``invokes`` edge from each member to each member it calls, and a ``dependsOn`` edge from its class to
         each other class it reaches, and count on each class, by cause, the calls it could not join: for every member
         the graph holds on a whole read, and on a refresh for the members of the files it relinks (``RelinkedFiles``), every
-        other member's edges and counts staying as the graph holds them."""
+        other member's edges and counts staying as the graph holds them. Answer, on a refresh, each member linked again
+        that now calls other members than it did before, so what is driven through it is followed again; none on a
+        whole read, where every member is new."""
         in_graph = self._reading.in_graph
-        relinked = RelinkedFiles(self._reading)
+        relinked = self._reading.relinked_files
         classes = [node for node in in_graph.nodes("OoadClass") if relinked.links(node.source.file)]
         unjoined: dict[int, Counter] = {id(node): Counter() for node in classes}
         members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
         callers = [member for member in members if relinked.links(member.source.file)]
-        if relinked.is_partial:
-            self._forget_calls_of(callers)
+        called_before = self._forget_calls_of(callers) if relinked.is_partial else None
         for caller in callers:
             reach = self._index.file(caller.source.file).reach_of(self._index.span_of(caller))
             called = [member for member in dict.fromkeys(reach.members) if member is not caller]
@@ -181,13 +186,23 @@ class CallLinks:
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
+        return None if called_before is None else [caller for caller in callers if self._called_by(caller) != called_before.get(id(caller), set())]
 
-    def _forget_calls_of(self, callers: list["Node"]) -> None:
+    def _forget_calls_of(self, callers: list["Node"]) -> dict[int, set[str]]:
         """Drop the ``invokes`` edges each of callers recorded, which only this linking records from a member, so a
         member a refresh links again calls only what it reaches now: a call joined by a guess to the one member of its
-        name joins none once a second member of that name is read."""
+        name joins none once a second member of that name is read. Answer the node ids of what each called, by the
+        caller's id."""
         ids = {id(caller) for caller in callers}
-        self._reading.in_graph.edge_index.drop(lambda edge: edge.kind == "invokes" and id(edge.parent) in ids)
+        dropped = self._reading.in_graph.edge_index.drop(lambda edge: edge.kind == "invokes" and id(edge.parent) in ids)
+        called: dict[int, set[str]] = {}
+        for edge in dropped:
+            called.setdefault(id(edge.parent), set()).add(edge.child.node_id)
+        return called
+
+    def _called_by(self, caller: "Node") -> set[str]:
+        """The members caller calls, by their node ids, which a member read again keeps."""
+        return {edge.child.node_id for edge in self._graph.edges.from_parent("invokes", caller)}
 
     def _depend(self, owner: "Node", caller: "Node", reach: "SpanReach") -> None:
         """Record that owner depends on each other class caller reaches, with how it reaches it, through caller, and on

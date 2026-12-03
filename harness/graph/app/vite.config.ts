@@ -45,6 +45,8 @@ export default defineConfig({
   resolve: { alias: aliases },
   test: {
     environment: 'jsdom',
+    // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
   },
   server: {
     host: '::',
