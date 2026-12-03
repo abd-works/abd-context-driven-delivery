@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
+from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import NodeIdentity
@@ -680,24 +681,26 @@ class DomainDocuments:
         self._reading = reading
         self._held: dict[str, _DomainDocument] = {}
         # When each document held was last written, as it was when it was read: a document written since is read again.
-        self._written_at: dict[str, tuple[int, int]] = {}
+        self._documents_read = DocumentsRead()
 
     def hold(self, documents: list["_DomainDocument"]) -> None:
         """Hold documents, the ones a read read, in place of those held before."""
         self._held = {document.relative: document for document in documents}
-        self._written_at = {document.relative: _written_at(self._reading.root / document.relative) for document in documents}
+        self._documents_read.forget()
+        for document in documents:
+            self._documents_read.read(document.relative, self._reading.root / document.relative)
 
     def of(self, relative: str) -> "_DomainDocument | None":
         """The document at relative, its path from the root, as the read read it; none for a file that is no domain
         model the practice reads."""
         path = self._reading.root / relative
-        if relative in self._held and (not path.is_file() or _written_at(path) == self._written_at.get(relative)):
+        if relative in self._held and not self._documents_read.is_written_since(relative, path):
             return self._held[relative]
         if not path.is_file() or not self._reading.reads_model_document(path):
             return None
         # A document read again here was written since the read: a refresh read in a worker process hands this
         # process the document's nodes, not the map it read.
-        self._written_at[relative] = _written_at(path)
+        self._documents_read.read(relative, path)
         self._held[relative] = _DomainDocument(relative, path.read_text(encoding="utf-8"))
         return self._held[relative]
 
@@ -966,11 +969,3 @@ class _DescribedDomain:
         for (_context, name), aggregate in self._aggregates.items():
             if name in consumers:
                 self._edges.relate("consumers", node, aggregate)
-
-
-def _written_at(file: Path) -> tuple[int, int]:
-    """When file was last written, and its size; none of either for a file that is not there."""
-    if not file.is_file():
-        return (0, 0)
-    stat = file.stat()
-    return stat.st_mtime_ns, stat.st_size

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
+from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
@@ -349,7 +350,7 @@ class ModelDocuments:
         self._format: type[CleanEngineeringModel] = reading.practice.model_document_format
         self._models: dict[str, CleanEngineeringModel] = {}
         # When each document was last written, as it was when it was read: a document written since is read again.
-        self._written_at: dict[str, tuple[int, int]] = {}
+        self._documents_read = DocumentsRead()
         # The documents the last read read, by path from the source root: a refresh reads only some.
         self._read_now: list[str] = []
         # Whether the documents have been read for the graph the practice is in.
@@ -371,7 +372,7 @@ class ModelDocuments:
 
     def _read_document(self, file: Path, relative: str) -> None:
         """Read the model document at file, relative from the source root, each class at its card's lines."""
-        self._written_at[relative] = _written_at(file)
+        self._documents_read.read(relative, file)
         text = self._text_of(file)
         self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
 
@@ -406,7 +407,7 @@ class ModelDocuments:
         if relative not in self._models:
             return
         file = self._root / relative
-        if file.is_file() and _written_at(file) != self._written_at.get(relative):
+        if self._documents_read.is_written_since(relative, file):
             self._read_document(file, relative)
 
     def described_member(self, owner: str, name: str) -> Operation | Property | None:
@@ -443,9 +444,3 @@ class ModelDocuments:
             dirnames[:] = [name for name in dirnames if not skips_folder(name)]
             folders.add(Path(dirpath))
         return folders
-
-
-def _written_at(file: Path) -> tuple[int, int]:
-    """When file was last written, and its size: a change to either says it was written again."""
-    stat = file.stat()
-    return stat.st_mtime_ns, stat.st_size
