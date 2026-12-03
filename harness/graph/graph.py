@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator
 
@@ -881,7 +882,9 @@ class PracticeNodes:
         self._source_root: Path | None = None
         self._root: Node | None = None
         self._by_id: dict[str, Node] = {}
-        self._by_identity: dict[str, Node] = {}
+        # The nodes that carry each identity, in the order they were held: one node read from each format it is written
+        # in, which formats-share-identity reads to find a copied identity or a rename made in one format only.
+        self._by_identity: dict[str, list[Node]] = {}
         # The nodes by type. A type offered before any node of it is read holds none yet; the types keep the order
         # each was first offered or held, so the explorer lists them the same way in every process.
         self._by_type: dict[str, list[Node]] = {}
@@ -1014,11 +1017,20 @@ class PracticeNodes:
         """Find node by its identity from now on; nothing for a node no format gave one."""
         if node.identity:
             self.graph.build.changed()
-            self._by_identity[node.identity] = node
+            held = self._by_identity.setdefault(node.identity, [])
+            if node not in held:
+                held.append(node)
 
     def node_with_identity(self, identity: str) -> Node | None:
-        """The practice's node that carries identity, in whichever format it was read from; none when no node does."""
-        return self._by_identity.get(identity)
+        """The practice's node that carries identity, the first held of those read from each format it is written in;
+        none when no node does."""
+        held = self._by_identity.get(identity)
+        return held[0] if held else None
+
+    def nodes_with_identity(self, identity: str) -> list[Node]:
+        """Every node of the practice that carries identity, in the order they were held: the node as each format it
+        is written in reads it; none for an identity no node carries."""
+        return list(self._by_identity.get(identity, []))
 
     def release(self, node: Node) -> None:
         """Let go of node when the practice holds it, so another practice can take it; nothing when another node holds
@@ -1027,8 +1039,9 @@ class PracticeNodes:
             return
         self.graph.build.changed()
         del self._by_id[node.node_id]
-        if self._by_identity.get(node.identity) is node:
-            del self._by_identity[node.identity]
+        held = self._by_identity.get(node.identity, [])
+        if node in held:
+            held.remove(node)
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
@@ -1038,7 +1051,7 @@ class PracticeNodes:
         if dropped:
             self.graph.build.changed()
             self._by_id = {node_id: node for node_id, node in self._by_id.items() if id(node) not in dropped}
-            self._by_identity = {identity: node for identity, node in self._by_identity.items() if id(node) not in dropped}
+            self._by_identity = {identity: [node for node in held if id(node) not in dropped] for identity, held in self._by_identity.items()}
             self._by_type = {kind: [node for node in group if id(node) not in dropped] for kind, group in self._by_type.items()}
         return dropped
 
@@ -1085,8 +1098,12 @@ class PracticeLoading:
 
     def __init__(self, part: PracticeNodes) -> None:
         self._part = part
-        # The type and name of each node the last refresh dropped (``forget_files``).
-        self.forgotten_names: set[tuple[str, str]] = set()
+        # The type and name of each node the last refresh dropped (``forget_files``), counted, since one of two nodes of
+        # a name going changes what a call of that name reaches.
+        self.forgotten_names: Counter[tuple[str, str]] = Counter()
+        # The file of each node the last refresh kept that lost an edge to a node it dropped (``lost_edges``): what it
+        # reached there is worked out again.
+        self.unlinked_files: set[str] = set()
 
     def open(self, root: Path | None) -> None:
         """Read the practice from root, starting from its root node alone."""
@@ -1117,8 +1134,14 @@ class PracticeLoading:
         ]
         # What the refresh dropped, by type and name: a call elsewhere that named one of them may join another node now,
         # as one of two members of a name joins the other once its file is deleted.
-        self.forgotten_names = {(node.type, node.name) for node in forgotten}
+        self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
+        self.unlinked_files = set()
         return self._part.drop({id(node) for node in forgotten})
+
+    def lost_edge(self, node: Node) -> None:
+        """Keep that node, kept by the refresh, lost an edge to a node the refresh dropped."""
+        if node.source.file:
+            self.unlinked_files.add(node.source.file)
 
     def _under_any(self, file: str, folders: set[str]) -> bool:
         """Whether file, a path from the practice's source root, lies under one of folders, given from the same root."""

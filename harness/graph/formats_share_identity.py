@@ -22,25 +22,27 @@ class FormatsShareIdentity(PracticeGraphRule):
 
     slug = "formats-share-identity"
 
-    def check_practice(self, context: RuleCheckContext) -> list[Finding]:
-        """Every node of the practice that carries an identity, grouped by it: a practice that extends another, as DDD
-        extends Clean Engineering, runs the rule of the practice it extends on its own nodes too, so the practice's
-        schema, not the rule's node types, says which nodes the findings are kept on."""
-        by_identity: dict[str, list[Node]] = {}
-        for node in context.nodes():
-            if node.identity:
-                by_identity.setdefault(node.identity, []).append(node)
-        return [finding for carried in by_identity.values() if len(carried) > 1 for finding in self._found_among(carried)]
+    def applies_to(self, node_type: str) -> bool:
+        """Every node type the practice's schema lists the rule on: a practice that extends another, as DDD extends
+        Clean Engineering, runs the rule of the practice it extends on its own types too, so the schema, not the node
+        types one practice's rule names, says where it runs."""
+        return True
 
-    def _found_among(self, carried: list[Node]) -> list[Finding]:
-        """What breaks among the nodes that carry one identity, each found on a node after the first that carries it."""
-        first, *others = carried
-        found: list[Finding] = []
-        for node in others:
-            if node.source.file == first.source.file:
-                found.append(Finding(node, f"{node.type} {node.name!r} carries the identity {node.identity} that {first.type} {first.name!r} carries in the same file; give it an identity of its own."))
-            elif node.type != first.type:
-                found.append(Finding(node, f"identity {node.identity} is a {first.type} in {first.source.file} and a {node.type} in {node.source.file}; one identity is one node."))
-            elif node.name != first.name:
-                found.append(Finding(node, f"{node.type} {node.identity} is called {first.name!r} in {first.source.file} and {node.name!r} in {node.source.file}; carry the rename into the other format."))
-        return found
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        """What breaks between node and the first node held that carries its identity, read from the practice's index of
+        identities, which the graph keeps as it holds each node: nothing for the first, or for a node that carries none."""
+        if not node.identity:
+            return []
+        carried = context.practice.reading.in_graph.nodes_with_identity(node.identity)
+        if not carried or carried[0] is node:
+            return []
+        return self._found_against(carried[0], node)
+
+    def _found_against(self, first: Node, node: Node) -> list[Finding]:
+        if node.source.file == first.source.file:
+            return [Finding(node, f"{node.type} {node.name!r} carries the identity {node.identity} that {first.type} {first.name!r} carries in the same file; give it an identity of its own.")]
+        if node.type != first.type:
+            return [Finding(node, f"identity {node.identity} is a {first.type} in {first.source.file} and a {node.type} in {node.source.file}; one identity is one node.")]
+        if node.name != first.name:
+            return [Finding(node, f"{node.type} {node.identity} is called {first.name!r} in {first.source.file} and {node.name!r} in {node.source.file}; carry the rename into the other format.")]
+        return []

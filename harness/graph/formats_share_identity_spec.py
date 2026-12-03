@@ -9,14 +9,17 @@ from harness.graph.graph import Node, Source
 from harness.graph.saved_graph import NodeIdentity
 
 
-class _Nodes:
-    """What the rule reads of a practice: its nodes."""
+class _Practice:
+    """What the rule reads of a practice: its index of the nodes that carry each identity, held in order."""
 
     def __init__(self, *nodes: Node) -> None:
         self._nodes = list(nodes)
+        self.practice = self
+        self.reading = self
+        self.in_graph = self
 
-    def nodes(self, type: str | None = None) -> list[Node]:
-        return self._nodes
+    def nodes_with_identity(self, identity: str) -> list[Node]:
+        return [node for node in self._nodes if node.identity == identity]
 
 
 def _node(type: str, name: str, identity: str, file: str) -> Node:
@@ -24,7 +27,8 @@ def _node(type: str, name: str, identity: str, file: str) -> Node:
 
 
 def _found(*nodes: Node) -> list[str]:
-    return [finding.message for finding in FormatsShareIdentity().check_practice(_Nodes(*nodes))]
+    practice = _Practice(*nodes)
+    return [finding.message for node in nodes for finding in FormatsShareIdentity().check(node, practice)]
 
 
 with description("formats-share-identity across a practice's files"):
