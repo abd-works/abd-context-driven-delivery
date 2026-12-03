@@ -238,10 +238,11 @@ for_file(file: Path): FormatAdapter
 	// a new model of the format that reads the file
 read(paths, request: RenderRequest): Any
 	// what a render converts from files: their text, read through the session's project
-drawn_from_graph(paths, request: RenderRequest): ObjectModel | None
-	// the model the session's knowledge graph holds of the files, each part carrying its links, for a format that draws
-	// links, the graph refreshed with exactly those files and the files its practices read with them, never made
-	// current whole; none here, and for a practice whose formats draw none
+graph_drawn(paths, request: RenderRequest): RenderRequest
+	// request drawing the model the session's knowledge graph holds of the files (drawn), each part carrying its links,
+	// for a format that draws links or whose whole model the graph holds, and, when keeps_target_by_graph, the model it
+	// holds of the file written over (held); the graph refreshed with exactly those files, the target and the files its
+	// practices read with them, never made current whole; unchanged in no session or when the graph holds none of them
 render(request: RenderRequest): Rendered
 	Interaction:
 		# no adapters: hand the request to the companion's practice
@@ -275,18 +276,24 @@ draws_links_of(model: ObjectModel): bool
 ## Written (frozen)
 
 What an adapter is handed of the file a render writes: previous (its text now, or each file's text by path for a
-format written as several files) and folder (where the files it links to are), or None.
+format written as several files), folder (where the files it links to are), or None, and held (the model the knowledge
+graph holds of the file, or None).
+----
+model_written_over(adapter: FormatAdapter): ObjectModel
+	// held, else previous parsed by adapter: an adapter writing over a file keeps what it holds by this, never a
+	// parse of its own
 
 ## RenderRequest (frozen)
 
-format, content, source, previous, folder, fidelity, drawn
+format, content, source, previous, folder, fidelity, drawn, written_over, held
 	// drawn: the model the session's knowledge graph holds of what is rendered, its parts carrying their links; none
 	// when the graph holds no node of it, or the format draws no link
+	// written_over: the file the render is written over; held: the model the graph holds of it, handed on as Written.held
 ----
 written: Written
-from_files(fidelity, format, paths, source, previous): RenderRequest
+from_files(fidelity, format, paths, source, previous, written_over): RenderRequest
 	// what it converts read from the files at paths, in the folder the first one is or sits in, and what the graph
-	// holds of them (PracticeFormats.drawn_from_graph)
+	// holds of them and of the file written over (PracticeFormats.graph_drawn)
 render(): Rendered
 	-> fidelity.practice_guidance.formats.render(self)
 

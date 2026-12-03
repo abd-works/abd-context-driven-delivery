@@ -66,11 +66,12 @@ class MarkdownUxMap(UxMap):
         """canonical's context: copied into a markdown map, which writes itself. The context file as it is now is
         written onto instead of replaced: every line a person wrote stays where it is, the invariants and notes the
         file lacks are added after the ones it holds, and the scope line says the scope canonical has. A source that
-        holds no scope, invariant, or note, such as the drawing, leaves the file as it is."""
+        holds no scope, invariant, or note, such as the drawing, leaves the file as it is. What the file holds is the map
+        the knowledge graph holds of it (``Written.model_written_over``)."""
         context = self.copy_of(canonical)
         if not written.previous:
             return context.save()
-        return context._written_onto(written.previous, self.parse(written.previous))
+        return context._written_onto(written.previous, written.model_written_over(self))
 
 
     def _written_onto(self, previous: str, held: UxMap) -> str:

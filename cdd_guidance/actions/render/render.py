@@ -139,7 +139,7 @@ class Render(GuidanceAction):
             return AnsweredContent(worked.render_files(format, paths, source))
         if not isinstance(worked, FidelityGuidance):
             return saved.save(worked.render_files(format, paths, source, saved.previous))
-        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous)))
+        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)))
 
     def _with_supplement_records(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
         """result, a render of files at worked, naming what the supplements of the fidelity keep in the session about

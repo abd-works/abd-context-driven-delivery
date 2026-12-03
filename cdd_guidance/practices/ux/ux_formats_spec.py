@@ -1,0 +1,102 @@
+"""UX's formats take a render's maps from the knowledge graph: a UX map file the graph's reading read, such as the UX
+context or a board, is rendered from the map the reading keeps of it, and a render written over a UX map file the graph
+read keeps what that file holds by the map the reading keeps of it, so neither file is parsed again by the render."""
+
+from pathlib import Path
+
+from expects import be_none, equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.ux.model.markdown.nodes import MarkdownUxMap
+from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
+from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
+from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.rule_fixture import RuleFixture
+from harness.guidance.practice_formats import RenderRequest, Written
+from harness.markdown.format import Format
+
+_CONTEXT = "ux/.context/ux-context.md"
+_BOARD = "ux/.context/ux-map.whiteboard"
+_UX_CONTEXT = "# UX context\n\nScope: Browse Books\n\n## Invariants\n- A Book has one price.\n\n## Notes\n- Checkout is one page.\n"
+_PERSONS_LINK = "[View Book](story_tests/shop/view_book_story.test.md#story-view-book)"
+
+
+def bookshop() -> UxMap:
+    """Book Details, whose region Add To Cart holds Quantity."""
+    ux_map = UxMap.create("Bookshop")
+    details = Screen("Book Details", 0)
+    region = Region("Add To Cart", 0)
+    region.append_control(Control("Quantity", 0))
+    details.append_region(region)
+    ux_map.append_screen(details)
+    return ux_map
+
+
+def board_a_person_worked_on() -> str:
+    """The bookshop's board, with a story a person wrote on the Quantity card."""
+    held = bookshop()
+    held.find_screen("Book Details").regions[0].controls[0].show_story(_PERSONS_LINK)
+    return WhiteboardUxMap.create().render(held)
+
+
+with description("UX's formats") as self:
+    with before.all:
+        self.formats = Ux(fidelity="ia").formats
+        self.fixture = RuleFixture(Ux, {_CONTEXT: _UX_CONTEXT, _BOARD: board_a_person_worked_on()})
+        self.reading = self.fixture.practice.reading
+
+    with context("rendering the UX context the graph read"):
+        with it("should take the map the knowledge graph holds of it"):
+            expect(self.formats.draws_from_graph(Format("drawio"), [self.fixture.root / _CONTEXT])).to(equal(True))
+
+        with it("should write what its text writes"):
+            drawn = self.formats.drawn_in(self.reading.graph, [self.fixture.root / _CONTEXT])
+            from_graph = self.formats.render(RenderRequest(Format("markdown"), _UX_CONTEXT, Format("markdown"), drawn=drawn)).content
+            from_text = self.formats.render(RenderRequest(Format("markdown"), _UX_CONTEXT, Format("markdown"))).content
+            expect(from_graph).to(equal(from_text))
+
+    with context("rendering a board the graph read"):
+        with it("should take the map the knowledge graph holds of it, though it is a drawing"):
+            expect(self.formats.draws_from_graph(Format("markdown"), [self.fixture.root / _BOARD])).to(equal(True))
+
+        with it("should take the screens the board draws"):
+            drawn = self.formats.drawn_in(self.reading.graph, [self.fixture.root / _BOARD])
+            expect([screen.name for screen in drawn.screens]).to(equal(["Book Details"]))
+
+    with context("rendering a markdown file that is no UX map"):
+        with it("should read the file itself"):
+            expect(self.formats.draws_from_graph(Format("drawio"), [Path("README.md")])).to(equal(False))
+
+    with context("rendering a UX context changed since the graph's reading read it in this process"):
+        with before.all:
+            fixture = RuleFixture(Ux, {_CONTEXT: _UX_CONTEXT})
+            self.formats.drawn_in(fixture.practice.reading.graph, [fixture.root / _CONTEXT])
+            (fixture.root / _CONTEXT).write_text(_UX_CONTEXT + "- The shop ships worldwide.\n", encoding="utf-8")
+            self.drawn = self.formats.drawn_in(fixture.practice.reading.graph, [fixture.root / _CONTEXT])
+
+        with it("should take the map the file holds now"):
+            expect(self.drawn.context.notes).to(equal(["Checkout is one page.", "The shop ships worldwide."]))
+
+    with context("rendering a mockup onto a board the graph read"):
+        with before.all:
+            board = self.fixture.root / _BOARD
+            self.held = self.formats.drawn_in(self.reading.graph, [board])
+            previous = board.read_text(encoding="utf-8")
+            request = RenderRequest(Format("whiteboard"), bookshop(), held=self.held, previous=previous)
+            self.rendered = WhiteboardUxMap.create().parse(self.formats.render(request).content)
+
+        with it("should keep the story the person wrote on a card, from the map the graph holds of the board"):
+            expect(self.rendered.find_screen("Book Details").regions[0].controls[0].story_keys).to(equal([_PERSONS_LINK]))
+
+        with it("should hand the adapter the map the graph holds of the board"):
+            expect(RenderRequest(Format("whiteboard"), held=self.held).written.held).to(equal(self.held))
+
+    with context("rendering onto a UX context with no knowledge graph"):
+        with it("should read the file written over itself"):
+            rendered = MarkdownUxMap.create().render(MarkdownUxMap.create().parse(_UX_CONTEXT), Written(_UX_CONTEXT))
+            expect(rendered).to(equal(_UX_CONTEXT))
+
+    with context("rendering onto a file the graph holds no map of"):
+        with it("should hand the adapter no map"):
+            expect(RenderRequest(Format("whiteboard"), previous="{}").written.held).to(be_none)

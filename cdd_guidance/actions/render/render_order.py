@@ -39,8 +39,9 @@ class RenderFailed(RuntimeError):
 class RenderOrderDocument(TypedDict):
     """A render order as the server writes it for the worker: the fidelity to render at, by its slug, and the module
     that registers its practice; the format to write; the text to convert and the format it is in; the target file as
-    it is now; the folder the files it links to are in; and the model the knowledge graph holds of the files, in the
-    practice's JSON format, empty when the render draws none."""
+    it is now; the folder the files it links to are in; the model the knowledge graph holds of the files, in the
+    practice's JSON format, empty when the render draws none; and the model it holds of the target file, empty when the
+    render keeps the target by none."""
 
     fidelity: str
     module: str
@@ -50,6 +51,7 @@ class RenderOrderDocument(TypedDict):
     previous: str
     folder: str
     drawn: str
+    held: str
 
 
 class RenderOrder:
@@ -73,6 +75,7 @@ class RenderOrder:
             "previous": request.previous,
             "folder": request.folder,
             "drawn": formats.drawn_order(request.drawn) if request.drawn is not None else "",
+            "held": formats.drawn_order(request.held) if request.held is not None else "",
         })
 
     @classmethod
@@ -91,12 +94,15 @@ class RenderOrder:
 
     def request_at(self, fidelity: FidelityGuidance) -> RenderRequest:
         """The render the order asks for, at fidelity, the fidelity the worker made from the order's slug, drawing the
-        model the order hands over when it hands one."""
+        model the order hands over when it hands one, and keeping the target by the model it hands of the target."""
         document = self._document
+        formats = fidelity.practice_guidance.formats
         request = RenderRequest(Format(document["format"]), document["content"], Format(document["source"]), document["previous"], document["folder"], fidelity)
+        if document["held"]:
+            request = replace(request, held=formats.drawn_from_order(document["held"], request))
         if not document["drawn"]:
             return request
-        return replace(request, drawn=fidelity.practice_guidance.formats.drawn_from_order(document["drawn"], request))
+        return replace(request, drawn=formats.drawn_from_order(document["drawn"], request))
 
     @property
     def text(self) -> str:

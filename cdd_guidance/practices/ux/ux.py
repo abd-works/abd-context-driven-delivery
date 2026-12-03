@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import os
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
@@ -84,7 +85,26 @@ class UxFolderSearch:
 
 class UxFormats(PracticeFormats):
     """The formats UX reads and writes: the UX map's, each through its adapter, and the view formats of its front-end
-    code fidelity (typescript, javascript), which render into each other and into no format of the UX map."""
+    code fidelity (typescript, javascript), which render into each other and into no format of the UX map. The graph's
+    UX reading keeps the map of every UX map file it reads, a drawing or a board as much as the UX context, so a render
+    of one draws that map, and a render written over one keeps what the file holds by that map; neither file is read
+    again by the render."""
+
+    graph_reads_drawings = True
+    keeps_target_by_graph = True
+
+    def drawn_in(self, graph: Any, files: list[Path]) -> UxMap | None:
+        """The map graph's UX reading holds of the one UX map file among files; none when graph reads no UX, or the
+        file holds no UX map."""
+        loaded = graph.practices.loaded(type(self._practice))
+        if loaded is None or len(files) != 1:
+            return None
+        reading = loaded.reading
+        return reading.maps.of(os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/"))
+
+    def graph_holds_whole_model(self, files: list[Path]) -> bool:
+        """Whether files are one UX map file, whose whole map the reading keeps as it read it (``UxMapsRead.of``)."""
+        return len(files) == 1 and self._practice.reading.reads_map_file(files[0])
 
     @property
     def view_formats(self) -> frozenset[Format]:

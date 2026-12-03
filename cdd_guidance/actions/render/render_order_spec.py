@@ -146,3 +146,25 @@ with description("a render order for a domain model the server drew from the kno
     with it("should hand the worker the document read as the DDD reading reads it, each class card at its building block's place"):
         cards = lambda drawn: [(oclass.name, oclass.node_place) for aggregate in drawn.every_aggregate for oclass in aggregate.classes]
         expect(cards(self.crossed.drawn)).to(equal(cards(self.drawn)))
+
+
+with description("a render order written over a UX map file the knowledge graph read") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
+        from cdd_guidance.practices.ux.model.ux_map import UxMap
+        from cdd_guidance.practices.ux.ux import Ux
+
+        held = UxMap.create("Bookshop")
+        details = Screen("Book Details", 0)
+        region = Region("Add To Cart", 0)
+        quantity = Control("Quantity", 0)
+        quantity.show_story("[View Book](story_tests/shop/view_book_story.test.md#story-view-book)")
+        region.append_control(quantity)
+        details.append_region(region)
+        held.append_screen(details)
+        fidelity = Ux(fidelity="ia").fidelities.current
+        self.crossed = _crossed(RenderRequest(Format("drawio"), "", Format("markdown"), fidelity=fidelity, held=held))
+
+    with it("should hand the worker the map the graph holds of the file, with what each control serves"):
+        quantity = self.crossed.held.find_screen("Book Details").regions[0].controls[0]
+        expect(quantity.story_keys).to(equal(["[View Book](story_tests/shop/view_book_story.test.md#story-view-book)"]))

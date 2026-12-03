@@ -139,7 +139,7 @@ Where a story map was opened in a session: its file, the session's stories, `sho
 
 ## GraphStoryMap
 
-The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what a render that draws links draws (*StoriesFormats.drawn_from_graph*). Each node sits at the path a read of one file by itself gives it, so an edit, which still goes through the map read from the file, finds the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
+The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what a render that draws links draws (*StoriesFormats.graph_drawn*). Each node sits at the path a read of one file by itself gives it, so an edit, which still goes through the map read from the file, finds the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
 
 + GraphStoryMap(tree: StoryTree, paths: list[Path], project: Path)
 	// the files, or the folders whose files, the map is made of

@@ -221,13 +221,14 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
         """canonical drawn as a board. Drawn over a previous board, it loses nothing that board holds: each element
         stays where people put it, a card keeps the stories, scenarios, and steps a person wrote on it beside what
         canonical's control serves, and every element canonical does not draw (a card or a screen a person added or
-        canonical has since lost, a note stuck on the board) stays as it was."""
+        canonical has since lost, a note stuck on the board) stays as it was. What the board serves is the map the
+        knowledge graph holds of it (``Written.model_written_over``)."""
         drawn = self.copy_of(canonical)
         if not written.previous:
             return drawn.board().save()
         before = Whiteboard.from_text(written.previous)
         if any(element.role == "screen" for element in before.sections):
-            drawn.keep_served_by(self.parse(written.previous))
+            drawn.keep_served_by(written.model_written_over(self))
         board = drawn.board().keep_places(before)
         for element in before.elements:
             if board.element(element.id) is None:

@@ -40,10 +40,18 @@ class Written:
     """What a format's adapter is handed of the file a render is written to: the file as it is now (``previous``), whose
     layout a drawing keeps and whose own words a document keeps, and the folder the files it links to are in
     (``folder``). A format written as several files, such as story tests in code, is handed each file's text by its
-    path. It is the part of a *RenderRequest* an adapter is allowed to see, so no adapter is handed the fidelity."""
+    path. It is the part of a *RenderRequest* an adapter is allowed to see, so no adapter is handed the fidelity. For a
+    file the session's knowledge graph reads as a model, such as a UX map's board, it carries the model the graph holds
+    of the file (``held``), so the adapter keeps what the file holds without reading it again."""
 
     previous: str | dict[str, str] = ""
     folder: Path | None = None
+    held: Any = None
+
+    def model_written_over(self, adapter: FormatAdapter) -> Any:
+        """The model of the file written over: the one the knowledge graph holds of it, else, for a render made with no
+        graph, such as one in no session, previous read by adapter."""
+        return self.held if self.held is not None else adapter.parse(self.previous)
 
 
 class FormatAdapter:
@@ -318,6 +326,10 @@ class RenderRequest:
     # The model the session's knowledge graph holds of what is rendered, each part carrying its links, which the render
     # draws in place of the model content reads to; none when the graph holds no node of it, or the format draws no link.
     drawn: ObjectModel | None = None
+    # The target file, whose text is previous; and the model the session's knowledge graph holds of it, which the render
+    # keeps what the file holds by in place of reading it again; none when the graph reads no model from the file.
+    written_over: str = ""
+    held: ObjectModel | None = None
 
     @property
     def source_format(self) -> Format:
@@ -333,20 +345,21 @@ class RenderRequest:
     def written(self) -> Written:
         """What the adapter that writes this render is handed: the target file as it is now and the folder the files it
         links to are in."""
-        return Written(self.previous, Path(self.folder) if self.folder else None)
+        return Written(self.previous, Path(self.folder) if self.folder else None, self.held)
 
     @classmethod
-    def from_files(cls, fidelity: FidelityGuidance, format: str, paths: NamedPaths, source: str | None = None, previous: str = "") -> RenderRequest:
+    def from_files(cls, fidelity: FidelityGuidance, format: str, paths: NamedPaths, source: str | None = None, previous: str = "", written_over: Path | None = None) -> RenderRequest:
         """The render of the files at paths into format at fidelity, with what it converts read from them, read from the
         project of the session its practice works in, in source, else in the format the fidelity works in. previous is
-        the target file as it is now, whose layout a diagram keeps. A format that draws links, such as a story map
-        linking to each story's file, draws the model the session's knowledge graph holds of the files
-        (``drawn_from_graph``), whose parts carry their links, written from the folder the first path is, or sits in."""
+        the target file as it is now, whose layout a diagram keeps, and written_over is where it is. A format that draws
+        links, such as a story map linking to each story's file, draws the model the session's knowledge graph holds of
+        the files, whose parts carry their links, written from the folder the first path is, or sits in; and a target the
+        graph reads a model from is kept by that model (``graph_drawn``)."""
         folder = _folder_holding(paths, fidelity.practice_guidance.session)
-        request = cls(Format(format), source=Format(source), previous=previous, folder=folder, fidelity=fidelity)
+        request = cls(Format(format), source=Format(source), previous=previous, folder=folder, fidelity=fidelity, written_over=str(written_over or ""))
         formats = fidelity.practice_guidance.formats
         read = replace(request, content=formats.read(paths, request))
-        return replace(read, drawn=formats.drawn_from_graph(paths, read))
+        return formats.graph_drawn(paths, read)
 
     def render(self) -> Rendered:
         """What this request renders to, through the formats of its fidelity's practice."""
@@ -467,22 +480,38 @@ class PracticeFormats:
         reading reads, the same table ``for_file`` picks a format from."""
         return frozenset(suffix for name in self._named for suffix in getattr(self.adapter_class(name), "suffixes", ()))
 
-    def drawn_from_graph(self, paths: NamedPaths, request: RenderRequest) -> ObjectModel | None:
-        """The model the session's knowledge graph holds of the files at paths, each part carrying the links its node
-        gives it (``drawn_in``), for a format that draws links of those files; none in no session, for a format that
-        draws none, for a drawing read back, which the graph reads from the document beside it rather than from the
-        drawing, or when the graph holds nothing of the files. The graph is refreshed with exactly those files, and the
-        files its practices read together with them, such as a story map's story files, as they are now: a drawing of
-        one file never makes the whole graph current, which with no saved graph to use reads every practice over the
-        whole working copy (defect #118)."""
+    # Whether the graph's reading of this practice reads a drawing in one of its formats as a model of its own, as UX
+    # reads a board; else the graph reads a drawing from the document beside it, so a render of a drawing reads it.
+    graph_reads_drawings = False
+    # Whether a render written over a file whose whole model the graph's reading holds keeps what the file holds by that
+    # model (``Written.held``) rather than by reading the file again, as UX's maps do.
+    keeps_target_by_graph = False
+
+    def graph_drawn(self, paths: NamedPaths, request: RenderRequest) -> RenderRequest:
+        """request, drawing the model the session's knowledge graph holds of the files at paths, each part carrying the
+        links its node gives it (``drawn_in``), for a format that draws links of them or whose whole model the graph
+        holds; and, for a practice that keeps a target by the graph (``keeps_target_by_graph``), keeping what the file
+        it is written over holds by the model the graph holds of that file (``held``). Nothing is drawn in no session,
+        for a drawing read back, which the graph reads from the document beside it unless the practice reads its
+        drawings itself (``graph_reads_drawings``), or when the graph holds nothing of the files. The graph is refreshed
+        with exactly those files and the target, and the files its practices read together with them, such as a story
+        map's story files, as they are now: a drawing of one file never makes the whole graph current, which with no
+        saved graph to use reads every practice over the whole working copy (defect #118)."""
         session = self._practice.session
-        if session is None or request.format not in self or request.source_format.group == _DIAGRAMS:
-            return None
-        files = [session.paths.path_named(str(entry)) for entry in ([paths] if isinstance(paths, str) else paths or [])]
-        if not files or not self.draws_from_graph(request.format, files):
-            return None
-        session.graph.refresh([str(file) for file in files], CALLS_BEING_ANSWERED.current)
-        return self.drawn_in(session.graph, files)
+        if session is None or request.format not in self:
+            return request
+        drawn = self._drawn_files([session.paths.path_named(str(entry)) for entry in ([paths] if isinstance(paths, str) else paths or [])], request)
+        target = [session.paths.path_named(request.written_over)] if request.written_over and self.keeps_target_by_graph else []
+        kept = target if target and self.graph_holds_whole_model(target) else []
+        if not drawn and not kept:
+            return request
+        session.graph.refresh([str(file) for file in [*drawn, *kept]], CALLS_BEING_ANSWERED.current)
+        return replace(request, drawn=self.drawn_in(session.graph, drawn) if drawn else None, held=self.drawn_in(session.graph, kept) if kept else None)
+
+    def _drawn_files(self, files: list[Path], request: RenderRequest) -> list[Path]:
+        """files, when request draws the model the graph holds of them; else none."""
+        read_back = request.source_format.group == _DIAGRAMS and not self.graph_reads_drawings
+        return files if files and not read_back and self.draws_from_graph(request.format, files) else []
 
     def draws_from_graph(self, format: Format, files: list[Path]) -> bool:
         """Whether a render of files into format takes the model the session's knowledge graph holds of them: when

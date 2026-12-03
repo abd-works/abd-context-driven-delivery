@@ -486,9 +486,10 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
         previous is the drawing as it is now: a source that holds no screen, such as the UX context file, has nothing
         to draw, so a drawing that holds screens stays as it is rather than being written over with an empty one. A
         drawing that holds what canonical does not (a screen, a region, a control, a transition, a story or a domain
-        term a person drew) keeps it: the drawing is laid out again, and nothing it showed is left out."""
+        term a person drew) keeps it: the drawing is laid out again, and nothing it showed is left out. What the
+        drawing holds is the map the knowledge graph holds of it (``Written.model_written_over``)."""
         previous = written.previous
-        held = self.parse(previous) if previous else None
+        held = written.model_written_over(self) if previous else None
         if held is not None and not canonical.screens and held.screens:
             return previous
 

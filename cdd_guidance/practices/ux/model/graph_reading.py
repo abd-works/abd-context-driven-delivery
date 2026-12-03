@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
 
 from harness.agent_tools.progress import report_progress
+from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
@@ -90,6 +91,16 @@ class UxReading(PracticeReading):
     def root(self) -> Path:
         """The folder the practice reads its UX maps from."""
         return Path(self.in_graph.source_root)
+
+    @cached_property
+    def maps(self) -> UxMapsRead:
+        """The map each UX map file read holds, as the reading read it, which a render draws from."""
+        return UxMapsRead(self)
+
+    def reads_map_file(self, file: Path) -> bool:
+        """Whether file is one a format of the practice reads as a UX map, such as the UX context or a board of
+        screens; another markdown file or board is another practice's."""
+        return _UxMapFiles(self).format_of(Path(file)) is not None
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root, in a ``.context`` or not, with an ending one of the practice's map formats reads: each
@@ -208,9 +219,16 @@ class _UxMapFiles:
     def found(self) -> Iterator[_UxMapFile]:
         root = self._reading.root.resolve()
         for path in self._candidates(root):
-            format = self._format_of(path)
+            format = self.format_of(path)
             if format is not None:
                 yield _UxMapFile(path.relative_to(root).as_posix(), format[1], format[0])
+
+    def map_file(self, path: Path) -> _UxMapFile | None:
+        """The UX map file at path, named from the root; none for a file no format reads as a map, or not there."""
+        format = self.format_of(path)
+        if format is None:
+            return None
+        return _UxMapFile(os.path.relpath(path.resolve(), self._reading.root.resolve()).replace("\\", "/"), format[1], format[0])
 
     def _candidates(self, root: Path) -> list[Path]:
         """Each file under root with an ending some format reads, in a fixed order."""
@@ -225,7 +243,7 @@ class _UxMapFiles:
             found.extend(Path(folder) / name for name in names if Path(name).suffix.lower() in suffixes)
         return sorted(found)
 
-    def _format_of(self, path: Path) -> tuple[UxMap, str] | None:
+    def format_of(self, path: Path) -> tuple[UxMap, str] | None:
         """The format that says path is its own, with the file's text, a byte that is not UTF-8 read as a replacement
         character, so a map saved in another code page is still read, or kept among the files that could not be; none
         for a file no format reads, or one gone since the scan listed it."""
@@ -249,6 +267,7 @@ class _RecordedMap:
 
     def record(self) -> None:
         ux_map = self._file.parsed()
+        self._reading.maps.hold(self._file.relative, ux_map)
         nodes = ux_map.subtree()
         paths = {id(ux_map): ""}
         for node in nodes[1:]:
@@ -295,6 +314,34 @@ class _RecordedMap:
         if isinstance(node, Screen):
             return [("chromeOf", node.chrome_of)] if node.chrome_of is not None else []
         return []
+
+
+class UxMapsRead:
+    """The map each UX map file holds, as the UX reading read it, by the file's path from the reading's root: a render
+    of the file, or written over it, draws from it rather than reading the file again. A refresh read in a worker
+    process hands this process the map's nodes but not the map it read, and a graph read back from a saved file read no
+    file here, so a file written since, or never read here, is read again (*DocumentsRead*)."""
+
+    def __init__(self, reading: UxReading) -> None:
+        self._reading = reading
+        self._held: dict[str, UxMap] = {}
+        self._read = DocumentsRead()
+
+    def hold(self, relative: str, ux_map: UxMap) -> None:
+        """Keep ux_map as the map the file at relative, named from the root, holds: the reading just read it."""
+        self._held[relative] = ux_map
+        self._read.read(relative, self._reading.root / relative)
+
+    def of(self, relative: str) -> UxMap | None:
+        """The map the file at relative, named from the root, holds; none for a file that holds no UX map."""
+        file = self._reading.root / relative
+        if relative in self._held and not self._read.is_written_since(relative, file):
+            return self._held[relative]
+        found = _UxMapFiles(self._reading).map_file(file)
+        if found is None:
+            return self._held.get(relative)
+        self.hold(relative, found.parsed())
+        return self._held[relative]
 
 
 class _LinksAcrossPractices:
