@@ -57,6 +57,8 @@ class CardLines:
             member.end_line = line
         for operation in oclass.operations:
             operation.line_count = 1
+        for concept in oclass.concepts:
+            concept.line = self._concept_line(concept.name, card)
         oclass.source_facts.take_lines(self._lines)
 
     def card_of(self, name: str) -> tuple[int, int] | None:
@@ -83,6 +85,13 @@ class CardLines:
     def _member_line(self, name: str, card: tuple[int, int]) -> int:
         """The line in the card that declares the member called name; the card's heading when none does."""
         pattern = re.compile(_MEMBER_LINE.format(name=re.escape(name)))
+        first, last = card
+        return next((number for number in range(first + 1, last + 1) if pattern.match(self._lines[number - 1])), first)
+
+    def _concept_line(self, name: str, card: tuple[int, int]) -> int:
+        """The line in the card that names the concept called name, its `// Lines` heading; the card's heading when none
+        does."""
+        pattern = re.compile(rf"^//\s*{re.escape(name)}\s*$")
         first, last = card
         return next((number for number in range(first + 1, last + 1) if pattern.match(self._lines[number - 1])), first)
 

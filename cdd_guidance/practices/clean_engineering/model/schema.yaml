@@ -77,6 +77,7 @@ class:
   relationships?: [relationship]
   demonstratedThrough?: [example | observation]
   participants?: [operation | property]
+  concepts?: [concept]
   where:
     - id is the module id, then this class name, joined by dots
     - a class exists when a property, an instance, and a subtype do not fit
@@ -116,6 +117,19 @@ class:
     - delete-unused-classes
     - check-use-the-graph-cannot-see
     - connect-disconnected-classes
+    - gather-members-by-concept
+
+concept:
+  fidelity: model
+  id: dotPath
+  name: string
+  belongsTo: class
+  groups?: [operation | property]
+  where:
+    - id is the class id, then this concept name, joined by dots
+    - name is the class's responsibility bullet the members serve
+  rules:
+    - gather-members-by-concept
 
 relationship:
   fidelity: model
@@ -135,7 +149,6 @@ operation:
   id: dotPath
   name: string
   belongsTo: class
-  concept?: string
   parameters?: [parameter]
   returnType: class | string
   body?: string
@@ -185,7 +198,6 @@ property:
   id: dotPath
   name: string
   belongsTo: class
-  concept?: string
   type: string
   value?: string
   hasType?: class

@@ -82,6 +82,15 @@ def python_example_pair(slug: str) -> RulePair:
     return rule_pair(slug, faulty_path.read_text(encoding="utf-8"), repaired_path.read_text(encoding="utf-8"), lang="python")
 
 
+def model_document_example_pair(slug: str) -> RulePair:
+    """The rule's faulty and repaired model documents, the examples its guidance shows, each read as the model document
+    of the fixture's folder (``example/.context/example-model.md``)."""
+    root = _PRACTICE / "model" / "markdown" / "_examples" / slug
+    documents = (root / "faulty" / "faultyAsset-model.md", root / "repaired" / "repairedAsset-model.md")
+    faulty, repaired = (practice_from_files({f"{FIXTURE_FOLDER}/.context/example-model.md": path.read_text(encoding="utf-8")}) for path in documents)
+    return RulePair(BY_SLUG[slug], faulty, repaired)
+
+
 def _example_files(folder: Path) -> dict[str, str]:
     """The example's asset plus its `.context` files, placed in one fixture folder."""
     return {f"{FIXTURE_FOLDER}/{relative}": text for relative, text in _project_files(folder).items()}

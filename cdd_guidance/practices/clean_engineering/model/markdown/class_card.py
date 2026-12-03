@@ -98,7 +98,7 @@ class ClassCard:
         intent, constructor_line, constructor_notes = self._read_head(head)
         oclass.intent = intent
         if any(_names_a_concept(line) for line in members.splitlines()):
-            properties, operations = self._read_sections(members)
+            properties, operations = self._read_sections(oclass, members)
         else:
             props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
             properties, operations = self._read_properties(props_text), self._read_operations(ops_text)
@@ -139,17 +139,18 @@ class ClassCard:
                 constructor.add_invariant(note)
         return constructors
 
-    def _read_sections(self, text: str) -> Tuple[List[Property], List[Operation]]:
+    def _read_sections(self, oclass: OoadClass, text: str) -> Tuple[List[Property], List[Operation]]:
         """The properties and operations of members gathered into one section for each concept: each `// concept` line
-        opens a section, and each member line in it is an operation when its name is followed by its parameters, else a
-        property; the notes and calls under a member are its own."""
+        opens a section, which makes oclass's concept of that name even when no member follows it, and each member line
+        in it is an operation when its name is followed by its parameters, else a property, grouped under the concept;
+        the notes and calls under a member are its own."""
         props: List[Property] = []
         ops: List[Operation] = []
-        concept, last = "", None
+        concept, last = None, None
         for line in text.splitlines():
             stripped = line.strip()
             if _names_a_concept(line):
-                concept, last = stripped[len(NOTE):].strip(), None
+                concept, last = oclass.concept_named(stripped[len(NOTE):].strip()), None
                 continue
             if not stripped or stripped.startswith("#") or re.fullmatch(r"-{4}", stripped):
                 continue
@@ -159,7 +160,8 @@ class ClassCard:
             last = _operation_in(stripped) if _OPERATION_LINE.match(stripped) else _property_in(stripped)
             if last is None:
                 continue
-            last.concept = concept
+            if concept is not None:
+                concept.group(last)
             (ops if isinstance(last, Operation) else props).append(last)
         return props, ops
 
@@ -231,10 +233,10 @@ class ClassCard:
         operations = self._operations_of(oclass)
         lines: List[str] = []
         for concept in concept_order([*properties, *operations]):
-            if concept:
-                lines.extend(["", f"{NOTE} {concept}"])
-            lines.extend(self.property_lines([prop for prop in properties if prop.concept == concept]))
-            lines.extend(line for operation in operations if operation.concept == concept for line in _operation_lines(operation))
+            if concept is not None:
+                lines.extend(["", f"{NOTE} {concept.name}"])
+            lines.extend(self.property_lines([prop for prop in properties if prop.concept is concept]))
+            lines.extend(line for operation in operations if operation.concept is concept for line in _operation_lines(operation))
         return lines
 
     def _operations_of(self, oclass: OoadClass) -> List[Operation]:

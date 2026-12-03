@@ -11,7 +11,7 @@ from abc import ABCMeta
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Iterator, Optional
 
-from harness.graph.edge import EdgeType
+from harness.graph.edge import Display, EdgeType
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.saved_graph import NodeIdentity
 from harness.graph.location import Location
@@ -109,19 +109,25 @@ class ModelChildren(_RecordedList):
 
 class ModelReferences(_RecordedList):
     """The list of model objects an owner refers to without owning them, such as the stories an increment delivers,
-    which stay under their own epic. Appending records a relationship edge; the object keeps its parent."""
+    which stay under their own epic. Appending records an edge of the list's display, a relationship unless the list
+    names another, such as the members a class's concept gathers (``GATHERED``); the object keeps its parent."""
+
+    def __init__(self, owner: "ModelNode", kind: str, display: Display = "relationship") -> None:
+        self.display = display
+        super().__init__(owner, kind)
 
     def _record(self, target: ModelNode) -> None:
-        """Record a relationship edge of this list's kind to target when the owner and target are on one graph; an
+        """Record an edge of this list's kind and display to target when the owner and target are on one graph; an
         owner that joins another graph records it there."""
         owner = self.owner
         if not isinstance(target, ModelNode) or target is owner or owner.practice is None or target.practice is None:
             return
         if target.graph is owner.graph:
-            owner.graph.edges.record(EdgeType.from_kind(self.kind, "relationship"), owner, target)
+            owner.graph.edges.record(EdgeType.from_kind(self.kind, self.display), owner, target)
 
-    def _record_all(self) -> None:
-        """Record the edge to every object held, as on a graph the owner has just moved to."""
+    def record_all(self) -> None:
+        """Record the edge to every object held that is on the owner's graph, as on a graph the owner has just moved
+        to, or once a reader has added the owner and the objects it refers to as nodes."""
         for target in self:
             self._record(target)
 
@@ -280,7 +286,7 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
                 if isinstance(child, ModelNode) and child is not self:
                     self._record_child_edge(child, children.kind)
         for references in self._reference_lists:
-            references._record_all()
+            references.record_all()
 
     def _move_to(self, practice: PracticeGuidance) -> None:
         if self.practice is practice:

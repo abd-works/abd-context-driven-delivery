@@ -22,6 +22,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     UnreadableSource,
 )
 from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Concept
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
@@ -316,6 +317,8 @@ class ClassNodes:
         for operation in cls.operations:
             if not operation.is_property or not any(operation is prop for prop in shown):
                 self.add_operation(relative, node, operation)
+        for concept in cls.concepts:
+            self.add_concept(relative, node, concept).members.record_all()
 
     def keep_relationships(self, node: "Node", cls: OoadClass) -> None:
         """Keep each relationship a person wrote on a property of cls, which ``link_types`` links from node once every
@@ -347,6 +350,13 @@ class ClassNodes:
         start, end = prop.source_lines if isinstance(prop, Operation) else (prop.line or 1, prop.line or 1)
         node = self._in_graph.add(prop, f"clean_engineering:Property:{relative}:{prop.name}:{cls.name}", Location(relative, start, end))
         self._graph.edges.group("properties", cls, node)
+        return node
+
+    def add_concept(self, relative: str, cls: "Node", concept: Concept) -> Concept:
+        """A concept the class's members serve, under the class at the line that names it, else at the class's own."""
+        line = concept.line or cls.source.start_line
+        node = self._in_graph.add(concept, f"clean_engineering:Concept:{relative}:{concept.name}:{cls.name}", Location(relative, line, line))
+        self._graph.edges.link("concepts", cls, node)
         return node
 
     def add_operation(self, relative: str, cls: "Node", operation: "Operation") -> "Node":
@@ -410,21 +420,43 @@ class ClassJoins:
         self._take_facts(code, described)
         self._classes.keep_relationships(code, described)
         declared = {edge.child.name: edge.child for kind in ("owns", "properties") for edge in self._graph.edges.from_parent(kind, code)}
+        joined = {}
         for member in [*described.public_properties, *described.operations]:
             member.keep_owner()
-            self._join_member(relative, code, described, member, declared)
+            joined[id(member)] = self._join_member(relative, code, described, member, declared)
+        self._join_concepts(relative, code, described, joined)
 
-    def _join_member(self, relative: str, code: "Node", described: OoadClass, member: "Operation | Property", declared: "dict[str, Node]") -> None:
-        """The member both declare takes the document's place; one only the document declares is added under code."""
+    def _join_member(self, relative: str, code: "Node", described: OoadClass, member: "Operation | Property", declared: "dict[str, Node]") -> "Node | None":
+        """The member both declare takes the document's place; one only the document declares is added under code.
+        The node that holds the member now; none for a member the read leaves out."""
         held = declared.get(member.name) or self._constructor_named(member.name, described.name, declared)
         if held is not None:
             start, end = member.source_lines if isinstance(member, Operation) else (member.line or 1, member.line or 1)
             held.written_at(Location(relative, start, end))
-            return
+            return held
         if any(member is prop for prop in described.public_properties):
-            self._classes.add_property(relative, code, member).read_at(MODEL_FIDELITY)
+            added = self._classes.add_property(relative, code, member)
         elif isinstance(member, Operation):
-            self._classes.add_operation(relative, code, member).read_at(MODEL_FIDELITY)
+            added = self._classes.add_operation(relative, code, member)
+        else:
+            return None
+        added.read_at(MODEL_FIDELITY)
+        return added
+
+    def _join_concepts(self, relative: str, code: "Node", described: OoadClass, joined: "dict[int, Node | None]") -> None:
+        """The concepts the document gathers the class's members by, joined to the concepts the code names: a concept
+        the code names too is the code's node, and any other is added under code at the document's line. Each groups the
+        node that holds each member it groups, unless the code's comments already put that member under a concept, since
+        a member serves one concept."""
+        held = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("concepts", code)}
+        grouped = {id(edge.child) for node in held.values() for edge in self._graph.edges.from_parent(GROUPS, node)}
+        for concept in described.concepts:
+            node = held.get(concept.name) or self._classes.add_concept(relative, code, concept)
+            for member in concept.members:
+                holder = joined.get(id(member))
+                if holder is not None and id(holder) not in grouped:
+                    self._graph.edges.gather(GROUPS, node, holder)
+                    grouped.add(id(holder))
 
     def _constructor_named(self, name: str, class_name: str, declared: "dict[str, Node]") -> "Node | None":
         """The constructor the code declares, when a document names its class's constructor by the class's name, as a
@@ -452,7 +484,7 @@ class ClassJoins:
         held = self._in_graph.node(f"clean_engineering:OoadClass:{relative}:{described.name}")
         if held is None:
             return
-        owned = {id(edge.child) for kind in ("owns", "properties") for edge in self._graph.edges.from_parent(kind, held)}
+        owned = {id(edge.child) for kind in ("owns", "properties", "concepts") for edge in self._graph.edges.from_parent(kind, held)}
         parameters = {id(edge.child) for node in self._in_graph.nodes() if id(node) in owned for edge in self._graph.edges.from_parent("hasParameter", node)}
         dropped = self._in_graph.drop({id(held), *owned, *parameters})
         self._in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)

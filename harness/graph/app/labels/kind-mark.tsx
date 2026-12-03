@@ -34,6 +34,7 @@ const KNOWN_MARKS = new Set([
   'Module',
   'Package',
   'Class',
+  'Concept',
   'Operation',
   'Rule',
   'Rules',
@@ -121,6 +122,13 @@ const MARKS: Record<string, ReactNode> = {
       strokeLinejoin="round"
     >
       <path d="M5 4.5 2.5 8 5 11.5M11 4.5 13.5 8 11 11.5" />
+    </g>
+  ),
+  // A concept gathers the members that serve it: a bracket holding their lines.
+  'Concept': (
+    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 3H3.5v10H5" />
+      <path d="M6.5 6h6M6.5 10h6" />
     </g>
   ),
   'Rules': (

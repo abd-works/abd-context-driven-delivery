@@ -12,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.rules.code_measure_limits import M
 from cdd_guidance.practices.clean_engineering.rules.code_use_rules import CODE_USE_RULES
 from cdd_guidance.practices.clean_engineering.rules.cross_file_rules import CROSS_FILE_RULES
 from cdd_guidance.practices.clean_engineering.rules.operation_checks import CODE_RULES
+from cdd_guidance.practices.clean_engineering.rules.gather_members_by_concept import GatherMembersByConcept
 from cdd_guidance.practices.clean_engineering.rules.prefer_class_operations import PreferClassOperations
 from cdd_guidance.practices.clean_engineering.rules.typed_and_comments import LimitComments, UseTypedSignatures
 from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
@@ -57,6 +58,7 @@ RULES: tuple = (
     DomainNounsOnly(),
     NoModulePerClass(),
     WriteInteractions(),
+    GatherMembersByConcept(),
     NoPrototypeSwapping(),
     RefuseUnreadableInput(),
     DependTowardStability(),
