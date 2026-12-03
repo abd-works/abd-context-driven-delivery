@@ -2,6 +2,7 @@ import type { NodeSourceData } from '@cdd/harness/graph/graph'
 import type { FileViolationData, RangeData, SessionFileData } from '@cdd/space/session/session'
 import type { SourceRule } from '@source-view/SourceView'
 import type { SourceCallout } from '@source-view/source-callouts'
+import type { SourceLines } from '@source-view/source-folding'
 import type { ViolationFocus } from '@graph-app/graph/graph-selection'
 import { withoutCallMarkers } from '@source-view/call-expansion'
 import { saidBy } from './reason'
@@ -83,6 +84,21 @@ export function memberFoldLines(file: SessionFileData): number[] {
 
 // The line a link opens the file at for anchor, the name a markdown link gives a heading: the first line of the section
 // the session folds under that name (session.file folds of kind section); 0, no line, for no anchor or one no section has.
+// The lines asked to show, such as the nodes selected in the graph view, each with the lines whose folds open to show
+// it, read from the folds the session's graph gives the file (SessionFile.folds): its first line, which opens every
+// fold around it; and, when the session folds nothing from that line, the first line of the fold that ends where it
+// ends, or, with none, its last line. So a scenario of a Python story test, read from its decorator, opens the function
+// the session folds below it, and a step, whose function the graph folds not at all, opens the function its last line
+// sits in, while a class or a heading's section the session folds from its first line opens alone, its members folded.
+export function unfoldedAround(file: SessionFileData, openAround: SourceLines[]): SourceLines[] {
+  const ranges = file.folds.map(fold => fold.range)
+  return openAround.map(lines => {
+    if (lines.end <= lines.start || ranges.some(range => range.start_line === lines.start)) return { ...lines, unfold: [lines.start] }
+    const below = ranges.find(range => range.start_line > lines.start && range.start_line <= lines.end && range.end_line === lines.end)
+    return { ...lines, unfold: [lines.start, below ? below.start_line : lines.end] }
+  })
+}
+
 export function headingLineOf(file: SessionFileData, anchor: string): number {
   if (!anchor) return 0
   return file.folds.find(fold => fold.kind === 'section' && fold.name === anchor)?.range.start_line ?? 0

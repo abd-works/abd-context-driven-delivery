@@ -3,8 +3,9 @@ import type { editor as monaco } from 'monaco-editor';
 import { useEffect } from 'react';
 
 // Lines of the source a page wants shown, such as the nodes a person selected in the graph: every fold holding one of
-// them opens, and every other fold closes.
-export type SourceLines = { start: number; end: number };
+// them opens, and every other fold closes. unfold names the lines whose folds open to show them, when the page knows
+// more than the first line, such as the function under a step's decorator; the first line alone when it names none.
+export type SourceLines = { start: number; end: number; unfold?: number[] };
 
 // One shortcut, as VS Code's and Cursor's keybindings.json write it: `{ "key": "ctrl+k ctrl+0", "command": "editor.foldAll" }`.
 export type FoldKey = { key: string; command: string };
@@ -42,31 +43,22 @@ export function foldMarkdownHeadings(monacoApi: Monaco): void {
   });
 }
 
-// A decorator line, such as a Python story test's `@s.given("a ticket on the board")` above its step's function.
-const DECORATOR_LINE = /^\s*@/;
-
-// The lines, from 1, whose folds open for the lines asked to show: each node's first line, and, when that line is a
-// decorator, the first line of what it decorates, so a step or an operation written under its decorators shows its
-// own body, not only the folds around it.
-export function linesToUnfold(text: string, openAround: SourceLines[]): number[] {
-  const lines = text.split(/\r?\n/);
-  const unfold = openAround.flatMap(({ start, end }) => {
-    const decorated = lines.slice(start - 1, end).findIndex((line) => !DECORATOR_LINE.test(line));
-    return decorated > 0 ? [start, start + decorated] : [start];
-  });
-  return [...new Set(unfold)];
+// The lines, from 1, whose folds open for the lines asked to show: the lines each names to unfold, its first line when
+// it names none.
+export function linesToUnfold(openAround: SourceLines[]): number[] {
+  return [...new Set(openAround.flatMap((lines) => lines.unfold ?? [lines.start]))];
 }
 
 // The folds around the lines asked to show open, each node's own fold with them (linesToUnfold), and every other fold
 // closes, as Monaco's own Fold All and Unfold with its levels up do; with no lines asked, the folds stay as the person
 // left them.
 export function useOpenAround(editor: FoldEditor | null, openAround: SourceLines[], text: string): void {
-  const key = openAround.map((lines) => `${lines.start}-${lines.end}`).join(',');
+  const key = openAround.map((lines) => `${lines.start}-${lines.end}:${(lines.unfold ?? []).join('.')}`).join(',');
   useEffect(() => {
     if (!editor || !openAround.length) return;
     void (async () => {
       await editor.getAction('editor.foldAll')?.run();
-      editor.trigger('source-view', 'editor.unfold', { selectionLines: linesToUnfold(text, openAround).map((line) => line - 1), direction: 'up', levels: EVERY_LEVEL });
+      editor.trigger('source-view', 'editor.unfold', { selectionLines: linesToUnfold(openAround).map((line) => line - 1), direction: 'up', levels: EVERY_LEVEL });
     })();
   }, [editor, key, text]);
 }

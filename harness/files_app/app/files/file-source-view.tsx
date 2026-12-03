@@ -14,7 +14,7 @@ import type { CommentLines, FileCommentsActions } from './file-comments-actions'
 import { selectedMarks } from './file-marks'
 import { keepWrap, storedWrap, type ThemeFailure } from './files-theme'
 import type { FilesFoldKeys } from './files-fold-keys'
-import { calloutsOf, isStoryTest, memberFoldLines, monacoLanguageOf, rulesOf, sourceOf, violationFocusOf } from './source-of-file'
+import { calloutsOf, isStoryTest, memberFoldLines, monacoLanguageOf, rulesOf, sourceOf, unfoldedAround, violationFocusOf } from './source-of-file'
 
 export const rangeWords = ({ start, end }: CommentLines): string => (start === end ? `line ${start}` : `lines ${start} to ${end}`)
 
@@ -100,6 +100,7 @@ export function FileSourceView({
   // practice, a format or a connector changes.
   const callouts = useMemo(() => calloutsOf(file), [file])
   const rules = useMemo(() => rulesOf(file), [file])
+  const unfolded = useMemo(() => unfoldedAround(file, openAround), [file, openAround])
   const rule = rules.some(shown => shown.name === chosenRule) ? chosenRule : (rules[0]?.name ?? '')
   const compose = useCallback((lines: CommentLines) => {
     setOpened('')
@@ -159,7 +160,7 @@ export function FileSourceView({
         activeRule={rule}
         onSelectRule={setChosenRule}
         fixes={fixes}
-        openAround={openAround}
+        openAround={unfolded}
         language={monacoLanguageOf(file)}
         keepGlyphMargin
         wordWrap={wrap}
