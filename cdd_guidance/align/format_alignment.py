@@ -41,7 +41,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.diagnostics.probe_outcome import raised_by_a_bug
-from harness.graph.graph import FILE_NODE_TYPE
+from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.saved_graph import SavedNode, SavedPractice
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, identity, language_adapter
