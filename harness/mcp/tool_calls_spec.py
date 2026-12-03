@@ -288,6 +288,31 @@ with description("tool calls on worker threads") as self:
             anyio.run(call_from_two_chats)
             expect(self.work.starts).to(equal(2))
 
+    # A restart stops the server with the calls still running when its wait ran out (issue 119).
+    with context("with a call still running when the server is about to be stopped"):
+        with before.each:
+            async def cut_off_while_waiting():
+                async with anyio.create_task_group() as callers:
+                    async def call() -> None:
+                        try:
+                            await self.calls.run(_call(), LONG_SECONDS, None)
+                        except tool_calls.ToolCallStopped as stopped:
+                            self.heard = stopped
+
+                    callers.start_soon(call)
+                    await anyio.sleep(STARTED_SECONDS)
+                    self.calls.cut_off()
+                self.work.released.set()
+
+            self.heard = None
+            anyio.run(cut_off_while_waiting)
+
+        with it("should tell its caller that the call was cut off"):
+            expect(str(self.heard)).to(contain("validate.validate was cut off before it finished"))
+
+        with it("should tell its caller to call it again once the server is back"):
+            expect(str(self.heard)).to(contain("call it again"))
+
     with context("with a call whose caller stopped waiting before it failed"):
         with before.each:
             self.logged = LoggedFailures()

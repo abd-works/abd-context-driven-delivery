@@ -83,10 +83,14 @@ class ThrottledReporter:
 
 
 class ToolCallStopped(Exception):
-    """The server stopped while a tool call was still running on its worker thread."""
+    """The server stopped while a tool call was still running on its worker thread, as a restart for a repin or an
+    install stops it once its wait for the running calls runs out (issue 119)."""
 
     def __init__(self, tool: str) -> None:
-        super().__init__(f"{tool} was stopped before it finished, because the server stopped")
+        super().__init__(
+            f"{tool} was cut off before it finished, because the cdd server restarted for a repin or an install. "
+            f"Nothing of it was kept: call it again once the server is back, in a minute."
+        )
         self.tool = tool
 
 
@@ -126,6 +130,7 @@ class _RunningCall:
         self._reporter = reporter
         self._task: asyncio.Task | None = None
         self._watch: asyncio.TimerHandle | None = None
+        self._is_cut_off = False
         # The worker thread running the work, once it starts: when it started, and how long it had waited by then.
         self._thread: int | None = None
         self._started = 0.0
@@ -177,6 +182,12 @@ class _RunningCall:
         """The run is over, with whatever outcome it had; every caller waiting for it hears it now."""
         self._ended.set()
 
+    def cut_off(self) -> None:
+        """The run is over for its callers, since the server is about to be stopped with it still running: every
+        caller waiting for it hears that it was cut off, now, while the server can still answer them."""
+        self._is_cut_off = True
+        self._ended.set()
+
     @property
     def has_ended(self) -> bool:
         return self._ended.is_set()
@@ -185,7 +196,7 @@ class _RunningCall:
     def _failure(self) -> BaseException | None:
         """What the run raised; none when it returned."""
         task = self._task
-        if task is None or task.cancelled():
+        if self._is_cut_off or task is None or task.cancelled():
             return ToolCallStopped(self.call.request.tool)
         return task.exception()
 
@@ -225,6 +236,8 @@ class _ToolCalls:
         # The run each caller told its call is still running will ask for again, kept until that caller hears its
         # outcome: an outcome dropped before then is a run started again, which answers "still running" once more.
         self._promised: dict[str, _RunningCall] = {}
+        # Every run not yet ended, so a stop of the server can tell their callers they were cut off.
+        self._running: set[_RunningCall] = set()
 
     async def run(self, call: ToolCall, seconds: float, reporter: Reporter | None) -> SentValue | _StillRunning:
         """The work's value for call, run on a worker thread with reporter for its progress, waiting up to seconds. An
@@ -244,8 +257,17 @@ class _ToolCalls:
 
     def _start(self, call: ToolCall, reporter: Reporter | None, budget: float) -> _RunningCall:
         running = _RunningCall(call, reporter)
+        self._running.add(running)
         running.start(self._work, self._end, self._held_too_long, budget)
         return running
+
+    def cut_off(self) -> None:
+        """Tell the caller of every run still going that it was cut off, as the server is about to be stopped with it
+        running: a caller left waiting would hear nothing but a closed connection, and a chat that hears nothing waits
+        on (issue 119)."""
+        running, self._running = self._running, set()
+        for run in running:
+            run.cut_off()
 
     def _held_too_long(self, running: _RunningCall, budget: float) -> None:
         """Tell the chat that asked that its call has held its thread running Python past budget, once for each tool; a
@@ -257,6 +279,7 @@ class _ToolCalls:
         SLOW_CALLS.tell(call, budget)
 
     def _end(self, running: _RunningCall) -> None:
+        self._running.discard(running)
         running.end()
         if not running.callers_waiting:
             running.log_unheard_failure()

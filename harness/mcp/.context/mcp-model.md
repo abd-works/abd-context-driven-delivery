@@ -45,6 +45,8 @@ The MCP protocol a host speaks to chats: the SDK's protocol server with the host
 	// the MCP SDK's protocol server
 ----
 + content_blocks(answer: SentValue): list[TextContent]
++ cut_off_running_calls(): None
+	// as the server is about to be stopped with calls still running: each caller hears ToolCallStopped, saying to call again
 	// the answer as the chat reads it: text, or its data as JSON
 ---<<answers each call through>>--> McpHost
 ---<<makes one for each request from the module as it is now>>--> ChatRequest

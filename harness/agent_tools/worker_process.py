@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from typing import IO
 
 from harness.agent_tools.progress import report_progress
@@ -19,6 +20,37 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 
 # Windows' CREATE_NO_WINDOW: the worker opens no console window beside a windowless server.
 _CREATE_NO_WINDOW = 0x08000000
+
+
+class WorkerProcesses:
+    """Every worker process this process started that still runs, so the cdd server can stop them all before its own
+    process is stopped: a restart that cut off the call running one would otherwise leave its build running for minutes
+    with nobody to hear it, and a kept worker would outlive the server it served (issue 119). The process keeps one
+    (``WORKER_PROCESSES``)."""
+
+    def __init__(self) -> None:
+        self._running: set[subprocess.Popen] = set()
+        self._lock = threading.Lock()
+
+    def started(self, process: subprocess.Popen) -> subprocess.Popen:
+        """Keep process until it is stopped or ends; answers it."""
+        with self._lock:
+            self._running.add(process)
+        return process
+
+    def ended(self, process: subprocess.Popen) -> None:
+        with self._lock:
+            self._running.discard(process)
+
+    def stop_every(self) -> None:
+        """Stop every worker process still running."""
+        with self._lock:
+            running, self._running = self._running, set()
+        for process in running:
+            process.terminate()
+
+
+WORKER_PROCESSES = WorkerProcesses()
 
 
 class WorkerProcess:
@@ -31,7 +63,7 @@ class WorkerProcess:
     def run(self, arguments: list[str], errors: IO[str]) -> int:
         """Run the module on arguments until it exits, passing each line it prints on to report_progress and writing
         its error output to errors; answers its exit code."""
-        process = subprocess.Popen(
+        process = WORKER_PROCESSES.started(subprocess.Popen(
             [sys.executable, "-m", self.module, *arguments],
             cwd=os.getcwd(),
             env={**os.environ, "PYTHONPATH": os.pathsep.join(path for path in sys.path if path), "PYTHONIOENCODING": "utf-8"},
@@ -41,15 +73,18 @@ class WorkerProcess:
             encoding="utf-8",
             errors="replace",
             creationflags=_CREATE_NO_WINDOW if sys.platform == "win32" else 0,
-        )
+        ))
         assert process.stdout is not None
-        # The thread only waits on the worker, holding no interpreter, so the slow-call watch does not count it.
-        with THREAD_WAITS.waiting():
-            for line in process.stdout:
-                message = line.rstrip("\n")
-                if message:
-                    report_progress(message)
-            return process.wait()
+        try:
+            # The thread only waits on the worker, holding no interpreter, so the slow-call watch does not count it.
+            with THREAD_WAITS.waiting():
+                for line in process.stdout:
+                    message = line.rstrip("\n")
+                    if message:
+                        report_progress(message)
+                return process.wait()
+        finally:
+            WORKER_PROCESSES.ended(process)
 
 
 # The line a kept worker prints when it has carried out an order, followed by the order's exit code.
@@ -90,18 +125,20 @@ class KeptWorkerProcess:
                 if message:
                     report_progress(message)
         self._process = None
+        WORKER_PROCESSES.ended(process)
         return process.wait() or 1
 
     def stop(self) -> None:
         """End the worker of the current generation, if one runs."""
         if self._process is not None:
             self._process.terminate()
+            WORKER_PROCESSES.ended(self._process)
             self._process = None
 
     def _running(self) -> subprocess.Popen:
         if not self.is_alive:
             self.generation += 1
-            self._process = subprocess.Popen(
+            self._process = WORKER_PROCESSES.started(subprocess.Popen(
                 [sys.executable, "-m", self.module, KEPT_WORKER_FLAG],
                 cwd=os.getcwd(),
                 env={**os.environ, "PYTHONPATH": os.pathsep.join(path for path in sys.path if path), "PYTHONIOENCODING": "utf-8"},
@@ -111,5 +148,5 @@ class KeptWorkerProcess:
                 encoding="utf-8",
                 errors="replace",
                 creationflags=_CREATE_NO_WINDOW if sys.platform == "win32" else 0,
-            )
+            ))
         return self._process

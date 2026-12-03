@@ -1,14 +1,18 @@
 """A toolset whose calls end in each way a chat can meet: an answer, a failure, and a call that may take minutes."""
 from __future__ import annotations
 
+import os
 import time
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.worker_process import KeptWorkerProcess, WorkerProcess
 from harness.mcp.mcp_annotations import long_call, mcp
 
 
 MONTH_END_SECONDS = 2
+# The module the year and ledger audits run in a worker process.
+_YEAR_AUDIT = "harness.mcp._examples.call_outcomes.year_audit"
 
 
 class LedgerIsLocked(Exception):
@@ -18,6 +22,10 @@ class LedgerIsLocked(Exception):
 @agent_toolset
 class CallOutcomes:
     """Tools a host spec calls to see how the cdd server answers each outcome."""
+
+    def __init__(self) -> None:
+        # The worker the ledger audit runs in, kept between calls.
+        self._kept_auditor = KeptWorkerProcess(_YEAR_AUDIT)
 
     @mcp
     @agent_tool
@@ -56,3 +64,19 @@ class CallOutcomes:
     def reconcile(self) -> str:
         """Reconcile every account, which may take minutes."""
         return "reconciled"
+
+    @mcp
+    @long_call
+    @agent_tool
+    def audit_year(self, pid_file: str) -> str:
+        """Audit the year in a worker process, which writes its process id to pid_file and runs for minutes."""
+        with open(os.devnull, "w", encoding="utf-8") as errors:
+            return f"audited with exit code {WorkerProcess(_YEAR_AUDIT).run([pid_file], errors)}"
+
+    @mcp
+    @long_call
+    @agent_tool
+    def audit_ledger(self, pid_file: str) -> str:
+        """Audit the ledger in the worker process this toolset keeps between calls, which writes its process id to
+        pid_file and runs for minutes."""
+        return f"audited with exit code {self._kept_auditor.run([pid_file])}"

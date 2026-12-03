@@ -995,6 +995,11 @@ class ChatProtocol:
             self._register_handlers()
         return self._protocol_server
 
+    def cut_off_running_calls(self) -> None:
+        """Tell every chat whose call is still running that it was cut off, as the server is about to be stopped with
+        it running, so the chat hears it can call again rather than waiting on a closed connection (issue 119)."""
+        self._tool_calls.cut_off()
+
     def content_blocks(self, answer: SentValue) -> list[types.TextContent]:
         """The answer as the chat reads it: text, or its data as JSON."""
         types = self._mcp_types()
@@ -1215,7 +1220,8 @@ class HttpEndpoints:
             return JSONResponse(LaneReply.failed(failed.failure).as_data)
 
     async def _answer_stop_when_idle(self, request: Request) -> JSONResponse:
-        """Take no new calls and wait for the running ones to end, up to the wait asked for, then say how many still
+        """Take no new calls and wait for the running ones to end, up to the wait asked for, then tell the chats whose
+        calls still run that they were cut off, stop every worker process the server started, and say how many still
         run: the server's process is stopped next. Only a process on this machine may ask: a browser page is refused."""
         import anyio.to_thread
         from starlette.responses import JSONResponse
@@ -1225,7 +1231,11 @@ class HttpEndpoints:
         asked = await request.json()
         wait_seconds = min(float(asked.get("wait_seconds", LONG_CALL_SECONDS)), LONG_CALL_SECONDS)
         still_running = await anyio.to_thread.run_sync(self._host.close_for_stop, wait_seconds)
+        self._chat_protocol.cut_off_running_calls()
         await asyncio.sleep(_ANSWERS_SENT_SECONDS)
+        # After the cut-off calls' answers are sent, so the chat hears it was cut off, not that its build failed. Read
+        # from its module as it is now: the graph code a restart imported again starts its workers through that one.
+        importlib.import_module("harness.agent_tools.worker_process").WORKER_PROCESSES.stop_every()
         return JSONResponse({"running_calls": still_running})
 
     async def _answer_off_loop(self, call: ToolCall) -> object:

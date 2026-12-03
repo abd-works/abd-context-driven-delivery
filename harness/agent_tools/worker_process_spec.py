@@ -87,6 +87,57 @@ class FakeKeptWorker:
         self.dead = True
 
 
+class RunningWorker(FakeWorker):
+    """A worker process that runs until it is stopped, in place of a real process."""
+
+    def __init__(self, *_args, **_kwargs) -> None:
+        self.ended = threading.Event()
+        self.stdout = self._printed()
+
+    def _printed(self):
+        self.ended.wait(LONG_SECONDS)
+        yield from ()
+
+    def terminate(self) -> None:
+        self.ended.set()
+
+
+# Long enough that a worker nobody stops outlives every example.
+LONG_SECONDS = 5
+
+
+# The cdd server stops every worker process it started before its own process is stopped, so a restart that cut off the
+# call running one leaves no build running on (issue 119).
+with description("worker processes stopped with the server"):
+
+    with before.each:
+        started = []
+
+        def started_worker(*args, **kwargs):
+            started.append(RunningWorker())
+            return started[-1]
+
+        with patch.object(worker_process.subprocess, "Popen", started_worker):
+            running = threading.Thread(target=lambda: WorkerProcess("harness.graph.graph_worker").run([], io.StringIO()), daemon=True)
+            running.start()
+            deadline = time.monotonic() + LONG_SECONDS
+            while not started and time.monotonic() < deadline:
+                time.sleep(0.001)
+            worker_process.WORKER_PROCESSES.stop_every()
+            running.join(LONG_SECONDS)
+        self.worker = started[0]
+
+    with it("should stop a worker process still running a call's work"):
+        expect(self.worker.ended.is_set()).to(equal(True))
+
+    with it("should stop a worker process kept between orders"):
+        kept = KeptWorkerProcess("harness.graph.graph_worker")
+        with patch.object(worker_process.subprocess, "Popen", FakeKeptWorker):
+            kept.run(["order-1"])
+            worker_process.WORKER_PROCESSES.stop_every()
+        expect(kept.is_alive).to(equal(False))
+
+
 with description("a kept worker process"):
 
     with before.each:
