@@ -315,9 +315,13 @@ class AllAtOnce:
             thread.join()
 
     def outcome(self, name: str) -> None:
-        """Raise the failure the named run met, so each of its context's examples reports it."""
+        """Raise the failure the named run met, so each of its context's examples reports it: the error itself, not the
+        task group that wrapped it, whose message names only how many errors it holds."""
         if name in self.failures:
-            raise self.failures[name]
+            failure = self.failures[name]
+            while isinstance(failure, BaseExceptionGroup) and len(failure.exceptions) == 1:
+                failure = failure.exceptions[0]
+            raise failure
 
     def _timed(self, name: str, run) -> None:
         started = time.monotonic()
