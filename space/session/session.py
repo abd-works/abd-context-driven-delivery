@@ -38,7 +38,7 @@ from space.session.session_paths import SessionPaths
 from space.session.session_record import SESSION_FILE, SessionFields, SessionRecord
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
-from space.session.validation.changed_artifact import ChangedArtifact
+from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 
 if TYPE_CHECKING:
@@ -428,6 +428,8 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.log = SessionLog(self)
         self.session_files = SessionFiles(self)
         self.chat_injections = ChatInjections(self)
+        # The after-edit checks put off while another call changes the session's graph.
+        self.put_off_checks = PutOffChecks(self)
         # The practices and graph this session keeps between calls, made when first asked for.
         self.session_practices = SessionPractices(self)
         self.session_graph = SessionGraph(self, self.session_practices)

@@ -70,3 +70,11 @@ class WaitedLock:
 
     def __exit__(self, *_exc: object) -> None:
         self._lock.release()
+
+    @property
+    def is_held_elsewhere(self) -> bool:
+        """Whether another thread holds the lock now, so taking it would wait; this thread holding it is not."""
+        if not self._lock.acquire(blocking=False):
+            return True
+        self._lock.release()
+        return False

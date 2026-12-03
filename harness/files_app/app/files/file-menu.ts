@@ -64,8 +64,10 @@ export class FileMenu {
     const path = this.closed()
     if (!path) return
     try {
-      const checked = (await this.page.session.checkChangedArtifact(path))?.checked ?? []
-      this.page.notices.toast(checked.length ? `Validated ${path} with ${checked.join(', ')}` : `No fidelity the session shows declares ${path}`)
+      const answer = await this.page.session.checkChangedArtifact(path)
+      const checked = answer?.checked ?? []
+      if (answer?.put_off) this.page.notices.toast(`${path} is validated later: ${answer.put_off}`)
+      else this.page.notices.toast(checked.length ? `Validated ${path} with ${checked.join(', ')}` : `No fidelity the session shows declares ${path}`)
     } catch (failure) {
       this.page.notices.fail(`${path} was not validated: ${reasonOf(failure)}`, `Validating ${path} from the Files app's file menu, calling session.check_changed_artifact`)
     }

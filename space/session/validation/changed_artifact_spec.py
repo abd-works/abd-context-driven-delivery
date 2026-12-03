@@ -1,6 +1,9 @@
 """ChangedArtifact - a file or folder checked against the graph rules of each fidelity the session shows that declares it."""
 
-from expects import be_true, equal, expect
+import threading
+import time
+
+from expects import be_below, be_empty, be_true, equal, expect
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
@@ -60,6 +63,35 @@ class RefreshesJoining:
             refreshes(paths, checked, apart, joins)
 
         reads.refreshed = refreshed
+
+
+class GraphChanging:
+    """Another call changing the session's graph, as a refresh in its worker does: it holds the graph's changing lock
+    from another thread until it is let go."""
+
+    def __init__(self, session) -> None:
+        self._held = threading.Event()
+        self._let_go = threading.Event()
+        self._thread = threading.Thread(target=self._hold, args=(session.graph.reads.changing,), daemon=True)
+        self._thread.start()
+        self._held.wait()
+
+    def _hold(self, changing) -> None:
+        with changing:
+            self._held.set()
+            self._let_go.wait()
+
+    def let_go(self) -> None:
+        self._let_go.set()
+        self._thread.join()
+
+
+def reports_once_checked(project, session, seconds: float = 10.0) -> int:
+    """The reports written once the checks the session put off are done, or when seconds have passed."""
+    deadline = time.monotonic() + seconds
+    while session.put_off_checks.is_busy and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return len(reports_written(project))
 
 
 def story_map_of(session):
@@ -167,3 +199,36 @@ with description("ChangedArtifact") as self:
 
             with it("should hold the whole working copy"):
                 expect(self.whole.times - self.times_before).to(equal(1))
+
+    # Defect #121: with four robots editing at once, every after-edit check waited on the graph's changing lock behind
+    # the refresh another check was running, each holding a server thread for over ten minutes.
+    with context("that arrives while another call is changing the session's graph"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            session = checkout_flow_of(self.project)
+            changing = GraphChanging(session)
+            started = time.monotonic()
+            self.checked = session.check_changed_artifact(STORY_MAP)
+            self.seconds = time.monotonic() - started
+            self.reports_while_changing = len(reports_written(self.project))
+            changing.let_go()
+            self.reports_after = reports_once_checked(self.project, session)
+
+        with after.all:
+            self.project.close()
+
+        with it("should answer at once, never waiting for the graph"):
+            expect(self.seconds).to(be_below(1.0))
+
+        with it("should say the file is checked once the graph is changed"):
+            expect(self.checked.put_off).to(equal("the session's graph is being changed by another call; the file is checked once that change ends"))
+
+        with it("should check it with no fidelity yet"):
+            expect(self.checked.checked).to(be_empty)
+
+        with it("should save no report while the graph is changing"):
+            expect(self.reports_while_changing).to(equal(0))
+
+        with it("should check the file once the graph is changed, saving its report"):
+            expect(self.reports_after).to(equal(1))

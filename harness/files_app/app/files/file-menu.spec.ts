@@ -34,6 +34,8 @@ class FakeFilesServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = []
   practices = [STORIES, DDD]
   refused: Record<string, string> = {}
+  // Why session.check_changed_artifact puts the check off, as it answers while another call changes the session's graph.
+  putOff = ''
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
@@ -46,7 +48,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/root-files')) return ROOT_FILES as Result
     if (path.endsWith('/all-files')) return ALL_FILES as Result
     if (path.endsWith('/delete-file')) return body.path as Result
-    if (path.endsWith('/check-changed-artifact')) return { path: body.path, checked: String(body.path).startsWith('docs') ? [] : ['stories-story-map'] } as Result
+    if (path.endsWith('/check-changed-artifact')) return (this.putOff ? { path: body.path, checked: [], put_off: this.putOff } : { path: body.path, checked: String(body.path).startsWith('docs') ? [] : ['stories-story-map'], put_off: '' }) as Result
     if (path.endsWith('/violations-of')) return (String(body.path).startsWith('docs') ? { ...VIOLATIONS, rules: [] } : VIOLATIONS) as Result
     if (path.endsWith('/add-root')) return this.added(path, String(body.path)) as Result
     return null
@@ -155,6 +157,15 @@ describe('Validate File Or Folder From File Menu', () => {
     const { page } = await rightClicked('docs/notes.md')
     await page.menu.validate()
     expect(page.state.toasts).toContain('No fidelity the session shows declares docs/notes.md')
+  })
+
+  // Defect #121: a check that arrives while another call changes the session's graph is put off, never waited for.
+  it('should say it is validated later when the session puts the check off', async () => {
+    const server = new FakeFilesServer()
+    server.putOff = "the session's graph is being changed by another call; the file is checked once that change ends"
+    const { page } = await rightClicked('.context/story-map.md', server)
+    await page.menu.validate()
+    expect(page.state.toasts).toContain(`.context/story-map.md is validated later: ${server.putOff}`)
   })
 })
 

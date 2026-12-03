@@ -26,5 +26,7 @@ export default defineConfig({
   },
   build: { outDir: 'dist', emptyOutDir: true },
   server: { proxy: { '/api': `http://127.0.0.1:${ports.files[0]}` } },
-  test: { environment: 'jsdom' },
+  // Node 25 and later give every process a localStorage of their own, which is undefined without a file to keep it in and
+  // hides jsdom's, so the tests run with it off and read jsdom's.
+  test: { environment: 'jsdom', poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } } },
 })

@@ -3,10 +3,14 @@ that declares it, with no explicit validate, so the chat bar's violation count f
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.installation.data_class import data_field
+
+# What a check answers when another call is changing the session's graph, so it runs once that change ends.
+PUT_OFF = "the session's graph is being changed by another call; the file is checked once that change ends"
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -30,6 +34,8 @@ class ChangedArtifact:
         self._call = call
         # The fidelities whose graph rules ran on the file, set by check.
         self._checked: list[FidelityGuidance] = []
+        # Why the check was put off until the session's graph is changed, set by check; empty for a check that ran.
+        self._put_off = ""
 
     @property
     @data_field
@@ -44,11 +50,28 @@ class ChangedArtifact:
         the session shows declares it."""
         return [fidelity.slug for fidelity in self._checked]
 
+    @property
+    @data_field
+    def put_off(self) -> str:
+        """Why the file is checked later, once the call changing the session's graph now is done; empty for a check
+        that ran at once."""
+        return self._put_off
+
     def check(self) -> ChangedArtifact:
         """Run the graph rules of each fidelity that declares the file on it, as Validate runs them on the file alone:
         the session's graph refreshes just the file, never reading the whole working copy first, so the check after each
-        edit stays quick however large the session's roots are. The edit may have made the file, so the session's file
-        searches list the working copy again."""
+        edit stays quick however large the session's roots are. While another call changes the session's graph, the
+        check never waits for it: it answers at once that it is put off, and runs once that change ends, apart from the
+        call (*PutOffChecks*), so a burst of edits holds no server thread behind one refresh (defect #121)."""
+        if self._session.graph.reads.changing.is_held_elsewhere:
+            self._session.put_off_checks.add(self._path, self._call)
+            self._put_off = PUT_OFF
+            return self
+        return self.check_now()
+
+    def check_now(self) -> ChangedArtifact:
+        """Run the check, waiting for the session's graph when another call is changing it. The edit may have made the
+        file, so the session's file searches list the working copy again."""
         self._session.session_files.file_manager.search_again()
         declaring = self._declaring()
         for fidelity in declaring:
@@ -69,3 +92,57 @@ class ChangedArtifact:
     def _files_at(self, path: Path) -> list[Path]:
         """The file path names, or every file in the folder it names."""
         return [path] if path.is_file() else [file for file in path.rglob("*") if file.is_file()]
+
+
+class PutOffChecks:
+    """The after-edit checks of one session put off while another call changed its graph, which the session holds
+    (``session.put_off_checks``). One thread of its own waits for the change to end, then runs every check put off by
+    then at once, each in its thread, so their refreshes join into one (``GraphReads.refreshed``); a check put off
+    while those run waits for the next round. A check that fails is logged in the session's log, with its trace in
+    session.err, since no call is left to answer it."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        self._guard = threading.Lock()
+        # Each path put off, with the call that asked for its check.
+        self._waiting: dict[str, ToolCall | None] = {}
+        self._running = False
+
+    @property
+    def is_busy(self) -> bool:
+        """Whether checks put off are still waiting for the graph, or running."""
+        with self._guard:
+            return self._running
+
+    def add(self, path: str, call: ToolCall | None) -> None:
+        """Check path once the session's graph is no longer changing."""
+        with self._guard:
+            self._waiting[path] = call
+            if self._running:
+                return
+            self._running = True
+        threading.Thread(target=self._run, name="put-off-checks", daemon=True).start()
+
+    def _run(self) -> None:
+        """Wait for each change of the graph to end, then check what was put off, until nothing is."""
+        while True:
+            with self._session.graph.reads.changing:
+                pass
+            with self._guard:
+                waiting, self._waiting = self._waiting, {}
+                if not waiting:
+                    self._running = False
+                    return
+            checks = [threading.Thread(target=self._check, args=(path, call), name=f"put-off-check {path}") for path, call in waiting.items()]
+            for check in checks:
+                check.start()
+            for check in checks:
+                check.join()
+
+    def _check(self, path: str, call: ToolCall | None) -> None:
+        try:
+            ChangedArtifact(self._session, path, call).check_now()
+        except Exception as failure:  # Logged with its trace: no call is left to raise it to.
+            chat = call.request.chat if call is not None else None
+            self._session.log.by(chat).failure(failure, tool="session.check_changed_artifact")
+            raise
