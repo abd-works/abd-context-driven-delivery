@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 # The epic a read of a markdown scenarios file by itself puts the sub-epic its ``Sub-epic:`` heading names under
 # (``MarkdownStoryMap._scenario_document_epics``), so a node shown from such a file has the path an edit of it finds.
 _SCENARIOS_FILE_EPIC = "Stories"
+# The folder the graph reads from, named from itself: every file the graph holds sits under it.
+_GRAPH_ROOT = "."
 
 
 class GraphStoryMap:
@@ -129,7 +131,7 @@ class GraphStoryMap:
     def _holds(self, file: str | None) -> bool:
         """Whether file, named as the graph names it, is one of the files or sits under one of the folders."""
         written = _posix(file)
-        return bool(written) and any(written == path or written.startswith(f"{path}/") for path in self._files)
+        return bool(written) and any(path == _GRAPH_ROOT or written == path or written.startswith(f"{path}/") for path in self._files)
 
     def _tops(self, kept: set[str]) -> list[Node]:
         """The kept epics no kept epic holds, in the order the map gives them."""

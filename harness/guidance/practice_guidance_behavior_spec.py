@@ -210,7 +210,8 @@ with description("a practice"):
             with it("should render that model into the requested format"):
                 expect(self.result.content).to(contain("mxGraphModel"))
 
-        # The code is read and rendered once; every example only reads the rendered content.
+        # The code is read into the session's knowledge graph and rendered once; every example only reads the rendered
+        # content.
         with context("with a tool whose context lives in the code layer"):
             with before.all:
                 self.root = Path(tempfile.mkdtemp(prefix="story-code-"))
@@ -224,7 +225,13 @@ with description("a practice"):
                 )
                 leaf.parent.mkdir(parents=True)
                 leaf.write_text(
-                    "Story: Browse Product Catalog\nActor: Customer\n",
+                    'from story_test import given, scenario, story\n\n'
+                    '# Story: Browse Product Catalog\n'
+                    '# Actor: Customer\n'
+                    'with story("Browse Product Catalog"):\n'
+                    '    with scenario("the catalog lists books"):\n'
+                    '        with given("a catalog"):\n'
+                    '            pass\n',
                     encoding="utf-8",
                 )
                 from space.session import Session, Sessions
