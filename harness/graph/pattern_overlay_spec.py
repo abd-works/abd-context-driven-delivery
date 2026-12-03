@@ -7,6 +7,7 @@ _HERE = Path(__file__).resolve().parent
 
 from expects import equal, expect
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.graph.spec_support import node_sent
 from mamba import before, context, description, it
 
 from harness.graph.edge import EdgeType
@@ -79,9 +80,9 @@ with description("pattern overlays") as self:
                     yield from walk(child)
 
             aggregate = next(
-                item for item in walk(ddd_tree) if item.get("type") == "Aggregate" and item.get("name") == "account-credentials"
+                item for item in walk(ddd_tree) if node_sent(item).get("type") == "Aggregate" and node_sent(item).get("name") == "account-credentials"
             )
-            child_names = [child.get("name") for child in aggregate.get("children") or []]
+            child_names = [node_sent(child).get("name") for child in aggregate.get("children") or []]
             expect("account-credentials-node" in child_names).to(equal(True))
             expect("account-credentials-client" in child_names).to(equal(True))
 

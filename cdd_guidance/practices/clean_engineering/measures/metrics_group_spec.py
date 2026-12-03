@@ -6,6 +6,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.measures.code_measures import LEAST_MAINTAINABILITY, LONGEST_FILE_LINES, PATHS_THROUGH, READABILITY_SCORE, TOTAL_COMPLEXITY
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import MeasuringTool
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import MEASURES_CHOSEN, measured, practice_from_files
+from harness.graph.explorer import ExplorerEntry
 from harness.graph.node_filter import Filter, FilterChoices
 
 _CART = '''class Cart:
@@ -71,8 +72,8 @@ def _node(fixture, kind: str, name: str):
 
 def _group_under(graph, node) -> list[str]:
     """The names of the entries in node's metrics group; none when node has no such group."""
-    groups = [child for child in graph.explorer_branch(node.node_id).children if getattr(child, "name", "") == "metrics"]
-    return [leaf.name for group in groups for leaf in graph.explorer_branch(group.node_id).children]
+    groups = [child for child in graph.explorer_branch(node.node_id).children if isinstance(child, ExplorerEntry) and child.node.name == "metrics"]
+    return [leaf.node.name for group in groups for leaf in graph.explorer_branch(group.node.node_id).children]
 
 
 with description("the metrics group of a node in the explorer tree") as self:

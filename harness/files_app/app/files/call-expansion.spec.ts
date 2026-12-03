@@ -28,7 +28,7 @@ const TICKET_PY = [
 const lines = (from: number, to: number) => TICKET_PY.split('\n').slice(from - 1, to).join('\n')
 const call = (node_id: string, line: number): ReachedOnData => ({ node_id, kind: 'call', line })
 const named = (node_id: string, line: number): ReachedOnData => ({ node_id, kind: 'class', line })
-const source = (node_id: string, name: string, type: string, owner: string, file: string, start_line: number, end_line: number, text: string, reaches: ReachedOnData[] = []): NodeSourceData => ({ node_id, name, type, owner, text, file, files: [file], start_line, end_line, heading_folds: [], members: [], reaches })
+const source = (node_id: string, name: string, type: string, owner: string, file: string, start_line: number, end_line: number, text: string, reaches: ReachedOnData[] = []): NodeSourceData => ({ node: { node_id, name, type, identity: '', practice: '', source: { file, start_line, end_line } }, owner, text, files: [file], heading_folds: [], members: [], reaches })
 
 const TICKET = 'space/kanban/ticket.py'
 const MEMBERS: NodeSourceData[] = [
@@ -97,7 +97,7 @@ describe('Calls and classes a line opens in place', () => {
     const step = source('When the Person deletes it', 'when the Person deletes it', 'When', '', STORY, 8, 10, STEP_TEXT, [call('Ticket.delete', 10)])
 
     it('should open the operation on that line', () => {
-      const shown = new CallCatalog([step, ...MEMBERS]).calloutsIn({ file: STORY, startLine: 8, text: STEP_TEXT }, [step.node_id])
+      const shown = new CallCatalog([step, ...MEMBERS]).calloutsIn({ file: STORY, startLine: 8, text: STEP_TEXT }, [step.node.node_id])
       expect(shown.map(callout => [callout.line, callout.title])).toEqual([[10, 'Ticket.delete']])
     })
   })

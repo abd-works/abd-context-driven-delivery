@@ -1,4 +1,4 @@
-import type { ExplorerEntryData, GraphRuleData, GraphRulesCollectionData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, GraphRuleData, GraphRulesCollectionData, NodeData } from '@cdd/harness/graph/graph';
 
 // One item of the explorer tree as Python sends it: a node's entry, the rules collection under it, or one rule.
 export type TreeItem = ExplorerEntryData | GraphRulesCollectionData | GraphRuleData;
@@ -8,6 +8,12 @@ export function isRule(item: TreeItem): item is GraphRuleData {
   return 'status' in item;
 }
 
+// The node item shows: an entry's node, as the graph holds it; a rules collection or a rule, which are no nodes of the
+// graph, name themselves.
+export function nodeOf(item: TreeItem): Pick<NodeData, 'node_id' | 'name' | 'type'> {
+  return 'node' in item ? item.node : item;
+}
+
 // How many entries below item its answer left out; a rules collection and a rule leave none out.
 export function leftOutOf(item: TreeItem): number {
   return 'children_left_out' in item ? item.children_left_out : 0;
@@ -15,8 +21,8 @@ export function leftOutOf(item: TreeItem): number {
 
 // What a row shows for item: the label Python gave an entry, which tells it apart from the entries beside it, else the
 // name of a rules collection or a rule, which carry none.
-export function labelOf(item: { name: string; label?: string }): string {
-  return item.label ?? item.name;
+export function labelOf(item: TreeItem): string {
+  return 'label' in item ? item.label : item.name;
 }
 
 // The practice trees the explorer shows, as Python answered them, with each branch read later in the place of the entry
@@ -34,7 +40,7 @@ export class ExplorerTrees {
   // The rules the node nodeId runs, as the rules collection under it holds them; none for a node the trees do not hold.
   rulesOf(nodeId: string): GraphRuleData[] {
     const node = found(this.entries, nodeId);
-    const holder: TreeItem | undefined = node?.children.find((child) => child.type === 'rules');
+    const holder: TreeItem | undefined = node?.children.find((child) => nodeOf(child).type === 'rules');
     return holder ? (holder.children as TreeItem[]).filter(isRule) : [];
   }
 
@@ -50,19 +56,19 @@ export class ExplorerTrees {
   }
 
   private holdsRuleWith(entry: TreeItem, status: string): boolean {
-    return entry.children.some((child) => child.name === 'rules' && child.children.some((hit) => isRule(hit) && hit.status === status));
+    return entry.children.some((child) => nodeOf(child).name === 'rules' && child.children.some((hit) => isRule(hit) && hit.status === status));
   }
 }
 
 function opening(entry: TreeItem, branch: ExplorerEntryData): TreeItem {
-  if (entry.node_id === branch.node_id && leftOutOf(entry) > 0) return branch;
+  if (nodeOf(entry).node_id === branch.node.node_id && leftOutOf(entry) > 0) return branch;
   if (isRule(entry) || !('children_left_out' in entry)) return entry;
   return { ...entry, children: entry.children.map((child) => opening(child, branch) as ExplorerEntryData | GraphRulesCollectionData) };
 }
 
 function found(items: TreeItem[], nodeId: string): TreeItem | null {
   for (const item of items) {
-    if (item.node_id === nodeId) return item;
+    if (nodeOf(item).node_id === nodeId) return item;
     const below = found(item.children, nodeId);
     if (below) return below;
   }

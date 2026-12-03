@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable, Generic, NotRequired, TypedDict, TypeVar
 
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
+from harness.installation.data_class import attribute_data, data_field
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -106,12 +107,28 @@ class Edge(Generic[End]):
         return sorted({int(line) for line in self.facts.get(NAMED_ON_FACT, [])})
 
     @property
+    @data_field
     def kind(self) -> str:
         return self.type.kind
 
     @property
+    @data_field
     def display(self) -> Display:
         return self.type.display
+
+    @property
+    @data_field(key="parent")
+    def parent_id(self) -> str:
+        """The id of the node it leaves: what a view is sent, and what a saved graph keeps, for the edge's parent."""
+        return self.parent if isinstance(self.parent, str) else self.parent.node_id
+
+    @property
+    @data_field(key="child")
+    def child_id(self) -> str:
+        """The id of the node it reaches."""
+        return self.child if isinstance(self.child, str) else self.child.node_id
+
+    _facts_data = attribute_data("facts", EdgeFacts)
 
     @property
     def saved(self) -> Edge[str]:

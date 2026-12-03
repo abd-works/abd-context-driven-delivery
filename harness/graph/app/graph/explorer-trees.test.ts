@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ExplorerEntryData, GraphRuleData } from '@cdd/harness/graph/graph';
 
-import { ExplorerTrees, labelOf } from './explorer-trees';
+import { ExplorerTrees, labelOf, nodeOf } from './explorer-trees';
 
 const rule = (name: string, status: string): GraphRuleData => ({ type: 'Rule', name, node_id: '', slug: name, body: '', status, violations: [], children: [] }) as unknown as GraphRuleData;
 const entry = (nodeId: string, children: unknown[] = [], leftOut = 0): ExplorerEntryData =>
-  ({ type: 'OoadClass', name: nodeId, node_id: nodeId, children, children_left_out: leftOut }) as unknown as ExplorerEntryData;
+  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', identity: '', practice: 'clean_engineering', source: null }, label: nodeId, children, children_left_out: leftOut }) as unknown as ExplorerEntryData;
 const rules = (...held: GraphRuleData[]) => ({ type: 'rules', name: 'rules', node_id: '', children: held });
 
 // The practice trees the Graph app's explorer shows: each branch read later takes the place of the entry that left it
@@ -47,7 +47,7 @@ describe('the explorer trees', () => {
     const opened = trees.withBranch(entry('Cart.add', [entry('Cart.add.line')]));
 
     it('should put the branch in the place of that entry', () => {
-      expect(opened.entries[0]!.children[1]!.children.map((child) => child.name)).toEqual(['Cart.add.line']);
+      expect(opened.entries[0]!.children[1]!.children.map((child) => nodeOf(child).name)).toEqual(['Cart.add.line']);
     });
 
     it('should leave the trees it was made from as they were', () => {
@@ -60,7 +60,7 @@ describe('the explorer trees', () => {
 // name of a rules collection or a rule, which carry no label.
 describe('the label of a tree item', () => {
   it('should be the label the graph gives an entry', () => {
-    expect(labelOf({ ...entry('ordering/order.py:Order'), name: 'Order', label: 'Order (order.py)' } as ExplorerEntryData)).toBe('Order (order.py)');
+    expect(labelOf({ ...entry('ordering/order.py:Order'), label: 'Order (order.py)' })).toBe('Order (order.py)');
   });
 
   it('should be the name of a rule', () => {

@@ -14,6 +14,7 @@ from __future__ import annotations
 from expects import equal, expect
 
 from space.kanban.story_test import SharedStories
+from harness.graph.spec_support import node_sent
 from space.kanban.graph_view_examples import CHECKOUT_FLOW, STORY_MAP, session_of
 from space.kanban.session_board_examples import CHECKOUT_CHAT
 from space.kanban.graph_view_rule_examples import (
@@ -56,7 +57,7 @@ def fills_of(world) -> list[str]:
 
 def story_id(world, name: str) -> str:
     """The id of the story named name in the graph view of the story map."""
-    return next(entry["node_id"] for entry in entries_in(world, LISTED, VIOLATIONS) if entry["type"] == "Story" and entry["name"] == name)
+    return next(node_sent(entry)["node_id"] for entry in entries_in(world, LISTED, VIOLATIONS) if node_sent(entry)["type"] == "Story" and node_sent(entry)["name"] == name)
 
 
 # --- Show Only Violating Nodes In Files App -----------------------------------------------------------------------
@@ -80,8 +81,8 @@ def _(s):
     # stories, so a kept node's rules are those it breaks or is a candidate for, and never one it passes.
     @s.and_("each of them lists only the rules it breaks or is a candidate for")
     def _(world):
-        kept = [entry for entry in entries_in(world, LISTED_WITH_TICKET, VIOLATIONS) if entry["type"] in ("Story", "Parameter")]
-        statuses = {rule["status"] for entry in kept for rules in entry["children"] if rules.get("type") == "rules" for rule in rules["children"]}
+        kept = [entry for entry in entries_in(world, LISTED_WITH_TICKET, VIOLATIONS) if node_sent(entry)["type"] in ("Story", "Parameter")]
+        statuses = {rule["status"] for entry in kept for rules in entry["children"] if node_sent(rules).get("type") == "rules" for rule in rules["children"]}
         expect((bool(statuses), statuses - {"violating", "candidate"})).to(equal((True, set())))
 
 

@@ -5,14 +5,14 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Callable, Iterable, Iterator
+from typing import TYPE_CHECKING, Annotated, Callable, Iterable, Iterator, Optional
 
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
 from harness.agent_tools.progress import report_progress
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
-from harness.installation.data_class import data_field, language_adapter
+from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
@@ -112,7 +112,12 @@ def as_code_writes(text: str) -> tuple[str, ...]:
 
 
 class Source:
-    """Source text Monaco displays: file, start and end line, and text with each call marked."""
+    """Source text Monaco displays: file, start and end line, and text with each call marked. Its data is where it is:
+    its file and its lines; its text is read from the file only when a view asks for it."""
+
+    _file_data = attribute_data("file", Annotated[str, SourceFile])
+    _start_line_data = attribute_data("start_line", int)
+    _end_line_data = attribute_data("end_line", int)
 
     _SKIP = {"if", "for", "while", "function", "def", "switch", "catch", "constructor"}
     _SKIP_RECEIVER = {"console", "Math", "JSON", "Object", "Promise", "Array", "expect", "vi"}
@@ -332,6 +337,14 @@ class Node:
     graph_facts: tuple[str, ...] = ()
     """The attributes of a parsed object that save with the graph, so a reloaded graph still answers ``get_fact``."""
 
+    # Its data, the one shape every view is sent a node in: the fields the node keeps, under their own names. Its facts
+    # are not sent with it, since a view of thousands of nodes would carry every fact of each.
+    _node_id_data = attribute_data("node_id", str)
+    _name_data = attribute_data("name", str)
+    _type_data = attribute_data("type", str)
+    _identity_data = attribute_data("identity", str)
+    _source_data = attribute_data("source", Optional[Source])
+
     def __init__(self, practice: PracticeGuidance, identity: NodeIdentity, source: Source) -> None:
         self.practice = practice
         self.type = identity["type"]
@@ -345,6 +358,12 @@ class Node:
         self.parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    @property
+    @data_field(key="practice")
+    def practice_key(self) -> str:
+        """The key of the practice that holds the node; empty for a node no practice holds yet."""
+        return self.practice.key if self.practice is not None else ""
 
     def carried_identity(self) -> str:
         """The identity a format writes this node with: the one a format gave it, else one minted now and kept, so
@@ -822,7 +841,7 @@ class GraphExplorer:
         sends. Empty when the filter keeps no broken rule."""
         wanted = Filter(self, {**(filter or {}), "violations": True})
         roots = (practice.reading.in_graph.root for practice in self.practices.opened.values())
-        kept = (self.node(found.node_id) for found in wanted.collect(roots) if not node_id or found.node_id == node_id)
+        kept = (found.node for found in wanted.collect(roots) if not node_id or found.node.node_id == node_id)
         return ViolationCorrections([rule.correction for node in kept if node is not None for rule in wanted.failing_rules(node)]).prompt
 
     def source_members(self) -> list[NodeSource]:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from space.kanban.session_board_examples import SessionSeed
 from space.kanban.graph_view_examples import CHECKOUT_FLOW, STORY_MAP, STORY_MAP_TEXT, TICKET_CODE, TICKET_TEXT, opened_entries, session_of
+from harness.graph.spec_support import node_sent
 
 # Seed: checkout-flow working in the whole project with Stories, DDD and Clean Engineering on, so a class stereotyped as
 # an aggregate root is a DDD entity root, the node LERN's Domain tier rules sit on.
@@ -94,10 +95,10 @@ def entries_in(world, paths: list[str], node_filter: dict | None = None) -> list
 
 def names_of(world, node_type: str, paths: list[str], node_filter: dict | None = None) -> set[str]:
     """The names of the nodes of node_type the graph view holds for paths and node_filter."""
-    return {entry["name"] for entry in entries_in(world, paths, node_filter) if entry["type"] == node_type}
+    return {node_sent(entry)["name"] for entry in entries_in(world, paths, node_filter) if node_sent(entry)["type"] == node_type}
 
 
 def rule_slugs_on(world, name: str, path: str, paths: list[str]) -> set[str]:
     """The rules the graph view shows on the nodes named name read from the file at path, by slug."""
-    held = [entry for entry in entries_in(world, paths) if entry["name"] == name and f":{path}:" in entry["node_id"]]
-    return {rule["slug"] for entry in held for rules in entry["children"] if rules.get("type") == "rules" for rule in rules["children"]}
+    held = [entry for entry in entries_in(world, paths) if node_sent(entry)["name"] == name and f":{path}:" in node_sent(entry)["node_id"]]
+    return {rule["slug"] for entry in held for rules in entry["children"] if node_sent(rules).get("type") == "rules" for rule in rules["children"]}

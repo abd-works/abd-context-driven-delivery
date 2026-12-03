@@ -6,6 +6,7 @@ _HERE = Path(__file__).resolve().parent
 
 from expects import be_above, be_none, contain, equal, expect
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.graph.spec_support import node_sent
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph, Node, Source
@@ -17,7 +18,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 
 def rule_on(node: dict, slug: str) -> dict:
     for child in node.get("children") or []:
-        if child.get("name") != "rules":
+        if node_sent(child).get("name") != "rules":
             continue
         for rule in child.get("children") or []:
             if rule.get("name") == slug:
@@ -51,8 +52,8 @@ with description("rule categories"):
             expect(rule_on(data_of(self.register.tree.serialize()), "limit-operation-parameters")["status"]).to(equal("passing"))
 
         with it("should leave the class rule off an operation"):
-            category = next(child for child in data_of(self.failure.tree.serialize())["children"] if child["name"] == "rules")
-            names = [child["name"] for child in category["children"]]
+            category = next(child for child in data_of(self.failure.tree.serialize())["children"] if node_sent(child)["name"] == "rules")
+            names = [node_sent(child)["name"] for child in category["children"]]
             expect("use-explicit-dependencies" in names).to(equal(False))
 
         with it("should attach the class rule to the class"):
@@ -60,8 +61,8 @@ with description("rule categories"):
             expect(rule["status"]).to(equal("passing"))
 
         with it("should leave the parameter rule off the class"):
-            category = next(child for child in data_of(self.account.tree.serialize())["children"] if child["name"] == "rules")
-            names = [child["name"] for child in category["children"]]
+            category = next(child for child in data_of(self.account.tree.serialize())["children"] if node_sent(child)["name"] == "rules")
+            names = [node_sent(child)["name"] for child in category["children"]]
             expect("limit-operation-parameters" in names).to(equal(False))
 
         with context("with violations of the parameter rule"):
@@ -81,6 +82,6 @@ with description("rule categories"):
                 self.failure.practice.reading.in_graph.hold(self.failure)
                 self.register.practice.reading.in_graph.hold(self.register)
                 returned = data_of(self.graph.return_nodes(self.request))
-                failure = next(node for node in returned if node["name"] == "failure")
+                failure = next(node for node in returned if node_sent(node)["name"] == "failure")
                 expect([rule["status"] for rule in failure["rules"]]).to(equal(["violating"]))
-                expect("register" in [node["name"] for node in returned]).to(equal(False))
+                expect("register" in [node_sent(node)["name"] for node in returned]).to(equal(False))

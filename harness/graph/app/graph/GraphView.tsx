@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../labels/kind-mark';
-import { ExplorerTrees, isRule, labelOf, leftOutOf, type TreeItem } from './explorer-trees';
+import { ExplorerTrees, isRule, labelOf, leftOutOf, nodeOf, type TreeItem } from './explorer-trees';
 import { ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
@@ -33,7 +33,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node_id || node.name} node={node} trees={trees} selectedId={selectedId} activeRule={activeRule} onSelect={onSelect} onOpenBranch={onOpenBranch} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedId={selectedId} activeRule={activeRule} onSelect={onSelect} onOpenBranch={onOpenBranch} />
         ))}
       </ul>
     </div>
@@ -58,17 +58,18 @@ function TreeNode({
   ownerId?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const shown = nodeOf(node);
   const children: TreeItem[] = node.children;
   const leftOut = leftOutOf(node);
   // An open entry whose answer left its children out reads them: when a person opens it, and when new trees, after a
   // change of filter, arrive under an entry already open.
   useEffect(() => {
-    if (open && leftOut > 0) void onOpenBranch(node.node_id);
-  }, [open, leftOut, node.node_id]);
+    if (open && leftOut > 0) void onOpenBranch(shown.node_id);
+  }, [open, leftOut, shown.node_id]);
   const toggle = () => setOpen((value) => !value);
-  const rule = node.type === 'Rule';
-  const rulesHolder = node.type === 'rules';
-  const selected = rule ? ownerId === selectedId && node.name === activeRule : node.node_id === selectedId;
+  const rule = shown.type === 'Rule';
+  const rulesHolder = shown.type === 'rules';
+  const selected = rule ? ownerId === selectedId && shown.name === activeRule : shown.node_id === selectedId;
   const violating = trees.isViolating(node);
   const hits = isRule(node) ? ruleHits(node) : [];
   const isCandidate = isRule(node) && node.status === 'candidate';
@@ -76,8 +77,8 @@ function TreeNode({
   const violationHint = hitHint && isCandidate ? `Candidate for a judge to read, not an error:\n${hitHint}` : hitHint;
   return (
     <li
-      data-node-id={node.node_id}
-      data-kind={node.type}
+      data-node-id={shown.node_id}
+      data-kind={shown.type}
       data-testid={rulesHolder ? 'tree-rules' : undefined}
       className={selected ? 'is-selected' : undefined}
     >
@@ -103,9 +104,9 @@ function TreeNode({
             .join(' ')}
           title={violationHint}
           data-testid={rule ? (isCandidate ? 'tree-candidate-rule' : violationHint ? 'tree-violation-rule' : 'tree-rule') : undefined}
-          onClick={() => onSelect(rule && isRule(node) ? selectionForRule(ownerId || node.node_id, node) : { nodeId: node.node_id })}
+          onClick={() => onSelect(rule && isRule(node) ? selectionForRule(ownerId || shown.node_id, node) : { nodeId: shown.node_id })}
         >
-          <KindMark kind={rule ? 'Rule' : rulesHolder ? 'Rules' : node.type} isFile={false} />
+          <KindMark kind={rule ? 'Rule' : rulesHolder ? 'Rules' : shown.type} isFile={false} />
           <span className="node-name">{labelOf(node)}</span>
         </button>
       </div>
@@ -113,14 +114,14 @@ function TreeNode({
         <ul>
           {children.map((child) => (
             <TreeNode
-              key={child.node_id || child.name}
+              key={nodeOf(child).node_id || nodeOf(child).name}
               node={child}
               trees={trees}
               selectedId={selectedId}
               activeRule={activeRule}
               onSelect={onSelect}
               onOpenBranch={onOpenBranch}
-              ownerId={child.type === 'rules' || child.type === 'Rule' ? ownerId || node.node_id : undefined}
+              ownerId={nodeOf(child).type === 'rules' || nodeOf(child).type === 'Rule' ? ownerId || shown.node_id : undefined}
             />
           ))}
         </ul>

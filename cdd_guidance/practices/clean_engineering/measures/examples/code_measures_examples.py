@@ -23,6 +23,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import MeasuringTool
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import MEASURES_CHOSEN, example_asset_paths, practice_from_files
+from harness.graph.explorer import ExplorerEntry
 from harness.graph.rule_fixture import RuleFixture, RulePair
 
 # Seed: the shop project's cart file, and the file a validate names.
@@ -185,8 +186,8 @@ def metrics_under(project: RuleFixture, kind: str, name: str) -> list[str]:
     graph = project.practice.reading.graph
     graph.practices.rebuild_trees()
     node = node_of(project, kind, name)
-    groups = [child for child in graph.explorer_branch(node.node_id).children if getattr(child, "name", "") == "metrics"]
-    return [leaf.name for group in groups for leaf in graph.explorer_branch(group.node_id).children]
+    groups = [child for child in graph.explorer_branch(node.node_id).children if isinstance(child, ExplorerEntry) and child.node.name == "metrics"]
+    return [leaf.node.name for group in groups for leaf in graph.explorer_branch(group.node.node_id).children]
 
 
 def example_pair(rule: str, tools: dict) -> RulePair:

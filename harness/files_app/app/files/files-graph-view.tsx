@@ -33,8 +33,8 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
       ) : (
         <span className="tree-twist-spacer" />
       )}
-      <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${kindLabel(entry.type, false)} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
-        <KindMark kind={entry.type} isFile={false} />
+      <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${kindLabel(entry.node.type, false)} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
+        <KindMark kind={entry.node.type} isFile={false} />
         <span className="node-name">{labelOf(entry)}</span>
       </button>
     </div>
@@ -48,13 +48,13 @@ function GraphEntryView({ page, entry }: { page: FilesPage; entry: ExplorerEntry
   const rules = page.graph.rulesOf(entry)
   const isOpen = page.graph.isOpen(entry)
   return (
-    <li className="graph-entry" data-kind={entry.type}>
+    <li className="graph-entry" data-kind={entry.node.type}>
       <GraphRowView page={page} entry={entry} hasBelow={below.length > 0 || rules.length > 0 || entry.children_left_out > 0} />
       {isOpen && (below.length || rules.length) ? (
         <ul>
           {rules.length ? <RulesView page={page} entry={entry} rules={rules} /> : null}
           {below.map(child => (
-            <GraphEntryView key={child.node_id} page={page} entry={child} />
+            <GraphEntryView key={child.node.node_id} page={page} entry={child} />
           ))}
         </ul>
       ) : null}
@@ -91,7 +91,7 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
                 </button>
                 {isFailing(rule) ? (
                   <span className="graph-rule-fixes">
-                    <FixButton label="Fix this one" title={`Send the fix of ${rule.name} on ${entry.name} to the chat that opened the page`} testId="graph-fix-one" fix={() => page.graph.fix({ rule: rule.name, nodeId: entry.node_id })} />
+                    <FixButton label="Fix this one" title={`Send the fix of ${rule.name} on ${entry.node.name} to the chat that opened the page`} testId="graph-fix-one" fix={() => page.graph.fix({ rule: rule.name, nodeId: entry.node.node_id })} />
                     <FixButton label="Fix rule" title={`Send the fix of ${rule.name} on every node the graph view shows to the chat that opened the page`} testId="graph-fix-rule" fix={() => page.graph.fix({ rule: rule.name })} />
                   </span>
                 ) : null}
@@ -176,7 +176,7 @@ function GraphTreesView({ page, graph }: { page: FilesPage; graph: FilesGraphSta
   return (
     <ul className="tree graph-tree" aria-label="Graph">
       {graph.trees.map(tree => (
-        <GraphEntryView key={tree.node_id} page={page} entry={tree} />
+        <GraphEntryView key={tree.node.node_id} page={page} entry={tree} />
       ))}
     </ul>
   )

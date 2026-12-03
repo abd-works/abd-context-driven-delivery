@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Literal
 
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
-from harness.installation.data_class import SourceFile, data_field
+from harness.installation.data_class import data_field
 from harness.markdown.markdown import MarkdownText, link_words
 
 if TYPE_CHECKING:
@@ -74,27 +74,25 @@ class GraphSaved:
         return self._path
 
 
+def graph_node() -> type[Node]:
+    """The graph's Node, which a node answer sends its node as. The graph module imports this one, so it is read when an
+    answer is first sent, not when this module is."""
+    from harness.graph.graph import Node
+
+    return Node
+
+
 class NodeAnswer:
-    """A node as a graph tool's answer names it: its id, name, and type, read from the node itself. Every answer about a
-    node builds on this one, so each names its node the same way."""
+    """A graph tool's answer about one node: the node itself, sent as every view is sent a node (``NodeData``), and what
+    the answer adds about it. Every answer about a node builds on this one, so each sends its node the same way."""
 
     def __init__(self, node: Node) -> None:
         self._node = node
 
     @property
-    @data_field
-    def node_id(self) -> str:
-        return self._node.node_id
-
-    @property
-    @data_field
-    def name(self) -> str:
-        return self._node.name
-
-    @property
-    @data_field
-    def type(self) -> str:
-        return self._node.type
+    @data_field(sent_as=graph_node)
+    def node(self) -> Node:
+        return self._node
 
 
 class ExplorerEntry(NodeAnswer):
@@ -254,11 +252,6 @@ class FilteredNode(NodeAnswer):
 
     @property
     @data_field
-    def practice(self) -> str:
-        return self._node.practice.key
-
-    @property
-    @data_field
     def ancestors(self) -> list[str]:
         return list(self._ancestors)
 
@@ -352,23 +345,9 @@ class NodeSource(NodeAnswer):
 
     @property
     @data_field
-    def file(self) -> Annotated[str, SourceFile]:
-        return self._node.source.file
-
-    @property
-    @data_field
     def text(self) -> str:
+        """The lines of its file its source names, each call marked; where they are is the node's own source."""
         return self._node.source.text
-
-    @property
-    @data_field
-    def start_line(self) -> int:
-        return self._node.source.start_line
-
-    @property
-    @data_field
-    def end_line(self) -> int:
-        return self._node.source.end_line
 
     @property
     @data_field

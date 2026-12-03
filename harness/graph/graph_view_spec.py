@@ -6,6 +6,7 @@ _HERE = Path(__file__).resolve().parent
 
 from expects import contain, equal, expect
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.graph.spec_support import node_sent
 from mamba import before, context, description, it
 
 from harness.graph.edge import EdgeType
@@ -51,7 +52,7 @@ with description("a graph"):
 
         with it("should return the operation that fails"):
             import json
-            returned = [node["name"] for node in data_of(self.graph.return_nodes({"violations": True, "rules": ["limit-operation-parameters"]}))]
+            returned = [node_sent(node)["name"] for node in data_of(self.graph.return_nodes({"violations": True, "rules": ["limit-operation-parameters"]}))]
             expect(returned).to(equal(["failure"]))
 
     with context("with a relationship selected"):
@@ -77,7 +78,7 @@ with description("a graph"):
 
         with it("should return the nodes on the selected edge"):
             import json
-            returned = {node["name"] for node in data_of(self.graph.return_nodes({"relationships": ["owns"]}))}
+            returned = {node_sent(node)["name"] for node in data_of(self.graph.return_nodes({"relationships": ["owns"]}))}
             expect(returned).to(equal({"account-credentials", "AccountCredentials"}))
 
     with context("with a saved node that carries a stage"):
@@ -112,9 +113,9 @@ with description("a graph"):
             self.tree = data_of(graph.practices.named("clean_engineering").reading.in_graph.root.tree.serialize())
 
         with it("should parent the package on the module"):
-            package = next(child for child in self.tree["children"][0]["children"] if child["name"] == "customer")
-            expect(package["type"]).to(equal("Package"))
+            package = next(child for child in self.tree["children"][0]["children"] if node_sent(child)["name"] == "customer")
+            expect(node_sent(package)["type"]).to(equal("Package"))
 
         with it("should parent the class on the package"):
-            package = next(child for child in self.tree["children"][0]["children"] if child["name"] == "customer")
-            expect([child["name"] for child in package["children"] if child["type"] != "rules"]).to(equal(["Customer"]))
+            package = next(child for child in self.tree["children"][0]["children"] if node_sent(child)["name"] == "customer")
+            expect([node_sent(child)["name"] for child in package["children"] if node_sent(child)["type"] != "rules"]).to(equal(["Customer"]))

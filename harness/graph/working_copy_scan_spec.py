@@ -14,6 +14,7 @@ for path in (_HERE, _REPO):
 
 from expects import be_above, contain, equal, expect
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.graph.spec_support import node_sent
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
@@ -155,9 +156,9 @@ with description("a working copy scan") as self:
 
         with it("should keep only nodes under the given path"):
             returned = data_of(self.graph.return_nodes({"practice": "clean_engineering", "violations": True, "paths": ["src/billing"]}))
-            expect("place" in [node["name"] for node in returned]).to(equal(False))
+            expect("place" in [node_sent(node)["name"] for node in returned]).to(equal(False))
             returned = data_of(self.graph.return_nodes({"practice": "clean_engineering", "violations": True, "paths": ["src/orders"]}))
-            expect([node["name"] for node in returned]).to(contain("place"))
+            expect([node_sent(node)["name"] for node in returned]).to(contain("place"))
 
     with context("limited to the edited files"):
         with before.all:
@@ -174,7 +175,7 @@ with description("a working copy scan") as self:
 
         with it("should run the rules on those files"):
             returned = data_of(self.scoped.return_nodes({"practice": "clean_engineering", "violations": True}))
-            expect([node["name"] for node in returned]).to(contain("place"))
+            expect([node_sent(node)["name"] for node in returned]).to(contain("place"))
 
         with it("should leave the saved graph alone"):
             expect(self.saved.stat().st_mtime).to(equal(self.saved_stamp))

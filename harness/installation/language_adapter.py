@@ -215,18 +215,27 @@ class _DataShape:
     @functools.cached_property
     def fields(self) -> dict[str, TypeHint]:
         """Each field's type by its name in the data, read once. A field only some kinds of a class have, such as a
-        stage's WIP limit on a column, is optional, so one type holds every kind. The peer toolsets' classes resolve the
+        stage's WIP limit on a column, is optional, so one type holds every kind; a class a field sends its objects as
+        (``sent_as``) sends its own fields alone, whatever kind each is. The peer toolsets' classes resolve the
         types a module imports only for type checking."""
         fields = {key: self.field_hint(field) for key, field in DataClass.of(self._shape).fields.items()}
+        if self._shape in self._owner.sent_as_classes:
+            return fields
         for sub in self._subclasses(self._shape):
             for key, field in DataClass.of(sub).fields.items():
                 fields.setdefault(key, NotRequired[self.field_hint(field)])
         return fields
 
     def field_hint(self, field: property) -> TypeHint:
+        """field's type: the class its annotation sends it as (``sent_as``), else its return hint."""
+        data_class = DataClass.of(self._shape)
+        sent_as = data_class.sent_as(field)
+        if sent_as is not None:
+            self._owner.sent_as_classes.add(sent_as)
+            return sent_as
         getter = field.fget
         hint = get_type_hints(getter, globalns=getter.__globals__, localns=dict(self._owner.peer_classes), include_extras=True)["return"]
-        return Annotated[hint, _REFERENCE] if DataClass.of(self._shape).sends_by_identity(field) else hint
+        return Annotated[hint, _REFERENCE] if data_class.sends_by_identity(field) else hint
 
     def lines(self) -> list[str]:
         """Its `export type` declaration, one line for each field."""
@@ -344,6 +353,8 @@ class TypeScriptToolset:
         self._shapes: dict[str, type] = {}
         # Each class's data shape, made once, by the class.
         self._data_shapes: dict[type, _DataShape] = {}
+        # The classes a field sends what it holds as (``sent_as``): their data is their own fields alone.
+        self.sent_as_classes: set[type] = set()
         self._imports: set[tuple[str, str]] = set()
         self.name = type(toolset).__name__
         self.slug = toolset.slug

@@ -12,8 +12,8 @@ from space.session.files.file_steps import StepCallout
 with description("a callout of a step") as self:
     with context("to an operation of a class"):
         with it("should be titled by the class and the operation"):
-            expect(StepCallout("call", 10, SimpleNamespace(owner="Ticket", name="delete")).title).to(equal("Ticket.delete"))
+            expect(StepCallout("call", 10, SimpleNamespace(owner="Ticket", node=SimpleNamespace(name="delete"))).title).to(equal("Ticket.delete"))
 
     with context("to a function of its module, which no class holds"):
         with it("should be titled by the function alone"):
-            expect(StepCallout("call", 6, SimpleNamespace(owner="", name="ticket_on_board")).title).to(equal("ticket_on_board"))
+            expect(StepCallout("call", 6, SimpleNamespace(owner="", node=SimpleNamespace(name="ticket_on_board"))).title).to(equal("ticket_on_board"))

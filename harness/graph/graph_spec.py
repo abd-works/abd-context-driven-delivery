@@ -9,6 +9,7 @@ _HERE = Path(__file__).resolve().parent
 
 from expects import be, be_a, be_above, be_none, contain, equal, expect, raise_error
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.graph.spec_support import node_sent
 from mamba import after, before, context, description, it
 
 from harness.graph.edge import EdgeType
@@ -43,22 +44,22 @@ def walk_tree(node: dict):
 
 def tree_names(node: dict) -> list[str]:
     """Graph children by name. The rules category serialize appends is not a graph child."""
-    return [child.get("name") for child in node.get("children") or [] if child.get("type") not in _RULE_TYPES]
+    return [node_sent(child).get("name") for child in node.get("children") or [] if node_sent(child).get("type") not in _RULE_TYPES]
 
 
 def tree_count(node: dict, type: str) -> int:
     """Distinct nodes of this type written by serialize. A relationship copy shares the home id."""
-    return len({item.get("node_id") for item in walk_tree(node) if item.get("type") == type and item.get("type") != item.get("name")})
+    return len({node_sent(item).get("node_id") for item in walk_tree(node) if node_sent(item).get("type") == type and node_sent(item).get("type") != node_sent(item).get("name")})
 
 
 def owned_types(node: dict, practice: str) -> set[str]:
     """Types of this practice's nodes in the serialized tree. Holders are named for their kind."""
     return {
-        item.get("type")
+        node_sent(item).get("type")
         for item in walk_tree(node)
-        if item.get("type") not in {None, "Practice", *_RULE_TYPES}
-        and item.get("type") != item.get("name")
-        and str(item.get("node_id") or "").startswith(f"{practice}:")
+        if node_sent(item).get("type") not in {None, "Practice", *_RULE_TYPES}
+        and node_sent(item).get("type") != node_sent(item).get("name")
+        and str(node_sent(item).get("node_id") or "").startswith(f"{practice}:")
     }
 
 
@@ -66,21 +67,21 @@ def opened_tree(graph: Graph, entry: dict, request: dict | None = None) -> dict:
     """The entry with every branch below it opened through explorer_branch with the filter the tree was read with, as a
     person opening each one sees it."""
     if entry.get("children_left_out"):
-        entry = data_of(graph.explorer_branch(entry["node_id"], request))
-    children = [child if child.get("type") in _RULE_TYPES else opened_tree(graph, child, request) for child in entry.get("children") or []]
+        entry = data_of(graph.explorer_branch(node_sent(entry)["node_id"], request))
+    children = [child if node_sent(child).get("type") in _RULE_TYPES else opened_tree(graph, child, request) for child in entry.get("children") or []]
     return {**entry, "children": children}
 
 
 def tree_child(node: dict, name: str) -> dict:
     for child in node.get("children") or []:
-        if child.get("name") == name:
+        if node_sent(child).get("name") == name:
             return child
     raise AssertionError(f"missing {name}")
 
 
 def tree_named(node: dict, name: str, type: str) -> dict:
     """The serialized copy that keeps its children. A later relationship copy is empty."""
-    matches = [item for item in walk_tree(node) if item.get("name") == name and item.get("type") == type]
+    matches = [item for item in walk_tree(node) if node_sent(item).get("name") == name and node_sent(item).get("type") == type]
     if not matches:
         raise AssertionError(f"missing {type} {name}")
     for item in matches:
@@ -91,20 +92,20 @@ def tree_named(node: dict, name: str, type: str) -> dict:
 
 def _is_type(item: dict, type: str) -> bool:
     if type == "Step":
-        return item.get("type") in _STEP_TYPES
-    return item.get("type") == type
+        return node_sent(item).get("type") in _STEP_TYPES
+    return node_sent(item).get("type") == type
 
 
 def tree_with(node: dict, type: str, child_name: str) -> dict:
     for item in walk_tree(node):
-        if _is_type(item, type) and any(child.get("name") == child_name for child in item.get("children") or []):
+        if _is_type(item, type) and any(node_sent(child).get("name") == child_name for child in item.get("children") or []):
             return item
     raise AssertionError(f"no {type} with {child_name}")
 
 
 def tree_by_id(node: dict, node_id: str) -> dict:
     for item in walk_tree(node):
-        if item.get("node_id") == node_id and item.get("children"):
+        if node_sent(item).get("node_id") == node_id and item.get("children"):
             return item
     raise AssertionError(f"missing {node_id}")
 
@@ -124,12 +125,12 @@ def rule_on(node: dict, slug: str) -> dict:
 
 
 def _rule_names(node: dict) -> list[str]:
-    return [child["name"] for child in tree_child(node, "rules")["children"]]
+    return [node_sent(child)["name"] for child in tree_child(node, "rules")["children"]]
 
 
 def typed_child(node: dict, holder: str, type: str) -> dict:
     for child in tree_child(node, holder).get("children") or []:
-        if child.get("type") == type:
+        if node_sent(child).get("type") == type:
             return child
     raise AssertionError(f"missing {type} under {holder}")
 
@@ -214,9 +215,9 @@ with description("a graph"):
 
             with it("should count fourteen classes"):
                 classes = {
-                    item.get("node_id")
+                    node_sent(item).get("node_id")
                     for item in walk_tree(self.clean_tree)
-                    if item.get("type") == "OoadClass" and item.get("name") != "_module"
+                    if node_sent(item).get("type") == "OoadClass" and node_sent(item).get("name") != "_module"
                 }
                 expect(len(classes)).to(equal(14))
 
@@ -253,17 +254,17 @@ with description("a graph"):
                 )
 
             with it("should own the account-credentials, customer, and onboarding modules"):
-                modules = [child["name"] for child in self.clean_tree["children"] if child.get("type") == "Module"]
+                modules = [node_sent(child)["name"] for child in self.clean_tree["children"] if node_sent(child).get("type") == "Module"]
                 expect(modules).to(equal(["account-credentials", "customer", "onboarding"]))
 
             with it("should show a package for a folder without a module context"):
                 package = tree_named(self.clean_tree, "authenticate-user", "Package")
-                expect(package["node_id"]).to(equal("clean_engineering:Package:tests/onboard-a-customer/authenticate-user"))
+                expect(node_sent(package)["node_id"]).to(equal("clean_engineering:Package:tests/onboard-a-customer/authenticate-user"))
                 expect(tree_names(package)).to(contain("examples"))
 
             with it("should identify the customer module by its source path and keep its classes"):
                 module = tree_named(self.clean_tree, "customer", "Module")
-                expect(module["node_id"]).to(equal("clean_engineering:Module:src/customer"))
+                expect(node_sent(module)["node_id"]).to(equal("clean_engineering:Module:src/customer"))
                 expect(
                     {"Address", "Customer", "CustomerException", "CustomerRepository", "Identity"} <= set(tree_names(module))
                 ).to(equal(True))
@@ -272,7 +273,7 @@ with description("a graph"):
                 copies = [
                     item
                     for item in walk_tree(self.clean_tree)
-                    if item.get("node_id") == "clean_engineering:Module:src/customer" and not item.get("children")
+                    if node_sent(item).get("node_id") == "clean_engineering:Module:src/customer" and not item.get("children")
                 ]
                 expect(len(copies)).to(be_above(0))
 
@@ -296,33 +297,33 @@ with description("a graph"):
                     self.property = tree_child(self.class_node, "token")
 
                 with it("should parent the module on the practice"):
-                    expect(tree_child(self.clean_tree, "account-credentials")["node_id"]).to(equal(self.module["node_id"]))
+                    expect(node_sent(tree_child(self.clean_tree, "account-credentials"))["node_id"]).to(equal(node_sent(self.module)["node_id"]))
 
                 with it("should parent the class on its module"):
-                    expect(tree_child(self.module, "AccountCredentials")["type"]).to(equal("OoadClass"))
+                    expect(node_sent(tree_child(self.module, "AccountCredentials"))["type"]).to(equal("OoadClass"))
 
                 with it("should parent the operation on its class"):
-                    expect(self.operation["type"]).to(equal("Operation"))
+                    expect(node_sent(self.operation)["type"]).to(equal("Operation"))
 
                 with it("should parent the property on its class"):
-                    expect(self.property["type"]).to(equal("Property"))
+                    expect(node_sent(self.property)["type"]).to(equal("Property"))
 
                 with it("should parent the parameter on its operation through hasParameter"):
                     parameter = None
                     for item in walk_tree(self.clean_tree):
-                        if item.get("type") != "Operation":
+                        if node_sent(item).get("type") != "Operation":
                             continue
                         for holder in item.get("children") or []:
-                            if holder.get("name") != "hasParameter":
+                            if node_sent(holder).get("name") != "hasParameter":
                                 continue
                             for child in holder.get("children") or []:
-                                if child.get("name") == "validationCode":
+                                if node_sent(child).get("name") == "validationCode":
                                     parameter = child
-                    expect(parameter["type"]).to(equal("Parameter"))
+                    expect(node_sent(parameter)["type"]).to(equal("Parameter"))
 
             with context("with the register operation"):
                 with before.all:
-                    self.register = self.graph.node(tree_child(self.account, "register")["node_id"])
+                    self.register = self.graph.node(node_sent(tree_child(self.account, "register"))["node_id"])
 
                 with it("should show the register body as Monaco text"):
                     expect(self.register.source.text.splitlines()[0].strip()).to(equal("async register(): Promise<void> {"))
@@ -351,11 +352,11 @@ with description("a graph"):
                     expect(self.choices.offered_node_types).to(contain("Package"))
 
                 with it("should return AccountCredentials"):
-                    returned = [node["name"] for node in data_of(self.graph.return_nodes(self.request))]
+                    returned = [node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]
                     expect(returned).to(contain("AccountCredentials"))
 
                 with it("should return the account-credentials module"):
-                    returned = [node["name"] for node in data_of(self.graph.return_nodes(self.request))]
+                    returned = [node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]
                     expect(returned).to(contain("account-credentials"))
 
                 with context("with operations selected"):
@@ -373,11 +374,11 @@ with description("a graph"):
                         expect("use-explicit-dependencies" in self.choices.rules).to(equal(False))
 
                     with it("should return the failure operation"):
-                        returned = [node["name"] for node in data_of(self.graph.return_nodes(self.request))]
+                        returned = [node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]
                         expect(returned).to(contain("failure"))
 
                     with it("should leave classes out of the operation results"):
-                        returned = {node["type"] for node in data_of(self.graph.return_nodes(self.request))}
+                        returned = {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}
                         expect("OoadClass" in returned).to(equal(False))
 
                     with it("should attach the parameter rule to the operation that fails it"):
@@ -392,7 +393,7 @@ with description("a graph"):
 
                     with it("should leave the class dependency rule off an operation"):
                         failure = tree_named(self.clean_tree, "failure", "Operation")
-                        attached = [child["name"] for child in tree_child(failure, "rules")["children"]]
+                        attached = [node_sent(child)["name"] for child in tree_child(failure, "rules")["children"]]
                         expect("use-explicit-dependencies" in attached).to(equal(False))
 
                 with context("with violations of the parameter rule"):
@@ -402,16 +403,16 @@ with description("a graph"):
                         self.violation_tree = data_of(root.tree.serialize().kept_by(Filter(self.graph, self.request)))
 
                     with it("should return the operation that fails the rule"):
-                        returned = [node["name"] for node in data_of(self.graph.return_nodes(self.request))]
+                        returned = [node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]
                         expect(returned).to(contain(_OVER_LIMIT))
 
                     with it("should leave the operation that passes the rule out"):
-                        returned = [node["name"] for node in data_of(self.graph.return_nodes(self.request))]
+                        returned = [node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]
                         expect("register" in returned).to(equal(False))
 
                     with it("should attach the violation on the returned operation"):
                         returned = data_of(self.graph.return_nodes(self.request))
-                        failure = next(node for node in returned if node["name"] == _OVER_LIMIT)
+                        failure = next(node for node in returned if node_sent(node)["name"] == _OVER_LIMIT)
                         attached = [rule for rule in failure["rules"] if rule["name"] == "limit-operation-parameters"]
                         expect(len(attached)).to(equal(1))
                         expect(attached[0]["status"]).to(equal("violating"))
@@ -424,8 +425,8 @@ with description("a graph"):
                         expect(len(rule["violations"])).to(be_above(0))
 
                     with it("should leave the passing rule off the serialized graph"):
-                        kept = [item for item in walk_tree(self.violation_tree) if item.get("name") == "register" and item.get("type") == "Operation"]
-                        attached = [rule["name"] for register in kept for child in register.get("children") or [] if child.get("name") == "rules" for rule in child.get("children") or []]
+                        kept = [item for item in walk_tree(self.violation_tree) if node_sent(item).get("name") == "register" and node_sent(item).get("type") == "Operation"]
+                        attached = [rule["name"] for register in kept for child in register.get("children") or [] if node_sent(child).get("name") == "rules" for rule in child.get("children") or []]
                         expect("limit-operation-parameters" in attached).to(equal(False))
 
                 with context("with classes selected"):
@@ -438,11 +439,11 @@ with description("a graph"):
 
                     with it("should attach the class dependency rule to the class"):
                         rule = rule_on(self.account, "use-explicit-dependencies")
-                        expect(rule["type"]).to(equal("Rule"))
+                        expect(node_sent(rule)["type"]).to(equal("Rule"))
                         expect(rule["status"] in {"passing", "violating"}).to(equal(True))
 
                     with it("should leave the operation parameter rule off the class"):
-                        attached = [child["name"] for child in tree_child(self.account, "rules")["children"]]
+                        attached = [node_sent(child)["name"] for child in tree_child(self.account, "rules")["children"]]
                         expect("limit-operation-parameters" in attached).to(equal(False))
 
                     with it("should leave the operation parameter rule out of the rule filter"):
@@ -452,7 +453,7 @@ with description("a graph"):
                         expect("invokes" in self.choices.relationships).to(equal(False))
 
                     with it("should leave modules out of the class results"):
-                        returned = {node["type"] for node in data_of(self.graph.return_nodes(self.request))}
+                        returned = {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}
                         expect("Module" in returned).to(equal(False))
 
         with context("with stories"):
@@ -611,26 +612,26 @@ with description("a graph"):
 
             with context("with an epic, a sub-epic, a story, a scenario, a step, and an example"):
                 with it("should parent the epic on the practice"):
-                    expect(tree_child(self.stories_tree, "Onboard A Customer")["type"]).to(equal("Epic"))
+                    expect(node_sent(tree_child(self.stories_tree, "Onboard A Customer"))["type"]).to(equal("Epic"))
 
                 with it("should parent the sub-epic on its epic"):
                     epic = tree_child(self.stories_tree, "Onboard A Customer")
-                    expect(tree_child(epic, "Authenticate User")["type"]).to(equal("SubEpic"))
+                    expect(node_sent(tree_child(epic, "Authenticate User"))["type"]).to(equal("SubEpic"))
 
                 with it("should parent the story on its sub-epic"):
-                    expect(direct_child(self.stories_tree, "SubEpic", "Story")["type"]).to(equal("Story"))
+                    expect(node_sent(direct_child(self.stories_tree, "SubEpic", "Story"))["type"]).to(equal("Story"))
 
                 with it("should parent the scenario on its story"):
-                    expect(direct_child(self.stories_tree, "Story", "Scenario")["type"]).to(equal("Scenario"))
+                    expect(node_sent(direct_child(self.stories_tree, "Story", "Scenario"))["type"]).to(equal("Scenario"))
 
                 with it("should parent the step on its scenario"):
-                    expect(direct_child(self.stories_tree, "Scenario", "Step")["type"] in _STEP_TYPES).to(equal(True))
+                    expect(node_sent(direct_child(self.stories_tree, "Scenario", "Step"))["type"] in _STEP_TYPES).to(equal(True))
 
                 with it("should list Create account steps in source order"):
                     steps = [
-                        child["name"]
+                        node_sent(child)["name"]
                         for child in tree_named(self.stories_tree, "Create account", "Scenario")["children"]
-                        if child["type"] in _STEP_TYPES
+                        if node_sent(child)["type"] in _STEP_TYPES
                     ]
                     expect(steps).to(
                         equal(
@@ -650,12 +651,12 @@ with description("a graph"):
                     self.invoked = typed_child(self.invoking_step, "invokes", "Operation")
 
                 with it("should place that operation under the step"):
-                    expect(self.invoked["type"]).to(equal("Operation"))
-                    expect(str(self.invoked["node_id"]).startswith("clean_engineering:")).to(equal(True))
+                    expect(node_sent(self.invoked)["type"]).to(equal("Operation"))
+                    expect(str(node_sent(self.invoked)["node_id"]).startswith("clean_engineering:")).to(equal(True))
 
                 with it("should place that step back under the operation, under invokedBy"):
-                    operation = tree_by_id(self.clean_tree, self.invoked["node_id"])
-                    expect(tree_names(tree_child(operation, "invokedBy"))).to(contain(self.invoking_step["name"]))
+                    operation = tree_by_id(self.clean_tree, node_sent(self.invoked)["node_id"])
+                    expect(tree_names(tree_child(operation, "invokedBy"))).to(contain(node_sent(self.invoking_step)["name"]))
 
             with context("with a then step that observes an example"):
                 with before.all:
@@ -663,10 +664,10 @@ with description("a graph"):
                     self.observed = typed_child(self.observing_step, "observes", "Example")
 
                 with it("should place that example under observes"):
-                    expect(self.observed["type"]).to(equal("Example"))
+                    expect(node_sent(self.observed)["type"]).to(equal("Example"))
 
                 with it("should parent observes on the step"):
-                    expect(tree_child(self.observing_step, "observes")["name"]).to(equal("observes"))
+                    expect(node_sent(tree_child(self.observing_step, "observes"))["name"]).to(equal("observes"))
 
             with context("with an example that demonstrates a class"):
                 with before.all:
@@ -674,11 +675,11 @@ with description("a graph"):
                     self.demonstrated = typed_child(self.demonstrating, "demonstrates", "OoadClass")
 
                 with it("should place that class under demonstrates"):
-                    expect(str(self.demonstrated["node_id"]).startswith("clean_engineering:OoadClass:")).to(equal(True))
+                    expect(str(node_sent(self.demonstrated)["node_id"]).startswith("clean_engineering:OoadClass:")).to(equal(True))
 
                 with it("should place that example back on the class"):
-                    class_node = tree_by_id(self.clean_tree, self.demonstrated["node_id"])
-                    expect(tree_names(tree_child(class_node, "demonstratedThrough"))).to(contain(self.demonstrating["name"]))
+                    class_node = tree_by_id(self.clean_tree, node_sent(self.demonstrated)["node_id"])
+                    expect(tree_names(tree_child(class_node, "demonstratedThrough"))).to(contain(node_sent(self.demonstrating)["name"]))
 
             with context("with an example retrieved using a property"):
                 with before.all:
@@ -686,10 +687,10 @@ with description("a graph"):
                     self.retrieved = typed_child(self.retrieving, "retrievedUsing", "Property")
 
                 with it("should place that property under retrievedUsing"):
-                    expect(str(self.retrieved["node_id"]).startswith("clean_engineering:Property:")).to(equal(True))
+                    expect(str(node_sent(self.retrieved)["node_id"]).startswith("clean_engineering:Property:")).to(equal(True))
 
                 with it("should parent retrievedUsing on the example"):
-                    expect(tree_child(self.retrieving, "retrievedUsing")["name"]).to(equal("retrievedUsing"))
+                    expect(node_sent(tree_child(self.retrieving, "retrievedUsing"))["name"]).to(equal("retrievedUsing"))
 
             with context("with the practice selected"):
                 with before.all:
@@ -706,10 +707,10 @@ with description("a graph"):
                     expect("OoadClass" in self.choices.offered_node_types).to(equal(False))
 
                 with it("should return the epic"):
-                    expect([node["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("Onboard A Customer"))
+                    expect([node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("Onboard A Customer"))
 
                 with it("should leave classes out of the results"):
-                    expect("OoadClass" in {node["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
+                    expect("OoadClass" in {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
 
         with context("with domain-driven design"):
             with before.all:
@@ -760,18 +761,18 @@ with description("a graph"):
                 expect(tree_names(self.ddd_tree)).to(equal(["bounded context"]))
 
             with it("should identify the bounded context by the folder that contains it"):
-                expect(self.bounded_context["node_id"]).to(equal("ddd:BoundedContext:src:bounded context"))
+                expect(node_sent(self.bounded_context)["node_id"]).to(equal("ddd:BoundedContext:src:bounded context"))
 
             with it("should own account-credentials and customer under the bounded context"):
                 expect(tree_names(self.bounded_context)).to(equal(["account-credentials", "customer"]))
 
             with it("should identify the customer aggregate by its source path and keep its members"):
                 customer = tree_named(self.ddd_tree, "customer", "Aggregate")
-                expect(customer["node_id"]).to(equal("ddd:Aggregate:src/customer"))
+                expect(node_sent(customer)["node_id"]).to(equal("ddd:Aggregate:src/customer"))
                 expect({"Customer", "CustomerRepository", "Address", "Identity"} <= set(tree_names(customer))).to(equal(True))
 
             with it("should show the customer aggregate once, with its members"):
-                copies = [item for item in walk_tree(self.ddd_tree) if item.get("node_id") == "ddd:Aggregate:src/customer"]
+                copies = [item for item in walk_tree(self.ddd_tree) if node_sent(item).get("node_id") == "ddd:Aggregate:src/customer"]
                 expect(len(copies)).to(equal(1))
 
             with it("should include AccountCredentials"):
@@ -787,23 +788,23 @@ with description("a graph"):
                 expect(tree_names(self.aggregate)).to(contain("AccountCredentialsRepository"))
 
             with it("should type AccountCredentials as an entity root"):
-                expect(tree_child(self.aggregate, "AccountCredentials")["type"]).to(equal("EntityRoot"))
+                expect(node_sent(tree_child(self.aggregate, "AccountCredentials"))["type"]).to(equal("EntityRoot"))
 
             with context("with a bounded context, an aggregate, an entity root, a value object, and a repository"):
                 with it("should parent the bounded context on the practice"):
-                    expect(tree_child(self.ddd_tree, "bounded context")["type"]).to(equal("BoundedContext"))
+                    expect(node_sent(tree_child(self.ddd_tree, "bounded context"))["type"]).to(equal("BoundedContext"))
 
                 with it("should parent the aggregate on its bounded context"):
-                    expect(tree_child(self.bounded_context, "account-credentials")["type"]).to(equal("Aggregate"))
+                    expect(node_sent(tree_child(self.bounded_context, "account-credentials"))["type"]).to(equal("Aggregate"))
 
                 with it("should parent the entity root on its aggregate"):
-                    expect(tree_child(self.aggregate, "AccountCredentials")["type"]).to(equal("EntityRoot"))
+                    expect(node_sent(tree_child(self.aggregate, "AccountCredentials"))["type"]).to(equal("EntityRoot"))
 
                 with it("should parent the value object on its aggregate"):
-                    expect(direct_child(self.ddd_tree, "Aggregate", "ValueObject")["type"]).to(equal("ValueObject"))
+                    expect(node_sent(direct_child(self.ddd_tree, "Aggregate", "ValueObject"))["type"]).to(equal("ValueObject"))
 
                 with it("should parent the repository on its aggregate"):
-                    expect(direct_child(self.ddd_tree, "Aggregate", "Repository")["type"]).to(equal("Repository"))
+                    expect(node_sent(direct_child(self.ddd_tree, "Aggregate", "Repository"))["type"]).to(equal("Repository"))
 
             with context("with the practice selected"):
                 with before.all:
@@ -820,10 +821,10 @@ with description("a graph"):
                     expect("Story" in self.choices.offered_node_types).to(equal(False))
 
                 with it("should return the bounded context"):
-                    expect([node["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("bounded context"))
+                    expect([node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("bounded context"))
 
                 with it("should leave stories out of the results"):
-                    expect("Story" in {node["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
+                    expect("Story" in {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
 
                 with context("with entity roots selected"):
                     with before.all:
@@ -837,10 +838,10 @@ with description("a graph"):
                         expect("owns" in self.choices.relationships).to(equal(False))
 
                     with it("should return AccountCredentials"):
-                        expect([node["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("AccountCredentials"))
+                        expect([node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("AccountCredentials"))
 
                     with it("should leave aggregates out of the entity root results"):
-                        expect("Aggregate" in {node["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
+                        expect("Aggregate" in {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
 
                 with context("with aggregates selected"):
                     with before.all:
@@ -854,17 +855,17 @@ with description("a graph"):
                         expect("accesses" in self.choices.relationships).to(equal(False))
 
                     with it("should return the account-credentials aggregate"):
-                        expect([node["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("account-credentials"))
+                        expect([node_sent(node)["name"] for node in data_of(self.graph.return_nodes(self.request))]).to(contain("account-credentials"))
 
                     with it("should leave entity roots out of the aggregate results"):
-                        expect("EntityRoot" in {node["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
+                        expect("EntityRoot" in {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
 
                     with it("should keep the practice's root as the explorer tree"):
-                        expect([tree["type"] for tree in data_of(self.graph.explorer_trees(self.request))]).to(equal(["Practice"]))
+                        expect([node_sent(tree)["type"] for tree in data_of(self.graph.explorer_trees(self.request))]).to(equal(["Practice"]))
 
                     with it("should send the explorer tree with the entries below its first level left out"):
                         tree = data_of(self.graph.explorer_trees(self.request))[0]
-                        below = [entry for child in tree["children"] for entry in child.get("children") or [] if entry["type"] not in _RULE_TYPES]
+                        below = [entry for child in tree["children"] for entry in child.get("children") or [] if node_sent(entry)["type"] not in _RULE_TYPES]
                         expect(below).to(equal([]))
 
                     with it("should say how many entries each first-level entry left out"):
@@ -874,21 +875,21 @@ with description("a graph"):
                     with context("that has a branch opened"):
                         with it("should answer the entries the branch left out"):
                             closed = next(child for child in data_of(self.graph.explorer_trees(self.request))[0]["children"] if child.get("children_left_out"))
-                            opened = data_of(self.graph.explorer_branch(closed["node_id"], self.request))
-                            expect(len([child for child in opened["children"] if child["type"] not in _RULE_TYPES])).to(equal(closed["children_left_out"]))
+                            opened = data_of(self.graph.explorer_branch(node_sent(closed)["node_id"], self.request))
+                            expect(len([child for child in opened["children"] if node_sent(child)["type"] not in _RULE_TYPES])).to(equal(closed["children_left_out"]))
 
                     with it("should keep the account-credentials aggregate in the explorer tree"):
                         tree = opened_tree(self.graph, data_of(self.graph.explorer_trees(self.request))[0], self.request)
-                        expect([item["name"] for item in walk_tree(tree)]).to(contain("account-credentials"))
+                        expect([node_sent(item)["name"] for item in walk_tree(tree)]).to(contain("account-credentials"))
 
                     with it("should keep an entity root in the explorer tree only as the way to an aggregate, without its rules"):
                         tree = opened_tree(self.graph, data_of(self.graph.explorer_trees(self.request))[0], self.request)
-                        roots = [item for item in walk_tree(tree) if item["type"] == "EntityRoot"]
-                        expect([child["type"] for root in roots for child in root["children"] if child["type"] in _RULE_TYPES]).to(equal([]))
+                        roots = [item for item in walk_tree(tree) if node_sent(item)["type"] == "EntityRoot"]
+                        expect([node_sent(child)["type"] for root in roots for child in root["children"] if node_sent(child)["type"] in _RULE_TYPES]).to(equal([]))
 
                     with it("should keep the aggregates' rules in the explorer tree"):
                         aggregate = tree_named(opened_tree(self.graph, data_of(self.graph.explorer_trees(self.request))[0], self.request), "account-credentials", "Aggregate")
-                        expect([child["type"] for child in aggregate["children"]]).to(contain("rules"))
+                        expect([node_sent(child)["type"] for child in aggregate["children"]]).to(contain("rules"))
 
         with context("with behavior-driven development that has one story spec without describes"):
             with before.all:
@@ -921,7 +922,7 @@ with description("a graph"):
                     expect("OoadClass" in self.choices.offered_node_types).to(equal(False))
 
                 with it("should leave classes out of the results"):
-                    expect("OoadClass" in {node["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
+                    expect("OoadClass" in {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
 
                 with context("with specs selected"):
                     with before.all:
@@ -935,7 +936,7 @@ with description("a graph"):
                         expect(self.choices.relationships).to(equal(["owns"]))
 
                     with it("should leave descriptions out of the results"):
-                        expect("Description" in {node["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
+                        expect("Description" in {node_sent(node)["type"] for node in data_of(self.graph.return_nodes(self.request))}).to(equal(False))
 
         with context("with experience design that has no map"):
             with before.all:

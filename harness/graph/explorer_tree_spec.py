@@ -117,4 +117,4 @@ with description("a practice's explorer tree"):
             expect(self.entry.label).to(equal("given the Customer has Cart cart with Tiny Tales"))
 
         with it("should keep the step's name as its text holds it"):
-            expect(self.entry.name).to(equal("given the Customer has [Cart](../../.context/domain-model.md#cart) cart with Tiny Tales"))
+            expect(self.entry.node.name).to(equal("given the Customer has [Cart](../../.context/domain-model.md#cart) cart with Tiny Tales"))

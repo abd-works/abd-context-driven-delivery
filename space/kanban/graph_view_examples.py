@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from space.kanban.session_board_examples import SessionSeed
+from harness.graph.spec_support import node_sent
 
 # Seed: checkout-flow working in the whole project with Stories and Clean Engineering on, its Stories root the project's
 # .context, where the story map is kept, its scenarios and story tests in story_tests beside it.
@@ -260,15 +261,15 @@ def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> 
     while pending:
         entry, above = pending.pop()
         if entry["children_left_out"]:
-            entry = world.data_of(session.graph_branch(node_id=entry["node_id"], paths=paths, node_filter=node_filter)) or entry
+            entry = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"], paths=paths, node_filter=node_filter)) or entry
         yield entry, above
         below = [child for child in entry["children"] if "children_left_out" in child]
-        pending.extend((child, [*above, entry["name"]]) for child in reversed(below))
+        pending.extend((child, [*above, node_sent(entry)["name"]]) for child in reversed(below))
 
 
 def opened_entry_named(world, name: str, paths: list[str]) -> tuple[dict, list[str]]:
     """The first entry named name in the trees answered for paths, with the names above it."""
-    found = next(((entry, above) for entry, above in opened_entries(world, paths) if entry["name"] == name), None)
+    found = next(((entry, above) for entry, above in opened_entries(world, paths) if node_sent(entry)["name"] == name), None)
     if found is None:
         raise AssertionError(f"no node named {name} in the trees of {paths}")
     return found
@@ -276,4 +277,4 @@ def opened_entry_named(world, name: str, paths: list[str]) -> tuple[dict, list[s
 
 def node_id_of(world, name: str, paths: list[str]) -> str:
     """The id of the node named name in the trees answered for paths, opening each branch as the page opens it."""
-    return opened_entry_named(world, name, paths)[0]["node_id"]
+    return node_sent(opened_entry_named(world, name, paths)[0])["node_id"]

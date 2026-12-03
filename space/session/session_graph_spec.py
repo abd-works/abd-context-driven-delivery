@@ -66,9 +66,9 @@ def _opened_down_to(session, entries: list, paths: list[str]) -> list:
     """entries with every entry below them read, each branch opened through the session as a person opens it."""
     opened = []
     for entry in entries:
-        branch = session.graph_branch(entry.node_id, paths) if entry.children_left_out or not entry.children else entry
+        branch = session.graph_branch(entry.node.node_id, paths) if entry.children_left_out or not entry.children else entry
         children = [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)]
-        opened.append((entry.name, _opened_down_to(session, children, paths)))
+        opened.append((entry.node.name, _opened_down_to(session, children, paths)))
     return opened
 
 
@@ -267,7 +267,7 @@ with description("a session's graph"):
             self.moved_home = ExampleHome()
             moved_session = _session_with_code()
             moved_session.graph_trees([TICKET_FILE, BOARD_FILE])
-            close = next(member.node_id for member in moved_session.graph_members() if member.name == "close")
+            close = next(member.node.node_id for member in moved_session.graph_members() if member.node.name == "close")
             ticket = Path(moved_session.checkout.root) / TICKET_FILE
             ticket.write_text("# one\n# two\n" + TICKET_TEXT, encoding="utf-8")
             os.utime(ticket, (time.time() + A_MOMENT_LATER, time.time() + A_MOMENT_LATER))
@@ -282,7 +282,7 @@ with description("a session's graph"):
 
     with context("asked for the lines of a class whose file has gone since the graph read it"):
         with before.all:
-            ticket_class = lambda session: next(member.node_id for member in session.graph_members() if member.name == "Ticket")
+            ticket_class = lambda session: next(member.node.node_id for member in session.graph_members() if member.node.name == "Ticket")
             self.ranges = _ranges_once_gone(ticket_class, TICKET_FILE)
 
         with it("should answer none, since the graph made current no longer holds it"):

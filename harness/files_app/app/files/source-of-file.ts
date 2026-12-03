@@ -44,7 +44,8 @@ const listOf = <Item>(list: unknown): Item[] => (Array.isArray(list) ? (list as 
 export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []): NodeSourceData {
   const lines = file.text.split('\n').length
   const headingFolds = file.folds.filter(fold => fold.kind === 'section').map(fold => ({ anchor: fold.name, start_line: fold.range.start_line, end_line: fold.range.end_line }))
-  return { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, owner: '', file: file.path, files: [file.path], text: file.text, start_line: 1, end_line: lines, members, heading_folds: headingFolds, reaches: [] }
+  const node = { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, identity: '', practice: '', source: { file: file.path, start_line: 1, end_line: lines } }
+  return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: [] }
 }
 
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane
@@ -68,7 +69,8 @@ export function calloutsOf(file: SessionFileData): SourceCallout[] {
 }
 
 function stepCallout({ kind, line, title, target }: SessionFileData['steps'][number]['callouts'][number]): SourceCallout {
-  return { id: target.node_id, kind, line, title, path: target.file, startLine: target.start_line, endLine: target.end_line, text: withoutCallMarkers(target.text) }
+  const { node_id: id, source } = target.node
+  return { id, kind, line, title, path: source?.file ?? '', startLine: source?.start_line ?? line, endLine: source?.end_line ?? line, text: withoutCallMarkers(target.text) }
 }
 
 // The first lines of the members to fold as a code file opens with no node selected, so it reads as an outline of its
@@ -82,8 +84,6 @@ export function memberFoldLines(file: SessionFileData): number[] {
   return [...new Set(members.map(member => member.start_line))].sort((first, second) => first - second)
 }
 
-// The line a link opens the file at for anchor, the name a markdown link gives a heading: the first line of the section
-// the session folds under that name (session.file folds of kind section); 0, no line, for no anchor or one no section has.
 // The lines asked to show, such as the nodes selected in the graph view, each with the lines whose folds open to show
 // it, read from the folds the session's graph gives the file (SessionFile.folds): its first line, which opens every
 // fold around it; and, when the session folds nothing from that line, the first line of the fold that ends where it
@@ -99,6 +99,8 @@ export function unfoldedAround(file: SessionFileData, openAround: SourceLines[])
   })
 }
 
+// The line a link opens the file at for anchor, the name a markdown link gives a heading: the first line of the section
+// the session folds under that name (session.file folds of kind section); 0, no line, for no anchor or one no section has.
 export function headingLineOf(file: SessionFileData, anchor: string): number {
   if (!anchor) return 0
   return file.folds.find(fold => fold.kind === 'section' && fold.name === anchor)?.range.start_line ?? 0

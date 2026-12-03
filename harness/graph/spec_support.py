@@ -73,3 +73,9 @@ def state_differences(held: dict[str, dict], built: dict[str, dict]) -> dict[str
 def _facts(node: Node) -> str:
     """The node's facts as the saved graph writes them."""
     return json.dumps(node.facts, sort_keys=True)
+
+
+def node_sent(entry: dict) -> dict:
+    """The node an answer's entry sends: a node answer's ``node``, as every view is sent a node; a rules entry of the
+    explorer tree, which is no node of the graph, as it is."""
+    return entry.get("node", entry)

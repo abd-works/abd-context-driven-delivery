@@ -47,7 +47,7 @@ export class SourcePane {
     this.state.note[1]('');
     try {
       const opened = await graphs.source(selection.nodeId);
-      const shown = opened?.text != null && opened.file != null ? opened : null;
+      const shown = opened?.text != null && opened.node.source != null ? opened : null;
       this.state.source[1](shown);
       if (!shown) this.state.note[1]('The graph holds no source for this node. Load the folder again if it should.');
     } catch (cause) {

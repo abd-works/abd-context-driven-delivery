@@ -5,13 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ExplorerTrees } from './graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
-import type { ExplorerEntryData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import { SourceView } from './source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
 import { CallCatalog } from './source/call-expansion';
 import type { SourceCallout } from './source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from './source/source-folding';
 import filterChoices from './filter-choices.json';
+
+// A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
+type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
+function sourced({ node_id, name, type, file, start_line, end_line, ...answer }: SourceFixture): NodeSourceData {
+  return { node: { node_id, name, type, identity: '', practice: '', source: { file, start_line, end_line } }, ...answer };
+}
 
 const foldMarks = vi.hoisted(() => ({
   names: [] as string[],
@@ -537,7 +543,7 @@ it('should open a call inside an open call, one shade deeper', async () => {
 
 it('should open a call inside a method whose own block is still folded at its full height', async () => {
   const text = 'class AppServer:\n    def restart(self) -> bool:\n        if not self.stop():\n            return False\n        return True\n\n    def stop(self) -> bool:\n        return True';
-  const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => ({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), files: [], heading_folds: [], members: [], reaches });
+  const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => sourced({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), files: [], heading_folds: [], members: [], reaches });
   const appServer = { ...member('app-server', 'AppServer', '', 1, 8), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5, [{ node_id: 'stop', kind: 'call', line: 3 }]), member('stop', 'stop', 'AppServer', 7, 8)] };
   foldMarks.hidden = [4];
   render(<SourceView source={appServer} violation={null} rules={[]} activeRule="" language="python" />);
@@ -549,8 +555,8 @@ it('should open a call inside a method whose own block is still folded at its fu
 });
 
 it('should open a class only on the line the graph reaches it, never where a comment or a docstring names it', async () => {
-  const app = { node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, files: [], heading_folds: [], members: [], reaches: [] };
-  const story = { ...longLine, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app], reaches: [{ node_id: 'class-app', kind: 'class' as const, line: 3 }] };
+  const app = sourced({ node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, files: [], heading_folds: [], members: [], reaches: [] });
+  const story = sourced({ ...longLineFixture, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app], reaches: [{ node_id: 'class-app', kind: 'class' as const, line: 3 }] });
   render(<SourceView source={story} violation={null} rules={[]} activeRule="" />);
   const editor = await screen.findByTestId('source-editor');
   await waitFor(() => expect(rowOf(editor, 'app = App()')?.querySelector('.callout-label')).toBeTruthy());
@@ -558,8 +564,9 @@ it('should open a class only on the line the graph reaches it, never where a com
 });
 
 it('should show the source code without the marks the graph puts after its calls', () => {
-  const marked = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, files: [], heading_folds: [], members: [], reaches: [] };
-  const register = { ...marked, node_id: 'register', name: 'register', file: 'register.ts', text: 'credentials.save();', start_line: 1, end_line: 1, reaches: [{ node_id: 'save', kind: 'call' as const, line: 1 }] };
+  const savedFixture: SourceFixture = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, files: [], heading_folds: [], members: [], reaches: [] };
+  const marked = sourced(savedFixture);
+  const register = sourced({ ...savedFixture, node_id: 'register', name: 'register', file: 'register.ts', text: 'credentials.save();', start_line: 1, end_line: 1, reaches: [{ node_id: 'save', kind: 'call' as const, line: 1 }] });
   const [callout] = new CallCatalog([register, marked]).calloutsIn({ file: 'register.ts', startLine: 1, text: 'credentials.save();' });
   expect(callout.text).toBe('save() {\n  stored();\n}');
 });
@@ -567,7 +574,7 @@ it('should show the source code without the marks the graph puts after its calls
 it('should number a step from its line in the file', async () => {
   render(
     <SourceView
-      source={{
+      source={sourced({
         node_id: 'when-load',
         name: 'when My Paradise loads the customer',
         type: 'Step',
@@ -577,7 +584,7 @@ it('should number a step from its line in the file', async () => {
         end_line: 95,
         owner: '',
         files: [], heading_folds: [], members: [], reaches: [],
-      }}
+      })}
       violation={null}
       rules={[]}
       activeRule=""
@@ -588,7 +595,7 @@ it('should number a step from its line in the file', async () => {
   expect(editor.textContent).not.toContain("then('the result");
 });
 
-const longLine = {
+const longLineFixture: SourceFixture = {
   node_id: 'order',
   name: 'Order',
   type: 'OoadClass',
@@ -601,6 +608,7 @@ const longLine = {
   owner: '',
   files: [], heading_folds: [], members: [] as NodeSourceData[], reaches: [],
 };
+const longLine = sourced(longLineFixture);
 
 function turnWheel(editor: HTMLElement, wheel: WheelEventInit): WheelEvent {
   const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...wheel });
@@ -644,7 +652,7 @@ it('should wrap long lines when the page asks', async () => {
   expect(foldMarks.wordWrap).toBe('on');
 });
 
-const storyMap = {
+const storyMapFixture: SourceFixture = {
   node_id: '.context/story-map.md',
   name: 'story-map.md',
   type: 'File',
@@ -655,6 +663,7 @@ const storyMap = {
   owner: '',
   files: [], heading_folds: [], members: [], reaches: [],
 };
+const storyMap = sourced(storyMapFixture);
 const deleteTicketScenarios: SourceCallout = {
   id: 'story_tests/remove_tickets_story.test.md:3',
   kind: 'section',
@@ -729,7 +738,7 @@ it('should leave the folds as the person left them when no lines are asked to sh
 // The heading folds a markdown source holds are the session's (harness/graph/explorer.py NodeSource.heading_folds), read
 // as every reader of markdown reads headings; the source view folds by them, numbered as the editor's lines.
 it('should fold markdown by the heading folds its source holds, from the line the source starts on', async () => {
-  const scenarios = { ...storyMap, file: 'story_tests/remove_tickets_story.test.md', start_line: 3, end_line: 9, heading_folds: [{ anchor: 'story-delete-ticket', start_line: 3, end_line: 9 }, { anchor: 'scenario-a-ticket-is-deleted', start_line: 5, end_line: 9 }] };
+  const scenarios = sourced({ ...storyMapFixture, file: 'story_tests/remove_tickets_story.test.md', start_line: 3, end_line: 9, heading_folds: [{ anchor: 'story-delete-ticket', start_line: 3, end_line: 9 }, { anchor: 'scenario-a-ticket-is-deleted', start_line: 5, end_line: 9 }] });
   render(<SourceView source={scenarios} violation={null} rules={[]} activeRule="" language="markdown" />);
   await screen.findByTestId('source-editor');
   const markdown = foldMarks.providers.find((each) => each.language === 'markdown');
@@ -1115,7 +1124,7 @@ it('should hand Fix this one the rule, the place, its node, and its lines, and s
   const place = { message: "Operation 'failure' takes 4 parameters (maximum 2).", startLine: 2, endLine: 3 };
   render(<SourceView source={longLine} violation={{ rule: 'limit-operation-parameters', places: [place] }} rules={[]} activeRule="" fixes={{ one }} />);
   await user.click(screen.getByTestId('violation-fix-one'));
-  expect(one).toHaveBeenCalledWith({ rule: 'limit-operation-parameters', place, nodeId: longLine.node_id, startLine: 2, endLine: 3 });
+  expect(one).toHaveBeenCalledWith({ rule: 'limit-operation-parameters', place, nodeId: longLine.node.node_id, startLine: 2, endLine: 3 });
   const outcome = await screen.findByTestId('violation-fix-one-outcome');
   expect(outcome.textContent).toBe('Sent to chat');
   expect(outcome.className).toContain('is-sent');
@@ -1191,7 +1200,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([step] as unknown as ExplorerEntryData[])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} />);
+  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-node-id="invokes-valid"]')).toBeTruthy();
   expect(document.querySelector('[data-node-id="observes-valid"]')).toBeTruthy();
@@ -1305,13 +1314,13 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'explorer_trees') {
     const picked = body.filter as { practices?: string[]; types?: string[]; violations?: boolean };
     shownViolations = Boolean(picked.violations);
-    return treesFor(picked.practices ?? [], picked.types ?? [], shownViolations).map(opened);
+    return treesFor(picked.practices ?? [], picked.types ?? [], shownViolations).map(opened).map(sent);
   }
   if (operation === 'explorer_branch') {
     const picked = body.filter as { practices?: string[]; types?: string[]; violations?: boolean };
     const trees = treesFor(picked.practices ?? [], picked.types ?? [], Boolean(picked.violations));
     const home = trees.flatMap((tree) => [...walked(tree)]).find((entry) => entry.node_id === body.node_id && entry.children.length > 0);
-    return home ? opened(home) : null;
+    return home ? sent(opened(home)) : null;
   }
   if (operation === 'source') {
     const nodeId = String(body.node_id);
@@ -1324,31 +1333,22 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
             ? { name: 'when the User creates their account', type: 'Step', file: 'authenticate_user.story.shared.ts', text: stepText }
             : { name: 'register', type: 'Operation', file: 'register.ts', text: registerText };
     return {
-      node_id: body.node_id,
-      name: storySource.name,
-      type: storySource.type,
-      file: storySource.file,
+      node: graphNode({ node_id: String(body.node_id), name: storySource.name, type: storySource.type, file: storySource.file, start_line: 1, end_line: storySource.text.split('\n').length }),
+      owner: '',
       text: storySource.text,
-      start_line: 1,
-      end_line: storySource.text.split('\n').length,
       files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ node_id: 'op-1', kind: 'call', line: 2 }] : [], members: [
         {
-          node_id: 'op-1', name: 'register', type: 'Operation', owner: 'AccountCredentials', text: registerText, file: 'register.ts', start_line: 1, end_line: 4,
+          node: graphNode({ node_id: 'op-1', name: 'register', type: 'Operation', file: 'register.ts', start_line: 1, end_line: 4 }), owner: 'AccountCredentials', text: registerText,
           reaches: [{ node_id: 'save', kind: 'call', line: 4 }, { node_id: 'notify', kind: 'call', line: 6 }, { node_id: 'class-token', kind: 'class', line: 2 }],
         },
-        { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  this.notify();\n}', file: 'credentials.ts', start_line: 1, end_line: 3, reaches: [{ node_id: 'notify', kind: 'call', line: 2 }] },
-        { node_id: 'notify', name: 'notify', type: 'Operation', owner: 'Credentials', text: 'notify() {\n  sent();\n}', file: 'credentials.ts', start_line: 5, end_line: 7 },
-        { node_id: 'class-c', name: 'Credentials', type: 'OoadClass', owner: '', text: 'class Credentials {\n  token: string;\n}', file: 'credentials.ts', start_line: 1, end_line: 3 },
-        { node_id: 'class-token', name: 'AccountToken', type: 'OoadClass', owner: '', text: 'class AccountToken {\n  value: string;\n}', file: 'token.ts', start_line: 1, end_line: 3 },
+        { node: graphNode({ node_id: 'save', name: 'save', type: 'Operation', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: 'Credentials', text: 'save() {\n  this.notify();\n}', reaches: [{ node_id: 'notify', kind: 'call', line: 2 }] },
+        { node: graphNode({ node_id: 'notify', name: 'notify', type: 'Operation', file: 'credentials.ts', start_line: 5, end_line: 7 }), owner: 'Credentials', text: 'notify() {\n  sent();\n}' },
+        { node: graphNode({ node_id: 'class-c', name: 'Credentials', type: 'OoadClass', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: '', text: 'class Credentials {\n  token: string;\n}' },
+        { node: graphNode({ node_id: 'class-token', name: 'AccountToken', type: 'OoadClass', file: 'token.ts', start_line: 1, end_line: 3 }), owner: '', text: 'class AccountToken {\n  value: string;\n}' },
         {
-          node_id: 'class-account',
-          name: 'AccountCredentials',
-          type: 'OoadClass',
+          node: graphNode({ node_id: 'class-account', name: 'AccountCredentials', type: 'OoadClass', file: 'account.ts', start_line: 1, end_line: 4 }),
           owner: '',
           text: 'class AccountCredentials {\n  token: AccountToken;\n  only-in-class-body();\n}',
-          file: 'account.ts',
-          start_line: 1,
-          end_line: 4,
         },
       ],
     };
@@ -1435,6 +1435,19 @@ type Entry = { type: string; name: string; node_id: string; children: Entry[]; s
 // entries it left out, which explorer_branch answers.
 function opened(entry: Entry): Entry {
   return { ...entry, children: entry.children.map((child) => (child.type === 'rules' ? child : closed(child))), children_left_out: 0 };
+}
+
+// An entry as the explorer sends it: the node, as every view is sent a node, with its label and the entries below it; a
+// rules collection or a rule, which is no node of the graph, as it is.
+function sent(entry: Entry): unknown {
+  if (entry.type === 'rules' || entry.type === 'Rule') return entry;
+  const { type, name, node_id, children, children_left_out } = entry;
+  return { node: { node_id, name, type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), children_left_out: children_left_out ?? 0 };
+}
+
+// A node as the graph sends it, at its place in a file.
+function graphNode({ file, start_line, end_line, ...named }: { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number }) {
+  return { ...named, identity: '', practice: '', source: { file, start_line, end_line } };
 }
 
 function closed(entry: Entry): Entry {

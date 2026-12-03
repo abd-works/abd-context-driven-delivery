@@ -49,8 +49,9 @@ export class CallCatalog {
   }
 
   private hold(source: NodeSourceData): void {
-    for (const reach of source.reaches ?? []) this.reaches.push({ file: source.file, line: reach.line, id: reach.node_id, kind: reach.kind });
-    if (source.text && !this.bodies.has(source.node_id)) this.bodies.set(source.node_id, bodyOf(source));
+    const file = source.node.source?.file ?? "";
+    for (const reach of source.reaches ?? []) this.reaches.push({ file, line: reach.line, id: reach.node_id, kind: reach.kind });
+    if (source.text && !this.bodies.has(source.node.node_id)) this.bodies.set(source.node.node_id, bodyOf(source));
   }
 }
 
@@ -66,9 +67,10 @@ export function withoutCallMarkers(text: string): string {
 
 function bodyOf(source: NodeSourceData): Body {
   const text = withoutCallMarkers(source.text);
-  const start = source.start_line || 1;
-  const label = source.owner && source.owner !== MODULE_OWNER ? `${source.owner}.${source.name}` : source.name;
-  return { id: source.node_id, label, text, file: source.file, start, end: source.end_line || start + text.split("\n").length - 1 };
+  const { node } = source;
+  const start = node.source?.start_line || 1;
+  const label = source.owner && source.owner !== MODULE_OWNER ? `${source.owner}.${node.name}` : node.name;
+  return { id: node.node_id, label, text, file: node.source?.file ?? "", start, end: node.source?.end_line || start + text.split("\n").length - 1 };
 }
 
 // The owner the graph gives a module's own function (Clean Engineering's MODULE_FUNCTION_HOLDER), which no class is.

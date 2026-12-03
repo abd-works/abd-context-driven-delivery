@@ -9,7 +9,7 @@ import functools
 import inspect
 from enum import Enum
 from pathlib import Path
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Generic, TypeAlias, TypeVar, Union, get_type_hints
 
 from harness.agent_tools.parameter_schema import is_built_in
@@ -93,18 +93,27 @@ class DataField(Annotation):
 
     Put it under `@property`. key is the name the data uses when it differs from the property's, such as a practice's
     `practice_slug` sent as `slug`. reference sends the object the property returns by its `@identity`
-    alone: the object belongs to another, such as the column holding a ticket, which sends it in full.
+    alone: the object belongs to another, such as the column holding a ticket, which sends it in full. sent_as, a function
+    answering a class, sends it as that class sends its objects, the fields a subclass adds left out: a graph answer's
+    node is sent as every view is sent a node, though the node is a story or a class with a model of its own. It is a
+    function so a module that may import the class only for type checking still names it.
     """
 
     flag = "_data_field"
     copied = False
 
     def __new__(
-        cls: type[DataField], target: Annotatable | None = None, *, key: str = "", reference: bool = False
+        cls: type[DataField],
+        target: Annotatable | None = None,
+        *,
+        key: str = "",
+        reference: bool = False,
+        sent_as: Callable[[], type] | None = None,
     ) -> DataField | Annotatable:
         annotation = object.__new__(cls)
         annotation.key = key
         annotation.reference = reference
+        annotation.sent_as = sent_as
         if callable(target):
             return annotation.annotate(target)
         return annotation
@@ -130,9 +139,10 @@ class DataFields(Annotation):
 data_fields = DataFields
 
 
-def _field_reader(name: str, hint: Any) -> property:
-    """A property reading the dataclass field name, typed hint, so a dataclass field is read and typed as an annotated
-    property is."""
+def attribute_data(name: str, hint: Any) -> property:
+    """A property reading the attribute name, typed hint, annotated as data: how a dataclass field, or a field a class
+    keeps as a plain attribute, such as a graph node's ``name``, is read and typed as an annotated property is, under
+    its own name. A class lists one in its body for each such attribute (``_name_data = attribute_data("name", str)``)."""
 
     def read(instance: Any) -> Any:
         return getattr(instance, name)
@@ -187,7 +197,7 @@ class DataClass(Generic[Described]):
         if not (isinstance(self.data_class, type) and DataFields.annotates(self.data_class) and dataclasses.is_dataclass(self.data_class)):
             return {}
         hints = get_type_hints(self.data_class, include_extras=True)
-        return {item.name: _field_reader(item.name, hints[item.name]) for item in dataclasses.fields(self.data_class) if not item.name.startswith("_")}
+        return {item.name: attribute_data(item.name, hints[item.name]) for item in dataclasses.fields(self.data_class) if not item.name.startswith("_")}
 
     @property
     def identity(self) -> tuple[str, ...]:
@@ -215,18 +225,35 @@ class DataClass(Generic[Described]):
         recorded = DataField.recorded_on(field.fget)
         return recorded is not None and recorded.reference
 
+    def sent_as(self, field: property) -> type | None:
+        """The class field sends what it holds as, when its annotation names one; None for any other field."""
+        recorded = DataField.recorded_on(field.fget)
+        return recorded.sent_as() if recorded is not None and recorded.sent_as is not None else None
+
+    def _sent_as_class(self, field: property) -> DataClass | None:
+        sent_as = self.sent_as(field)
+        return DataClass.of(sent_as) if sent_as is not None else None
+
     @functools.cached_property
-    def _sent(self) -> tuple[tuple[str, Any, bool], ...]:
-        """Each field as `data` sends it: its key, its getter, and whether it sends what it holds by identity alone. Every
-        answer sends thousands of objects, so this is read once per class rather than once per object."""
-        return tuple((key, field.fget, self.sends_by_identity(field)) for key, field in self.fields.items())
+    def _sent(self) -> tuple[tuple[str, Any, bool, DataClass | None], ...]:
+        """Each field as `data` sends it: its key, its getter, whether it sends what it holds by identity alone, and the
+        DataClass it sends what it holds as, when its annotation names a class (``sent_as``). Every answer sends thousands of objects,
+        so this is read once per class rather than once per object."""
+        return tuple(
+            (key, field.fget, self.sends_by_identity(field), self._sent_as_class(field)) for key, field in self.fields.items()
+        )
 
     def data(self, instance: Described) -> dict[str, Any]:
         """instance's annotated fields as plain data."""
         sent: dict[str, Any] = {}
-        for key, getter, by_identity in self._sent:
+        for key, getter, by_identity, declared in self._sent:
             held = getter(instance)
-            sent[key] = self._referenced(held) if by_identity else data_of(held)
+            if by_identity:
+                sent[key] = self._referenced(held)
+            elif declared is not None and held is not None:
+                sent[key] = declared.data(held)
+            else:
+                sent[key] = data_of(held)
         return sent
 
     def reference(self, instance: Described) -> dict[str, Any]:

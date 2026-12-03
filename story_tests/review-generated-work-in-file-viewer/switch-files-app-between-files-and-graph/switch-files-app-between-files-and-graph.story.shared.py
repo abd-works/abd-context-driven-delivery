@@ -20,6 +20,7 @@ from __future__ import annotations
 from expects import contain, equal, expect
 
 from space.kanban.story_test import SharedStories
+from harness.graph.spec_support import node_sent
 from space.kanban.graph_view_examples import (
     opened_entries,
     opened_entry_named,
@@ -66,7 +67,7 @@ shared_stories = SharedStories("Switch Files App Between Files And Graph")
 
 def names_in(world, paths: list[str]) -> list[str]:
     """Every node's name in the trees answered for paths, each branch opened as the page opens it."""
-    return [entry["name"] for entry, _above in opened_entries(world, paths)]
+    return [node_sent(entry)["name"] for entry, _above in opened_entries(world, paths)]
 
 
 def names_above(world, name: str, paths: list[str]) -> list[str]:
@@ -646,11 +647,11 @@ def related_under(world, step: str, group: str, paths: list[str] = STEP_LISTED) 
     it."""
     session = session_of(world)
     opened = world.data_of(session.graph_branch(node_id=node_id_of(world, step, paths), paths=paths))
-    held = next((child for child in opened["children"] if child["name"] == group), None)
+    held = next((child for child in opened["children"] if node_sent(child)["name"] == group), None)
     if held is None:
         return []
-    branch = world.data_of(session.graph_branch(node_id=held["node_id"], paths=paths))
-    return [child["name"] for child in branch["children"] if "children_left_out" in child]
+    branch = world.data_of(session.graph_branch(node_id=node_sent(held)["node_id"], paths=paths))
+    return [node_sent(child)["name"] for child in branch["children"] if "children_left_out" in child]
 
 
 @shared_stories.scenario("Follow Story Steps To Code", "A step in a Python story test invokes only the code it tests, never the test's own functions")
@@ -721,7 +722,7 @@ def _(s):
 
     @s.then("the line of the When that calls Ticket.delete carries a callout titled Ticket.delete, but the Given's line, calling only its seed, and the docstring's line carry none")
     def _(world):
-        found = [(callout["line"], callout["title"], callout["target"]["file"]) for step in world.steps for callout in step["callouts"] if callout["kind"] == "call"]
+        found = [(callout["line"], callout["title"], callout["target"]["node"]["source"]["file"]) for step in world.steps for callout in step["callouts"] if callout["kind"] == "call"]
         expect(found).to(equal([(STEP_STORY_WHEN_CALL_LINE, "Ticket.delete", TICKET_CODE)]))
 
 
@@ -849,7 +850,7 @@ def reached_by_steps(world, paths: list[str] | None = STEP_LISTED, node_filter: 
     """What each step of Delete Ticket's shared story test carries, by the step's line, as session.file answers it for
     the files at paths and node_filter: the names it invokes, then those it observes."""
     steps = world.data_of(session_of(world).file(path=STEP_STORY, rules=True, paths=paths, node_filter=node_filter))["steps"]
-    return {step["line"]: [callout["target"]["name"] for callout in step["callouts"]] for step in steps}
+    return {step["line"]: [callout["target"]["node"]["name"] for callout in step["callouts"]] for step in steps}
 
 
 def seed_step_story_graph(world) -> None:

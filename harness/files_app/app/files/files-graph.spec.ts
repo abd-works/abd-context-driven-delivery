@@ -121,7 +121,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-filter-choices')) return this.choices(body.node_types as string[]) as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
-    if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== node.name && node.type !== 'When').map(node => ({ node_id: node.id, name: node.name, type: node.type, file: node.file })) as Result
+    if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== node.name && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, identity: '', practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
     if (path.endsWith('/cdd/progress')) return this.progress.map(message => ({ tool: 'session.graph_trees', message })) as Result
     if (path.endsWith('/file')) return { path: body.path, text: 'line\n'.repeat(700), language: 'python', comments: [], folds: [], violations: body.rules ? [BROKEN_RULE] : [], changes: [] } as Result
     return null
@@ -181,8 +181,9 @@ class FakeFilesServer implements CddApi {
     // Every entry keeps its rules, open or closed, in a rules group the graph puts first.
     const rules = node.rules ? [{ type: 'rules', name: 'rules', node_id: `${node_id}:rules`, children: node.rules }] : []
     const label = node.label ?? node.name
-    if (!isOpened) return { node_id, name: node.name, label, type: node.type, children: rules as never[], children_left_out: below.length } as ExplorerEntryData
-    return { node_id, name: node.name, label, type: node.type, children: [...rules, ...below.map(child => this.entry(child, paths, false))] as never[], children_left_out: 0 } as ExplorerEntryData
+    const sent = { node_id, name: node.name, type: node.type, identity: '', practice: '', source: null }
+    if (!isOpened) return { node: sent, label, children: rules as never[], children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: [...rules, ...below.map(child => this.entry(child, paths, false))] as never[], children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {
@@ -252,14 +253,14 @@ async function showingGraph(server = new FakeFilesServer()): Promise<{ page: Fil
   return shown
 }
 
-const treeNames = (page: FilesPage): string[] => (page.state.graph.trees ?? []).map(tree => tree.name)
+const treeNames = (page: FilesPage): string[] => (page.state.graph.trees ?? []).map(tree => tree.node.name)
 const namesBelow = (page: FilesPage, name: string): string[] => {
-  const tree = (page.state.graph.trees ?? []).find(each => each.name === name)
-  return tree ? page.graph.childrenOf(tree).map(entry => entry.name) : []
+  const tree = (page.state.graph.trees ?? []).find(each => each.node.name === name)
+  return tree ? page.graph.childrenOf(tree).map(entry => entry.node.name) : []
 }
 const entryNamed = (page: FilesPage, name: string): ExplorerEntryData => {
   const found = (entries: ExplorerEntryData[]): ExplorerEntryData | undefined =>
-    entries.map(entry => (entry.name === name ? entry : found(page.graph.childrenOf(entry)))).find(Boolean)
+    entries.map(entry => (entry.node.name === name ? entry : found(page.graph.childrenOf(entry)))).find(Boolean)
   return found(page.state.graph.trees ?? [])!
 }
 
@@ -420,7 +421,7 @@ describe('Read Open Nodes Again For A Switched Scope', () => {
       const { page, server, stop } = await showingGraph()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
       await page.graph.toggle(entryNamed(page, 'Ticket'))
-      const ticket = entryNamed(page, 'Ticket').node_id
+      const ticket = entryNamed(page, 'Ticket').node.node_id
       page.showScope('session')
       await settled()
       stop()
@@ -577,7 +578,7 @@ describe('Open Calls Across Files', () => {
     it('should hold every class and operation the graph holds, so the open file opens a call from board.py in place', async () => {
       const { page, stop } = await showingGraph()
       stop()
-      expect(page.state.graph.members.map(member => member.name)).toEqual(['Delete Ticket', 'Ticket', 'activate', 'close', 'Board', 'reread'])
+      expect(page.state.graph.members.map(member => member.node.name)).toEqual(['Delete Ticket', 'Ticket', 'activate', 'close', 'Board', 'reread'])
     })
   })
 })

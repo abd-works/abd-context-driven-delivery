@@ -7,6 +7,7 @@ _HERE = Path(__file__).resolve().parent
 
 from expects import contain, equal, expect, have_key
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.graph.spec_support import node_sent
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
@@ -87,7 +88,7 @@ with description("an example graph"):
                 self.rows = data_of(self.graph.return_nodes({"practices": ["clean_engineering"], "types": ["Operation"]}))
 
             with it("should return operation nodes"):
-                expect({row["type"] for row in self.rows}).to(equal({"Operation"}))
+                expect({node_sent(row)["type"] for row in self.rows}).to(equal({"Operation"}))
 
             with it("should count the same operations as the graph"):
                 expect(len(self.rows)).to(equal(len(self.graph.practices.named("clean_engineering").reading.in_graph.nodes("Operation"))))
@@ -131,13 +132,13 @@ with description("an example graph"):
         with context("with an operation opened"):
             with before.all:
                 operation = data_of(self.graph.return_nodes({"practices": ["clean_engineering"], "types": ["Operation"]}))[0]
-                self.opened = data_of(self.graph.source(operation["node_id"]))
+                self.opened = data_of(self.graph.source(node_sent(operation)["node_id"]))
 
             with it("should name the file the operation sits in"):
-                expect(self.opened["file"]).to(contain("."))
+                expect(self.opened["node"]["source"]["file"]).to(contain("."))
 
             with it("should hold the classes and operations a call in it can open"):
-                expect({member["type"] for member in self.opened["members"]}).to(contain("Operation"))
+                expect({node_sent(member)["type"] for member in self.opened["members"]}).to(contain("Operation"))
 
         with context("with an id the graph holds no node for, such as a rule's row"):
             with it("should have no source to show"):

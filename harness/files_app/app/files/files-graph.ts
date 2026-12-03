@@ -205,7 +205,7 @@ export class FilesGraph {
 
   // The entries below entry, as read with it or, once a person opened it, as its branch was read.
   childrenOf(entry: ExplorerEntryData): ExplorerEntryData[] {
-    return (this.store.state.graph.branches[entry.node_id] ?? entry).children.filter(isEntry)
+    return (this.store.state.graph.branches[entry.node.node_id] ?? entry).children.filter(isEntry)
   }
 
   // Go to file on a fold-out: the node it shows opens in its own file at its lines, as selecting it at its home in the
@@ -224,7 +224,7 @@ export class FilesGraph {
 
   // The rules entry is judged by, passing, broken and left to the agent's judgement, as the graph sent them with it.
   rulesOf(entry: ExplorerEntryData): GraphRuleData[] {
-    const group = (this.store.state.graph.branches[entry.node_id] ?? entry).children.find(isRulesGroup)
+    const group = (this.store.state.graph.branches[entry.node.node_id] ?? entry).children.find(isRulesGroup)
     return group ? group.children : []
   }
 
@@ -233,11 +233,11 @@ export class FilesGraph {
   }
 
   isOpen(entry: ExplorerEntryData): boolean {
-    return this.store.state.graph.openNodes.includes(entry.node_id)
+    return this.store.state.graph.openNodes.includes(entry.node.node_id)
   }
 
   isSelected(entry: ExplorerEntryData): boolean {
-    return this.store.state.graph.selected.some(selected => selected.nodeId === entry.node_id)
+    return this.store.state.graph.selected.some(selected => selected.nodeId === entry.node.node_id)
   }
 
   // Reads each node the person has open again, for the files and node filter the trees were just read for: a branch
@@ -253,13 +253,13 @@ export class FilesGraph {
   // Opens or closes an entry, reading the entries its answer left out the first time it opens.
   async toggle(entry: ExplorerEntryData): Promise<void> {
     const isOpen = this.isOpen(entry)
-    this.store.change(({ graph }) => ({ graph: { ...graph, openNodes: isOpen ? graph.openNodes.filter(id => id !== entry.node_id) : [...graph.openNodes, entry.node_id] } }))
-    if (isOpen || !entry.children_left_out || this.store.state.graph.branches[entry.node_id]) return
+    this.store.change(({ graph }) => ({ graph: { ...graph, openNodes: isOpen ? graph.openNodes.filter(id => id !== entry.node.node_id) : [...graph.openNodes, entry.node.node_id] } }))
+    if (isOpen || !entry.children_left_out || this.store.state.graph.branches[entry.node.node_id]) return
     try {
-      const branch = await this.session.graphBranch(entry.node_id, this.paths, this.nodeFilter)
-      if (branch) this.store.change(({ graph }) => ({ graph: { ...graph, branches: { ...graph.branches, [entry.node_id]: branch } } }))
+      const branch = await this.session.graphBranch(entry.node.node_id, this.paths, this.nodeFilter)
+      if (branch) this.store.change(({ graph }) => ({ graph: { ...graph, branches: { ...graph.branches, [entry.node.node_id]: branch } } }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not open ${entry.name} in the graph: ${reasonOf(failure)}`, 'Opening a node in the graph view, calling session.graph_branch', { kind: 'graph_view' })
+      this.notices.fail(`The Files app did not open ${entry.node.name} in the graph: ${reasonOf(failure)}`, 'Opening a node in the graph view, calling session.graph_branch', { kind: 'graph_view' })
     }
   }
 
@@ -270,14 +270,14 @@ export class FilesGraph {
   // selects nothing.
   async select(entry: ExplorerEntryData, also: boolean = false): Promise<void> {
     try {
-      const ranges = listAnswered<RangeData>('session.graph_node_ranges', await this.session.graphNodeRanges(entry.node_id, this.paths))
+      const ranges = listAnswered<RangeData>('session.graph_node_ranges', await this.session.graphNodeRanges(entry.node.node_id, this.paths))
       if (!ranges.length) return
-      const kept = also ? this.store.state.graph.selected.filter(selected => selected.nodeId !== entry.node_id) : []
-      const selected = [...kept, ...ranges.map(lines => ({ nodeId: entry.node_id, lines }))]
+      const kept = also ? this.store.state.graph.selected.filter(selected => selected.nodeId !== entry.node.node_id) : []
+      const selected = [...kept, ...ranges.map(lines => ({ nodeId: entry.node.node_id, lines }))]
       this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
       await this.showNodes(selected)
     } catch (failure) {
-      this.notices.fail(`The Files app did not open ${entry.name}: ${reasonOf(failure)}`, 'Selecting a node in the graph view, calling session.graph_node_ranges', { kind: 'file_display' })
+      this.notices.fail(`The Files app did not open ${entry.node.name}: ${reasonOf(failure)}`, 'Selecting a node in the graph view, calling session.graph_node_ranges', { kind: 'file_display' })
     }
   }
 
@@ -319,7 +319,7 @@ export class FilesGraph {
   async selectRule(entry: ExplorerEntryData, rule: GraphRuleData): Promise<void> {
     const named = isFailing(rule) ? rule.violations.filter(hit => hit.location && hit.line) : []
     if (!named.length) return this.select(entry)
-    const selected = named.map(hit => ({ nodeId: entry.node_id, lines: { ...violationRange(hit), path: this.listedPathOf(hit.location) } }))
+    const selected = named.map(hit => ({ nodeId: entry.node.node_id, lines: { ...violationRange(hit), path: this.listedPathOf(hit.location) } }))
     this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
     await this.showNodes(selected)
   }

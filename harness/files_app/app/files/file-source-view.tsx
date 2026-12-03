@@ -114,7 +114,7 @@ export function FileSourceView({
   useAddToContextAction(editor, onAddToContext)
   useFileMarks(editor, file)
   useMarkerPresses(editor, held, open)
-  useSelectedMarks(editor, openAround, source.end_line)
+  useSelectedMarks(editor, openAround, source.node.source?.end_line ?? 1)
   useMembersFolded(editor, file, openAround)
   const firstShown = openAround[0]?.start ?? 0
   useEffect(() => {

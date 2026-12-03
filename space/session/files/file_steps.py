@@ -38,7 +38,7 @@ class StepCallout:
     def title(self) -> str:
         """The name a viewer gives the callout, such as Ticket.delete."""
         owner = self._target.owner
-        return f"{owner}.{self._target.name}" if owner else self._target.name
+        return f"{owner}.{self._target.node.name}" if owner else self._target.node.name
 
     @property
     @data_field

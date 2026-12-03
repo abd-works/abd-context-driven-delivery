@@ -1,0 +1,61 @@
+"""The graph's node, edge and source as the data every view is sent: one shape for each, the model's own fields under
+the model's own names, so a view outside Python reads the same objects the agent does (card 7f8b9ec61c8f)."""
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from harness.graph.edge import Edge, EdgeType
+from harness.graph.explorer import ExplorerEntry
+from harness.graph.graph import Node, Source
+from harness.graph.saved_graph import NodeIdentity
+from harness.installation.data_class import data_field, data_of
+
+# Seed: Lamp.switch_on, on lines 10 to 16 of desk/lamp.py, calls Bulb.light on line 14; neither is held by a practice.
+SWITCH_ON = NodeIdentity(type="Operation", node_id="desk/lamp.py::Lamp.switch_on", name="switch_on", identity="op-swon01")
+LIGHT = NodeIdentity(type="Operation", node_id="desk/lamp.py::Bulb.light", name="light")
+
+
+class Lamp(Node):
+    """A node of a practice's model, with data of its own beyond the graph's."""
+
+    @property
+    @data_field
+    def wattage(self) -> int:
+        return 40
+
+
+with description("a node of the graph sent as data"):
+    with before.all:
+        self.switch_on = Node(None, SWITCH_ON, Source("desk/lamp.py", 10, 16))
+        self.light = Node(None, LIGHT, Source("desk/lamp.py", 20, 22))
+
+    with it("should send its id, name, type, identity, practice and source under the model's names"):
+        expect(data_of(self.switch_on)).to(equal({
+            "node_id": "desk/lamp.py::Lamp.switch_on",
+            "name": "switch_on",
+            "type": "Operation",
+            "identity": "op-swon01",
+            "practice": "",
+            "source": {"file": "desk/lamp.py", "start_line": 10, "end_line": 16},
+        }))
+
+    with context("joined to another by an edge"):
+        with it("should send the edge's kind, display, the ids of its ends and its facts"):
+            edge = Edge(EdgeType("invokes", 0, "relationship"), self.switch_on, self.light, {"named_on": ["14"]})
+            expect(data_of(edge)).to(equal({
+                "kind": "invokes",
+                "display": "relationship",
+                "parent": "desk/lamp.py::Lamp.switch_on",
+                "child": "desk/lamp.py::Bulb.light",
+                "facts": {"named_on": ["14"]},
+            }))
+
+    with context("answered at a place in the explorer tree"):
+        with it("should send the node itself, not a copy of its fields"):
+            sent = data_of(ExplorerEntry(self.switch_on, label="switch_on"))
+            expect((sent["node"], "node_id" in sent)).to(equal((data_of(self.switch_on), False)))
+
+        with context("that is a node of a practice's model, with data of its own"):
+            with it("should send the node as the graph holds it, without the model's own data"):
+                lamp = Lamp(None, SWITCH_ON, Source("desk/lamp.py", 10, 16))
+                expect(data_of(ExplorerEntry(lamp, label="switch_on"))["node"]).to(equal(data_of(self.switch_on)))

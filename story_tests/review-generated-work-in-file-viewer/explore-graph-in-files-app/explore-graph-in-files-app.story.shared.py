@@ -16,6 +16,7 @@ from __future__ import annotations
 from expects import equal, expect
 
 from space.kanban.story_test import SharedStories
+from harness.graph.spec_support import node_sent
 from space.kanban.graph_view_examples import BOARD_CODE, LISTED, STORY_MAP, TICKET_CODE, node_id_of, opened_entries, seed_checkout_flow_with_graph_files, session_of
 from space.kanban.graph_view_rule_examples import (
     CHECKOUT_FLOW_WITH_DDD,
@@ -51,7 +52,7 @@ def _(s):
     def _(world):
         shown = [child for child in world.ticket["children"] if "children_left_out" in child]
         shown_below = [grandchild for child in shown for grandchild in child["children"] if "children_left_out" in grandchild]
-        expect(([child["name"] for child in shown], shown_below)).to(equal((["activate", "close", "delete", "dependsOn"], [])))
+        expect(([node_sent(child)["name"] for child in shown], shown_below)).to(equal((["activate", "close", "delete", "dependsOn"], [])))
 
 
 # --- Follow Relationships Under Node In Files App -----------------------------------------------------------------
@@ -69,9 +70,9 @@ def _(s):
 
     @s.then("Ticket.delete shows an invokes group holding Board.reread")
     def _(world):
-        invokes = next(child for child in world.delete["children"] if child["name"] == "invokes")
-        opened = world.data_of(session_of(world).graph_branch(node_id=invokes["node_id"], paths=LISTED))
-        expect([child["name"] for child in opened["children"] if "children_left_out" in child]).to(equal(["reread"]))
+        invokes = next(child for child in world.delete["children"] if node_sent(child)["name"] == "invokes")
+        opened = world.data_of(session_of(world).graph_branch(node_id=node_sent(invokes)["node_id"], paths=LISTED))
+        expect([node_sent(child)["name"] for child in opened["children"] if "children_left_out" in child]).to(equal(["reread"]))
 
 
 @shared_stories.scenario("Follow Relationships Under Node In Files App", "Selecting a related node opens the related node alone, in its own file")
@@ -81,12 +82,12 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         session = session_of(world)
         delete = world.data_of(session.graph_branch(node_id=node_id_of(world, "delete", LISTED), paths=LISTED))
-        invokes = next(child for child in delete["children"] if child["name"] == "invokes")
-        world.invoked = world.data_of(session.graph_branch(node_id=invokes["node_id"], paths=LISTED))["children"][0]
+        invokes = next(child for child in delete["children"] if node_sent(child)["name"] == "invokes")
+        world.invoked = world.data_of(session.graph_branch(node_id=node_sent(invokes)["node_id"], paths=LISTED))["children"][0]
 
     @s.when("the Person selects Board.reread under Ticket.delete's invokes")
     def _(world):
-        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=world.invoked["node_id"], paths=LISTED))
+        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_sent(world.invoked)["node_id"], paths=LISTED))
         world.lines = [(found["path"], found["start_line"], found["end_line"]) for found in ranges]
 
     @s.then("board.py opens at Board.reread, but ticket.py, which holds Ticket.delete, is no longer open")
@@ -242,14 +243,14 @@ def _(s):
 
     @s.when("the source view reads the members it opens calls from")
     def _(world):
-        world.members = {member["name"]: member for member in world.data_of(session_of(world).graph_members())}
+        world.members = {node_sent(member)["name"]: member for member in world.data_of(session_of(world).graph_members())}
 
     @s.then("Board.reread, from board.py, is among them with its lines, so the call to it in Ticket.delete opens in place")
     def _(world):
         reread = world.members["reread"]
         # Ticket.delete reaches it on line 9 of ticket.py, the line its invokes edge keeps (named_on), where it opens.
         reached = [(reach["node_id"], reach["kind"], reach["line"]) for reach in world.members["delete"]["reaches"]]
-        expect((reread["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(reread["node_id"], "call", 9)])))
+        expect((reread["node"]["source"]["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(node_sent(reread)["node_id"], "call", 9)])))
 
 
 @shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")
@@ -289,17 +290,17 @@ def _seed_bookshop_model(world) -> None:
 def _class_opened(world, name: str) -> dict:
     """The class called name at its home in the Clean Engineering tree, as its branch answers it once the Person opens
     it: the entry that lists its members, not a copy of it under a relationship such as an operation's returns."""
-    return next(entry for entry, _above in opened_entries(world, BOOKSHOP_LISTED) if entry["type"] == "OoadClass" and entry["name"] == name and entry["children"])
+    return next(entry for entry, _above in opened_entries(world, BOOKSHOP_LISTED) if node_sent(entry)["type"] == "OoadClass" and node_sent(entry)["name"] == name and entry["children"])
 
 
 def _opened(world, entry: dict) -> dict:
     """entry as its branch answers it once the Person opens it."""
-    return world.data_of(session_of(world).graph_branch(node_id=entry["node_id"], paths=BOOKSHOP_LISTED))
+    return world.data_of(session_of(world).graph_branch(node_id=node_sent(entry)["node_id"], paths=BOOKSHOP_LISTED))
 
 
 def _shown(entry: dict) -> list:
     """The type and name of each entry entry shows below it, leaving out its rules."""
-    return [(child["type"], child["name"]) for child in entry["children"] if "children_left_out" in child]
+    return [(node_sent(child)["type"], node_sent(child)["name"]) for child in entry["children"] if "children_left_out" in child]
 
 
 @shared_stories.scenario("Expand A Class's Concepts In Files App", "A class opens to its concepts, each to the members that serve it")
@@ -320,9 +321,9 @@ def _(s):
 
     @s.then("opening Lines shows lines and addLine, and no member shows both under Lines and straight under Cart")
     def _(world):
-        lines = next(child for child in world.cart["children"] if child.get("name") == "Lines")
+        lines = next(child for child in world.cart["children"] if node_sent(child).get("name") == "Lines")
         under_lines = [name for _type, name in _shown(_opened(world, lines))]
-        properties = next(child for child in world.cart["children"] if child.get("name") == "properties")
+        properties = next(child for child in world.cart["children"] if node_sent(child).get("name") == "properties")
         under_cart = [name for _type, name in _shown(world.cart) + _shown(_opened(world, properties))]
         expect((under_lines, [name for name in under_lines if name in under_cart])).to(equal((["lines", "addLine"], [])))
 

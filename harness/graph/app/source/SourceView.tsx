@@ -86,9 +86,9 @@ type SourceEditorProps = SourceHostProps & {
 };
 
 function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixes, openAround = NO_LINES, language = '', keepGlyphMargin = false, wordWrap = false, callouts = NO_CALLOUTS, expandLines = NO_LINE_NUMBERS, onGoToFile, opensCalls = true, onEditor }: SourceEditorProps) {
-  const file = source.file ?? '';
+  const file = source.node.source?.file ?? '';
   const text = source.text ?? '';
-  const origin = source.start_line || 1;
+  const origin = source.node.source?.start_line || 1;
   const shownLanguage = language || languageFor(file);
   const [editor, setEditor] = useState<SourceEditorInstance | null>(null);
   const [contentHeight, setContentHeight] = useState(0);
@@ -112,7 +112,7 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
     <section className="knowledge-graph-panel source-snippet" data-open="true" data-file={file}>
       <SourceRulesView rules={rules} activeRule={activeRule} onSelectRule={onSelectRule} />
       {violation ? <ViolationBannerView key={violationKeyOf(violation)} violation={violation} source={source} fixes={fixes} /> : null}
-      <p className="source-path">{file || source.name}</p>
+      <p className="source-path">{file || source.node.name}</p>
       <div className="panel-source" data-testid="source-excerpt">
         <Editor
           height={contentHeight ? contentHeight + SOURCE_PADDING : sourceHeight(text)}
@@ -149,7 +149,7 @@ function useSourceCallouts(source: NodeSourceData, language: string, callouts: S
   const catalog = useMemo(() => new CallCatalog([source, ...members]), [source, members]);
   const isCode = !PROSE_LANGUAGES.has(language);
   const shown = useMemo(() => {
-    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.file, startLine: source.start_line || 1, text: source.text ?? '' }, [source.node_id]) : [];
+    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.node.source?.file ?? '', startLine: source.node.source?.start_line || 1, text: source.text ?? '' }, [source.node.node_id]) : [];
     return [...callouts, ...own];
   }, [catalog, callouts, opensCalls, isCode, source]);
   const within = useMemo(() => calloutsWithin(catalog), [catalog]);
@@ -214,8 +214,8 @@ function ViolationBannerView({ violation, source, fixes }: { violation: Violatio
 }
 
 function ViolationPlaceView({ rule, place, source, fixes }: { rule: string; place: ViolationPlace; source: NodeSourceData; fixes?: ViolationFixes }) {
-  const startLine = place.startLine ?? source.start_line;
-  const endLine = place.endLine ?? source.end_line;
+  const startLine = place.startLine ?? source.node.source?.start_line ?? 1;
+  const endLine = place.endLine ?? source.node.source?.end_line ?? startLine;
   const fixOne = fixes?.one;
   return (
     <div className="violation-place" data-testid="violation-place">
@@ -223,7 +223,7 @@ function ViolationPlaceView({ rule, place, source, fixes }: { rule: string; plac
         {place.startLine ? <span className="violation-lines">{startLine === endLine ? `Line ${startLine}` : `Lines ${startLine}-${endLine}`} </span> : null}
         {place.message}
       </p>
-      {fixOne ? <FixButton label="Fix this one" title="Send the fix of this place to the chat that opened the page" testId="violation-fix-one" fix={() => fixOne({ rule, place, nodeId: source.node_id, startLine, endLine })} /> : null}
+      {fixOne ? <FixButton label="Fix this one" title="Send the fix of this place to the chat that opened the page" testId="violation-fix-one" fix={() => fixOne({ rule, place, nodeId: source.node.node_id, startLine, endLine })} /> : null}
     </div>
   );
 }
