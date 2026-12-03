@@ -28,3 +28,9 @@ On `cdd_guidance/practices` with every practice loaded, refreshing one edited fi
 - The graph keeps one answer file per graph in a temporary folder of its own, removed with the graph.
 - Anything that changes what a graph holds goes through *PracticeNodes* or `Node.set_fact`, so the count sees it. A parsed object's attributes change only inside a build, and every build counts as a change.
 - `harness/graph/graph_build_spec.py` refreshes one graph with each practice's file in turn and checks that every refresh after the first is taken as changes, and that the graph then holds what a fresh build holds. `harness/graph/graph_build_heavy_spec.py` has six chats refresh one shared graph at once while another times `cdd.ping`.
+
+## Later: the worker is kept between builds (#129)
+
+Naming the last answer kept the server from writing the graph, but each refresh still started a worker that read the whole answer back twice (to build on it, and to diff against it) and wrote the whole graph out again. On this repository's whole-session graph that was 144 MB each way for a one-file refresh. Now one worker per graph is kept between builds (*KeptWorkerProcess*, one order a line on its stdin). It keeps the graph it built, so an order that starts from its own last answer builds on that graph in memory, and a refresh writes only its changes. *HeldAnswer* counts the answer as held while the worker of that generation lives.
+
+This is not the option rejected above. Reads still go to the server's own graph; only builds go to the worker. A worker that died, or a graph changed in the server since, falls back to an order that carries its state, as before. `harness/graph/graph_worker_heavy_spec.py` checks that a chat's refreshes run in the first worker and write no whole graph.
