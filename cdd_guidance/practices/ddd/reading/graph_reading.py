@@ -773,6 +773,7 @@ class _DescribedDomain:
     def _read_context(self, document: _DomainDocument, described: BoundedContext) -> None:
         context = BoundedContext(described.name, described.sequential_order)
         context.owner = described.owner
+        context.identity = described.identity
         location = Location(document.relative, *document.context_lines(described.name))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         self._edges.link("owns", self._in_graph.root, node)
@@ -810,7 +811,9 @@ class _DescribedDomain:
             node.written_at(Location(document.relative, start, end))
         else:
             context = linked[0] if linked is not None else self._context_of(document, described.parent.name)
-            node = self._in_graph.add(Aggregate(described.name, 1), f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
+            aggregate = Aggregate(described.name, 1)
+            aggregate.identity = described.identity
+            node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
             self._edges.link("owns", context, node)
             self._edges.relate("belongsTo", node, context)
         if linked is not None:

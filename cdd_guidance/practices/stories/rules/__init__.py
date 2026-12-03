@@ -6,6 +6,7 @@ from cdd_guidance.practices.stories.rules.acceptance_tests import (
     ExampleRoleNames,
     ExamplesExportDataNotRepository,
 )
+from cdd_guidance.practices.stories.rules.formats_share_identity import StoriesFormatsShareIdentity
 from cdd_guidance.practices.stories.rules.scenarios import (
     AndChaining,
     BehavioralAndSystemObservableOutcomes,
@@ -38,6 +39,7 @@ from cdd_guidance.practices.stories.rules.story_map import (
 )
 
 RULES: tuple = (
+    StoriesFormatsShareIdentity(),
     ChildCountFitsLayer(),
     StoryScenariosAtMostSeven(),
     VerbNounFormat(),

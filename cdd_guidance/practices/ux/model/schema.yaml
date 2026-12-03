@@ -48,6 +48,7 @@ screen:
     - showsScenarios and showsSteps are the scenarios and steps this screen shows; each one records shownOn this screen
     - domainTerms are the classes named on the screen
   rules:
+    - formats-share-identity
     - tab-states-are-separate-screens
     - screen-story-budget
     - screen-names-use-domain-terms
@@ -73,6 +74,8 @@ region:
     - id is the screen id, then this region name, joined by dots
     - area is the layout area this region fills
     - controls appear from mockup onward
+  rules:
+    - formats-share-identity
 
 control:
   fidelity: mockup
@@ -92,6 +95,7 @@ control:
     - controlType is the widget kind on the screen
     - shows, showsScenarios and showsSteps are the stories, scenarios and steps this control serves; each one records shownOn this control
   rules:
+    - formats-share-identity
     - controls-match-interaction-decisions
     - brand-is-opt-in
     - stub-catalogue-honest
@@ -110,6 +114,7 @@ storyDemoControl:
     - boundField is the property path this control displays
     - a When in storySteps is the step Interactive runs
   rules:
+    - formats-share-identity
     - story-demo-control-for-gwt
     - key-interactions-wired
     - shell-from-template
@@ -127,6 +132,7 @@ interaction:
   where:
     - id is the control id, then this interaction name, joined by dots
   rules:
+    - formats-share-identity
     - key-interactions-wired
     - controls-match-interaction-decisions
 
@@ -143,6 +149,8 @@ transition:
     - id is the map id, then from, to, and trigger, joined by dots
     - from and to are screens on this map
     - navType is "Quick Action" | "top nav" | "drawer nav" | "secondary nav" | "action" | "system"
+  rules:
+    - formats-share-identity
 
 contentType:
   fidelity: ia
@@ -153,6 +161,8 @@ contentType:
   keyActions?: [string]
   where:
     - id is the map id, then this content type name, joined by dots
+  rules:
+    - formats-share-identity
 
 navComponent:
   fidelity: ia
@@ -163,6 +173,8 @@ navComponent:
   destinations?: [screen]
   where:
     - id is the map id, then this nav component name, joined by dots
+  rules:
+    - formats-share-identity
 
 uxContext:
   fidelity: ia

@@ -1,5 +1,6 @@
 """DDD graph rule classes."""
 
+from cdd_guidance.practices.ddd.rules.formats_share_identity import DddFormatsShareIdentity
 from cdd_guidance.practices.ddd.rules.tactical import (
     EveryClassCarriesDddStereotype,
     DomainConceptsNotTechnicalNames,
@@ -14,6 +15,7 @@ from cdd_guidance.practices.ddd.rules.tactical import (
 )
 
 RULES: tuple = (
+    DddFormatsShareIdentity(),
     PrivateMethodNaming(),
     FlaccidDataObject(),
     EveryClassCarriesDddStereotype(),

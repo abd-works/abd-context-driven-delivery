@@ -34,6 +34,7 @@ description:
     - sibling describes are mutually exclusive
     - reading this describe through each nested that and with to it should is one sentence
   rules:
+    - formats-share-identity
     - describe-is-subject-not-internal
     - describe-is-plain-english
     - domain-practice-alignment
@@ -57,6 +58,7 @@ context:
     - setup under the label establishes the state the label names
     - examples are the shared arrange state for the observations here
   rules:
+    - formats-share-identity
     - state-not-when
     - nest-by-enabling-events
     - context-setup-expresses-state
@@ -87,6 +89,7 @@ observation:
     - realization fidelity draws invokes, each followed through the clean engineering model's interactions for that operation
     - specifies is the story scenario this observation makes executable
   rules:
+    - formats-share-identity
     - observable-behavior
     - full-surface-coverage
     - no-implementation

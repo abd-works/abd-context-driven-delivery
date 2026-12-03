@@ -86,8 +86,12 @@ aggregate:
 
 # Tactical DDD rules (CE rules still inherited via is: above).
 # An aggregate is named for its folder and holds that folder's domain classes.
+boundedContext:
+  rules:
+    - formats-share-identity
 aggregate:
   rules:
+    - formats-share-identity
     - every-class-carries-ddd-stereotype
     - domain-concepts-not-technical-names
 entityRoot:

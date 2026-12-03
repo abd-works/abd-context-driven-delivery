@@ -59,6 +59,7 @@ Whenever you name screens, attach stories, or import domain terms on the UX surf
 - **`screen-names-use-domain-terms`** — Screen labels trace to domain language when it exists. {{decided.screen_names_use_domain_terms}}
 - **`ia-named-regions-only`** — At IA, regions are named areas; no control detail yet.
 - **`story-domain-js-imported`** — At mockup+, when practices/stories/domain exist, JS modules are present (transform if needed) and imported by the html surface; import the real modules rather than inventing a UX-only adapter shape.
+- **`formats-share-identity`** — Keep each node's identity as every format writes it: the `id` on its record in `ux.json`, and the identity each drawing writes for it. Copy a line without its identity, and carry a rename into every format the node is written in, because the graph knows a node read from two formats as one node only by that identity; a copied identity makes two nodes claim to be one, and a rename made in one format only reads as two names for one node. {{decided.formats_share_identity}}
 
 ---
 
