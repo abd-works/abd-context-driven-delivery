@@ -16,13 +16,14 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused  # noqa: E402
-from cdd_guidance.practices.stories.model.story_map import StoryNodeNotFound  # noqa: E402
+from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
@@ -693,6 +694,11 @@ with description("a story map edited through its tools") as self:
             self.project = StoryMapProject()
             self.project.write(STORY_TEST_FILE, STORY_TEST)
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
+            self.loaded = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root))
+
+        with it("should load for an edit the map the knowledge graph built of the file, its story linked to that file"):
+            story = self.loaded.descendants.node_at(f"{SUB_EPIC}.open-story-ui-side-panel-from-chat-bar")
+            expect(story.story_test_files).to(equal([STORY_TEST_FILE]))
 
         with it("should link the story to that file"):
             expect(self.project.story_at(self.shown, "Open Story UI Side Panel From Chat Bar")["acceptance_tests"]).to(equal([STORY_TEST_FILE]))

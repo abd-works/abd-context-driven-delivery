@@ -10,11 +10,13 @@ from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
+from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
+    from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
 
 
@@ -35,25 +37,28 @@ class StoryMapEditRefused(Exception):
 
 
 class OpenedStoryMap:
-    """*OpenedStoryMap* is where one story map was read from in a session: the map, the file, the session's Stories
-    practice that reads and writes it, and the session that names the file's fidelity and refreshes its graph. It owns
-    the writes of that file and of the files rendered beside it.
+    """*OpenedStoryMap* is where one story map was opened in a session: the file, the session's Stories practice that
+    reads and writes it, and the session whose knowledge graph builds the map the Story UI and an agent edit
+    (``shown``). It owns the writes of that file and of the files rendered beside it.
 
-    A map is edited only while its file reads back exactly as its format writes it: a story map and a scenarios file
-    are read by themselves and written back with every line an edit does not touch, so a map laid out by hand is
-    edited too, while an acceptance-test file, which is merged onto its story map, is opened to be read. ``refusal``
-    says why an edit is refused."""
+    A save makes the map the file's format reads it as say what the edited map says (*StoryMapAsRead*), so each part
+    the edit left alone keeps the lines it was read with, such as a scenarios file's notes and prose or a thin slice's
+    outcomes, and writes it: as a whole while the file reads back exactly as its format writes it, else at the lines of
+    the nodes the edit changed when every node carries an identity (*NodeLineEdits*). A story test in code, which is
+    merged onto its story map, is opened to be read. ``refusal`` says why an edit is refused."""
 
-    def __init__(self, story_map: StoryMap, path: Path, session: Session) -> None:
-        self._story_map = story_map
+    def __init__(self, path: Path, session: Session) -> None:
+        # The story map's module imports this one, so the class whose practice reads the file is imported when opened.
+        from cdd_guidance.practices.stories.model.story_map import StoryMap
+
         self._path = Path(path).resolve()
         self._session = session
         # The session's own Stories practice, the one its graph holds, reads and writes the file.
-        self._stories = session.graph.practices.of(story_map.practice_kind)
-        # The map as its own format writes it before any edit: a save writes the file only while the file still reads so.
-        self._read_back = self._rendered(self.own_format)
-        # Whether every node of the map carried an identity as it was read, so the graph names the line each is at.
-        self._nodes_identified = self._identifies_every_node()
+        self._stories = session.graph.practices.of(StoryMap.practice_class)
+        # The map last shown, which the tools edit and a save writes; none until it is shown.
+        self._story_map: StoryMap | None = None
+        # Whether every node of the map shown carried an identity, so the graph names the line each is at.
+        self._nodes_identified = False
 
     @property
     def file(self) -> str:
@@ -78,13 +83,17 @@ class OpenedStoryMap:
         return Format(self._stories.formats.reading(self._path))
 
     @property
+    def keeps_increments(self) -> bool:
+        """Whether the file keeps increments, in the thin slice beside it, as a markdown story map does."""
+        return is_story_map_file(self._path) and self.own_format == Format("markdown")
+
+    @property
     def refusal(self) -> str:
-        """Why an edit is not saved; empty when it is: the file must read back exactly as its format writes the map, or
-        every node must carry an identity, so an edit is written at the lines of the nodes it changed
-        (*NodeLineEdits*); either way saving changes nothing but the edit."""
-        if self._reads_as_written or self._nodes_identified:
+        """Why an edit is not saved; empty when it is. A story test in code is read, merged onto its story map, and not
+        edited, since its scenarios are written in its scenarios file."""
+        if self._story_files.reader_of(self._path) is None:
             return ""
-        return f"saving would rewrite {self.file}, a {self.fidelity.name} file, beyond the edit: its text is not laid out as {self.own_format} writes a story map"
+        return f"{self.file} is a story test, which is read and not edited: edit the scenarios file it writes"
 
     @property
     def identities_on_graph(self) -> dict[tuple, str]:
@@ -101,9 +110,9 @@ class OpenedStoryMap:
         return {key: identities.pop() for key, identities in found.items() if len(identities) == 1}
 
     def save(self) -> StoryMap:
-        """Write the map to its file and the formats chosen beside it, then answer the map as the session's knowledge
-        graph now holds it (``shown``). An edit its file cannot take is refused with StoryMapEditRefused, and nothing is
-        written."""
+        """Write the map last shown, as edited since, to its file and the formats chosen beside it, then answer the map
+        as the session's knowledge graph now holds it (``shown``). An edit its file cannot take is refused with
+        StoryMapEditRefused, and its file is left as it was."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         self._write_formats()
@@ -111,57 +120,74 @@ class OpenedStoryMap:
 
     def shown(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
-        changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows. Its edits
-        still go through the map read from the file."""
+        changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows, and what its
+        tools edit and save."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         self._session.session_graph.current()
         shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
         shown.opened = self
+        self._story_map = shown
+        self._nodes_identified = self._identifies_every_node()
         return shown
-
-    def _write_formats(self) -> list[Path]:
-        """Write the map to its own file, then to each other format chosen for its fidelity, beside it with that format's
-        extension; the session's graph reads them when the map is next shown. An edit its own format would not read
-        back, such as a scenario on a story map, is refused before anything is written."""
-        own = self._rendered(self.own_format)
-        if not self._reads_back(own):
-            raise StoryMapEditRefused(self._story_map, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back")
-        written = [self._write_own(own)]
-        if self._story_map.slicing is not None:
-            written += self._story_map.slicing.write(self._story_map.increments)
-        for chosen in self.fidelity.session_output.chosen_formats:
-            if Format(chosen) != self.own_format:
-                written.extend(self._write_beside(Format(chosen)))
-        self._read_back = own
-        return written
 
     @property
     def session_stories(self) -> list[str]:
         """The stories the session names: the part of the map its ticket covers."""
         return self._session.stories
 
-    def _write_own(self, own: str) -> Path:
+    @property
+    def _story_files(self) -> ProjectStoryFiles:
+        """The Stories files of the session's project, which read the file as its format writes it."""
+        return self._stories.story_files(self._session.checkout.root)
+
+    def _write_formats(self) -> list[Path]:
+        """Write the edited map to its own file, as the map its format reads the file as says it once edited; then the
+        thin slice beside a story map, and each other format chosen for its fidelity, beside it with that format's
+        extension. An edit the file does not read back, such as a scenario on a story map, is undone and refused before
+        anything else is written."""
+        # The map as read imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.story_map_as_read import StoryMapAsRead
+
+        read = self._story_files.opened(self._path)
+        before = self._rendered(self.own_format, read)
+        edited = StoryMapAsRead(read).take(self._story_map)
+        written = [self._write_own(before, self._rendered(self.own_format, edited))]
+        if edited.slicing is not None:
+            written += edited.slicing.write(edited.increments)
+        for chosen in self.fidelity.session_output.chosen_formats:
+            if Format(chosen) != self.own_format:
+                written.extend(self._write_beside(Format(chosen), edited))
+        return written
+
+    def _write_own(self, before: str, own: str) -> Path:
         """Write own, the map as its own format writes it after the edit, to the map's file: at the lines of the nodes
         the edit changed, which the session's knowledge graph gives each node (*NodeLineEdits*), so every other line
-        stays as it is; else, for a file that reads back as its format writes the map, as a whole. An edit neither way
-        can save is refused, and nothing is written."""
+        stays as it is; else, for a file that reads back as its format wrote the map before the edit (before), as a
+        whole. An edit neither way can save, or that the file does not read back, is refused, and the file is left as
+        it was."""
         text = self._path.read_text(encoding="utf-8")
-        edited = NodeLineEdits(self._read_back, own, self._lines_of_nodes()).applied_to(text) if self._nodes_identified else None
-        if edited is None and not self._reads_as_written:
+        edited = NodeLineEdits(before, own, self._lines_of_nodes()).applied_to(text) if self._nodes_identified else None
+        if edited is None and before.strip() != text.strip():
             raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
-        self._path.write_text(edited if edited is not None else self._rendered(self.own_format, self._path), encoding="utf-8")
+        self._path.write_text(edited if edited is not None else own, encoding="utf-8")
+        self._reads_back(text)
         return self._path
 
-    @property
-    def _reads_as_written(self) -> bool:
-        """Whether the file reads back exactly as its format wrote the map before any edit."""
-        return self._read_back.strip() == self._path.read_text(encoding="utf-8").strip()
+    def _reads_back(self, text: str) -> None:
+        """Refuse the edit, putting text, the file before it, back, when the session's knowledge graph does not read the
+        file as holding the edited map's nodes."""
+        edited = self._story_map
+        if self._nodes_held(self.shown()) == self._nodes_held(edited):
+            return
+        self._path.write_text(text, encoding="utf-8")
+        self.shown()
+        raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back")
 
     def _identifies_every_node(self) -> bool:
-        """Whether every epic, story, scenario and step of the map carries an identity, so the knowledge graph names the
-        line each is written at."""
+        """Whether every epic, story, scenario and step of the map shown carries an identity, so the knowledge graph
+        names the line each is written at."""
         pending = list(self._story_map.epics)
         while pending:
             node = pending.pop()
@@ -178,32 +204,23 @@ class OpenedStoryMap:
         written = (node for node in reading.in_graph.nodes() if node.identity and node.source is not None)
         return {node.identity: node.source.start_line for node in written if node.source.file.replace("\\", "/") == file and node.source.start_line}
 
-    def _write(self, format: Format, path: Path) -> Path:
-        path.write_text(self._rendered(format, path), encoding="utf-8")
-        return path
-
-    def _write_beside(self, format: Format) -> list[Path]:
-        """The file format writes beside the map, with its extension; none for a format that writes no one text here,
-        such as code, which writes a file for each piece of the map, so no empty file is left beside the map."""
+    def _write_beside(self, format: Format, story_map: StoryMap) -> list[Path]:
+        """The file format writes story_map to beside the map, with its extension; none for a format that writes no one
+        text here, such as code, which writes a file for each piece of the map, so no empty file is left beside the
+        map."""
         path = self._path.with_suffix(format.extension)
-        text = self._rendered(format, path)
+        text = self._rendered(format, story_map, path)
         if not text:
             return []
         path.write_text(text, encoding="utf-8")
         return [path]
 
-    def _reads_back(self, text: str) -> bool:
-        """Whether text, as its own format reads it, holds the map's nodes and is written as text again."""
-        model = self._stories.formats.parse(self.own_format, text)
-        again = self._stories.formats.render(RenderRequest(self.own_format, model, previous=text)).content
-        return self._nodes_held(model) == self._nodes_held(self._story_map) and again.strip() == text.strip()
-
-    def _rendered(self, format: Format, path: Path | None = None) -> str:
-        """The map as format writes it, over the file at path as it is now; a format that writes several files, as code
-        does, writes none here, so its text reads back as nothing."""
+    def _rendered(self, format: Format, story_map: StoryMap, path: Path | None = None) -> str:
+        """story_map as format writes it, over the file at path as it is now; a format that writes several files, as
+        code does, writes none here, so its text reads back as nothing."""
         target = path or self._path
         previous = target.read_text(encoding="utf-8") if target.is_file() else ""
-        content = self._stories.formats.render(RenderRequest(format, self._story_map, previous=previous)).content
+        content = self._stories.formats.render(RenderRequest(format, story_map, previous=previous)).content
         return content if isinstance(content, str) else ""
 
     def _nodes_held(self, story_map: StoryMap) -> list[tuple]:
@@ -220,10 +237,11 @@ class OpenedStoryMap:
 
 class UnopenedStoryMap:
     """Where a story map read any other way than through its tools was opened: nowhere. It names no file, covers no
-    session's stories, is shown as it was read, and refuses every save."""
+    session's stories, keeps no increments, is shown as it was read, and refuses every save."""
 
     file = ""
     refusal = "it was opened from no file"
+    keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:
         self._story_map = story_map

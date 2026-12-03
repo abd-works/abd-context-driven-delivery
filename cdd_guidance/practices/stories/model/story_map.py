@@ -1516,17 +1516,14 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @classmethod
     @tool_subject
     def load(cls, file: str, *, call: ToolCall) -> "StoryMap":
-        """The story map in file, a Stories file named from the project: a story map, a scenario file, or a story test
-        merged onto its story map, read by the Stories practice of the session the call works in. A file outside the
-        session's roots is refused (PathOutsideRootsError)."""
+        """The story map in file, a Stories file named from the project: a story map, a scenario file, or a story test,
+        as the knowledge graph of the session the call works in holds it, which the tools edit and save there. A file
+        outside the session's roots is refused (PathOutsideRootsError)."""
         session = call.session
         path = session.paths.path_named(file)
         files = session.session_files.file_manager
         files.read(os.path.relpath(path, files.workpath))
-        stories = session.graph.practices.of(cls.practice_class)
-        model = stories.story_files(session.checkout.root).opened(path)
-        model.opened = OpenedStoryMap(model, path, session)
-        return model
+        return OpenedStoryMap(path, session).shown()
 
     @classmethod
     @mcp
@@ -1579,7 +1576,7 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     def new_increment(self, name: str) -> "StoryMap":
         """Add an increment called name after the map's increments, delivering no story yet; save the map and return
         it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused."""
-        if self.slicing is None:
+        if not self.opened.keeps_increments:
             raise StoryMapEditRefused(self, "new_increment", f"{self.file} keeps no increments")
         self.increments.append(self.increment_class(name, len(self.increments) + 1))
         return self.opened.save()
@@ -1638,10 +1635,18 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     def epics(self) -> List[Epic]:
         return self._epics
 
+    @epics.setter
+    def epics(self, epics: List[Epic]) -> None:
+        self._epics.refill(epics)
+
     @property
     @data_field
     def increments(self) -> List[Increment]:
         return self._increments
+
+    @increments.setter
+    def increments(self, increments: List[Increment]) -> None:
+        self._increments.refill(increments)
 
     def record(self, practice: "PracticeGuidance", *, on_node: Optional[Callable[[str], None]] = None) -> None:
         """Write this map's epics, stories, backgrounds, scenarios, steps, and examples onto practice, the practice

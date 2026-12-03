@@ -135,11 +135,15 @@ The scenarios a story map's stories take from the story tests that specify them:
 
 ## OpenedStoryMap / UnopenedStoryMap
 
-Where a story map was opened in a session: its file, the session's stories, `shown()`, the map as the session's knowledge graph holds its file, and `save()`, which writes the map back and answers what `shown()` answers. *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every save refused with StoryMapEditRefused.
+Where a story map was opened in a session: its file, the session's stories, `shown()`, the map as the session's knowledge graph holds its file, which the tools edit (`StoryMap.load` answers it, reading no file), and `save()`, which writes that map back and answers what `shown()` answers. A save reads the file as its format writes it and makes that map say what the edited map says (*StoryMapAsRead*), so each part the edit left alone keeps the lines it was read with; it then checks the graph reads the file back as holding the edited map's nodes, and puts the file back and refuses the edit when it does not. *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every save refused with StoryMapEditRefused.
+
+## StoryMapAsRead
+
+The map a Stories file was read as, in its format's classes, made to say what the map the knowledge graph built of the file says once edited: each edited part is matched to the part read as it by identity, else name, else its place among the parts the edit renamed; a matched part takes what the edited one says and keeps its read lines (a scenarios document's lines, an outline's, a thin slice's increments), an unmatched one is copied in, and a read part the edited map no longer holds is dropped.
 
 ## GraphStoryMap
 
-The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what a render that draws links draws (*StoriesFormats.graph_drawn*). Each node sits at the path a read of one file by itself gives it, so an edit, which still goes through the map read from the file, finds the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
+The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what a render that draws links draws (*StoriesFormats.graph_drawn*). Each node sits at the path a read of one file by itself gives it, so an edit made on it names the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
 
 + GraphStoryMap(tree: StoryTree, paths: list[Path], project: Path)
 	// the files, or the folders whose files, the map is made of
