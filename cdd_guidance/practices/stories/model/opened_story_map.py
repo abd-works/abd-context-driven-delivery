@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
 
+from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
+
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
@@ -50,6 +52,8 @@ class OpenedStoryMap:
         self._stories = session.graph.practices.of(story_map.practice_kind)
         # The map as its own format writes it before any edit: a save writes the file only while the file still reads so.
         self._read_back = self._rendered(self.own_format)
+        # Whether every node of the map carried an identity as it was read, so the graph names the line each is at.
+        self._nodes_identified = self._identifies_every_node()
 
     @property
     def file(self) -> str:
@@ -75,9 +79,10 @@ class OpenedStoryMap:
 
     @property
     def refusal(self) -> str:
-        """Why an edit is not saved; empty when it is: the file must read back exactly as its format writes the map, so
-        saving changes nothing but the edit."""
-        if self._read_back.strip() == self._path.read_text(encoding="utf-8").strip():
+        """Why an edit is not saved; empty when it is: the file must read back exactly as its format writes the map, or
+        every node must carry an identity, so an edit is written at the lines of the nodes it changed
+        (*NodeLineEdits*); either way saving changes nothing but the edit."""
+        if self._reads_as_written or self._nodes_identified:
             return ""
         return f"saving would rewrite {self.file}, a {self.fidelity.name} file, beyond the edit: its text is not laid out as {self.own_format} writes a story map"
 
@@ -123,7 +128,7 @@ class OpenedStoryMap:
         own = self._rendered(self.own_format)
         if not self._reads_back(own):
             raise StoryMapEditRefused(self._story_map, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back")
-        written = [self._write(self.own_format, self._path)]
+        written = [self._write_own(own)]
         if self._story_map.slicing is not None:
             written += self._story_map.slicing.write(self._story_map.increments)
         for chosen in self.fidelity.session_output.chosen_formats:
@@ -136,6 +141,42 @@ class OpenedStoryMap:
     def session_stories(self) -> list[str]:
         """The stories the session names: the part of the map its ticket covers."""
         return self._session.stories
+
+    def _write_own(self, own: str) -> Path:
+        """Write own, the map as its own format writes it after the edit, to the map's file: at the lines of the nodes
+        the edit changed, which the session's knowledge graph gives each node (*NodeLineEdits*), so every other line
+        stays as it is; else, for a file that reads back as its format writes the map, as a whole. An edit neither way
+        can save is refused, and nothing is written."""
+        text = self._path.read_text(encoding="utf-8")
+        edited = NodeLineEdits(self._read_back, own, self._lines_of_nodes()).applied_to(text) if self._nodes_identified else None
+        if edited is None and not self._reads_as_written:
+            raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+        self._path.write_text(edited if edited is not None else self._rendered(self.own_format, self._path), encoding="utf-8")
+        return self._path
+
+    @property
+    def _reads_as_written(self) -> bool:
+        """Whether the file reads back exactly as its format wrote the map before any edit."""
+        return self._read_back.strip() == self._path.read_text(encoding="utf-8").strip()
+
+    def _identifies_every_node(self) -> bool:
+        """Whether every epic, story, scenario and step of the map carries an identity, so the knowledge graph names the
+        line each is written at."""
+        pending = list(self._story_map.epics)
+        while pending:
+            node = pending.pop()
+            if not node.identity:
+                return False
+            pending.extend(node.parts)
+        return True
+
+    def _lines_of_nodes(self) -> dict[str, int]:
+        """The line of the file each node the session's knowledge graph read from it is written at, by its identity."""
+        self._session.session_graph.current()
+        reading = self._stories.reading
+        file = Path(self._path).resolve().relative_to(Path(reading.in_graph.source_root).resolve()).as_posix()
+        written = (node for node in reading.in_graph.nodes() if node.identity and node.source is not None)
+        return {node.identity: node.source.start_line for node in written if node.source.file.replace("\\", "/") == file and node.source.start_line}
 
     def _write(self, format: Format, path: Path) -> Path:
         path.write_text(self._rendered(format, path), encoding="utf-8")

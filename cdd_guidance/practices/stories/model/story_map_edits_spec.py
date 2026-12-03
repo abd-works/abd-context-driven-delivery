@@ -92,6 +92,17 @@ HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
 ### (S) Person --> Trace Story Through Artifacts
 """
 STORY_UI_STORY = f"{SUB_EPIC}.open-story-ui-side-panel-from-chat-bar"
+# The checkout-flow story map with identities, a blank line between its headings, which no format writes.
+SPACED_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
+
+## (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
+
+### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
+
+### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->
+
+### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
+"""
 # A thin slice of the checkout-flow story map, laid out as this repository's thin slice is.
 THIN_SLICE = """# Thin slicing
 
@@ -461,6 +472,33 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep the lines written by hand above the map"):
             expect(self.project.text(MAP_FILE)).to(contain("# Checkout notes\n\nWritten by hand above the map.\n\n# (E) Move Work Forward From Chat Bar"))
+
+    # Card f8d2afb1682c: an edit is saved at the lines of the nodes it changed, which the knowledge graph gives each node,
+    # so a map whose lines are spaced as no format writes them is edited too, and keeps its spacing.
+    with context("opened on a story map whose lines are spaced as no format writes them, its nodes carrying identities"):
+        with before.all:
+            self.spaced_map = SPACED_MAP
+            self.spaced = StoryMapProject(self.spaced_map)
+            self.spaced_shown = self.spaced.call("story-map.show", file=MAP_FILE)
+            self.spaced.call("story.rename", node=_node(f"{SUB_EPIC}.trace-story-through-artifacts"), name="Trace Story Across Artifacts")
+
+        with it("should take edits"):
+            expect(self.spaced_shown["refusal"]).to(equal(""))
+
+        with it("should change only the renamed story's line"):
+            renamed = self.spaced_map.replace("Trace Story Through Artifacts", "Trace Story Across Artifacts")
+            expect(self.spaced.text(MAP_FILE)).to(equal(renamed))
+
+        with context("that has a story added, which changes lines no node owns"):
+            with before.all:
+                self.before_adding = self.spaced.text(MAP_FILE)
+                self.adding = lambda: self.spaced.call("epic.new_story", node=_node(SUB_EPIC), name="Close Side Panel")
+
+            with it("should refuse, saying the edit changes more than its nodes' own lines"):
+                expect(self.adding).to(raise_error(StoryMapEditRefused, contain("more than its nodes' own lines")))
+
+            with it("should leave the file as it was"):
+                expect(self.spaced.text(MAP_FILE)).to(equal(self.before_adding))
 
     # This repository's own story map, laid out by hand, read and saved through the tools.
     with context("opened on a snapshot of this repository's story map"):
