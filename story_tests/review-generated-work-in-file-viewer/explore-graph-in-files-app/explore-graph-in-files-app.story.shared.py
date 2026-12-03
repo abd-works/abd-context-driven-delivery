@@ -248,8 +248,9 @@ def _(s):
     @s.then("Board.reread, from board.py, is among them with its lines, so the call to it in Ticket.delete opens in place")
     def _(world):
         reread = world.members["reread"]
-        # Ticket.delete reaches it on line 9 of ticket.py, the line its invokes edge keeps (named_on), where it opens.
-        reached = [(reach["node_id"], reach["kind"], reach["line"]) for reach in world.members["delete"]["reaches"]]
+        # Ticket.delete's lines open it on line 9 of ticket.py, the line its invokes edge keeps (named_on); the class Board,
+        # which Ticket reaches on a line of delete, opens there too, as a class, not a call.
+        reached = [(reach["node_id"], reach["kind"], reach["line"]) for reach in world.members["delete"]["reaches"] if reach["kind"] == "call"]
         expect((reread["node"]["source"]["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(node_sent(reread)["node_id"], "call", 9)])))
 
 

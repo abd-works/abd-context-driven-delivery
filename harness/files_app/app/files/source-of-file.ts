@@ -4,7 +4,6 @@ import type { SourceRule } from '@source-view/SourceView'
 import type { SourceCallout } from '@source-view/source-callouts'
 import type { SourceLines } from '@source-view/source-folding'
 import type { ViolationFocus } from '@graph-app/graph/graph-selection'
-import { withoutCallMarkers } from '@source-view/call-expansion'
 import { saidBy } from './reason'
 
 // The node type the source view is handed for a whole file, which it opens with every fold open.
@@ -31,6 +30,7 @@ export function fileAnswered(answer: unknown): SessionFileData | null {
     folds: listOf(file.folds),
     steps: steps as SessionFileData['steps'],
     callouts: listOf(file.callouts),
+    reaches: listOf(file.reaches),
     violations: listOf(file.violations),
   }
 }
@@ -38,14 +38,14 @@ export function fileAnswered(answer: unknown): SessionFileData | null {
 const listOf = <Item>(list: unknown): Item[] => (Array.isArray(list) ? (list as Item[]) : [])
 
 // How the graph explorer's source view reads a session's file: the whole file as one source, from its first line, so
-// each line the editor shows is that line of the file, with the members of the session's graph, from which a call opens
-// in place, in this file or another, on the lines its members' edges reach it, none until the graph view read them; and
-// the heading folds the session answered for a markdown file, by which the source view folds it.
+// each line the editor shows is that line of the file, with what the session answered its lines open (reaches) and the
+// members of the session's graph each opens as, in this file or another, none until the graph view read them; and the
+// heading folds the session answered for a markdown file, by which the source view folds it.
 export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []): NodeSourceData {
   const lines = file.text.split('\n').length
   const headingFolds = file.folds.filter(fold => fold.kind === 'section').map(fold => ({ anchor: fold.name, start_line: fold.range.start_line, end_line: fold.range.end_line }))
   const node = { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, identity: '', practice: '', source: { file: file.path, start_line: 1, end_line: lines } }
-  return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: [] }
+  return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: file.reaches }
 }
 
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane
@@ -70,7 +70,7 @@ export function calloutsOf(file: SessionFileData): SourceCallout[] {
 
 function stepCallout({ kind, line, title, target }: SessionFileData['steps'][number]['callouts'][number]): SourceCallout {
   const { node_id: id, source } = target.node
-  return { id, kind, line, title, path: source?.file ?? '', startLine: source?.start_line ?? line, endLine: source?.end_line ?? line, text: withoutCallMarkers(target.text) }
+  return { id, kind, line, title, path: source?.file ?? '', startLine: source?.start_line ?? line, endLine: source?.end_line ?? line, text: target.text }
 }
 
 // The first lines of the members to fold as a code file opens with no node selected, so it reads as an outline of its

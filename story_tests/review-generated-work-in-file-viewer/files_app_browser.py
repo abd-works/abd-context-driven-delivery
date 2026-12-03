@@ -1,6 +1,6 @@
 """The Files app in a real browser, on its real server, talking to a real cdd server about a real git project: what
 the browser tier of Review Generated Work In File Viewer's story tests (`*.story.ui_e2e_spec.py` beside each sub-epic's
-scenarios) runs on. The twins of the Files app's unit specs (``harness/files_app/app/files/source-folding.spec.ts``, ``call-expansion.spec.ts``,
+scenarios) runs on. The twins of the Files app's unit specs (``harness/files_app/app/files/source-folding.spec.ts``, ``reached-members.spec.ts``,
 ``file-bar.spec.ts``), which stub the session's answers and the editor: here the page is built from this checkout's
 source, served by the Files server (``harness/files_app/app/spec-files-server.ts``, as ``serve.ts`` serves it), and drives Monaco in
 Chromium, while the session's files, graph and members come from a cdd server of the spec's own.
@@ -50,7 +50,7 @@ SHOWN_MILLISECONDS = 30_000
 SETTLE_SECONDS = 10
 NBSP = "\u00a0"
 
-# Seed: the ticket code of call-expansion.spec.ts, as the person verified it live: the class Ticket on lines 1 to 9,
+# Seed: the ticket code of reached-members.spec.ts, as the person verified it live: the class Ticket on lines 1 to 9,
 # its close on lines 2 to 3 and its delete on lines 5 to 9, which calls self.close(), the module function reread_all,
 # and names the class Board; reread_all on lines 12 to 13.
 TICKET_CODE = "space/kanban/ticket.py"

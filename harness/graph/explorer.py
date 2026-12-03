@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
+from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.installation.data_class import data_field
 from harness.markdown.markdown import MarkdownText, link_words
 
@@ -296,47 +297,16 @@ class HeadingFold:
         return self._end_line
 
 
-# What a source reaches on a line: an operation or property it calls (``invokes``), or a class it reaches (``dependsOn``).
-ReachKind = Literal["call", "class"]
-# The kind of edge each kind of reach is kept as.
-_REACH_EDGES: dict[ReachKind, str] = {"call": "invokes", "class": "dependsOn"}
-
-
-class ReachedOn:
-    """A node a source reaches on one line of its file, which the source view opens in place under that line: a member it
-    calls, or a class it reaches."""
-
-    def __init__(self, node: Node, kind: ReachKind, line: int) -> None:
-        self._node = node
-        self._kind = kind
-        self._line = line
-
-    @property
-    @data_field
-    def node_id(self) -> str:
-        return self._node.node_id
-
-    @property
-    @data_field
-    def kind(self) -> ReachKind:
-        return self._kind
-
-    @property
-    @data_field
-    def line(self) -> int:
-        """The line, counted from 1, of the source's file it reaches the node on."""
-        return self._line
-
-
 class NodeSource(NodeAnswer):
     """A node's source: its file, text, and lines, and the class it belongs to when it is an operation or property. The
     node a person opens also lists every class, operation, and property the loaded graph holds, each as its own source,
     so a call in it can be opened in place."""
 
-    def __init__(self, node: Node, owner: str = "", members: list[NodeSource] | None = None) -> None:
+    def __init__(self, node: Node, owner: str = "", members: list[NodeSource] | None = None, reached: LinesReached | None = None) -> None:
         super().__init__(node)
         self._owner = owner
         self._members = list(members or [])
+        self._reached = reached
 
     @property
     @data_field
@@ -347,7 +317,7 @@ class NodeSource(NodeAnswer):
     @property
     @data_field
     def text(self) -> str:
-        """The lines of its file its source names, each call marked; where they are is the node's own source."""
+        """The lines of its file its source names; where they are is the node's own source."""
         return self._node.source.text
 
     @property
@@ -365,12 +335,11 @@ class NodeSource(NodeAnswer):
     @property
     @data_field
     def reaches(self) -> list[ReachedOn]:
-        """Each member the node calls and each class it reaches, on each line of its file the edge to it keeps
-        (``named_on``); none on an edge that keeps no line, nor for a node no practice holds, which has no edges."""
-        if self._node.practice is None:
-            return []
-        edges = self._node.graph.edges
-        return [ReachedOn(edge.child, kind, line) for kind, edge_kind in _REACH_EDGES.items() for edge in edges.from_parent(edge_kind, self._node) for line in edge.named_on]
+        """What the node's lines open in place, as the graph's edges keep them (*LinesReached*): each member it, a class
+        around it or a member inside it calls, and each class they reach, on the line of its file the edge keeps
+        (``named_on``), never the node itself nor one on its own lines; none for a node no practice holds."""
+        reached = self._reached if self._reached is not None else LinesReached([self._node])
+        return reached.of(self._node)
 
     @property
     @data_field

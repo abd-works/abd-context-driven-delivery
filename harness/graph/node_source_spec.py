@@ -31,10 +31,10 @@ with description("a node's source"):
             expect(source_of("space/kanban/ticket.py", CODE_TEXT, 1).heading_folds).to(equal([]))
 
 
-# Seed: Lamp.switch_on, on lines 10 to 16 of desk/lamp.py, calls Bulb.light on lines 14 and 15, and Lamp reaches the
+# Seed: Lamp.switch_on, in desk/lamp.py below the class Bulb on lines 1 to 3, calls Bulb.light on lines 14 and 15, and Lamp reaches the
 # class Bulb on line 8, as the graph's invokes and dependsOn edges keep those lines (named_on).
-BULB = SimpleNamespace(node_id="desk/lamp.py::Bulb", name="Bulb", type="OoadClass")
-LIGHT = SimpleNamespace(node_id="desk/lamp.py::Bulb.light", name="light", type="Operation")
+BULB = SimpleNamespace(node_id="desk/lamp.py::Bulb", name="Bulb", type="OoadClass", source=SimpleNamespace(file="desk/lamp.py", start_line=1, end_line=3))
+LIGHT = SimpleNamespace(node_id="desk/lamp.py::Bulb.light", name="light", type="Operation", source=SimpleNamespace(file="desk/lamp.py", start_line=2, end_line=3))
 CODE = SimpleNamespace(key="clean_engineering")
 
 

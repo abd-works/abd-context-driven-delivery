@@ -17,6 +17,7 @@ from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
+from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
@@ -33,6 +34,7 @@ from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
+from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice, minted_identity
 
@@ -48,14 +50,6 @@ class GraphFailure(Exception):
         super().__init__(f"{query}\n{detail}")
         self.query = query
         self.detail = detail
-
-
-class Call:
-    """A call found in source. operation is the callee text Monaco marks."""
-
-    def __init__(self, line: int, operation: str) -> None:
-        self.line = line
-        self.operation = operation
 
 
 # The files a slice reads as markdown sections rather than code: a story map's and a scenario file's text.
@@ -119,15 +113,11 @@ class Source:
     _start_line_data = attribute_data("start_line", int)
     _end_line_data = attribute_data("end_line", int)
 
-    _SKIP = {"if", "for", "while", "function", "def", "switch", "catch", "constructor"}
-    _SKIP_RECEIVER = {"console", "Math", "JSON", "Object", "Promise", "Array", "expect", "vi"}
-
     def __init__(self, path: str, line_start: int, line_end: int) -> None:
         self.file = path
         self.start_line = line_start
         self.end_line = line_end
         self.root = ""
-        self.calls: list[Call] = []
         self._text: str | None = None
 
     @classmethod
@@ -148,24 +138,8 @@ class Source:
     @property
     def text(self) -> str:
         if self._text is None:
-            raw = self._read()
-            self._load_calls(raw)
-            self._text = self._insert_calls(raw)
+            self._text = self._read()
         return self._text
-
-    def _load_calls(self, raw: str) -> None:
-        self.calls = []
-        for index, line in enumerate(raw.splitlines()):
-            self._calls_on_line(line, index + 1)
-
-    def _insert_calls(self, raw: str) -> str:
-        lines = raw.splitlines()
-        for call in self.calls:
-            index = call.line - 1
-            marker = f"/* call:{call.operation} */"
-            if 0 <= index < len(lines) and marker not in lines[index]:
-                lines[index] = f"{lines[index]} {marker}"
-        return "\n".join(lines)
 
     def align_to_label(self, label: str) -> None:
         """Point this slice at the call that contains the step label, through that call's close."""
@@ -311,18 +285,6 @@ class Source:
         if self._directory():
             return "\n".join(lines)
         return "\n".join(lines[max(0, self.start_line - 1) : self.end_line])
-
-    def _calls_on_line(self, line: str, line_number: int) -> None:
-        for found in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s*\(", line):
-            name = found.group(1)
-            receiver = name.split(".", 1)[0] if "." in name else ""
-            method = name.rsplit(".", 1)[-1]
-            if method in self._SKIP or receiver in self._SKIP_RECEIVER or self._declares(line, found.start()):
-                continue
-            self.calls.append(Call(line_number, name))
-
-    def _declares(self, line: str, start: int) -> bool:
-        return re.search(r"(?:async|function|def|public|private|protected|static|get|set)\s+$", line[:start]) is not None
 
 
 class Node:
@@ -825,7 +787,9 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        return NodeSource(node, members=self.source_members())
+        members = self.member_nodes()
+        reached = LinesReached([node, *members])
+        return NodeSource(node, members=self._sources_of(members, reached), reached=reached)
 
     @mcp
     @agent_tool
@@ -845,12 +809,22 @@ class GraphExplorer:
         return ViolationCorrections([rule.correction for node in kept if node is not None for rule in wanted.failing_rules(node)]).prompt
 
     def source_members(self) -> list[NodeSource]:
-        """Every class, operation, and property the open practices hold, each with the class it belongs to."""
+        """Every class, operation, and property the open practices hold, each with the class it belongs to and what its
+        lines open in place."""
+        members = self.member_nodes()
+        return self._sources_of(members, LinesReached(members))
+
+    def member_nodes(self) -> list[Node]:
+        """Every class, operation, and property the open practices hold."""
         declared = list(self.practices.opened.values())
-        classes = {node_type for practice in declared for node_type in practice.reading.class_types}
-        members = {node_type for practice in declared for node_type in practice.reading.member_types}
-        found = (node for practice in declared for node in practice.reading.in_graph.nodes() if node.type in classes | members)
-        return [NodeSource(node, owner="" if node.type in classes else str(node.get_fact("owner", "") or "")) for node in found]
+        kinds = {node_type for practice in declared for node_type in (*practice.reading.class_types, *practice.reading.member_types)}
+        return [node for practice in declared for node in practice.reading.in_graph.nodes() if node.type in kinds]
+
+    def _sources_of(self, members: list[Node], reached: LinesReached) -> list[NodeSource]:
+        """The source of each of members, with the class it belongs to, an operation's or property's owner fact, and what
+        its lines open among reached."""
+        classes = {node_type for practice in self.practices.opened.values() for node_type in practice.reading.class_types}
+        return [NodeSource(node, owner="" if node.type in classes else str(node.get_fact("owner", "") or ""), reached=reached) for node in members]
 
     @mcp
     @agent_tool
@@ -1485,6 +1459,8 @@ class Graph(GraphExplorer):
     server answers for a chat."""
 
     def __init__(self, practices: Iterable[PracticeGuidance] | None = None) -> None:
+        # The File node of any file a view opens, and the links drawn to or from a file no practice reads.
+        self.documents = DocumentFiles(self)
         self.build = GraphBuild(self)
         held = list(PRACTICE_CATALOGUE.create_all(fidelity=None) if practices is None else practices)
         for practice in held:

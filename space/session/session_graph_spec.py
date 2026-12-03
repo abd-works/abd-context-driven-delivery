@@ -44,6 +44,9 @@ MANY_CLASSES = 100
 # The longest a viewer waits for the folds of that file once its read is made: comparing each node's file with the file
 # opened by looking both up on disk takes several times longer.
 FOLDS_WAIT_SECONDS = 0.15
+# Seed: a desk file whose open calls its own close on line 3, as the Files app opens it.
+DESK_FILE = "work/kanban/desk.py"
+DESK_TEXT = "class Desk:\n    def open(self) -> None:\n        self.close()\n\n    def close(self) -> None:\n        return None\n"
 MANY_CLASSES_TEXT = "".join(f"class Board{number}:\n    def reread(self) -> None:\n        return None\n\n    def close(self) -> None:\n        return None\n\n" for number in range(MANY_CLASSES))
 
 
@@ -334,3 +337,14 @@ with description("a session's graph"):
 
         with it("should answer them within the time a viewer waits"):
             expect(self.seconds).to(be_below(FOLDS_WAIT_SECONDS))
+
+    with context("asked, as the viewer asks, for what the lines of a code file open in place"):
+        with before.all:
+            def read(session):
+                (Path(session.work_root) / DESK_FILE.removeprefix("work/")).write_text(DESK_TEXT, encoding="utf-8")
+                return [(reach.line, reach.node.name, reach.kind) for reach in session.file(DESK_FILE, folds=True).reaches]
+
+            self.reaches = _read_once(read)
+
+        with it("should answer the operation each line calls, on the line the graph's invokes edge keeps"):
+            expect(self.reaches).to(equal([(3, "close", "call")]))

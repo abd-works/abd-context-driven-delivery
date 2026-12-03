@@ -334,8 +334,8 @@ with description("a graph"):
                 with it("should start at the file line Monaco numbers from"):
                     expect(self.register.source.start_line).to(be_above(0))
 
-                with it("should mark the emailValidationCode call"):
-                    expect(self.register.source.text).to(contain("/* call:this.emailValidationCode */"))
+                with it("should keep the register body as its file writes it, no call marked in it"):
+                    expect(self.register.source.text).not_to(contain("/* call:"))
 
             with context("with the practice selected"):
                 with before.all:

@@ -3,8 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps,
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
 import type { FileCommentData } from '@cdd/space/session/session'
 import { CommentCardView, CommentComposerView } from '@comment-box/comment-box-view'
-import { calloutsWithin } from '@source-view/SourceView'
-import { CallCatalog } from '@source-view/call-expansion'
+import { ReachedMembers } from '@source-view/reached-members'
 import type { SourceCallout } from '@source-view/source-callouts'
 
 import type { FileCallouts } from './file-callouts'
@@ -199,10 +198,10 @@ function RenderedFileView({ path, rendering, shown, rendered, frames, page, comm
 }
 
 // What opens the callouts of a rendered page in place: the callouts of another file as the session answers them for the
-// file view's filters, the calls the graph's members let an open callout reach, and Go to file. Made once for the open file and asking
+// file view's filters, the calls and classes the graph answered an open callout's member reaches, and Go to file. Made once for the open file and asking
 // what the page holds now, so the graph's members arriving close no callout a person opened.
 function useRenderedCallouts({ callouts, members = NO_MEMBERS, onGoToFile }: Pick<FileViewProps, 'callouts' | 'members' | 'onGoToFile'>): RenderedCallouts {
-  const within = useMemo(() => calloutsWithin(new CallCatalog(members)), [members])
+  const within = useMemo(() => new ReachedMembers(members).within, [members])
   const now = useRef({ callouts, within, onGoToFile })
   now.current = { callouts, within, onGoToFile }
   return useMemo(() => new RenderedCallouts({ calloutsIn: path => now.current.callouts.in(path), within: (callout, stack) => now.current.within(callout, stack), goTo: callout => now.current.onGoToFile?.(callout) }), [])

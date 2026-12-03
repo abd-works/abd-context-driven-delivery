@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from harness.graph.edge import Edge
 from harness.graph.explorer import NodeSource
 from harness.graph.graph import Graph, Node, Source
+from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
 from harness.graph.violation_correction import ViolationCorrection
@@ -326,6 +327,20 @@ class SessionFile:
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
         found = [FileStep(node.source.start_line, self._step_callouts(graph, node)) for node in nodes]
         return sorted((step for step in found if step.callouts), key=lambda step: step.line)
+
+    @property
+    @data_field
+    def reaches(self) -> list[ReachedOn]:
+        """What the lines of this file open in place, as the session's knowledge graph links the classes, operations and
+        properties written in it (*LinesReached*): each member they call and each class they reach, on the line of the
+        file the edge keeps, in line order; none while the viewer asks for no folds and no rules."""
+        if not self._reads_graph:
+            return []
+        self._session.session_graph.current()
+        held = [node for node in self._session.graph.member_nodes() if node.source is not None and self._holds(node.source)]
+        reached = LinesReached(held)
+        last_line = self.text.count("\n") + 1
+        return [reach for named in dict.fromkeys(node.source.file for node in held) for reach in reached.within(named, 1, last_line)]
 
     def _step_callouts(self, graph: Graph, node: Node) -> list[StepCallout]:
         """A callout for each thing the step node invokes, then each it observes, on the first line its edge keeps

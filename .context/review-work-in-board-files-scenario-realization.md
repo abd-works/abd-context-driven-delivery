@@ -101,7 +101,7 @@ SessionFile.folds
   -> the graph saved in .sessions/checkout-flow/graph.json: the OoadClass, Operation, and Property nodes placed in order.py
   -> SessionFile.range(start_line, end_line)
   <- [Fold{range: L5-L41, kind: class, name: Order}, Fold{range: L12-L14, kind: block, name: place}]
-FileView folds them as SourceView does (harness/graph/app/source/call-expansion.ts)
+FileView folds them as SourceView does (harness/graph/app/source/reached-members.ts, drawing what the graph answers each line reaches)
 ```
 
 ### Scenario: Mark the lines a broken rule names

@@ -1575,7 +1575,7 @@ Requested (2026-11-16, "Cursor-equivalent keyboard shortcuts (or VS Code, config
 
 #### (S) Person --> [Open Calls And Classes In Place](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-calls-and-classes-in-place) <!-- id:st-qxs0rw -->
 
-Requested (2026-11-16, "too aggressive on the shading and double shading ... on expand, hide the callout label and show the content; on collapse, bring it back; only shade once"). Built: a call or class the code reaches is a callout like a markdown link's: a label after its line while closed; open, its lines alone in a view zone under the line, shaded once, a call inside it one shade deeper; never from a comment, a docstring or a string, and without the graph's `/* call: */` marks (`source/call-expansion.ts` *CallCatalog*, `source/source-callouts.ts`).
+Requested (2026-11-16, "too aggressive on the shading and double shading ... on expand, hide the callout label and show the content; on collapse, bring it back; only shade once"). Built: a call or class the code reaches is a callout like a markdown link's: a label after its line while closed; open, its lines alone in a view zone under the line, shaded once, a call inside it one shade deeper; never from a comment, a docstring or a string, each where the graph's edges reach it (`harness/graph/lines_reached.py` *LinesReached*, drawn by `source/reached-members.ts` and `source/source-callouts.ts`).
 
 #### (S) Person --> [Mark Lines A Broken Rule Names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-lines-a-broken-rule-names) <!-- id:st-821nrl -->
 
@@ -2498,7 +2498,7 @@ Observed: selecting a node shows its file, lines and text in a read-only editor,
 
 ### (S) Person --> Unfold Calls And Classes In Source <!-- id:st-hjmyyg -->
 
-Observed: calls, classes and blocks in the source fold and unfold in place, opening the called operation or the class of a typed variable under the line, and stories, scenarios and steps fold the same way (`source/call-expansion.ts` `inlineCallLayout`, `app.test.tsx` "should fold calls, classes, and blocks in the source", "should fold a story, a scenario, and a step the way a class folds", `defects.md`).
+Observed: calls, classes and blocks in the source fold and unfold in place, opening the called operation or the class of a typed variable under the line, and stories, scenarios and steps fold the same way (`harness/graph/lines_reached.py` *LinesReached*, `source/reached-members.ts`, `app.test.tsx` "should fold calls, classes, and blocks in the source", "should fold a story, a scenario, and a step the way a class folds", `defects.md`).
 
 ### (S) Graph App --> Show Load Steps While Loading <!-- id:st-0576v8 -->
 

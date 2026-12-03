@@ -31,8 +31,6 @@ if TYPE_CHECKING:
 
 _ABSTRACT_MARK = re.compile(r"@abstractmethod|^\s*(?:public\s+|protected\s+)?abstract\s", re.MULTILINE)
 _DOCSTRING = re.compile(r'(?s)\A\s*(?:"""|\'\'\').*?(?:"""|\'\'\')')
-# The marker the source view puts after a line for each call on it, `/* call:show */`, which is no code.
-_CALL_MARKER = re.compile(r"\s*/\* call:[^*]*\*/")
 _NO_BODY = {"", "...", "pass", "raise NotImplementedError", "raise NotImplementedError()"}
 # An attribute a class's body assigns at its top level: `written = _NoWrittenFiles()`, `foam: str = 'thin'`, `foam: str`.
 _CLASS_ATTRIBUTE = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?::[^=\n]*)?(?:=(?!=)|$)")
@@ -228,7 +226,7 @@ class CallLinks:
     def _declared_without_body(self, text: str) -> bool:
         """A C-family member with no body: its signature ends in `;` and no brace opens a body (an interface's method,
         `draw(scale: number): void;`)."""
-        code = _CALL_MARKER.sub("", text).strip()
+        code = text.strip()
         return bool(code) and "{" not in code and code.endswith(";")
 
     def _python_body(self, text: str) -> str:

@@ -8,7 +8,6 @@ import { GraphView } from './graph/GraphView';
 import type { ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import { SourceView } from './source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
-import { CallCatalog } from './source/call-expansion';
 import type { SourceCallout } from './source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from './source/source-folding';
 import filterChoices from './filter-choices.json';
@@ -544,7 +543,7 @@ it('should open a call inside an open call, one shade deeper', async () => {
 it('should open a call inside a method whose own block is still folded at its full height', async () => {
   const text = 'class AppServer:\n    def restart(self) -> bool:\n        if not self.stop():\n            return False\n        return True\n\n    def stop(self) -> bool:\n        return True';
   const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => sourced({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), files: [], heading_folds: [], members: [], reaches });
-  const appServer = { ...member('app-server', 'AppServer', '', 1, 8), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5, [{ node_id: 'stop', kind: 'call', line: 3 }]), member('stop', 'stop', 'AppServer', 7, 8)] };
+  const appServer = { ...member('app-server', 'AppServer', '', 1, 8, [{ node_id: 'stop', kind: 'call', line: 3 }]), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5, [{ node_id: 'stop', kind: 'call', line: 3 }]), member('stop', 'stop', 'AppServer', 7, 8)] };
   foldMarks.hidden = [4];
   render(<SourceView source={appServer} violation={null} rules={[]} activeRule="" language="python" />);
   const editor = await screen.findByTestId('source-editor');
@@ -561,14 +560,6 @@ it('should open a class only on the line the graph reaches it, never where a com
   const editor = await screen.findByTestId('source-editor');
   await waitFor(() => expect(rowOf(editor, 'app = App()')?.querySelector('.callout-label')).toBeTruthy());
   expect([rowOf(editor, 'Explore Graph')?.querySelector('.callout-label'), rowOf(editor, '# App opens')?.querySelector('.callout-label')]).toEqual([null, null]);
-});
-
-it('should show the source code without the marks the graph puts after its calls', () => {
-  const savedFixture: SourceFixture = { node_id: 'save', name: 'save', type: 'Operation', owner: 'Credentials', text: 'save() {\n  stored(); /* call:stored */\n}', file: 'credentials.ts', start_line: 1, end_line: 3, files: [], heading_folds: [], members: [], reaches: [] };
-  const marked = sourced(savedFixture);
-  const register = sourced({ ...savedFixture, node_id: 'register', name: 'register', file: 'register.ts', text: 'credentials.save();', start_line: 1, end_line: 1, reaches: [{ node_id: 'save', kind: 'call' as const, line: 1 }] });
-  const [callout] = new CallCatalog([register, marked]).calloutsIn({ file: 'register.ts', startLine: 1, text: 'credentials.save();' });
-  expect(callout.text).toBe('save() {\n  stored();\n}');
 });
 
 it('should number a step from its line in the file', async () => {
@@ -1324,6 +1315,8 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   }
   if (operation === 'source') {
     const nodeId = String(body.node_id);
+    // What the graph answers register's lines open (NodeSourceData.reaches), as its invokes and dependsOn edges keep them.
+    const registerReaches: ReachedOnData[] = [{ node_id: 'class-token', kind: 'class', line: 2 }, { node_id: 'save', kind: 'call', line: 4 }, { node_id: 'notify', kind: 'call', line: 6 }];
     const storySource =
       nodeId === 'story-1'
         ? { name: 'Create Account', type: 'Story', file: 'authenticate_user.story.shared.ts', text: storyText }
@@ -1336,11 +1329,8 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
       node: graphNode({ node_id: String(body.node_id), name: storySource.name, type: storySource.type, file: storySource.file, start_line: 1, end_line: storySource.text.split('\n').length }),
       owner: '',
       text: storySource.text,
-      files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ node_id: 'op-1', kind: 'call', line: 2 }] : [], members: [
-        {
-          node: graphNode({ node_id: 'op-1', name: 'register', type: 'Operation', file: 'register.ts', start_line: 1, end_line: 4 }), owner: 'AccountCredentials', text: registerText,
-          reaches: [{ node_id: 'save', kind: 'call', line: 4 }, { node_id: 'notify', kind: 'call', line: 6 }, { node_id: 'class-token', kind: 'class', line: 2 }],
-        },
+      files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ node_id: 'op-1', kind: 'call', line: 2 }] : storySource.type === 'Operation' ? registerReaches : [], members: [
+        { node: graphNode({ node_id: 'op-1', name: 'register', type: 'Operation', file: 'register.ts', start_line: 1, end_line: 4 }), owner: 'AccountCredentials', text: registerText, reaches: registerReaches },
         { node: graphNode({ node_id: 'save', name: 'save', type: 'Operation', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: 'Credentials', text: 'save() {\n  this.notify();\n}', reaches: [{ node_id: 'notify', kind: 'call', line: 2 }] },
         { node: graphNode({ node_id: 'notify', name: 'notify', type: 'Operation', file: 'credentials.ts', start_line: 5, end_line: 7 }), owner: 'Credentials', text: 'notify() {\n  sent();\n}' },
         { node: graphNode({ node_id: 'class-c', name: 'Credentials', type: 'OoadClass', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: '', text: 'class Credentials {\n  token: string;\n}' },

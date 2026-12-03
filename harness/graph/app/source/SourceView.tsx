@@ -1,7 +1,7 @@
 import Editor, { type Monaco, type OnMount } from '@monaco-editor/react';
 import type { editor as monaco } from 'monaco-editor';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CallCatalog } from './call-expansion';
+import { ReachedMembers } from './reached-members';
 import { LINE_HEIGHT, useCallouts, type CalloutsWithin, type GoToFile, type SourceCallout } from './source-callouts';
 import { foldMarkdownHeadings, keepHeadingFolds, useOpenAround, type SourceLines } from './source-folding';
 import type { NodeSourceData } from '@cdd/harness/graph/graph';
@@ -142,18 +142,18 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
   );
 }
 
-// The callouts the source shows: the page's own, then, while the code may open calls, each call and class the graph's
-// edges reach from its lines, its own and its members'; and the callouts inside an open one, those its own lines reach.
+// The callouts the source shows: the page's own, then, while the code may open calls, each call and class the graph
+// answered its lines open (reaches), each drawn as the member the graph sent; and the callouts inside an open one, those
+// the member it shows opens.
 function useSourceCallouts(source: NodeSourceData, language: string, callouts: SourceCallout[], opensCalls: boolean): { shown: SourceCallout[]; within: CalloutsWithin } {
   const members = source.members ?? NO_MEMBERS;
-  const catalog = useMemo(() => new CallCatalog([source, ...members]), [source, members]);
+  const reached = useMemo(() => new ReachedMembers([source, ...members]), [source, members]);
   const isCode = !PROSE_LANGUAGES.has(language);
   const shown = useMemo(() => {
-    const own = opensCalls && isCode ? catalog.calloutsIn({ file: source.node.source?.file ?? '', startLine: source.node.source?.start_line || 1, text: source.text ?? '' }, [source.node.node_id]) : [];
+    const own = opensCalls && isCode ? reached.calloutsOf(source.reaches ?? [], [source.node.node_id]) : [];
     return [...callouts, ...own];
-  }, [catalog, callouts, opensCalls, isCode, source]);
-  const within = useMemo(() => calloutsWithin(catalog), [catalog]);
-  return { shown, within };
+  }, [reached, callouts, opensCalls, isCode, source]);
+  return { shown, within: reached.within };
 }
 
 // The lines of every place the broken rule chosen names and of the nodes the page asked to show, marked whole.
@@ -226,12 +226,6 @@ function ViolationPlaceView({ rule, place, source, fixes }: { rule: string; plac
       {fixOne ? <FixButton label="Fix this one" title="Send the fix of this place to the chat that opened the page" testId="violation-fix-one" fix={() => fixOne({ rule, place, nodeId: source.node.node_id, startLine, endLine })} /> : null}
     </div>
   );
-}
-
-// The callouts inside an open callout, among catalog's members: the calls and classes the graph's edges reach from its
-// lines; none for a section a link opens, whose own file holds its callouts, or for a missing one.
-export function calloutsWithin(catalog: CallCatalog): CalloutsWithin {
-  return (callout, stack) => (callout.kind === 'section' || callout.kind === 'missing' ? [] : catalog.calloutsIn({ file: callout.path, startLine: callout.startLine, text: callout.text }, stack));
 }
 
 function languageFor(file: string): string {

@@ -40,8 +40,6 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
 
-# The marker the source view puts after a line for each call on it, `/* call:show */`, which is no code.
-_CALL_MARKER = re.compile(r"\s*/\* call:[^*]*\*/")
 # What is no code: a doc string, a block comment, and a line comment to the end of its line. A string on one line is
 # matched too, and kept, so a `#` or `//` written inside it is no comment.
 _NOT_CODE = re.compile(
@@ -195,8 +193,8 @@ class CodeSpan(NamedTuple):
 
     @staticmethod
     def code_of(text: str) -> str:
-        """The code of text: without the calls the source view marks, doc strings, or comments, each line where it was."""
-        return _NOT_CODE.sub(_code_kept, _CALL_MARKER.sub("", text))
+        """The code of text: without doc strings or comments, each line where it was."""
+        return _NOT_CODE.sub(_code_kept, text)
 
 
 class Typed(NamedTuple):

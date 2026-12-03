@@ -42,11 +42,21 @@ describe('Story Test Callouts', () => {
 })
 
 describe('Connector Fold-outs Show Only Code', () => {
-  describe("with a step invoking an operation whose text the graph marks with its calls", () => {
-    it('should show the operation without the call markers', () => {
-      const marked = { ...DELETE, text: `${DELETE.text} /* call:reread */` } as NodeSourceData
-      const file = { ...storyTest, steps: [{ line: 13, callouts: [call(15, 'Ticket.delete', marked)] }] } as unknown as SessionFileData
-      expect(calloutsOf(file)[0]!.text).toBe(DELETE.text)
+  describe('with a step invoking an operation, whose text the graph sends as its file writes it', () => {
+    it('should show the operation as the graph sent it', () => {
+      expect(calloutsOf(storyTest)[1]!.text).toBe(DELETE.text)
+    })
+  })
+})
+
+// Open Calls Across Files In Files App: a code file's lines open what the session answered they reach (SessionFile.reaches,
+// space/session/files/session_file.py), each on the line the graph's edge keeps.
+describe('Calls A Code File Opens', () => {
+  describe("with the session answering that ticket.py's line 6 calls Ticket.close", () => {
+    it('should hand the source view those reaches', () => {
+      const reaches = [{ node_id: 'Ticket.close', kind: 'call' as const, line: 6 }]
+      const file = { path: 'space/kanban/ticket.py', text: '', folds: [], callouts: [], steps: [], reaches } as unknown as SessionFileData
+      expect(sourceOf(file).reaches).toEqual(reaches)
     })
   })
 })
