@@ -102,6 +102,17 @@ class PracticeReading:
         reads no files from the working copy names none."""
         return []
 
+    def reads_any(self, files: list[Path]) -> bool:
+        """Whether a read of this practice reads one of files, each an absolute path: one of its candidate files is among
+        them, or lies under one of them that is a folder. A refresh reads again only the practices that read a file it
+        names, so a practice that reads none of them, such as Clean Engineering for a drawio, keeps its nodes and
+        edges as they are instead of linking all its code again."""
+        root = self.in_graph.source_root_path or (self.graph.scope.folder if self.graph is not None else None)
+        if root is None or not files:
+            return False
+        named = set(files)
+        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.candidate_files(root)))
+
     metric_node_types: tuple[str, ...] = ()
     """Node types whose nodes can hold a metric, a fact one of the practice's limit rules reads; none for a practice
     with no such rule."""

@@ -450,31 +450,53 @@ class GraphBuild:
 
     def _carry_out(self, step: BuildStep) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
-        a refresh first drops the nodes read from the files in scope, then checks the node rules again only on the nodes
-        its change reaches (*RuleReach*), and a rule over a whole practice everywhere when the change reaches the facts
-        it reads, since such a rule can change its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the ones its practices read; its parsed objects never add schema
-        edges of their own. A check only runs the rules on what the graph holds."""
+        a refresh first drops the nodes read from the files in scope, then reads again only the practices those files
+        reach (``_reached_by``), checks the node rules again only on the nodes its change reaches (*RuleReach*), and
+        a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can change
+        its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the
+        ones its practices read; its parsed objects never add schema edges of their own. A check only runs the rules on
+        what the graph holds."""
         self.changed()
         if step is BuildStep.CHECK:
             self._check()
             return
         self.graph.schema_edges.syncs = False
         reach = None
+        practices = self._in_reading_order()
         if step is BuildStep.REFRESH:
             reach = RuleReach(self.graph)
-            self._forget(self.graph.scope.named or [])
-        self._read_working_copy(reach)
+            named = self.graph.scope.named or []
+            practices = self._reached_by(named, self._forget(named))
+        self._read_working_copy(practices, reach)
         self.graph.practices.rebuild_trees()
 
-    def _forget(self, files: list[Path]) -> None:
+    def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
-        reads those files again from nothing."""
+        reads those files again from nothing; answer the practices that held a node read from them."""
         opened = self.graph.practices.opened.values()
         dropped: set[int] = set()
+        held: set[PracticeGuidance] = set()
         for practice in opened:
-            dropped |= practice.reading.in_graph.loading.forget_files(files)
+            forgotten = practice.reading.in_graph.loading.forget_files(files)
+            if forgotten:
+                held.add(practice)
+            dropped |= forgotten
         for practice in opened:
             practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        return held
+
+    def _reached_by(self, files: list[Path], held: set[PracticeGuidance]) -> list[PracticeGuidance]:
+        """The open practices a refresh of files reads again, in reading order: each that held a node read from them
+        (held), or reads one of them, and each that reads after a practice read again, since its links to that
+        practice's nodes went with them. Every other practice keeps its nodes and edges as they are: nothing it reads
+        changed, and reading it again would only link its unchanged files again, which for Clean Engineering is every
+        call and statement of the working copy's code (defect #127)."""
+        again: list[PracticeGuidance] = []
+        for practice in self._in_reading_order():
+            earlier = (self.graph.practices.loaded(kind) for kind in practice.reading.reads_after)
+            if practice in held or any(read in again for read in earlier) or practice.reading.reads_any(files):
+                again.append(practice)
+        return again
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -505,17 +527,17 @@ class GraphBuild:
         for practice in opened:
             practice.reading.in_graph.rule_run.check(reach)
 
-    def _read_working_copy(self, reach: RuleReach | None = None) -> None:
-        """Read every open practice from the loaded folder, each after the practices it reads while it reads its own;
-        link them once all are read; put every practice's nodes in source order, so an overlay that records a fact from
-        the first of several nodes, such as a spec's subject, records the one a fresh build and a refresh both hold
-        first; add the applied overlays' nodes; then run every practice's rules."""
+    def _read_working_copy(self, read: list[PracticeGuidance], reach: RuleReach | None = None) -> None:
+        """Read each practice of read from the loaded folder, in reading order, each after the practices it reads while
+        it reads its own; put every open practice's nodes in source order, so an overlay that records a fact from the
+        first of several nodes, such as a spec's subject, records the one a fresh build and a refresh both hold first;
+        add the applied overlays' nodes; then run every practice's rules."""
         graph = self.graph
         if graph.scope.folder is None:
             return
-        practices = self._in_reading_order()
-        for practice in practices:
+        for practice in read:
             practice.reading.read()
+        practices = self._in_reading_order()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
         for overlay in [*graph.applied_patterns.graph_overlays, *graph.applied_patterns.supplement_overlays_of(practices)]:
