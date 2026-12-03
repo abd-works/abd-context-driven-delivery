@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Generate Fidelity Outputs In Chat Bar
+# Sub-epic: Generate Fidelity Outputs In Chat Bar <!-- id:ep-4vunvw -->
 
 ### Domain terms
 
@@ -23,7 +23,7 @@ section: body
 | ++lern_domain_driven++ | Whenever you create, alter, or delete a LERN domain module under `src/` |
 | ++mern_domain_driven++ | Whenever you create, alter, or delete a domain-module feature package |
 
-## Story: Apply Chosen Overlays To Fidelity Action
+## Story: Apply Chosen Overlays To Fidelity Action <!-- id:st-r4a2ap -->
 
 ### Evidence
 
@@ -33,48 +33,48 @@ section: body
 | `harness/chat-ui/pane/hooks/chat-bar/action-button-view.tsx` | `pressAction` adds the format chips' `format=` word to the command |
 | `cdd_guidance/patterns/lern_domain_driven/lern_domain_driven.md` | its `## Shared rules` section |
 
-#### Scenario: Name the chosen overlays in the command
+#### Scenario: Name the chosen overlays in the command <!-- id:sc-rokzpx -->
 
-*Given* checkout-flow's session overlays ++lern_domain_driven++
-*When* the Person runs generate on stories-acceptance-tests from the chat bar
-*Then* the prompt holds the generate command for stories-acceptance-tests
-  *And* the command ends with overlays=lern_domain_driven
+*Given* checkout-flow's session overlays ++lern_domain_driven++ <!-- id:st-zxxqua -->
+*When* the Person runs generate on stories-acceptance-tests from the chat bar <!-- id:st-un52nz -->
+*Then* the prompt holds the generate command for stories-acceptance-tests <!-- id:st-whlcih -->
+  *And* the command ends with overlays=lern_domain_driven <!-- id:st-wmaxv2 -->
 
 Evidence still missing: the chat bar's TypeScript story tests were removed in commit 8c56ab052, so this scenario is checked by eye on the live chat bar.
 
-#### Scenario: Choose the overlays a command names
+#### Scenario: Choose the overlays a command names <!-- id:sc-p4qpxt -->
 
-*Given* checkout-flow's session overlays none
-*When* Claude Code generates stories-acceptance-tests with overlays=lern_domain_driven
-*Then* checkout-flow's session overlays lern_domain_driven
+*Given* checkout-flow's session overlays none <!-- id:st-bhlx95 -->
+*When* Claude Code generates stories-acceptance-tests with overlays=lern_domain_driven <!-- id:st-lou8op -->
+*Then* checkout-flow's session overlays lern_domain_driven <!-- id:st-91zkop -->
 
-#### Scenario: Follow each overlay's shared rules when generating
+#### Scenario: Follow each overlay's shared rules when generating <!-- id:sc-9ir77x -->
 
-*Given* checkout-flow's session overlays ++lern_domain_driven++ and ++mern_domain_driven++
-*When* Claude Code generates stories-acceptance-tests
-*Then* the instructions name each overlay as a pattern overlay
-  *And* they hold each overlay's shared rules
+*Given* checkout-flow's session overlays ++lern_domain_driven++ and ++mern_domain_driven++ <!-- id:st-9h6vwo -->
+*When* Claude Code generates stories-acceptance-tests <!-- id:st-085749 -->
+*Then* the instructions name each overlay as a pattern overlay <!-- id:st-l2j5j5 -->
+  *And* they hold each overlay's shared rules <!-- id:st-eatkh0 -->
 
-#### Scenario: Generate with no overlay chosen
+#### Scenario: Generate with no overlay chosen <!-- id:sc-4jo6nd -->
 
-*Given* checkout-flow's session overlays none
-*When* Claude Code generates stories-acceptance-tests
-*Then* the instructions name no pattern overlay
+*Given* checkout-flow's session overlays none <!-- id:st-ksyhfy -->
+*When* Claude Code generates stories-acceptance-tests <!-- id:st-o7hcnv -->
+*Then* the instructions name no pattern overlay <!-- id:st-3cl915 -->
 
-#### Scenario: Judge each overlay's shared rules when validating
+#### Scenario: Judge each overlay's shared rules when validating <!-- id:sc-59uq5x -->
 
-*Given* checkout-flow's session overlays ++lern_domain_driven++ and ++mern_domain_driven++
-*When* Claude Code validates stories-acceptance-tests
-*Then* the report names each overlay as a pattern overlay
-  *And* it holds each overlay's shared rules
+*Given* checkout-flow's session overlays ++lern_domain_driven++ and ++mern_domain_driven++ <!-- id:st-pr9bk0 -->
+*When* Claude Code validates stories-acceptance-tests <!-- id:st-pgje40 -->
+*Then* the report names each overlay as a pattern overlay <!-- id:st-8o8jhe -->
+  *And* it holds each overlay's shared rules <!-- id:st-5pf78a -->
 
-#### Scenario: Validate with no overlay chosen
+#### Scenario: Validate with no overlay chosen <!-- id:sc-chlks6 -->
 
-*Given* checkout-flow's session overlays none
-*When* Claude Code validates stories-acceptance-tests
-*Then* the report names no pattern overlay
+*Given* checkout-flow's session overlays none <!-- id:st-92dkxn -->
+*When* Claude Code validates stories-acceptance-tests <!-- id:st-xcspal -->
+*Then* the report names no pattern overlay <!-- id:st-n973oq -->
 
-## Story: Choose Format
+## Story: Choose Format <!-- id:st-n8ernw -->
 
 ### Evidence
 
@@ -84,27 +84,27 @@ Evidence still missing: the chat bar's TypeScript story tests were removed in co
 | `space/session/practices/guidance_selection.py` `GuidanceSelection.toggle` | the press selects the format group beside those selected, or no longer, saved in session.json |
 | `.sessions/ui-fixes-as-i-use-it/exploratory-testing/defects/pip-1-two-format-toggles-at-once-lose-one.md` | Reported 2026-11-26: two presses on different chips at the same moment kept only one |
 
-#### Scenario: Keep two format presses made at the same moment
+#### Scenario: Keep two format presses made at the same moment <!-- id:sc-6zuwwv -->
 
-*Given* checkout-flow's session works on Stories in Discovery, with the markdown chip chosen and the diagram chip not  
-*When* the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session  
-*Then* checkout-flow's format chips show diagram chosen and markdown not  
-  *And* the guidance selection's version is raised once for each press
+*Given* checkout-flow's session works on Stories in Discovery, with the markdown chip chosen and the diagram chip not <!-- id:st-3pnd7s -->  
+*When* the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session <!-- id:st-x3i109 -->  
+*Then* checkout-flow's format chips show diagram chosen and markdown not <!-- id:st-0bh4ty -->  
+  *And* the guidance selection's version is raised once for each press <!-- id:st-ygave6 -->
 
-#### Scenario: Refuse a format press no chip stands for
+#### Scenario: Refuse a format press no chip stands for <!-- id:sc-xdci7s -->
 
-*Given* checkout-flow's session works on Stories in Discovery, whose chips are diagram and markdown  
-*When* Claude Code presses the format drawio on checkout-flow's guidance selection  
-*Then* the press is refused, naming drawio and the chips diagram and markdown  
-  *But* checkout-flow's guidance selection and its version are not changed
+*Given* checkout-flow's session works on Stories in Discovery, whose chips are diagram and markdown <!-- id:st-fgornl -->  
+*When* Claude Code presses the format drawio on checkout-flow's guidance selection <!-- id:st-ip57ev -->  
+*Then* the press is refused, naming drawio and the chips diagram and markdown <!-- id:st-rd6zyd -->  
+  *But* checkout-flow's guidance selection and its version are not changed <!-- id:st-ylusjt -->
 
 Intended (pip-2, 2026-11-26): as `ticket.choose_formats` refuses a label no chip has; a stage pressed by its title (Discovery) or a practice by any name but its key (Stories) is refused the same way.
 
-#### Scenario: Refuse a format press that would leave a fidelity no format
+#### Scenario: Refuse a format press that would leave a fidelity no format <!-- id:sc-ttb5iw -->
 
-*Given* checkout-flow's session works on Stories in Discovery, with markdown the only format chosen for the story map  
-*When* the Person presses the markdown chip off on the chat bar  
-*Then* the press is refused, saying markdown is the only format chosen for the story map  
-  *But* the story map keeps markdown chosen, and the markdown chip stays chosen
+*Given* checkout-flow's session works on Stories in Discovery, with markdown the only format chosen for the story map <!-- id:st-aptyks -->  
+*When* the Person presses the markdown chip off on the chat bar <!-- id:st-xuu9ts -->  
+*Then* the press is refused, saying markdown is the only format chosen for the story map <!-- id:st-kv98vv -->  
+  *But* the story map keeps markdown chosen, and the markdown chip stays chosen <!-- id:st-7skr24 -->
 
 Intended (pip-4, 2026-11-26): as `FidelitySessionOutput.choose_format` refuses leaving out a fidelity's last format (*LastFormatLeftOut*), so a fidelity writes in at least one format whichever control the person presses.

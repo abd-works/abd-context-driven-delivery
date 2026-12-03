@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Generate Fidelity Artifacts
+# Sub-epic: Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
 
 Story map: [Generate Fidelity Artifacts](../../../../.context/story-map.md#e-generate-fidelity-artifacts). Session release-1-2-fixes.
 
@@ -44,7 +44,7 @@ Story map: [Generate Fidelity Artifacts](../../../../.context/story-map.md#e-gen
 | ++.context/empty.md++ | nothing |
 | ++../outside/story-map.md++ | a story map in a folder beside the project |
 
-## Story: Generate Fidelity Artifact
+## Story: Generate Fidelity Artifact <!-- id:st-jmvgla -->
 
 ### Evidence
 
@@ -54,36 +54,36 @@ Story map: [Generate Fidelity Artifacts](../../../../.context/story-map.md#e-gen
 | `harness/guidance_actions/guidance_actions.py` `UnknownGuidance` | a listed word that is no slug is refused, listing the slugs there are |
 | Defects widget-01, widget-02 | a misspelt slug sent alone ran as text with no rules; a mapping whose toolset was a slug was refused as an unknown slug |
 
-#### Scenario: Refuse a misspelt slug sent alone
+#### Scenario: Refuse a misspelt slug sent alone <!-- id:sc-0xqrk7 -->
 
 Observed.
 
-*Given* the bookshop session works on Stories
-*When* Claude Code generates with guidance ++stories_story_map++
-*Then* the call is refused, saying no practice or fidelity has the slug ++stories_story_map++
-  *And* the refusal lists ++stories-story-map++ among the slugs there are
+*Given* the bookshop session works on Stories <!-- id:st-xmwjpz -->
+*When* Claude Code generates with guidance ++stories_story_map++ <!-- id:st-mijzrn -->
+*Then* the call is refused, saying no practice or fidelity has the slug ++stories_story_map++ <!-- id:st-zr3usr -->
+  *And* the refusal lists ++stories-story-map++ among the slugs there are <!-- id:st-h0bn3r -->
 
-#### Scenario: Run prose once as text
-
-Observed.
-
-*Given* the bookshop session works on Stories
-*When* Claude Code generates with guidance ++write the story map++
-*Then* the answer holds ++write the story map++
-
-#### Scenario: Work on the practice a mapping names by its slug
+#### Scenario: Run prose once as text <!-- id:sc-9hhqqd -->
 
 Observed.
 
-*Given* the bookshop session works on Stories
-*When* Claude Code generates with the guidance mapping ++{toolset: stories, fidelity: story_map}++
-*Then* the answer holds the rules of ++stories-story-map++
+*Given* the bookshop session works on Stories <!-- id:st-saoptt -->
+*When* Claude Code generates with guidance ++write the story map++ <!-- id:st-txqt08 -->
+*Then* the answer holds ++write the story map++ <!-- id:st-8z4klv -->
 
-#### Scenario: Refuse a mapping that names no toolset
+#### Scenario: Work on the practice a mapping names by its slug <!-- id:sc-w92eop -->
 
 Observed.
 
-*Given* the bookshop session works on Stories
-*When* Claude Code generates with the guidance mapping ++{foo: bar}++
-*Then* ++{foo: bar}++ is refused, saying a mapping names its practice in toolset
-  *And* the refusal lists ++stories-story-map++ among the slugs there are
+*Given* the bookshop session works on Stories <!-- id:st-1ml4bt -->
+*When* Claude Code generates with the guidance mapping ++{toolset: stories, fidelity: story_map}++ <!-- id:st-9uw7bi -->
+*Then* the answer holds the rules of ++stories-story-map++ <!-- id:st-du7tv0 -->
+
+#### Scenario: Refuse a mapping that names no toolset <!-- id:sc-pqt124 -->
+
+Observed.
+
+*Given* the bookshop session works on Stories <!-- id:st-b1xue4 -->
+*When* Claude Code generates with the guidance mapping ++{foo: bar}++ <!-- id:st-jqhkxn -->
+*Then* ++{foo: bar}++ is refused, saying a mapping names its practice in toolset <!-- id:st-l87q1z -->
+  *And* the refusal lists ++stories-story-map++ among the slugs there are <!-- id:st-u8ncnr -->
