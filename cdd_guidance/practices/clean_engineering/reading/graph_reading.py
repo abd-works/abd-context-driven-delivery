@@ -348,6 +348,8 @@ class ModelDocuments:
         # The format the practice's model documents are written in, which reads each into the class model it describes.
         self._format: type[CleanEngineeringModel] = reading.practice.model_document_format
         self._models: dict[str, CleanEngineeringModel] = {}
+        # When each document was last written, as it was when it was read: a document written since is read again.
+        self._written_at: dict[str, tuple[int, int]] = {}
         # The documents the last read read, by path from the source root: a refresh reads only some.
         self._read_now: list[str] = []
         # Whether the documents have been read for the graph the practice is in.
@@ -364,9 +366,14 @@ class ModelDocuments:
         for file in self._files():
             relative = file.relative_to(self._root).as_posix()
             report_progress(f"clean_engineering · model · {relative}")
-            text = self._text_of(file)
-            self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
+            self._read_document(file, relative)
             self._read_now.append(relative)
+
+    def _read_document(self, file: Path, relative: str) -> None:
+        """Read the model document at file, relative from the source root, each class at its card's lines."""
+        self._written_at[relative] = _written_at(file)
+        text = self._text_of(file)
+        self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
 
     def described_now(self) -> list[tuple[str, OoadClass]]:
         """Each class the documents the last read read describe, with its document's path from the source root, in the
@@ -390,7 +397,17 @@ class ModelDocuments:
         read back from a saved file reads the documents under its source root the first time it is asked."""
         if not self._read:
             self.read()
+        self._read_again_when_written(relative)
         return self._models.get(relative)
+
+    def _read_again_when_written(self, relative: str) -> None:
+        """Read the document at relative again when it was written since it was read: a refresh read in a worker
+        process hands this process the document's nodes, not the model it read."""
+        if relative not in self._models:
+            return
+        file = self._root / relative
+        if file.is_file() and _written_at(file) != self._written_at.get(relative):
+            self._read_document(file, relative)
 
     def described_member(self, owner: str, name: str) -> Operation | Property | None:
         """The operation or property a document describes as owner.name; none when none does. A graph read back from a
@@ -426,3 +443,9 @@ class ModelDocuments:
             dirnames[:] = [name for name in dirnames if not skips_folder(name)]
             folders.add(Path(dirpath))
         return folders
+
+
+def _written_at(file: Path) -> tuple[int, int]:
+    """When file was last written, and its size: a change to either says it was written again."""
+    stat = file.stat()
+    return stat.st_mtime_ns, stat.st_size

@@ -1,0 +1,73 @@
+"""Clean Engineering's formats take a render's model from the knowledge graph whenever the graph's reading holds the
+whole model the files write: a model document, which the reading keeps as it read it, is rendered into any format from
+that model, so the document is read once, by the graph, and not again by the render."""
+
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+from harness.graph.rule_fixture import RuleFixture
+from harness.guidance.practice_formats import RenderRequest
+from harness.markdown.format import Format
+
+_DOCUMENT = "shop/.context/shop-model.md"
+_MODEL = """# Shop model
+
+**Module:** `shop`
+
+## sales
+
+### Order <<Aggregate Root>>
+
++ Order(number: str)
+------
++ number: str
++ lines: list[OrderLine]
+
+### OrderLine <<Entity>>
+
+------
++ quantity: int
+"""
+_CODE = "class Order:\n    def total(self) -> int:\n        return 0\n"
+
+
+with description("Clean Engineering's formats") as self:
+    with before.all:
+        self.formats = CleanEngineering(fidelity="model").formats
+
+    with context("rendering a model document"):
+        with it("should take the model the knowledge graph holds of it, into a code format"):
+            expect(self.formats.draws_from_graph(Format("python"), [Path(_DOCUMENT)])).to(equal(True))
+
+        with it("should take the model the knowledge graph holds of it, into another document format"):
+            expect(self.formats.draws_from_graph(Format("json"), [Path(_DOCUMENT)])).to(equal(True))
+
+    with context("rendering code into another code format"):
+        with it("should read the code itself, since the graph holds only its classes' outlines"):
+            expect(self.formats.draws_from_graph(Format("typescript"), [Path("shop/order.py")])).to(equal(False))
+
+    with context("rendering a model document the graph read"):
+        with before.all:
+            fixture = RuleFixture(CleanEngineering, {_DOCUMENT: _MODEL, "shop/order.py": _CODE})
+            drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / _DOCUMENT])
+            self.from_graph = self.formats.render(RenderRequest(Format("python"), _MODEL, Format("markdown"), drawn=drawn)).content
+            self.from_text = self.formats.render(RenderRequest(Format("python"), _MODEL, Format("markdown"))).content
+
+        with it("should write the code its text writes"):
+            expect(self.from_graph).to(equal(self.from_text))
+
+    # The heavy tier, 2026-12-03: a refresh a chat's call asks for is read in a worker process, which hands the server
+    # the document's nodes but not the model it read, so the model the server held was the one it read first.
+    with context("rendering a model document changed since the graph's reading read it in this process"):
+        with before.all:
+            fixture = RuleFixture(CleanEngineering, {_DOCUMENT: _MODEL})
+            (fixture.root / _DOCUMENT).write_text(_MODEL.replace("+ quantity: int", "+ quantity: int\n\n### Invoice <<Entity>>\n\n------\n+ total: int"), encoding="utf-8")
+            drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / _DOCUMENT])
+            self.classes = [oclass.name for oclass in drawn.every_class()]
+
+        with it("should take the model the document holds now"):
+            expect(self.classes).to(equal(["Order", "OrderLine", "Invoice"]))

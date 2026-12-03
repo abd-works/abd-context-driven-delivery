@@ -12,7 +12,7 @@ from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import ObjectModel, PracticeFormats, Rendered, RenderRequest
 from harness.markdown.format import Format
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlaces
 from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
 
@@ -38,6 +38,11 @@ class CleanEngineeringFormats(PracticeFormats):
         node gives it (*GraphClassModel*); none when graph reads no Clean Engineering, or holds nothing of the files."""
         loaded = graph.practices.loaded(type(self._practice))
         return GraphClassModel(loaded.reading).drawn(files) if loaded is not None else None
+
+    def graph_holds_whole_model(self, files: list[Path]) -> bool:
+        """Whether files are one model document, whose whole model the reading keeps as it read it
+        (``ModelDocuments.model_of``); code is held only as its classes' outlines, so it is read itself."""
+        return len(files) == 1 and files[0].name.endswith(MODEL_DOCUMENT_ENDING)
 
     def unlinked_parts(self, model: CleanEngineeringModel) -> list[str]:
         """The parts of model, drawn from the graph, that no node is at, so carry no place: the modules of a modules

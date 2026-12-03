@@ -479,10 +479,21 @@ class PracticeFormats:
         if session is None or request.format not in self or request.source_format.group == _DIAGRAMS:
             return None
         files = [session.paths.path_named(str(entry)) for entry in ([paths] if isinstance(paths, str) else paths or [])]
-        if not files or not self.adapter(request.format).draws_links_from(files):
+        if not files or not self.draws_from_graph(request.format, files):
             return None
         session.graph.refresh([str(file) for file in files], CALLS_BEING_ANSWERED.current)
         return self.drawn_in(session.graph, files)
+
+    def draws_from_graph(self, format: Format, files: list[Path]) -> bool:
+        """Whether a render of files into format takes the model the session's knowledge graph holds of them: when
+        format draws links of them, which only that model carries, or when the graph's reading of this practice holds
+        the whole model the files write (``graph_holds_whole_model``), so the files are read once, by the graph."""
+        return self.adapter(format).draws_links_from(files) or self.graph_holds_whole_model(files)
+
+    def graph_holds_whole_model(self, files: list[Path]) -> bool:
+        """Whether the graph's reading of this practice keeps the whole model files write, as it read them; none does
+        here, so a render into a format that draws no link reads the files itself."""
+        return False
 
     def drawn_in(self, graph: Any, files: list[Path]) -> ObjectModel | None:
         """The model graph, the session's knowledge graph, holds of files, each part carrying the links its node gives
