@@ -246,7 +246,7 @@ class OutlineLines:
         if heading is None:
             return under
         if unlink(IdentityMark(self.heading).words).strip() == heading:
-            return [self.heading, *under]
+            return [self.heading if not node.identity else IdentityMark(self.heading).on(node.identity), *under]
         return [IdentityMark(heading).on(node.identity), *under]
 
 

@@ -3,7 +3,7 @@ it was, a renamed one keeps its identity, and one added since is given an identi
 written, so the next read of any format knows it."""
 
 from expects import be_true, contain, equal, expect, match
-from mamba import _it, before, context, description, it
+from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory, MarkdownStoryMap
 
@@ -45,9 +45,31 @@ with description("a markdown story map whose headings carry identity marks"):
             self.written = MarkdownStoryMap().render(grown)
             self.added = next(line for line in self.written.splitlines() if "Close Board" in line)
 
-        # Pending until minting on write lands with the migration pass and its fixtures (round-2/07-cross-format-identity.md).
-        with _it("should write the added story with an identity minted for it"):
+        with it("should write the added story with an identity minted for it"):
             expect(self.added).to(match(r"Close Board <!-- id:st-[0-9a-z]{6} -->$"))
 
         with it("should leave the unmarked story it did not change as it was read"):
             expect("### (S) Board Pane --> Draw Columns\n" in self.written).to(be_true)
+
+
+_UNMARKED = "# Story Map — Board\n\n# (E) Move Work On Board\n\n### (S) Person --> Open Board\n"
+
+
+with description("a markdown story map whose headings carry no identity marks"):
+    with context("that is written back with a story added"):
+        with it("should write the added story without an identity, as the rest of the map is written"):
+            grown = MarkdownStoryMap().parse(_UNMARKED)
+            grown.epics[0].stories.append(MarkdownStory("Close Board", 2))
+            expect(MarkdownStoryMap().render(grown)).not_to(contain("<!-- id:"))
+
+    with context("whose identities are minted once"):
+        with before.all:
+            self.minted = MarkdownStoryMap().parse(_UNMARKED)
+            self.minted.mint_identities()
+            self.written = MarkdownStoryMap().render(self.minted)
+
+        with it("should write every heading with an identity of its own"):
+            expect(self.written).to(match(r"# \(E\) Move Work On Board <!-- id:ep-[0-9a-z]{6} -->\n(.|\n)*Open Board <!-- id:st-[0-9a-z]{6} -->\n"))
+
+        with it("should read back the identities it wrote"):
+            expect(_stories(MarkdownStoryMap().parse(self.written))[0].identity).to(equal(_stories(self.minted)[0].identity))

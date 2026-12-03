@@ -488,6 +488,7 @@ class MarkdownStoryMap(StoryMap):
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """Write canonical, copied into a markdown map when it is in another format. Written in a folder, each story
         that has its own markdown file there links to it; a story with no file stays plain text."""
+        canonical.mint_added_identities()
         story_map = canonical if isinstance(canonical, MarkdownStoryMap) else self.copy_of(canonical)
         document = story_map.scenario_document
         if document is not None:
@@ -571,10 +572,10 @@ class MarkdownStoryMap(StoryMap):
             text = unlink(text)
         lines = text.splitlines()
         if self._looks_like_scenario_document(lines):
-            return self._scenario_document_map(text, file)
+            return self._scenario_document_map(text, file).keeping_read_parts()
         if not has_map_structure(lines):
             raise MarkdownParseError("Not a valid Markdown story map: no recognised structure found")
-        return read_map(self, lines, file)
+        return read_map(self, lines, file).keeping_read_parts()
 
     def _looks_like_scenario_document(self, lines: List[str]) -> bool:
         if is_outline(lines):

@@ -20,6 +20,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
+from harness.graph.saved_graph import minted_identity
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, data_field, identity, language_adapter
@@ -1591,6 +1592,67 @@ class StoryMap(StoryNode, FormatAdapter):
     @property
     def parts(self) -> List["StoryNode"]:
         return [*self.epics, *self.increments]
+
+    @property
+    def written_parts(self) -> List["StoryNode"]:
+        """Every part its formats write with an identity: each epic, story, background, scenario, step, example and
+        increment, in map order."""
+        found: List[StoryNode] = []
+        pending: List[StoryNode] = list(self.parts)
+        while pending:
+            part = pending.pop(0)
+            found.append(part)
+            held = [*part.parts, *part.examples.values()] if isinstance(part, Epic) else list(part.parts)
+            if isinstance(part, Story):
+                held = [*part.backgrounds, *held]
+            if isinstance(part, Background):
+                held = [*part.steps, *part.examples.values()]
+            pending[:0] = held
+        return found
+
+    @property
+    def carries_identities(self) -> bool:
+        """Whether any of its parts carries an identity: a map whose formats have been given identities, so each part
+        added to it is given one as it is written (``mint_added_identities``)."""
+        return any(part.identity for part in self.written_parts)
+
+    def mint_identities(self) -> None:
+        """Give every part that carries no identity one minted for it (``minted_identity``), never made from its name:
+        the migration that marks a map once, and what every write of a marked map does for the parts added since, so
+        the next read of any format knows each part as the same node."""
+        for part in self.written_parts:
+            if not part.identity:
+                part.identity = minted_identity(part.semantic_type())
+
+    @mcp
+    @agent_tool
+    def give_identities(self) -> "StoryMap":
+        """Give every epic, story, background, scenario, step, example and increment of this map that carries no
+        identity one minted for it, once, and save the map, so each format it is rendered to after carries the same
+        identities and the graph knows each part read from two formats as one node. Return the map."""
+        self.mint_identities()
+        return self.opened.save()
+
+    def mint_added_identities(self) -> None:
+        """Give each part added since its map was read (``keeping_read_parts``) an identity minted for it, when the
+        map carries identities: what every write of a marked map does, so a part added in one format is known in the
+        next. A part read from a file that carries none keeps none until the map's identities are minted once
+        (``mint_identities``)."""
+        if not self.carries_identities:
+            return
+        for part in self.written_parts:
+            if not part.identity and id(part) not in self._read_parts:
+                part.identity = minted_identity(part.semantic_type())
+
+    # The parts a format read the map with (``keeping_read_parts``), by object: what a write leaves without an identity
+    # when the file carried none for it. Empty for a map no format read, whose every part is written anew.
+    _read_parts: frozenset[int] = frozenset()
+
+    def keeping_read_parts(self) -> "StoryMap":
+        """This map, remembering the parts it was read with, so a write mints identities only for the parts added since;
+        a format's reading calls it once it has read the whole map."""
+        self._read_parts = frozenset(id(part) for part in self.written_parts)
+        return self
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._increments if isinstance(part, Increment) else self._epics

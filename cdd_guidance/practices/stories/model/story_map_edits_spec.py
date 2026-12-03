@@ -295,6 +295,20 @@ with description("a story map edited through its tools") as self:
         with it("should take edits"):
             expect(self.shown["refusal"]).to(equal(""))
 
+    # Card 9661029b0912: a map is given identities once, the migration every format's identity starts from.
+    with context("that is given identities"):
+        with before.all:
+            self.identified = StoryMapProject()
+            self.identified.call("story-map.give_identities", file=MAP_FILE)
+            self.headings = [line for line in self.identified.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
+
+        with it("should write an identity on every epic and story heading of story-map.md"):
+            expect([heading for heading in self.headings if "<!-- id:" not in heading]).to(equal([]))
+
+        with it("should give each heading an identity of its own"):
+            identities = {heading.rsplit("<!-- id:", 1)[-1] for heading in self.headings}
+            expect(len(identities)).to(equal(len(self.headings) or 1))
+
     # (S) Person --> Refactor Story UI App To Web Domain Access: an edit is saved and rendered to the chosen formats.
     with context("whose story-map fidelity has markdown and drawio chosen"):
         with before.all:
