@@ -20,6 +20,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
 )
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -43,12 +44,14 @@ class StatementLinks:
     statements as made by the folder that holds it, and each code class's own statements as made by the class."""
 
     def __init__(self, reading: "GraphReading") -> None:
+        self._reading = reading
         self._graph = reading.graph
         self._in_graph = reading.in_graph
         self._index = reading.code_index
         self._test_code = reading.test_code
 
     def link(self) -> None:
+        relinked = RelinkedFiles(self._reading)
         members = [*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")]
         classes = [node for node in self._in_graph.nodes("OoadClass") if node.name != MODULE_FUNCTION_HOLDER and not node.has_fact(DESCRIBED_FACT)]
         held: dict[str, list[tuple[int, int]]] = {}
@@ -59,13 +62,13 @@ class StatementLinks:
         # its folder keeps is read too.
         imported = {file for folder in folders for file in (folder.get_fact("imported_classes_by_file") or {})}
         for file in sorted(set(held) | imported):
-            if self._is_production(file):
+            if self._is_production(file) and relinked.links(file):
                 self._link_module(file, held.get(file, []), folders)
         declared_members: dict[int, list] = {}
         for member in members:
             declared_members.setdefault(id(self._index.class_declaring(member)), []).append(member)
         for declared in classes:
-            if self._is_production(declared.source.file):
+            if self._is_production(declared.source.file) and relinked.links(declared.source.file):
                 self._link_class(declared, declared_members.get(id(declared), []))
 
     def _link_module(self, file: str, spans: list[tuple[int, int]], folders: "list[Node]") -> None:

@@ -21,6 +21,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     THROUGH_FACT,
 )
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 
 if TYPE_CHECKING:
@@ -152,12 +153,16 @@ class CallLinks:
         self._index = reading.code_index
 
     def link(self) -> None:
-        """Record an ``invokes`` edge from every member the graph holds to each member it calls, and a ``dependsOn``
-        edge from its class to each other class it reaches, and count on each class, by cause, the calls it could not
-        join."""
+        """Record an ``invokes`` edge from each member to each member it calls, and a ``dependsOn`` edge from its class to
+        each other class it reaches, and count on each class, by cause, the calls it could not join: for every member
+        the graph holds on a whole read, and on a refresh for the members of the files it relinks (``RelinkedFiles``), every
+        other member's edges and counts staying as the graph holds them."""
         in_graph = self._reading.in_graph
-        unjoined: dict[int, Counter] = {id(node): Counter() for node in in_graph.nodes("OoadClass")}
-        for caller in [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]:
+        relinked = RelinkedFiles(self._reading)
+        classes = [node for node in in_graph.nodes("OoadClass") if relinked.links(node.source.file)]
+        unjoined: dict[int, Counter] = {id(node): Counter() for node in classes}
+        members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
+        for caller in [member for member in members if relinked.links(member.source.file)]:
             reach = self._index.file(caller.source.file).reach_of(self._index.span_of(caller))
             called = [member for member in dict.fromkeys(reach.members) if member is not caller]
             for member in called:
@@ -169,7 +174,7 @@ class CallLinks:
             if owner is not None:
                 self._depend(owner, caller, reach)
                 unjoined.setdefault(id(owner), Counter()).update(reach.unresolved_calls)
-        for node in in_graph.nodes("OoadClass"):
+        for node in classes:
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
