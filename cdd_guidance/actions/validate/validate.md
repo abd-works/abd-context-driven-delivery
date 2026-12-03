@@ -10,7 +10,7 @@ Take the persona of a **critical judge** — do not edit the artifact.
 4. Collection validate on graph-backed practices reads the working copy and reports each rule hit. A single base Rule is instruction text only.
 5. Do not fix. Report failures for fixing, then add your judgment for each rule to the report this action saved, so the board links to the whole result. It names the report's path at the end of its reply.
 5b. **A fix keeps the behaviour.** Whoever changes code to clear a finding this report names first names the scenarios and tests that state what that code does today. Where none covers the behaviour about to be reshaped, they write that test first and see it pass on the code as it is. After the change they run those tests again. A finding cleared by changing what the code does is not fixed, because the rule now passes on code that no longer does its job. Say this in the report wherever a finding's fix means reshaping code.
-6. Append the judgment to the end of the saved report in exactly this shape. The session board parses it, lists each finding beside the graph's hits, opens the finding's file at its line, and sends a Fix back, so a finding in any other shape is lost:
+6. Append the judgment to the end of the saved report in exactly this shape. The session board parses it, saves each finding as a violation on the graph node whose lines hold it, in the graph saved beside the report, lists each finding beside the graph's hits, opens the finding's file at its line, and sends a Fix back, so a finding in any other shape is lost:
 
    ```markdown
    ## Judgment — `.context/story-map.md`

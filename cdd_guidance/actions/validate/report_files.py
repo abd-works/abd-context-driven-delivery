@@ -9,17 +9,12 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.installation.context_config import CONTEXT_FOLDER
-from space.session.validation.validation_report import ValidationReport
+from space.session.validation.validation_report import CHECKED_GRAPHS_FOLDER, ValidationReport
 
 if TYPE_CHECKING:
     from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
     from space.session.session import Session
-
-# Where, in the session's work folder, the whole graph a call builds is written for its judge to read: a graph of its own for
-# each report, ignored by git as every saved graph is (``graph.json``), and only the latest of each fidelity kept.
-_CHECKED_GRAPHS_FOLDER = "checked-graphs"
 
 
 class ReportFiles:
@@ -38,7 +33,7 @@ class ReportFiles:
         the session's checked graphs, else a file of its own in the session, for a validate that saves no report."""
         folder = Path(self._session.work_folder)
         if self._reports:
-            graph = self._checked_graphs / self._reports[0].file.stem / GRAPH_FILE_NAME
+            graph = self._reports[0].checked_graph
             graph.parent.mkdir(parents=True, exist_ok=True)
             return graph
         folder.mkdir(parents=True, exist_ok=True)
@@ -58,7 +53,7 @@ class ReportFiles:
 
     @property
     def _checked_graphs(self) -> Path:
-        return Path(self._session.work_folder) / CONTEXT_FOLDER / _CHECKED_GRAPHS_FOLDER
+        return Path(self._session.work_folder) / CONTEXT_FOLDER / CHECKED_GRAPHS_FOLDER
 
     def _drop_older_checked_graphs(self, report: ValidationReport) -> None:
         """Remove the whole graphs built for the earlier reports of report's fidelity: their judges have judged them,

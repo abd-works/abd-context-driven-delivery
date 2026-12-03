@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.location import Location
+from harness.graph.saved_graph import GRAPH_FILE_NAME
+from harness.installation.context_config import CONTEXT_FOLDER
 from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.process.file_swap import FileSwap
 from harness.process.log_timestamp import REPORT_DATE_FORMAT, LogTimestamp
@@ -18,6 +20,10 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput
 
+# Where, in the session's work folder, the whole graph a validate builds is written for its judge to read: a graph of
+# its own for each report, ignored by git as every saved graph is (``graph.json``), and only the latest of each fidelity
+# kept.
+CHECKED_GRAPHS_FOLDER = "checked-graphs"
 # How many characters the moment a report's name ends with takes: ``20261116T075749``.
 REPORT_STAMP_LENGTH = 15
 # One graph hit as a saved report lists it under its rule's ``### `rule``` heading.
@@ -79,6 +85,13 @@ class ValidationReport:
     def saved_graph(self) -> Path:
         """Where the violations of the graph the validation checked are saved, beside the report."""
         return self._file.with_suffix(".json")
+
+    @property
+    def checked_graph(self) -> Path:
+        """Where the whole graph the validation built is written for its judge to read: a file of the report's own in
+        the checked graphs of the session's work folder, which holds the report's folder. Only the latest report of a
+        fidelity keeps it."""
+        return self._file.parent.parent / CONTEXT_FOLDER / CHECKED_GRAPHS_FOLDER / self._file.stem / GRAPH_FILE_NAME
 
     @property
     def text(self) -> str:

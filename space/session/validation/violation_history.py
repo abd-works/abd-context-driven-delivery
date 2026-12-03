@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from harness.graph.location import Location
-from harness.graph.violation import UNKNOWN_LOCATION, FoundBy, FoundOn, Violation
+from harness.graph.violation import FoundBy, FoundOn, Violation
 
+from space.session.validation.judged_findings import JudgedFindings
 from space.session.validation.validation_report import ValidationReport
 
 if TYPE_CHECKING:
@@ -27,6 +28,8 @@ SHORT_SHA = 7
 NODE_NAME = re.compile(r"`(?P<name>[^`]+)`")
 # A judged finding opens with the node it names, in backticks.
 JUDGED_NODE = re.compile(r"^`(?P<name>[^`]+)`")
+# The name of the node a judged finding is on, as its subject names it: ``Operation `stock```.
+SUBJECT_NAME = re.compile(r"`(?P<name>[^`]+)`$")
 STANDS, NOISE = "stands", "noise"
 # Held while a run is recorded: two validates of one session, from two chats, each read the history and then append to it.
 RECORDING = threading.Lock()
@@ -271,29 +274,27 @@ class ViolationHistory:
         report = ValidationReport(folding.file.parent / previous.run, folding.fidelity)
         if not report.file.is_file():
             return []
-        judgment = report.judgment
         hits = [line.hit for line in self._found_in(lines, previous)]
         stamp = dataclasses.replace(previous.stamp, at=str(folding.made_at))
-        standing = [(self._judged_file(failed.file, finding), finding) for failed in judgment.fails for finding in failed.findings]
-        noise = [(hit.location, hit) for hit in judgment.noise]
+        standing = [(finding.location, finding) for finding in JudgedFindings(report, self._top, self._top).violations]
+        noise = [(hit.location, hit) for hit in report.judgment.noise]
         return [self._judged_line(stamp, hits, STANDS, judged) for judged in standing] + [self._judged_line(stamp, hits, NOISE, judged) for judged in noise]
 
     def _judged_line(self, stamp: RunStamp, hits: list[HistoryHit], verdict: str, judged: tuple[str, Violation]) -> JudgedLine:
         """One judged finding as a line: on the hit the run found that it names, of the same rule, in its file, at its
         line or on its node; else on the node it names, as the judge's own."""
         file, finding = judged
-        named = JUDGED_NODE.match(finding.message)
+        named = SUBJECT_NAME.search(finding.subject) or JUDGED_NODE.match(finding.message)
         node = named["name"] if named else ""
         same = [hit for hit in hits if hit.rule == finding.rule and hit.file == file]
         matched = next((hit for hit in same if (finding.line is not None and hit.line == finding.line) or (node and hit.node == node)), None)
         hit = HistoryHit(finding.rule, file, finding.line, node or (matched.node if matched is not None else ""))
         return JudgedLine(stamp, hit, verdict, finding.message, matched is not None)
 
-    def _judged_file(self, judged_file: str, finding: Violation) -> str:
-        """A finding names the judged file by its name alone, or no file; one that names another file keeps it."""
-        named = finding.location
-        same = named in ("", UNKNOWN_LOCATION) or Path(named).name == Path(judged_file).name
-        return (judged_file if same else named).replace("\\", "/")
+    @property
+    def _top(self) -> Path:
+        """The folder judged files are named from: the checkout's top, else the folder the history is kept in."""
+        return Path(self._checkout.root) if self._checkout is not None else self._file.parent
 
     def _append(self, lines: list[HistoryLine]) -> None:
         if not lines:

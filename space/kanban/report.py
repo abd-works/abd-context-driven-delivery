@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 from harness.graph.graph import Source
 from harness.graph.location import Location
 from harness.graph.saved_graph import SavedGraph, SavedGraphOutdated
-from harness.graph.violation import UNKNOWN_LOCATION, Violation
+from harness.graph.violation import FoundBy, Violation
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.rule import Rule
 from harness.installation.data_class import data_field
 from space.session.files.file_comments import CommentSubject
-from space.session.validation.validation_judgment import Judgment
+from space.session.validation.judged_findings import JudgedFindings
 from space.session.validation.validation_report import ValidationReport
 
 if TYPE_CHECKING:
@@ -377,13 +377,12 @@ class ReportFile:
     def is_judged_failing(self) -> bool:
         """Whether the judgment fails a rule with a finding nobody accepted. The judged files are read, for the content
         an acceptance is matched on, only once the project holds an acceptance: the board asks this on every read."""
-        text = self.text
-        if not Judgment.from_report(text):
+        judged = self._judged()
+        if not judged:
             return False
         if not self._accepted_violations.holds_any:
             return True
-        judged = [listed.found for findings in self._judged(text).values() for listed in findings]
-        return bool(self._accepted_violations.open_among(judged))
+        return bool(self._accepted_violations.open_among([listed.found for findings in judged.values() for listed in findings]))
 
     def report(self) -> Report:
         """The rules broken on the nodes of the saved graph, then each rule the agent's judgment fails that the graph did
@@ -391,7 +390,6 @@ class ReportFile:
         that requires a judge give way to the judgment's findings on that rule, since the judge has then read them. A
         saved graph in a shape the graph no longer writes gives no rules, and the report says it is out of date. A report
         whose validate never finished gives no rules, and says it is not finished."""
-        text = self.text
         if not self.is_finished:
             return Report(self._source, [], is_finished=False)
         has_graph = self._graph.is_file()
@@ -400,7 +398,7 @@ class ReportFile:
             is_out_of_date = False
         except SavedGraphOutdated:
             graph_hits, is_out_of_date = {}, True
-        findings = self._judged(text)
+        findings = self._judged()
         graph_hits = {rule: hits for rule, hits in graph_hits.items() if rule not in findings or not all(hit.found.is_candidate for hit in hits)}
         graph_rules, accepted_hits = self._open_and_accepted(graph_hits)
         hit = {rule.rule.slug for rule in graph_rules}
@@ -424,7 +422,7 @@ class ReportFile:
     def _listed_as(self, asked: Violation) -> ListedViolation:
         """The violation of this report, a graph hit or a judged finding, shown as asked."""
         graph_hits = self._graph_hits() if self._graph.is_file() else {}
-        every = [listed for by_rule in (graph_hits, self._judged(self.text)) for violations in by_rule.values() for listed in violations]
+        every = [listed for by_rule in (graph_hits, self._judged()) for violations in by_rule.values() for listed in violations]
         found = next((listed for listed in every if listed.is_shown_as(asked)), None)
         if found is None:
             raise ViolationNotInReportError(asked, self._file)
@@ -524,20 +522,17 @@ class ReportFile:
         scanner deleted since it was saved. The session's graph answers, with the patterns it already holds."""
         return set(self._session.graph.applied_patterns.checks_of(self._practice, self._checked_graph.overlays))
 
-    def _judged(self, text: str) -> dict[str, list[ListedViolation]]:
-        """Each rule the judgment fails, once however many judged files fail it, with its findings at the judged files'
-        lines. A finding is shown as its judge names it, so that is also what its acceptance is matched on."""
+    def _judged(self) -> dict[str, list[ListedViolation]]:
+        """Each rule the judgment fails, once however many judged files fail it, with its findings on the nodes they
+        judge, as the graph saved beside the report keeps them (``JudgedFindings``), each at its judged file's line. A
+        finding is accepted as its judge names it, on the content of its line, so an acceptance holds however the judged
+        node is read again."""
         findings: dict[str, list[ListedViolation]] = {}
-        for judgment in Judgment.from_report(text):
-            shown = [self._judged_violation(judgment.file, finding) for finding in judgment.findings]
-            findings.setdefault(judgment.rule, []).extend(ListedViolation(violation, violation) for violation in shown)
+        for judged in JudgedFindings(self._report, self._repo.root, self._workpath).violations:
+            shown = judged.quoted_from(judged.location, Source.from_root("", Location(str(self._file_in_repository(judged.location)), judged.line)))
+            named = Violation(FoundBy(judged.rule), judged.message, Location(judged.location, judged.line))
+            findings.setdefault(judged.rule, []).append(ListedViolation(named, shown))
         return findings
-
-    def _judged_violation(self, judged_file: str, finding: Violation) -> Violation:
-        """A finding names the judged file by its name alone, or no file; one that names another file keeps that file's path."""
-        named = finding.location
-        location = judged_file if named in ("", UNKNOWN_LOCATION) or Path(named).name == Path(judged_file).name else named
-        return finding.quoted_from(location, Source.from_root("", Location(str(self._file_in_repository(location)), finding.line)))
 
     def _violation_of(self, hit: Violation) -> Violation:
         """A hit as the saved graph names it, at its node's Source: the node's file under the folder its practice read

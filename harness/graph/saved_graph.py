@@ -89,15 +89,24 @@ class PracticeRecord(TypedDict):
     violations: list[ViolationData]
 
 
+class JudgmentRecord(TypedDict):
+    """A judgment as the graph saved beside a validation report writes it: the judgment's text it was read from, as a
+    digest, and each finding as its violation's data (``data_of``)."""
+
+    made_from: str
+    violations: list[ViolationData]
+
+
 class GraphDocument(TypedDict, total=False):
-    """``graph.json`` as a whole: its shape version, the overlays it was loaded with, each practice by key, and the
-    manifest of what it was made from, when it was saved with one."""
+    """``graph.json`` as a whole: its shape version, the overlays it was loaded with, each practice by key, the manifest
+    of what it was made from, when it was saved with one, and the judgment of the report it is saved beside, once read."""
 
     version: int
     overlays: list[str]
     practices: dict[str, PracticeRecord]
     held_beside: list[str]
     manifest: dict[str, Any]
+    judgment: JudgmentRecord
 
 
 class PracticeChangesRecord(TypedDict):
@@ -130,6 +139,28 @@ class SavedGraphUnusable(Exception):
         super().__init__(f"The saved graph at {path} cannot be used: {rebuilt.reason}.")
         self.path = path
         self.rebuilt = rebuilt
+
+
+class SavedJudgment:
+    """The findings a judge failed a validation report's rules with, as the graph saved beside the report keeps them:
+    each a violation on the node whose lines hold it, when the graph holds one, and the digest of the judgment's text
+    they were read from (made_from), so a judgment the judge has changed since is read again. A graph no judgment was
+    read into keeps none."""
+
+    def __init__(self, made_from: str = "", violations: list[Violation] | None = None) -> None:
+        self.made_from = made_from
+        self.violations = list(violations or [])
+
+    @classmethod
+    def from_record(cls, record: JudgmentRecord) -> SavedJudgment:
+        return cls(str(record.get("made_from") or ""), [Violation.from_data(item) for item in record.get("violations") or []])
+
+    @property
+    def record(self) -> JudgmentRecord:
+        return {"made_from": self.made_from, "violations": [data_of(violation) for violation in self.violations]}
+
+
+NO_JUDGMENT = SavedJudgment()
 
 
 class SavedNode:
@@ -325,15 +356,30 @@ class SavedGraph:
         practices: dict[str, SavedPractice],
         held_beside: list[str] | None = None,
         manifest: GraphManifest | None = None,
+        judgment: SavedJudgment = NO_JUDGMENT,
     ) -> None:
         self.overlays = list(overlays)
         self.practices = dict(practices)
         self.held_beside = list(held_beside or [])
         self.manifest = manifest
+        self.judgment = judgment
 
     def with_manifest(self, manifest: GraphManifest) -> SavedGraph:
         """This saved graph keeping manifest, what it was made from."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment)
+
+    def with_judgment(self, judgment: SavedJudgment, judged: list[SavedNode]) -> SavedGraph:
+        """This saved graph keeping judgment, and judged, the nodes its findings are on, in their practices beside the
+        nodes it holds already, each once and without its facts: a graph saved beside a report keeps only the nodes its
+        violations were found on."""
+        practices = dict(self.practices)
+        for node in judged:
+            saved = practices.get(node.practice) or SavedPractice(node.practice)
+            if all(held.node_id != node.node_id for held in saved.nodes):
+                bare = SavedNode({**node.record, "facts": {}})
+                saved = SavedPractice.from_fields(saved.name, saved.source_root, saved.root_facts, [*saved.nodes, bare], saved.edges, saved.violations)
+            practices[node.practice] = saved
+        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment)
 
     @classmethod
     def from_graph(cls, graph: Graph, files: list[str] | None = None) -> SavedGraph:
@@ -354,7 +400,8 @@ class SavedGraph:
         practices = document.get("practices") or {}
         kept = {name: SavedPractice.from_record(name, record) for name, record in practices.items()}
         manifest = GraphManifest.from_record(document["manifest"]) if "manifest" in document else None
-        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest)
+        judgment = SavedJudgment.from_record(document["judgment"]) if "judgment" in document else NO_JUDGMENT
+        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment)
 
     @classmethod
     def from_text(cls, text: str, source: str = "") -> SavedGraph:
@@ -400,6 +447,8 @@ class SavedGraph:
             document["held_beside"] = list(self.held_beside)
         if self.manifest is not None:
             document["manifest"] = self.manifest.record
+        if self.judgment.made_from:
+            document["judgment"] = self.judgment.record
         return document
 
     @property
