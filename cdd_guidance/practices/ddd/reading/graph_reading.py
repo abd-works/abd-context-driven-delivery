@@ -71,6 +71,9 @@ BOUNDED_CONTEXT_MARKER = Path(".context") / "bounded-context.md"
 DOMAIN_MODEL_NAMES = ("domain-model", "domain_model")
 # The words a document's name holds when it is the bounded-context map.
 CONTEXT_MAP_NAMES = ("bounded-context-map", "bounded_context_map")
+# The fact a bounded context keeps of the bounded-context map that heads it again, when another document, such as a
+# domain model, heads it first: the map's path, so the graph places the map at the context's fidelity.
+CONTEXT_MAP_FACT = "mapped_in"
 # What a doc comment or a comment line opens with in Python or TypeScript, before the words it writes.
 _COMMENT_MARKS = "*#/ \t"
 _CONTEXT_FOLDER = ".context"
@@ -210,6 +213,20 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     def reads_model_document(self, file: Path) -> bool:
         """A domain model in a ``.context`` folder, ``domain-model.md``, which DDD reads in its own markdown format."""
         return self._is_context_document(file, DOMAIN_MODEL_NAMES)
+
+    def fidelities_shown(self, node: Node) -> dict[str, str]:
+        """The files a node is written in, at their fidelities, and for a bounded context the bounded-context map that
+        heads it after another document headed it first, at the fidelity that creates a bounded context: the map is a
+        markdown document like the domain model, and a node keeps one place for each format."""
+        shown = super().fidelities_shown(node)
+        mapped = str(node.data.get(CONTEXT_MAP_FACT) or "") if node.type == "BoundedContext" else ""
+        if mapped:
+            shown.setdefault(mapped, self.creating_fidelity(node))
+        return shown
+
+    def is_context_map(self, file: str) -> bool:
+        """Whether file, a path, is a bounded-context map in a ``.context`` folder."""
+        return self._is_context_document(Path(file), CONTEXT_MAP_NAMES)
 
     def describes_the_domain(self, file: Path) -> bool:
         """Whether file is a document DDD reads contexts and aggregates from: a domain model or the bounded-context
@@ -771,16 +788,26 @@ class _DescribedDomain:
 
     def read_contexts(self) -> bool:
         """Hold each bounded context the documents head, once, at the first heading that names it, and known by the
-        folder its name spells, so code in that folder sits under it; whether the documents head any."""
-        seen: set[str] = set()
+        folder its name spells, so code in that folder sits under it; whether the documents head any. A later document
+        that heads it again, such as the bounded-context map after a domain model, is a file the context is written in
+        too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph places that map at the context's
+        fidelity."""
+        seen: dict[str, Node] = {}
         for document in self._documents:
             for described in document.map.every_context:
-                if described.name not in seen:
-                    seen.add(described.name)
-                    self._read_context(document, described)
+                if described.name in seen:
+                    self._map_heads_again(seen[described.name], document)
+                else:
+                    seen[described.name] = self._read_context(document, described)
         return bool(seen)
 
-    def _read_context(self, document: _DomainDocument, described: BoundedContext) -> None:
+    def _map_heads_again(self, context: Node, document: _DomainDocument) -> None:
+        """Keep document, a bounded-context map heading context after another document headed it first, as the map the
+        context is written in too."""
+        if self._reading.is_context_map(document.relative) and not context.data.get(CONTEXT_MAP_FACT):
+            context.set_fact(CONTEXT_MAP_FACT, document.relative)
+
+    def _read_context(self, document: _DomainDocument, described: BoundedContext) -> Node:
         context = BoundedContext(described.name, described.sequential_order)
         context.owner = described.owner
         context.identity = described.identity
@@ -788,6 +815,7 @@ class _DescribedDomain:
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         self._edges.link("owns", self._in_graph.root, node)
         self._contexts.add(Name(described.name).snake, node)
+        return node
 
     def read(self) -> None:
         """Once the contexts and the code's aggregates are read: the aggregates the documents describe, then the edges

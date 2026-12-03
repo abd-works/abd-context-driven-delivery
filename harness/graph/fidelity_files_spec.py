@@ -8,6 +8,7 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.rule_fixture import RuleFixture
 
@@ -19,6 +20,8 @@ _SCENARIOS = (
     "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario: Order one book\n\n"
     "*Given* a Customer with an empty basket\n*When* the Customer places an order for one book\n*Then* the order holds one line\n"
 )
+_DOMAIN_MODEL = "# Domain Model\n\n## Sales | custom\n\n### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ id: string\n----\n+ checkOut(): void\n"
+_CONTEXT_MAP = "# Bounded Context Map — Shop\n\n## Sales | custom\n\n### Cart\n\nCart - the cart\n"
 _STORY_TEST = '''from story_test import given, scenario, story, then, when
 
 # Epic: Sell Books
@@ -105,3 +108,12 @@ with description("the files a practice's fidelity is written in, as the graph re
 
         with it("should hold the card at the modules fidelity"):
             expect(self.modules.fidelity_of("orders/.context/module-context.md")).to(equal("modules"))
+
+    # A bounded context the domain model heads first is one node; the map that heads it again is a file it is written in.
+    with context("with a domain model and a bounded-context map that both head one bounded context"):
+        with before.all:
+            files = {"shop/.context/domain-model.md": _DOMAIN_MODEL, "shop/.context/bounded-context-map.md": _CONTEXT_MAP}
+            self.domain = RuleFixture(Ddd, files).practice.reading.fidelity_files
+
+        with it("should hold the bounded-context map at the bounded context fidelity"):
+            expect(self.domain.fidelity_of("shop/.context/bounded-context-map.md")).to(equal("bounded_context"))
