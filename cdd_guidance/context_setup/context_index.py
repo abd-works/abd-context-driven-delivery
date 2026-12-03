@@ -66,6 +66,71 @@ class SearchResult:
 
     chunks: list[RankedChunk]
 
+# ── The vectors of an index ──────────────────────────────────────────────────
+
+class SegmentVectors(Protocol):
+    """The vectors of an index, one per segment, in segment order: what a search measures a query against."""
+
+    @property
+    def count(self) -> int:
+        """How many vectors it holds."""
+
+    def nearest(self, query: list[float], top_k: int) -> list[tuple[float, int]]:
+        """(distance, position) of the top_k vectors nearest query, nearest first."""
+
+    def save(self, path: Path) -> None:
+        """Write the vectors to path."""
+
+
+class VectorKind(Protocol):
+    """How an index keeps its vectors: it makes them from embeddings, and reads back the ones it saved."""
+
+    def from_embeddings(self, embeddings: list[list[float]]) -> SegmentVectors:
+        """The vectors of embeddings, one per segment."""
+
+    def load(self, path: Path) -> SegmentVectors:
+        """The vectors saved at path."""
+
+
+class FaissVectors:
+    """The vectors kept in a FAISS flat index, which measures a query against every vector by L2 distance. FAISS and
+    numpy are imported on the first index made or read, so the cdd server starts without them."""
+
+    def __init__(self, index: faiss.Index) -> None:
+        self._index = index
+
+    @classmethod
+    def from_embeddings(cls, embeddings: list[list[float]]) -> FaissVectors:
+        import faiss
+        import numpy as np
+
+        matrix = np.array(embeddings, dtype=np.float32)
+        index = faiss.IndexFlatL2(matrix.shape[1])
+        index.add(matrix)
+        return cls(index)
+
+    @classmethod
+    def load(cls, path: Path) -> FaissVectors:
+        import faiss
+
+        return cls(faiss.read_index(str(path)))
+
+    @property
+    def count(self) -> int:
+        return self._index.ntotal
+
+    def nearest(self, query: list[float], top_k: int) -> list[tuple[float, int]]:
+        import numpy as np
+
+        distances, positions = self._index.search(np.array([query], dtype=np.float32), min(top_k, self.count))
+        return [(float(distance), int(position)) for distance, position in zip(distances[0], positions[0]) if position >= 0]
+
+    def save(self, path: Path) -> None:
+        import faiss
+
+        faiss.write_index(self._index, str(path))
+
+
 # ── The index on disk ────────────────────────────────────────────────────────
 
 class SegmentIndex:
@@ -76,31 +141,23 @@ class SegmentIndex:
     _VECTORS = "index.faiss"
     _ENTRIES = "meta.json"
 
-    def __init__(self, folder: Path, vectors: faiss.Index, segments: list[IndexedSegment]) -> None:
+    def __init__(self, folder: Path, vectors: SegmentVectors, segments: list[IndexedSegment]) -> None:
         self.folder = folder
         self._vectors = vectors
         self.segments = segments
 
     @classmethod
-    def built(cls, folder: Path, segments: list[IndexedSegment], embeddings: list[list[float]]) -> SegmentIndex:
-        """The index of segments, one embedding each, saved into folder."""
-        import faiss
-        import numpy as np
-
-        matrix = np.array(embeddings, dtype=np.float32)
-        vectors = faiss.IndexFlatL2(matrix.shape[1])
-        vectors.add(matrix)
+    def built(cls, folder: Path, segments: list[IndexedSegment], vectors: SegmentVectors) -> SegmentIndex:
+        """The index of segments, one vector each, saved into folder."""
         made = cls(folder, vectors, segments)
         made._save()
         return made
 
     @classmethod
-    def opened(cls, folder: Path) -> SegmentIndex:
-        """The index embed saved into folder."""
-        import faiss
-
+    def opened(cls, folder: Path, kind: VectorKind) -> SegmentIndex:
+        """The index embed saved into folder, its vectors kept as kind keeps them."""
         entries = json.loads((folder / cls._ENTRIES).read_text(encoding="utf-8"))
-        return cls(folder, faiss.read_index(str(folder / cls._VECTORS)), [IndexedSegment(**entry) for entry in entries])
+        return cls(folder, kind.load(folder / cls._VECTORS), [IndexedSegment(**entry) for entry in entries])
 
     @property
     def views(self) -> list[str]:
@@ -109,20 +166,11 @@ class SegmentIndex:
 
     def ranked(self, query: list[float], top_k: int) -> list[RankedChunk]:
         """The segments nearest query, at most top_k, most relevant first."""
-        import numpy as np
-
-        distances, positions = self._vectors.search(np.array([query], dtype=np.float32), min(top_k, self._vectors.ntotal))
-        return [
-            self.segments[int(position)].ranked(float(1.0 / (1.0 + distance)))
-            for distance, position in zip(distances[0], positions[0])
-            if position >= 0
-        ]
+        return [self.segments[position].ranked(1.0 / (1.0 + distance)) for distance, position in self._vectors.nearest(query, top_k)]
 
     def _save(self) -> None:
-        import faiss
-
         self.folder.mkdir(parents=True, exist_ok=True)
-        faiss.write_index(self._vectors, str(self.folder / self._VECTORS))
+        self._vectors.save(self.folder / self._VECTORS)
         entries = [dataclasses.asdict(segment) for segment in self.segments]
         (self.folder / self._ENTRIES).write_text(json.dumps(entries, indent=2), encoding="utf-8")
 
@@ -190,9 +238,11 @@ class ContextIndex:
     The cdd server makes one for each call, for the session that call works in, so every path a call names is read from
     that session's project rather than the server's own folder."""
 
-    def __init__(self, embedding_provider: EmbeddingProvider = LIVE_EMBEDDINGS, session: Session | None = None) -> None:
+    def __init__(self, embedding_provider: EmbeddingProvider = LIVE_EMBEDDINGS, session: Session | None = None, vector_kind: VectorKind = FaissVectors) -> None:
         self._provider = embedding_provider
         self._session = session
+        # How its indexes keep their vectors: FAISS, unless it was made with another kind, as a unit spec makes it.
+        self._vector_kind = vector_kind
 
     def for_call(self, call: ToolCall) -> ContextIndex:
         """A ContextIndex made for call: it reads the paths call names from the project of the session call works in,
@@ -201,7 +251,7 @@ class ContextIndex:
 
     def in_session(self, session: Session | None) -> ContextIndex:
         """A ContextIndex reading the paths it is given from session's project, embedding with this index's provider."""
-        return type(self)(self._provider, session)
+        return type(self)(self._provider, session, self._vector_kind)
 
     def _path_named(self, named: str) -> Path:
         """named as a path in this index's session's project; read as given when it works in no session, as an index
@@ -232,7 +282,7 @@ class ContextIndex:
         if not texts:
             return EmbedResult(index_path=str(out_dir), segment_count=0, views_covered=[])
         segments = [IndexedSegment.of_file(file, text) for file, text in zip(files, texts)]
-        index = SegmentIndex.built(out_dir, segments, self._provider.embed_texts(texts))
+        index = SegmentIndex.built(out_dir, segments, self._vector_kind.from_embeddings(self._provider.embed_texts(texts)))
         return EmbedResult(index_path=str(out_dir), segment_count=len(index.segments), views_covered=index.views)
 
     @mcp
@@ -244,7 +294,7 @@ class ContextIndex:
         index_path — directory containing index.faiss and meta.json written by embed(), from the project's root or absolute.
         top_k — maximum number of chunks to return (default 5).
         Returns SearchResult with chunks ordered from most to least relevant."""
-        index = SegmentIndex.opened(self._path_named(index_path))
+        index = SegmentIndex.opened(self._path_named(index_path), self._vector_kind)
         return SearchResult(chunks=index.ranked(self._provider.embed_query(query), top_k))
 
     # ── @agent_instructions — AI reads recipe; owns judgment ──────────────────────────────

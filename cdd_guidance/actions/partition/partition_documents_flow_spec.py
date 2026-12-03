@@ -23,18 +23,10 @@ import cdd_guidance.actions  # noqa: F401 - registers the actions and the practi
 from cdd_guidance.actions.partition.partition import Partition
 from cdd_guidance.context_setup.context_index import ContextIndex
 from cdd_guidance.context_setup.context_setup import ContextSetup
+from cdd_guidance.context_setup.spec_support import HashEmbeddings, ListedVectors
 from harness.agent_tools.tool_call import ToolCall
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
-
-class FakeEmbeddingProvider:
-    """One small vector per text, so embedding needs no API."""
-
-    def embed_texts(self, texts: list) -> list:
-        return [self.embed_query(text) for text in texts]
-
-    def embed_query(self, text: str) -> list:
-        return [float(len(text) % 7 + 1), 1.0, 0.5, 0.25]
 
 _FOLDER = "docs"
 # Where the partition's reply says each segment goes; the agent fills in the artifact its practice's Scaffold names.
@@ -66,7 +58,7 @@ with description("documents partitioned into an index"):
         # Step 4 as the recipe says: the segment files partition lists, embedded beside the documents.
         self.segments = _answered(Partition(), "segment_files", {"out_root": _FOLDER}, self.root)
         embed = {"segments_paths": self.segments, "out_path": f"{_FOLDER}/rag"}
-        self.embedded = _answered(ContextIndex(FakeEmbeddingProvider()), "embed", embed, self.root)
+        self.embedded = _answered(ContextIndex(HashEmbeddings(), vector_kind=ListedVectors), "embed", embed, self.root)
 
     with after.all:
         self.throwaway.close()
@@ -152,7 +144,7 @@ with description("an index embedded from a capture's extraction overview"):
         overview.parent.mkdir(parents=True)
         overview.write_text("# Extraction overview\n\n## Checkout page\n\nA pay button.\n", encoding="utf-8")
         embed = {"segments_paths": ["capture/extraction-overview.md"], "out_path": "capture/rag"}
-        self.embedded = _answered(ContextIndex(FakeEmbeddingProvider()), "embed", embed, self.throwaway.root)
+        self.embedded = _answered(ContextIndex(HashEmbeddings(), vector_kind=ListedVectors), "embed", embed, self.throwaway.root)
 
     with after.all:
         self.throwaway.close()

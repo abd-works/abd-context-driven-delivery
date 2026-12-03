@@ -5,7 +5,8 @@ Covers Increment 1 stories:
   Tool --> Search Memory    (search tool)
   AI Chat --> Answer With Citations  (ask action expansion)
 
-All tests use a FakeEmbeddingProvider so no OpenAI API key is required.
+Every example embeds with HashEmbeddings and keeps its vectors as ListedVectors, so it needs neither an OpenAI API key
+nor the FAISS library.
 """
 import sys
 import tempfile
@@ -34,40 +35,8 @@ from cdd_guidance.context_setup.context_index import (
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.tool_call import ToolCall
 from space.session.files.session_files import NamedPathNotFoundError
+from cdd_guidance.context_setup.spec_support import HashEmbeddings, ListedVectors
 from space.session.spec_support.throwaway_project import ThrowawayProject
-
-# The index imports faiss and numpy on its first embed, so the cdd server starts without them; the spec imports them
-# once here, so no example pays for it.
-import faiss  # noqa: E402,F401
-import numpy  # noqa: E402,F401
-
-
-# ── Fake embedding provider ───────────────────────────────────────────────────
-
-_DIM = 16  # small dimension for fast tests
-
-
-class FakeEmbeddingProvider:
-    """Returns deterministic unit vectors based on the text hash — no API needed."""
-
-    def embed_texts(self, texts: list) -> list:
-        return [self._vec(t) for t in texts]
-
-    def embed_query(self, text: str) -> list:
-        return self._vec(text)
-
-    def _vec(self, text: str) -> list:
-        import hashlib
-        import math as _math
-
-        digest = int(hashlib.sha256(text.encode()).hexdigest(), 16)
-        floats = []
-        for i in range(_DIM):
-            floats.append(float((digest >> (i * 4)) & 0xF) / 15.0)
-        # normalise so dot-product distance is meaningful
-        norm = _math.sqrt(sum(x * x for x in floats)) or 1.0
-        return [x / norm for x in floats]
-
 
 class SpecFixture:
     def __init__(self) -> None:
@@ -76,7 +45,7 @@ class SpecFixture:
         self._content = ""
 
     def _make_index(self) -> ContextIndex:
-        return ContextIndex(embedding_provider=FakeEmbeddingProvider())
+        return ContextIndex(embedding_provider=HashEmbeddings(), vector_kind=ListedVectors)
 
     def _write_segment(self) -> Path:
         path = self._root / self._name
@@ -195,7 +164,7 @@ with description("a ContextIndex"):
             segments = self.throwaway.root / "docs" / ".context"
             segments.mkdir(parents=True)
             (segments / "intro-segment.md").write_text("---\nview: story\n---\nIntro.\n", encoding="utf-8")
-            self.index = ContextIndex(FakeEmbeddingProvider()).for_call(ToolCall(project=self.throwaway.root))
+            self.index = ContextIndex(HashEmbeddings(), vector_kind=ListedVectors).for_call(ToolCall(project=self.throwaway.root))
             self.result = self.index.embed(["docs/.context/intro-segment.md"], out_path="docs/rag")
 
         with after.each:
@@ -299,7 +268,7 @@ with description("a ContextIndex"):
             plain = fixture._write_segment()
             out = self._root / "rag"
             fixture._make_index().embed([str(story), str(plain)], out_path=str(out))
-            self._index = SegmentIndex.opened(out)
+            self._index = SegmentIndex.opened(out, ListedVectors)
 
         with after.each:
             self._tmp.cleanup()
@@ -311,7 +280,7 @@ with description("a ContextIndex"):
             expect([segment.view for segment in self._index.segments]).to(equal(["story", "general"]))
 
         with it("should answer a search with the entry its vector was saved beside"):
-            query = FakeEmbeddingProvider().embed_query("---\nview: story\n---\nUser story content.\n")
+            query = HashEmbeddings().embed_query("---\nview: story\n---\nUser story content.\n")
             expect(self._index.ranked(query, top_k=1)[0].section).to(equal("story-segment"))
 
     # ── AgentTool: ask (expansion tests) ────────────────────────────────────────
