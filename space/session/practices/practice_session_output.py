@@ -672,7 +672,9 @@ class WrittenFiles:
         listed, declared = self._listed(path), self._declared(path)
         found = [] if listed.names_one_path else self._found(label, listed, searched)
         if found:
-            return [FileEntry(repo.path_from_top(file), True, file.resolve() in changed()).linked(publication_of(file)) for file in found]
+            # A search names each file from the session's resolved workpath, so it is looked up as it is: resolving each
+            # of thousands of files asked the disk once for each.
+            return [FileEntry(repo.path_from_top(file), True, file in changed()).linked(publication_of(file)) for file in found]
         if declared.names_one_path:
             named = latest_version(repo.root / declared.glob)
             path = repo.path_from_top(named) if named.exists() else declared.glob

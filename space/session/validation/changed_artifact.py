@@ -47,7 +47,9 @@ class ChangedArtifact:
     def check(self) -> ChangedArtifact:
         """Run the graph rules of each fidelity that declares the file on it, as Validate runs them on the file alone:
         the session's graph refreshes just the file, never reading the whole working copy first, so the check after each
-        edit stays quick however large the session's roots are."""
+        edit stays quick however large the session's roots are. The edit may have made the file, so the session's file
+        searches list the working copy again."""
+        self._session.session_files.file_manager.search_again()
         declaring = self._declaring()
         for fidelity in declaring:
             fidelity.actions.validate(paths=[self._path], edited_only=True, call=self._call)

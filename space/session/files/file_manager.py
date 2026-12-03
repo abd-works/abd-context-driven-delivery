@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import time
 import re
 from pathlib import Path
 from typing import Annotated, NamedTuple, Protocol
@@ -19,18 +18,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import SourceFile, data_field, language_adapter
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
-
-
-# Installed packages and caches hold no one's work. Hidden folders hold tools and caches too, but a module's .context
-# folder holds its models and maps, so a search looks inside it and a person can choose it as a practice root.
-UNWORKED_FOLDERS = frozenset({"node_modules", "__pycache__"})
-WORKED_HIDDEN_FOLDERS = frozenset({".context"})
-
-
-def holds_work(folder_name: str) -> bool:
-    """Whether a folder of this name can hold someone's work: not installed packages or a cache, and not hidden unless
-    it is one of the hidden folders that do, such as .context."""
-    return folder_name not in UNWORKED_FOLDERS and (not folder_name.startswith(".") or folder_name in WORKED_HIDDEN_FOLDERS)
+from space.session.files.working_copy_files import WORKING_COPY_FILES, WorkingCopyFiles, holds_work
 
 
 class SessionRecordWriteRefused(PermissionError):
@@ -373,13 +361,15 @@ class FileText:
 class FileManager:
     """List, read, and save the files under a session's roots, the folders its practices work in."""
 
-    # The session owns its file manager in memory; it keeps nothing but the roots it reads.
+    # The session owns its file manager in memory; it keeps the roots it reads and the listing it searches.
 
-    def __init__(self, workpath: Path | str, roots: tuple[Path, ...], record: OwnRecord | None = None) -> None:
+    def __init__(self, workpath: Path | str, roots: tuple[Path, ...], record: OwnRecord | None = None, listing: WorkingCopyFiles = WORKING_COPY_FILES) -> None:
         self._workpath = Path(workpath).resolve()
         self._roots = tuple(Path(root).resolve() for root in roots)
         # The record of the session it reads for, whose session.json it reads and never saves; none for a project's files.
         self._record = record
+        # The files of the working copies it searches, listed once and shared by every file manager of the server.
+        self._listing = listing
 
     @classmethod
     @tool_subject
@@ -441,6 +431,9 @@ class FileManager:
         data = text.encode("utf-8")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+        if not on_disk:
+            # A new file is one the kept listing of its working copy does not hold yet.
+            self._listing.changed()
         return FileText(self._relative(target), text, version_of(data))
 
     def unfollowed(self, path: str) -> Path:
@@ -467,7 +460,7 @@ class FileManager:
         base = start.joinpath(*parts[:fixed])
         searched = parts[fixed:]
         matching = self._glob_expression("/".join(searched))
-        return sorted(Path(base, inside) for inside in self._files_under(str(base)) if matching.fullmatch(inside))
+        return sorted(Path(base, inside) for inside in self._listing.work_under(base) if matching.fullmatch(inside))
 
     def _inside(self, path: str) -> Path:
         """The path resolved from the workpath; a page names paths, so one outside every root is refused, and so is one
@@ -499,28 +492,7 @@ class FileManager:
         return re.compile("".join(wildcards.get(part, re.escape(part)) for part in parts))
 
     def search_again(self) -> None:
-        """Walk the folders again on the next search: files were just written, such as the ones an alignment rendered,
-        which a walk kept for FILES_KEPT_SECONDS does not hold."""
-        _FILES_UNDER.clear()
-
-    def _files_under(self, base: str) -> list[str]:
-        """Every file under base that holds someone's work, as a path from base with forward slashes, walked once and kept
-        for FILES_KEPT_SECONDS. Installed packages and hidden folders hold no one's work, so the walk skips them."""
-        held = _FILES_UNDER.get(base)
-        if held is not None and time.monotonic() - held[0] < FILES_KEPT_SECONDS:
-            return held[1]
-        files = []
-        for folder, folders, names in os.walk(base):
-            # Plain strings here: building a Path for every file in the repository made the search take a second.
-            inside = folder[len(base):].strip("\\/").replace("\\", "/")
-            folders[:] = [name for name in folders if holds_work(name)]
-            files += [f"{inside}/{name}" if inside else name for name in names]
-        _FILES_UNDER[base] = (time.monotonic(), files)
-        return files
-
-
-# How long the files under a folder are kept before it is walked again: a page lists many fidelities at once, each
-# searching its patterns, and walking the checkout once for each pattern made fifteen fidelities take five seconds.
-FILES_KEPT_SECONDS = 3.0
-_FILES_UNDER: dict[str, tuple[float, list[str]]] = {}
+        """Search the listing of the working copy again on the next search: files were just written or changed, such as
+        the ones an alignment rendered or an agent edited, which the kept listing does not hold."""
+        self._listing.changed()
 

@@ -18,10 +18,33 @@ from harness.agent_tools.tool_call import ToolCall
 from space.session import Session, Sessions
 from harness.agent_tools.tool_call import ToolCall
 from space.session.files.file_manager import FileManager, PathOutsideRootsError
+from space.session.files.working_copy_files import WorkingCopyFiles
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 
 ORDER = b"export class Order {}\n"
+
+# Seed: what git lists of a large working copy, thousands of files in folders no pattern names, beside a few it does.
+LARGE_WORKING_COPY = [
+    "src/module0/order0.ts", "src/module0/order1.ts", "docs/guide.md", ".claude/rules/coding.md", "web/node_modules/lib/readme.md",
+    *(f"vendor/package{folder}/file{index}.txt" for folder in range(200) for index in range(25)),
+]
+# Seed: the patterns the fidelities of a session declare, each searched from the working copy's top.
+FIDELITY_PATTERNS = ["**/*.ts", "**/*.md", "**/.context/story-map.md", "**/*_story.test.py", "src/**/*.ts", "**/*.drawio", "**/module-context.md", "**/*_spec.py"]
+
+
+class ListedByGit(WorkingCopyFiles):
+    """The working copy's files as git would list them, given by the spec, counting each time git is asked: the one
+    boundary a search of a working copy crosses."""
+
+    def __init__(self, listed: list[str]) -> None:
+        super().__init__()
+        self._listed = listed
+        self.asked = 0
+
+    def _ask_git(self, top: Path) -> list[str]:
+        self.asked += 1
+        return list(self._listed)
 
 
 with description("a session's file manager"):
@@ -121,6 +144,41 @@ with description("a session's file manager"):
 
         with it("should find files at every depth for a pattern with **"):
             expect(self.files.find("**/*.ts")).to(equal(sorted([self.workpath / "src" / "order.ts", self.workpath / "src" / "deep" / "deeper" / "line.ts"])))
+
+    # A session whose workpath is the whole repository searches every fidelity's patterns from its top (#131).
+    with context("that searches a large git working copy for every fidelity's patterns"):
+
+        with before.each:
+            (self.workpath / ".git").mkdir()
+            (self.workpath / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+            self.git = ListedByGit(LARGE_WORKING_COPY)
+            self.files = FileManager(self.workpath, (self.workpath,), listing=self.git)
+            for pattern in FIDELITY_PATTERNS:
+                self.files.find(pattern)
+
+        with it("should ask git for the working copy's files once for all the patterns"):
+            expect(self.git.asked).to(equal(1))
+
+        with it("should find the files a pattern names among those git lists"):
+            expect(self.files.find("src/**/*.ts")).to(equal([self.workpath / "src" / "module0" / "order0.ts", self.workpath / "src" / "module0" / "order1.ts"]))
+
+        with it("should leave out the files git lists in hidden folders and installed packages"):
+            expect(self.files.find("**/*.md")).to(equal([self.workpath / "docs" / "guide.md"]))
+
+        with it("should ask git again once it wrote a new file"):
+            self.files.write("src/new.ts", "export class New {}\n")
+            self.files.find("**/*.ts")
+            expect(self.git.asked).to(equal(2))
+
+        with it("should keep the listing when it saves a file already there"):
+            self.files.write("src/order.ts", "export class Order { id = 1 }\n", self.files.read("src/order.ts").version)
+            self.files.find("**/*.ts")
+            expect(self.git.asked).to(equal(1))
+
+        with it("should ask git again once it is told files changed"):
+            self.files.search_again()
+            self.files.find("**/*.ts")
+            expect(self.git.asked).to(equal(2))
 
     with context("that reads a file"):
 

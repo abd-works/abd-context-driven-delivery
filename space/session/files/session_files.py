@@ -9,9 +9,9 @@ from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
-from harness.git.git import Git
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
+from space.session.files.working_copy_files import WORKING_COPY_FILES
 from space.session.practices.practice_session_output import publication_of
 
 if TYPE_CHECKING:
@@ -68,6 +68,8 @@ class SessionFiles:
         self._session = session
         self._file_manager: FileManager | None = None
         self._project_files: FileManager | None = None
+        # The files of the working copies the session reads, listed once for every search and listing of its files.
+        self._listing = WORKING_COPY_FILES
         # The files the session's branch changed, which the board's changed-files filter reads.
         self.branch_changes = BranchChanges(session)
 
@@ -85,7 +87,7 @@ class SessionFiles:
             | {root for practice in practices for root in practice.kept_roots}
         ))
         if self._file_manager is None or self._file_manager.roots != roots:
-            self._file_manager = FileManager(self._session.work_root, roots, self._session.record)
+            self._file_manager = FileManager(self._session.work_root, roots, self._session.record, self._listing)
         return self._file_manager
 
     @property
@@ -98,7 +100,7 @@ class SessionFiles:
         repo_root = self._session.repo.root
         roots = (repo_root, Path(self._session.checkout.root), *self.file_manager.roots, *self._own_folders)
         if self._project_files is None or self._project_files.roots != tuple(Path(root).resolve() for root in roots):
-            self._project_files = FileManager(repo_root, roots, self._session.record)
+            self._project_files = FileManager(repo_root, roots, self._session.record, self._listing)
         return self._project_files
 
     def find(self, pattern: str) -> list[Path]:
@@ -192,8 +194,7 @@ class SessionFiles:
         return [path for path in listed if path.is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
 
     def _tracked_under(self, root: Path) -> list[Path]:
-        listed = Git(root).listed("ls-files", "--cached", "--others", "--exclude-standard")
-        return [root / name for name in dict.fromkeys(listed)]
+        return [root / name for name in self._listing.tracked_under(root)]
 
     def _walked_under(self, root: Path) -> list[Path]:
         return [path for path in root.rglob("*") if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
@@ -218,6 +219,7 @@ class SessionFiles:
         session's own session.json or a folder holding it, and anything inside a .git folder."""
         target = self._deletable(named)
         FileDeletion(str(named), target, self._session.record).run()
+        self._listing.changed()
         return self._session.repo.path_from_top(target)
 
     def _deletable(self, named: str | Path) -> Path:
