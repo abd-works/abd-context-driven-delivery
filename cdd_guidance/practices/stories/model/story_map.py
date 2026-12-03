@@ -1617,9 +1617,18 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     def give_identities(self) -> "StoryMap":
         """Give every epic, story, background, scenario, step, example and increment of this map that carries no
         identity one minted for it, once, and save the map, so each format it is rendered to after carries the same
-        identities and the graph knows each part read from two formats as one node. Return the map."""
+        identities and the graph knows each part read from two formats as one node. An epic or story another file of
+        the session already gave an identity, as a scenarios file's sub-epic and story are given theirs on the story
+        map, takes that one, so both files name one node. Return the map."""
+        self.take_identities(self.opened.identities_on_graph)
         self.mint_identities()
         return self.opened.save()
+
+    def take_identities(self, known: Dict[tuple, str]) -> None:
+        """Give each part that carries no identity the one known holds for its kind and name, (``Story``, its name)."""
+        for part in self.written_parts:
+            if not part.identity:
+                part.identity = known.get((part.semantic_type(), part.name), "")
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._increments if isinstance(part, Increment) else self._epics

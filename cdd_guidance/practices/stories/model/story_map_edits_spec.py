@@ -251,6 +251,12 @@ def _named_examples_project() -> tuple[StoryMapProject, dict]:
     return project, project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
 
 
+def _identity_on(text: str, words: str) -> str:
+    """The identity the heading that ends in words carries in text; empty when no heading does or it carries none."""
+    found = [re.search(r"<!-- id:(\S+) -->", line) for line in text.splitlines() if line.startswith("#") and re.sub(r" <!-- id:\S+ -->", "", line).endswith(words)]
+    return found[0].group(1) if found and found[0] else ""
+
+
 def _failure(call) -> Exception | None:
     """What call raised; none when it raised nothing."""
     try:
@@ -331,6 +337,18 @@ with description("a story map edited through its tools") as self:
         with it("should write no empty file beside it"):
             folder = (self.project.root / SCENARIO_FILE).parent
             expect([path.name for path in folder.iterdir() if path.is_file() and path.stat().st_size == 0]).to(equal([]))
+
+    with context("whose scenario file is given identities after its story map"):
+        with before.all:
+            self.project, _, _, _ = _scenario_project()
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+
+        with it("should write the sub-epic's heading with the identity the story map gave it"):
+            expect(_identity_on(self.project.text(SCENARIO_FILE), "Sub-epic: Integrate Practice Content Editor Apps In Chat Bar")).to(equal(_identity_on(self.project.text(MAP_FILE), "(E) Integrate Practice Content Editor Apps In Chat Bar")))
+
+        with it("should write a story's heading with the identity the story map gave it"):
+            expect(_identity_on(self.project.text(SCENARIO_FILE), "Story: Trace Story Through Artifacts")).to(equal(_identity_on(self.project.text(MAP_FILE), "Person --> Trace Story Through Artifacts")))
 
     # (S) Person --> Refactor Story UI App To Web Domain Access: an edit is saved and rendered to the chosen formats.
     with context("whose story-map fidelity has markdown and drawio chosen"):

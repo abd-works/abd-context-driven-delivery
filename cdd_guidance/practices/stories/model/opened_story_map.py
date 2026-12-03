@@ -16,6 +16,11 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
 
 
+# The kind of node (``semantic_type``) each type the graph records an epic or a story as is: a sub-epic is an epic nested
+# in another, whichever file reads it nested.
+_KINDS_BY_RECORDED_TYPE = {"Epic": "Epic", "SubEpic": "Epic", "Story": "Story"}
+
+
 class StoryMapEditRefused(Exception):
     """An edit the story map will not save: the node cannot take it, or writing the map would change its file beyond
     the edit."""
@@ -75,6 +80,20 @@ class OpenedStoryMap:
         if self._read_back.strip() == self._path.read_text(encoding="utf-8").strip():
             return ""
         return f"saving would rewrite {self.file}, a {self.fidelity.name} file, beyond the edit: its text is not laid out as {self.own_format} writes a story map"
+
+    @property
+    def identities_on_graph(self) -> dict[tuple, str]:
+        """The identity each epic and story the session's graph holds carries, by its kind and name, as the graph now
+        reads the session's files: what a file given identities takes for the epics and stories another file, such as
+        the story map, already gave one. A name two nodes of one kind carry with different identities is left out, since
+        it names neither alone."""
+        self._session.session_graph.current()
+        found: dict[tuple, set[str]] = {}
+        for recorded, kind in _KINDS_BY_RECORDED_TYPE.items():
+            for node in self._stories.reading.in_graph.nodes(recorded):
+                if node.identity:
+                    found.setdefault((kind, node.name), set()).add(node.identity)
+        return {key: identities.pop() for key, identities in found.items() if len(identities) == 1}
 
     def save(self) -> StoryMap:
         """Write the map to its file and the formats chosen beside it, then answer the map as the session's knowledge
@@ -174,6 +193,11 @@ class UnopenedStoryMap:
 
     def shown(self) -> StoryMap:
         return self._story_map
+
+    @property
+    def identities_on_graph(self) -> dict[tuple, str]:
+        """No graph reads a map opened from no file, so it knows no identity."""
+        return {}
 
     def save(self) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
