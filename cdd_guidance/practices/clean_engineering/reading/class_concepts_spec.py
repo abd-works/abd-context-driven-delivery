@@ -6,6 +6,7 @@ from expects import be_none, equal, expect
 from mamba import before, description, it
 
 from harness.graph.graph import Graph
+from harness.graph.load_scope import LoadScope
 from harness.graph.rule_fixture import RuleFixture
 from harness.graph.saved_graph import SavedGraph
 
@@ -101,6 +102,23 @@ with description("a class's concepts read into Clean Engineering's graph") as se
             restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(self.graph).text))
             expect(_concepts(restored, _cart(restored.practices.named("clean_engineering")))).to(
                 equal([("Lines", ["lines", "addLine"]), ("Price", ["total", "applyVoucher"])]))
+
+    with description("from a model document, in a graph read back from its saved file"):
+        with description("that another file of the project is read again into"):
+            with before.all:
+                # A validate's worker refreshes the files it checks on top of the nodes the saved graph kept, which are
+                # plain nodes; the refresh reads every model document again and adds the classes no code declares.
+                files = {**_MODEL, "shop/till.py": "class Till:\n    def ring(self):\n        return 1\n"}
+                self.fixture = RuleFixture(CleanEngineering, files)
+                self.restored = Graph()
+                self.restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(self.fixture.practice.reading.graph).text))
+                self.restored.scope = LoadScope(self.fixture.root)
+                self.restored.practices.choose({self.restored.practices.named("clean_engineering"): self.fixture.root})
+                self.restored.refresh(["shop/till.py"])
+
+            with it("should still hold Cart's concepts, each grouping the members of its section"):
+                expect(_concepts(self.restored, _cart(self.restored.practices.named("clean_engineering")))).to(
+                    equal([("Lines", ["lines", "addLine"]), ("Price", ["total", "applyVoucher"])]))
 
     with description("from code whose comments name Cart's concepts above the first field and operation of each"):
         with before.all:
