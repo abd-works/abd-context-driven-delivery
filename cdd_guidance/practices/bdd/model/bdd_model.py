@@ -13,6 +13,7 @@ from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, i
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
 from harness.markdown.format import ContentNotHeld
+from harness.markdown.identity_mark import IdentityMark
 
 
 class SpecBodiesNotKept(ContentNotHeld):
@@ -99,7 +100,7 @@ class BddModel(ModelNode, FormatAdapter):
         return "\n\n".join(self._sketch_lines(item) for item in canonical.descriptions)
 
     def _sketch_lines(self, description: Description) -> str:
-        return "\n".join([description.name, *self._children_lines(description, "")]) + "\n"
+        return "\n".join([self.marked(description, description.name), *self._children_lines(description, "")]) + "\n"
 
     def _children_lines(self, block: Description | Context, pad: str) -> list[str]:
         """The block's observations and contexts one level under it, in the order its file has them. Each observation
@@ -108,12 +109,16 @@ class BddModel(ModelNode, FormatAdapter):
         lines: list[str] = []
         for child in block.children_in_order():
             if isinstance(child, Context):
-                lines.extend([f"{inner}{child.name}", *self._children_lines(child, inner)])
+                lines.extend([self.marked(child, f"{inner}{child.name}"), *self._children_lines(child, inner)])
             elif child.surface_lines or child.call_graph:
                 lines.extend(self._realized_lines(child, inner))
             else:
-                lines.append(f"{inner}it {child.name}")
+                lines.append(self.marked(child, f"{inner}it {child.name}"))
         return lines
+
+    def marked(self, block: Description | Context | Observation, line: str) -> str:
+        """The line that writes block, carrying the block's identity (``IdentityMark``) when it has one."""
+        return IdentityMark(line).on(block.identity)
 
     def _realized_lines(self, observation: Observation, pad: str) -> list[str]:
         """The fenced block of an observation that carries a realization: its surface lines, its call graph, its name."""
@@ -122,7 +127,7 @@ class BddModel(ModelNode, FormatAdapter):
             f"{pad}```",
             *(f"{pad}-> {surface}" for surface in observation.surface_lines),
             *(f"{pad}{graph_line}" for graph_line in graph_lines),
-            f"{pad}it {observation.name}",
+            self.marked(observation, f"{pad}it {observation.name}"),
             f"{pad}```",
         ]
 
@@ -179,11 +184,15 @@ class _SketchReader:
         if stripped.startswith("->"):
             self._read_surface(stripped)
             return
-        if stripped.startswith("it "):
-            self._read_observation(stripped[3:].strip(), self._level(raw))
-            return
-        self._pending_surface = []
-        self._read_block(stripped, self._level(raw))
+        mark = IdentityMark(stripped)
+        words = mark.words.strip()
+        if words.startswith("it "):
+            observation = self._read_observation(words[3:].strip(), self._level(raw))
+        else:
+            self._pending_surface = []
+            observation = self._read_block(words, self._level(raw))
+        if observation is not None:
+            observation.identity = mark.identity
 
     def _toggle_fence(self, raw: str) -> None:
         if self._fence is not None:
@@ -207,8 +216,10 @@ class _SketchReader:
         call_graph, observation, observed_at = CallGraph(), None, 0
         for raw in written:
             stripped, level = raw.strip(), self._level(raw) - margin
-            if stripped.startswith("it "):
-                observation, observed_at = owner.add_child("it", stripped[3:].strip()), level
+            mark = IdentityMark(stripped)
+            if mark.words.startswith("it "):
+                observation, observed_at = owner.add_child("it", mark.words[3:].strip()), level
+                observation.identity = mark.identity
                 observation.call_graph, call_graph = call_graph, CallGraph()
             elif observation is not None and level > observed_at:
                 arrow = parse_arrow_line(stripped)
@@ -226,26 +237,29 @@ class _SketchReader:
         arrow = parse_arrow_line(stripped)
         observation.surface_lines.append(arrow[1] if arrow else stripped)
 
-    def _read_observation(self, name: str, level: int) -> None:
+    def _read_observation(self, name: str, level: int) -> Observation | None:
         # An `it` one level under a context belongs to it; one level under the description belongs to the description.
         self._close_to(level)
         owner = self._owner()
         if owner is None:
-            return
+            return None
         observation = owner.add_child("it", name)
         observation.surface_lines, self._pending_surface = self._pending_surface, []
+        return observation
 
-    def _read_block(self, name: str, level: int) -> None:
-        """A line at the margin opens a description; an indented line opens a context inside the nearest open block."""
+    def _read_block(self, name: str, level: int) -> Description | Context | None:
+        """A line at the margin opens a description; an indented line opens a context inside the nearest open block.
+        Returns the block it opened, none for an indented line before any description."""
         if level == 0:
             self._description = self.spec.add_child("description", name)
             self._open = []
-            return
+            return self._description
         if self._description is None:
-            return
+            return None
         self._close_to(level)
         holder = self._open[-1][1] if self._open else self._description
         self._open.append((level, holder.add_child("context", name)))
+        return self._open[-1][1]
 
     def _close_to(self, level: int) -> None:
         while self._open and self._open[-1][0] >= level:
