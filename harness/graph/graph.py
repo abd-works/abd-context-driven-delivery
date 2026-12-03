@@ -1072,6 +1072,8 @@ class PracticeLoading:
 
     def __init__(self, part: PracticeNodes) -> None:
         self._part = part
+        # The type and name of each node the last refresh dropped (``forget_files``).
+        self.forgotten_names: set[tuple[str, str]] = set()
 
     def open(self, root: Path | None) -> None:
         """Read the practice from root, starting from its root node alone."""
@@ -1095,11 +1097,15 @@ class PracticeLoading:
         edges every practice then drops."""
         read_from = self.from_root(files)
         root = self._root
-        return self._part.drop({
-            id(node)
+        forgotten = [
+            node
             for node in self._part.nodes()
             if node.source.file in read_from or (root is not None and self._under_any(node.source.file or "", read_from) and not (root / node.source.file).is_file())
-        })
+        ]
+        # What the refresh dropped, by type and name: a call elsewhere that named one of them may join another node now,
+        # as one of two members of a name joins the other once its file is deleted.
+        self.forgotten_names = {(node.type, node.name) for node in forgotten}
+        return self._part.drop({id(node) for node in forgotten})
 
     def _under_any(self, file: str, folders: set[str]) -> bool:
         """Whether file, a path from the practice's source root, lies under one of folders, given from the same root."""

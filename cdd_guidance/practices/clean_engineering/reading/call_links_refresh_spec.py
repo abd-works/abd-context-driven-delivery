@@ -45,3 +45,23 @@ with description("the calls a refresh of one file links"):
 
         with it("should leave the calls a whole read links"):
             expect(_invokes(self.fixture.practice)).to(equal(self.whole))
+
+
+# Seed: two classes declaring label, and a class calling label on a value of no known type, which joins the one member
+# of that name only while there is one.
+_LABELS = {
+    "shop/tag.py": "class Tag:\n    def label(self) -> str:\n        return 'tag'\n",
+    "shop/badge.py": "class Badge:\n    def label(self) -> str:\n        return 'badge'\n",
+    "shop/shelf.py": "class Shelf:\n    def show(self, item):\n        return item.label()\n",
+}
+
+with description("the calls a refresh links after a file is deleted"):
+    with before.all:
+        self.fixture = practice_from_files(_LABELS)
+        (self.fixture.root / "shop/badge.py").unlink()
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/badge.py")])
+        self.fresh = practice_from_files({path: text for path, text in _LABELS.items() if path != "shop/badge.py"})
+
+    with context("whose member's name another file's call named"):
+        with it("should link that call as a fresh build of the files left links it"):
+            expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
