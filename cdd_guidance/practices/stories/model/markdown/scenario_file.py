@@ -32,7 +32,9 @@ HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+)$")
 SCENARIO_HEADING = re.compile(r"^#+\s+Scenario(?:\s+Outline)?(?:\s+\d+)?\s*[:\-]?\s*(.+?)\s*$", re.IGNORECASE)
 # A scenario heading that says the scenario is an outline: the words Scenario Outline open it, whatever its name holds.
 _OUTLINE_HEADING = re.compile(r"^#+\s+Scenario\s+Outline\b", re.IGNORECASE)
-_STORY_HEADING = re.compile(r"^#+\s+Story(?!\s+Background\b)\s*[:\-]?\s*(.+?)\s*$", re.IGNORECASE)
+# A story's heading names it after a colon or a dash, so a heading that only starts with the word, such as an examples
+# group called "story maps in the workspace", names no story.
+_STORY_HEADING = re.compile(r"^#+\s+Story(?!\s+Background\b)\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE)
 _ITALIC_STEP = re.compile(r"^\s*\*(Given|When|Then|And|But)\*\s+(.+?)\s*$", re.IGNORECASE)
 _BULLET_STEP = re.compile(r"^\s*[-*]\s+(Given|When|Then|And|But)\b\s*(.+?)\s*$", re.IGNORECASE)
 _H1 = re.compile(r"^#\s+(.+)$")

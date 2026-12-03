@@ -43,7 +43,9 @@ class HeadingLine(ReadLine):
         self.text = text
 
     def written(self, steps: SectionSteps) -> str:
-        return self.node.heading_written(self)
+        """The node's heading, carrying the identity the node has now, so a heading read before its identities were
+        minted is written with the one minted for it."""
+        return IdentityMark(self.node.heading_written(self)).on(self.node.identity)
 
 
 class StepLines(ReadLine):

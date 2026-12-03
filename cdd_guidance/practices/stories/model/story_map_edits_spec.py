@@ -7,6 +7,7 @@ integrate_practice_content_editor_apps_in_chat_bar_story.test.md)."""
 
 import difflib
 import json
+import re
 import shutil
 from functools import cached_property
 from pathlib import Path
@@ -308,6 +309,28 @@ with description("a story map edited through its tools") as self:
         with it("should give each heading an identity of its own"):
             identities = {heading.rsplit("<!-- id:", 1)[-1] for heading in self.headings}
             expect(len(identities)).to(equal(len(self.headings) or 1))
+
+    # Card 222191704cd1: a scenario file is given identities once too, every scenario heading and step line marked.
+    with context("whose scenario file is given identities"):
+        with before.all:
+            self.project, self.written, _, _ = _scenario_project()
+            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+            self.lines = self.project.text(SCENARIO_FILE).splitlines()
+
+        with it("should write an identity on every scenario heading"):
+            expect([line for line in self.lines if line.startswith("### Scenario") and "<!-- id:" not in line]).to(equal([]))
+
+        with it("should write an identity on every step line"):
+            steps = [line for line in self.lines if line.lstrip().startswith(("*Given*", "*When*", "*Then*", "*And*", "*But*"))]
+            expect([line for line in steps if "<!-- id:" not in line]).to(equal([]))
+
+        with it("should change no line but by its identity mark"):
+            unmarked = [re.sub(r" <!-- id:[0-9a-z]{2}-[0-9a-z]{6} -->", "", line) for line in self.lines]
+            expect(_changed(self.written, "\n".join(unmarked))).to(equal(([], [])))
+
+        with it("should write no empty file beside it"):
+            folder = (self.project.root / SCENARIO_FILE).parent
+            expect([path.name for path in folder.iterdir() if path.is_file() and path.stat().st_size == 0]).to(equal([]))
 
     # (S) Person --> Refactor Story UI App To Web Domain Access: an edit is saved and rendered to the chosen formats.
     with context("whose story-map fidelity has markdown and drawio chosen"):

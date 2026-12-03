@@ -1,6 +1,8 @@
 """A scenarios markdown document whose headings carry identity marks: each scenario carries the identity its heading
 names, is named without the mark, and the document writes the marks back where they were."""
 
+import re
+
 from expects import contain, equal, expect, match
 from mamba import before, context, description, it
 
@@ -122,3 +124,49 @@ with description("a scenarios document whose steps and example rows carry identi
 
         with it("should write the changed row with its identity"):
             expect(self.written).to(contain("| three columns | 4 | <!-- id:ex-5f2a9q -->\n"))
+
+
+_UNMARKED = (
+    "# Sub-epic: Display Board\n"
+    "\n"
+    "## Examples\n"
+    "\n"
+    "### story boards in the workspace\n"
+    "\n"
+    "| example | columns |\n"
+    "| --- | --- |\n"
+    "| three columns | 3 |\n"
+    "\n"
+    "## Story: Open Board\n"
+    "\n"
+    "### Scenario: Board opens on its columns\n"
+    "\n"
+    "*Given* a board with three columns  \n"
+    "*When* the person opens the board  \n"
+    "*Then* the three columns are drawn  \n"
+)
+
+
+with description("a scenarios document whose headings and steps carry no identity marks"):
+    with context("that is read"):
+        with it("should read an examples heading that starts with the word story as no story"):
+            parsed = MarkdownStoryMap().parse(_UNMARKED)
+            stories = [story.name for epic in parsed.epics for sub in [epic, *epic.epics] for story in sub.stories]
+            expect(stories).to(equal(["Open Board"]))
+
+    with context("whose identities are minted once"):
+        with before.all:
+            self.minted = MarkdownStoryMap().parse(_UNMARKED)
+            self.minted.mint_identities()
+            self.written = MarkdownStoryMap().render(self.minted)
+            self.read = MarkdownStoryMap().parse(self.written)
+
+        with it("should write the scenario's heading with the identity minted for it"):
+            expect(_scenarios(self.read)[0].identity).to(equal(_scenarios(self.minted)[0].identity))
+
+        with it("should write each step with the identity minted for it"):
+            expect([step.identity for step in _scenarios(self.read)[0].steps]).to(equal([step.identity for step in _scenarios(self.minted)[0].steps]))
+
+        with it("should keep every line it marks as it was written"):
+            unmarked = re.sub(r" <!-- id:[0-9a-z]{2}-[0-9a-z]{6} -->", "", self.written)
+            expect(unmarked).to(equal(_UNMARKED))

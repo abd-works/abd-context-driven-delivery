@@ -118,10 +118,11 @@ class MarkdownStep(Step):
             self.markdown_line = original.markdown_line
 
     def line_as_read(self) -> Optional[str]:
-        """The line this step was read from, while its keyword and text are unchanged; otherwise None."""
+        """The line this step was read from, carrying the step's identity, while its keyword and text are unchanged;
+        otherwise None."""
         if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):
             return None
-        return self.markdown_line[2]
+        return IdentityMark(self.markdown_line[2]).on(self.identity)
 
     def display_text(self) -> str:
         """Step text without a leading And or But. The keyword already says which."""

@@ -31,8 +31,9 @@ class IdentityMark:
         return self._line[: self._found.start()] if self._found else self._line
 
     def on(self, identity: str) -> str:
-        """The line carrying identity in place of any it carried, with its line ending; the line as it is for no
-        identity."""
+        """The line carrying identity in place of any it carried, with the spaces it ends in, such as a markdown line
+        break, after the mark, and its line ending; the line as it is for no identity."""
         if not identity:
             return self._line + self._ending
-        return f"{self.words} <!-- id:{identity} -->{self._ending}"
+        trailing = self._line[len(self._line.rstrip()):]
+        return f"{self.words.rstrip()} <!-- id:{identity} -->{trailing}{self._ending}"

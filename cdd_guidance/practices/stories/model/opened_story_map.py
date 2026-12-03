@@ -109,7 +109,7 @@ class OpenedStoryMap:
             written += self._story_map.slicing.write(self._story_map.increments)
         for chosen in self.fidelity.session_output.chosen_formats:
             if Format(chosen) != self.own_format:
-                written.append(self._write(Format(chosen), self._path.with_suffix(Format(chosen).extension)))
+                written.extend(self._write_beside(Format(chosen)))
         self._read_back = own
         return written
 
@@ -121,6 +121,16 @@ class OpenedStoryMap:
     def _write(self, format: Format, path: Path) -> Path:
         path.write_text(self._rendered(format, path), encoding="utf-8")
         return path
+
+    def _write_beside(self, format: Format) -> list[Path]:
+        """The file format writes beside the map, with its extension; none for a format that writes no one text here,
+        such as code, which writes a file for each piece of the map, so no empty file is left beside the map."""
+        path = self._path.with_suffix(format.extension)
+        text = self._rendered(format, path)
+        if not text:
+            return []
+        path.write_text(text, encoding="utf-8")
+        return [path]
 
     def _reads_back(self, text: str) -> bool:
         """Whether text, as its own format reads it, holds the map's nodes and is written as text again."""
