@@ -165,10 +165,12 @@ class Sessions:
 
     def create(self, name: str, workpath: Path | None = None, *, title: str = "", scope: str = "", parent: str = "") -> Session:
         """A new session called name, its name, title, scope, and parent written once in its ``session.json``. workpath
-        is kept only when it is a folder chosen other than this checkout, since the root is otherwise derived. It is not
-        opened, because a session made for later, such as a board ticket, is not the one being worked on."""
+        is kept only when it is a folder chosen other than this checkout, since the root is otherwise derived; a relative
+        workpath is read from this checkout, never from the folder the process runs in, which for the cdd server is its
+        own runtime. It is not opened, because a session made for later, such as a board ticket, is not the one being
+        worked on."""
         session = self.held.at(self.folder / Name(name).title_slug)
-        chosen = Path(workpath).resolve() if workpath is not None else None
+        chosen = (self.root / workpath).resolve() if workpath is not None else None
         kept = self.repo.path_from_top(chosen) if chosen is not None and chosen != self.root else ""
         given = {key: value for key, value in (("name", session.name), ("title", title), ("scope", scope), ("parent", parent), ("workpath", kept)) if value}
 

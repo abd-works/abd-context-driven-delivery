@@ -144,6 +144,23 @@ with description("a session"):
             with it("should be the one session its sessions hold, whichever call reads it"):
                 expect(ToolCall({}, self.repo).session is ToolCall({}, self.repo).session).to(equal(True))
 
+        # Reported 2026-12-02 from pml-web: a session created with workpath "systems" saved
+        # "C:/Users/jeffa/.cdd/runtime/systems", the folder read from the cdd server's own working folder, so its root
+        # fell back to the whole repository and every graph build read all of it.
+        with context("with a session created with a relative workpath, by a server working in another folder"):
+            with before.each:
+                (self.repo / "systems").mkdir()
+                self.server_folder = Path(tempfile.mkdtemp(prefix="cdd-server-cwd-"))
+                self.was = os.getcwd()
+                os.chdir(self.server_folder)
+                try:
+                    Sessions(self.repo).switch("mid-tier", Path("systems"), create=True)
+                finally:
+                    os.chdir(self.was)
+
+            with it("should keep the workpath as the project's folder, read from the project, not the server's folder"):
+                expect(Sessions(self.repo).named("mid-tier").workpath).to(equal(self.repo.resolve() / "systems"))
+
     # (S:system) Cdd Server --> Queue Handoff Steps On Session Start
     # The switch and the handoff's queue are made once; each example reads what they left, and the last switches again.
     with context("that a chat switches to it with a handoff written"):
