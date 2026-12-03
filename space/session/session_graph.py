@@ -135,6 +135,12 @@ class SessionGraph:
             held = self._placements.setdefault(practice_key, HeldForAnswer[GraphPlacement]())
         return held.get(self._session.answer, lambda: GraphPlacement(graph, practice))
 
+    def place_again(self) -> None:
+        """Work out again where the graph places each practice's files when next asked, though the answer that asked
+        before is still being given: a refresh within it has read files again, which may now be placed elsewhere."""
+        with self._practices.lock:
+            self._placements = {}
+
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
         """Make the session's graph hold its working copy as it is now before it is read (``Graph.current``): only the
         files changed since it was read are read again. When the whole graph had to be read again, write a ``graph`` line

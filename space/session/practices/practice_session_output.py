@@ -605,6 +605,17 @@ class WrittenFiles:
         real = _PathText(self._session.paths.resolved(file))
         return any(root.holds(real) for root in roots) and self._is_production_code(file.as_posix())
 
+    def checks_after_edit(self, file: Path) -> bool:
+        """Whether file, in the session's checkout, is this fidelity's to check after an edit: the fidelity the session's
+        knowledge graph placed it at, as the graph reads the file now, or, for a file the graph placed at none, a
+        fidelity one of whose declared outputs names it. The graph decides a file it placed, so a spec whose examples
+        gained bodies is checked at development alone, though the pattern every BDD fidelity declares names it."""
+        placement = self._placement()
+        placed = placement.fidelity_of(file) if placement is not None else ""
+        if placed:
+            return placed == self._fidelity.name
+        return self._fidelity.declared.includes(self._session.repo.path_from_top(file))
+
     def placed(self) -> list[Path]:
         """The files the session's knowledge graph placed at this fidelity from the nodes of its practice it read there
         (*GraphPlacement*), whatever format; none before the graph reads the practice."""

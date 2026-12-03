@@ -11,6 +11,8 @@ from harness.installation.data_class import data_field
 
 # What a check answers when another call is changing the session's graph, so it runs once that change ends.
 PUT_OFF = "the session's graph is being changed by another call; the file is checked once that change ends"
+# Where the nodes read from an edited file, refreshed before its check decides its fidelities, are written.
+EDITED_GRAPH_FILE = "edited-graph.json"
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -85,9 +87,20 @@ class ChangedArtifact:
         path = self._session.paths.path_named(self._path)
         if not path.exists() or not self._session.session_files.in_root(path):
             return []
-        written = [self._session.paths.from_project(file) for file in self._files_at(path)]
+        self._read_as_edited()
+        files = self._files_at(path)
         shown = self._session.guidance.covered
-        return [fidelity for fidelity in shown if fidelity.session_output.is_enabled and any(fidelity.declared.includes(file) for file in written)]
+        return [fidelity for fidelity in shown if fidelity.session_output.is_enabled and any(fidelity.session_output.written.checks_after_edit(file) for file in files)]
+
+    def _read_as_edited(self) -> None:
+        """Refresh the session's graph with the edited path before deciding which fidelities check it, so the fidelity
+        the graph places it at is the one the edit made, not the one it was read at before: a spec whose examples
+        gained bodies moves from behavior to development. The refresh joins those of the other after-edit checks
+        waiting for the graph, as each check's validate does, so a burst of edits still costs one build each round."""
+        apart = self._call is not None and self._call.request.answers_a_chat
+        named = self._session.session_files.from_root(self._path)
+        self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+        self._session.session_graph.place_again()
 
     def _files_at(self, path: Path) -> list[Path]:
         """The file path names, or every file in the folder it names."""

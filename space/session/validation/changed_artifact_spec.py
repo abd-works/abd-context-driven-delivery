@@ -155,8 +155,9 @@ with description("ChangedArtifact") as self:
                 edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP + chr(10))
                 checkout_flow_of(self.project).check_changed_artifact(STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
 
+            # One refresh reads the edit before its fidelities are decided, and the validate refreshes the file again.
             with it("should take the whole working copy the first check read, refreshing only the edited file"):
-                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh"]))
+                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh", "refresh"]))
 
     # Defect #117: the check after each edit held the session's graph over the whole working copy before refreshing the
     # edited file, so on a session rooted at a large checkout every later edit's check queued for minutes behind that load.
@@ -179,8 +180,9 @@ with description("ChangedArtifact") as self:
             expect(self.whole.times).to(equal(0))
 
         # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
+        # The refresh that reads the edit before its fidelities are decided joins as well as the validate's.
         with it("should join the refreshes of other after-edit checks waiting for the graph"):
-            expect(self.refreshes.joins).to(equal([True]))
+            expect(self.refreshes.joins).to(equal([True, True]))
 
         with context("that is followed by an explicit validate of the same file"):
             with before.all:

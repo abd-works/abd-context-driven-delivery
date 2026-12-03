@@ -1,0 +1,49 @@
+"""The fidelity an edited file is checked at after its edit: the one the session's knowledge graph places it at once
+the edit is read, not the one it was placed at before. A BDD spec whose examples gain bodies is written at
+development, so its check runs development's rules alone, though the pattern both BDD fidelities declare names every
+spec."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session import Sessions
+from space.session.spec_support.throwaway_project import ExampleHome
+
+_SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
+_BODIES = 'from expects import equal, expect\nfrom mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        expect(1).to(equal(1))\n'
+
+
+with description("a BDD spec checked after an edit gives its examples bodies") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="changed-placement-")).resolve()
+        (self.repo / ".git").mkdir()
+        work = self.repo / "work"
+        (work / "basket").mkdir(parents=True)
+        spec = work / "basket" / "basket_spec.py"
+        spec.write_text(_SIGNATURES, encoding="utf-8")
+        Sessions(self.repo).switch("alpha", work, create=True)
+        self.session = Sessions(self.repo).current()
+        for stage in ("specification", "implementation"):
+            if stage not in [chosen.name for chosen in self.session.guidance.stages if chosen.is_selected]:
+                self.session.toggle_guidance("stage", stage)
+        self.session.graph.load_working_copy(str(work), {"bdd": str(work)}, force=True)
+        self.before_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
+        spec.write_text(_BODIES, encoding="utf-8")
+        self.after_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
+
+    with after.all:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with it("should check the spec with signatures alone at behavior"):
+        expect(self.before_edit).to(equal(["bdd-behavior"]))
+
+    with it("should check the spec with bodies at development, where the edit places it"):
+        expect(self.after_edit).to(equal(["bdd-development"]))
