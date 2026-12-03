@@ -543,7 +543,7 @@ it('should open a call inside an open call, one shade deeper', async () => {
 it('should open a call inside a method whose own block is still folded at its full height', async () => {
   const text = 'class AppServer:\n    def restart(self) -> bool:\n        if not self.stop():\n            return False\n        return True\n\n    def stop(self) -> bool:\n        return True';
   const member = (node_id: string, name: string, owner: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => sourced({ node_id, name, owner, type: owner ? 'Operation' : 'OoadClass', file: 'app.py', start_line, end_line, text: text.split('\n').slice(start_line - 1, end_line).join('\n'), files: [], heading_folds: [], members: [], reaches });
-  const appServer = { ...member('app-server', 'AppServer', '', 1, 8, [{ node_id: 'stop', kind: 'call', line: 3 }]), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5, [{ node_id: 'stop', kind: 'call', line: 3 }]), member('stop', 'stop', 'AppServer', 7, 8)] };
+  const appServer = { ...member('app-server', 'AppServer', '', 1, 8, [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'stop', facts: {} }, line: 3 }]), members: [member('app-server', 'AppServer', '', 1, 8), member('restart', 'restart', 'AppServer', 2, 5, [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'stop', facts: {} }, line: 3 }]), member('stop', 'stop', 'AppServer', 7, 8)] };
   foldMarks.hidden = [4];
   render(<SourceView source={appServer} violation={null} rules={[]} activeRule="" language="python" />);
   const editor = await screen.findByTestId('source-editor');
@@ -555,7 +555,7 @@ it('should open a call inside a method whose own block is still folded at its fu
 
 it('should open a class only on the line the graph reaches it, never where a comment or a docstring names it', async () => {
   const app = sourced({ node_id: 'class-app', name: 'App', type: 'OoadClass', owner: '', text: 'class App:\n    pass', file: 'app.py', start_line: 1, end_line: 2, files: [], heading_folds: [], members: [], reaches: [] });
-  const story = sourced({ ...longLineFixture, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app], reaches: [{ node_id: 'class-app', kind: 'class' as const, line: 3 }] });
+  const story = sourced({ ...longLineFixture, node_id: 'story', file: 'explore.story.shared.py', text: '"""Explore Graph In Files App."""\n# App opens here\napp = App()', members: [app], reaches: [{ edge: { kind: 'dependsOn', display: 'relationship', parent: '', child: 'class-app', facts: {} }, line: 3 }] });
   render(<SourceView source={story} violation={null} rules={[]} activeRule="" />);
   const editor = await screen.findByTestId('source-editor');
   await waitFor(() => expect(rowOf(editor, 'app = App()')?.querySelector('.callout-label')).toBeTruthy());
@@ -1316,7 +1316,7 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'source') {
     const nodeId = String(body.node_id);
     // What the graph answers register's lines open (NodeSourceData.reaches), as its invokes and dependsOn edges keep them.
-    const registerReaches: ReachedOnData[] = [{ node_id: 'class-token', kind: 'class', line: 2 }, { node_id: 'save', kind: 'call', line: 4 }, { node_id: 'notify', kind: 'call', line: 6 }];
+    const registerReaches: ReachedOnData[] = [{ edge: { kind: 'dependsOn', display: 'relationship', parent: '', child: 'class-token', facts: {} }, line: 2 }, { edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'save', facts: {} }, line: 4 }, { edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'notify', facts: {} }, line: 6 }];
     const storySource =
       nodeId === 'story-1'
         ? { name: 'Create Account', type: 'Story', file: 'authenticate_user.story.shared.ts', text: storyText }
@@ -1329,9 +1329,9 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
       node: graphNode({ node_id: String(body.node_id), name: storySource.name, type: storySource.type, file: storySource.file, start_line: 1, end_line: storySource.text.split('\n').length }),
       owner: '',
       text: storySource.text,
-      files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ node_id: 'op-1', kind: 'call', line: 2 }] : storySource.type === 'Operation' ? registerReaches : [], members: [
+      files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'op-1', facts: {} }, line: 2 }] : storySource.type === 'Operation' ? registerReaches : [], members: [
         { node: graphNode({ node_id: 'op-1', name: 'register', type: 'Operation', file: 'register.ts', start_line: 1, end_line: 4 }), owner: 'AccountCredentials', text: registerText, reaches: registerReaches },
-        { node: graphNode({ node_id: 'save', name: 'save', type: 'Operation', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: 'Credentials', text: 'save() {\n  this.notify();\n}', reaches: [{ node_id: 'notify', kind: 'call', line: 2 }] },
+        { node: graphNode({ node_id: 'save', name: 'save', type: 'Operation', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: 'Credentials', text: 'save() {\n  this.notify();\n}', reaches: [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'notify', facts: {} }, line: 2 }] },
         { node: graphNode({ node_id: 'notify', name: 'notify', type: 'Operation', file: 'credentials.ts', start_line: 5, end_line: 7 }), owner: 'Credentials', text: 'notify() {\n  sent();\n}' },
         { node: graphNode({ node_id: 'class-c', name: 'Credentials', type: 'OoadClass', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: '', text: 'class Credentials {\n  token: string;\n}' },
         { node: graphNode({ node_id: 'class-token', name: 'AccountToken', type: 'OoadClass', file: 'token.ts', start_line: 1, end_line: 3 }), owner: '', text: 'class AccountToken {\n  value: string;\n}' },

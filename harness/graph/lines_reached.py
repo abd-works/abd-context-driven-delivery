@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Iterable, Literal
 
+from harness.graph.edge import Edge
 from harness.installation.data_class import data_field
 
 if TYPE_CHECKING:
@@ -19,26 +20,18 @@ _REACH_EDGES: dict[ReachKind, str] = {"call": "invokes", "class": "dependsOn"}
 
 class ReachedOn:
     """A node a source reaches on one line of its file, which the source view opens in place under that line: a member it
-    calls, or a class it reaches."""
+    calls, or a class it reaches. It is sent as the edge the source follows to it and the line, so a view reads what is
+    reached, and how, from the graph's own edge."""
 
-    def __init__(self, node: Node, kind: ReachKind, line: int) -> None:
-        self._node = node
-        self._kind = kind
+    def __init__(self, edge: Edge, line: int) -> None:
+        self._edge = edge
         self._line = line
 
     @property
-    def node(self) -> Node:
-        return self._node
-
-    @property
     @data_field
-    def node_id(self) -> str:
-        return self._node.node_id
-
-    @property
-    @data_field
-    def kind(self) -> ReachKind:
-        return self._kind
+    def edge(self) -> Edge:
+        """The invokes or dependsOn edge from the node written on the line to the node it reaches."""
+        return self._edge
 
     @property
     @data_field
@@ -46,10 +39,23 @@ class ReachedOn:
         """The line, counted from 1, of the source's file it reaches the node on."""
         return self._line
 
+    @property
+    def node(self) -> Node:
+        return self._edge.child
+
+    @property
+    def node_id(self) -> str:
+        return self._edge.child_id
+
+    @property
+    def kind(self) -> ReachKind:
+        """A call for an invokes edge, else a class."""
+        return "call" if self._edge.kind == _REACH_EDGES["call"] else "class"
+
     def is_inside_itself(self, file: str) -> bool:
         """Whether the line, a line of file, is one of the reached node's own lines, its definition or a line inside it,
         which never opens the node it defines."""
-        source = self._node.source
+        source = self.node.source
         return source is not None and source.file == file and source.start_line <= self._line <= source.end_line
 
 
@@ -98,7 +104,7 @@ class LinesReached:
             return
         edges = node.graph.edges
         held = self._by_file.setdefault(source.file, [])
-        for kind, edge_kind in _REACH_EDGES.items():
+        for edge_kind in _REACH_EDGES.values():
             for edge in edges.from_parent(edge_kind, node):
                 if edge.child is not node:
-                    held.extend(ReachedOn(edge.child, kind, line) for line in edge.named_on)
+                    held.extend(ReachedOn(edge, line) for line in edge.named_on)

@@ -13,8 +13,9 @@ import type { SourceCallout } from '@source-view/source-callouts'
 // lines open the class Board on line 5 as well. Board and its reread are in board.py.
 const TICKET = 'space/kanban/ticket.py'
 const BOARD = 'space/kanban/board.py'
-const call = (node_id: string, line: number): ReachedOnData => ({ node_id, kind: 'call', line })
-const named = (node_id: string, line: number): ReachedOnData => ({ node_id, kind: 'class', line })
+const reach = (kind: string, child: string, line: number): ReachedOnData => ({ edge: { kind, display: 'relationship', parent: 'Ticket.delete', child, facts: { named_on: [String(line)] } }, line })
+const call = (node_id: string, line: number): ReachedOnData => reach('invokes', node_id, line)
+const named = (node_id: string, line: number): ReachedOnData => reach('dependsOn', node_id, line)
 const source = (node_id: string, name: string, type: string, owner: string, file: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => ({
   node: { node_id, name, type, identity: '', practice: 'clean_engineering', source: { file, start_line, end_line } },
   owner,

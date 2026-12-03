@@ -250,8 +250,8 @@ def _(s):
         reread = world.members["reread"]
         # Ticket.delete's lines open it on line 9 of ticket.py, the line its invokes edge keeps (named_on); the class Board,
         # which Ticket reaches on a line of delete, opens there too, as a class, not a call.
-        reached = [(reach["node_id"], reach["kind"], reach["line"]) for reach in world.members["delete"]["reaches"] if reach["kind"] == "call"]
-        expect((reread["node"]["source"]["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(node_sent(reread)["node_id"], "call", 9)])))
+        reached = [(reach["edge"]["child"], reach["line"]) for reach in world.members["delete"]["reaches"] if reach["edge"]["kind"] == "invokes"]
+        expect((reread["node"]["source"]["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(node_sent(reread)["node_id"], 9)])))
 
 
 @shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")

@@ -29,7 +29,7 @@ class _Edges:
         return self.kept.get((kind, parent.node_id), [])
 
     def keep(self, kind: str, parent: SimpleNamespace, child: SimpleNamespace, lines: list[int]) -> None:
-        self.kept.setdefault((kind, parent.node_id), []).append(SimpleNamespace(child=child, named_on=lines))
+        self.kept.setdefault((kind, parent.node_id), []).append(SimpleNamespace(kind=kind, child=child, child_id=child.node_id, named_on=lines))
 
 
 EDGES = _Edges()
