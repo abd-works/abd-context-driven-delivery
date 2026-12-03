@@ -1,0 +1,146 @@
+"""The refreshes a graph's reads carry out for the checks after each edit (``GraphReads.refreshed``): a check that
+arrives while another refresh of the graph runs joins the next one, so a burst of edits costs one more build, not one
+for each edit, and each check is still answered with the nodes of its own files."""
+
+import shutil
+import tempfile
+import threading
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph
+from harness.graph.load_scope import LoadScope
+from harness.graph.saved_graph import SavedGraph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+
+
+FIRST = "shop/cart.py"
+WAITING = ["shop/till.py", "shop/basket.py", "shop/receipt.py"]
+
+
+class HeldBuild:
+    """A graph's build that counts each build it is asked to run, and holds the first one until it is let go, as a
+    worker that takes minutes over a large graph does; each build is then carried out as the graph's own build would."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.runs = 0
+        self.started = threading.Event()
+        self._let_go = threading.Event()
+        build = graph.build
+        runs = build.run
+
+        def run(task, state=None) -> None:
+            self.runs += 1
+            if self.runs == 1:
+                self.started.set()
+                self._let_go.wait(10)
+            runs(task, state)
+
+        build.run = run
+
+    def let_go(self) -> None:
+        self._let_go.set()
+
+
+class CountedLock:
+    """A graph's ``changing`` lock that counts each time a caller asks for it, so a spec knows every check has arrived
+    and waits on the lock before it lets the running build go."""
+
+    def __init__(self, lock) -> None:
+        self._lock = lock
+        self._asked = 0
+        self._counted = threading.Condition()
+
+    def __enter__(self):
+        with self._counted:
+            self._asked += 1
+            self._counted.notify_all()
+        return self._lock.__enter__()
+
+    def __exit__(self, *failure):
+        return self._lock.__exit__(*failure)
+
+    def asked(self, times: int) -> None:
+        """Wait until the lock has been asked for times times."""
+        with self._counted:
+            self._counted.wait_for(lambda: self._asked >= times, 10)
+
+
+def shop(folder: Path) -> Graph:
+    """A clean engineering graph loaded whole from a shop of one class a file."""
+    for path in [FIRST, *WAITING]:
+        name = Path(path).stem.capitalize()
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+    graph.reads.open(folder)
+    graph.scope = LoadScope(folder)
+    graph.reads.load(True, False)
+    return graph
+
+
+def files_checked(checked: Path) -> set[str]:
+    """The files the operations written at checked were read from. A class of another file is written there too when
+    it holds a violation of a rule over the whole working copy, as each class of the shop does, since none is used."""
+    return {node.file for node in SavedGraph.from_file(checked).practices["clean_engineering"].nodes if node.type == "Operation"}
+
+
+def burst(graph: Graph, checked: Path, joins: bool) -> HeldBuild:
+    """Refresh FIRST, and while its build runs, each of WAITING on a thread of its own, each check writing its own
+    file's nodes to a file named for it; answer the build, once every refresh is answered."""
+    build = HeldBuild(graph)
+    lock = graph.reads.changing = CountedLock(graph.reads.changing)
+
+    def refreshed(path: str) -> threading.Thread:
+        thread = threading.Thread(target=graph.reads.refreshed, args=([path], checked / f"{Path(path).stem}.json"), kwargs={"joins": joins})
+        thread.start()
+        return thread
+
+    first = refreshed(FIRST)
+    build.started.wait(10)
+    waiting = [refreshed(path) for path in WAITING]
+    lock.asked(1 + len(WAITING))
+    build.let_go()
+    for thread in [first, *waiting]:
+        thread.join(30)
+    return build
+
+
+# Defect #129: each after-edit check refreshed its file in a build of its own, and a burst of edits queued one build for
+# each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
+with description("a graph's after-edit refreshes") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-joined-refresh-"))
+        self.checked = Path(tempfile.mkdtemp(prefix="cdd-joined-checked-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.checked, ignore_errors=True)
+
+    with context("that arrive while another refresh of the graph runs"):
+        with before.all:
+            self.build = burst(shop(self.folder / "joined"), self.checked / "joined", joins=True)
+
+        with it("should cost one more build, not one for each check"):
+            expect(self.build.runs).to(equal(2))
+
+        with it("should write the running check's file with the nodes of its own file"):
+            expect(files_checked(self.checked / "joined" / "cart.json")).to(equal({FIRST}))
+
+        with it("should write each waiting check's file with the nodes of its own file"):
+            written = {path: files_checked(self.checked / "joined" / f"{Path(path).stem}.json") for path in WAITING}
+            expect(written).to(equal({path: {path} for path in WAITING}))
+
+    with context("that are refreshes no after-edit check asks for"):
+        with before.all:
+            self.build = burst(shop(self.folder / "apart"), self.checked / "apart", joins=False)
+
+        with it("should cost a build for each refresh, as before"):
+            expect(self.build.runs).to(equal(1 + len(WAITING)))
+
+        with it("should write each refresh's file with the nodes of its own file"):
+            written = {path: files_checked(self.checked / "apart" / f"{Path(path).stem}.json") for path in WAITING}
+            expect(written).to(equal({path: {path} for path in WAITING}))

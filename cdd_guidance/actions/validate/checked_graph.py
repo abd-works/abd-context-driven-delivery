@@ -284,11 +284,13 @@ class CheckedGraph:
         The session's graph holds every practice, because one builds on another (DDD building blocks come from the
         clean engineering classes); the report keeps only the listed guidance's practice. A call that checks the edited
         files alone refreshes just them, with what a practice reads together with them, in the graph as it stands: the
-        whole working copy is read first only for every other call, since on a large checkout that read takes minutes."""
+        whole working copy is read first only for every other call, since on a large checkout that read takes minutes.
+        Such a call also joins the refreshes of the other after-edit checks waiting for the graph, so a burst of edits
+        costs one more build, not one each (defect #129); every other call refreshes its files alone."""
         apart = self._call is not None and self._call.request.answers_a_chat
         if self._holds_whole:
             self._session.graph.reads.hold_whole(apart)
-        self._session.graph.reads.refreshed(self._built_from, destination, apart)
+        self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
         self._checked = SavedGraph.from_file(destination)
         return destination
 

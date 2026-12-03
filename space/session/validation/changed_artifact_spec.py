@@ -46,6 +46,22 @@ class WholeHeld:
         reads.hold_whole = hold_whole
 
 
+class RefreshesJoining:
+    """Whether each refresh a session's graph carries out for a validate (``GraphReads.refreshed``) joins the refreshes
+    of other checks waiting for the graph, recorded, and then carried out as asked."""
+
+    def __init__(self, session) -> None:
+        self.joins: list[bool] = []
+        reads = session.graph.reads
+        refreshes = reads.refreshed
+
+        def refreshed(paths, checked, apart=False, joins=False) -> None:
+            self.joins.append(joins)
+            refreshes(paths, checked, apart, joins)
+
+        reads.refreshed = refreshed
+
+
 def story_map_of(session):
     """The story map fidelity the session shows."""
     return next(fidelity for fidelity in session.guidance.covered if fidelity.slug == "stories-story-map")
@@ -118,6 +134,7 @@ with description("ChangedArtifact") as self:
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             self.session = checkout_flow_of(self.project)
             self.whole = WholeHeld(self.session)
+            self.refreshes = RefreshesJoining(self.session)
             self.checked = self.session.check_changed_artifact(STORY_MAP)
 
         with after.all:
@@ -129,12 +146,19 @@ with description("ChangedArtifact") as self:
         with it("should never read the whole working copy, refreshing only the edited file"):
             expect(self.whole.times).to(equal(0))
 
+        # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
+        with it("should join the refreshes of other after-edit checks waiting for the graph"):
+            expect(self.refreshes.joins).to(equal([True]))
+
         with context("that is followed by an explicit validate of the same file"):
             with before.all:
                 story_map_of(self.session).actions.validate(paths=[STORY_MAP])
 
             with it("should hold the whole working copy, as a validate compares the file with every other"):
                 expect(self.whole.times).to(equal(1))
+
+            with it("should refresh the file alone, joining no after-edit check's refresh"):
+                expect(self.refreshes.joins[-1]).to(equal(False))
 
         with context("that is followed by an explicit validate that judges all"):
             with before.all:
