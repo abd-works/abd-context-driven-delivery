@@ -9,7 +9,7 @@
   "practices": {
     "stories": {
       "enabled": true,
-      "root": ".",
+      "root": "../../../..",
       "fidelities": {
         "scenarios": {
           "roots": [
@@ -31,11 +31,11 @@
     },
     "ddd": {
       "enabled": true,
-      "root": "."
+      "root": "../../../.."
     },
     "ux": {
       "enabled": true,
-      "root": ".",
+      "root": "../../../..",
       "fidelities": {
         "front_end_code": {
           "roots": [
@@ -49,7 +49,7 @@
     },
     "clean_engineering": {
       "enabled": true,
-      "root": ".",
+      "root": "../../../..",
       "fidelities": {
         "model": {
           "roots": [
@@ -80,7 +80,7 @@
     },
     "bdd": {
       "enabled": true,
-      "root": "story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes"
+      "root": "../../../../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes"
     }
   },
   "guidance": {
