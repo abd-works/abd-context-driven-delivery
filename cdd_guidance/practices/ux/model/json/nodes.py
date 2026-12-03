@@ -23,6 +23,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     Transition,
 )
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
 
 # The names a UX map's JSON file goes by.
@@ -41,6 +42,17 @@ def _is_slice_text(text: str) -> bool:
 
 # The kind a Story Demo control's record names, so it reads back as one.
 _STORY_DEMO = "StoryDemoControl"
+
+
+def _identified(record: dict[str, Any], node: Node) -> dict[str, Any]:
+    """record with node's identity as its ``id``, first; as it is for a node no format gave one."""
+    return {"id": node.identity, **record} if node.identity else record
+
+
+def _carrying[Carried: Node](node: Carried, record: dict[str, Any]) -> Carried:
+    """node, carrying the identity record names as its ``id``; none for a record that names none."""
+    node.identity = str(record.get("id", "") or "")
+    return node
 
 
 class JsonServesStories(ServesStories):
@@ -81,19 +93,19 @@ class JsonControl(Control, JsonServesStories):
         if demo:
             control.read_story_fields(record)
         control.read_states_and_interactions(record, ux_map)
-        return control
+        return _carrying(control, record)
 
     def read_states_and_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The states the record lists, and each interaction it writes, its destination the screen it names."""
         self.states = list(record.get("states", []))
         for index, written in enumerate(record.get("interactions", [])):
-            interaction = Interaction(written.get("name", f"Interaction {index}"), index)
+            interaction = _carrying(Interaction(written.get("name", f"Interaction {index}"), index), written)
             interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
             interaction.destination = ux_map.screen_named(written.get("destination", ""))
             self.append_interaction(interaction)
 
     def as_record(self) -> dict[str, Any]:
-        return {
+        return _identified({
             "name": self.name,
             "control_type": self.control_type,
             "label": self.label,
@@ -101,11 +113,11 @@ class JsonControl(Control, JsonServesStories):
             "states": list(self.states),
             **self.served_record(),
             "interactions": [
-                {"name": interaction.name, "trigger": interaction.trigger, "effect": interaction.effect,
-                 "destination": interaction.destination_name}
+                _identified({"name": interaction.name, "trigger": interaction.trigger, "effect": interaction.effect,
+                             "destination": interaction.destination_name}, interaction)
                 for interaction in self.interactions
             ],
-        }
+        }, self)
 
 
 class JsonStoryDemoControl(StoryDemoControl, JsonControl):
@@ -141,10 +153,10 @@ class JsonRegion(Region):
         region.area = record.get("area", "")
         for control_index, control in enumerate(record.get("controls", [])):
             region.append_control(ux_map.control_type.from_record(control, control_index, ux_map))
-        return region
+        return _carrying(region, record)
 
     def as_record(self) -> dict[str, Any]:
-        return {"name": self.name, "area": self.area, "controls": [control.as_record() for control in self.controls]}
+        return _identified({"name": self.name, "area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
 
 
 class JsonScreen(Screen, JsonServesStories):
@@ -156,7 +168,7 @@ class JsonScreen(Screen, JsonServesStories):
         screen = cls(record.get("name", f"Screen {index}"), index)
         screen.slug, screen.layout = record.get("slug", ""), record.get("layout", "")
         screen.description = record.get("description", "")
-        return screen
+        return _carrying(screen, record)
 
     def read_record(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The rest of the screen's record, once every screen is on the map: the screen it is the chrome of, what it
@@ -173,7 +185,7 @@ class JsonScreen(Screen, JsonServesStories):
             self.append_region(ux_map.region_type.from_record(region, index, ux_map))
 
     def as_record(self) -> dict[str, Any]:
-        return {
+        return _identified({
             "name": self.name,
             "slug": self.slug,
             "layout": self.layout,
@@ -187,7 +199,7 @@ class JsonScreen(Screen, JsonServesStories):
             "prototype": self.prototype,
             **({"state": dict(self.state)} if self.state else {}),
             "regions": [region.as_record() for region in self.regions],
-        }
+        }, self)
 
 
 class JsonTransition(Transition):
@@ -197,16 +209,17 @@ class JsonTransition(Transition):
     def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonTransition":
         transition = cls(record.get("name", f"Transition {index}"), index)
         transition.trigger, transition.nav_type = record.get("trigger", ""), record.get("nav_type", "action")
+        _carrying(transition, record)
         return transition.joining(ux_map.screen_named(record.get("from_screen", "")), ux_map.screen_named(record.get("to_screen", "")))
 
     def as_record(self) -> dict[str, Any]:
-        return {
+        return _identified({
             "name": self.name,
             "from_screen": self.from_name,
             "to_screen": self.to_name,
             "trigger": self.trigger,
             "nav_type": self.nav_type,
-        }
+        }, self)
 
 
 class JsonContentType(ContentType):
@@ -217,10 +230,10 @@ class JsonContentType(ContentType):
         content_type = cls(record.get("name", f"ContentType {index}"), index)
         content_type.hierarchy = record.get("hierarchy", "")
         content_type.key_actions = list(record.get("key_actions", []))
-        return content_type
+        return _carrying(content_type, record)
 
     def as_record(self) -> dict[str, Any]:
-        return {"name": self.name, "hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}
+        return _identified({"name": self.name, "hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}, self)
 
 
 class JsonNavComponent(NavComponent):
@@ -231,10 +244,10 @@ class JsonNavComponent(NavComponent):
         nav = cls(record.get("name", f"Nav {index}"), index)
         nav.ux_type = record.get("ux_type", "")
         nav.destinations = [ux_map.find_screen(name) for name in record.get("destinations", [])]
-        return nav
+        return _carrying(nav, record)
 
     def as_record(self) -> dict[str, Any]:
-        return {"name": self.name, "ux_type": self.ux_type, "destinations": [screen.name for screen in self.destinations]}
+        return _identified({"name": self.name, "ux_type": self.ux_type, "destinations": [screen.name for screen in self.destinations]}, self)
 
 
 class JsonUxMap(UxMap):

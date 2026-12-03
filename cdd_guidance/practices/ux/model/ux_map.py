@@ -120,6 +120,8 @@ class UxMap(UxNode, FormatAdapter):
 
     def _screen_copy(self, screen: Screen) -> Screen:
         copy = self.screen_type(screen.name, screen.sequential_order)
+        # Each copy is the same node in another format, so it carries the identity every format writes it with.
+        copy.identity = screen.identity
         copy.slug, copy.layout, copy.description = screen.slug, screen.layout, screen.description
         copy.inactive_tabs = list(screen.inactive_tabs)
         copy.domain_terms = list(screen.domain_terms)
@@ -138,6 +140,7 @@ class UxMap(UxNode, FormatAdapter):
 
     def _region_copy(self, region: Region, screens: ScreenCopies) -> Region:
         copy = self.region_type(region.name, region.sequential_order)
+        copy.identity = region.identity
         copy.area = region.area
         for control in region.controls:
             copy.append_control(self._control_copy(control, screens))
@@ -146,6 +149,7 @@ class UxMap(UxNode, FormatAdapter):
     def _control_copy(self, control: Control, screens: ScreenCopies) -> Control:
         demo = isinstance(control, StoryDemoControl)
         copy = (self.story_demo_control_type if demo else self.control_type)(control.name, control.sequential_order)
+        copy.identity = control.identity
         copy.control_type, copy.label, copy.bound_field = control.control_type, control.label, control.bound_field
         if demo:
             copy.take_story_fields(control)
@@ -157,6 +161,7 @@ class UxMap(UxNode, FormatAdapter):
 
     def _interaction_copy(self, interaction: Interaction, screens: ScreenCopies) -> Interaction:
         copy = Interaction(interaction.name, interaction.sequential_order)
+        copy.identity = interaction.identity
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
         return copy
@@ -172,6 +177,7 @@ class UxMap(UxNode, FormatAdapter):
     def _content_type_copy(self, content_type: ContentType, order: int) -> ContentType:
         """content_type as one of this map's own, at order."""
         copy = self.content_type_type(content_type.name, order)
+        copy.identity = content_type.identity
         copy.hierarchy = content_type.hierarchy
         copy.key_actions = list(content_type.key_actions)
         return copy
@@ -179,6 +185,7 @@ class UxMap(UxNode, FormatAdapter):
     def _nav_component_copy(self, nav: NavComponent, screens: ScreenCopies, order: int) -> NavComponent:
         """nav as one of this map's own, at order, reaching the copies of the screens it reaches."""
         copy = self.nav_component_type(nav.name, order)
+        copy.identity = nav.identity
         copy.ux_type = nav.ux_type
         copy.destinations = [screens[id(screen)] for screen in nav.destinations if id(screen) in screens]
         return copy
@@ -186,6 +193,7 @@ class UxMap(UxNode, FormatAdapter):
     def _transition_copy(self, transition: Transition, screens: ScreenCopies, order: int) -> Transition:
         """transition as one of this map's own, at order, joining the copies of the screens it joins."""
         copy = self.transition_type(transition.name, order)
+        copy.identity = transition.identity
         copy.trigger, copy.nav_type = transition.trigger, transition.nav_type
         return copy.joining(screens.get(id(transition.from_screen)), screens.get(id(transition.to_screen)))
 
