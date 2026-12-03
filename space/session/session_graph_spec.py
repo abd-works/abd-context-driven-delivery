@@ -86,6 +86,24 @@ def _read_once(read):
         home.close()
 
 
+def _folds_of_many_classes(trees_first: bool) -> tuple:
+    """How many folds the viewer is answered for the board file of many classes, and the seconds that answer took, read
+    once on a session of its own: once the file's own read is made, as the Files app's first open makes it, or once the
+    page read its trees (trees_first)."""
+
+    def read(session):
+        (Path(session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
+        if trees_first:
+            session.graph_trees([TICKET_FILE, BOARD_FILE])
+        else:
+            session.file(BOARD_FILE, folds=True).folds
+        started = time.perf_counter()
+        folds = session.file(BOARD_FILE, folds=True).folds
+        return len(folds), time.perf_counter() - started
+
+    return _read_once(read)
+
+
 def _counting_builds(session) -> list:
     """The builds session's graph runs from now on, each task appended to the list answered as it runs."""
     build = session.graph.build
@@ -294,31 +312,25 @@ with description("a session's graph"):
     # A read names the same file on every node it holds, so a file of many classes asks for its own place on disk once,
     # not once a node: on Windows each look-up costs a millisecond, and a story test's read holds thousands of nodes.
     with context("asked, as the viewer asks, for the folds of a file of many classes"):
-        with before.each:
-            (Path(self.session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
-            # The file's own read is made once, as the Files app's first open makes it; the example reads the folds again.
-            self.session.file(BOARD_FILE, folds=True).folds
+        with before.all:
+            # The file's own read is made once, as the Files app's first open makes it; the folds are read again.
+            self.count, self.seconds = _folds_of_many_classes(trees_first=False)
 
         with it("should answer a fold for each class and each of its operations"):
-            expect(len(self.session.file(BOARD_FILE, folds=True).folds)).to(equal(MANY_CLASSES * 3))
+            expect(self.count).to(equal(MANY_CLASSES * 3))
 
         with it("should answer them within the time a viewer waits"):
-            started = time.perf_counter()
-            self.session.file(BOARD_FILE, folds=True).folds
-            expect(time.perf_counter() - started).to(be_below(FOLDS_WAIT_SECONDS))
+            expect(self.seconds).to(be_below(FOLDS_WAIT_SECONDS))
 
     # A file's folds are the classes and members the session's graph holds for it, with their lines: a viewer opening a
     # file once the page read its trees reads them from that graph, not from a read of its own, which reads every file
     # its practices link it to, such as a story test's whole story map.
     with context("asked, as the viewer asks, for the folds of a file of many classes once the page read its trees"):
-        with before.each:
-            (Path(self.session.checkout.root) / BOARD_FILE).write_text(MANY_CLASSES_TEXT, encoding="utf-8")
-            self.session.graph_trees([TICKET_FILE, BOARD_FILE])
+        with before.all:
+            self.count, self.seconds = _folds_of_many_classes(trees_first=True)
 
         with it("should answer a fold for each class and each of its operations"):
-            expect(len(self.session.file(BOARD_FILE, folds=True).folds)).to(equal(MANY_CLASSES * 3))
+            expect(self.count).to(equal(MANY_CLASSES * 3))
 
         with it("should answer them within the time a viewer waits"):
-            started = time.perf_counter()
-            self.session.file(BOARD_FILE, folds=True).folds
-            expect(time.perf_counter() - started).to(be_below(FOLDS_WAIT_SECONDS))
+            expect(self.seconds).to(be_below(FOLDS_WAIT_SECONDS))

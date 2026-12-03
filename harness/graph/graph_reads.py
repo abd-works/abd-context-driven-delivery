@@ -23,6 +23,28 @@ if TYPE_CHECKING:
     from harness.graph.saved_graph import SavedGraph
 
 
+class JoinedRefresh:
+    """The after-edit refreshes waiting for one graph, built where apart says, carried out as one: the first of them to
+    take the graph refreshes the files of every check that joined it (checks) in one build and answers each, so the
+    rest find it done (taken). A build that fails fails each of them (failure)."""
+
+    def __init__(self, apart: bool) -> None:
+        self.apart = apart
+        self.checks: list[CheckedFiles] = []
+        self.taken = False
+        self.failure: Exception | None = None
+
+    @property
+    def paths(self) -> list[str]:
+        """The files of every check that joined, each once."""
+        return list(dict.fromkeys(path for check in self.checks for path in check.paths))
+
+    def answer(self) -> None:
+        """Pass on the failure of the build that carried the refresh out, when it failed."""
+        if self.failure is not None:
+            raise self.failure
+
+
 class GraphReads:
     """The reads a call asks of one graph, which the graph makes once and keeps (``graph.reads``): open it on a folder,
     with or without its saved graph; load the practices chosen, from the saved graph when it holds them; read only the
@@ -43,6 +65,8 @@ class GraphReads:
         # A call waiting here for another call's build holds no interpreter, so the slow-call watch does not count it.
         self.changing = WaitedLock()
         self._stale_because: GraphRebuilt | None = None
+        self._joining = threading.Lock()
+        self._waiting: dict[bool, JoinedRefresh] = {}
 
     @property
     def stale_because(self) -> GraphRebuilt | None:
@@ -233,13 +257,52 @@ class GraphReads:
             graph.scope = LoadScope(graph.scope.folder)
             self.load(False, apart)
 
-    def refreshed(self, paths: list[str], checked: Path, apart: bool = False) -> None:
+    def refreshed(self, paths: list[str], checked: Path, apart: bool = False, joins: bool = False) -> None:
         """Refresh the graph with exactly the files at paths and write the nodes read from them, as they save, at
         checked, as one change: no other call's load or refresh comes between the two, so a call that checks the files
         it names sees the graph its own refresh left, whatever other calls in the session do at the same time. The build
-        writes them, in its worker when apart, so the server answering chats never serialises them."""
+        writes them, in its worker when apart, so the server answering chats never serialises them.
+
+        A refresh that joins, as the check after each edit asks, joins the refreshes waiting for the graph that join
+        too (``JoinedRefresh``): the first of them to take the graph refreshes every waiting one's files in one build and
+        writes each one's own nodes at its own checked file, so a burst of edits that arrive while another refresh runs
+        costs one more build, not one for each edit (defect #129)."""
+        if not joins:
+            with self.changing:
+                self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
+            return
+        joined = self._join(CheckedFiles(paths, checked), apart)
         with self.changing:
-            self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
+            self._carry_out_joined(joined)
+        joined.answer()
+
+    def _join(self, checked: CheckedFiles, apart: bool) -> JoinedRefresh:
+        """The joined refresh waiting for the graph, built where apart says, with checked added to it; a new one when
+        none waits."""
+        with self._joining:
+            joined = self._waiting.setdefault(apart, JoinedRefresh(apart))
+            joined.checks.append(checked)
+            return joined
+
+    def _carry_out_joined(self, joined: JoinedRefresh) -> None:
+        """Carry out joined, unless a refresh that joined it already has: one refresh of every waiting check's files,
+        then each check's own nodes written at its file. A refresh that arrives from now on waits for the next one."""
+        with self._joining:
+            if joined.taken:
+                return
+            joined.taken = True
+            if self._waiting.get(joined.apart) is joined:
+                del self._waiting[joined.apart]
+        checks = joined.checks
+        try:
+            if len(checks) == 1:
+                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart))
+                return
+            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart))
+            for check in checks:
+                check.write(self._graph)
+        except Exception as failure:
+            joined.failure = failure
 
     def apply_overlays(self, overlays: list[str], apart: bool) -> Graph:
         """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them; answer the

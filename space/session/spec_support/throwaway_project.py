@@ -15,6 +15,10 @@ from harness.mcp.cdd_home import CDD_HOME_ENV
 from space.session.sessions import SERVED_SESSIONS
 
 
+# Claude Code's settings folder, where a chat's transcript is looked for (``harness.process.claude_chat_process``).
+CLAUDE_CONFIG_ENV = "CLAUDE_CONFIG_DIR"
+
+
 class _FolderSweeper:
     """Removes the folders specs are done with on a thread of its own, so an example does not wait while its project is
     deleted: deleting a project's folders took a tenth of a board spec's time. The run waits for every folder to go
@@ -83,18 +87,24 @@ class ExampleHome:
     Every switch reads ``open-sessions.json`` under the cdd home and, writing it, looks for the folder of every entry it
     holds. A spec whose examples each switch in a throwaway project of their own leaves an entry for each in a home the
     whole run shares, so each switch is slower than the one before; a home of the example's own holds only what that
-    example opened."""
+    example opened.
+
+    It names an empty Claude Code settings folder of its own too (``CLAUDE_CONFIG_DIR``): a call from a named chat looks
+    for that chat's transcript there, and in the person's own folder that search reads every project they have, which is
+    slow and reads data no example should."""
 
     def __init__(self) -> None:
-        self._saved = os.environ.get(CDD_HOME_ENV)
+        self._saved = {name: os.environ.get(name) for name in (CDD_HOME_ENV, CLAUDE_CONFIG_ENV)}
         self.folder = Path(tempfile.mkdtemp(prefix="cdd-example-home-"))
         os.environ[CDD_HOME_ENV] = str(self.folder)
+        os.environ[CLAUDE_CONFIG_ENV] = str(self.folder / "claude")
 
     def close(self) -> None:
-        if self._saved is None:
-            os.environ.pop(CDD_HOME_ENV, None)
-        else:
-            os.environ[CDD_HOME_ENV] = self._saved
+        for name, saved in self._saved.items():
+            if saved is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = saved
         shutil.rmtree(self.folder, ignore_errors=True)
 
 

@@ -331,8 +331,9 @@ test.describe('Delete Ticket', () => {
     })
     await step(page, 'When the Person deletes Gift cards', async () => {
       await backlogCard(page, 'Gift cards').getByRole('button', { name: 'Show Gift cards' }).click()
-      page.once('dialog', dialog => void dialog.accept())
       await backlogCard(page, 'Gift cards').getByRole('button', { name: 'Delete' }).click()
+      // The board asks in its own Delete dialog before a file is removed.
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     })
     await step(page, 'Then the Backlog shows Returns and refunds and not Gift cards', async () => {
       await expect(backlogCard(page, 'Gift cards')).toHaveCount(0)
@@ -350,8 +351,9 @@ test.describe('Delete Ticket', () => {
     })
     await step(page, 'When the Person deletes Gift cards', async () => {
       await backlogCard(page, 'Gift cards').getByRole('button', { name: 'Show Gift cards' }).click()
-      page.once('dialog', dialog => void dialog.accept())
       await backlogCard(page, 'Gift cards').getByRole('button', { name: 'Delete' }).click()
+      // The board asks in its own Delete dialog before a file is removed.
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     })
     await step(page, 'Then the Backlog shows neither Gift cards nor Returns and refunds', async () => {
       await expect(backlogCard(page, 'Gift cards')).toHaveCount(0)
@@ -370,8 +372,9 @@ test.describe('Delete Ticket', () => {
     await step(page, 'When the Person deletes Returns and refunds', async () => {
       const childRow = backlogCard(page, 'Gift cards').locator('[data-child-item="Returns and refunds"]')
       await childRow.click()
-      page.once('dialog', dialog => void dialog.accept())
       await childRow.getByRole('button', { name: 'Delete' }).click()
+      // The board asks in its own Delete dialog before a file is removed.
+      await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     })
     await step(page, 'Then the Backlog shows Gift cards with no children', async () => {
       await expect(backlogCard(page, 'Gift cards')).toBeVisible()
@@ -385,7 +388,7 @@ test.describe('Delete Ticket', () => {
 })
 
 test.describe('Tag Ticket Session', () => {
-  const tagsOf = (page: Page, ticket: string) => card(page, ticket).locator(':scope > .ticket-tags .ticket-tag')
+  const tagsOf = (page: Page, ticket: string) => card(page, ticket).locator(':scope > .commentable > .ticket-tags .ticket-tag')
 
   test("Tag a ticket's session", async ({ page }) => {
     await step(page, 'Given the ticket pet-visits has no tags', async () => {

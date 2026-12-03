@@ -60,6 +60,7 @@ class Validate(GuidanceAction):
         graph: bool | str | list[str] | None = None,
         paths: list[str] | None = None,
         judge_all: bool = False,
+        edited_only: bool = False,
     ) -> str:
         """Check artifacts against rules.
         rule: the name of one rule to check, such as verb-noun-format. A name none of the listed guidance checks is refused. Omit it to walk each guidance's rules.
@@ -73,10 +74,13 @@ class Validate(GuidanceAction):
         all runs over the whole working copy whatever paths are given, and what it finds outside them is reported, marked.
         judge_all: true to run the judged pass, which lists for the judge the candidates of the judged rules of scope all,
         over the whole working copy. Without it those rules list their candidates inside paths only; checked rules run on
-        every validate."""
+        every validate.
+        edited_only: true to check paths alone, as the check after each edit does: the session's graph refreshes just
+        them as it stands, without reading the whole working copy first, so a rule of scope all compares them only with
+        what the graph already holds. judge_all still reads the whole."""
         self._work_on(guidance)
         self._rule = self._rule_named(rule)
-        self._check(NamedToCheck(paths, graph, self.call, judge_all))
+        self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))
         report = self._report(graph_named=bool(graph))
         return self._saved(report)
 

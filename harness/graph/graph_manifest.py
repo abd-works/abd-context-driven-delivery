@@ -65,7 +65,7 @@ def content_hash(path: Path) -> str:
 
 
 class FileState:
-    """<<Value Object>> One candidate file as a file key keeps it: its size, its modification time in nanoseconds, and
+    """One candidate file as a file key keeps it: its size, its modification time in nanoseconds, and
     the hash of its content."""
 
     def __init__(self, size: int, mtime_ns: int, content_hash: str) -> None:
@@ -203,7 +203,7 @@ class FileKey:
 
 
 class GitKey:
-    """<<Value Object>> What a checkout's git says of the state of its files: the hashes of its own ``HEAD`` and
+    """What a checkout's git says of the state of its files: the hashes of its own ``HEAD`` and
     ``index``, what HEAD names, and the commit HEAD names. A linked worktree's ``.git`` is a file naming its own git
     folder, which holds its HEAD and index; its refs are in the main clone's git folder (*GitFolder*). A folder in no
     checkout has the empty key."""
@@ -303,7 +303,7 @@ class CodeFingerprint:
 
 
 class GraphKey:
-    """<<Value Object>> What makes a saved graph the graph this code would make: the shape it was saved in, the
+    """What makes a saved graph the graph this code would make: the shape it was saved in, the
     fingerprint of the code that made it, each practice by key with the folder it was read from, and the overlays
     applied. A key that differs gives the reasons the whole graph is made again."""
 

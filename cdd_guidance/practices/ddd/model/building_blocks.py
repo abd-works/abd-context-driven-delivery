@@ -195,7 +195,6 @@ class Entity(DomainClass):
 
     def __init__(self, name: str = "", sequential_order: int = 0, member_lines: list[str] | None = None, **kwargs) -> None:
         super().__init__(name, sequential_order, **kwargs)
-        self.identity = []
         self.is_root = False
         self.aggregate = None
         self.invariant_objects = []

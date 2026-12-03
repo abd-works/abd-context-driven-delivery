@@ -32,6 +32,7 @@ from cdd_guidance.practices.stories.model.markdown.scenario_parts import StorySe
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement, ThinSlice
 from harness.guidance.practice_formats import OnFile, Written
+from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Examples, Step, StoryNode
@@ -66,9 +67,10 @@ class MarkdownScenario(Scenario):
         self.read_lines: Optional[List[ReadLine]] = None
 
     def heading(self, marks: str) -> str:
-        """`### Scenario: name`, or `### Scenario Outline: name` for an outline, at the heading level marks gives."""
+        """`### Scenario: name`, or `### Scenario Outline: name` for an outline, at the heading level marks gives,
+        carrying the scenario's identity (``IdentityMark``) when a format gave it one."""
         kind = "Scenario Outline" if self.is_outline else "Scenario"
-        return f"{marks} {kind}: {self.name}"
+        return IdentityMark(f"{marks} {kind}: {self.name}").on(self.identity)
 
     def lines(self) -> List[str]:
         """This scenario as markdown: its heading, its own backgrounds, its steps in Given, When, Then order, and its
@@ -158,7 +160,7 @@ class MarkdownStory(Story):
         written anew where the model changed them; a story not read from a document is written as its heading, then its
         section as its own scenarios file writes it."""
         if self.read_lines is None:
-            return "\n".join([f"# Story: {self.name}", "", *self._scenario_section_lines()]).rstrip() + "\n"
+            return "\n".join([self._story_heading("#"), "", *self._scenario_section_lines()]).rstrip() + "\n"
         held = [line.node for line in self.read_lines if isinstance(line, HeldLines)]
         out = [written_lines(self.read_lines, self.scenarios)]
         out.extend(self._as_markdown(scenario).document_text() for scenario in self.scenarios if not any(scenario is node for node in held))
@@ -166,7 +168,12 @@ class MarkdownStory(Story):
 
     def heading_written(self, read: HeadingLine) -> str:
         """Its heading as read while it says the same name, else written anew."""
-        return read.text if read.said == self.name else f"# Story: {self.name}\n"
+        return read.text if read.said == self.name else f"{self._story_heading('#')}\n"
+
+    def _story_heading(self, marks: str) -> str:
+        """`# Story: name` at the heading level marks gives, carrying the story's identity, the one its line on the
+        story map carries, when a format gave it one."""
+        return IdentityMark(f"{marks} Story: {self.name}").on(self.identity)
 
     def _as_markdown(self, scenario: Scenario) -> MarkdownScenario:
         """The scenario as markdown writes it: itself when it is one, else a markdown copy of it."""
@@ -177,7 +184,7 @@ class MarkdownStory(Story):
         scenarios share, its backgrounds, then its scenarios, each domain term a step names linked as the notes link
         it."""
         lines = [self.front_matter, ""] if self.front_matter else []
-        lines.extend([f"## Story: {self.name}", ""] if self.name else [])
+        lines.extend([self._story_heading("##"), ""] if self.name else [])
         lines.extend([self.notes, ""] if self.notes else [])
         links = DomainTermLinks(self.notes)
         lines.extend(links.linked(line) if STEP_LINE.match(line) else line for line in self._template_lines())
@@ -294,7 +301,7 @@ def _outlined(node: "StoryNode", heading: Optional[str]) -> List[str]:
     changed them; heading is none for the story map, whose lines above its first epic have none."""
     if node.outline is not None:
         return node.outline.written(node, heading)
-    return [*([heading] if heading is not None else []), *described(node.description_text)]
+    return [*([IdentityMark(heading).on(node.identity)] if heading is not None else []), *described(node.description_text)]
 
 
 class MarkdownEpic(Epic):
@@ -308,7 +315,7 @@ class MarkdownEpic(Epic):
     def heading_written(self, read: HeadingLine) -> str:
         """The heading of the scenarios document that names this epic, as read while it names it, else anew."""
         level, name = read.said
-        return read.text if name == self.name else f"# {level}: {self.name}\n"
+        return read.text if name == self.name else IdentityMark(f"# {level}: {self.name}\n").on(self.identity)
 
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This epic as outline headings at level, every heading at column 0 so it has an anchor to link to: its

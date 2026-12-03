@@ -248,19 +248,26 @@ class FileComments:
     """Comment on lines of a session's files, send the comments to a chat, and clear the ones the chat has processed.
     The comments are kept in the session's work folder, so they stay when a page reloads."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session | None, named: str = "") -> None:
         self._session = session
+        self._named = named
 
     @classmethod
     @tool_subject
     def load(cls, session: str, *, call: ToolCall) -> FileComments:
-        """The file comments of the session whose session.json is session, a path from the project the call names."""
-        return call.session_named(session).file_comments
+        """The file comments of the session whose session.json is session, a path from the project the call names; none
+        for a ticket no session was made for yet, such as a backlog idea, whose comments show as none."""
+        from space.session.session import SessionNotFoundError
+
+        try:
+            return call.session_named(session).file_comments
+        except SessionNotFoundError:
+            return cls(None, session)
 
     @property
     @data_field
     def session_file(self) -> str:
-        return self._session.session_file_from_project
+        return self._session.session_file_from_project if self._session is not None else self._named
 
     @property
     @data_field
@@ -277,6 +284,8 @@ class FileComments:
     @property
     def _every(self) -> list[FileComment | SubjectComment]:
         """Every comment, on files and on subjects, in the order written."""
+        if self._session is None:
+            return []
         return [Comment.from_record(record) for record in self._file.read().get("comments", [])]
 
     @mcp
@@ -305,7 +314,7 @@ class FileComments:
     @noSessionLog
     def add(self, path: str, start_line: int, end_line: int, text: str) -> FileComments:
         """Comment text on lines start_line to end_line of path, a file named from the project, keeping what those lines hold now; a new comment on the same lines replaces the one there. Returns every comment, the new one last."""
-        added = FileComment(self._session.file(path).range(start_line, end_line), text)
+        added = FileComment(self._held_session.file(path).range(start_line, end_line), text)
         self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
         return self
 
@@ -349,7 +358,7 @@ class FileComments:
     @noSessionLog
     def fix(self, path: str, chat: str, rule: str = "", cross_file: bool = False) -> FileComments:
         """Comment on each place in path, a file named from the project, that a rule breaks, in the words Fix this one comments with, then send those comments to chat, a chat's id, in one prompt for the person to review: only the places of rule when one is named, as the Files app's Fix rule does, else every broken place, as its Fix all does. Places on the same lines share one comment, since a comment on lines replaces the one there. With cross_file, the rules only the whole working copy finds count too, as the file view reads them with it on. Nothing is sent when no such place is broken. Returns every comment."""
-        broken = [found for found in self._session.file(path, rules=True, cross_file=cross_file).violations if not rule or found.violation.rule == rule]
+        broken = [found for found in self._held_session.file(path, rules=True, cross_file=cross_file).violations if not rule or found.violation.rule == rule]
         fixes = _fixes_by_lines(broken)
         if not fixes:
             return self
@@ -382,9 +391,9 @@ class FileComments:
         chat's prompt for the person to edit and send, or straight to the chat once the repository sends fixes directly
         (*FixSending*, the board's Send fixes directly)."""
         prompt = "\n\n".join([*(comment.prompt for comment in sending), f"session={self.session_file}"])
-        message = Chat.load(chat).mailbox.queue(self._session.sessions.fix_sending.kind, prompt).message
+        message = Chat.load(chat).mailbox.queue(self._held_session.sessions.fix_sending.kind, prompt).message
         anchors = {comment.anchor for comment in sending}
-        texts = {path: self._session.session_files.read(path).text for path in {comment.path for comment in sending} if path}
+        texts = {path: self._held_session.session_files.read(path).text for path in {comment.path for comment in sending} if path}
         kept = [comment.sent_in(CommentSending(chat, message, texts.get(comment.path, ""))) if comment.anchor in anchors else comment for comment in self._every]
         self._save(kept)
 
@@ -398,8 +407,17 @@ class FileComments:
         self._file.write({"comments": [comment.record for comment in comments]})
 
     @property
+    def _held_session(self) -> Session:
+        """The session the comments are kept in; refused, by the session.json named, for a ticket with none yet."""
+        if self._session is None:
+            from space.session.session import SessionNotFoundError
+
+            raise SessionNotFoundError(self._named)
+        return self._session
+
+    @property
     def _file(self) -> JsonFile:
-        return JsonFile(Path(self._session.work_folder) / COMMENTS_FILE)
+        return JsonFile(Path(self._held_session.work_folder) / COMMENTS_FILE)
 
 
 # What parts the fixes of two broken places on the same lines in their one comment.

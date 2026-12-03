@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 from harness.annotations.name import Name
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import CodeBody, CodeLanguage, WrittenBlock
+from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.stories.model.story_map import (
     Background,
     Epic,
@@ -255,6 +256,7 @@ class CodeScenario(Scenario, CodeStoryNode):
         written.inside = block.inside_lines
         written.key = self.code_key
         self.written = written
+        self.identity = IdentityComment(written.heading).identity or self.identity
 
 
 class CodeStory(Story, CodeStoryNode):

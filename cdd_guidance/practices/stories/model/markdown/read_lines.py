@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.markdown.markup import MarkdownExample, MarkdownStep, step_line
+from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step
@@ -114,7 +115,7 @@ class SectionSteps:
         if as_read is not None:
             return as_read
         indent = "  " if continuation else ""
-        return f"{indent}{step_line(step)}  \n"
+        return f"{IdentityMark(indent + step_line(step)).on(step.identity)}  \n"
 
 
 def written_lines(lines: Sequence[ReadLine], held: Sequence[Any] = ()) -> str:

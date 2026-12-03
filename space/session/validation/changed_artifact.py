@@ -45,10 +45,12 @@ class ChangedArtifact:
         return [fidelity.slug for fidelity in self._checked]
 
     def check(self) -> ChangedArtifact:
-        """Run the graph rules of each fidelity that declares the file on it, as Validate runs them on the file alone."""
+        """Run the graph rules of each fidelity that declares the file on it, as Validate runs them on the file alone:
+        the session's graph refreshes just the file, never reading the whole working copy first, so the check after each
+        edit stays quick however large the session's roots are."""
         declaring = self._declaring()
         for fidelity in declaring:
-            fidelity.actions.validate(paths=[self._path], call=self._call)
+            fidelity.actions.validate(paths=[self._path], edited_only=True, call=self._call)
         self._checked = declaring
         return self
 

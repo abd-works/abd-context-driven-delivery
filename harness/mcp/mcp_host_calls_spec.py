@@ -3,6 +3,7 @@ the chat waits."""
 import asyncio
 import json
 import os
+import shutil
 import socket
 import sys
 import tempfile
@@ -54,14 +55,22 @@ def _list(chat: ChatProtocol) -> list[str]:
 
 
 with description("a cdd server answering a chat's tool calls") as self:
-    # A call logs to the session open in its project, so each example works on its own project.
+    # A call logs to the session open in its project, so each example works on its own project. A chat's transcript is
+    # looked up in Claude Code's settings folder, so each example has an empty one of its own, never the person's.
     with before.each:
         self.project = ThrowawayProject().root
         self.host = McpHost.from_refs((_CALL_OUTCOMES,), repo=str(_REPO), project=str(self.project))
         self.chat = ChatProtocol(self.host)
+        self.own_config = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = tempfile.mkdtemp()
 
     with after.each:
         OPEN_PROJECTS.close_all()
+        shutil.rmtree(os.environ["CLAUDE_CONFIG_DIR"], ignore_errors=True)
+        if self.own_config is None:
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        else:
+            os.environ["CLAUDE_CONFIG_DIR"] = self.own_config
 
     with context("with a tool that answers"):
         with it("should answer with what the tool returned"):

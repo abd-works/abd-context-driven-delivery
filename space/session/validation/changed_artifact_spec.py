@@ -30,6 +30,43 @@ class BuildsAsked:
         build.run = run
 
 
+class WholeHeld:
+    """Each time a session's graph is asked to hold the whole working copy (``GraphReads.hold_whole``), counted, and
+    then held as asked."""
+
+    def __init__(self, session) -> None:
+        self.times = 0
+        reads = session.graph.reads
+        holds = reads.hold_whole
+
+        def hold_whole(apart: bool = False) -> None:
+            self.times += 1
+            holds(apart)
+
+        reads.hold_whole = hold_whole
+
+
+class RefreshesJoining:
+    """Whether each refresh a session's graph carries out for a validate (``GraphReads.refreshed``) joins the refreshes
+    of other checks waiting for the graph, recorded, and then carried out as asked."""
+
+    def __init__(self, session) -> None:
+        self.joins: list[bool] = []
+        reads = session.graph.reads
+        refreshes = reads.refreshed
+
+        def refreshed(paths, checked, apart=False, joins=False) -> None:
+            self.joins.append(joins)
+            refreshes(paths, checked, apart, joins)
+
+        reads.refreshed = refreshed
+
+
+def story_map_of(session):
+    """The story map fidelity the session shows."""
+    return next(fidelity for fidelity in session.guidance.covered if fidelity.slug == "stories-story-map")
+
+
 # The person's answer (2026-11-26): the Files app's file menu validates a file or a folder, through the same check the
 # chat bar runs after an edit.
 with description("ChangedArtifact") as self:
@@ -88,3 +125,45 @@ with description("ChangedArtifact") as self:
 
             with it("should take the whole working copy the first check read, refreshing only the edited file"):
                 expect(self.builds.steps[self.steps_before:]).to(equal(["refresh"]))
+
+    # Defect #117: the check after each edit held the session's graph over the whole working copy before refreshing the
+    # edited file, so on a session rooted at a large checkout every later edit's check queued for minutes behind that load.
+    with context("that checks one edited file"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.whole = WholeHeld(self.session)
+            self.refreshes = RefreshesJoining(self.session)
+            self.checked = self.session.check_changed_artifact(STORY_MAP)
+
+        with after.all:
+            self.project.close()
+
+        with it("should run that fidelity's graph rules on the file"):
+            expect(self.checked.checked).to(equal(["stories-story-map"]))
+
+        with it("should never read the whole working copy, refreshing only the edited file"):
+            expect(self.whole.times).to(equal(0))
+
+        # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
+        with it("should join the refreshes of other after-edit checks waiting for the graph"):
+            expect(self.refreshes.joins).to(equal([True]))
+
+        with context("that is followed by an explicit validate of the same file"):
+            with before.all:
+                story_map_of(self.session).actions.validate(paths=[STORY_MAP])
+
+            with it("should hold the whole working copy, as a validate compares the file with every other"):
+                expect(self.whole.times).to(equal(1))
+
+            with it("should refresh the file alone, joining no after-edit check's refresh"):
+                expect(self.refreshes.joins[-1]).to(equal(False))
+
+        with context("that is followed by an explicit validate that judges all"):
+            with before.all:
+                self.times_before = self.whole.times
+                story_map_of(self.session).actions.validate(paths=[STORY_MAP], judge_all=True)
+
+            with it("should hold the whole working copy"):
+                expect(self.whole.times - self.times_before).to(equal(1))

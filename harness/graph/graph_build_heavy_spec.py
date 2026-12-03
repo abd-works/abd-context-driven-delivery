@@ -413,7 +413,7 @@ with description("the cdd server while several chats refresh the one graph their
         expect(self.probe.loaded).to(equal(_LOADED))
 
     with it("should finish every refresh"):
-        expected = [f'{" ".join(files)}: {{"message": "Refreshed {len(files)} files."}}' for files in _VALIDATED for _round in range(_ROUNDS)]
+        expected = [f'{" ".join(files)}: {{"message": "Refreshed {len(files)} files.", "rebuilt_because": ""}}' for files in _VALIDATED for _round in range(_ROUNDS)]
         expect(sorted(self.probe.refresh_results)).to(equal(sorted(expected)))
 
     with it("should be asked while the refreshes run"):
