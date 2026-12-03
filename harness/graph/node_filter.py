@@ -274,7 +274,7 @@ class _FilterWalk:
         self.found: list[FilteredNode] = []
         self._seen: set[int] = set()
 
-    def visit(self, node: Node, ancestors: list[str]) -> None:
+    def visit(self, node: Node, ancestors: list[Node]) -> None:
         """Collect node, when the filter matches it, and then each node under it."""
         if id(node) in self._seen:
             return
@@ -282,6 +282,6 @@ class _FilterWalk:
         wanted = self._wanted
         if wanted.matches(node):
             self.found.append(FilteredNode(node, ancestors, node.rules.chosen(wanted.violations, list(wanted.rules))))
-        chain = [*ancestors, node.name]
+        chain = [*ancestors, node]
         for child in node.children:
             self.visit(child, chain)

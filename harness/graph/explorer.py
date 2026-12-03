@@ -243,9 +243,10 @@ class Overlay:
 
 
 class FilteredNode(NodeAnswer):
-    """One node a filter matches, with the names above and below it and its rules."""
+    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, and its
+    rules."""
 
-    def __init__(self, node: Node, ancestors: list[str], rules: list[GraphRule]) -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule]) -> None:
         super().__init__(node)
         self._ancestors = list(ancestors)
         self._rules = list(rules)
@@ -253,12 +254,12 @@ class FilteredNode(NodeAnswer):
     @property
     @data_field
     def ancestors(self) -> list[str]:
-        return list(self._ancestors)
+        return [ancestor.node_id for ancestor in self._ancestors]
 
     @property
     @data_field
     def children(self) -> list[str]:
-        return [child.name for child in self._node.children]
+        return [child.node_id for child in self._node.children]
 
     @property
     @data_field

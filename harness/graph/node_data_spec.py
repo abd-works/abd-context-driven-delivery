@@ -5,7 +5,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
-from harness.graph.explorer import ExplorerEntry
+from harness.graph.explorer import ExplorerEntry, FilteredNode
 from harness.graph.graph import Node, Source
 from harness.graph.saved_graph import NodeIdentity
 from harness.installation.data_class import data_field, data_of
@@ -59,3 +59,16 @@ with description("a node of the graph sent as data"):
             with it("should send the node as the graph holds it, without the model's own data"):
                 lamp = Lamp(None, SWITCH_ON, Source("desk/lamp.py", 10, 16))
                 expect(data_of(ExplorerEntry(lamp, label="switch_on"))["node"]).to(equal(data_of(self.switch_on)))
+
+    with context("found by a filter under another node, with one below it"):
+        with before.all:
+            self.lamp = Node(None, NodeIdentity(type="OoadClass", node_id="desk/lamp.py::Lamp", name="Lamp"), Source("desk/lamp.py", 1, 30))
+            self.lamp.children.append(self.switch_on)
+            self.switch_on.children.append(self.light)
+            self.found = data_of(FilteredNode(self.switch_on, [self.lamp], []))
+
+        with it("should name the nodes above it by their ids, which names alone cannot tell apart"):
+            expect(self.found["ancestors"]).to(equal(["desk/lamp.py::Lamp"]))
+
+        with it("should name the nodes below it by their ids"):
+            expect(self.found["children"]).to(equal(["desk/lamp.py::Bulb.light"]))
