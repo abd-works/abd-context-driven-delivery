@@ -281,3 +281,16 @@
 2026-12-03T16:31:02Z tool prompt-queue.move c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-3918
 2026-12-03T16:31:02Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-3922
 2026-12-03T16:31:03Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-3929
+2026-12-03T16:33:56Z tool call-outcomes.close_month
+2026-12-03T16:33:56Z tool call-outcomes.close_month
+2026-12-03T16:36:08Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4177
+2026-12-03T16:36:17Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4178
+2026-12-03T16:37:30Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4219
+2026-12-03T16:40:24Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4309
+2026-12-03T16:42:05Z error session.check_changed_artifact C:\dev\abd-cdd-every-view-reads-the-kno\.sessions\every-view-reads-the-knowledge-graph\session.err 24 c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4309
+2026-12-03T16:42:54Z tool prompt-queue.set_steps c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4321
+2026-12-03T16:42:54Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4323
+2026-12-03T16:43:00Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4333
+2026-12-03T16:47:57Z tool prompt-queue.show c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4333
+2026-12-03T16:47:58Z tool prompt-queue.is_only_talk c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4335
+2026-12-03T16:51:08Z error session.check_changed_artifact C:\dev\abd-cdd-every-view-reads-the-kno\.sessions\every-view-reads-the-knowledge-graph\session.err 181 c02a64d3-e05b-4eb1-831b-3fa764ac3137 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\c02a64d3-e05b-4eb1-831b-3fa764ac3137.jsonl 1-4473
