@@ -30,6 +30,38 @@ then-observes-an-example reads: only there must the Then observe an Example."""
 _WORD_BREAK = re.compile(r"_+|(?<=[a-z0-9])(?=[A-Z])")
 
 
+# The words of a text: each run of letters, digits and underscores, as `\b` bounds a name a step is searched for.
+_WORDS = re.compile(r"\w+")
+
+
+class _ExampleWords:
+    """The examples of a story map indexed by the words of their names, as written and in plain words (``paid order``
+    for ``paid_order``), each name under one of its words. A step's text names an example only when it holds every word of
+    one of those names, since a name found between word boundaries is made of whole words of the text; so the
+    examples to test a step against are those indexed under a word of its text whose words its text all holds, in
+    the order the map holds them."""
+
+    def __init__(self, examples: list["Node"]) -> None:
+        self._indexed: dict[str, list[tuple[int, frozenset[str], "Node"]]] = {}
+        self._wordless: list[tuple[int, "Node"]] = []
+        for order, example in enumerate(examples):
+            spellings = {frozenset(word.lower() for word in _WORDS.findall(name)) for name in (example.name, _WORD_BREAK.sub(" ", example.name))}
+            if frozenset() in spellings:
+                self._wordless.append((order, example))
+                continue
+            for words in spellings:
+                self._indexed.setdefault(min(words), []).append((order, words, example))
+
+    def candidates(self, text_words: set[str]) -> list["Node"]:
+        """The examples a text holding text_words may name, in the map's order."""
+        found = dict(self._wordless)
+        for word in text_words:
+            for order, words, example in self._indexed.get(word, ()):
+                if words <= text_words:
+                    found[order] = example
+        return [found[order] for order in sorted(found)]
+
+
 def _is_markdown(file: str | None) -> bool:
     return Format.from_extension(PurePosixPath(file or "").suffix).name == "markdown"
 
@@ -61,8 +93,15 @@ class ExampleObservations:
         texts = [self.tree.step_body(step)]
         if self.tree.step_phase(step) == "then":
             texts.extend(self.tree.step_body(given) for given in self._givens_of(step))
-        named = [example for example in self.examples if any(self._names(text, example, step) for text in texts)]
+        candidates = self._example_words.candidates({word.lower() for text in texts for word in _WORDS.findall(text or "")})
+        named = [example for example in candidates if any(self._names(text, example, step) for text in texts)]
         return self._of_story_file(step, named)
+
+    @cached_property
+    def _example_words(self) -> "_ExampleWords":
+        """The examples indexed by the words of their names, read once, so a step is tested only against the examples
+        whose every word its text holds rather than against every example on the map."""
+        return _ExampleWords(self.examples)
 
     def _names(self, text: str, example: "Node", step: "Node") -> bool:
         """Whether text names example: by its name as written, or, for an example of step's own story file, by its

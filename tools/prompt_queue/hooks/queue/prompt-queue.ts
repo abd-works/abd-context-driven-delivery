@@ -14,6 +14,10 @@ const GROUPING_TOKENS = 4096
 const SERVERS = ['cdd', 'plugin:cdd:cdd']
 // What play sends when a turn ends: the queue itself rides beside it, in queueContext.
 const ASK_FOR_NEXT = 'Take the next prompt on the queue.'
+// How a plan with parts maps onto the queue, for the note on each message and the standing instructions alike.
+const PLAN_ON_THE_QUEUE =
+  "A plan with parts, such as phases, is one card for each part, in order, never one card listing every part: a part's own items are that card's steps, five at most, and a part with more goes on as a card of its own. " +
+  "The chat's task list mirrors only the card being worked: new work that comes up mid-card, such as a debug fix, is a card of its own or an [interruption] step, never a new task list over that card's steps."
 const QUEUE_INSTRUCTIONS = [
   "This chat's prompt queue: work the person queued for you, in order.",
   'Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.',
@@ -25,6 +29,7 @@ const QUEUE_INSTRUCTIONS = [
   'Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with prompt-queue.set_steps',
   'and take its own card off with prompt-queue.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.',
   'Keep the order done, then being worked, then not started.',
+  PLAN_ON_THE_QUEUE,
   'After you add, assign, move or take off cards, call prompt-queue.show and check what you placed: each card stands once, on the goal or robot you meant,',
   'with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.',
 ].join(' ')
@@ -86,6 +91,9 @@ const decisionWait = atom({ plugin: 'prompt-queue', key: 'decisionWait' } as con
 const plan = atom({ plugin: 'prompt-queue', key: 'plan' } as const, [] as PromptStep[])
 /** Whether the mod has seen the agent set its task list; until it has, the agent is told to keep the steps itself. */
 const isPlanSeen = atom({ plugin: 'prompt-queue', key: 'isPlanSeen' } as const, false)
+/** Whether the agent's task list is a side task's, new work started while a card is worked: until the card's own task
+ * list comes back, the side task's steps stay off the card. */
+const isSideTaskRunning = atom({ plugin: 'prompt-queue', key: 'isSideTaskRunning' } as const, false)
 /** The cards whose steps are shown under them. */
 const openSteps = atom({ plugin: 'prompt-queue', key: 'openSteps' } as const, [] as string[])
 /** The cards whose finished steps are shown rather than folded into one line. */
@@ -305,7 +313,9 @@ async function queueForRobot($: EngineInterface, text: string, robot: string): P
 }
 
 /** Where the model put one piece of a draft: a task of the goal whose id it names, or a card of its own. */
-type DraftPlace = { goal?: string; card?: string; text?: string }
+type DraftPlace = { goal?: string; card?: string; text?: string; steps?: unknown }
+// The most steps a card is planned in: a part that needs more is split into cards of its own.
+const MOST_STEPS = 5
 
 /** What /queue did with what it was given: whether the work is on the queue, and what it says about it. */
 type QueueCommandResult = { isPlaced: boolean; said: string }
@@ -332,9 +342,33 @@ async function placeDraftPiece($: EngineInterface, goals: QueuedPrompt[], place:
     await changeQueue($, 'add_interruption', { prompt: place.goal, text: place.text })
     return
   }
-  if (place.card) {
-    await changeQueue($, 'add', { text: place.card })
+  if (!place.card) {
+    return
   }
+  const chunks = stepChunksOf(place)
+  for (const [at, steps] of (chunks.length > 0 ? chunks : [[]]).entries()) {
+    await addCardWithSteps($, at === 0 ? place.card : `${place.card} (continued ${at + 1})`, steps)
+  }
+}
+
+/** A card added at the bottom of the queue, given steps when it has any, each not started. */
+async function addCardWithSteps($: EngineInterface, text: string, steps: string[]): Promise<void> {
+  if (!(await changeQueue($, 'add', { text }))) {
+    return
+  }
+  const added = (await read($, queue)).prompts.at(-1)
+  if (steps.length > 0 && added) {
+    await changeQueue($, 'set_steps', { prompt: added.id, steps: steps.map(step => ({ text: step, state: 'pending' })) })
+  }
+}
+
+/** The steps a placed card was given, as texts, in runs of five at most: a card shows a part's major steps, and a part
+ * with more goes on as a card of its own after it, so no step is dropped and no two parts share a card. */
+function stepChunksOf(place: DraftPlace): string[][] {
+  const steps = (Array.isArray(place.steps) ? place.steps : []).filter((step): step is string => typeof step === 'string' && step.trim() !== '')
+  const chunks: string[][] = []
+  for (let at = 0; at < steps.length; at += MOST_STEPS) chunks.push(steps.slice(at, at + MOST_STEPS))
+  return chunks
 }
 
 function placingPrompt(draft: string, goals: QueuedPrompt[]): string {
@@ -344,6 +378,10 @@ function placingPrompt(draft: string, goals: QueuedPrompt[]): string {
     'Decide where it belongs, reading this conversation. It may hold several pieces of work; place each one.',
     'A piece about a goal on the queue becomes a task of that goal: {"goal": "<id>", "text": "<the task, short>"}.',
     'A piece no goal covers becomes a card of its own, a short title of the goal: {"card": "<text>"}.',
+    'A plan with parts, such as phases or numbered stages, is one card for each part, in the order they run, never one ' +
+      "card listing every part: each card's title names its part, and its steps are that part's own items, five at most: " +
+      '{"card": "<the part, short>", "steps": ["<a step>", ...]}. A part with more than five items is split into cards ' +
+      'of its own, never merged into another part.',
     'The goals on the queue:',
     ...goals.map(goalLineOf),
     'Answer with only a JSON array of those objects.',
@@ -758,6 +796,7 @@ function sentNoteOf(chat: string, working: string | undefined, goals: QueuedProm
     `1. Only talk (a question, an answer, a complaint or a comment): answer it, and put nothing on the queue.`,
     `2. Work for a goal on the queue${working ? `, such as the one being worked, [${working}]` : ''}: file it there with prompt-queue.add_interruption, as a short clean step.`,
     '3. New work no goal covers: queue it with prompt-queue.add as a card of its own, titled as a short statement of the goal in plain words, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps with prompt-queue.set_steps as you add it.',
+    PLAN_ON_THE_QUEUE,
     `Pass chat "${chat}" to every prompt-queue call. A block the Claude app puts before the message, such as <artifact-view-context>, is a viewer's state, not the person's words: never put any of it in a title or a step.`,
     'Then call prompt-queue.show and check that what you placed stands once, where you meant it. The goals on the queue:',
     ...goals.map(goalLineOf),
@@ -827,8 +866,37 @@ export function robotsOf(goals: QueuedPrompt[], described: SubAgentTask[]): SubA
 /** One `update_plan` call: the agent's task list follows it and is copied whole onto the prompt being worked. */
 export async function followPlan($: EngineInterface, call: PlanCall): Promise<void> {
   await update($, isPlanSeen, () => true)
+  if (await isSideTask($, call)) {
+    await fileSideTask($, call)
+    return
+  }
+  if (Array.isArray(call.items)) {
+    await update($, isSideTaskRunning, () => false)
+  }
+  if (await read($, isSideTaskRunning)) {
+    return
+  }
   await update($, plan, steps => keptInterruptions(steps, nextPlan(steps, call)))
   await copyPlanOntoWorkingPrompt($)
+}
+
+/** Whether a new task list is for new work, such as a debug fix started mid-card, while a card with steps is worked:
+ * the task list's scope says new_task, and the card's steps are the card's own plan, which the side task must not
+ * replace. */
+async function isSideTask($: EngineInterface, call: PlanCall): Promise<boolean> {
+  return call.scope === 'new_task' && Array.isArray(call.items) && (await read($, askedAbout)) !== '' && (await read($, plan)).length > 0
+}
+
+/** A side task goes on the card being worked as one interruption step naming its first step and how many it has, so
+ * the card shows the detour without losing its own steps; the side task's later changes stay off the card. */
+async function fileSideTask($: EngineInterface, call: PlanCall): Promise<void> {
+  await update($, isSideTaskRunning, () => true)
+  const steps = nextPlan([], call)
+  const first = steps[0]?.text ?? 'new work'
+  const text = `Side task: ${first} (${steps.length} steps)`
+  await changeQueue($, 'add_interruption', { prompt: await read($, askedAbout), text })
+  // The card's own task list keeps the interruptions it does not list, so the step stays when that list comes back.
+  await update($, plan, kept => [...kept, { text: `${INTERRUPTION_MARK} ${text}`, state: 'pending' }])
 }
 
 /** A new task list keeps the person's interruptions it does not list, so a message sent mid-work is not lost. */
@@ -851,6 +919,11 @@ export async function followTakenPrompt($: EngineInterface, call: { prompt?: unk
 
 /** A wrapped-up turn finished its task list: every step of the prompt being worked is done. */
 export async function finishPlan($: EngineInterface): Promise<void> {
+  // A side task's turn ending finishes the side task, not the card it interrupted, whose own steps stay as they were.
+  if (await read($, isSideTaskRunning)) {
+    await update($, isSideTaskRunning, () => false)
+    return
+  }
   if ((await read($, plan)).length === 0) {
     return
   }

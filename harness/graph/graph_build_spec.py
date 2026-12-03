@@ -42,3 +42,25 @@ with describe("a graph build that does not ask for a worker process"):
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=False))):
                 self.graph.build.run(self.task)
             expect(self.places).to(equal(["in process"]))
+
+
+# Reported 2026-12-02 from pml-web: a render's graph build failed with "the graph build's worker process exited with
+# 4294967295:" and nothing after it. A repin had stopped the cdd server, which ended the worker from outside.
+with describe("a graph build whose worker process did not finish"):
+    with context("that was ended from outside, as a stop of the cdd server ends it"):
+        with it("says so and that the call can run again, rather than showing a bare exit code"):
+            from harness.graph.graph_build import GraphBuildFailed
+
+            failed = GraphBuildFailed(4294967295, "")
+            expect([str(failed).startswith("the graph build's worker process was ended before it finished"), "run the call again" in str(failed)]).to(equal([True, True]))
+
+        with it("reads a signal's negative exit code the same way"):
+            from harness.graph.graph_build import GraphBuildFailed
+
+            expect(str(GraphBuildFailed(-9, "")).startswith("the graph build's worker process was ended before it finished")).to(equal(True))
+
+    with context("that failed with an error of its own"):
+        with it("shows the exit code and the worker's error"):
+            from harness.graph.graph_build import GraphBuildFailed
+
+            expect(str(GraphBuildFailed(1, "KeyError: 'Story'"))).to(equal("the graph build's worker process exited with 1:\nKeyError: 'Story'"))

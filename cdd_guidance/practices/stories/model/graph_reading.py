@@ -134,11 +134,21 @@ class StoriesReading(PracticeReading):
     def read_with(self, files: list[Path]) -> list[Path]:
         """Every file Stories' nodes were read from, when one of files is a story map, a scenarios file, a story test,
         or a file one of its nodes was read from: a story takes its scenarios from its story tests and its place from
-        the map, so a refresh of one of them reads them all, as the load did. A refresh of any other file reads none."""
+        the map, so a refresh of one of them reads them all, as the load did. A story map reads with it, too, the story
+        files its stories are written in (``_story_files_of``), so a graph that held none of them, such as one a render
+        of the map refreshes with only the map, links its stories to their files. A refresh of any other file reads
+        none."""
         held = self._files_held()
         if not any(path in held or self._is_story_file(path) for path in files):
             return []
-        return sorted(held)
+        return sorted(held.union(*(self._story_files_of(path) for path in files if is_story_map_file(path))))
+
+    def _story_files_of(self, story_map: Path) -> set[Path]:
+        """The files the stories of the map at story_map are written in: the markdown scenarios files and the story tests
+        in code in the folders its story files sit in (its own folder and, for a project's ``.context``, the
+        ``story_tests`` beside it)."""
+        scenarios = StoryMapFiles(story_map).scenario_files_below()
+        return {path.resolve() for path in [*scenarios, *self._story_files().code_story_files_in(story_map.parent)]}
 
     def _files_held(self) -> set[Path]:
         """The files Stories' nodes in the graph were read from, a file that is gone since among them."""

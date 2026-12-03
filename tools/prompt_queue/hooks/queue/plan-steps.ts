@@ -4,7 +4,7 @@ import type { PromptStep, StepState } from '../../types'
 type PlanItem = { content?: unknown; status?: unknown }
 
 /** What one `update_plan` call says: the whole list, or a move along the list already set. */
-export type PlanCall = { items?: unknown; advance?: unknown; done?: unknown; start?: unknown }
+export type PlanCall = { items?: unknown; advance?: unknown; done?: unknown; start?: unknown; scope?: unknown }
 
 /** The tool the desktop app's task list is set and advanced with, under whatever server name the app gives it. */
 export const PLAN_TOOL = /^mcp__.*__update_plan$/

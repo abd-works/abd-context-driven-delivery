@@ -1,0 +1,126 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "c76a75c897c8",
+      "text": "When a call holds a cdd server thread past its budget, send the chat a diagnose-and-fix request: run session diagnostics on the slow call, find the fix, and push it to main (or open a pull request without permission)",
+      "steps": [
+        {
+          "text": "Find where the server times a chat's call",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Enforce worker processes in code: a graph build for a chat's call always runs in a worker process",
+          "state": "done"
+        },
+        {
+          "text": "Spec and write the over-budget watch in the server",
+          "state": "done"
+        },
+        {
+          "text": "Chat side: send the diagnose-and-fix request",
+          "state": "done"
+        },
+        {
+          "text": "Push to main (722d8f608), repin stable; unit tier running",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "0838df353269",
+      "text": "Story explorer on the design canvas (from the pml-web chat): dock the class boxes at the bottom of the window, not along the top, and add a filter toggle that, when on, shows in each class box only the rows, properties and operations the clicked story or step uses. Canvas: https://claude.ai/artifact/Fc2xX9jw1rZR3Mu737V4zC (ux/design-canvas/version-7/project/canvas.json in C:\\dev\\paradise-mobile\\pml-web); screenshot C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\7473be23eb6d9194\\762101da-1f3d-4615-b612-13923fec9b3a\\images\\1.png",
+      "steps": [
+        {
+          "text": "Find the class boxes and filter in canvas code: pml-web's copy docks them on top; CDD's docks them at the bottom",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Explorer in a left column, screens to its right, boxes along the bottom",
+          "state": "done"
+        },
+        {
+          "text": "Add the in-scope filter toggle, with scenarios, story test and specs; pushed 51b42918d",
+          "state": "done"
+        },
+        {
+          "text": "Repin the dev lane to 51b42918d; the pml-web chat re-renders and publishes its canvas",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "01602365f6b1",
+      "text": "Story explorer (from the pml-web chat): the picked step group shows no visible marking. Give it a darker orange border, thick on the left and thin on the top and bottom, with no fill; check the picked scenario and example rows still read the same way; then tell the pml-web chat the commit and lane",
+      "steps": [
+        {
+          "text": "See the picked step in a browser before: only its scenario box's edges, .sm-row.sm-box outranked .sm-step-on",
+          "state": "done"
+        },
+        {
+          "text": "Darker orange border (#B8420F), thick left, thin top and bottom, no fill",
+          "state": "done"
+        },
+        {
+          "text": "Checked picked step and scenario row in the browser after",
+          "state": "done"
+        },
+        {
+          "text": "Pushed 5aec79fab, stable lane repinned; told pml-web the dev lane lacks it",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "fd5145fc5929",
+      "text": "pml-web's canvas render problems (from the pml-web chat): the walk lists 198 values left out or actions that leave the screen unchanged (version-7 accepted 8), mostly the discount screens not showing the time-limited and affiliate lines yet; Apply Voucher's outlines are read with rows named after the examples module's exports (enteredVoucher, dollarsIn, draftCart, seedPlanCatalog); and Install Esim has no shared story, so its fixture does not load",
+      "steps": [
+        {
+          "text": "Apply Voucher outline rows: the scenario's examples edges hold the module's exports (dollarsIn, seedCheckoutReadyCustomer) beside the table rows; list only table rows",
+          "state": "pending"
+        },
+        {
+          "text": "Install Esim: no shared story, so its fixture does not load",
+          "state": "pending"
+        },
+        {
+          "text": "Walk findings, 187 after the UX-map fix: 138 steps missing a value, 57 unchanged-screen actions; sort screen and fixture gaps from canvas defects",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the CDD defects with failing specs first; push and repin",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "aa93ff919792",
+      "text": "Fix the failing Stories rule example on main: cdd_guidance/practices/stories/rules/stories_examples_spec.py, then-observes-an-example finds no violation on its failing example (1 failure at e21026071, 3 at 5aec79fab, so it predates the UX-map merge)",
+      "steps": [
+        {
+          "text": "Find the /queue split, hook text, and task-list mirroring",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing tests, then split a plan into a card per part",
+          "state": "pending"
+        },
+        {
+          "text": "Failing test, then keep side tasks off the worked card",
+          "state": "pending"
+        },
+        {
+          "text": "Queue guidance and hook text: phases map to cards",
+          "state": "pending"
+        },
+        {
+          "text": "Run tests, push, repin stable",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

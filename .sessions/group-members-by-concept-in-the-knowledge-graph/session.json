@@ -3,8 +3,12 @@
   "title": "Group members by concept in the knowledge graph",
   "scope": "feature",
   "workpath": "",
+  "branch": "group-members-by-concept-in-the-knowledge-graph",
+  "worktree": "C:\\dev\\abd-cdd-group-members-by-concept",
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
   "practices": {
     "stories": {
+      "enabled": true,
       "root": ".",
       "fidelities": {
         "scenarios": {
@@ -26,9 +30,11 @@
       }
     },
     "ddd": {
+      "enabled": true,
       "root": "."
     },
     "ux": {
+      "enabled": true,
       "root": ".",
       "fidelities": {
         "front_end_code": {
@@ -42,6 +48,7 @@
       }
     },
     "clean_engineering": {
+      "enabled": true,
       "root": ".",
       "fidelities": {
         "model": {
@@ -71,7 +78,11 @@
       }
     },
     "bdd": {
+      "enabled": true,
       "root": "story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes"
     }
+  },
+  "guidance": {
+    "version": 2
   }
 }
