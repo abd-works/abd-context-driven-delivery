@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
     from harness.graph.graph import Graph, Node, PracticeNodes
 
 UX = "ux"
@@ -31,6 +32,8 @@ _NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_keys", "step_states")
 _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
 _BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "showsSteps": "shownOn", "storySteps": "runBy", "domainTerms": "domainTerms"}
+# The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
+_CANVAS_FACTS = ("theme", "prototype_screen", "production_views")
 UNLINKED_EDGES_FACT = "unlinked_edges"
 """The fact the UX practice's root keeps of each edge a slice holds whose other end the graph does not hold."""
 
@@ -64,6 +67,13 @@ class UxGraphSlice:
             }},
         }
 
+    def ux_map_of(self, file: str) -> "JsonUxMap":
+        """The map read from file as a UX map, followed from its node on the graph (``map_document``); a map with no
+        screens when the graph holds none read from file."""
+        from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+
+        return JsonUxMap().parse(self.map_document(file))
+
     def map_document(self, file: str) -> dict:
         """The map read from file as the json format's nested document, made by following the graph's edges from the
         map's node: each screen (``screens``) with its facts and the stories, scenarios and steps its edges show, each
@@ -75,6 +85,7 @@ class UxGraphSlice:
         ux_map = maps[0]
         document = {"name": ux_map.name, "scope": ux_map.get_fact("scope") or "",
                     "position_settings": list(ux_map.get_fact("position_settings") or []),
+                    **{name: ux_map.get_fact(name) for name in _CANVAS_FACTS if ux_map.get_fact(name)},
                     "screens": [self._screen_record(screen) for screen in self._children("screens", ux_map)]}
         return document
 
@@ -83,7 +94,7 @@ class UxGraphSlice:
 
     def _screen_record(self, screen: Node) -> dict:
         facts = screen.facts
-        record = {name: facts.get(name) for name in ("slug", "layout", "description", "image", "prototype") if facts.get(name)}
+        record = {name: facts.get(name) for name in ("slug", "layout", "description", "image", "prototype", "view") if facts.get(name)}
         record.update({"name": screen.name, **self._served(screen)})
         if facts.get("state"):
             record["state"] = dict(facts["state"])

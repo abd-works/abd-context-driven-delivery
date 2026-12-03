@@ -230,9 +230,9 @@ class Ux(PracticeGuidance):
     def render_story_canvas(self, call: ToolCall | None = None) -> str:
         """Render the project's story canvas in the claude_design format: the story map of the session's knowledge graph,
         made current first, with the screens each story is shown on and the classes and examples its steps name, the UX
-        map (ux.json) in the UX practice's root, the fixtures bundle the session's stack pattern builds,
-        the screens already in the working version, the story map and the story explorer, then the walk of the screens
-        (walk.md). Stops, rendering nothing and reading no graph, when the fixtures cannot be built. Returns where it
+        map (ux.json) in the UX practice's root as the graph reads it, the fixtures bundle the session's stack pattern
+        builds, the screens the UX map names (its theme, prototype screen and production views, and the view each screen
+        mounts), the story map and the story explorer, then the walk of the screens (walk.md); no project script. Stops, rendering nothing and reading no graph, when the fixtures cannot be built. Returns where it
         rendered and what the walk found missing."""
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 

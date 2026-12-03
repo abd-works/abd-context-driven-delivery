@@ -457,3 +457,99 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
     with it("should write ux.json back as the slice, naming the screen's prototype"):
         screen = next(node for node in self.written["practices"]["ux"]["nodes"] if node["name"] == "order-plan")
         expect(screen["facts"]["prototype"]).to(equal("screens/order-plan.dc.html"))
+
+
+PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'
+# The map names what every screen is drawn with, so the canvas renders through the UX practice's operation with no
+# project script: the theme, the prototype screen ported from another canvas, and the production views a screen mounts.
+CONFIGURED_UX_MAP = {"name": "Shop screens", "theme": "dark",
+                     "prototype_screen": {"component": "flow", "file": "proto/Main.dc.html", "needs": {"multiline.js": "proto/multiline.js"},
+                                          "head": '<script src="../multiline.js"></script>', "inputs": ["order"],
+                                          "root_class": "shop-screen", "size": "100%,844px"},
+                     "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
+                     "screens": [{**PLACED_UX_MAP["screens"][0]},
+                                 {"name": "check-out", "slug": "check-out", "story_names": ["Order Plan"], "state": {"page": "pay"},
+                                  "view": "CheckOutScreen"}]}
+
+
+def configured_root(prefix: str, ux_map: dict) -> Path:
+    root = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+    write(root, "tests/.context/story-map.md", STORY_MAP)
+    write(root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+    write(root, "proto/Main.dc.html", PROTOTYPE)
+    write(root, "proto/multiline.js", "window.multiline = true;\n")
+    write(root, "ux/ux.json", json.dumps(ux_map, indent=2))
+    return root
+
+
+with description("a project's story canvas configured on its UX map") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.claude_design.mounted_view import MountedViewMarkup
+
+        self.mounted_type = MountedViewMarkup
+        self.root = configured_root("cdd-story-configured-", CONFIGURED_UX_MAP)
+        self.canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
+        self.screens = self.canvas.configured_screens()
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should draw each screen that keeps a state from the prototype screen the map names, taking the bound objects it lists"):
+        markup = self.screens["order-plan"].markup
+        expect((type(markup), markup.component, markup.inputs, self.screens["order-plan"].root_class)).to(
+            equal((PortedCanvasMarkup, "flow", ("order",), "shop-screen")))
+
+    with it("should copy the prototype's component and the files it needs from the project, as the map names them"):
+        expect(self.screens["order-plan"].markup.sources()).to(equal({
+            "screens/flow.dc.html": self.root / "proto" / "Main.dc.html", "multiline.js": self.root / "proto" / "multiline.js"}))
+
+    with it("should place each screen at the states its steps keep, as the story screens are placed"):
+        expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
+
+    with it("should mount the production view a screen names, from the views the map names"):
+        markup = self.screens["check-out"].markup
+        expect((type(markup), markup.view, markup.bundle.entry, markup.bundle.namespace, markup.bundle.project_root)).to(
+            equal((self.mounted_type, "CheckOutScreen", "src/canvas-views.tsx", "Shop", self.root)))
+
+    with it("should draw every screen in the theme the map names"):
+        expect({screen.theme for screen in self.screens.values()}).to(equal({"dark"}))
+
+
+with description("a project's story canvas rendered with no screens handed, from the screens its UX map names") as self:
+    with before.all:
+        self.root = configured_root("cdd-story-unhanded-", {**CONFIGURED_UX_MAP, "screens": CONFIGURED_UX_MAP["screens"][:1]})
+        rendered = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).render()
+        self.project = rendered.version.folder / "project"
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should write the prototype screen of each screen that keeps a state, in the map's theme"):
+        screen = (self.project / "screens" / "order-plan.dc.html").read_text(encoding="utf-8")
+        expect(('<dc-import name="flow"' in screen, 'data-theme="dark"' in screen)).to(equal((True, True)))
+
+    with it("should copy the prototype's component beside the screens"):
+        expect((self.project / "screens" / "flow.dc.html").is_file()).to(be_true)
+
+    with it("should keep the map's configuration when it names the screen's prototype on ux.json"):
+        written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))
+        expect((written["theme"], written["prototype_screen"]["component"], written["screens"][0]["prototype"])).to(
+            equal(("dark", "flow", "screens/order-plan.dc.html")))
+
+
+with description("a project's story canvas configured on a UX map kept as the graph's slice") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = configured_root("cdd-story-configured-slice-", CONFIGURED_UX_MAP)
+        nested = graph_of(self.root)
+        self.nested = project_canvas(self.root, nested, RecordedFixtures()).configured_screens()
+        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux.json"))
+        self.screens = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).configured_screens()
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should configure every screen as the nested map does"):
+        expect({slug: (type(screen.markup), screen.theme, screen.positions) for slug, screen in self.screens.items()}).to(
+            equal({slug: (type(screen.markup), screen.theme, screen.positions) for slug, screen in self.nested.items()}))

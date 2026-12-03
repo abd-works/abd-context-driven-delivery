@@ -261,7 +261,7 @@ class Screen(ServesStories):
 
     _semantic_type_name = "Screen"
     graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "step_keys", "step_states", "state",
-                   "domain_terms", "prototype")
+                   "domain_terms", "prototype", "view")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A screen called name; its slug, layout, description, and the screen it is the chrome of are set on it once
@@ -276,6 +276,9 @@ class Screen(ServesStories):
         self.domain_concepts: List[str] = []
         self.image = ""
         self.prototype = ""
+        # The production view the screen mounts on the story canvas, by the name the map's production views export it
+        # under; empty for a screen drawn from the prototype screen.
+        self.view = ""
         # Where the screen opens for its story when a scenario's step keeps no state of its own: the settings that place
         # it, such as its page. A step's own state sits on the step's link (``step_states``).
         self.state: dict = {}

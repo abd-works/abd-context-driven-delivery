@@ -32,7 +32,7 @@ class ScreenNotOnMap(KeyError):
 
 class UxMap(UxNode, FormatAdapter):
     _semantic_type_name = "UxMap"
-    graph_facts = ("scope", "position_settings")
+    graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
 
     screen_type: type[Screen] = Screen
     region_type: type[Region] = Region
@@ -70,6 +70,13 @@ class UxMap(UxNode, FormatAdapter):
         # The settings the project keeps as a screen's position though their values are text or numbers, such as the
         # index of the line a flow shows: they place the screen, so positions-hold-no-data does not read them as data.
         self.position_settings: List[str] = []
+        # What the story canvas draws every screen with, so the UX practice renders it with no project script: the one
+        # theme of the design system the screens are drawn in; the prototype screen ported from another canvas (its
+        # component file, the files it needs and the bound objects it takes, from the project's root); and the bundle of
+        # the product's production views a screen mounts (``Screen.view``). Empty for a map that names none.
+        self.theme: str = ""
+        self.prototype_screen: dict = {}
+        self.production_views: dict = {}
         self._story_references = ReferencePaths()
         self._object_references = ReferencePaths()
         self.screens = ModelChildren(self, "screens")
@@ -113,6 +120,9 @@ class UxMap(UxNode, FormatAdapter):
     def _take_fields(self, source: "UxMap") -> None:
         self.scope = source.scope
         self.position_settings = list(source.position_settings)
+        self.theme = source.theme
+        self.prototype_screen = dict(source.prototype_screen)
+        self.production_views = dict(source.production_views)
         self.story_references = source.story_references.as_list()
         self.object_references = source.object_references.as_list()
         self.context.notes = list(source.context.notes)
@@ -128,6 +138,7 @@ class UxMap(UxNode, FormatAdapter):
         copy.domain_concepts = list(screen.domain_concepts)
         copy.image = screen.image
         copy.prototype = screen.prototype
+        copy.view = screen.view
         copy.state = dict(screen.state)
         copy.show_what(screen)
         return copy

@@ -99,6 +99,11 @@ class UxReading(PracticeReading):
         """The map each UX map file read holds, as the reading read it, which a render draws from."""
         return UxMapsRead(self)
 
+    @property
+    def not_a_map_failures(self) -> tuple[type[Exception], ...]:
+        """What asking ``maps`` for a file that a format reads but cannot read as a map fails with."""
+        return _UxMapFiles(self).not_a_map_failures
+
     def reads_map_file(self, file: Path) -> bool:
         """Whether file is one a format of the practice reads as a UX map, such as the UX context or a board of
         screens; another markdown file or board is another practice's."""

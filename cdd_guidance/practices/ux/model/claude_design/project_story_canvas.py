@@ -5,7 +5,7 @@ format.
 
 1. reads the story map from the session's knowledge graph (*StoryCanvasGraph*), its Stories nodes with the screens each
    is shown on, the classes its steps name and invoke and the examples they observe, and the UX map
-   (``<ux root>/ux.json``), stopping with *UxMapNotFound* or *UxMapUnreadable*, naming the file, when it is missing
+   (``<ux root>/ux.json``) as the UX reading keeps it, or followed from its nodes when it is the graph's slice, stopping with *UxMapNotFound* or *UxMapUnreadable*, naming the file, when it is missing
    or is not a JSON object;
 2. takes the working version of the UX root's design canvas (``CanvasVersions.working()``), the latest while it is
    unpublished, else a new one copied from it, or the latest itself when ``versions.json`` keeps one canvas
@@ -13,7 +13,7 @@ format.
 3. builds the active pattern's fixtures bundle into ``project/fixtures/canvas-fixtures.js``, and stops with
    *FixturesNotBuilt*, rendering nothing, when it cannot be built (``stop-when-fixtures-fail``);
 4. copies the files each screen's markup source names (*ScreenFiles*: a ported canvas's component and the scripts
-   and stylesheets it loads) into ``project/``, recording where each comes from (*ScreenSources*,
+   and stylesheets it loads) into ``project/`` (the screens handed, else those the UX map names, *CanvasConfiguration*), recording where each comes from (*ScreenSources*,
    ``project/screen-sources.json``), writes each story's prototype screen (*StoryScreen*) to
    ``project/screens/<slug>.dc.html`` and names it as that screen's prototype in ``ux.json``;
 5. renders the story map and the story explorer (*ClaudeDesignStoryMap*), whose step groups CDD derives from the
@@ -27,7 +27,6 @@ See ``story_canvas.md`` beside this file, *Steps*.
 from __future__ import annotations
 
 import dataclasses
-import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -37,13 +36,13 @@ from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.story_map import StoryMap
+from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
-from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
-from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.versions import CanvasVersion, CanvasVersions
@@ -209,18 +208,19 @@ class ProjectStoryCanvas:
 
     def render(self, screens: Optional[Mapping[str, StoryScreen]] = None) -> RenderedStoryCanvas:
         """Render the canvas into the working version, with screens, by UX-map slug, written beside the screens already
-        there. Stops with *FixturesNotBuilt* before anything is read or rendered when the fixtures cannot be built."""
+        there; with none handed, the screens the UX map names (``configured_screens``). Stops with *FixturesNotBuilt*
+        before anything is read or rendered when the fixtures cannot be built."""
         self.fixtures.check()
-        screens = {slug: self._themed(screen) for slug, screen in (screens or {}).items()}
         story_map = self.story_graph.drawn_on(StoryMap())
-        ux_document = self._ux_document()
-        self._check_on_ux_map(screens, ux_document)
+        ux_map = self.ux_map()
+        handed = screens if screens is not None else self._configured(ux_map)
+        screens = {slug: self._themed(screen, ux_map.theme) for slug, screen in handed.items()}
+        self._check_on_ux_map(screens, ux_map)
         version = CanvasVersions.in_practice_root(self.ux_root, self.scope).working()
         project = version.folder / "project"
         self._build_fixtures(story_map, project / FIXTURES_FILE)
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
-        self._write_screens(screens, project, ux_document)
-        ux_map = JsonUxMap().parse(ux_document)
+        self._write_screens(screens, project, ux_map)
         written = self.drawn(ux_map, version).files()
         for path, text in written.items():
             target = version.folder / path
@@ -236,7 +236,21 @@ class ProjectStoryCanvas:
         keeps a state: screen, as the project configures every one (its markup and root class), titled from its slug,
         showing the first story the screen shows, opening at the screen's own state (``story_position``), with its own
         artboard, and at each scenario's positions (``positions_on``)."""
-        canvas = self.drawn(JsonUxMap().parse(self._ux_document()))
+        return self._placed(self.ux_map(), screen)
+
+    def configured_screens(self) -> Dict[str, StoryScreen]:
+        """The screens the UX map names every story is drawn with (*CanvasConfiguration*), by slug: the prototype screen
+        placed at each screen's positions, or the production view a screen names, in the map's theme."""
+        ux_map = self.ux_map()
+        return {slug: self._themed(screen, ux_map.theme) for slug, screen in self._configured(ux_map).items()}
+
+    def _configured(self, ux_map: UxMap) -> Dict[str, StoryScreen]:
+        configuration = CanvasConfiguration(self.project_root, ux_map)
+        base = configuration.prototype_screen or configuration.unconfigured_screen
+        return configuration.screens(self._placed(ux_map, base))
+
+    def _placed(self, ux_map: UxMap, screen: StoryScreen) -> Dict[str, StoryScreen]:
+        canvas = self.drawn(ux_map)
         found: Dict[str, StoryScreen] = {}
         for node in self._ux_map_screens():
             positions = self.positions_on(canvas, node)
@@ -306,12 +320,14 @@ class ProjectStoryCanvas:
         open, read once for every drawing of this render."""
         return StoryCanvasGraph(self.graph)
 
-    def _themed(self, screen: StoryScreen) -> StoryScreen:
-        """screen, and the prototype it stands beside, in the canvas's theme."""
-        if not self.theme:
+    def _themed(self, screen: StoryScreen, map_theme: str) -> StoryScreen:
+        """screen, and the prototype it stands beside, in the canvas's theme: the one it was made with, else the one
+        the UX map names."""
+        theme = self.theme or map_theme
+        if not theme:
             return screen
-        beside = dataclasses.replace(screen.beside, theme=self.theme) if screen.beside is not None else None
-        return dataclasses.replace(screen, theme=self.theme, beside=beside)
+        beside = dataclasses.replace(screen.beside, theme=theme) if screen.beside is not None else None
+        return dataclasses.replace(screen, theme=theme, beside=beside)
 
     def drawn(self, ux_map: UxMap, version: Optional[CanvasVersion] = None) -> ClaudeDesignStoryMap:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
@@ -363,42 +379,31 @@ class ProjectStoryCanvas:
         except ValueError:
             return self._ux_map_file.name
 
-    @property
-    def _is_slice(self) -> bool:
-        """Whether ux.json keeps the UX map as the knowledge graph's slice (``graph_slice.py``)."""
-        try:
-            return is_graph_slice(json.loads(self._ux_map_file.read_text(encoding="utf-8")))
-        except (OSError, json.JSONDecodeError):
-            return False
-
-    def _ux_document(self) -> dict:
-        """The UX map as ux.json holds it, nested as the json format writes it: a map kept as the knowledge graph's
-        slice is followed from its node on the graph (``UxGraphSlice.map_document``). Stops with *UxMapNotFound* when
-        there is none and *UxMapUnreadable* when it is not a JSON object, each naming the file."""
+    def ux_map(self) -> UxMap:
+        """The UX map ux.json in the UX root holds, as the session's graph reads it: the map the UX reading keeps of the
+        file, read again once it was written since (``UxReading.maps``), or, for a map kept as the graph's slice, which
+        no format reads as a map, the map followed from its nodes on the graph. Stops with *UxMapNotFound* when there
+        is no ux.json and *UxMapUnreadable* when it is not a UX map's JSON, each naming the file."""
         file = self._ux_map_file
         if not file.is_file():
             raise UxMapNotFound(f"{file} is not there: the story canvas draws each story's screen from the UX map. Generate the UX "
                                 "practice's map first, or write a ux.json holding {} to draw the story map with no screens.")
+        reading = self.graph.practices.named("ux").reading
         try:
-            document = json.loads(file.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as unreadable:
+            held = reading.maps.of(self._ux_file_in_graph)
+        except reading.not_a_map_failures as unreadable:
             raise UxMapUnreadable(f"{file} is not a UX map's JSON ({unreadable}); mend it, then render again.") from unreadable
-        if not isinstance(document, dict):
-            raise UxMapUnreadable(f"{file} holds no UX map: its JSON is not an object; mend it, then render again.")
-        if is_graph_slice(document):
-            return UxGraphSlice(self.graph).map_document(self._ux_file_in_graph)
-        return document
+        return held if held is not None else UxGraphSlice(self.graph).ux_map_of(self._ux_file_in_graph)
 
-    @staticmethod
-    def _check_on_ux_map(screens: Mapping[str, StoryScreen], ux_document: dict) -> None:
-        slugs = {record.get("slug") or record.get("name") for record in ux_document.get("screens", [])}
+    def _check_on_ux_map(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
+        slugs = {screen.slug for screen in ux_map.screens}
         missing = [slug for slug in screens if slug not in slugs]
         if missing:
             raise ScreenNotOnUxMap(f"The UX map holds no screen for {', '.join(missing)}; add the screen to ux.json first.")
 
-    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_document: dict) -> None:
+    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> None:
         """Copy the files each screen's markup needs, once for each markup, then write each screen into the version
-        and name it as its UX-map screen's prototype, keeping every other field ux.json holds."""
+        and name it as its UX-map screen's prototype (``_name_prototypes``)."""
         if not screens:
             return
         copied = []
@@ -412,15 +417,20 @@ class ProjectStoryCanvas:
         folder.mkdir(parents=True, exist_ok=True)
         for slug, screen in screens.items():
             (folder / f"{slug}.dc.html").write_text(screen.html, encoding="utf-8")
-        for record in ux_document.get("screens", []):
-            slug = record.get("slug") or record.get("name")
-            if slug in screens:
-                record["prototype"] = f"{SCREENS_FOLDER}/{slug}.dc.html"
-        if self._is_slice:
-            for node in self._ux_map_screens():
-                slug = str(node.get_fact("slug") or node.name)
-                if slug in screens:
-                    node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
-            self._ux_map_file.write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph), encoding="utf-8")
+        self._name_prototypes(screens, ux_map)
+
+    def _name_prototypes(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
+        """Name each screen written as its UX-map screen's prototype, on ux_map and in ux.json: a map kept as the
+        graph's slice on the screen's node, written back as the slice; a nested map written by its own format, keeping
+        every other field it holds."""
+        for screen in ux_map.screens:
+            if screen.slug in screens:
+                screen.prototype = f"{SCREENS_FOLDER}/{screen.slug}.dc.html"
+        if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
+            self._ux_map_file.write_text(ux_map.save(), encoding="utf-8")
             return
-        self._ux_map_file.write_text(json.dumps(ux_document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        for node in self._ux_map_screens():
+            slug = str(node.get_fact("slug") or node.name)
+            if slug in screens:
+                node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
+        self._ux_map_file.write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph), encoding="utf-8")

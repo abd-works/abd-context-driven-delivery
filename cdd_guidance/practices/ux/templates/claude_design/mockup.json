@@ -1,0 +1,21 @@
+{
+  "name": "{{Product}} screens",
+  "theme": "{{design system theme, or empty for each screen's own}}",
+  "prototype_screen": {
+    "component": "{{component name}}",
+    "file": "{{prototype component .dc.html, from the project's root}}",
+    "needs": {"{{path in the version, such as ds/product}}": "{{file or folder it loads, from the project's root}}"},
+    "dropped": ["{{pattern of a link the head replaces}}"],
+    "head": "<link rel=\"stylesheet\" href=\"../{{path in the version}}/tokens.css\">",
+    "inputs": ["{{bound object the component takes, such as cart}}"],
+    "root_class": "{{screen root class}}",
+    "size": "100%,844px"
+  },
+  "production_views": {"entry": "{{view entry, such as packages/app/canvas-views.tsx}}", "folder": "{{design-system folder}}", "namespace": "{{global name}}"},
+  "screens": [
+    {"name": "{{screen slug}}", "slug": "{{screen slug}}", "story_names": ["{{Story}}"], "state": {"page": "{{page the screen opens on}}"},
+     "step_names": [{"step": "{{Story}} › {{Scenario}} › {{step}}", "state": {"page": "{{page after the step}}"}}]},
+    {"name": "{{mounted screen slug}}", "slug": "{{mounted screen slug}}", "story_names": ["{{Story}}"], "state": {"page": "{{page}}"},
+     "view": "{{production view the entry exports}}"}
+  ]
+}

@@ -180,6 +180,7 @@ class JsonScreen(Screen, JsonServesStories):
         self.domain_concepts = list(record.get("domain_concepts", []))
         self.image = record.get("image", "")
         self.prototype = record.get("prototype", "")
+        self.view = record.get("view", "")
         self.state = dict(record.get("state") or {})
         for index, region in enumerate(record.get("regions", [])):
             self.append_region(ux_map.region_type.from_record(region, index, ux_map))
@@ -197,6 +198,7 @@ class JsonScreen(Screen, JsonServesStories):
             "domain_concepts": list(self.domain_concepts),
             "image": self.image,
             "prototype": self.prototype,
+            **({"view": self.view} if self.view else {}),
             **({"state": dict(self.state)} if self.state else {}),
             "regions": [region.as_record() for region in self.regions],
         }, self)
@@ -288,6 +290,9 @@ class JsonUxMap(UxMap):
         with self.batch_schema_sync():
             self.scope = document.get("scope", "")
             self.position_settings = list(document.get("position_settings", []))
+            self.theme = document.get("theme", "")
+            self.prototype_screen = dict(document.get("prototype_screen") or {})
+            self.production_views = dict(document.get("production_views") or {})
             self.story_references = document.get("story_references", [])
             self.object_references = document.get("object_references", [])
             self.context.notes = list(document.get("notes", []))
@@ -326,6 +331,9 @@ class JsonUxMap(UxMap):
             "notes": list(self.context.notes),
             "invariants": list(self.context.invariants),
             **({"position_settings": list(self.position_settings)} if self.position_settings else {}),
+            **({"theme": self.theme} if self.theme else {}),
+            **({"prototype_screen": dict(self.prototype_screen)} if self.prototype_screen else {}),
+            **({"production_views": dict(self.production_views)} if self.production_views else {}),
             "screens": [screen.as_record() for screen in self.screens],
             "transitions": [transition.as_record() for transition in self.transitions],
             "content_types": [content_type.as_record() for content_type in self.content_types],
