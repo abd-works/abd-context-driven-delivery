@@ -390,8 +390,10 @@ class GraphBuild:
         self._answer = HeldAnswer(self._worker)
 
     def changed(self) -> None:
-        """Count a change to what the graph holds, so the file of a worker's answer stops standing for it."""
+        """Count a change to what the graph holds, so the file of a worker's answer stops standing for it, and the File
+        nodes of files no practice reads, whose links may reach what changed, are read again."""
         self._answer.changed()
+        self.graph.documents.forget()
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a

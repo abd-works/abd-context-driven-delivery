@@ -5,7 +5,14 @@ link that names none reaches the target's File node. Each edge keeps the lines t
 (``named_on``) and, for each, the link's words (``link_words``), so a view opens the target in place under the line
 without reading the file. A link whose file is not there, or whose heading the target does not have, is kept on the
 linking File node as a missing link (``missing_links``): its line, its words, its target as written and what is missing.
-A link to a page outside the project or to a place in the same file is none.
+A link to a page outside the project or to a place in the same file is none. Each File node it links keeps its heading
+sections (``sections``), which a link's heading is found by.
+
+A code file writes links too: a story test's step links its domain terms, and its header names its story map or its
+model (``# Model: ../.context/kanban-model.md``). No practice holds a File node for a code file, so the graph's
+*DocumentFiles* holds one, and links it here (``link_beyond``) with the links a practice's File node writes to a file
+no practice holds; in code only a link to a file that is there counts, since code can read as a link
+(``handlers[name](event)``).
 
 Each practice holds its own File node for a file it reads, so the edge leaves from the File node of each practice that
 reads the linking file, and arrives at the File node of the target the same practice holds, or, when it holds none, at
@@ -20,6 +27,7 @@ the edges the graph holds."""
 from __future__ import annotations
 
 import posixpath
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -35,8 +43,14 @@ LINKS = "links"
 # The fact a links edge keeps of the words its link writes on each line, written ``<line> <words>``: one value for each
 # line, beside the line itself in ``named_on``.
 LINK_WORDS = "link_words"
+# The fact a links edge keeps of the target its link writes on each line, written ``<line> <target>``, such as
+# ``3 ../domain-model.md#cart``, so a view opens the heading the line names.
+LINK_TARGETS = "link_targets"
 # The fact a File node keeps of the links it writes whose target is not there.
 MISSING_LINKS = "missing_links"
+MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
+# The line of a story test's header that names its story map or its model: ``# Map: ../.context/story-map.md#s-...``.
+_HEADER_LINK = re.compile(r"^\s*(?:#|//|\*)\s*(Map|Model):\s*([^\s#:]+)(?:#(\S+))?\s*$")
 
 
 class DocumentLinks:
@@ -48,45 +62,80 @@ class DocumentLinks:
         self._documents: dict[int, MarkdownText] = {}
 
     def link(self) -> None:
+        """Keep the heading sections of each File node this read links, and draw the edges between the practices'
+        nodes its links reach."""
         held = self._held_by_path()
         changed = self._changed_names()
         for practice in self._practices:
             for node in self._linking(practice, changed):
-                self._link_file(node, held)
+                self._graph.documents.keep_sections(node)
+                self._link_file(node, held, beyond=False)
 
-    def _link_file(self, node: Node, held: dict[Path, list[Node]]) -> None:
+    def link_beyond(self, node: Node) -> None:
+        """Draw the edges the build leaves to the graph's *DocumentFiles*: from node, a practice's File node, to each
+        file no practice holds a File node for that its links reach; from node, a File node no practice holds, to
+        everything its links reach, keeping on it the links whose target is not there."""
+        self._link_file(node, self._held_by_path(), beyond=True)
+
+    def _link_file(self, node: Node, held: dict[Path, list[Node]], beyond: bool) -> None:
         """Draw an edge from node to what each link of its file reaches, and keep on node the links whose target is
-        not there."""
+        not there, unless beyond is drawing the rest of a practice's File node, whose missing links the build kept."""
+        markdown = Path(node.source.file).suffix.lower() in MARKDOWN_SUFFIXES
         missing = []
-        for link in self._document(node).links():
-            reached = self._reached(node, link, held)
+        for link in self._links_of(node, markdown):
+            reached = self._reached(node, link, held, beyond)
             if isinstance(reached, str):
                 missing.append({"line": link.line, "words": link.words, "link": link.target, "missing": reached})
-            elif reached is not None and reached is not node:
-                self._graph.edges.relate(LINKS, node, reached, {NAMED_ON_FACT: [str(link.line)], LINK_WORDS: [f"{link.line} {link.words}"]})
-        if missing:
+            elif reached is not None and reached is not node and not (beyond and node.practice is not None and reached.practice is not None):
+                self._relate(node, reached, {NAMED_ON_FACT: [str(link.line)], LINK_WORDS: [f"{link.line} {link.words}"], LINK_TARGETS: [f"{link.line} {link.target}"]})
+        if beyond and node.practice is not None:
+            return
+        if missing and markdown:
             node.keep_fact(MISSING_LINKS, missing)
         else:
             node.forget_fact(MISSING_LINKS)
 
-    def _reached(self, node: Node, link: MarkdownLink, held: dict[Path, list[Node]]) -> Node | str | None:
+    def _relate(self, node: Node, reached: Node, facts: dict[str, list[str]]) -> None:
+        """Draw the links edge from node to reached: on the practices' edges when both are a practice's, else on the
+        graph's *DocumentFiles*."""
+        if node.practice is not None and reached.practice is not None:
+            self._graph.edges.relate(LINKS, node, reached, facts)
+        else:
+            self._graph.documents.relate(node, reached, facts)
+
+    def _links_of(self, node: Node, markdown: bool) -> list[MarkdownLink]:
+        """The links node's file writes: its markdown links, and in code the header lines naming a story map or a
+        model, in line order."""
+        links = self._document(node).links()
+        if markdown:
+            return links
+        lines = enumerate(node.source.text.splitlines(), start=1)
+        headers = [MarkdownLink(number, *written.groups(default="")) for number, line in lines for written in [_HEADER_LINK.match(line)] if written]
+        return sorted([*links, *headers], key=lambda link: link.line)
+
+    def _reached(self, node: Node, link: MarkdownLink, held: dict[Path, list[Node]], beyond: bool) -> Node | str | None:
         """The node link reaches from node's file: the node read from the heading it names, else the target's File
-        node; what is missing when its file or heading is not there; none for a file outside the project, or one there
-        that no practice reads."""
+        node; what is missing when its file or heading is not there; none for a file outside the project. A file no
+        practice reads is reached beyond the build, through the File node the graph's *DocumentFiles* holds for it."""
         named = posixpath.normpath(posixpath.join(posixpath.dirname(node.source.file), link.file))
         if named.startswith(".."):
             return None
         path = Path(node.source.root, named).resolve()
         holders = held.get(path, [])
-        if not holders:
-            return None if path.exists() else f"{named} is not there"
-        target = ([holder for holder in holders if holder.practice is node.practice] or holders)[0]
+        if holders:
+            target = ([holder for holder in holders if holder.practice is node.practice] or holders)[0]
+        elif not path.is_file():
+            return f"{named} is not there"
+        elif beyond:
+            target = self._graph.documents.target(path)
+        else:
+            return None
         if not link.anchor:
             return target
-        lines = self._document(target).anchored_lines(link.anchor)
-        if lines is None:
-            return f"{target.source.file} has no heading #{link.anchor}"
-        return next((child for child in self._held_in(target) if child.source is not None and child.source.start_line == lines[0]), target)
+        section = next((section for section in self._graph.documents.sections(target) if section.anchor == link.anchor), None)
+        if section is None:
+            return f"{_named_from(node, target)} has no heading #{link.anchor}"
+        return next((child for child in self._held_in(target) if child.source is not None and child.source.start_line == section.start_line), target)
 
     def _held_in(self, file_node: Node) -> list[Node]:
         """The nodes file_node's file was read into."""
@@ -126,6 +175,13 @@ class DocumentLinks:
         again = {id(node) for node in read_now}
         unlinked = in_graph.loading.unlinked_files
         return [node for node in files if id(node) in again or node.source.file in unlinked or _names_any(node.source.text, changed)]
+
+
+def _named_from(node: Node, target: Node) -> str:
+    """target's file, named from the root node's file is named from."""
+    path = _path_of(target)
+    root = Path(node.source.root).resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else target.source.file
 
 
 def _path_of(node: Node) -> Path:

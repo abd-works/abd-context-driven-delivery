@@ -5,24 +5,23 @@ between them."""
 from __future__ import annotations
 
 import posixpath
-import re
 from difflib import SequenceMatcher
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
+from harness.graph.document_links import LINK_TARGETS, LINK_WORDS, MISSING_LINKS
 from harness.graph.edge import Edge
 from harness.graph.explorer import NodeSource
+from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
 from harness.graph.violation_correction import ViolationCorrection
 from harness.installation.data_class import SourceFile, data_field
-from harness.markdown.markdown import MarkdownText
 
 from space.session.files.file_comments import PROCESSED, FileComment
-from space.session.files.file_manager import FileText
 from space.session.files.file_range import LineSpan, Range
 from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
@@ -35,11 +34,6 @@ FoldKind = Literal["class", "block", "section"]
 FileChangeKind = Literal["changed", "added", "removed"]
 # How difflib names each kind of change, from the text sent to the text now.
 _CHANGE_KINDS: dict[str, FileChangeKind] = {"replace": "changed", "insert": "added", "delete": "removed"}
-# A markdown link to another file: its words, the file named from the linking one, and the anchor of the heading it
-# names there, when it names one. An image and a web address are not one.
-_FILE_LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s#:]+)(?:#([^)\s]+))?\)")
-# The line of a story test's header that names its story map or its model: ``# Map: ../.context/story-map.md#s-...``.
-_HEADER_LINK = re.compile(r"^\s*(?:#|//|\*)\s*(Map|Model):\s*([^\s#:]+)(?:#(\S+))?\s*$")
 
 
 class Fold:
@@ -70,30 +64,16 @@ class Fold:
         return self._name
 
 
-class _FileLink:
-    """A link a line of a file writes to another file: the line, the link's words, the file it names from the linking
-    one, and the anchor of the heading it names there, when it names one."""
-
-    def __init__(self, line: int, written: re.Match[str]) -> None:
-        self.line = line
-        self.title, self.file, self.anchor = written.groups(default="")
-
-    @property
-    def target(self) -> str:
-        """The link's target as the file writes it, such as ``../domain-model.md#cart``."""
-        return f"{self.file}#{self.anchor}" if self.anchor else self.file
-
-
 class FileCallout:
     """A line of a file whose markdown link names another file, or a heading in it, which the viewer opens in place
     under the line, as a call opens in place in code: a story map's story opens its scenarios, and a scenario's domain
     term its class in the markdown model. A link to a file or a heading that is not there opens nothing and says what
     is missing."""
 
-    def __init__(self, link: _FileLink, section: Range, missing: str = "") -> None:
-        self._line = link.line
-        self._title = link.title
-        self._link = link.target
+    def __init__(self, line: int, title: str, link: str, section: Range, missing: str = "") -> None:
+        self._line = line
+        self._title = title
+        self._link = link
         self._section = section
         self._missing = missing
 
@@ -290,8 +270,8 @@ class SessionFile:
     @data_field
     def folds(self) -> list[Fold]:
         """A fold for each class, operation, and property read in this file, and in a markdown file for each heading's
-        section, as every reader of markdown finds it (*MarkdownText.sections*), in line order; none while the viewer
-        asks for no folds and no rules."""
+        section, as the session's knowledge graph keeps them on the file's File node, in line order; none while the
+        viewer asks for no folds and no rules."""
         if not self._reads_graph:
             return []
         kinds = self._fold_kinds
@@ -300,10 +280,12 @@ class SessionFile:
         return sorted(folds, key=lambda fold: (fold.range.start_line, -fold.range.end_line))
 
     def _section_folds(self) -> list[Fold]:
-        """A fold for each heading's section of a markdown file that runs past its heading, named by its anchor."""
-        if self.language != "markdown":
+        """A fold for each heading's section of a markdown file that runs past its heading, named by its anchor, as the
+        graph keeps them on its File node."""
+        node = self._file_node
+        if self.language != "markdown" or node is None:
             return []
-        sections = MarkdownText(self.text).sections()
+        sections = self._session.graph.documents.sections(node)
         return [Fold(self.range(section.start_line, section.end_line), "section", section.anchor) for section in sections if section.end_line > section.start_line]
 
     @property
@@ -360,42 +342,59 @@ class SessionFile:
     @property
     @data_field
     def callouts(self) -> list[FileCallout]:
-        """A callout for each markdown link in this file to another file the file view's filters show, in line order:
-        the section of the heading it names, or the whole file when it names none, and what is missing when the file
-        or the heading is not there.
+        """A callout for each link in this file to another file the file view's filters show, in line order, as the
+        session's knowledge graph links the file's File node (``links`` edges): the section of the heading it names,
+        or the whole file when it names none; and, from the File node's missing links, what is missing when the file or
+        the heading is not there, which no filter hides, since a file not there is in no list.
         A file in another language, such as a story test whose steps link their domain terms, carries a callout only
         for a link to a file that is there, since its code can read as a link (``handlers[name](event)``)."""
-        lines = enumerate(self.text.splitlines(), start=1)
-        return [callout for number, line in lines for callout in self._callouts_on(number, line)]
+        node = self._file_node
+        if node is None:
+            return []
+        documents = self._session.graph.documents
+        opened = [callout for edge in documents.links(node) for callout in self._callouts_of(edge)]
+        missing = [callout for link in node.get_fact(MISSING_LINKS) or [] for callout in self._missing_callout(link)]
+        return sorted([*opened, *missing], key=lambda callout: callout.line)
 
-    def _callouts_on(self, number: int, line: str) -> list[FileCallout]:
-        written = [*_FILE_LINK.finditer(line), *_HEADER_LINK.finditer(line)]
-        found = (self._callout(_FileLink(number, link)) for link in written)
-        return [callout for callout in found if callout is not None]
+    @property
+    def _file_node(self) -> Node | None:
+        """The File node the session's knowledge graph holds for this file."""
+        return self._session.graph.documents.file_node(self._located)
 
-    def _callout(self, link: _FileLink) -> FileCallout | None:
-        """The callout of link, whose file is named from this one; none for a link out of the project, one in code to a
-        file not there, or one into a file the file view's filters leave out. A file not there is in no list, so no
-        filter hides the callout that says so."""
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(self._path), link.file))
-        if target.startswith(".."):
-            return None
-        linked = self._session.session_files.read(target)
-        if not linked.exists:
-            return FileCallout(link, Range(target, LineSpan(0, 0), ""), f"{target} is not there") if self.language == "markdown" else None
-        if not self._shown.shows_file(target):
-            return None
-        lines = self._lines_linked(linked, link.anchor)
-        if lines is None:
-            return FileCallout(link, Range(linked.path, LineSpan(0, 0), ""), f"{linked.path} has no heading #{link.anchor}")
-        return FileCallout(link, Range.of_text(linked.path, linked.text, LineSpan(*lines)))
+    def _callouts_of(self, edge: Edge) -> list[FileCallout]:
+        """A callout on each line edge, a links edge, is named on, opening the heading's section the line's link names
+        in the file it reaches, or the whole file; none into a file the file view's filters leave out."""
+        documents = self._session.graph.documents
+        target = edge.child if edge.child.type == FILE_NODE_TYPE else documents.target(Path(edge.child.source.root, edge.child.source.file))
+        if target is None:
+            return []
+        named = self._named_from_root(Path(target.source.root, target.source.file))
+        if not self._shown.shows_file(named):
+            return []
+        words, links = _by_line(edge.facts.get(LINK_WORDS, [])), _by_line(edge.facts.get(LINK_TARGETS, []))
+        sections = {section.anchor: section for section in documents.sections(target)}
+        callouts = []
+        for line in edge.named_on:
+            anchor = links.get(line, "").partition("#")[2]
+            section = sections.get(anchor)
+            lines = LineSpan(section.start_line, section.end_line) if section is not None else LineSpan(1, target.source.end_line)
+            callouts.append(FileCallout(line, words.get(line, ""), links.get(line, ""), Range.of_text(named, target.source.text, lines)))
+        return callouts
 
-    def _lines_linked(self, linked: FileText, anchor: str) -> tuple[int, int] | None:
-        """The lines of linked a link opens: the section under the heading anchor names in a markdown file, the whole
-        file when the link names no heading or the file is in another language; none when no heading has that anchor."""
-        if anchor and linked.language == "markdown":
-            return MarkdownText(linked.text).anchored_lines(anchor)
-        return 1, max(1, len(linked.text.splitlines()))
+    def _missing_callout(self, link: dict) -> list[FileCallout]:
+        """The callout of a link the File node keeps as missing, opening nothing and saying what is missing; none for a
+        heading missing from a file the file view's filters leave out. A file not there is in no list, so no filter
+        hides the callout that says so."""
+        named = posixpath.normpath(posixpath.join(posixpath.dirname(self._path), link["link"].partition("#")[0]))
+        there = self._session.graph.documents.target(Path(self._session.work_root, named)) is not None
+        if there and not self._shown.shows_file(named):
+            return []
+        return [FileCallout(link["line"], link["words"], link["link"], Range(named, LineSpan(0, 0), ""), link["missing"])]
+
+    def _named_from_root(self, path: Path) -> str:
+        """path named from the session's root, as the file view names files."""
+        resolved, root = path.resolve(), Path(self._session.work_root).resolve()
+        return resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else resolved.as_posix()
 
     @property
     @data_field
@@ -502,3 +501,8 @@ class SessionFile:
             located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
             self._names_of_this_file[(named, folder)] = located.resolve() == self._located
         return self._names_of_this_file[(named, folder)]
+
+
+def _by_line(values: list[str]) -> dict[int, str]:
+    """Each value an edge keeps written ``<line> <value>``, by its line."""
+    return {int(line): value for line, _, value in (written.partition(" ") for written in values)}
