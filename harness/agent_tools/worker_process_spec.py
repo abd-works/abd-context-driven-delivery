@@ -11,7 +11,7 @@ from mamba import before, description, it
 from harness.agent_tools import worker_process
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
-from harness.agent_tools.worker_process import WorkerProcess
+from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KeptWorkerProcess, WorkerProcess
 
 # How long the faked worker runs before it prints its line.
 RUN_SECONDS = 0.01
@@ -50,3 +50,70 @@ with description("a worker process"):
 
     with it("should answer its exit code"):
         expect(self.exit_code).to(equal(0))
+
+
+class FakeKeptWorker:
+    """A kept worker process in place of a real one: it answers each order written to it with a progress line and the
+    end of the order, until told to die, as a crashed worker's closed output says."""
+
+    started = 0
+
+    def __init__(self, *_args, **_kwargs) -> None:
+        FakeKeptWorker.started += 1
+        self.stdin = self
+        self._lines: list[str] = []
+        self.stdout = self
+        self.dead = False
+
+    def write(self, text: str) -> None:
+        if "die" in text:
+            self.dead = True
+            return
+        self._lines.extend(["Refreshing 1 files\n", f"{KEPT_WORKER_DONE}0\n"])
+
+    def flush(self) -> None:
+        pass
+
+    def readline(self) -> str:
+        return self._lines.pop(0) if self._lines and not self.dead else ""
+
+    def poll(self):
+        return 1 if self.dead else None
+
+    def wait(self) -> int:
+        return 1
+
+    def terminate(self) -> None:
+        self.dead = True
+
+
+with description("a kept worker process"):
+
+    with before.each:
+        FakeKeptWorker.started = 0
+        self.heard = []
+        self.worker = KeptWorkerProcess("harness.graph.graph_worker")
+        with patch.object(worker_process.subprocess, "Popen", FakeKeptWorker):
+            with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=self.heard.append)):
+                self.first = self.worker.run(["order-1"])
+                self.second = self.worker.run(["order-2"])
+                self.generation = self.worker.generation
+
+    with it("should carry out two orders in one process"):
+        expect(FakeKeptWorker.started).to(equal(1))
+
+    with it("should answer each order's exit code"):
+        expect((self.first, self.second)).to(equal((0, 0)))
+
+    with it("should pass each line it prints on as progress"):
+        expect(self.heard).to(equal(["Refreshing 1 files", "Refreshing 1 files"]))
+
+    with it("should answer a failure for an order whose worker died while carrying it out"):
+        with patch.object(worker_process.subprocess, "Popen", FakeKeptWorker):
+            expect(self.worker.run(["die"])).to(equal(1))
+
+    with it("should start a process of a new generation once the one before died"):
+        with patch.object(worker_process.subprocess, "Popen", FakeKeptWorker):
+            self.worker.run(["die"])
+            self.worker.run(["order-3"])
+        expect((FakeKeptWorker.started, self.worker.generation)).to(equal((2, self.generation + 1)))

@@ -13,6 +13,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.graph_build import GraphBuildFailed, WorkerBuild
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.spec_support import graph_state
@@ -166,18 +167,30 @@ with description("a graph built for a chat's call"):
         with it("should still read nothing in the process answering chats"):
             expect(self.apart.working_copy_reads).to(equal(0))
 
+        # #129: a refresh built on the graph its kept worker held, and wrote only what it changed, never the whole graph.
+        with it("should refresh in the worker that built the graph, kept between builds"):
+            expect(self.apart.build._worker.generation).to(equal(1))
+
+        with it("should write no whole graph for the refresh, which the worker holds in memory"):
+            expect(self.apart.build._answer._file.is_file()).to(equal(False))
+
         # A build that failed left the graph with its rules' findings dropped, which a validate then read as clean.
         with context("again, by a worker that fails"):
             with before.all:
                 self.before_failure = (_nodes(self.apart), _violations(self.apart))
-                run = WorkerBuild._run
-                WorkerBuild._run = lambda build, arguments, errors: errors.write("the worker failed") and 1
+                run = KeptWorkerProcess.run
+
+                def failing(worker, arguments):
+                    Path(arguments[3]).write_text("the worker failed", encoding="utf-8")
+                    return 1
+
+                KeptWorkerProcess.run = failing
                 try:
                     self.apart.refresh(["src/wallet.ts"], _FROM_A_CHAT)
                 except GraphBuildFailed as failure:
                     self.failure = failure
                 finally:
-                    WorkerBuild._run = run
+                    KeptWorkerProcess.run = run
 
             with it("should fail the refresh"):
                 expect(str(self.failure)).to(contain("the worker failed"))

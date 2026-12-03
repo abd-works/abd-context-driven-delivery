@@ -19,11 +19,11 @@ import weakref
 from collections.abc import Callable
 from enum import Enum
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
-from harness.agent_tools.worker_process import WorkerProcess
+from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.load_scope import LoadScope
@@ -258,6 +258,11 @@ class BuildOrder:
         return SavedGraph.from_file(Path(self._document["state_file"]))
 
     @property
+    def state_file(self) -> str:
+        """The file of the worker's last answer the step starts from; empty when the order holds its state itself."""
+        return "" if self._document.get("state") is not None else str(self._document.get("state_file") or "")
+
+    @property
     def answers_changes(self) -> bool:
         """Whether the worker answers what the step changed: for a refresh of a graph the server holds as the worker's
         last answer said, whose nodes are all plain nodes the changes can be made to."""
@@ -278,12 +283,14 @@ class HeldAnswer:
     change to what the graph holds: the count when the graph took the answer names the graph as it was then, and any
     change since makes the file stale. The files live in a folder of the graph's own, removed with it."""
 
-    def __init__(self) -> None:
+    def __init__(self, worker: KeptWorkerProcess) -> None:
         self._folder: Path | None = None
         self._file: Path | None = None
         self._revision = 0
         self._taken_at = -1
         self._count = 0
+        self._worker = worker
+        self._generation = -1
 
     def changed(self) -> None:
         """Count a change to what the graph holds."""
@@ -303,13 +310,17 @@ class HeldAnswer:
             self._file.unlink(missing_ok=True)
         self._file = file
         self._taken_at = self._revision
+        self._generation = self._worker.generation
 
     @property
     def file(self) -> Path | None:
-        """The answer the graph holds, when it has not changed since it took it."""
-        if self._file is None or self._taken_at != self._revision or not self._file.is_file():
+        """The answer the graph holds, when it has not changed since it took it: on disk, or held in memory by the kept
+        worker that gave it, which a refresh writes no file for (#129)."""
+        if self._file is None or self._taken_at != self._revision:
             return None
-        return self._file
+        if self._file.is_file() or (self._worker.is_alive and self._worker.generation == self._generation):
+            return self._file
+        return None
 
 
 class WorkerBuild:
@@ -317,8 +328,9 @@ class WorkerBuild:
     given, and, for a refresh the order asks it of, what it changed to a file of its own. The graph the order was made
     for holds what the worker answers."""
 
-    def __init__(self, graph: Graph) -> None:
+    def __init__(self, graph: Graph, worker: KeptWorkerProcess) -> None:
         self._graph = graph
+        self._worker = worker
 
     def carry_out(self, ordered: Callable[[], BuildOrder], answer: Path) -> None:
         """Make the order and write it, run the worker on it, which writes the graph it built to answer, then have the
@@ -329,11 +341,11 @@ class WorkerBuild:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
             with _SERVER_TURN:
                 order_file.write_text(ordered().text, encoding="utf-8")
-            with open(errors_file, "w", encoding="utf-8") as errors:
-                exit_code = self._run([str(order_file), str(answer), str(changes_file)], errors)
+            exit_code = self._worker.run([str(order_file), str(answer), str(changes_file), str(errors_file)])
             if exit_code != 0:
                 answer.unlink(missing_ok=True)
-                raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+                said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
+                raise GraphBuildFailed(exit_code, said)
             with _SERVER_TURN:
                 self._take_answer(answer, changes_file)
 
@@ -358,9 +370,6 @@ class WorkerBuild:
             practice.reading.in_graph.put_in_source_order()
             practice.reading.in_graph.root.tree.rebuild()
 
-    def _run(self, arguments: list[str], errors: IO[str]) -> int:
-        return WorkerProcess(_WORKER_MODULE).run(arguments, errors)
-
 
 class GraphBuild:
     """The build of one graph, which the graph makes once and keeps (``graph.build``): a read of the working copy or of
@@ -374,7 +383,10 @@ class GraphBuild:
 
     def __init__(self, graph: Graph) -> None:
         self.graph = graph
-        self._answer = HeldAnswer()
+        # The worker that carries out this graph's builds apart, kept between them so it holds the graph it built.
+        self._worker = KeptWorkerProcess(_WORKER_MODULE)
+        weakref.finalize(self, self._worker.stop)
+        self._answer = HeldAnswer(self._worker)
 
     def changed(self) -> None:
         """Count a change to what the graph holds, so the file of a worker's answer stops standing for it."""
@@ -399,14 +411,14 @@ class GraphBuild:
 
     def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
         answer = self._answer.next_file()
-        WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+        WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
         self._answer.keep(answer)
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
         with BuildReads():
             self._build(task, state)
 
-    def carry_out(self, order: BuildOrder) -> SavedGraph:
+    def carry_out(self, order: BuildOrder, from_held: bool = False) -> SavedGraph:
         """Carry order out on the graph, as a worker process does for a graph the cdd server holds, save it and write
         the checked files' nodes when the order says, and answer the graph as it is then. The worker writes both, so
         the server never serialises the graph it built a second time."""
@@ -421,7 +433,7 @@ class GraphBuild:
         graph.manifest = order.manifest
         graph.schema_edges.syncs = False
         with BuildReads():
-            self._build(order.task, order.state)
+            self._build(order.task, None if from_held else order.state)
             return SavedGraph.from_graph(graph)
 
     def _build(self, task: BuildTask, state: SavedGraph | None) -> None:
