@@ -6,6 +6,7 @@ import importlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.fidelity_files import FidelityFiles
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
 from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
@@ -77,6 +78,30 @@ class PracticeReading:
         """Be read in graph, where nodes, the practice's part of it, holds the practice's nodes and edges."""
         self.graph = graph
         self.in_graph = nodes
+
+    @property
+    def fidelity_files(self) -> FidelityFiles:
+        """The files this practice's nodes were read from, each at the fidelity it is written at, as the graph holds them
+        now: which files belong to a fidelity comes from what the graph read from them."""
+        return FidelityFiles(self)
+
+    def fidelities_shown(self, node: Node) -> dict[str, str]:
+        """The fidelity node shows each file it is written in to be at, by the file as the graph names it. Its own file,
+        the one with the most detail, such as the code of a class a model document also describes, is at the fidelity
+        its reading recorded on it (``fidelity_read_at``), else the one that creates its type; every other file it is
+        written in (``places``) is at the fidelity that creates its type, since what was recorded is read from the
+        detail only its own file holds. A practice whose recorded fidelity says something else names its own."""
+        creating = self.creating_fidelity(node)
+        shown = {place.file: creating for place in node.places.values() if place.file}
+        own = str(getattr(node.source, "file", "") or "")
+        if own:
+            shown[own] = node.fidelity_read_at or creating
+        return shown
+
+    def creating_fidelity(self, node: Node) -> str:
+        """The name of the fidelity of this practice that creates node's type; empty when the schema names none."""
+        creating = node.fidelity
+        return creating.name if creating is not None else ""
 
     def read(self) -> None:
         """Read the practice into its graph from the working copy that graph is loading: offer its node types, then read

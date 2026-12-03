@@ -34,7 +34,7 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import PRODUCTION_FACT, CodeRead
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, CodeRead
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
@@ -143,6 +143,16 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         config = ContextConfig(root).path
         found = {*files_read_under(root, self.practice.formats.suffixes), *context_documents(root)}
         return sorted(found | ({config} if config.is_file() else set()))
+
+    def fidelities_shown(self, node: Node) -> dict[str, str]:
+        """The fidelity node shows each file it is written in to be at, as every practice's node shows them, and for a
+        module its card (``.context/module-context.md``), whose words are facts of the module read from its folder, at
+        the fidelity that creates modules."""
+        shown = super().fidelities_shown(node)
+        card = str(node.get_fact(CARD_FACT, "") or "") if node.type in FOLDER_TYPES else ""
+        if card:
+            shown[card] = self.creating_fidelity(node)
+        return shown
 
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class

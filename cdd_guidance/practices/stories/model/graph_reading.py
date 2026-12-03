@@ -14,6 +14,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.markdown.format import Format
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -205,6 +206,20 @@ class StoriesReading(PracticeReading):
         HolderInvokes(self.story_tree).link()
         ModelledAreas(self.story_tree).record()
         self._record_read_fidelities()
+
+    def fidelities_shown(self, node: Node) -> dict[str, str]:
+        """The fidelity node shows each file it is written in to be at. A story's recorded fidelity is how far its work
+        has come across files, and its scenarios and steps answer it, so it never moves a file: each file is at the
+        fidelity that creates the node's type, a story map at the story map and a scenarios file at scenarios. Code that
+        holds a step's body is at acceptance tests, and so is code an example was read from, such as the examples a
+        story test builds, whatever else is written in that file."""
+        creating = self.creating_fidelity(node)
+        shown = {place.file: creating for place in node.places.values() if place.file}
+        if node.type in STEP_TYPES and not _NO_BODY.match(str(node.get_fact("body_text") or "").strip()):
+            shown.update({place.file: "acceptance_tests" for name, place in node.places.items() if place.file and Format(name).is_code})
+        if node.type == EXAMPLE_TYPE and node.file_language is not None and Format(str(node.file_language)).is_code:
+            shown[node.source.file] = "acceptance_tests"
+        return shown
 
     def _record_read_fidelities(self) -> None:
         """Record the fidelity each story was read at (``Node.read_at``), by what it holds and never by its format: a

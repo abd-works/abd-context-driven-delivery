@@ -1,0 +1,107 @@
+"""The files a practice's fidelity is written in, as the knowledge graph answers them from the nodes it read: each file is
+written at the highest fidelity a node read from it shows, the fidelity its reading recorded on the node, else the one
+that creates the node's type. No folder is searched and no declared pattern is matched: a file belongs to a fidelity
+because of what the graph read from it."""
+
+from expects import contain, equal, expect
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.stories.stories import Stories
+from harness.graph.rule_fixture import RuleFixture
+
+_MODEL_DOCUMENT = "# Order model\n\n## Module: orders\n\n**Order**\n- total: Number\n- place(customer)\n- cancel()\n"
+_WITHOUT_BODIES = 'class Basket:\n    total: int\n\n    def add(self, book):\n        """Add book to the basket."""\n'
+_WITH_A_BODY = "class Shelf:\n    count: int\n\n    def stock(self, book):\n        self.count += 1\n"
+_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
+_SCENARIOS = (
+    "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario: Order one book\n\n"
+    "*Given* a Customer with an empty basket\n*When* the Customer places an order for one book\n*Then* the order holds one line\n"
+)
+_STORY_TEST = '''from story_test import given, scenario, story, then, when
+
+# Epic: Sell Books
+# Sub-epic: Take Orders
+
+# Story: Place Order
+# Actor: Customer
+with story("Place Order"):
+    with scenario("Order one book"):
+        with given("a Customer with an empty basket"):
+            basket = Basket()
+        with when("the Customer places an order for one book"):
+            order = basket.place()
+        with then("the order holds one line"):
+            expect(order.lines).to(have_len(1))
+'''
+
+with description("the files a practice's fidelity is written in, as the graph read them") as self:
+    with before.all:
+        self.fixture = RuleFixture(
+            CleanEngineering,
+            {".context/order-model.md": _MODEL_DOCUMENT, "src/basket.py": _WITHOUT_BODIES, "src/shelf.py": _WITH_A_BODY, "notes/readme.txt": "Nothing to read.\n"},
+        )
+        self.files = self.fixture.practice.reading.fidelity_files
+
+    with context("with a model document and code whose classes have no bodies"):
+        with it("should hold both at the model fidelity"):
+            expect(self.files.of("model")).to(equal([".context/order-model.md", "src/basket.py"]))
+
+    with context("with code whose class has a body"):
+        with it("should hold it at the code fidelity"):
+            expect(self.files.of("code")).to(equal(["src/shelf.py"]))
+
+        with it("should answer the code fidelity for that file"):
+            expect(self.files.fidelity_of("src/shelf.py")).to(equal("code"))
+
+    with context("with a file the practice read no node from"):
+        with it("should answer no fidelity for it"):
+            expect(self.files.fidelity_of("notes/readme.txt")).to(equal(""))
+
+    with context("that asks for the nodes of one fidelity"):
+        with it("should answer the nodes read from the files written at it"):
+            expect([node.name for node in self.files.nodes_of("code") if node.type == "OoadClass"]).to(contain("Shelf"))
+
+        with it("should leave out the nodes of files written at another fidelity"):
+            expect([node.name for node in self.files.nodes_of("code") if node.type == "OoadClass"]).to(equal(["Shelf"]))
+
+    # A story's recorded fidelity is how far its work has come in other files, so it never moves the story map's own file.
+    with context("with a story map whose story has scenarios in a markdown file and a story test with bodies"):
+        with before.all:
+            files = {
+                ".context/story-map.md": _MAP,
+                "story_tests/sell-books/take-orders/take_orders_story.test.md": _SCENARIOS,
+                "story_tests/sell-books/take-orders/place_order_story.test.py": _STORY_TEST,
+            }
+            self.stories = RuleFixture(Stories, files).practice.reading.fidelity_files
+
+        with it("should hold the story map at the story map fidelity"):
+            expect(self.stories.of("story_map")).to(equal([".context/story-map.md"]))
+
+        with it("should hold the scenarios file at the scenarios fidelity"):
+            expect(self.stories.of("scenarios")).to(equal(["story_tests/sell-books/take-orders/take_orders_story.test.md"]))
+
+        with it("should hold the story test with bodies at the acceptance tests fidelity"):
+            expect(self.stories.of("acceptance_tests")).to(equal(["story_tests/sell-books/take-orders/place_order_story.test.py"]))
+
+    # One class in two formats is one node: its code, the file with the most detail, carries what its reading recorded.
+    with context("with a class a model document describes and code with a body declares"):
+        with before.all:
+            files = {".context/shelf-model.md": "# Shelf model\n\n## Module: src\n\n**Shelf**\n- count: Number\n- stock(book)\n", "src/shelf.py": _WITH_A_BODY}
+            self.both = RuleFixture(CleanEngineering, files).practice.reading.fidelity_files
+
+        with it("should hold the model document at the model fidelity"):
+            expect(self.both.fidelity_of(".context/shelf-model.md")).to(equal("model"))
+
+        with it("should hold the code at the code fidelity"):
+            expect(self.both.fidelity_of("src/shelf.py")).to(equal("code"))
+
+    # A module is read from its folder; its card's words are facts of it, so the card is a file of the modules fidelity.
+    with context("with a module whose folder holds its card"):
+        with before.all:
+            files = {"orders/.context/module-context.md": "# orders\n\nTakes orders.\n", "orders/order.py": _WITHOUT_BODIES}
+            self.modules = RuleFixture(CleanEngineering, files).practice.reading.fidelity_files
+
+        with it("should hold the card at the modules fidelity"):
+            expect(self.modules.fidelity_of("orders/.context/module-context.md")).to(equal("modules"))

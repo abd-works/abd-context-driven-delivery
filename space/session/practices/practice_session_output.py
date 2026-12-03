@@ -24,6 +24,7 @@ from space.session.validation.validation_report import ValidationReports
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, GuidanceCollection, PracticeGuidance
+    from space.session.graph_placement import GraphPlacement
     from space.session.session import Session
     from space.session.session_record import FidelityFields, PracticeFields
 
@@ -570,14 +571,23 @@ class WrittenFiles:
     def held_among(self, files: Iterable[Path]) -> list[Path]:
         """The files among files that are this fidelity's, each as ``holds`` decides it, asked in one go: a page asks
         every fidelity about every file under the session's root, some 6,000 on a whole repository, so the extensions
-        it writes as code and the real paths of its roots are found once for all of them, not again for each file."""
+        it writes as code and the real paths of its roots are found once for all of them, not again for each file. A
+        file the session's graph placed at another fidelity of the practice that declares it is that fidelity's, not
+        this one's, and one it placed here needs no claim of the practice's; the practice's claim decides only the
+        files the graph placed nowhere (*GraphPlacement*)."""
         paths = self._session.paths
         code_suffixes = frozenset(extension for label in self._fidelity.declared.code_folders() for extension in code_extensions(label))
         roots = [_PathText(paths.resolved(root)) for root in self._output.roots] if code_suffixes else []
         practice = self._fidelity.practice_guidance
+        placement = self._placement()
         return [
             file for file in files
-            if paths.is_sketch(file) or (self._names_or_writes_code_to(file, code_suffixes, roots) and (practice is None or practice.claims(file)))
+            if paths.is_sketch(file)
+            or (
+                not (placement is not None and self._listed_elsewhere(placement, file))
+                and self._names_or_writes_code_to(file, code_suffixes, roots)
+                and (practice is None or (placement is not None and placement.fidelity_of(file) == self._fidelity.name) or practice.claims(file))
+            )
         ]
 
     def _names_or_writes_code_to(self, file: Path, code_suffixes: frozenset[str], roots: list[_PathText]) -> bool:
@@ -694,9 +704,35 @@ class WrittenFiles:
         return [FileEntry(self._session.repo.path_from_top(file), file.exists(), True) for file in worked_on]
 
     def _found(self, label: str, declared: DeclaredFile, searched: dict[str, list[Path]]) -> list[Path]:
-        """The files a declared pattern's search found (searched, by glob) that it declares: a name used twice in one
-        declared path must be the same text both times."""
-        return [file for file in searched[declared.glob] if self._fidelity.declared.includes(file.as_posix(), label) or declared.pattern.search(file.as_posix())]
+        """The files a declared pattern names: each file the session's knowledge graph placed at this fidelity from the
+        nodes of its practice it read there (*GraphPlacement*), and each file the pattern's search found (searched, by
+        glob) but the ones the graph placed at another fidelity of the practice that declares them. A file belongs to
+        the fidelity its nodes say, whatever pattern it fits. The search is kept for the files the practice's reading
+        reads into no node, or has not read yet, and waits on that reading. A name used twice in one declared path must
+        be the same text both times."""
+        placement = self._placement()
+        if placement is None:
+            return [file for file in searched[declared.glob] if self._names(label, declared, file)]
+        kept = [file for file in searched[declared.glob] if not self._listed_elsewhere(placement, file)]
+        placed = placement.placed_at(self._fidelity.name)
+        return sorted({file for file in [*kept, *placed] if self._names(label, declared, file)}, key=lambda file: file.as_posix())
+
+    def _listed_elsewhere(self, placement: GraphPlacement, file: Path) -> bool:
+        """Whether the graph placed file at another fidelity of this practice, one whose declared outputs list it."""
+        fidelity = placement.fidelity_of(file)
+        if not fidelity or fidelity == self._fidelity.name:
+            return False
+        other = self._output.practice.fidelities.entries.get(fidelity)
+        return other is not None and other.declared.includes(self._session.repo.path_from_top(file))
+
+    def _names(self, label: str, declared: DeclaredFile, file: Path) -> bool:
+        """Whether the declared pattern, of the format label, names file."""
+        return self._fidelity.declared.includes(file.as_posix(), label) or bool(declared.pattern.search(file.as_posix()))
+
+    def _placement(self) -> GraphPlacement | None:
+        """Where the session's graph placed the files of this fidelity's practice; none for a fidelity of no practice."""
+        practice = self._fidelity.practice_guidance
+        return self._session.session_graph.placement(practice.key) if practice is not None else None
 
     def _exists(self, declared: DeclaredFile) -> bool:
         """Whether the file the declared path names outright is in the repository."""
