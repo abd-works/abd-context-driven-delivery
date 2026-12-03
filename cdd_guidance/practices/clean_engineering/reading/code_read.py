@@ -310,15 +310,22 @@ class ClassNodes:
         self._graph.edges.relate("belongsTo", node, folder)
         self.keep_relationships(node, cls)
         shown = cls.public_properties
+        # The node the graph holds for each member: the member itself, or the node a saved graph kept under its id.
+        held: "dict[int, Node]" = {}
         for prop in shown:
-            self.add_property(relative, node, prop)
+            held[id(prop)] = self.add_property(relative, node, prop)
         # A getter its instances do not show, a private one, is read as the operation it is, so what its body calls and
         # raises is read too.
         for operation in cls.operations:
             if not operation.is_property or not any(operation is prop for prop in shown):
-                self.add_operation(relative, node, operation)
+                held[id(operation)] = self.add_operation(relative, node, operation)
+        # Each concept gathers the nodes the graph holds, which in a graph read back from its saved file are plain nodes
+        # the concept object cannot record edges to.
         for concept in cls.concepts:
-            self.add_concept(relative, node, concept).members.record_all()
+            concept_node = self.add_concept(relative, node, concept)
+            for member in concept.members:
+                if id(member) in held:
+                    self._graph.edges.gather(GROUPS, concept_node, held[id(member)])
 
     def keep_relationships(self, node: "Node", cls: OoadClass) -> None:
         """Keep each relationship a person wrote on a property of cls, which ``link_types`` links from node once every
