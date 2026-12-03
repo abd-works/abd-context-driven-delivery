@@ -203,3 +203,39 @@ with description("a story map shown from the knowledge graph") as self:
 
         with it("should show no increment, since a scenarios file keeps none"):
             expect(self.shown.increments).to(equal([]))
+
+
+_NOTED_MAP = """# (E) Sell Books <!-- id:ep-000001 -->
+## (E) Take Orders <!-- id:ep-000002 -->
+### (S) Customer --> Gift Order <!-- id:st-000003 -->
+"""
+
+_NOTED_SCENARIOS = """# Sub-epic: Take Orders
+
+## Story: Gift Order <!-- id:st-000003 -->
+
+A gift ships to the friend, never to the buyer.
+
+#### Scenario: Gift an order to a friend <!-- id:sc-000004 -->
+
+*Given* a Customer with an open order
+*When* the Customer gifts the order to a friend
+*Then* the order ships to the friend
+"""
+
+
+# Round-2 gaps: a story's notes and every node's identity are facts, so a view drawn from the graph shows them.
+with description("a story map with notes and identities shown from the knowledge graph") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {_MAP_FILE: _NOTED_MAP, _SCENARIOS_FILE: _NOTED_SCENARIOS})
+        scenarios = self.fixture.root / _SCENARIOS_FILE
+        self.shown = GraphStoryMap(self.fixture.practice.reading.story_tree, [scenarios], self.fixture.root).story_map()
+
+    with it("should show a story's notes as its scenarios file writes them"):
+        expect(_stories(self.shown)["Gift Order"].notes).to(equal("A gift ships to the friend, never to the buyer."))
+
+    with it("should show each story with the identity its heading carries"):
+        expect(_stories(self.shown)["Gift Order"].identity).to(equal("st-000003"))
+
+    with it("should show each scenario with the identity its heading carries"):
+        expect(_first_scenario(self.shown, "Gift Order").identity).to(equal("sc-000004"))

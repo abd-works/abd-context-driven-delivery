@@ -23,6 +23,7 @@ from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_recording import StorySource, imported_files
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
+from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
@@ -201,6 +202,7 @@ class StoriesReading(PracticeReading):
             TermLinks(self.story_tree, model).link()
         if models:
             RealizationLinks(self.story_tree, models).link()
+        HolderInvokes(self.story_tree).link()
         ModelledAreas(self.story_tree).record()
         self._record_read_fidelities()
 

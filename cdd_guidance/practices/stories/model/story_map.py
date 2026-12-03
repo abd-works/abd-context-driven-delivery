@@ -1108,6 +1108,8 @@ class Headings(list):
 @agent_toolset
 class Story(CodeHeld):
     _semantic_type_name = "Story"
+    # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
+    graph_facts = (*StoryNode.graph_facts, "notes", "front_matter")
     scenario_class = Scenario
     background_class = Background
     """The scenario and background classes this format's stories are made of; a story copied into this format makes

@@ -115,3 +115,18 @@ with description("a step of a story test in code that calls an operation") as se
     with context("that no file its imports lead to declares"):
         with it("should invoke nothing"):
             expect(_invoked_by(self.graph, "when the Person drops it")).to(equal([]))
+
+    # The schema's scenario and story invokes are the union of what their steps invoke (round-2 gap G-7).
+    with context("in a scenario of a story"):
+        with it("should have its scenario invoke the operation"):
+            expect(_invoked_by_node(self.graph, "Scenario", "a board is cleared")).to(equal(["space/kanban/board.py:Board.delete"]))
+
+        with it("should have its story invoke the operation"):
+            expect(_invoked_by_node(self.graph, "Story", "Clear Board")).to(equal(["space/kanban/board.py:Board.delete"]))
+
+
+def _invoked_by_node(graph: Graph, type: str, name: str) -> list[str]:
+    """What the node of type called name invokes, each as its file and its class's operation."""
+    stories = graph.practices.named("stories").reading.in_graph
+    node = next(each for each in stories.nodes(type) if each.name == name)
+    return sorted(f"{edge.child.source.file}:{edge.child.get_fact('owner')}.{edge.child.name}" for edge in graph.edges.from_parent("invokes", node))

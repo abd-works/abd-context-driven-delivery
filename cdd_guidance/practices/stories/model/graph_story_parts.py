@@ -18,6 +18,8 @@ Part = TypeVar("Part", bound=StoryNode)
 
 # The fact a story node keeps of what is written about it under its heading.
 _DESCRIPTION_FACT = "description_text"
+_NOTES_FACT = "notes"
+_FRONT_MATTER_FACT = "front_matter"
 
 
 class GraphStoryParts:
@@ -33,8 +35,14 @@ class GraphStoryParts:
         self._nodes: Dict[int, Tuple[StoryNode, Node]] = {}
 
     def made(self, part: Part, node: Node) -> Part:
-        """part, made from node and kept with it, saying the description node keeps."""
+        """part, made from node and kept with it, carrying node's identity and saying the description node keeps, and a
+        story the notes and front matter its node keeps."""
         part.description_text = str(node.facts.get(_DESCRIPTION_FACT) or "")
+        # The part is the node in another shape, so it carries the identity every format writes the node with.
+        part.identity = node.identity
+        if isinstance(part, Story):
+            part.notes = str(node.facts.get(_NOTES_FACT) or "")
+            part.front_matter = str(node.facts.get(_FRONT_MATTER_FACT) or "")
         self._nodes[id(part)] = (part, node)
         return part
 
