@@ -480,13 +480,23 @@ class GraphBuild:
 
     def _forget(self, files: list[Path]) -> None:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
-        reads those files again from nothing."""
+        reads those files again from nothing; each node kept at the other end of such an edge is noted on its practice,
+        whose links from it are worked out again."""
         opened = self.graph.practices.opened.values()
         dropped: set[int] = set()
         for practice in opened:
             dropped |= practice.reading.in_graph.loading.forget_files(files)
-        for practice in opened:
-            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        lost = [
+            end
+            for practice in opened
+            for edge in practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+            for end in (edge.parent, edge.child)
+            if id(end) not in dropped and end.practice is not None
+        ]
+        for end in lost:
+            holder = self.graph.practices.opened.get(end.practice.key)
+            if holder is not None:
+                holder.reading.in_graph.loading.lost_edge(end)
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""

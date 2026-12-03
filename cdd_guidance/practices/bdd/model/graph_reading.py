@@ -23,6 +23,7 @@ from cdd_guidance.practices.clean_engineering.reading.node_evidence import NodeE
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
+from cdd_guidance.practices.bdd.model.relinked_specs import RelinkedSpecs
 
 if TYPE_CHECKING:
     from harness.graph.model_node import ModelNode
@@ -30,6 +31,8 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 
 _BEHAVIOR_EDGES = {"Description": "descriptions", "Context": "contexts", "Observation": "observations"}
+# The edges the observation links record from a spec's blocks.
+_LINK_KINDS = ("invokes", "alignsWith")
 # The language a node read from Python names; a script spec drives script code.
 _PYTHON = "python"
 _ARTICLES = ("a ", "an ", "the ")
@@ -160,16 +163,28 @@ class ObservationLinks:
         self.driven: dict[int, list[Node]] = {}
 
     def link(self) -> None:
+        """Link the blocks of every spec on a whole read, and on a refresh those of the specs it links again
+        (``RelinkedSpecs``), each dropping the links it had first; every other spec keeps the links the graph holds."""
+        relinked = RelinkedSpecs(self.bdd, self.clean)
         by_file: dict[str, list[Node]] = {}
         for node in self.bdd.in_graph.nodes():
-            if node.type in _BEHAVIOR_EDGES and node.source.file:
+            if node.type in _BEHAVIOR_EDGES and node.source.file and relinked.links(node.source.file):
                 by_file.setdefault(node.source.file, []).append(node)
+        if relinked.is_partial:
+            self._forget_links_of({id(node) for nodes in by_file.values() for node in nodes})
         specs = {spec.source.file: spec for spec in self.bdd.in_graph.nodes("Spec")}
         for file, nodes in by_file.items():
             nodes.sort(key=lambda node: node.source.start_line)
             spec = specs[file]
             imports = [ClassReference(*pair) for pair in spec.get_fact("imported_classes") or []]
             _SpecLinks(self, nodes, self.clean.code_index.file(file, imports), spec.file_language == _PYTHON).link()
+
+
+    def _forget_links_of(self, blocks: set[int]) -> None:
+        """Drop the edges this linking records for blocks: each block's ``invokes`` and ``alignsWith``, and each
+        member's ``invokedBy`` back to one of them, so a spec linked again holds only what it drives now."""
+        self.bdd.in_graph.edge_index.drop(lambda edge: edge.kind in _LINK_KINDS and id(edge.parent) in blocks)
+        self.clean.in_graph.edge_index.drop(lambda edge: edge.kind == "invokedBy" and id(edge.child) in blocks)
 
 
 class _SpecLinks:

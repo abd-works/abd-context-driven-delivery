@@ -1101,7 +1101,7 @@ class PracticeLoading:
         # The type and name of each node the last refresh dropped (``forget_files``), counted, since one of two nodes of
         # a name going changes what a call of that name reaches.
         self.forgotten_names: Counter[tuple[str, str]] = Counter()
-        # The file of each node the last refresh kept that lost an edge to a node it dropped (``lost_edges``): what it
+        # The file of each node the last refresh kept that lost an edge to a node it dropped (``lost_edge``): what it
         # reached there is worked out again.
         self.unlinked_files: set[str] = set()
 

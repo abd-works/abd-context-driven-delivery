@@ -65,3 +65,46 @@ with description("the calls a refresh links after a file is deleted"):
     with context("whose member's name another file's call named"):
         with it("should link that call as a fresh build of the files left links it"):
             expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+# Seed: classes that use the word total for a local of their own, and never name Cart.
+_COUNTERS = {f"shop/counter_{number}.py": f"class Counter{number}:\n    def count(self) -> int:\n        total = {number}\n        return total\n" for number in range(4)}
+
+with description("the calls a refresh of one file links, when other files use its members' names for things of their own"):
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/till.py": _TILL, **_COUNTERS})
+        self.whole = _invokes(self.fixture.practice)
+        self.reached: list[str] = []
+        self.original = CodeFile.reach_of
+        reached, original = self.reached, self.original
+
+        def counting(code_file, span):
+            reached.append(code_file.relative)
+            return original(code_file, span)
+
+        CodeFile.reach_of = counting
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+        CodeFile.reach_of = self.original
+
+    with after.all:
+        CodeFile.reach_of = self.original
+
+    with context("whose member names stay the same"):
+        with it("should work out the reach of only the file read again and the files that called into it"):
+            expect(sorted(set(self.reached))).to(equal(["shop/cart.py", "shop/till.py"]))
+
+        with it("should leave the calls a whole read links"):
+            expect(_invokes(self.fixture.practice)).to(equal(self.whole))
+
+
+with description("the calls a refresh links after a file is added"):
+    with before.all:
+        kept = {path: text for path, text in _LABELS.items() if path != "shop/badge.py"}
+        self.fixture = practice_from_files(kept)
+        (self.fixture.root / "shop/badge.py").write_text(_LABELS["shop/badge.py"], encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/badge.py")])
+        self.fresh = practice_from_files(_LABELS)
+
+    with context("that declares a member another file's call names"):
+        with it("should link that call as a fresh build of every file links it"):
+            expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))

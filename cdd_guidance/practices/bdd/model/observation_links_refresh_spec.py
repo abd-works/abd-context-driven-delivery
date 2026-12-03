@@ -1,0 +1,102 @@
+"""The specs a refresh links again: only those it read again, those whose observations reached a node it dropped, and
+those naming what it changed or test support whose calls it changed, so a refresh of one file in a graph of many specs
+links a handful of specs, not every spec the graph holds, and leaves the links a whole read leaves."""
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph
+from harness.graph.rule_fixture import RuleFixture
+from cdd_guidance.practices.bdd.bdd import Bdd
+from cdd_guidance.practices.bdd.model import graph_reading
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+
+_CART = "class Cart:\n    def total(self) -> int:\n        return 1\n\n    def add(self, item: str) -> None:\n        pass\n"
+_SHELF = "class Shelf:\n    def count(self) -> int:\n        total = 2\n        return total\n"
+_CART_SPEC = (
+    "from mamba import description, it\n\nfrom src.shop.cart import Cart\n\n"
+    "with description('a cart'):\n    with it('should total one'):\n        Cart().total()\n"
+)
+_SHELF_SPEC = (
+    "from mamba import description, it\n\nfrom src.shop.shelf import Shelf\n\n"
+    "with description('a shelf'):\n    with it('should count its total'):\n        Shelf().count()\n"
+)
+_CART_EXAMPLES = "from src.shop.cart import Cart\n\n\ndef check_cart():\n    Cart().total()\n"
+_CHECKED_CART_SPEC = (
+    "from mamba import description, it\n\nfrom src.checks.cart_examples import check_cart\n\n"
+    "with description('a checked cart'):\n    with it('should check out'):\n        check_cart()\n"
+)
+_FILES = {
+    "src/shop/cart.py": _CART,
+    "src/shop/shelf.py": _SHELF,
+    "src/shop/cart_spec.py": _CART_SPEC,
+    "src/shop/shelf_spec.py": _SHELF_SPEC,
+    "src/checks/cart_examples.py": _CART_EXAMPLES,
+    "src/shop/checked_cart_spec.py": _CHECKED_CART_SPEC,
+}
+
+
+def _observation_links(graph: Graph) -> list:
+    """Each edge from a spec's blocks to the code, by the block's file and name and the member's name."""
+    in_graph = graph.practices.named("bdd").reading.in_graph
+    return sorted((edge.kind, edge.parent.source.file, edge.parent.name, edge.child.name) for edge in in_graph.edge_index.of() if edge.kind in ("invokes", "alignsWith"))
+
+
+def _whole(files: dict[str, str]) -> Graph:
+    """The graph a whole read of files builds."""
+    return RuleFixture(Bdd, files, beside=(CleanEngineering,)).practice.reading.graph
+
+
+class _CountedLinks:
+    """The spec files the observation links link, counted while the count runs."""
+
+    def __init__(self) -> None:
+        self.files: list[str] = []
+        self._original = graph_reading._SpecLinks.link
+
+    def start(self) -> None:
+        files, original = self.files, self._original
+
+        def counting(spec_links):
+            files.append(spec_links._nodes[0].source.file)
+            return original(spec_links)
+
+        graph_reading._SpecLinks.link = counting
+
+    def stop(self) -> None:
+        graph_reading._SpecLinks.link = self._original
+
+
+with description("the specs a refresh of one code file links"):
+    with before.all:
+        self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
+        self.graph = self.fixture.practice.reading.graph
+        self.whole = _observation_links(self.graph)
+        self.counted = _CountedLinks()
+        self.counted.start()
+        self.graph.refresh([str(self.fixture.root / "src/shop/cart.py")])
+        self.counted.stop()
+
+    with after.all:
+        self.counted.stop()
+
+    with context("whose names other specs use for things of their own"):
+        with it("should link only the specs whose observations reached the file"):
+            expect(sorted(set(self.counted.files))).to(equal(["src/shop/cart_spec.py", "src/shop/checked_cart_spec.py"]))
+
+        with it("should leave the links a whole read links"):
+            expect(_observation_links(self.graph)).to(equal(self.whole))
+
+
+with description("the specs a refresh of test support links"):
+    with before.all:
+        self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
+        self.graph = self.fixture.practice.reading.graph
+        changed = _CART_EXAMPLES.replace("Cart().total()", "Cart().add('tea')")
+        (self.fixture.root / "src/checks/cart_examples.py").write_text(changed, encoding="utf-8")
+        self.graph.refresh([str(self.fixture.root / "src/checks/cart_examples.py")])
+        self.fresh = _whole({**_FILES, "src/checks/cart_examples.py": changed})
+
+    with context("that now calls another member of the code"):
+        with it("should link the spec that calls it as a fresh build links it"):
+            expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))

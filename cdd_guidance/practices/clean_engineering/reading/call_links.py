@@ -162,7 +162,10 @@ class CallLinks:
         classes = [node for node in in_graph.nodes("OoadClass") if relinked.links(node.source.file)]
         unjoined: dict[int, Counter] = {id(node): Counter() for node in classes}
         members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
-        for caller in [member for member in members if relinked.links(member.source.file)]:
+        callers = [member for member in members if relinked.links(member.source.file)]
+        if relinked.is_partial:
+            self._forget_calls_of(callers)
+        for caller in callers:
             reach = self._index.file(caller.source.file).reach_of(self._index.span_of(caller))
             called = [member for member in dict.fromkeys(reach.members) if member is not caller]
             for member in called:
@@ -178,6 +181,13 @@ class CallLinks:
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
+
+    def _forget_calls_of(self, callers: list["Node"]) -> None:
+        """Drop the ``invokes`` edges each of callers recorded, which only this linking records from a member, so a
+        member a refresh links again calls only what it reaches now: a call joined by a guess to the one member of its
+        name joins none once a second member of that name is read."""
+        ids = {id(caller) for caller in callers}
+        self._reading.in_graph.edge_index.drop(lambda edge: edge.kind == "invokes" and id(edge.parent) in ids)
 
     def _depend(self, owner: "Node", caller: "Node", reach: "SpanReach") -> None:
         """Record that owner depends on each other class caller reaches, with how it reaches it, through caller, and on
