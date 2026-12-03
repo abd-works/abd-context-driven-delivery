@@ -13,9 +13,10 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n\n    def add(self, item: str) -> None:\n        pass\n"
 _SHELF = "class Shelf:\n    def count(self) -> int:\n        total = 2\n        return total\n"
+# Seed: a spec with a helper of its own, whose name another spec uses for a call of its own.
 _CART_SPEC = (
-    "from mamba import description, it\n\nfrom src.shop.cart import Cart\n\n"
-    "with description('a cart'):\n    with it('should total one'):\n        Cart().total()\n"
+    "from mamba import description, it\n\nfrom src.shop.cart import Cart\n\n\ndef count():\n    return Cart().total()\n\n\n"
+    "with description('a cart'):\n    with it('should total one'):\n        count()\n"
 )
 _SHELF_SPEC = (
     "from mamba import description, it\n\nfrom src.shop.shelf import Shelf\n\n"

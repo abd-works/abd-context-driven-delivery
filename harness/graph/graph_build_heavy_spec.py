@@ -308,6 +308,8 @@ class AllAtOnce:
         self.seconds: dict[str, float] = {}
         self.failures: dict[str, BaseException] = {}
         runs = {"builds": lambda: self.builds.run(self.databases), "refreshes": self.refreshes.run, "validates": self.validates.run, "roots": self.roots.run}
+        # The server each run calls, whose log a failed run's error carries.
+        self._servers = {"builds": self.builds_server, "refreshes": self.refresh_server, "validates": self.validate_server, "roots": self.roots_server}
         threads = [threading.Thread(target=self._timed, args=(name, run), name=f"graph-build-{name}") for name, run in runs.items()]
         for thread in threads:
             thread.start()
@@ -319,6 +321,7 @@ class AllAtOnce:
         task group that wrapped it, whose message names only how many errors it holds."""
         if name in self.failures:
             failure = self.failures[name]
+            print(*getattr(failure, "__notes__", []), sep="\n")
             while isinstance(failure, BaseExceptionGroup) and len(failure.exceptions) == 1:
                 failure = failure.exceptions[0]
             raise failure
@@ -328,6 +331,7 @@ class AllAtOnce:
         try:
             run()
         except BaseException as failure:  # The context that reads this run raises it in its own setup.
+            failure.add_note(f"The last lines of the log of the server the {name} called:\n{self._servers[name].daemon.log.last_lines(_SERVER_LOG_LINES)}")
             self.failures[name] = failure
         self.seconds[name] = time.monotonic() - started
 
@@ -339,6 +343,8 @@ class AllAtOnce:
 
 
 _ALL_AT_ONCE: list[AllAtOnce] = []
+# How many of its server's last log lines a failed run's error shows.
+_SERVER_LOG_LINES = 40
 
 
 def _all_at_once() -> AllAtOnce:
