@@ -329,7 +329,7 @@ def _(s):
 
 @shared_stories.scenario("Expand A Class's Concepts In Files App", "A class with no concepts opens to its members as before")
 def _(s):
-    @s.given("the Files app lists the bookshop's model document, whose Line writes no concept heading, and the graph is read")
+    @s.given("the Files app lists the bookshop's model document, whose Cart holds Line, which writes no concept heading, and the graph is read")
     def _(world):
         _seed_bookshop_model(world)
 

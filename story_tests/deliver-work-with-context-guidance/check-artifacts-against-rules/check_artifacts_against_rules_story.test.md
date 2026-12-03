@@ -150,7 +150,7 @@ Observed (`cdd_guidance/practices/stories/rules/acceptance_tests_spec.py`). Writ
 
 Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
 
-*Given* the bookshop's model card of ++Line++ writes `// Pricing` above every member it has
+*Given* the bookshop's Cart holds the class ++Line++, whose model card writes `// Pricing` above every member it has
 *When* Claude Code validates it at ++clean-engineering-model++
 *Then* ++Line++ carries a gather-members-by-concept violation saying one heading over every member tells a reader nothing
 

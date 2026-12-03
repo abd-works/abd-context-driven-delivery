@@ -41,11 +41,11 @@ class Concept(OoadNode):
         if member.concept is self:
             return
         if member.concept is not None:
-            member.concept.release(member)
+            member.concept._release(member)
         self._members.append(member)
         member.concept = self
 
-    def release(self, member: "Property | Operation") -> None:
+    def _release(self, member: "Property | Operation") -> None:
         """The member serves this concept no longer, and serves none until another groups it."""
         at = next((index for index, held in enumerate(self._members) if held is member), None)
         if at is not None:
