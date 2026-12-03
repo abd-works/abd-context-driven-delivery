@@ -295,6 +295,6 @@ Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-grap
 
 Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
 
-*Given* the Files app lists the bookshop's model document, whose ++Line++ writes no concept heading, and the graph is read
+*Given* the Files app lists the bookshop's model document, whose Cart holds ++Line++, which writes no concept heading, and the graph is read
 *When* the Person opens ++Line++ in the graph view's Clean Engineering tree
 *Then* ++Line++ shows its members straight under it, with no concept
