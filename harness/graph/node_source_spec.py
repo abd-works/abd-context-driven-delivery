@@ -1,20 +1,27 @@
-"""A node's source as the graph's source view opens it: the folds of a markdown node's headings, read as every reader of
-markdown reads them (harness/markdown MarkdownText.sections), so the source view folds by them instead of searching the
-text for headings itself."""
+"""A node's source as the graph's source view opens it: the folds of a markdown node's headings, as the graph keeps them on
+the File node of its file (*DocumentFiles*), so the source view folds by them instead of searching the text for headings
+itself."""
 
+import shutil
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 from expects import equal, expect
-from mamba import context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import NodeSource
+from harness.graph.graph import Graph
 from harness.graph.lines_reached import ReachedOn
 from harness.installation.data_class import data_of
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
-# Seed: a story map's scenarios node, its text from line 3 of its file: ## Story on line 3 holds the scenario on line 5,
-# whose code block holds a line that reads as a heading.
-SCENARIOS_TEXT = "## Story: Delete Ticket\n\n#### Scenario: a ticket is deleted\n```\n# not a heading\n```\n*Then* it is gone\n"
+# Seed: a story map Stories reads: the epic on line 3 holds a code block with a line that reads as a heading, and the
+# sub-epic on line 9.
+STORY_MAP = "board/.context/story-map.md"
+STORY_MAP_TEXT = "# Story Map — Board\n\n# (E) Move Work On Board\n\n```\n# not a heading\n```\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n"
 CODE_TEXT = "# A comment, not a heading\ndef delete(self):\n    return None\n"
 
 
@@ -24,10 +31,20 @@ def source_of(file: str, text: str, start_line: int) -> NodeSource:
 
 
 with description("a node's source"):
-    with context("that is read from line 3 of a markdown file"):
+    with context("that is the whole of a markdown file the graph reads"):
+        with before.all:
+            self.root = Path(tempfile.mkdtemp())
+            (self.root / STORY_MAP).parent.mkdir(parents=True)
+            (self.root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [STORY_MAP])
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should fold each heading over its section, numbered as the file's lines, the one in the code block left out"):
-            folds = source_of("story_tests/remove_tickets_story.test.md", SCENARIOS_TEXT, 3).heading_folds
-            expect([(fold.anchor, fold.start_line, fold.end_line) for fold in folds]).to(equal([("story-delete-ticket", 3, 9), ("scenario-a-ticket-is-deleted", 5, 9)]))
+            folds = NodeSource(self.graph.practices.opened["stories"].reading.in_graph.file_node(STORY_MAP)).heading_folds
+            expect([(fold.anchor, fold.start_line, fold.end_line) for fold in folds]).to(equal([("e-move-work-on-board", 3, 11), ("e-display-board", 9, 11)]))
 
     with context("that is read from a code file, whose comments open with #"):
         with it("should fold no heading"):

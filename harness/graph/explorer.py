@@ -6,13 +6,13 @@ violations are Violations, so neither has a copy here."""
 from __future__ import annotations
 
 from collections import defaultdict
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.installation.data_class import data_field
-from harness.markdown.markdown import MarkdownText, link_words
+from harness.markdown.markdown import link_words
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -344,12 +344,16 @@ class NodeSource(NodeAnswer):
     @property
     @data_field
     def heading_folds(self) -> list[HeadingFold]:
-        """Each heading's section of a node read from a markdown file that runs past its heading, read as every reader
-        of markdown reads headings (*MarkdownText.sections*), so the source view folds by them; none for a node of any
-        other file, where a line opening with # is a comment."""
+        """Each heading's section of a node read from a markdown file that runs past its heading, within the node's lines,
+        as the graph keeps them on the file's File node (*DocumentFiles*), so the source view folds by them; none for a
+        node of any other file, where a line opening with # is a comment."""
         source = self._node.source
         if PurePosixPath(source.file or "").suffix.lower() not in _MARKDOWN_SUFFIXES:
             return []
-        offset = (source.start_line or 1) - 1
-        sections = MarkdownText(source.text).sections()
-        return [HeadingFold(section.anchor, section.start_line + offset, section.end_line + offset) for section in sections if section.end_line > section.start_line]
+        documents = self._node.graph.documents
+        file_node = documents.file_node(Path(source.root, source.file))
+        if file_node is None:
+            return []
+        start, end = source.start_line or 1, source.end_line or source.start_line or 1
+        within = ((section.anchor, section.start_line, min(section.end_line, end)) for section in documents.sections(file_node) if start <= section.start_line <= end)
+        return [HeadingFold(anchor, first, last) for anchor, first, last in within if last > first]
