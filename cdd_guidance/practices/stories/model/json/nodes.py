@@ -33,6 +33,10 @@ under ``subEpics``:
 A step is ``{"keyword": "Given", "text": "...", "stepType": "given", "ands": [...]}``. An epic or a story drawn from the
 knowledge graph keeps the links its node gave it under ``links`` (*NodeLinks*): ``{"entry": {"path": "...", "anchor":
 "...", "line": 3}, "file": {...}, "screens": [{"name": "...", "path": "..."}]}``.
+
+Every epic, story, background, scenario, step and increment that carries an identity writes it as its record's ``id``,
+and every example as ``exampleId`` beside ``exampleName``, so a cell called ``id`` stays a cell. The map read back from
+JSON is then known to hold the same nodes as the markdown or drawing it was rendered from.
 """
 
 from __future__ import annotations
@@ -57,6 +61,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     StepType,
     Story,
     StoryMap,
+    StoryNode,
     StoryType,
 )
 
@@ -72,8 +77,19 @@ def _example_records(examples: Examples) -> List[Dict[str, str]]:
     records = []
     for name, example in examples.items():
         cells = {key: "" if value is None else str(value) for key, value in example.cells().items()}
-        records.append({"exampleName": name, **cells})
+        identity = {"exampleId": example.identity} if example.identity else {}
+        records.append({"exampleName": name, **identity, **cells})
     return records
+
+
+def _identified(payload: Dict[str, Any], node: StoryNode) -> Dict[str, Any]:
+    """payload with node's identity as its ``id``, first; as it is for a node no format gave one."""
+    return {"id": node.identity, **payload} if node.identity else payload
+
+
+def _take_identity(node: StoryNode, record: Dict[str, Any]) -> None:
+    """Give node the identity record names as its ``id``; none for a record that names none."""
+    node.identity = str(record.get("id", "") or "")
 
 
 def _with_links(payload: Dict[str, Any], links: NodeLinks) -> Dict[str, Any]:
@@ -85,8 +101,9 @@ def _with_links(payload: Dict[str, Any], links: NodeLinks) -> Dict[str, Any]:
 def _take_examples(examples: Examples, record: Dict[str, Any]) -> None:
     for index, record_cells in enumerate(record.get("examples") or [], start=1):
         label = str(record_cells.get("exampleName") or record_cells.get("example") or record_cells.get("name") or f"example-{index}")
-        cells = {key: value for key, value in record_cells.items() if key != "exampleName"}
+        cells = {key: value for key, value in record_cells.items() if key not in ("exampleName", "exampleId")}
         examples[label] = cells if set(cells) - {"example"} else label
+        examples[label].identity = str(record_cells.get("exampleId", "") or "")
 
 
 # -- Leaf node types: each reads and writes its own record ----------------------
@@ -105,7 +122,7 @@ class JsonStep(Step):
                 payload[key] = list(value)
         if self.actor:
             payload["actor"] = self.actor
-        return payload
+        return _identified(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], order: int) -> "JsonStep":
@@ -116,6 +133,7 @@ class JsonStep(Step):
         step.values = list(record.get("values") or [])
         step.actor = str(record.get("actor", "") or "")
         step.ands = [cls.from_record(extra, index) for index, extra in enumerate(record.get("ands") or [], start=1)]
+        _take_identity(step, record)
         return step
 
     @classmethod
@@ -134,13 +152,14 @@ class JsonBackground(Background):
         records = _example_records(self.examples)
         if records:
             payload["examples"] = records
-        return payload
+        return _identified(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], order: int) -> "JsonBackground":
         background = cls(record.get("name") or "background", order)
         background.steps = JsonStep.all_from(record)
         _take_examples(background.examples, record)
+        _take_identity(background, record)
         return background
 
 
@@ -157,7 +176,7 @@ class JsonIncrement(Increment):
             payload["decisionPrompt"] = self.decision_prompt
         if self.slicing_notes:
             payload["slicingNotes"] = self.slicing_notes
-        return payload
+        return _identified(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], story_map: "StoryMap") -> "JsonIncrement":
@@ -171,6 +190,7 @@ class JsonIncrement(Increment):
         increment.outcome = str(record.get("outcome", "") or "")
         increment.decision_prompt = str(record.get("decisionPrompt", "") or "")
         increment.slicing_notes = str(record.get("slicingNotes", "") or "")
+        _take_identity(increment, record)
         return increment
 
 
@@ -191,7 +211,7 @@ class JsonScenario(Scenario):
             payload["examples"] = records
         if self.backgrounds:
             payload["backgrounds"] = [background.as_record() for background in self.backgrounds]
-        return payload
+        return _identified(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonScenario":
@@ -201,6 +221,7 @@ class JsonScenario(Scenario):
         _take_examples(scenario.examples, record)
         for background in record.get("backgrounds") or []:
             scenario.backgrounds.append(JsonBackground.from_record(background, len(scenario.backgrounds) + 1))
+        _take_identity(scenario, record)
         return scenario
 
 
@@ -223,7 +244,7 @@ class JsonStory(Story):
             payload["domainTerms"] = list(self.domain_terms)
         if self.evidence:
             payload["evidence"] = list(self.evidence)
-        return _with_links(payload, self.node_links)
+        return _with_links(_identified(payload, self), self.node_links)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonStory":
@@ -246,6 +267,7 @@ class JsonStory(Story):
             story.backgrounds.append(JsonBackground.from_record(background, len(story.backgrounds) + 1))
         for scenario in record.get("scenarios", []):
             story.scenarios.append(JsonScenario.from_record(scenario))
+        _take_identity(story, record)
         return story
 
 
@@ -264,7 +286,7 @@ class JsonEpic(Epic):
         records = _example_records(self.examples)
         if records:
             payload["examples"] = records
-        return _with_links(payload, self.node_links)
+        return _with_links(_identified(payload, self), self.node_links)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonEpic":
@@ -276,6 +298,7 @@ class JsonEpic(Epic):
         for story in record.get("stories", []):
             epic.stories.append(JsonStory.from_record(story))
         _take_examples(epic.examples, record)
+        _take_identity(epic, record)
         return epic
 
 

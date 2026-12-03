@@ -232,6 +232,7 @@ class _PlacedCell(DiagramStoryCell):
         self.style = style.text
         self.text = cell.label
         self.cell_id = cell.id
+        self.identity = cell.identity
         self.role = style.role
         self.depth = int(style.role_detail) if self.role == "subepic" and style.role_detail else -1
         self.kind = style.role_detail if self.role == "story" else ""
@@ -381,7 +382,8 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             link = None
             if self.link:
                 link = {"link": self.link, **({"entry": self.entry} if self.entry and self.entry != self.link else {}), **self.code_link}
-            page.add(str(self.cell_id), self.label, self.style, Box(self.x, self.y, self.width, self.height), link)
+            identity = self.node.identity if self.node is not None else ""
+            page.add(str(self.cell_id), self.label, self.style, Box(self.x, self.y, self.width, self.height), link, identity)
 
     # -- Uniform Callable Surface ----------------------------------------------
 

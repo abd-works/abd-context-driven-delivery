@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import re
 
-_MARK = re.compile(r"\s*<!--\s*id:([0-9a-z]{2}-[0-9a-z]{6})\s*-->\s*$")
+# How an identity is spelled (``minted_identity``): two letters of the node's type, a dash, six letters and digits. Every
+# format that carries an identity reads it by this one pattern.
+IDENTITY_SHAPE = r"[0-9a-z]{2}-[0-9a-z]{6}"
+_MARK = re.compile(rf"\s*<!--\s*id:({IDENTITY_SHAPE})\s*-->\s*$")
 
 
 class IdentityMark:

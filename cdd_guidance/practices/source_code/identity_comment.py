@@ -7,10 +7,12 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List
 
+from harness.markdown.identity_mark import IDENTITY_SHAPE
+
 if TYPE_CHECKING:
     from cdd_guidance.practices.source_code.code_body import CodeLanguage
 
-_COMMENTED = re.compile(r"(?:#|//)\s*id:([0-9a-z]{2}-[0-9a-z]{6})\s*$")
+_COMMENTED = re.compile(rf"(?:#|//)\s*id:({IDENTITY_SHAPE})\s*$")
 
 
 class IdentityComment:
