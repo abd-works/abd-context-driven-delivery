@@ -1,0 +1,171 @@
+{
+  "prompts": [
+    {
+      "id": "0d01468a4aab",
+      "text": "Take over the cached-knowledge-graph ticket's fix pass (asked by that ticket's chat): fix the failing unit, heavy, Files app e2e and board Playwright tests from its last full run, test-first, shipping to the lanes as each lands.",
+      "steps": [
+        {
+          "text": "Unit tier: the listed specs pass; 4 over budget fixed (class-box story tests left to the story explorer work)",
+          "state": "done"
+        },
+        {
+          "text": "Heavy tier: graph worker, hook, names_exist, graph build, repository scan pass; story explorer specs left to its work",
+          "state": "done"
+        },
+        {
+          "text": "Files app e2e: send-failure passes; switch-files-app fixed (24/24)",
+          "state": "done"
+        },
+        {
+          "text": "Board Playwright: all 14 failing story-ui tests fixed",
+          "state": "done"
+        },
+        {
+          "text": "Known bugs: file-comments.show fixed; Files app kept running through a same-commit stable repin (watch the next real one)",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "9661029b0912",
+      "text": "Deviations phase 1: every node carries one identity across formats, and the graph holds what views need",
+      "steps": [
+        {
+          "text": "Node identity saved; story map, scenarios, steps, example rows and story-test scenarios carry it, through copies and renames",
+          "state": "done"
+        },
+        {
+          "text": "CE class headings and DDD context/aggregate headings carry identity (UX markdown holds no nodes)",
+          "state": "done"
+        },
+        {
+          "text": "drawio, whiteboard, JSON, BDD specs and code classes carry identity; minting on write with a migration pass",
+          "state": "pending"
+        },
+        {
+          "text": "Alignment and validate compare by identity; formats-share-identity rule",
+          "state": "pending"
+        },
+        {
+          "text": "Graph gaps: increments, descriptions, example cells, invokes, links edge",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "f8d2afb1682c",
+      "text": "Deviations phase 2: render and the Story UI read the model through the graph, and the second parser is retired",
+      "steps": [
+        {
+          "text": "Render takes each practice's model from the graph's readings",
+          "state": "pending"
+        },
+        {
+          "text": "Story UI loads and saves through the graph, at each node's own lines",
+          "state": "pending"
+        },
+        {
+          "text": "Code edits at code nodes' ranges, not the regex CodeOutline",
+          "state": "pending"
+        },
+        {
+          "text": "Retire PracticeFormats.read/parse and the code glob",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "7f8b9ec61c8f",
+      "text": "Deviations phase 3: every view's data is a straight port of the model",
+      "steps": [
+        {
+          "text": "Export one Node, Edge and Source type to TypeScript",
+          "state": "pending"
+        },
+        {
+          "text": "Graph and Files app payloads use it (no renames, no holder nodes)",
+          "state": "pending"
+        },
+        {
+          "text": "Story UI types and story-graph.json port the Stories model",
+          "state": "pending"
+        },
+        {
+          "text": "ux.json, Clean Engineering JSON and schema.yaml match their models",
+          "state": "pending"
+        },
+        {
+          "text": "Chat bar and board payloads port the model",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "e74e14da7739",
+      "text": "Deviations phase 4: which files belong to a fidelity comes from the graph's nodes, not folder globs",
+      "steps": [
+        {
+          "text": "Graph answers a practice and fidelity's nodes and their files",
+          "state": "pending"
+        },
+        {
+          "text": "Render, validate, generate and alignment ask the graph, not globs",
+          "state": "pending"
+        },
+        {
+          "text": "Board and chat bar files, has-output and format counts from nodes",
+          "state": "pending"
+        },
+        {
+          "text": "Judged findings saved as node violations; reports read from the graph",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "bd4e8e490e96",
+      "text": "Deviations phase 5: rendering one format onto another, and merges, match by identity",
+      "steps": [
+        {
+          "text": "KeptDocument and the drawing's kept markdown merge by identity",
+          "state": "pending"
+        },
+        {
+          "text": "Render merges onto existing files match by identity (UX, BDD, whiteboard)",
+          "state": "pending"
+        },
+        {
+          "text": "Links (story file, class heading, story test) by identity, not name",
+          "state": "pending"
+        },
+        {
+          "text": "Merge parallel models (DDD block vs CE class, module-context parsers)",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "7c138d1bbdb9",
+      "text": "Deviations phase 6: one graph Filter behind every view, answered from the cached graph",
+      "steps": [
+        {
+          "text": "Board, chat bar, Story UI and canvas send their filtering as the graph Filter",
+          "state": "pending"
+        },
+        {
+          "text": "Every filter answered from the session's cached graph, never a rebuild",
+          "state": "pending"
+        },
+        {
+          "text": "Heavy and e2e tiers once at the end",
+          "state": "pending"
+        }
+      ]
+    }
+  ],
+  "handoffs": [
+    "handoff-20261130T232750.md"
+  ],
+  "is_on": true
+}
