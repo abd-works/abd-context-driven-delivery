@@ -71,3 +71,8 @@
 2026-12-03T16:19:41Z tool prompt-queue.show 4b156287-5fe7-4fbf-8389-6292add5a994 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\4b156287-5fe7-4fbf-8389-6292add5a994.jsonl 1-1857
 2026-12-03T16:20:00Z tool prompt-queue.show 4b156287-5fe7-4fbf-8389-6292add5a994 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\4b156287-5fe7-4fbf-8389-6292add5a994.jsonl 1-1904
 2026-12-03T16:20:09Z tool prompt-queue.show 4b156287-5fe7-4fbf-8389-6292add5a994 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\4b156287-5fe7-4fbf-8389-6292add5a994.jsonl 1-1905
+2026-12-03T16:23:17Z tool call-outcomes.close_month
+2026-12-03T16:23:17Z tool call-outcomes.close_month
+2026-12-03T16:23:17Z render C:\dev\abd-cdd-group-members-by-concept stories story_map markdown 4b156287-5fe7-4fbf-8389-6292add5a994 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\4b156287-5fe7-4fbf-8389-6292add5a994.jsonl 1-2091
+2026-12-03T16:23:34Z tool prompt-queue.show 4b156287-5fe7-4fbf-8389-6292add5a994 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\4b156287-5fe7-4fbf-8389-6292add5a994.jsonl 1-2103
+2026-12-03T16:26:46Z tool prompt-queue.show 4b156287-5fe7-4fbf-8389-6292add5a994 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\4b156287-5fe7-4fbf-8389-6292add5a994.jsonl 1-2139
