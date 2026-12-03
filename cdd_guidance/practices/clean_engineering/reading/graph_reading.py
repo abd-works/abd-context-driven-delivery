@@ -41,7 +41,11 @@ from cdd_guidance.practices.clean_engineering.reading.node_evidence import CodeN
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 
+# The documents in a `.context` Clean Engineering reads besides class model documents: a module's card, whose words are
+# facts of its module, and a bounded context's document, whose presence is one.
+_CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -131,11 +135,15 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
 
     def candidate_files(self, root: Path) -> list[Path]:
-        """Every code file under root in a language the practice reads, every document in a ``.context`` under it (the
-        class model documents, and each module card, whose words are facts of its module), and the project's config,
-        which chooses the tools and limits of its code measures and names its test code."""
+        """Every code file under root in a language the practice reads, the documents in a ``.context`` under it that it
+        reads (the class model documents, each module card, whose words are facts of its module, and each bounded
+        context's document, whose presence is one), and the project's config, which chooses the tools and limits of its
+        code measures and names its test code. No other document in a ``.context``, such as a story map, is named: a
+        refresh of a file reads again each practice that names it, and Clean Engineering's read links all its code again
+        (defect #127)."""
         config = ContextConfig(root).path
-        found = {*files_read_under(root, self.practice.formats.suffixes), *context_documents(root)}
+        documents = (path for path in context_documents(root) if path.name in _CONTEXT_DOCUMENTS_READ or path.name.endswith(MODEL_DOCUMENT_ENDING))
+        found = {*files_read_under(root, self.practice.formats.suffixes), *documents}
         return sorted(found | ({config} if config.is_file() else set()))
 
     def read_working_copy(self) -> None:

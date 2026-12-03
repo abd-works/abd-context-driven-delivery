@@ -315,9 +315,13 @@ class AllAtOnce:
             thread.join()
 
     def outcome(self, name: str) -> None:
-        """Raise the failure the named run met, so each of its context's examples reports it."""
+        """Raise the failure the named run met, so each of its context's examples reports it: the first failure inside
+        a task group's, since the group's own message says only how many there were."""
         if name in self.failures:
-            raise self.failures[name]
+            failure = self.failures[name]
+            while isinstance(failure, BaseExceptionGroup) and failure.exceptions:
+                failure = failure.exceptions[0]
+            raise failure
 
     def _timed(self, name: str, run) -> None:
         started = time.monotonic()
@@ -413,7 +417,7 @@ with description("the cdd server while several chats refresh the one graph their
         expect(self.probe.loaded).to(equal(_LOADED))
 
     with it("should finish every refresh"):
-        expected = [f'{" ".join(files)}: {{"message": "Refreshed {len(files)} files."}}' for files in _VALIDATED for _round in range(_ROUNDS)]
+        expected = [f'{" ".join(files)}: {{"message": "Refreshed {len(files)} files.", "rebuilt_because": ""}}' for files in _VALIDATED for _round in range(_ROUNDS)]
         expect(sorted(self.probe.refresh_results)).to(equal(sorted(expected)))
 
     with it("should be asked while the refreshes run"):

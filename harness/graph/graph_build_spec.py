@@ -88,6 +88,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-reads-")).resolve()
         (self.folder / ".context").mkdir()
         (self.folder / ".context" / "bounded-context-map.drawio").write_text('<mxfile><diagram name="Contexts"/></mxfile>\n', encoding="utf-8")
+        (self.folder / ".context" / "story-map.md").write_text("# Story Map\n", encoding="utf-8")
         (self.folder / "src").mkdir()
         (self.folder / "src" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
         (self.folder / "notes.txt").write_text("nothing a practice reads\n", encoding="utf-8")
@@ -107,9 +108,19 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")], apart=False)
             expect(self.read).to(equal(["stories", "ux"]))
 
+    with context("that names a story map in a .context, as a render of the map reads it first"):
+        with it("reads again the practices that read the map's documents and those that read after them, never Clean Engineering's code"):
+            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
+            expect(self.read).to(equal(["ddd", "stories", "ux"]))
+
     with context("that names a code file"):
         with it("reads again Clean Engineering and every practice that reads after it"):
             self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+            expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+
+    with context("that names a file that is gone"):
+        with it("reads every practice again, since any of them may have read it, as a module's facts name its files"):
+            self.graph.reads.refresh([str(self.folder / "src" / "basket.py")], apart=False)
             expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("that names a file no practice reads"):

@@ -78,6 +78,14 @@ with description("a practice's candidate files"):
         with it("should name the project's config, which chooses its code measures and limits"):
             expect(self.listed).to(contain(".context/config.json"))
 
+        with it("should name each bounded context's document, whose presence is a fact of its module"):
+            expect(self.listed).to(contain("shop/.context/bounded-context.md"))
+
+        # Defect #127: a render of a story map or a bounded-context map refreshed a document Clean Engineering named but
+        # never reads, and the refresh linked all its code again.
+        with it("should name no other document in a .context, such as a story map, which it never reads"):
+            expect(self.listed).not_to(contain(".context/story-map.md"))
+
     with context("of DDD"):
         with before.all:
             self.listed = self.candidates("ddd")

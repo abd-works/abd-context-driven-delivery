@@ -490,9 +490,14 @@ class GraphBuild:
         (held), or reads one of them, and each that reads after a practice read again, since its links to that
         practice's nodes went with them. Every other practice keeps its nodes and edges as they are: nothing it reads
         changed, and reading it again would only link its unchanged files again, which for Clean Engineering is every
-        call and statement of the working copy's code (defect #127)."""
+        call and statement of the working copy's code (defect #127). A file that is gone reaches every practice: no
+        practice names it among the files it reads any more, yet one may have read it into the facts of a node of
+        another file, as a module's facts name the files in its folder."""
+        ordered = self._in_reading_order()
+        if any(not path.exists() for path in files):
+            return ordered
         again: list[PracticeGuidance] = []
-        for practice in self._in_reading_order():
+        for practice in ordered:
             earlier = (self.graph.practices.loaded(kind) for kind in practice.reading.reads_after)
             if practice in held or any(read in again for read in earlier) or practice.reading.reads_any(files):
                 again.append(practice)
