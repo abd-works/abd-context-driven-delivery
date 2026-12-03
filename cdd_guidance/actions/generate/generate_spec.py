@@ -154,9 +154,17 @@ with description("a generate action on practice guidance") as self:
         # The process says what to do first, so it opens the reply: a long reply is read from the top, and an agent that
         # meets the rules first treats the reply as a rulebook and skips the order of work.
         with context("that generates two fidelities TDD supplements"):
-            with before.each:
+            # One project for every example: the generate takes most of an example's time budget.
+            with before.all:
+                self.supplements_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                (self.supplements_project / ".git").mkdir()
+                sessions = Sessions(self.supplements_project)
+                sessions.opened.open(sessions.create("alpha", self.supplements_project), "")
                 listed = {"guidance": ["stories-acceptance-tests", "clean-engineering-code"]}
-                self.prose = _expanded_generate(_made_for(self.project), listed).instructions
+                self.prose = _expanded_generate(_made_for(self.supplements_project), listed).instructions
+
+            with after.all:
+                shutil.rmtree(self.supplements_project, ignore_errors=True)
 
             with it("should open with the TDD process, before the first rule"):
                 expect(self.prose.index("### Choose the flow first") < self.prose.index("Evaluate the current context against this rule")).to(equal(True))
@@ -320,12 +328,20 @@ with description("a generate action on practice guidance") as self:
         # The person's decision (2026-11-22): nobody fills the record of a module's test tiers by hand; the generate
         # that writes the module's tests fills it, and asks for what it cannot tell.
         with context("that generates BDD development for a module the session writes its specs under"):
-            with before.each:
-                (self.project / "shop" / ".context").mkdir(parents=True)
-                (self.project / "shop" / ".context" / "module-context.md").write_text("# shop\n", encoding="utf-8")
-                self.session = Sessions(self.project).current()
+            # One project for both examples: the generate takes most of an example's time budget.
+            with before.all:
+                self.tiers_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                (self.tiers_project / ".git").mkdir()
+                sessions = Sessions(self.tiers_project)
+                sessions.opened.open(sessions.create("alpha", self.tiers_project), "")
+                (self.tiers_project / "shop" / ".context").mkdir(parents=True)
+                (self.tiers_project / "shop" / ".context" / "module-context.md").write_text("# shop\n", encoding="utf-8")
+                self.session = Sessions(self.tiers_project).current()
                 self.session.practice("bdd").guidance.fidelities.called("development").session_output.choose_root("shop")
-                self.prose = _expanded_generate(self.action, {"guidance": ["bdd-development"]}).instructions
+                self.prose = _expanded_generate(_made_for(self.tiers_project), {"guidance": ["bdd-development"]}).instructions
+
+            with after.all:
+                shutil.rmtree(self.tiers_project, ignore_errors=True)
 
             with it("should record the unit tier for that module in session.json"):
                 expect(self.session.test_tiers.recorded).to(equal({"shop": {"unit": "mamba"}}))

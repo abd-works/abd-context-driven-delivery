@@ -467,7 +467,7 @@ with description("a Claude Design story map") as self:
             expect(self.sized_explorer).to(contain("height: 100%; background: #0B0B0B; overflow: auto"))
 
     with context("rendered with a screen that names a scenario, and a story whose screen names only the story"):
-        with before.each:
+        with before.all:
             select_plan = Screen("Select plan", 2)
             select_plan.prototype = "select-plan.dc.html"
             select_plan.show_scenario("Choose Plan \u203a Pick from the cart")

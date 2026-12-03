@@ -27,21 +27,14 @@ Whichever wrote the text, it is checked: every line of the old file that carried
 
 from __future__ import annotations
 
-import re
 from typing import Callable
 
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER, OoadClass, UnreadableSource
 from harness.guidance.practice_formats import KEPT_MARK, ExistingText, KeptMark, OutlinedMember, Reshaped, lead_of
 from harness.markdown.format import Format
 
 _PYTHON = "python"
-_PYTHON_MEMBER = re.compile(r"^(\s*)(?:async\s+)?(def|class)\s+(\w+)")
-_BRACE_CLASS = re.compile(r"^(\s*)(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(\w+)")
-_BRACE_FUNCTION = re.compile(r"^(\s*)(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s+(\w+)")
-_BRACE_OPERATION = re.compile(r"^(\s*)(?:(?:public|private|protected|static|async|override|readonly|get|set)\s+)*(#?\w+)\s*(?:<[^>]*>)?\(")
-# Words that open a statement with a parenthesis and are no operation.
-_PYTHON_PROPERTY = re.compile(r"^(\s+)(\w+)\s*:\s*[^=]+?(?:\s*=.*)?$")
-_BRACE_PROPERTY = re.compile(r"^(\s+)(?:(?:public|private|protected|static|readonly|declare)\s+)*(#?\w+)[?!]?\s*(?::[^=;]+)?(?:=[^;]*)?;\s*$")
-_STATEMENTS = frozenset({"if", "for", "while", "switch", "catch", "return", "super", "function", "await", "new", "throw"})
 # What opens a comment or a decorator line written above a member, which belongs to it.
 _LEADING_MARKS = ("#", "@", "//", "/*", "*")
 # The members a model does not name: a constructor, and a helper whose name starts with an underscore or a hash.
@@ -80,123 +73,56 @@ class CodeMember(OutlinedMember):
 
 
 class CodeOutline:
-    """The classes and functions one code text holds, each with the lines it covers: Python by its indentation,
-    TypeScript and JavaScript by their braces. It reads only what a render needs to place members; a brace inside a
-    string or a comment is counted like any other, which a file written by a render or kept tidy does not trip."""
+    """The classes one code text holds, each with the lines it covers, its operations and its properties, as the Clean
+    Engineering reader of its language reads them (``CleanEngineering.format_adapters``): Python by its syntax tree,
+    TypeScript and JavaScript by their brace reading, so a brace inside a string or a line inside a docstring written
+    like a member is read as the language reads it. A member's lines also take the comments and decorators written
+    directly above it. A text its reader cannot read, or in a language with no reader, holds no class, and the render
+    sets the file's own lines apart instead."""
 
     def __init__(self, text: str, language: Format) -> None:
         self.lines = text.splitlines()
         self._is_python = language.name == _PYTHON
-        self.members = self._python_members(0, len(self.lines), "") if self._is_python else self._brace_members()
-        # A Python file's own members open at no indent; a class's operations open at the first indent found in it.
+        self.classes: dict[str, CodeMember] = {read.name: self._class(read) for read in self._read(text, language)}
 
-    @property
-    def classes(self) -> dict[str, CodeMember]:
-        return {member.name: member for member in self.members if member.is_class}
+    def _read(self, text: str, language: Format) -> list[OoadClass]:
+        reader = CleanEngineering.format_adapters.get(language.name)
+        if not isinstance(reader, type) or not language.is_code:
+            return []
+        try:
+            model = reader().parse(text)
+        except UnreadableSource:
+            return []
+        return [read for module in model.modules for read in module.classes if read.name != MODULE_FUNCTION_HOLDER]
 
-    def _lead_of(self, start: int, indent: str, floor: int) -> int:
-        """The first of the comment and decorator lines written directly above the line at start, at its indent."""
-        return lead_of(self.lines, start, indent, _LEADING_MARKS, floor)
-
-    def _python_members(self, first: int, last: int, indent: str | None) -> list[CodeMember]:
-        """The members whose opening lines sit between first and last at indent; with none given, at the indent of the
-        first one found there, which is how deep a class writes its operations."""
-        found: list[CodeMember] = []
-        index = first
-        while index < last:
-            opened = _PYTHON_MEMBER.match(self.lines[index])
-            wanted = indent if indent is not None else (found[0].indent if found else None)
-            if opened is None or (wanted is not None and opened.group(1) != wanted):
-                index += 1
-                continue
-            member = self._python_member(index, last, opened, first)
-            found.append(member)
-            index = member.end
-        return found
-
-    def _python_member(self, start: int, last: int, opened: re.Match[str], floor: int) -> CodeMember:
-        indent = opened.group(1)
-        body = self._python_opening_end(start)
-        end = body
-        for index in range(body, last):
-            line = self.lines[index]
-            if line.strip() and len(line) - len(line.lstrip()) <= len(indent):
-                break
-            if line.strip():
-                end = index + 1
-        member = CodeMember(opened.group(3), self._lead_of(start, indent, floor), start, end, indent)
-        if opened.group(2) == "class":
-            member.is_class = True
-            member.body = body
-            member.operations = self._python_members(body, end, None)
-            member.properties = self._properties_of(member, _PYTHON_PROPERTY)
-        return member
-
-    def _python_opening_end(self, start: int) -> int:
-        """The line after a member's opening lines, which end where the parentheses are closed and a colon ends the line."""
-        depth = 0
-        for index in range(start, len(self.lines)):
-            line = self.lines[index]
-            depth += line.count("(") + line.count("[") - line.count(")") - line.count("]")
-            if depth <= 0 and line.rstrip().endswith(":"):
-                return index + 1
-        return start + 1
-
-    def _properties_of(self, owner: CodeMember, written_as: re.Pattern[str]) -> dict[str, int]:
-        """The line each property the class declares is written on: a line of its body outside its operations that
-        names a property, at the indent of the first one found."""
+    def _class(self, read: OoadClass) -> CodeMember:
+        owner = self._member(read.name, read.line, read.end_line, 0)
+        owner.is_class = True
+        owner.body = self._body_of(owner)
+        owner.operations = sorted((self._member(operation.name, operation.line, operation.end_line or operation.line, owner.body) for operation in read.operations), key=lambda member: member.start)
         inside = {index for operation in owner.operations for index in range(operation.lead, operation.end)}
-        found: dict[str, int] = {}
-        indent = None
-        for index in range(owner.body, owner.end):
-            named = written_as.match(self.lines[index]) if index not in inside else None
-            if named is not None and indent in (None, named.group(1)) and named.group(2) not in _STATEMENTS:
-                indent = named.group(1)
-                found.setdefault(named.group(2), index)
-        return found
+        lines = {prop.name: prop.line - 1 for prop in read.properties if prop.line}
+        owner.properties = {name: line for name, line in lines.items() if owner.body <= line < owner.end and line not in inside}
+        return owner
 
-    def _brace_members(self) -> list[CodeMember]:
-        found: list[CodeMember] = []
-        index = 0
-        while index < len(self.lines):
-            opened = _BRACE_CLASS.match(self.lines[index]) or _BRACE_FUNCTION.match(self.lines[index])
-            if opened is None:
-                index += 1
-                continue
-            member = CodeMember(opened.group(2), self._lead_of(index, opened.group(1), 0), index, self._brace_end(index), opened.group(1))
-            if _BRACE_CLASS.match(self.lines[index]):
-                member.is_class = True
-                member.operations = self._brace_operations(member)
-                member.properties = self._properties_of(member, _BRACE_PROPERTY)
-            found.append(member)
-            index = member.end
-        return found
+    def _member(self, name: str, line: int, end_line: int, floor: int) -> CodeMember:
+        """The member the reader read from line to end_line, counted from one: it opens on the first of those lines
+        that is no comment or decorator, and takes the ones written directly above that line."""
+        start = line - 1
+        while start < end_line - 1 and self.lines[start].strip().startswith(_LEADING_MARKS):
+            start += 1
+        indent = self.lines[start][: len(self.lines[start]) - len(self.lines[start].lstrip())]
+        return CodeMember(name, lead_of(self.lines, start, indent, _LEADING_MARKS, floor), start, end_line, indent)
 
-    def _brace_end(self, start: int) -> int:
-        """The line after the one that closes the braces the member at start opens; the next line for one that opens none."""
-        depth, opened = 0, False
-        for index in range(start, len(self.lines)):
-            line = self.lines[index]
-            depth += line.count("{") - line.count("}")
-            opened = opened or "{" in line
-            if opened and depth <= 0:
+    def _body_of(self, owner: CodeMember) -> int:
+        """The first line of a class's body: the line after its opening lines, which end with the colon a Python class
+        opens with, or the brace a brace language opens with."""
+        opens = ":" if self._is_python else "{"
+        for index in range(owner.start, owner.end):
+            written = self.lines[index].rstrip()
+            if (written.endswith(opens) if self._is_python else opens in written):
                 return index + 1
-            if not opened and line.rstrip().endswith(";"):
-                return index + 1
-        return start + 1
-
-    def _brace_operations(self, owner: CodeMember) -> list[CodeMember]:
-        found: list[CodeMember] = []
-        index = owner.start + 1
-        while index < owner.end - 1:
-            opened = _BRACE_OPERATION.match(self.lines[index])
-            if opened is None or opened.group(2) in _STATEMENTS:
-                index += 1
-                continue
-            member = CodeMember(opened.group(2), self._lead_of(index, opened.group(1), owner.start + 1), index, self._brace_end(index), opened.group(1))
-            found.append(member)
-            index = member.end
-        return found
+        return owner.start + 1
 
 
 class ReshapedCode:

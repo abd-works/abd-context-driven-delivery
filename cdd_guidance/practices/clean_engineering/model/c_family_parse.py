@@ -81,6 +81,9 @@ _ASSIGN_FIELD_RE = re.compile(
     r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)+)(?P<name>\w+)\s*=",
     re.M,
 )
+# A field declared with no type and no modifier, `name;` or `name = value;`, as JavaScript writes one: at the top of a
+# class body only a field ends at a semicolon this way, since a method's statements are inside its braces.
+_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
 # Names a method header pattern also matches that declare no method: control statements, and the constructor, which
 # the constructor pattern reads.
 _NOT_METHOD_NAMES = frozenset({"if", "for", "while", "switch", "catch", "class", "constructor"})
@@ -443,11 +446,12 @@ class CFamilyParse:
 
     def _fields_from_body(self) -> list[Property]:
         """Each field the class body declares, with its line, in the order it declares them: typed declarations first,
-        then fields only an assignment with a modifier declares."""
+        then fields only an assignment with a modifier declares, then fields written with neither, as JavaScript writes
+        them."""
         outside = self._top_level(self._class_body)
         fields = self._declared_fields(outside)
         seen = {field.name for field in fields}
-        for match in _ASSIGN_FIELD_RE.finditer(outside):
+        for match in [*_ASSIGN_FIELD_RE.finditer(outside), *_PLAIN_FIELD_RE.finditer(outside)]:
             if match.group("name") not in seen:
                 seen.add(match.group("name"))
                 fields.append(self._field(match, len(fields) + 1))

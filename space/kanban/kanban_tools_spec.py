@@ -658,11 +658,14 @@ with description("the board tools") as self:
 
         # (S) Person --> Add Backlog Item
         with context("that adds a backlog item"):
+            with before.all:
+                self.backlog = ProjectTools.answer_of(lambda project: (pet_visits(project), project.call("backlog-item.create", title="Gift cards", text="Sell gift cards."), project.column("Backlog"))[2])
+
             with before.each:
                 self.added = self.project.call("backlog-item.create", title="Gift cards", text="Sell gift cards.")
 
             with it("should show the item in the Backlog with its text"):
-                shown = next(item for item in self.project.column("Backlog")["items"] if item["title"] == "Gift cards")
+                shown = next(item for item in self.backlog["items"] if item["title"] == "Gift cards")
                 expect(shown["text"]).to(equal("Sell gift cards."))
 
             # The text goes only with the board: a plan as an idea's text took a create's answer past MCP's size limit.

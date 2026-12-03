@@ -1496,4 +1496,5 @@ class StageWork(Work):
         if not self._progress:
             return []
         first, *others = self._progress
-        return [action for action in first.allowed_actions if all(action in other.allowed_actions for other in others)]
+        allowed_by_others = [other.allowed_actions for other in others]
+        return [action for action in first.allowed_actions if all(action in allowed for allowed in allowed_by_others)]

@@ -278,6 +278,20 @@ with description("a render written onto a code file that is already there") as s
             existing = "class Cart:\n    def total(\n        self,\n        tax: int = 2,\n    ) -> None:\n        return self.subtotal * tax\n"
             expect(_onto("python", existing, "total", "empty").text.splitlines()[:6]).to(equal(existing.splitlines()))
 
+    with context("a Python operation whose docstring holds a line written like another operation"):
+        with it("should take the operation as its language reads it, and change nothing"):
+            existing = (
+                'class Cart:\n    def total(self) -> None:\n        """Totals the cart, as\n\n    def fake(self):\n\n        once did."""\n'
+                "        return 1\n\n    def empty(self) -> None:\n        self.lines.clear()\n"
+            )
+            expect(_onto("python", existing, "total", "empty")).to(equal(Reshaped(existing, [], [])))
+
+    with context("a TypeScript operation whose body holds a brace inside a string"):
+        with it("should add the new operation inside the class, after the operations it holds"):
+            existing = 'class Cart {\n  total(): string {\n    return "}";\n  }\n\n  empty(): void {\n    this.lines.length = 0;\n  }\n}\n'
+            added = '\n  add_line(): void {\n    throw new Error("not implemented");\n  }\n'
+            expect(_onto("typescript", existing, "total", "empty", "add_line").text).to(equal(existing[: -len("}\n")] + added + "}\n"))
+
     with context("a class holding a helper whose name starts with an underscore, which the model does not hold"):
         with it("should leave the helper where it is, since a model names no private helper"):
             existing = "class Cart:\n    def total(self) -> None:\n        return self._rounded(5)\n\n    def _rounded(self, value):\n        return round(value)\n"
