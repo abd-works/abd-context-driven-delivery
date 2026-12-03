@@ -65,3 +65,29 @@ with description("the specs a BDD fidelity lists in a session working in a folde
 
         with it("should hold the spec with bodies at development, as a page that sorts files by fidelity asks"):
             expect(self.holding_shelf).to(equal({"behavior": False, "development": True}))
+
+
+# A practice may read from a folder of its own below the graph's, as Stories reads a project's .context: the graph names
+# each file the practice read from that folder, so its placement is worked out there.
+with description("the specs a BDD fidelity lists in a session whose graph reads BDD from a folder below its own") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-below-")).resolve()
+        (self.repo / ".git").mkdir()
+        work = self.repo / "work"
+        (work / "shop").mkdir(parents=True)
+        (work / "shop" / "basket_spec.py").write_text(_SIGNATURES, encoding="utf-8")
+        (work / "shop" / "shelf_spec.py").write_text(_BODIES, encoding="utf-8")
+        Sessions(self.repo).switch("alpha", work, create=True)
+        self.session = Sessions(self.repo).current()
+        self.session.graph.load_working_copy(str(work), {"bdd": str(work / "shop")}, force=True)
+
+    with after.all:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with it("should list the spec with signatures alone at behavior"):
+        expect(_listed(self.session, "behavior")).to(equal(["work/shop/basket_spec.py"]))
+
+    with it("should list the spec with bodies at development"):
+        expect(_listed(self.session, "development")).to(equal(["work/shop/shelf_spec.py"]))
