@@ -602,11 +602,17 @@ class WrittenFiles:
         real = _PathText(self._session.paths.resolved(file))
         return any(root.holds(real) for root in roots) and self._is_production_code(file.as_posix())
 
-    def every_file(self) -> list[Path]:
+    def placed(self) -> list[Path]:
+        """The files the session's knowledge graph placed at this fidelity from the nodes of its practice it read there
+        (*GraphPlacement*), whatever format; none before the graph reads the practice."""
+        placement = self._placement()
+        return placement.placed_at(self._fidelity.name) if placement is not None else []
+
+    def every_file(self, format: str = "") -> list[Path]:
         """Every file this fidelity declares that is in the session's checkout, worked on by the session or not: what a
-        reader links to, such as each acceptance test of a story."""
+        reader links to, such as each acceptance test of a story; with format, only those it declares in that format."""
         repo = self._session.repo
-        listed = [(label, self._listed(path)) for label, paths in self._listed_paths().items() for path in paths]
+        listed = [(label, self._listed(path)) for label, paths in self._listed_paths().items() if not format or label == format for path in paths]
         searched = self._found_by_pattern(declared for _label, declared in listed)
         found: list[Path] = []
         for label, declared in listed:

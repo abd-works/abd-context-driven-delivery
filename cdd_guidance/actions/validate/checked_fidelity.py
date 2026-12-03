@@ -53,12 +53,23 @@ class CheckedFidelity:
 
     @property
     def written_folders(self) -> list[str]:
-        """The folders holding what the fidelity declares in its checked format and has already written. The folder,
-        not the file, because a story map's stories keep their scenarios in files beside it."""
+        """The folders holding the files the fidelity has written: each file the session's knowledge graph placed at the
+        fidelity from the nodes it read there, whatever format, and each its declared pattern in the checked format
+        finds that the graph placed nowhere (``WrittenFiles.every_file``). The folder, not the file, because a story
+        map's stories keep their scenarios in files beside it; a folder inside another listed one is left out, as
+        checking the outer one reads it. Before the graph has read anything of the fidelity and while no pattern finds
+        a file, as for code declared as a folder per module, the folders its declared paths name are checked, so the
+        graph a validate builds reads what the fidelity wrote."""
+        written = self._fidelity.session_output.written
+        files = [*written.placed(), *written.every_file(self._format)]
+        folders = {file.parent for file in files} or self._declared_folders()
+        kept = [folder for folder in folders if folder.exists() and self._session.session_files.in_root(folder)]
+        return sorted(str(folder) for folder in kept if not any(other in folder.parents for other in kept))
+
+    def _declared_folders(self) -> set[Path]:
+        """The folders holding what the fidelity declares in its checked format, waiting on the graph to read it."""
         declared = self._output_paths.get(self._format, [])
-        found = [path for named in declared for path in self._written_at(named)]
-        folders = {path.parent if path.is_file() else path for path in found if path.exists()}
-        return sorted(str(folder) for folder in folders if self._session.session_files.in_root(folder))
+        return {path.parent if path.is_file() else path for named in declared for path in self._written_at(named) if path.exists()}
 
     def is_named_only_in_other_formats(self, named: list[str]) -> bool:
         """Whether the paths a call names (named, from the session's root) hold declared files of the fidelity's other
