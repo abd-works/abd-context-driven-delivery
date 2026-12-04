@@ -3,7 +3,7 @@
 *Stories* is the practice; *StoriesReading* is its part in the knowledge graph, and *StoryTree* is the story map as the graph holds it. A *StoryMap* holds *Epic* and *Story* objects (and their scenarios and steps), and the diagram format extends them as *DiagramStoryMap*, *DiagramEpic*, and *DiagramStory*. The whole model of this module, internals included, is `cdd_guidance/practices/stories/model/.context/story-model.md`; that document is canonical, and this section shows only the classes other modules use.
 
 - **Purpose:** Keep one Epic, Story, Scenario hierarchy that discovery, specification, and tests all read, so scope and behaviour stay traceable from the map to the code.
-- **Seam (terms):** Stories, StoriesReading, StoryTree, StoryMap, Epic, Story, DiagramStoryMap, DiagramEpic, DiagramStory
+- **Seam (terms):** Stories, StoriesReading, StoryTree, TestRuns, StoryMap, Epic, Story, DiagramStoryMap, DiagramEpic, DiagramStory
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown, harness/guidance, harness/graph, cdd_guidance/practices/sketch_document, cdd_guidance/practices/clean_engineering, cdd_guidance/practices/ddd (StoriesReading reads DDD's reading beside its own; DDD imports nothing of Stories)
 
 ## Stories : PracticeGuidance
@@ -40,12 +40,25 @@ How Stories takes part in the graph: it reads the story tests under its root, or
 	// Clean Engineering's reading, from the same graph
 + domain_model: PracticeReading | None
 	// DDD's reading, from the same graph
++ on_demand_types: frozenset[str]
+	// TestRun and TestResult: read only when a view asks, never by a load or a save
 ----
 + read_working_copy(): None
++ read_on_demand(node_type: str): None
+	// reads the stories' test runs and their results (TestRuns)
 ---<<loads>>--> StoryMap
 ---<<finds a reading with>>--> CleanEngineering
 ---<<finds a reading with>>--> Ddd
 ---<<creates>>--> StoryTree
+---<<reads on demand with>>--> TestRuns
+
+## TestRuns
+
+The end-to-end test runs of the stories (`stories/model/test_runs.py`), read into the graph only when a view asks, such as the e2e walk report: each run a *TestRun* node holding a *TestResult* node for each step it recorded, each result linked `tested` to the step it ran and carrying its screen. The whole class is in `model/.context/story-model.md`.
+
++ TestRuns(reading: StoriesReading)
+----
++ read(): list[Node]
 
 ## StoryTree
 

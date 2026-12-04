@@ -638,7 +638,12 @@ Scenario             stories:Scenario:{file}:{name}
 Given | When | Then | Step
                      stories:{type}:{file}:{line}:{label hash}   facts: keyword, text, phase, callees, ...
 Example              stories:Example:{file}:{name}               a plain node
+TestRun              {results.json of the run}                   read on demand only; facts: release, sub_epic_folder, report, accepted
+TestResult           {TestRun id}:{entry number}                 read on demand only; facts: key, screen, by, result, verdict, reason, place,
+                                                                 and the identities of the step, scenario, story, sub_epic and epic it tested
 ```
+
+`TestRun` and `TestResult` are on demand (`StoriesReading.on_demand_types`): no load or save reads or keeps them, and `GraphPractices.load_on_demand` reads them from `.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>/results.json` when a view asks (`TestRuns`, `cdd_guidance/practices/stories/model/test_runs.py`).
 
 ## Edges
 
@@ -649,6 +654,8 @@ scenarios       direct        Story -> Scenario
 steps           direct        Scenario|Background -> step
 ands            direct        step -> its continuation
 examples        direct        Scenario -> Example
+results         direct        TestRun -> TestResult               (on demand)
+tested          relationship  TestResult -> the step it tested    (by the step's kept identity, else the place it ran from)
 ```
 
 `link` (when Clean Engineering is loaded):

@@ -167,6 +167,15 @@ The parts of a story map a view of the knowledge graph's Stories nodes shows, ma
 	// with its steps, each step's keyword, chained steps and realization, and its outline's own example rows from their saved `row`
 + background(node: Node): Background
 
+## TestRuns
+
+The end-to-end test runs of the stories, read into the knowledge graph only when a view asks (`GraphPractices.load_on_demand`), never by a load or a save: each run a *TestRun* node, from the folder `.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>/` that holds its `results.json`, holding a *TestResult* node for each step entry it recorded (`results` edges). A result is linked `tested` to the step it ran, the step whose identity the entry keeps or else the step written at the place it ran from, and names by identity that step and its scenario, story, sub-epic and epic; it carries the step's screen, so no screenshot is put on a story or step node. A run says its release, its sub-epic's folder, its report and whether it is the run its sub-epic accepted (`baseline.json`).
+
++ TestRuns(reading: StoriesReading)
+----
++ read(): list[Node]
+	// every run under the reading's source root, in place of those read before; TestRunUnreadable for a results.json that is not a list of step entries
+
 ## Epic : StoryNode
 
 + Epic(name: str, sequential_order: int = 0)
