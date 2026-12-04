@@ -25,12 +25,14 @@ _CLAUDE_COMMAND_TIMEOUT_SECONDS = 120
 class PluginInstall:
     """What installing one plugin came to: ``watched`` (Claude Code loads it from its published folder already),
     ``watched from now on: restart the Claude app to load it`` (the install named its folder just now, which Claude Code
-    reads when it starts), or ``cached copy still loaded: no claude command to uninstall it`` (a copy in Claude Code's
-    cache that the install could not remove)."""
+    reads when it starts), ``cached copy still loaded: no claude command to uninstall it`` (a copy in Claude Code's
+    cache that the install could not remove), or ``not published in this cdd home`` (the folder it would be loaded from
+    is not there, as in a throwaway home CDD_HOME names, so nothing leads to it)."""
 
     WATCHED = "watched"
     NEWLY_WATCHED = "watched from now on: restart the Claude app to load it"
     CACHED = "cached copy still loaded: no claude command to uninstall it"
+    NOT_PUBLISHED = "not published in this cdd home"
 
     def __init__(self, state: str) -> None:
         self.state = state
@@ -67,7 +69,11 @@ class ClaudePlugins:
         name that fixed folder in place of any other folder of the same plugin, and every cached copy is uninstalled.
         The fixed folder never moves, so a repin onto another lane and a reload of the plugins reach every chat; only
         the first time the settings name it does Claude Code need restarting, since it reads them when it starts."""
-        chat_folder = self._lead_to(plugin.marketplace.mod_folder(plugin), plugin.name)
+        published = plugin.marketplace.mod_folder(plugin)
+        if not published.is_dir():
+            print(f"{plugin.name}: not published in the cdd home {self._home.folder}, so Claude Code is not had to load it", file=sys.stderr)
+            return PluginInstall(PluginInstall.NOT_PUBLISHED)
+        chat_folder = self._lead_to(published, plugin.name)
         newly_watched = self._watch(chat_folder, plugin.name)
         cached = [name for name in self.installed if name.split("@")[0] == plugin.name]
         if cached and not self._uninstall(cached):
