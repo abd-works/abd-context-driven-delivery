@@ -74,6 +74,11 @@ export function ruleTitleOf(rule: GraphRuleData): string {
 // opens each of their files. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat that opened the page. Everything it shows is the session's answer, held in the store.
 export class FilesGraph {
+  // How many selects the Person has made, the last made without also, and the select that last selected each node.
+  private selections = 0
+  private lastAlone = 0
+  private readonly selectedAt = new Map<string, number>()
+
   constructor(
     private readonly store: FilesStore,
     private readonly session: SessionClientGenerated,
@@ -262,13 +267,18 @@ export class FilesGraph {
   // member's own file, or every listed file below a folder such as a package. A node shown under a relationship group,
   // such as the operation a step or another operation invokes, or an example a scenario uses, is that node: its own
   // file opens at its own lines, never the file of the node the group sits under. A node read from no lines of a file
-  // selects nothing.
+  // selects nothing. The selections are kept in the order the Person made them, whatever order their lines arrive in: a
+  // select made before a later one without also is dropped, and one without also keeps those made after it.
   async select(entry: ExplorerEntryData, also: boolean = false): Promise<void> {
+    const turn = ++this.selections
+    if (!also) this.lastAlone = turn
     try {
       const ranges = listAnswered<RangeData>('session.graph_node_ranges', await this.session.graphNodeRanges(entry.node.node_id, this.paths))
-      if (!ranges.length) return
-      const kept = also ? this.store.state.graph.selected.filter(selected => selected.nodeId !== entry.node.node_id) : []
-      const selected = [...kept, ...ranges.map(lines => ({ nodeId: entry.node.node_id, lines }))]
+      if (!ranges.length || turn < this.lastAlone) return
+      const nodeId = entry.node.node_id
+      const kept = this.store.state.graph.selected.filter(selected => selected.nodeId !== nodeId && (also || (this.selectedAt.get(selected.nodeId) ?? 0) > turn))
+      this.selectedAt.set(nodeId, turn)
+      const selected = [...kept, ...ranges.map(lines => ({ nodeId, lines }))]
       this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
       await this.showNodes(selected)
     } catch (failure) {

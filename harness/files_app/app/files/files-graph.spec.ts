@@ -95,6 +95,7 @@ class FakeFilesServer implements CddApi {
   // What graph_fix_prompt answers: the fix Python writes, or none when the view no longer shows the rule broken.
   fixPrompt = FIX_PROMPT
   private readonly waiting: (() => void)[] = []
+  private readonly heldRanges = new Map<string, Promise<void>>()
   private held: Promise<void> | null = null
   private release: () => void = () => {}
 
@@ -106,6 +107,16 @@ class FakeFilesServer implements CddApi {
   releaseTrees(): void {
     this.held = null
     this.release()
+  }
+
+  // Holds graph_node_ranges for the node with nodeId back until the answer it returns is called, as a slow call does.
+  holdRanges(nodeId: string): () => void {
+    let release: () => void = () => {}
+    this.heldRanges.set(nodeId, new Promise(resolve => (release = resolve)))
+    return () => {
+      this.heldRanges.delete(nodeId)
+      release()
+    }
   }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
@@ -122,6 +133,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
     if (path.endsWith('/graph-filter-choices')) return this.choices(body.node_types as string[]) as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
+    if (path.endsWith('/graph-node-ranges')) await this.heldRanges.get(String(body.node_id))
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
     if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, identity: '', practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
     if (path.endsWith('/cdd/progress')) return this.progress.map(message => ({ tool: 'session.graph_trees', message })) as Result
@@ -524,6 +536,22 @@ describe('Open Several Files From Graph Nodes', () => {
       await settled()
       stop()
       expect([page.state.openPath, page.state.moreFiles.map(file => file.path)]).toEqual([TICKET_CODE, [BOARD_CODE]])
+    })
+
+    it('should keep board.py open when the Person also selects Board.reread before the lines of Ticket.activate arrive', async () => {
+      const shown = await showingGraph()
+      const { page, server, stop } = shown
+      await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
+      await page.graph.toggle(entryNamed(page, 'Ticket'))
+      await page.graph.toggle(entryNamed(page, 'Board'))
+      const releaseActivate = server.holdRanges('ticket-activate')
+      const activate = page.graph.select(entryNamed(page, 'activate'))
+      await page.graph.select(entryNamed(page, 'reread'), true)
+      releaseActivate()
+      await activate
+      await settled()
+      stop()
+      expect([page.state.openPath, page.state.moreFiles.map(file => file.path)].flat().sort()).toEqual([BOARD_CODE, TICKET_CODE].sort())
     })
   })
 })
