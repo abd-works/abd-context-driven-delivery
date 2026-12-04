@@ -1,0 +1,10 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-03T22:56:19.865513+00:00",
+  "prompts": [
+    {
+      "id": "cc51b5e83092",
+      "text": "The Clean Engineering code reader takes time in step with the size of a big file, not its square: _names_a_type (code_file.py:1809) copies all the code before each bare name, and MemberAnswers._module_value (719) strips the whole file again (CodeSpan.code_of) for every module variable looked up. Together they were 80% of a 5-minute pml-web rebuild on a 5.7 MB script."
+    }
+  ]
+}
