@@ -538,7 +538,7 @@ describe('Open Several Files From Graph Nodes', () => {
       expect([page.state.openPath, page.state.moreFiles.map(file => file.path)]).toEqual([TICKET_CODE, [BOARD_CODE]])
     })
 
-    it('should keep board.py open when the Person also selects Board.reread before the lines of Ticket.activate arrive', async () => {
+    it('should keep board.py open, after ticket.py, when the Person also selects Board.reread before the lines of Ticket.activate arrive', async () => {
       const shown = await showingGraph()
       const { page, server, stop } = shown
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
@@ -551,7 +551,7 @@ describe('Open Several Files From Graph Nodes', () => {
       await activate
       await settled()
       stop()
-      expect([page.state.openPath, page.state.moreFiles.map(file => file.path)].flat().sort()).toEqual([BOARD_CODE, TICKET_CODE].sort())
+      expect([page.state.openPath, page.state.moreFiles.map(file => file.path)]).toEqual([TICKET_CODE, [BOARD_CODE]])
     })
   })
 })

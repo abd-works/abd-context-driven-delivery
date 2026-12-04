@@ -278,7 +278,8 @@ export class FilesGraph {
       const nodeId = entry.node.node_id
       const kept = this.store.state.graph.selected.filter(selected => selected.nodeId !== nodeId && (also || (this.selectedAt.get(selected.nodeId) ?? 0) > turn))
       this.selectedAt.set(nodeId, turn)
-      const selected = [...kept, ...ranges.map(lines => ({ nodeId, lines }))]
+      const turnOf = (selected: SelectedNode) => this.selectedAt.get(selected.nodeId) ?? 0
+      const selected = [...kept, ...ranges.map(lines => ({ nodeId, lines }))].sort((one, other) => turnOf(one) - turnOf(other))
       this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
       await this.showNodes(selected)
     } catch (failure) {
