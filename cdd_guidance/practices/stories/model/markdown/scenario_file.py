@@ -23,6 +23,7 @@ from cdd_guidance.practices.stories.model.markdown.scenario_parts import (
     ExamplesTable,
     RealizationFence,
     StorySection,
+    TreeHeading,
 )
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles, source_at
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, StepType
@@ -125,6 +126,7 @@ class ScenarioFileReading:
         # The heading that names the epic or sub-epic the document's stories are on, said as (level, name).
         self.tree_heading: Optional[HeadingLine] = None
         self.tree_heading_line = 0
+        self.tree_heading_identity = ""
         self.document_examples = None
         self.container: List[ReadLine] = self.document_lines
         self.section: Optional[StorySection] = None
@@ -187,6 +189,7 @@ class ScenarioFileReading:
         elif kind == "tree" and self.tree_heading is None and not self.sections:
             self.tree_heading = HeadingLine(None, (match.group(1), strip_markup(match.group(2))), self.kept)
             self.tree_heading_line = self.number
+            self.tree_heading_identity = self.identity
             self.document_lines.append(self.tree_heading)
         else:
             self._section_heading("heading" if kind == "tree" else kind, match)
@@ -218,7 +221,7 @@ class ScenarioFileReading:
         section = StorySection(name, heading, self.number, self.rel)
         section.identity = self.identity if heading is not None else ""
         if self.tree_heading is not None:
-            section.tree_heading = (self.tree_heading.said[1], self.tree_heading_line)
+            section.tree_heading = TreeHeading(self.tree_heading.said[1], self.tree_heading_line, self.tree_heading_identity)
         if not self.sections:
             self.document_examples = self.backgrounds.shared.examples
             section.front_matter = self._front_matter()

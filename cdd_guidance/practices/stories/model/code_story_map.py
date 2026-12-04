@@ -315,7 +315,8 @@ class CodeStory(Story, CodeStoryNode):
 
     def read_code(self, block: StoryBlock, lead: List[str], scenarios: List[StoryBlock]) -> None:
         """This story's code from the block it was written as: each background's step bodies, the code that is no
-        background or scenario (`setup`), the block's own lines (`written`), and each scenario's code from its block."""
+        background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block, and
+        the identity the story call's comment names."""
         backgrounds = block.backgrounds(scenarios)
         for background, item in zip(self.backgrounds, backgrounds):
             read_step_code(background, item.steps(scenarios))
@@ -326,6 +327,7 @@ class CodeStory(Story, CodeStoryNode):
             scenario.read_code(item, scenario_lead)
         written.key = self.code_key
         self.written = written
+        self.identity = IdentityComment(written.heading).identity or self.identity
 
     def _add_scenario(self, name: str, body: str, example_names: List[str]) -> None:
         scenario = self.scenario_class(name=name, sequential_order=len(self.scenarios) + 1)

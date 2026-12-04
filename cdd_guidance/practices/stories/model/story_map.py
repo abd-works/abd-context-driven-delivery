@@ -21,6 +21,7 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.minted_identities import MintedIdentities
+from harness.graph.same_nodes import same_node
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
@@ -1740,14 +1741,14 @@ class StoryTestScenarios:
         return held
 
     def _same_named(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map with its name, its scenarios placed in file at the lines they
-        were read from."""
+        """Each read story beside each Story of the map it writes: the one carrying its identity, or, when either
+        carries none, of its name (``same_node``); its scenarios placed in file at the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
         held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if story.name == read.name]
+        return [(read, story) for read in stories for story in held if same_node(story, read)]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:

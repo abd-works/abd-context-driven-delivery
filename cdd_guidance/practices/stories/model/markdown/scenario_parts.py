@@ -4,14 +4,26 @@ examples table being read, and the realization fence under a step; and the step 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Dict, List, Optional
 
 from harness.graph.graph import Source
+from harness.graph.same_nodes import same_node
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.markdown.markup import TABLE_LINE, strip_markup
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, ReadLine
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story
+
+
+@dataclass(frozen=True)
+class TreeHeading:
+    """The heading a scenarios file is written under (``# Sub-epic: Pay <!-- id:ep-p4y001 -->``): the name it gives
+    the epic or sub-epic it heads, its line, and the identity its mark names, empty when it carries none."""
+
+    name: str
+    line: int
+    identity: str = ""
 
 
 class StorySection:
@@ -29,9 +41,9 @@ class StorySection:
         # The identity the heading's mark names (``<!-- id:st-4k2p9x -->``), which a story the map does not hold takes;
         # empty for a heading with none, or a section with no heading.
         self.identity = ""
-        # The name and line of the heading the whole file is written under (``# Sub-epic: Pay``), which heads the
-        # epic or sub-epic that holds the section's story; none when the file has no such heading.
-        self.tree_heading: Optional[tuple[str, int]] = None
+        # The heading the whole file is written under (``# Sub-epic: Pay``), which heads the epic or sub-epic that
+        # holds the section's story; none when the file has no such heading.
+        self.tree_heading: Optional[TreeHeading] = None
         # The heading as read, which names the story the section becomes once that story is made.
         self.heading_line = HeadingLine(None, name, heading) if heading is not None else None
         # The section's lines as read, its heading first.
@@ -54,8 +66,9 @@ class StorySection:
             story.notes = "\n".join(self.notes).strip("\n")
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: it is headed with the story's name."""
-        return self.name.strip() == story.name.strip()
+        """Whether this section holds story's scenarios: its heading carries the story's identity, or, when either
+        carries none, the story's name (``same_node``)."""
+        return same_node(self, story)
 
 
 class RealizationFence:

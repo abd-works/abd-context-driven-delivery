@@ -4,7 +4,7 @@ the identity both carry, else by its name, each earlier node found once."""
 from expects import be, be_none, equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.same_nodes import SameNodes
+from harness.graph.same_nodes import SameNodes, same_node
 
 
 class _Written:
@@ -48,6 +48,16 @@ with description("the nodes a file held before a render") as self:
         with it("should leave Order, in the file's order, once Cart is found"):
             self.held.of(_Written("Basket", "ag-c4rt01"))
             expect(self.held.left).to(equal([self.order]))
+
+    with context("compared one with another"):
+        with it("should be one node when both carry one identity, whatever each is named"):
+            expect(same_node(_Written("Cart", "ag-c4rt01"), _Written("Basket", "ag-c4rt01"))).to(equal(True))
+
+        with it("should be one node when one carries no identity and both have one name"):
+            expect(same_node(_Written("Cart", "ag-c4rt01"), _Written("Cart"))).to(equal(True))
+
+        with it("should be two nodes when both have one name and carry two identities"):
+            expect(same_node(_Written("Cart", "ag-c4rt01"), _Written("Cart", "ag-0th3r1"))).to(equal(False))
 
     with context("holding two stories named Checkout, as a map holds one under each of two epics"):
         with it("should find them in the file's order, one for each node named Checkout"):

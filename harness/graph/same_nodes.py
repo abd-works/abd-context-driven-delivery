@@ -23,6 +23,14 @@ class WrittenNode(Protocol):
 Held = TypeVar("Held", bound=WrittenNode)
 
 
+def same_node(one: WrittenNode, other: WrittenNode) -> bool:
+    """Whether one and other are one node written in two places: both carrying the same identity, whatever each is
+    named; or, when either carries none, both of one name. Two of one name carrying two identities are two nodes."""
+    if one.identity and other.identity:
+        return one.identity == other.identity
+    return one.name.strip() == other.name.strip()
+
+
 class SameNodes(Generic[Held]):
     """The nodes a file held, waiting to be found by the nodes a render writes over it."""
 
@@ -50,4 +58,4 @@ class SameNodes(Generic[Held]):
         return next((held for held in self._waiting if identity and held.identity == identity), None)
 
     def _named(self, node: WrittenNode) -> Held | None:
-        return next((held for held in self._waiting if held.name == node.name and (not held.identity or not node.identity)), None)
+        return next((held for held in self._waiting if same_node(held, node)), None)

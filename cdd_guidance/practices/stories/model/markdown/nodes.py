@@ -33,6 +33,7 @@ from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement, ThinSlice
 from harness.guidance.practice_formats import OnFile, Written
 from harness.markdown.identity_mark import IdentityMark
+from harness.graph.same_nodes import same_node
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Step, StoryNode
@@ -249,14 +250,16 @@ class MarkdownStory(Story):
         return next((background.examples for scenario in self.scenarios for background in scenario.backgrounds if background.examples), {})
 
     def load_scenarios(self, sections: List[StorySection]) -> None:
-        """Take a copy of each scenario of the sections headed with this story's name, once each, with the story's
-        own background and the examples the first scenario's background shares, and keep the heading of each section
-        read anywhere but where this story was."""
+        """Take a copy of each scenario of the sections that write this story (``StorySection.names``), once each, with
+        the story's own background and the examples the first scenario's background shares, and keep the heading of
+        each section read anywhere but where this story was. A story carrying no identity takes the one a section's
+        heading carries, so the map and its scenarios file name one node."""
         took_examples = False
         seen = set()
         for section in (section for section in sections if section.names(self)):
             if (section.file, section.line) != (self.source.file, self.source.start_line):
                 self.headings.add(section.file, section.line)
+            self.identity = self.identity or section.identity
             section.give_notes(self)
             self._take_story_backgrounds(section.story_backgrounds)
             for scenario in section.scenarios:
@@ -437,12 +440,13 @@ class MarkdownStoryMap(StoryMap):
 
     def _keep_tree_headings(self, sections: List[StorySection]) -> None:
         """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading
-        names it (``# Sub-epic: Pay``)."""
+        writes it (``# Sub-epic: Pay``): carrying its identity, or, when either carries none, its name (``same_node``);
+        an epic carrying no identity takes the one the heading carries."""
         epics = self.descendants.epics()
         for section in (section for section in sections if section.tree_heading is not None):
-            name, line = section.tree_heading
-            for epic in (epic for epic in epics if epic.name.strip() == name.strip()):
-                epic.headings.add(section.file, line)
+            for epic in (epic for epic in epics if same_node(epic, section.tree_heading)):
+                epic.headings.add(section.file, section.tree_heading.line)
+                epic.identity = epic.identity or section.tree_heading.identity
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the
