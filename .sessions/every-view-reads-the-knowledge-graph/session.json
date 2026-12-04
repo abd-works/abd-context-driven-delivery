@@ -8,7 +8,7 @@
   "stage_mark": "in-progress",
   "practices": {
     "stories": {
-      "enabled": false
+      "enabled": true
     },
     "ddd": {
       "enabled": false
@@ -20,11 +20,11 @@
       "enabled": false
     },
     "bdd": {
-      "enabled": true
+      "enabled": false
     }
   },
   "guidance": {
-    "version": 8,
+    "version": 10,
     "stages": [
       "hardening"
     ]
