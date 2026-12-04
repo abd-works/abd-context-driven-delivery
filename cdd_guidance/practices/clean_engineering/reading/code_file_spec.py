@@ -1,12 +1,14 @@
 """A file of the code read resolves what a span of its code calls: the one resolver both Clean Engineering's members and
 BDD's observations ask, so an invokes edge means the same member whichever practice draws it."""
 
+import gc
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import after, before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -17,6 +19,8 @@ from harness.graph.graph import Graph  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER  # noqa: E402
+from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel  # noqa: E402
+from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel  # noqa: E402
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan  # noqa: E402
 from cdd_guidance.practices.source_code import ClassReference  # noqa: E402
 
@@ -170,6 +174,35 @@ _FILES = {
     "shop/cart.spec.ts": _CART_SCRIPT_SPEC,
     "shop/cart_spec.py": _CART_SPEC,
 }
+
+
+# How many names the timed examples read, how many a quarter of them is, and how much longer the whole may take than
+# the quarter: a read whose time grows with the size of the code takes about four times as long, one whose time grows
+# with its square sixteen times as long, so the limit between them stays clear of both while the machine is busy.
+_GROWN = 200
+_QUARTER = _GROWN // 4
+_ABOUT_FOUR_TIMES = 8
+
+
+def _fastest(read, times: int = 3) -> float:
+    """The fewest seconds read takes in times runs, so a pause of the machine during one run does not count, nor does
+    Python's collection of the objects other examples left."""
+    took = []
+    gc.disable()
+    try:
+        for _ in range(times):
+            start = time.perf_counter()
+            read()
+            took.append(time.perf_counter() - start)
+    finally:
+        gc.enable()
+    return min(took)
+
+
+def _written(folder: Path, relative: str, text: str) -> str:
+    """Write text to the file at relative under folder, and answer relative."""
+    (folder / relative).write_text(text, encoding="utf-8")
+    return relative
 
 
 def _named(members) -> list[str]:
@@ -346,3 +379,71 @@ with description("a file of the code read"):
     with context("written in a script that reads a field its class starts with a value"):
         with it("should reach the member of the class the field starts as"):
             expect(self.script_called("cart.till.open()", "const cart = new Cart()")).to(equal(["Cart.till", "Till.open"]))
+
+    # A big file is read in time that grows with its size, not with its size squared: four times the code takes about
+    # four times the time, where a read that looked back over all the code before each name would take sixteen times.
+    with context("whose span names many bare names, one after another"):
+        with it("should read four times the names in about four times the time"):
+            names = lambda count: CodeSpan(CodeSpan.code_of("".join(f"register(filled_cart, Cart, item_{each})\n" for each in range(count))))
+            took = lambda span: _fastest(lambda: self.spec_file.reach_of(span), times=3)
+            expect(took(names(_GROWN)) / took(names(_QUARTER))).to(be_below(_ABOUT_FOUR_TIMES))
+
+    with context("whose module assigns many variables, each looked up by its name"):
+        with before.all:
+            # A file's module values are each read once, so each timed run looks them up in a new file.
+            written = lambda count, copy: _written(self.folder, f"shop/settings_{count}_{copy}.py", "".join(f"SETTING_{each} = Cart()  # setting {each}\n" for each in range(count)))
+            self.settings = {count: [self.index.file(written(count, copy)) for copy in range(3)] for count in (_GROWN, _QUARTER)}
+            # Each file is read from the disk before the timing, which then times its code read for its variables.
+            for files in self.settings.values():
+                for file in files:
+                    self.index.answers.text_of(file.relative)
+
+        with it("should look up four times the variables in about four times the time"):
+            look_up = lambda file, count: [file.module_value(f"SETTING_{each}") for each in range(count)]
+            took = lambda count, files: _fastest(lambda: look_up(next(files), count))
+            expect(took(_GROWN, iter(self.settings[_GROWN])) / took(_QUARTER, iter(self.settings[_QUARTER]))).to(be_below(_ABOUT_FOUR_TIMES))
+
+    with context("whose module declares many functions"):
+        with before.all:
+            functions = {count: "".join(f"def helper_{each}(value: int) -> int:\n    return value + {each}\n\n\n" for each in range(count)) for count in (_GROWN, _QUARTER)}
+            self.operations = {count: [operation for held in PythonCleanEngineeringModel().parse(text).every_class() for operation in held.operations] for count, text in functions.items()}
+
+        with it("should say which class declares each of four times the functions in about four times the time"):
+            took = lambda count: _fastest(lambda: [operation.owner for operation in self.operations[count]], times=5)
+            expect(took(_GROWN) / took(_QUARTER)).to(be_below(_ABOUT_FOUR_TIMES))
+
+    with context("written in a script that declares many functions, each under a comment"):
+        with before.all:
+            self.script_functions = {count: "".join(f"// Answer value plus {each}.\nexport function helper{each}(value: number): number {{\n  return value + {each};\n}}\n\n" for each in range(count)) for count in (_GROWN, _QUARTER)}
+
+        with it("should read four times the functions into its model in about four times the time"):
+            took = lambda count: _fastest(lambda: TypeScriptCleanEngineeringModel().parse(self.script_functions[count]), times=3)
+            expect(took(_GROWN) / took(_QUARTER)).to(be_below(_ABOUT_FOUR_TIMES))
+
+    with context("written in a script that declares many interfaces, each named by a hint"):
+        with before.all:
+            # A hint is typed once for each time the code writes it, so each timed run reads its names in a new file.
+            written = lambda count, copy: _written(self.folder, f"shop/states_{count}_{copy}.ts", "".join(f"export interface State{each} {{\n  value: number;\n}}\n\n" for each in range(count)))
+            self.states = {count: [self.index.file(written(count, copy)) for copy in range(3)] for count in (_GROWN, _QUARTER)}
+            for files in self.states.values():
+                for file in files:
+                    self.index.answers.text_of(file.relative)
+
+        with it("should type four times the hints in about four times the time"):
+            typed = lambda file, count: [file.hints.typed(f"State{each}") for each in range(count)]
+            took = lambda count, files: _fastest(lambda: typed(next(files), count))
+            expect(took(_GROWN, iter(self.states[_GROWN])) / took(_QUARTER, iter(self.states[_QUARTER]))).to(be_below(_ABOUT_FOUR_TIMES))
+
+    with context("written in a script that declares many functions, each read for what it answers"):
+        with before.all:
+            # A function's answer is read once, so each timed run reads its functions in a new file.
+            written = lambda count, copy: _written(self.folder, f"shop/helpers_{count}_{copy}.ts", "".join(f"export function helper{each}(value: number) {{\n  return new Cart();\n}}\n\n" for each in range(count)))
+            self.helpers = {count: [self.index.file(written(count, copy)) for copy in range(3)] for count in (_GROWN, _QUARTER)}
+            for files in self.helpers.values():
+                for file in files:
+                    self.index.answers.text_of(file.relative)
+
+        with it("should read four times the functions in about four times the time"):
+            answered = lambda file, count: [self.index.answers.declared_function(file.relative, f"helper{each}") for each in range(count)]
+            took = lambda count, files: _fastest(lambda: answered(next(files), count))
+            expect(took(_GROWN, iter(self.helpers[_GROWN])) / took(_QUARTER, iter(self.helpers[_QUARTER]))).to(be_below(_ABOUT_FOUR_TIMES))

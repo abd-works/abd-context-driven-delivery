@@ -18,13 +18,15 @@ from __future__ import annotations
 
 import keyword
 import re
+from bisect import bisect_right
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES, MODULE_FUNCTION_HOLDER
-from cdd_guidance.practices.clean_engineering.reading.function_text import closing_bracket, python_function, script_function
+from cdd_guidance.practices.clean_engineering.reading.function_text import closing_bracket, declared_functions, python_function, script_function
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ON_OUTSIDE_OBJECTS,
     ON_UNTYPED_VALUES,
@@ -88,10 +90,20 @@ _AS_LOCAL = re.compile(r"\s+as\s+([A-Za-z_$][\w$]*)")
 _CAST = re.compile(r"\s+as\s+([A-Z][\w$]*)\b")
 # A `return` and what it answers.
 _RETURN = re.compile(r"(?<![\w$.])return\s+")
-# A module's own assignment of a module variable, at the start of a line.
-_MODULE_ASSIGNMENT = r"(?m)^(?:export\s+)?(?:(?:const|let|var)\s+)?{name}[ \t]*(?::[ \t]*([^=\n]+?))?[ \t]*=(?![=>])[ \t]*"
+# A module's own assignment of a module variable, at the start of a line, with the type it writes.
+_MODULE_ASSIGNMENT = re.compile(
+    r"(?m)^(?:export\s+)?(?:(?:const|let|var)\s+)?(?P<name>[A-Za-z_$][\w$]*)[ \t]*(?::[ \t]*(?P<hint>[^=\n]+?))?[ \t]*=(?![=>])[ \t]*"
+)
 # A script's module variable declared as one class and assigned later: `let board: BoardOnProject`.
-_MODULE_DECLARATION = r"(?m)^(?:export\s+)?(?:let|var)\s+{name}\s*:\s*([^=\n;]+?)\s*;?\s*$"
+_MODULE_DECLARATION = re.compile(r"(?m)^(?:export\s+)?(?:let|var)\s+(?P<name>[A-Za-z_$][\w$]*)\s*:\s*(?P<hint>[^=\n;]+?)\s*;?\s*$")
+# A script's interface or object type alias, up to the brace its fields open with: `interface LoadState {`,
+# `type LoadState = {`.
+_INTERFACE = re.compile(r"(?<![\w$])interface\s+(?P<name>[A-Za-z_$][\w$]*)\b[^{]*\{")
+_OBJECT_TYPE_ALIAS = re.compile(r"(?<![\w$])type\s+(?P<name>[A-Za-z_$][\w$]*)\s*=\s*\{")
+# A bracket, which opens or closes a group of code, and an angle bracket, which opens a generic's arguments.
+_BRACKET = re.compile(r"[()\[\]{}<]")
+# What a name may be written with after its first character, a dotted name's dots included.
+_NAME_CHARACTERS = re.compile(r"[\w$.]")
 # A field a class declares with the value it starts with: `readonly fileBar = new FileBar(this)`, `lines: list = []`.
 _INITIALIZED = r"(?<![\w$.]){name}[ \t]*[?!]?[ \t]*(?::[ \t]*([^=\n]+?))?[ \t]*=(?![=>])[ \t]*"
 # A function a file declares, the end of a Python signature with the return type it writes, and a script function.
@@ -347,11 +359,10 @@ class _HintTypes:
         `interface LoadState { status: LoadStatus }`. A type read while it is being read answers nothing."""
         if name in self._reading:
             return None
-        declared = re.compile(rf"(?<![\w$])(?:interface\s+{re.escape(name)}\b[^{{]*|type\s+{re.escape(name)}\s*=\s*)\{{")
         texts = [self._file.relative, *sorted(self._file.imported_files_of(name))]
         for relative in texts:
-            text = self._answers.text_of(relative)
-            match = declared.search(text)
+            declarations = self._answers.declarations_of(relative)
+            text, match = declarations.text, declarations.object_type(name)
             closing = closing_bracket(text, match.end() - 1) if match is not None else None
             if closing is not None:
                 self._reading.add(name)
@@ -586,6 +597,45 @@ class CodeFile:
         return _language_of(self.relative) == "script"
 
 
+class ModuleDeclarations:
+    """What one file declares at its top, each by its name, found in one read of the file: the module variables its
+    code assigns at the start of a line, those a script declares as one class to assign later, a script's interfaces
+    and object type aliases, and its functions. Looking up every name of a big file reads it once, not once for each
+    name."""
+
+    def __init__(self, text: str, is_script: bool) -> None:
+        self.text = text
+        self.is_script = is_script
+        self.code = CodeSpan.code_of(text)
+        self._assigned = _first_by_name(_MODULE_ASSIGNMENT.finditer(self.code))
+        self._declared = _first_by_name(_MODULE_DECLARATION.finditer(self.code))
+        self._object_types = _first_by_name(sorted([*_INTERFACE.finditer(text), *_OBJECT_TYPE_ALIAS.finditer(text)], key=lambda found: found.start()))
+
+    def assigned(self, name: str) -> "re.Match | None":
+        """Where the code first assigns name at the start of a line, with the type the assignment writes (``hint``)."""
+        return self._assigned.get(name)
+
+    def declared(self, name: str) -> "re.Match | None":
+        """Where a script first declares name as one class without assigning it, with that class (``hint``)."""
+        return self._declared.get(name)
+
+    def object_type(self, name: str) -> "re.Match | None":
+        """Where the file's text first declares name as an interface or an object type alias, up to the brace that
+        opens its fields."""
+        return self._object_types.get(name)
+
+    def function(self, name: str) -> "tuple[str, str] | None":
+        """The return type the function the file first declares as name writes, and its body."""
+        declared = self._functions.get(name)
+        if declared is None:
+            return None
+        return script_function(self.text, declared) if self.is_script else python_function(self.text, declared)
+
+    @cached_property
+    def _functions(self) -> "dict[str, re.Match]":
+        return declared_functions(self.text, self.is_script)
+
+
 class MemberAnswers:
     """What each member of the code read answers, and what each module variable is, where the code writes no type hint
     for it: an operation by what its `return` statements answer, a field by what its class's constructor assigns it,
@@ -601,6 +651,7 @@ class MemberAnswers:
         self._modules: dict[tuple[str, str], object] = {}
         self._declared: dict[tuple[str, str], object] = {}
         self._texts: dict[str, str] = {}
+        self._declarations: dict[str, ModuleDeclarations] = {}
         # Why a field or a module variable the code assigns has no class, when what it assigns has none, by its key.
         self._field_causes: dict[tuple[str, str], str] = {}
         self._module_causes: dict[tuple[str, str], str] = {}
@@ -714,23 +765,22 @@ class MemberAnswers:
         return [*constructors, *(operation for operation in self._index.operations_of(holder) if operation not in constructors)]
 
     def _module_value(self, relative: str, name: str) -> "Typed | None":
-        text = CodeSpan.code_of(self.text_of(relative))
-        match = re.search(_MODULE_ASSIGNMENT.format(name=re.escape(name)), text)
+        declarations = self.declarations_of(relative)
+        match = declarations.assigned(name)
         file = self._index.file(relative)
         if match is None:
-            declared = re.search(_MODULE_DECLARATION.format(name=re.escape(name)), text) if file.is_script else None
-            return file.hints.typed(declared.group(1)) if declared is not None else None
-        if match.group(1):
-            self._module_causes[(relative, name)] = file.receiver_causes.of_hint(match.group(1))
-            return file.hints.typed(match.group(1))
-        read = _SpanCalls(file, self._index, CodeSpan("")).expressions.typed_at(match.end(), text)
+            declared = declarations.declared(name) if file.is_script else None
+            return file.hints.typed(declared.group("hint")) if declared is not None else None
+        if match.group("hint"):
+            self._module_causes[(relative, name)] = file.receiver_causes.of_hint(match.group("hint"))
+            return file.hints.typed(match.group("hint"))
+        read = _SpanCalls(file, self._index, CodeSpan("")).expressions.typed_at(match.end(), declarations.code)
         self._module_causes[(relative, name)] = read.cause
         return read.said
 
     def _declared_function(self, relative: str, name: str) -> "Typed | None":
-        text = self.text_of(relative)
         file = self._index.file(relative)
-        found = script_function(text, name) if file.is_script else python_function(text, name)
+        found = self.declarations_of(relative).function(name)
         if found is None:
             return None
         hint, body = found
@@ -740,6 +790,12 @@ class MemberAnswers:
         calls = _SpanCalls(file, self._index, CodeSpan(code)).expressions
         answers = [answer for answer in (calls.typed_at(match.end()).said for match in _RETURN.finditer(code)) if answer is not None]
         return answers[0] if answers and all(answer == answers[0] for answer in answers) else None
+
+    def declarations_of(self, relative: str) -> ModuleDeclarations:
+        """What the file at relative declares at its top, read once from its text."""
+        if relative not in self._declarations:
+            self._declarations[relative] = ModuleDeclarations(self.text_of(relative), self._index.file(relative).is_script)
+        return self._declarations[relative]
 
     def text_of(self, relative: str) -> str:
         """The text of the file at relative, read once, to work out the types its declarations answer: a byte that is
@@ -1270,7 +1326,7 @@ class _Expressions:
     def _scope_comprehension(self, code: str, start: int, name: str, read: _Read) -> None:
         """Keep what a comprehension's loop takes as its local within the comprehension's brackets, when the loop at
         start is a comprehension's, inside a bracket of the span's own code."""
-        opening = _opening_at(code, start) if code is self._span.code else None
+        opening = self._span.openings.around(start) if code is self._span.code else None
         closing = closing_bracket(code, opening) if opening is not None and code[opening] in "([{" else None
         if closing is not None:
             self._locals.scope(name, read, opening, closing)
@@ -1575,6 +1631,11 @@ class _SpanCalls:
         for code in (span.before, self.code):
             self.expressions.name_locals_in(code)
 
+    @cached_property
+    def openings(self) -> "_Openings":
+        """Where the bracket open around each place of the span's code opens."""
+        return _Openings(self.code)
+
     def reach(self) -> SpanReach:
         """The members its code calls and the properties it reads, in the order the code names them, each placed where
         the code names it, the classes it reaches and how, and the calls it could not join."""
@@ -1620,20 +1681,19 @@ class _SpanCalls:
         it is, and a call's answer or an item it takes is what the next member is found on. A member with a call after
         it may be an operation; any other is a property read. A name of no known class followed by one member reaches
         the member the file's reach declares once. A class the code names alone, as a value, is reached that way."""
-        # The code with each string blanked, where a bare name is read only outside a string.
-        masked = _STRING.sub(_blanked, self.code)
+        bare = _BareNames(self.code)
         for head in _HEAD.finditer(self.code):
             chain = _chain_at(self.code, head.start())
             if chain is not None and chain.steps:
                 self.walk(chain, found)
-            elif chain is not None and masked[head.start()] != " ":
-                self._name_value(found, chain.head, masked, head.start())
+            elif chain is not None and bare.is_code_at(head.start()):
+                self._name_value(found, chain.head, bare, head.start())
             found.place_named(head.start(), chain.end if chain is not None else head.end())
 
-    def _name_value(self, found: SpanReach, head: str, masked: str, start: int) -> None:
+    def _name_value(self, found: SpanReach, head: str, bare: "_BareNames", start: int) -> None:
         """Keep the class or the module function a bare name names, when it names it as a value and not as a type: a
         class an isinstance check or a list names, a function handed to a call, `ThrottledReporter(_report_line)`."""
-        if head in self.locals or _names_a_type(masked, start):
+        if head in self.locals or bare.names_a_type(start):
             return
         named = self.file.class_named(head) if _is_class_name(head) else None
         if named is not None and named is not self.owner:
@@ -1764,6 +1824,14 @@ def _blanked(written: re.Match) -> str:
     return "".join(kept)
 
 
+def _first_by_name(found: "Iterable[re.Match]") -> "dict[str, re.Match]":
+    """The first of found for each name its ``name`` group holds."""
+    first: dict[str, re.Match] = {}
+    for match in found:
+        first.setdefault(match.group("name"), match)
+    return first
+
+
 def _merged(orders: "list[list[Node]]") -> "list[Node]":
     """C3's merge: take, again and again, the first head of an order that is in no other order's tail; when none is,
     as for bases the code orders inconsistently, take the first head left."""
@@ -1799,41 +1867,77 @@ def _one_of_many(held: Typed) -> Typed:
     return held if held.kinds or held.of is None else held._replace(family=True)
 
 
-def _names_a_type(code: str, start: int) -> bool:
-    """Whether the bare name at start names a type rather than a value: a hint after a colon outside a mapping's
-    braces, a return type, a part of a union, a generic's argument, the subject of a subscript (`list[Line]`), a cast,
-    or a decorator."""
-    before = code[:start].rstrip()
-    if before.endswith(_TYPE_MARKS) or _AS_CAST.search(before):
-        return True
-    opener = _opening_before(code, start)
-    if before.endswith(":"):
-        return opener != "{"
-    if before.endswith(("[", ",")) and opener is not None:
-        subject = _SUBSCRIPTED.search(code[:code.rfind(opener, 0, start)].rstrip())
-        return opener == "<" or (opener == "[" and subject is not None and subject.group(0) not in _VALUE_WORDS)
-    return False
+class _Openings:
+    """Where the bracket open around each place of one code opens: the nearest one before it that no bracket between
+    them closes. An angle bracket opens a generic's arguments, and only a bracket that closes a group around it closes
+    it. The code is read once, in order, keeping which bracket is open after each bracket, so each place is answered
+    without reading back over the code before it."""
+
+    def __init__(self, code: str) -> None:
+        self._places: list[int] = []
+        self._open_after: list["int | None"] = []
+        open_now: list[int] = []
+        for bracket in _BRACKET.finditer(code):
+            if bracket.group() in ")]}":
+                while open_now and code[open_now[-1]] == "<":
+                    open_now.pop()
+                if open_now:
+                    open_now.pop()
+            else:
+                open_now.append(bracket.start())
+            self._places.append(bracket.start())
+            self._open_after.append(open_now[-1] if open_now else None)
+
+    def around(self, start: int) -> "int | None":
+        """Where the bracket open around start opens; none outside every bracket."""
+        before = bisect_right(self._places, start - 1) - 1
+        return self._open_after[before] if before >= 0 else None
 
 
-def _opening_before(code: str, start: int) -> "str | None":
-    """The bracket open around start: the nearest one before it that no bracket between them closes."""
-    opening = _opening_at(code, start)
-    return code[opening] if opening is not None else None
+class _BareNames:
+    """A span's code with each string blanked, read for whether a bare name it writes names a type or a value. Each name
+    is read from the few characters before it and the bracket open around it, never from all the code before it, so a
+    big file's names are read in time that grows with its size."""
 
+    def __init__(self, code: str) -> None:
+        self._code = _STRING.sub(_blanked, code)
+        self._openings = _Openings(self._code)
 
-def _opening_at(code: str, start: int) -> "int | None":
-    """Where the bracket open around start opens: the nearest one before it that no bracket between them closes."""
-    depth = 0
-    for position in range(start - 1, -1, -1):
-        character = code[position]
-        if character in ")]}":
-            depth += 1
-        elif character in "([{<":
-            if depth == 0:
-                return position
-            if character != "<":
-                depth -= 1
-    return None
+    def is_code_at(self, start: int) -> bool:
+        """Whether start is outside every string."""
+        return self._code[start] != " "
+
+    def names_a_type(self, start: int) -> bool:
+        """Whether the bare name at start names a type rather than a value: a hint after a colon outside a mapping's
+        braces, a return type, a part of a union, a generic's argument, the subject of a subscript (`list[Line]`), a
+        cast, or a decorator."""
+        code, end = self._code, self._written_before(start)
+        if code.endswith(_TYPE_MARKS, 0, end) or _AS_CAST.search(code, max(end - 2, 0), end):
+            return True
+        opening = self._openings.around(start)
+        opener = code[opening] if opening is not None else None
+        if code.endswith(":", 0, end):
+            return opener != "{"
+        if code.endswith(("[", ","), 0, end) and opening is not None:
+            subject = self._name_before(opening)
+            return opener == "<" or (opener == "[" and subject is not None and subject not in _VALUE_WORDS)
+        return False
+
+    def _written_before(self, start: int) -> int:
+        """Where the code written before start ends, the spaces just before start left out."""
+        end = start
+        while end > 0 and self._code[end - 1].isspace():
+            end -= 1
+        return end
+
+    def _name_before(self, opening: int) -> "str | None":
+        """The name written just before the bracket at opening, `list` in `list[Line]`, dots and all; none when none is."""
+        end = self._written_before(opening)
+        begin = end
+        while begin > 0 and _NAME_CHARACTERS.match(self._code, begin - 1):
+            begin -= 1
+        subject = _SUBSCRIPTED.search(self._code, begin, end)
+        return subject.group(0) if subject is not None else None
 
 
 def _reach_after(reach: str, arguments: str | None) -> str:

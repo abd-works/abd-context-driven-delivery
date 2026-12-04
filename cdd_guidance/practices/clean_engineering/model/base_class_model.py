@@ -123,6 +123,8 @@ class OoadClass(OoadNode):
         self._properties = ModelChildren(self, "participants")
         self._operations = ModelChildren(self, "participants")
         self._concepts = ModelChildren(self, "concepts")
+        # The names member_names last answered, with the names of its operations and of its properties it joined.
+        self._member_names: tuple[frozenset[str], frozenset[str], frozenset[str]] | None = None
 
     def _start_declaration(self) -> None:
         """What the class's declaration says, empty until its parser or a translation fills it."""
@@ -322,7 +324,16 @@ class OoadClass(OoadNode):
 
     def declares(self, member: OoadNode) -> bool:
         """True when member is one of this class's own operations or properties."""
-        return any(member is held for held in [*self._operations, *self._properties])
+        return self._operations.holds(member) or self._properties.holds(member)
+
+    def member_names(self) -> frozenset[str]:
+        """The name of each operation and property it declares, joined again only after either list changes, so each
+        of a big module's functions asking it does not read every other function."""
+        operations, properties = self._operations.names(), self._properties.names()
+        kept = self._member_names
+        if kept is None or kept[1] is not operations or kept[2] is not properties:
+            kept = self._member_names = (operations | properties, operations, properties)
+        return kept[0]
 
     @property
     def public_properties(self) -> List[Operation | Property]:

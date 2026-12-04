@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from typing import Iterator
 
 from cdd_guidance.practices.clean_engineering.model.concepts import carried, concept_above, concept_in, gather_concepts
@@ -67,6 +68,22 @@ _STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])
 _COMMENT_OR_STRING_RE = re.compile(r"//[^\n]*|/\*.*?\*/|" + _STRING_RE.pattern, re.S)
 
 
+# What a file exports a name by: `export function name`, `export const name`, `export default async function name`;
+# an `export { ... }` list; a CommonJS `module.exports` statement, up to its end; and `exports.name =`.
+_EXPORTED_DECLARATION_RE = re.compile(r"\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|const)\s+(\w+)\b")
+_EXPORT_LIST_RE = re.compile(r"\bexport\s*\{([^}]*)\}")
+_MODULE_EXPORTS_RE = re.compile(r"\bmodule\.exports\b([^;]*)")
+_EXPORTS_FIELD_RE = re.compile(r"\bexports\.(\w+)\s*=")
+_WORD_RE = re.compile(r"\w+")
+
+
+def _exported_names(text: str) -> frozenset[str]:
+    """Every name text exports, read in one pass over each way of exporting."""
+    named = [found.group(1) for pattern in (_EXPORTED_DECLARATION_RE, _EXPORTS_FIELD_RE) for found in pattern.finditer(text)]
+    listed = [word for pattern in (_EXPORT_LIST_RE, _MODULE_EXPORTS_RE) for found in pattern.finditer(text) for word in _WORD_RE.findall(found.group(1))]
+    return frozenset([*named, *listed])
+
+
 def _code_only(text: str) -> str:
     """text with each comment and string blanked, every line and offset kept where it is, so only its code is read."""
     return _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
@@ -109,6 +126,12 @@ class CFamilyParse:
         """Read the text's classes and top-level functions into this model's one module, and return the model. The
         module keeps the text, and each class and operation the lines it spans."""
         self._text = text
+        # Read once for the whole text, so each class and function of a big file finds its lines and its code without
+        # reading the text again: where each line ends, the text's lines, and the code of each text read for its code.
+        self._line_ends = [found.start() for found in re.finditer("\n", text)]
+        self._lines = text.split("\n")
+        self._code_read: dict[str, str] = {}
+        self._exported: frozenset[str] | None = None
         self._class_heads = self._read_class_heads()
         self.modules = []
         module = self.module_type(name="", sequential_order=1)
@@ -124,7 +147,7 @@ class CFamilyParse:
     def _read_class_heads(self) -> list[re.Match]:
         """Each `class Name` the code declares. The search reads the text with its comments and strings blanked, so
         a comment such as `so this class names none` declares no class `names`; the offsets match the text."""
-        return list(_CLASS_RE.finditer(_code_only(self._text)))
+        return list(_CLASS_RE.finditer(self._code_of(self._text)))
 
     def _read_preamble(self) -> CodeBody:
         """Imports and constants above the first class, as written."""
@@ -145,11 +168,11 @@ class CFamilyParse:
         """The class declared at match, whose body this parse holds, with its head, heritage, and members."""
         head = ClassHead.above(self._text[: match.start()])
         oclass = self.class_type(name=match.group(1), sequential_order=class_order)
-        oclass.line = self._line_at(self._text, match.start())
+        oclass.line = self._line_at(match.start())
         head.documented.describe(oclass)
         oclass.stereotypes = head.stereotypes
-        oclass.end_line = self._line_at(self._text, self._body_start + len(self._class_body))
-        oclass.identity = IdentityComment(self._text.split("\n")[oclass.line - 1 : self._line_at(self._text, self._body_start)]).identity
+        oclass.end_line = self._line_at(self._body_start + len(self._class_body))
+        oclass.identity = IdentityComment(self._lines[oclass.line - 1 : self._line_at(self._body_start)]).identity
         oclass.bases = self._bases(self._text[match.end() : self._body_start]) + head.implemented
         self._read_members(oclass)
         return oclass
@@ -196,7 +219,7 @@ class CFamilyParse:
             if ctor_body is None:
                 continue
             operation = self._declared_operation("constructor", ctor.group(1))
-            operation.line = self._line_at(self._text, self._body_start + ctor.start())
+            operation.line = self._line_at(self._body_start + ctor.start())
             self._apply_method_end_line(operation, ctor.end() - 1)
             oclass.operations.insert(0, self._operation_from_body(operation, ctor_body))
 
@@ -223,15 +246,10 @@ class CFamilyParse:
     def _is_exported(self, name: str) -> bool:
         """True for a top-level function its file exports: `export function name`, `export const name =`, `export
         default function name`, a name in an `export { ... }` list, or a CommonJS `module.exports` naming it. Any other
-        is private to its file."""
-        word = re.escape(name)
-        exported = (
-            rf"\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|const)\s+{word}\b",
-            rf"\bexport\s*\{{[^}}]*\b{word}\b[^}}]*\}}",
-            rf"\bmodule\.exports\b[^;]*\b{word}\b",
-            rf"\bexports\.{word}\s*=",
-        )
-        return any(re.search(pattern, self._text) for pattern in exported)
+        is private to its file. The file's exports are read once, however many functions it declares."""
+        if self._exported is None:
+            self._exported = _exported_names(self._text)
+        return name in self._exported
 
     def _outside(self, matches: Iterator[re.Match], class_spans: list[tuple[int, int]]) -> list[re.Match]:
         """The matches that start outside every class body: a class's methods are no top-level functions."""
@@ -243,8 +261,8 @@ class CFamilyParse:
         if body is None:
             return None
         operation = self._declared_operation(match.group(1), match.group(2) or "")
-        operation.line = self._line_at(self._text, match.start())
-        operation.end_line = self._line_at(self._text, body_start + len(body))
+        operation.line = self._line_at(match.start())
+        operation.end_line = self._line_at(body_start + len(body))
         operation.is_constructor_function = self._is_constructor_function(match.group(1), body)
         return self._operation_from_body(operation, body)
 
@@ -261,8 +279,8 @@ class CFamilyParse:
         """The top-level constant arrow function declared at match."""
         body = self._arrow_body(match.end())
         operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip())
-        operation.line = self._line_at(self._text, match.start())
-        operation.end_line = self._line_at(self._text, self._text.find(body, match.end()) + len(body))
+        operation.line = self._line_at(match.start())
+        operation.end_line = self._line_at(self._text.find(body, match.end()) + len(body))
         return self._operation_from_body(operation, body)
 
     def _arrow_body(self, start: int) -> str:
@@ -331,7 +349,7 @@ class CFamilyParse:
         operation = self._declared_operation(match.group(1), match.group(2) or "", return_type)
         header = match.group(0)
         header_start = match.start() + len(header) - len(header.lstrip())
-        operation.line = self._line_at(self._text, self._body_start + header_start)
+        operation.line = self._line_at(self._body_start + header_start)
         self._apply_method_end_line(operation, opening)
         filled = self._operation_from_body(operation, method_body)
         self._read_modifiers(filled, match)
@@ -369,12 +387,12 @@ class CFamilyParse:
         """The members the class declares with no body, on lines of its body's top level: an interface's methods and
         its abstract ones. They call nothing: a class that implements one gives it its code."""
         operations: list[Operation] = []
-        code = _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), self._class_body)
+        code = self._code_of(self._class_body)
         for match in _BODILESS_RE.finditer(self._top_level(code)):
             if match.group(1) in _NOT_MEMBERS:
                 continue
             operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip())
-            operation.line = self._line_at(self._text, self._body_start + match.start(1))
+            operation.line = self._line_at(self._body_start + match.start(1))
             operation.end_line = operation.line
             operations.append(self._operation_from_body(operation, ""))
         return operations
@@ -413,13 +431,13 @@ class CFamilyParse:
             operation.load_brace_body_facts()
 
     def _apply_method_end_line(self, operation: Operation, search_from: int) -> None:
-        code = _code_only(self._class_body)
+        code = self._code_of(self._class_body)
         brace_open = code.find("{", search_from)
         if brace_open < 0:
             return
         close_index = BracketStructure(code).closing_bracket(brace_open)
         if close_index is not None:
-            operation.end_line = self._line_at(self._text, self._body_start + close_index)
+            operation.end_line = self._line_at(self._body_start + close_index)
 
     def _split_params(self, raw: str) -> list[str]:
         if not raw.strip():
@@ -475,7 +493,7 @@ class CFamilyParse:
     def _parameter_property(self, match: re.Match, list_start: int, order: int) -> Property:
         """The field one parameter property declares, on the line of the constructor's parameter list."""
         field = self.property_type(name=match.group("name"), sequential_order=order, type_hint=(match.group("type") or "").strip())
-        field.line = self._line_at(self._text, self._body_start + list_start)
+        field.line = self._line_at(self._body_start + list_start)
         return field
 
     def _declared_fields(self, outside: str) -> list[Property]:
@@ -500,7 +518,7 @@ class CFamilyParse:
         static."""
         type_hint = (match.groupdict().get("type") or "").strip()
         field = self.property_type(name=match.group("name"), sequential_order=order, type_hint=type_hint)
-        field.line = self._line_at(self._text, self._body_start + match.start("name"))
+        field.line = self._line_at(self._body_start + match.start("name"))
         field.is_static = "static" in match.group("modifiers").split()
         return field
 
@@ -538,13 +556,21 @@ class CFamilyParse:
     def _brace_body(self, text: str, open_index: int) -> tuple[str | None, int]:
         """The text inside the first `{` at or after open_index and the `}` that closes it, with where it starts. The
         braces are matched on the code alone, so a brace a string or a comment holds (`node !== '{'`) opens nothing."""
-        code = _code_only(text)
+        code = self._code_of(text)
         brace = code.find("{", open_index)
         closing = BracketStructure(code).closing_bracket(brace) if brace >= 0 else None
         return (text[brace + 1 : closing], brace + 1) if closing is not None else (None, -1)
 
-    def _line_at(self, text: str, index: int) -> int:
-        return text.count("\n", 0, index) + 1
+    def _line_at(self, index: int) -> int:
+        """The line of the text that index sits on, counted from 1."""
+        return bisect_left(self._line_ends, index) + 1
+
+    def _code_of(self, text: str) -> str:
+        """text with each comment and string blanked (``_code_only``), read once for each text this parse reads, such as
+        the whole file and each class's body, however many of its functions ask."""
+        if text not in self._code_read:
+            self._code_read[text] = _code_only(text)
+        return self._code_read[text]
 
     def _top_level(self, body: str) -> str:
         """body with everything inside its braces blanked, every line kept where it is, so only its top level is read."""

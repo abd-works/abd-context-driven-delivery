@@ -30,10 +30,36 @@ class _RecordedList(list):
         super().__init__()
         self.owner = owner
         self.kind = kind
+        # The identity and the name of each object held, gathered when first asked after a change (``holds``, ``names``).
+        self._identities: set[int] | None = None
+        self._names: frozenset[str] | None = None
         owner._keeps_list(self)
+
+    def holds(self, item: object) -> bool:
+        """Whether this list holds item itself, not an object equal to it. The identities of what it holds are gathered
+        once after each change, so asking it of every item of a long list reads the list once, not once for each."""
+        if self._identities is None:
+            self._identities = {id(held) for held in self}
+        return id(item) in self._identities
+
+    def names(self) -> frozenset[str]:
+        """The name of each object it holds, gathered once after each change, as ``holds`` gathers their identities."""
+        if self._names is None:
+            self._names = frozenset(held.name for held in self)
+        return self._names
+
+    def __getstate__(self) -> dict:
+        """What a copy of the list keeps: everything but the identities, which name objects of this process only."""
+        return {**self.__dict__, "_identities": None}
+
+    def _changed(self) -> None:
+        """Forget the identities and names gathered of what it held, since it holds other objects now."""
+        self._identities = None
+        self._names = None
 
     def append(self, held: ModelNode) -> None:
         list.append(self, held)
+        self._changed()
         self._record(held)
 
     def extend(self, incoming: Iterable[ModelNode]) -> None:
@@ -42,18 +68,38 @@ class _RecordedList(list):
 
     def insert(self, index: int, held: ModelNode) -> None:
         list.insert(self, index, held)
+        self._changed()
         self._record(held)
 
     def pop(self, index: int = -1) -> ModelNode:
         held = list.pop(self, index)
+        self._changed()
         self._drop(held)
         return held
+
+    def remove(self, held: ModelNode) -> None:
+        list.remove(self, held)
+        self._changed()
+
+    def __iadd__(self, incoming: Iterable[ModelNode]) -> "_RecordedList":
+        list.__iadd__(self, incoming)
+        self._changed()
+        return self
+
+    def clear(self) -> None:
+        list.clear(self)
+        self._changed()
+
+    def __delitem__(self, index: int | slice) -> None:
+        list.__delitem__(self, index)
+        self._changed()
 
     def __setitem__(self, index: int | slice, held: ModelNode | Iterable[ModelNode]) -> None:
         if isinstance(index, slice):
             self.refill(list(held))
             return
         list.__setitem__(self, index, held)
+        self._changed()
         self._record(held)
 
     def refill(self, incoming: Iterable[ModelNode]) -> None:

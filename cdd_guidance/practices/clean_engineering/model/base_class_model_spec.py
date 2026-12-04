@@ -150,6 +150,17 @@ with description("OoadClass"):
         with it("should default collaborators to empty list"):
             expect(self.cls.collaborators).to(equal([]))
 
+    with context("whose operation was replaced by another of the same name"):
+        with before.each:
+            self.cls = OoadClass(name="Cart", sequential_order=1)
+            self.replaced = Operation("add")
+            self.cls.operations = [self.replaced]
+            self.cls.declares(self.replaced)
+            self.cls.operations = [Operation("add")]
+
+        with it("should no longer declare the operation it replaced"):
+            expect(self.cls.declares(self.replaced)).to(equal(False))
+
     with context("constructed with full attributes"):
         with before.each:
             self.cls = OoadClass(

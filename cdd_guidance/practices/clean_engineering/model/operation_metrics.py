@@ -169,15 +169,15 @@ class PythonFunctionBody(MeasuredBody):
         on_class = isinstance(receiver, ast.Name) and receiver.id[:1].isupper()
         return f"{receiver.id}.{func.attr}" if on_class else func.attr
 
-    def body_text(self, source: str) -> str:
-        """The statements as written in source, with the comments above them; the docstring stays the description."""
+    def body_text(self, lines: list[str]) -> str:
+        """The statements as written in the lines of their file, with the comments above them; the docstring stays the
+        description."""
         node = self._node
         statements = node.body[1:] if ast.get_docstring(node) is not None else node.body
         if not statements:
             return ""
         if statements[0].lineno == node.lineno:
-            return "\n".join(ast.get_source_segment(source, stmt) or "" for stmt in statements)
-        lines = source.split("\n")
+            return "\n".join(_segment(lines, stmt) for stmt in statements)
         boundary = node.body[0].end_lineno if statements is not node.body else node.lineno
         start = statements[0].lineno
         while start - 1 > boundary and lines[start - 2].strip().startswith("#"):
@@ -528,6 +528,18 @@ class Constructions:
             if isinstance(compared, ast.Constant) and compared.value is None:
                 return _name_of(test.left)
         return ""
+
+
+def _segment(lines: list[str], node: ast.stmt) -> str:
+    """The text node is written as in the lines of its file, as ast.get_source_segment reads it from the whole text,
+    without splitting the file again for each statement."""
+    first = lines[node.lineno - 1].encode()
+    last_line = node.end_lineno or node.lineno
+    end = node.end_col_offset if node.end_col_offset is not None else len(lines[last_line - 1].encode())
+    if last_line == node.lineno:
+        return first[node.col_offset:end].decode()
+    middle = lines[node.lineno:last_line - 1]
+    return "\n".join([first[node.col_offset:].decode(), *middle, lines[last_line - 1].encode()[:end].decode()])
 
 
 def _name_of(expression: ast.expr) -> str:

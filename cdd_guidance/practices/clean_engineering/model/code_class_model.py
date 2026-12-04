@@ -133,7 +133,7 @@ class CodeOperation(Operation):
         holder = self.parent
         if not isinstance(holder, OoadClass):
             return frozenset()
-        return frozenset(member.name for member in [*holder.operations, *holder.properties])
+        return holder.member_names()
 
     def doc_text(self) -> str:
         """The operation's own description. A description joined from its comments is not documentation."""

@@ -2,9 +2,14 @@
 signature names and its body, in Python or a script language. The call resolver reads a function this way where no
 class model holds it, such as one declared inside a block."""
 import re
+from typing import Iterator
 
-_PYTHON_DEF = r"(?m)^([ \t]*)(?:async[ \t]+)?def[ \t]+{name}[ \t]*\("
-_SCRIPT_FUNCTION = r"(?<![\w$.])(?:function\s*\*?\s*{name}\s*(?:<[^>()]*>)?\s*|(?:const|let|var)\s+{name}\s*=\s*(?:async\s*)?)\("
+_PYTHON_DEF = re.compile(r"(?m)^(?P<indent>[ \t]*)(?:async[ \t]+)?def[ \t]+(?P<name>[^\W\d]\w*)[ \t]*\(")
+_SCRIPT_FUNCTION = re.compile(
+    r"(?<![\w$.])(?:(?P<keyword>function\s*\*?\s*)|(?:const|let|var)\s+)(?P<name>[A-Za-z_$][\w$]*)\s*"
+    r"(?(keyword)(?:<[^>()]*>)?\s*|=\s*(?:async\s*)?)\("
+)
+_ARROW = re.compile(r"\s*=>\s*")
 _SIGNATURE_END = re.compile(r"[ \t]*(?:->[ \t]*([^:\n]+?))?[ \t]*:")
 _QUOTES = frozenset("'\"`")
 
@@ -33,41 +38,58 @@ def closing_bracket(code: str, opening: int) -> "int | None":
     return None
 
 
-def python_function(text: str, name: str) -> "tuple[str, str] | None":
-    """The return type a Python function's signature writes, and its body's lines."""
-    declared = re.search(_PYTHON_DEF.format(name=re.escape(name)), text)
-    closing = closing_bracket(text, declared.end() - 1) if declared else None
+def declared_functions(text: str, is_script: bool) -> "dict[str, re.Match]":
+    """Where text first declares each function, by its name, found in one read of the text: a Python `def`, or a
+    script `function` or a variable assigned an arrow or function."""
+    first: dict[str, re.Match] = {}
+    for declared in (_SCRIPT_FUNCTION if is_script else _PYTHON_DEF).finditer(text):
+        first.setdefault(declared.group("name"), declared)
+    return first
+
+
+def python_function(text: str, declared: re.Match) -> "tuple[str, str] | None":
+    """The return type the Python function text declares where declared matched writes, and its body's lines."""
+    closing = closing_bracket(text, declared.end() - 1)
     signature = _SIGNATURE_END.match(text, closing + 1) if closing is not None else None
     if signature is None:
         return None
-    indent = len(declared.group(1))
+    indent = len(declared.group("indent"))
     body = []
-    for line in text[signature.end():].splitlines()[1:]:
+    for line in _lines_after(text, signature.end()):
         if line.strip() and len(line) - len(line.lstrip()) <= indent:
             break
         body.append(line)
     return (signature.group(1) or "").strip(), "\n".join(body)
 
 
-def script_function(text: str, name: str) -> "tuple[str, str] | None":
-    """The return type a script function's signature writes, `function opened(): Promise<{ page: FilesPage }> {` or
-    `const opened = async (): Promise<Page> => {`, and its body's block."""
-    declared = re.search(_SCRIPT_FUNCTION.format(name=re.escape(name)), text)
-    closing = closing_bracket(text, declared.end() - 1) if declared else None
+def script_function(text: str, declared: re.Match) -> "tuple[str, str] | None":
+    """The return type the script function text declares where declared matched writes, `function opened(): Promise<{
+    page: FilesPage }> {` or `const opened = async (): Promise<Page> => {`, and its body's block."""
+    closing = closing_bracket(text, declared.end() - 1)
     if closing is None:
         return None
     position = _past(text, closing + 1, " \t")
     hint = ""
     if text[position:position + 1] == ":":
         hint, position = _script_return_type(text, position + 1)
-    arrow = re.match(r"\s*=>\s*", text[position:])
+    arrow = _ARROW.match(text, position)
     if arrow is not None:
-        position += arrow.end()
+        position = arrow.end()
     position = _past(text, position, " \t\n")
     if text[position:position + 1] != "{":
         return hint, ("return " + text[position:text.find("\n", position)]) if arrow is not None else ""
     body_end = closing_bracket(text, position)
     return hint, text[position + 1:body_end] if body_end is not None else ""
+
+
+def _lines_after(text: str, position: int) -> "Iterator[str]":
+    """Each line of text after the one position is on, read one at a time, so a body near the top of a big file does not
+    copy the rest of it."""
+    start = text.find("\n", position)
+    while start != -1:
+        end = text.find("\n", start + 1)
+        yield text[start + 1:end if end != -1 else len(text)].removesuffix("\r")
+        start = end
 
 
 def _past(text: str, position: int, spaces: str) -> int:

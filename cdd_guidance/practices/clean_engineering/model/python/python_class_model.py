@@ -102,16 +102,17 @@ class PythonOperation(CodeOperation):
     language = PYTHON
 
     @classmethod
-    def from_function(cls, node: Function, text: str, owner: ast.ClassDef | None) -> "PythonOperation":
-        """The operation a function in text declares: its signature, its body as written, and what the rules measure
-        in it, read from its own syntax tree. A method names the class that declares it; a module function, None."""
+    def from_function(cls, node: Function, lines: list[str], owner: ast.ClassDef | None) -> "PythonOperation":
+        """The operation a function in a file declares, the file given as its lines: its signature, its body as written,
+        and what the rules measure in it, read from its own syntax tree. A method names the class that declares it; a
+        module function, None."""
         function = PythonFunctionBody(node, owner)
         operation = cls(node.name, return_type=ast.unparse(node.returns) if node.returns is not None else "")
         operation.take_parameters(function.parameters())
         operation.callees = function.callees()
         operation.take_place(node)
         operation.source_facts.take_body_fingerprint("\n".join(ast.unparse(stmt) for stmt in node.body))
-        body = function.body_text(text)
+        body = function.body_text(lines)
         operation.source_facts.take_body(body, PYTHON)
         operation.take_comments(body)
         operation.description = (ast.get_docstring(node) or "").strip() or operation.description
@@ -362,7 +363,8 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
 
     def parse(self, text: str, file: str = "") -> "PythonCleanEngineeringModel":
         """The model the Python text declares. Text that is not valid Python raises UnreadableSource."""
-        self._text = text
+        # The file's lines, split once: each class and function of a big file reads its own lines from them.
+        self._lines = text.split("\n")
         try:
             tree = ast.parse(text)
         except SyntaxError as error:
@@ -384,18 +386,18 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         documented = DocComment(ast.get_docstring(node) or "")
         oclass = PythonClass(name=node.name, sequential_order=class_order)
         oclass.line = node.lineno
-        header = self._text.split("\n")[node.lineno - 1 : max(node.lineno, node.body[0].lineno - 1)]
+        header = self._lines[node.lineno - 1 : max(node.lineno, node.body[0].lineno - 1)]
         oclass.identity = IdentityComment(header).identity
         documented.describe(oclass)
         oclass.stereotypes = list(dict.fromkeys(self._stereotypes_above(node) + documented.stereotypes))
         oclass.end_line = getattr(node, "end_lineno", None) or node.lineno
         oclass.bases = [ast.unparse(base) for base in node.bases]
         oclass.operations = [
-            PythonOperation.from_function(child, self._text, node) for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+            PythonOperation.from_function(child, self._lines, node) for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
         ]
         fields = [child for child in node.body if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name)]
         oclass.properties = [PythonProperty.from_annotation(child, order) for order, child in enumerate(fields, start=1)]
-        lines = self._text.split("\n")
+        lines = self._lines
         for prop in oclass.properties:
             prop.take_comments_above(lines)
         functions = [child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -408,12 +410,12 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
     def _stereotypes_above(self, node: ast.ClassDef) -> list[str]:
         """The stereotypes a comment line above the class marks, then each decorator with no arguments."""
         first = min([node.lineno] + [decorator.lineno for decorator in node.decorator_list])
-        above = ClassHead.above("\n".join(self._text.split("\n")[: first - 1])).stereotypes
+        above = ClassHead.above("\n".join(self._lines[: first - 1])).stereotypes
         return above + [stereotype_named(name) for name in map(_bare_decorator_name, node.decorator_list) if name]
 
     def _attach_top_level_ops(self, module: PythonModule, tree: ast.Module) -> None:
         """The file's module functions, on a `_module` holder after its classes, as every language puts them."""
-        top_ops = [PythonOperation.from_function(n, self._text, None) for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        top_ops = [PythonOperation.from_function(n, self._lines, None) for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
         if not top_ops:
             return
         holder = PythonClass(name=MODULE_FUNCTION_HOLDER, sequential_order=len(module.classes) + 1)
@@ -428,7 +430,7 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         if first is None:
             return CodeBody()
         start = min([first.lineno] + [decorator.lineno for decorator in first.decorator_list])
-        above = self._text.split("\n")[: start - 1]
+        above = self._lines[: start - 1]
         return CodeBody("\n".join(above).rstrip(), self.language)
 
     def file_header(self, preamble: CodeBody) -> List[str]:
