@@ -38,10 +38,13 @@ class DddFormats(PracticeFormats):
         loaded = graph.practices.loaded(type(self._practice))
         return GraphDomainMap(loaded.reading).drawn(files) if loaded is not None else None
 
+    graph_holds_code = True
+
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one domain model document, whose whole map the reading keeps as it read it
-        (``DomainDocuments.of``); code is held only as its building blocks, so it is read itself."""
-        return len(files) == 1 and self._practice.reading.reads_model_document(files[0])
+        (``DomainDocuments.of``), or code, whose classes the Clean Engineering reading DDD extends keeps whole
+        (*GraphDomainMap* ``_code_drawn``)."""
+        return (len(files) == 1 and self._practice.reading.reads_model_document(files[0])) or super().graph_holds_whole_model(files)
 
     def unlinked_parts(self, model: DddFormatModel) -> list[str]:
         """The class cards of model, drawn from the graph, that no building block is at, so carry no place."""

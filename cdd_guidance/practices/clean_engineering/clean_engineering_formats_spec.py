@@ -1,6 +1,7 @@
 """Clean Engineering's formats take a render's model from the knowledge graph whenever the graph's reading holds the
-whole model the files write: a model document, which the reading keeps as it read it, is rendered into any format from
-that model, so the document is read once, by the graph, and not again by the render."""
+whole model the files write: a model document, which the reading keeps as it read it, and code, whose classes, members,
+signatures and relationships the reading keeps, are rendered into any format from that model, so the files are read
+once, by the graph, and not again by the render."""
 
 from pathlib import Path
 
@@ -47,8 +48,8 @@ with description("Clean Engineering's formats") as self:
             expect(self.formats.draws_from_graph(Format("json"), [Path(_DOCUMENT)])).to(equal(True))
 
     with context("rendering code into another code format"):
-        with it("should read the code itself, since the graph holds only its classes' outlines"):
-            expect(self.formats.draws_from_graph(Format("typescript"), [Path("shop/order.py")])).to(equal(False))
+        with it("should take the class model the knowledge graph holds of the code, its members, signatures and relationships"):
+            expect(self.formats.draws_from_graph(Format("typescript"), [Path("shop/order.py")])).to(equal(True))
 
     with context("rendering a model document the graph read"):
         with before.all:

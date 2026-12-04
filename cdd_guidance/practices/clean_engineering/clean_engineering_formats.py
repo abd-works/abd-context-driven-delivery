@@ -39,10 +39,13 @@ class CleanEngineeringFormats(PracticeFormats):
         loaded = graph.practices.loaded(type(self._practice))
         return GraphClassModel(loaded.reading).drawn(files) if loaded is not None else None
 
+    graph_holds_code = True
+
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one model document, whose whole model the reading keeps as it read it
-        (``ModelDocuments.model_of``); code is held only as its classes' outlines, so it is read itself."""
-        return len(files) == 1 and files[0].name.endswith(MODEL_DOCUMENT_ENDING)
+        (``ModelDocuments.model_of``), or code, whose classes the reading keeps with what each is for, its members, their
+        signatures, and what each operation does and calls (*GraphClassModel*)."""
+        return (len(files) == 1 and files[0].name.endswith(MODEL_DOCUMENT_ENDING)) or super().graph_holds_whole_model(files)
 
     def unlinked_parts(self, model: CleanEngineeringModel) -> list[str]:
         """The parts of model, drawn from the graph, that no node is at, so carry no place: the modules of a modules

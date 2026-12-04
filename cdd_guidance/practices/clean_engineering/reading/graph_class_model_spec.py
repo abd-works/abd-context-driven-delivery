@@ -46,6 +46,31 @@ _ORDER_CODE = '''class Order:
         self.product = product
 '''
 
+_DESCRIBED_CODE = '''class Line:
+    """One product on an order."""
+
+    def __init__(self, product: str) -> None:
+        self.product = product
+
+
+class Order:
+    """An order a customer places."""
+
+    def __init__(self, number: str) -> None:
+        self.number = number
+        self._lines = []
+
+    def add_line(self, product: str) -> Line:
+        """Add a line for product."""
+        line = Line(product)
+        self._lines.append(line)
+        return line
+
+    @staticmethod
+    def create(number: str) -> "Order":
+        return Order(number)
+'''
+
 
 def _linked_by_name(text: str) -> dict:
     """Each linked class card's name with the link it carries."""
@@ -95,6 +120,25 @@ with description("a class diagram drawn from the knowledge graph") as self:
 
         with it("should link a class card to the code it is declared in"):
             expect(self.links["Order"]).to(equal("order.py"))
+
+    with context("of code whose classes say what they are for and what their operations call"):
+        with before.all:
+            fixture = RuleFixture(CleanEngineering, {_CODE: _DESCRIBED_CODE})
+            drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / _CODE])
+            self.order = next(oclass for oclass in drawn.every_class() if oclass.name == "Order")
+            self.operations = {operation.name: operation for operation in self.order.operations}
+
+        with it("should draw what the class is for, as its code says it"):
+            expect(self.order.intent).to(equal("An order a customer places."))
+
+        with it("should draw what an operation does, as its code says it"):
+            expect(self.operations["add_line"].description).to(equal("Add a line for product."))
+
+        with it("should draw what an operation calls"):
+            expect(self.operations["add_line"].callees).to(equal(["Line", "append"]))
+
+        with it("should draw an operation that belongs to the class, not to an instance, as static"):
+            expect(self.operations["create"].is_static).to(equal(True))
 
     with context("of files the graph holds no class of"):
         with it("should draw nothing"):

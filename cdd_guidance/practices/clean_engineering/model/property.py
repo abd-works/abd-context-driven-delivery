@@ -75,7 +75,7 @@ _STEREOTYPE_NOTE = re.compile(r"^<<\s*(composition|aggregation|association)\s*>>
 
 class Property(InvariantHolder, OoadNode):
     _semantic_type_name = "Property"
-    graph_facts = ("owner", "value_type", "card_line", "card_notes")
+    graph_facts = ("owner", "value_type", "card_line", "card_notes", "description", "is_static")
 
     def __init__(self, name: str, sequential_order: int = 0, type_hint: str = "") -> None:
         super().__init__(name, sequential_order)

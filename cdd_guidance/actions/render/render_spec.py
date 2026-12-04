@@ -5,6 +5,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
@@ -145,6 +146,26 @@ _CART_MODEL = """# Ordering
 _EMPTY_TOTAL = "    def total(self) -> int:\n        raise NotImplementedError"
 _TOTAL_WITH_CODE = "    def total(self) -> int:\n        # tax is added at checkout\n        return sum(line.subtotal for line in self.lines)"
 _NOTE_CELL = '<mxCell id="person-note" value="Ask Dana before changing this" style="text;html=1;" vertex="1" parent="1"><mxGeometry x="900" y="900" width="200" height="40" as="geometry" /></mxCell>'
+
+
+# A class whose code says what it is for, holding one field.
+_DESCRIBED_ORDER = '''class Order:
+    """An order a customer places."""
+
+    def __init__(self, number: str) -> None:
+        self.number = number
+'''
+
+
+def _rendered_without_reading_code(render):
+    """What render answers, failing it if it reads a file's text itself rather than taking the model the knowledge graph
+    holds of it."""
+    reading = patch("harness.guidance.practice_formats.document_in", side_effect=AssertionError("the render read the code itself"))
+    reading.start()
+    try:
+        return render()
+    finally:
+        reading.stop()
 
 
 def _story_map_project() -> ThrowawayProject:
@@ -1222,6 +1243,20 @@ with description("Render asked for a path, in a session") as self:
 
         with it("should save the model in the module's .context, under the name the fidelity writes markdown to"):
             expect(Path(self.results[0].path).relative_to(self.project.root).as_posix()).to(equal("src/ordering/.context/ordering-model.md"))
+
+    with context("that is Python code in a module's folder, rendered to markdown at the class model"):
+        with before.each:
+            code = self.project.root / "src" / "ordering" / "order.py"
+            code.parent.mkdir(parents=True)
+            code.write_text(_DESCRIBED_ORDER, encoding="utf-8")
+            self.results = _rendered_without_reading_code(lambda: self.action.render("clean-engineering-model", format="markdown", paths=["src/ordering/order.py"]))
+            self.written = Path(self.results[0].path).read_text(encoding="utf-8")
+
+        with it("should write the class model the knowledge graph holds of the code, with the fields the class holds"):
+            expect(self.written).to(contain("+ number: str"))
+
+        with it("should write what the class is for, as its code says it"):
+            expect(self.written).to(contain("An order a customer places."))
 
     # Exploratory testing, r3-rivet-11: a finished spec rendered to a tree format came back as signatures only.
     with context("that is a finished Python spec, rendered to the markdown realization"):

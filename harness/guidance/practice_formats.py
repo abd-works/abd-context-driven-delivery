@@ -358,8 +358,8 @@ class RenderRequest:
         folder = _folder_holding(paths, fidelity.practice_guidance.session)
         request = cls(Format(format), source=Format(source), previous=previous, folder=folder, fidelity=fidelity, written_over=str(written_over or ""))
         formats = fidelity.practice_guidance.formats
-        read = replace(request, content=formats.read(paths, request))
-        return formats.graph_drawn(paths, read)
+        drawn = formats.graph_drawn(paths, request)
+        return replace(drawn, content=formats.read(paths, drawn))
 
     def render(self) -> Rendered:
         """What this request renders to, through the formats of its fidelity's practice."""
@@ -486,6 +486,9 @@ class PracticeFormats:
     # Whether a render written over a file whose whole model the graph's reading holds keeps what the file holds by that
     # model (``Written.held``) rather than by reading the file again, as UX's maps do.
     keeps_target_by_graph = False
+    # Whether the graph's reading of this practice keeps the whole model code files write, their classes, members,
+    # signatures and relationships, so a render of code takes that model and never reads the code itself.
+    graph_holds_code = False
 
     def graph_drawn(self, paths: NamedPaths, request: RenderRequest) -> RenderRequest:
         """request, drawing the model the session's knowledge graph holds of the files at paths, each part carrying the
@@ -520,9 +523,14 @@ class PracticeFormats:
         return self.adapter(format).draws_links_from(files) or self.graph_holds_whole_model(files)
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
-        """Whether the graph's reading of this practice keeps the whole model files write, as it read them; none does
-        here, so a render into a format that draws no link reads the files itself."""
-        return False
+        """Whether the graph's reading of this practice keeps the whole model files write, as it read them: code files,
+        for a practice whose reading keeps the whole model of code (``graph_holds_code``); else none, so a render into a
+        format that draws no link reads the files itself."""
+        return self.graph_holds_code and self.are_code(files)
+
+    def are_code(self, files: list[Path]) -> bool:
+        """Whether every one of files is code, by its extension."""
+        return bool(files) and all(Format.from_extension(Path(file).suffix).is_code for file in files)
 
     def drawn_in(self, graph: Any, files: list[Path]) -> ObjectModel | None:
         """The model graph, the session's knowledge graph, holds of files, each part carrying the links its node gives
@@ -546,7 +554,10 @@ class PracticeFormats:
     def read(self, paths: NamedPaths, request: RenderRequest) -> RenderContent:
         """What request converts from the files at paths: their text, one after another, read from the project of the
         session the practice works in. Formats that read their files another way, such as Stories' story tests, read
-        them themselves."""
+        them themselves. Code whose whole model the graph drew (``graph_holds_code``) is not read: the render converts
+        that model (``request.drawn``)."""
+        if self.graph_holds_code and request.drawn is not None and request.source_format.is_code:
+            return request.drawn
         return document_in(self._practice.session, "", paths)
 
     def render(self, request: RenderRequest) -> Rendered:

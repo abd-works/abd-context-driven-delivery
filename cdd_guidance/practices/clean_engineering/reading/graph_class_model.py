@@ -31,8 +31,9 @@ class GraphClassModel:
     """The class model the graph reading holds of the files a drawing is made of. One model document draws the model the
     reading holds for it (``ModelDocuments.model_of``), already read with the graph, each class tied to its node by the
     line its card starts on, the place the node keeps of it in that document. Code draws the classes the code's nodes
-    hold, each with the properties, operations and parameters their nodes hold, and no more: what a model document
-    writes beyond them is drawn from the document."""
+    hold, each with what it is for and the properties, operations and parameters their nodes hold, each operation with
+    what it does and calls: the whole model the code writes, so a render of code takes it from the graph and does not
+    read the code again."""
 
     def __init__(self, reading: GraphReading) -> None:
         self._reading = reading
@@ -96,23 +97,30 @@ class GraphClassModel:
         return drawn
 
     def _class_of(self, node: Node, order: int) -> OoadClass:
-        """The class node holds: its stereotypes and bases, its properties, and its operations with their parameters."""
-        oclass = OoadClass(name=node.name, sequential_order=order)
+        """The class node holds: what it is for, its stereotypes and bases, its properties, and its operations with
+        their parameters, what each does and calls, and whether it belongs to the class rather than to an instance."""
+        oclass = OoadClass(name=node.name, sequential_order=order, intent=str(_own(node, "description") or ""))
         oclass.stereotypes = list(node.get_fact("stereotypes") or [])
         oclass.bases = list(node.get_fact("bases") or [])
-        oclass.properties = [
-            Property(edge.child.name, place, str(edge.child.get_fact("value_type") or ""))
-            for place, edge in enumerate(self._edges.from_parent("properties", node), start=1)
-        ]
+        oclass.properties = [self._property_of(edge.child, place) for place, edge in enumerate(self._edges.from_parent("properties", node), start=1)]
         operations = [edge.child for edge in self._edges.from_parent("owns", node) if edge.child.type == _OPERATION]
         oclass.operations = [self._operation_of(operation, place) for place, operation in enumerate(operations, start=1)]
         oclass.node_place = self.place_of(node)
         return oclass
 
+    def _property_of(self, node: Node, order: int) -> Property:
+        drawn = Property(node.name, order, str(node.get_fact("value_type") or ""))
+        drawn.description = str(_own(node, "description") or "")
+        drawn.is_static = bool(_own(node, "is_static"))
+        return drawn
+
     def _operation_of(self, node: Node, order: int) -> Operation:
         operation = Operation(node.name, order, str(node.get_fact("return_type") or ""))
         parameters = self._edges.from_parent("hasParameter", node)
         operation.parameters = [Parameter(edge.child.name, place, str(edge.child.get_fact("type_hint") or "")) for place, edge in enumerate(parameters, start=1)]
+        operation.description = str(_own(node, "description") or "")
+        operation.is_static = bool(_own(node, "is_static"))
+        operation.callees = list(_own(node, "callees") or [])
         return operation
 
     def place_of(self, node: Node) -> LinkTarget:
@@ -144,6 +152,11 @@ class GraphClassModel:
     def _named(self, path: Path) -> str:
         """path as the graph names a file: from its source root, with forward slashes."""
         return _posix(os.path.relpath(Path(path).resolve(), self._root))
+
+
+def _own(node: Node, fact: str) -> object:
+    """The fact node holds itself; none when only a node above it holds it, such as the class a member belongs to."""
+    return node.facts.get(fact)
 
 
 def _posix(file: str | None) -> str:

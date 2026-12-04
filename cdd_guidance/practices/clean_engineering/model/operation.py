@@ -103,6 +103,7 @@ class Operation(InvariantHolder, OoadNode):
     graph_facts = (
         "card_line",
         "card_notes",
+        "description",
         "line_count",
         "is_static",
         "is_private",

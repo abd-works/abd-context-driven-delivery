@@ -40,8 +40,8 @@ with description("DDD's formats") as self:
             expect(self.formats.draws_from_graph(Format("python"), [Path(_DOCUMENT)])).to(equal(True))
 
     with context("rendering code into another code format"):
-        with it("should read the code itself, since the graph holds only its building blocks"):
-            expect(self.formats.draws_from_graph(Format("typescript"), [Path("src/sales/cart.py")])).to(equal(False))
+        with it("should take the class model the knowledge graph holds of the code"):
+            expect(self.formats.draws_from_graph(Format("typescript"), [Path("src/sales/cart.py")])).to(equal(True))
 
     with context("rendering a domain model document the graph read"):
         with before.all:

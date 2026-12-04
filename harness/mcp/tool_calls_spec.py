@@ -392,9 +392,13 @@ class Told:
 
 
 def _held_past_budget(calls: _ToolCalls, work: HeldWork, call: ToolCall) -> None:
-    """Run call until it has held its thread past the budget, then let it finish."""
+    """Run call until it has held its thread past the budget, then let it finish. The budget is counted from when the
+    work starts on its thread, which a loaded machine may start late, so the spec waits for that first."""
     async def hold():
         await calls.run(call, BUDGET_SECONDS, None)
+        with anyio.fail_after(LONG_SECONDS):
+            while not work.starts:
+                await anyio.sleep(0.001)
         await anyio.sleep(BUDGET_SECONDS * 3)
         work.released.set()
         await _until_every_run_ended(calls)
