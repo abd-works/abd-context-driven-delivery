@@ -3,6 +3,8 @@ import json
 import os
 import sys
 import tempfile
+import time
+from unittest.mock import patch
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -17,13 +19,24 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.tool_calls import HeldCall
-from harness.chat.chat import SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
+from harness.installation.json_file import JsonFile
+from harness.chat.chat import STATE_FILE, SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
 from harness.installation.data_class import data_of
 
 CHAT = "ad6c04ab-chat"
 WORKTREE = "C:\\dev\\pets-checkout-flow"
 NEW_CHAT_PROMPT = 'Title this session "checkout-flow". You are the chat of the session board\'s ticket checkout-flow; work on that ticket.'
 CLOCK = [1000.0]
+# Enough chats gone long ago that reading each one's state would show.
+GONE_CHATS = 5
+
+
+def _noting_reads(read: list, real):
+    """JsonFile.read, noting the chat folder of each state file read."""
+    def reading(json_file, *args, **kwargs):
+        read.append(json_file.path.parent.name)
+        return real(json_file, *args, **kwargs)
+    return reading
 
 
 def _said(commands: list) -> list[tuple[str, str]]:
@@ -135,6 +148,30 @@ with description("a chat") as self:
 
             with it("should list the chat again"):
                 expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT, "damaged-chat"]))
+
+    # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, 1,900 on one machine, and every board
+    # reading parsed each one's state to find the few connected.
+    with context("with many chats that checked in long ago, beside one checking in now"):
+        with before.each:
+            Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
+            long_ago = time.time() - 3600
+            for number in range(GONE_CHATS):
+                gone = Chat.load(f"gone-{number}")
+                gone.check_in(is_busy=False, name="old words")
+                os.utime(self.chats / f"gone-{number}" / STATE_FILE, (long_ago, long_ago))
+            self.read = []
+            self.reading = patch.object(JsonFile, "read", _noting_reads(self.read, JsonFile.read))
+            self.reading.start()
+
+        with after.each:
+            self.reading.stop()
+
+        with it("should list the one checking in now"):
+            expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
+
+        with it("should read the state of that one alone"):
+            Chats.load().list()
+            expect(self.read).to(equal([CHAT]))
 
     # (S) Chat --> Check In With Board
     with context("that has checked in"):

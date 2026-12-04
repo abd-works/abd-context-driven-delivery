@@ -282,8 +282,25 @@ class Chats:
     @noSessionLog
     def list(self) -> list[Chat]:
         """List the chats whose cdd-board mod has checked in lately: each one's id, the title the app shows for it, and whether a turn is running."""
-        chats = [Chat(entry) for entry in sorted(self._folder.iterdir())] if self._folder.is_dir() else []
+        chats = [Chat(folder) for folder in self._checked_in_lately()]
         return [chat for chat in chats if chat.is_connected]
+
+    def _checked_in_lately(self) -> list[Path]:
+        """The folders of the chats whose state file was written within the time a chat may go without checking in.
+        The folder keeps one for every chat that ever checked in, thousands on a machine used for weeks, and a chat
+        checks in by writing its state, so the file's modified time rules out one long gone without reading it (#137)."""
+        if not self._folder.is_dir():
+            return []
+        since = time.time() - CHAT_GONE_SECONDS
+        with os.scandir(self._folder) as entries:
+            folders = sorted(Path(entry.path) for entry in entries if entry.is_dir())
+        return [folder for folder in folders if self._written_since(folder / STATE_FILE, since)]
+
+    def _written_since(self, state: Path, since: float) -> bool:
+        try:
+            return state.stat().st_mtime >= since
+        except FileNotFoundError:
+            return False
 
     @mcp
     @agent_tool
