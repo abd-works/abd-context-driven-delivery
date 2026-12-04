@@ -18,9 +18,11 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 from harness.installation.data_class import data_of  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
-from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest  # noqa: E402
 from harness.apps.app import AppServer  # noqa: E402
+from harness.graph.put_off_reads import PutOffReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.sessions import SERVED_SESSIONS  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 T = TypeVar("T")
@@ -161,6 +163,10 @@ class ProjectTools:
         finally:
             project.close()
 
+    def put_off_reads(self, ticket: str) -> PutOffReads:
+        """The reads the graph of ticket's session put off, such as the code a first file listing found it had not read."""
+        return SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.put_off
+
     def ticket(self, name: str, *log_lines: str, **fields) -> Path:
         folder = self.sessions / name
         folder.mkdir()
@@ -182,6 +188,14 @@ class ProjectTools:
 
     def call(self, tool: str, **arguments):
         result = self.server.answer(tool, ToolCall(arguments, self.root.resolve(), ToolRequest(tool=tool)))
+        return json.loads(json.dumps(result, default=data_of))
+
+    def call_from_chat(self, tool: str, **arguments):
+        """tool's answer to a call as a chat's page sends it, which the cdd server answers: a graph build it asks for
+        runs in a worker process, and a read the graph can put off is put off until it has answered."""
+        call = ToolCall(arguments, self.root.resolve(), ToolRequest(tool=tool, answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            result = self.server.answer(tool, call)
         return json.loads(json.dumps(result, default=data_of))
 
     def column(self, name: str) -> dict:

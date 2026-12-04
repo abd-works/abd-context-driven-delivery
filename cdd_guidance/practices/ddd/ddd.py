@@ -78,7 +78,8 @@ class Ddd(PracticeGuidance):
     def claims_among(self, files: list[Path]) -> list[Path]:
         """DDD's files are a domain's, as the knowledge graph reads them (``DddReading.claims_among``): a file DDD's
         reading read a node from, or one the graph placed at a DDD fidelity, so a page filtering on DDD shows no other
-        file. The files the graph has not read yet are read into it first, together."""
+        file. The files the graph has not read yet are read into it together: first, or, for a chat's call, after it
+        answers, so a listing never holds the cdd server."""
         return self.reading.claims_among(files)
 
     first_fidelity = "bounded_context"

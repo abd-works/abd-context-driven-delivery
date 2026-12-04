@@ -110,6 +110,14 @@ class SessionGraph:
                 self._graph = self._graph_made()
             return self._graph
 
+    def stop_reads_put_off(self) -> None:
+        """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), so a session
+        let go of, such as a spec's project being removed, has no read left of a folder that is going."""
+        with self._practices.lock:
+            graph = self._graph
+        if graph is not None:
+            graph.reads.put_off.stop()
+
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
         anywhere else is not the session's."""
@@ -163,7 +171,7 @@ class SessionGraph:
         folder = self.graph.folder
         paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        formats = [group.label for group in self._session.guidance.formats if group.is_selected]
+        formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
         return {**chosen, "practices": practices, "paths": paths, "formats": formats}
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:

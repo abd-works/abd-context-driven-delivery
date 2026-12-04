@@ -401,16 +401,10 @@ class GraphBuild:
         thread, whatever the task asked: a build holds the interpreter while it reads, and the cdd server answers every
         chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
         anyone (defect #113)."""
-        if task.apart or self._answers_a_chat:
+        if task.apart or answers_a_chat():
             self._run_apart(task, state)
             return
         self._run_in_process(task, state)
-
-    @property
-    def _answers_a_chat(self) -> bool:
-        """Whether the call being answered on this thread is a chat's, which the cdd server marks as it answers it."""
-        call = CALLS_BEING_ANSWERED.current
-        return call is not None and call.request.answers_a_chat
 
     def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
         answer = self._answer.next_file()
@@ -556,3 +550,10 @@ class GraphBuild:
             overlays = list(self.graph.applied_patterns.overlays_for(practice))
             if overlays:
                 practice.reading.in_graph.rule_run.offer_overlay_types(overlays)
+
+
+def answers_a_chat() -> bool:
+    """Whether the call being answered on this thread is a chat's, which the cdd server marks as it answers it: a build
+    asked for then runs in a worker process, so the server keeps answering every other chat."""
+    call = CALLS_BEING_ANSWERED.current
+    return call is not None and call.request.answers_a_chat

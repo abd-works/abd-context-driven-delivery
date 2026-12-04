@@ -10,6 +10,7 @@ from harness.guidance.declared_outputs import DeclaredFile
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
+    from harness.guidance.guidance import PracticeGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput
 
 _NAMED_FOLDER = re.compile(r"^\{[^{}/]+\}$")
@@ -49,16 +50,25 @@ class ProposedRoots:
     def _own(self, files: list[Path]) -> list[Path]:
         """The files among files that are pieces of this fidelity's: those its practice claims, and, for a practice that
         claims all code, those no other practice the session works on claims as its narrower piece, such as DDD an
-        aggregate's code. Each practice is asked about all of them in one go (``claims_among``)."""
+        aggregate's code. Each practice is asked about all of them in one go (``_claimed_by``)."""
         practice = self._output.fidelity.practice_guidance
         if practice is None:
             return files
-        claimed = practice.claims_among(files)
+        claimed = self._claimed_by(practice, files)
         if practice.claims_some_code:
             return claimed
         narrower = [output.guidance for output in self._session.own_practices.values() if output.enabled and output.guidance is not practice]
-        taken = {file for other in narrower if other.claims_some_code for file in other.claims_among(claimed)}
+        taken = {file for other in narrower if other.claims_some_code for file in self._claimed_by(other, claimed)}
         return [file for file in claimed if file not in taken]
+
+    def _claimed_by(self, practice: PracticeGuidance, files: list[Path]) -> list[Path]:
+        """The files among files practice claims once the session's graph has read them all. A practice that decides by
+        what the graph read, such as DDD, answers at once from what the graph holds and puts off reading the files it has
+        not read, so a page listing them never waits; roots are proposed once, as a session is set up, so they wait for
+        that read and ask again, rather than leave out a piece the branch changed."""
+        practice.claims_among(files)
+        self._session.graph.reads.put_off.wait_until_read()
+        return practice.claims_among(files)
 
     def named(self, names: list[str]) -> list[str]:
         """The folders of the pieces this fidelity holds in the project whose own name holds one of names, as text
