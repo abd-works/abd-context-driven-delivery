@@ -15,7 +15,7 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 
 /** A chat in FOLDER whose board.overview fails until answersFrom reads have been made, and then answers; every other cdd
  * tool fails. The opening retries run at once. Answers the prompts the bar sent. */
-function chatWhoseBoardFails(on: TestOn, answersFrom = Infinity) {
+function chatWhoseBoardFails(on: TestOn, answersFrom = Infinity, failure = NO_SERVER) {
   const submitted: string[] = []
   const stored: Record<string, { value: unknown; version: number }> = {}
   let boardReads = 0
@@ -33,6 +33,7 @@ function chatWhoseBoardFails(on: TestOn, answersFrom = Infinity) {
     if (tool === 'board.overview') {
       boardReads += 1
       if (boardReads >= answersFrom) return { value: { content: [{ type: 'text', text: JSON.stringify({ sessions: [] }) }] } }
+      return { value: { content: [{ type: 'text', text: failure }], isError: true } }
     }
     return { value: { content: [{ type: 'text', text: NO_SERVER }], isError: true } }
   })
@@ -94,6 +95,18 @@ test('a board that answers while the chat opens sends no prompt', async ($, on) 
 
   await start($)
   await readsMade(boardReadCount, 3)
+
+  expect(submitted).toEqual([])
+})
+
+// Seed: what the cdd server answered while it waited to restart for a repin (chat bar, 2026-12-04).
+const STOPPING = 'ServerStopping: The cdd server is about to restart for a repin or an install, once the calls it is running end, so this call was not started. Call it again in a minute, once the server is back.'
+
+test('a board the server will not read while it waits to restart sends no prompt to reconnect', async ($, on) => {
+  const { submitted, boardReadCount } = chatWhoseBoardFails(on, Infinity, STOPPING)
+
+  await start($)
+  await readsMade(boardReadCount, OPENING_READS)
 
   expect(submitted).toEqual([])
 })

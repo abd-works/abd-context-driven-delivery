@@ -352,6 +352,7 @@ export function ChatBarView($: EngineInterface, elements: ElementTable, draw: Ch
   return (
     <Box key="chat-bar" flexDirection="column" width={draw.width}>
       {chatBar.problem ? ProblemView($, elements, `The board did not answer: ${chatBar.problem}`) : null}
+      {chatBar.isRestarting ? <Text key="restarting" color={BRAND.muted}>cdd is restarting…</Text> : null}
       {FailureView($, elements, draw.failure)}
       {draw.busy.doing ? <Text key="busy" color={BRAND.accent}>{`${draw.busy.wheel} ${draw.busy.doing}…`}</Text> : null}
       {draw.version.dialog}
