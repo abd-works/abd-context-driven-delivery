@@ -1,11 +1,17 @@
 """BDD spec for harness/graph/violation: where a broken rule is marked in its file."""
 
+import shutil
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
-from harness.graph.violation import Finding, NodeViolation
+from harness.graph.file_lines import BuildReads, FileLines
+from harness.graph.graph import Source
+from harness.graph.location import Location
+from harness.graph.violation import Finding, FoundBy, NodeViolation, Violation
 
 
 def _rule_on_class_at(start_line: int, end_line: int) -> SimpleNamespace:
@@ -29,3 +35,36 @@ with description("a broken rule found on a class"):
         with it("should be marked on the helper's line"):
             violation = NodeViolation.at_node(self.found_by, Finding(self.found_by.node, "Module function '_total' (line 115) is only used from 'Order'.", (115, 115)))
             expect([violation.line, violation.end_line]).to(equal([115, 115]))
+
+
+def _order_file(folder: Path, first_line: str) -> Path:
+    """src/order.py under folder, ten numbered lines, the first of them first_line."""
+    path = folder / "src" / "order.py"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join([first_line, *(f"line {number}" for number in range(2, 11))]) + "\n", encoding="utf-8")
+    return path
+
+
+# A board quotes the lines around a violation from the node's Source, so it shows what the graph read, not a second
+# read of the file that may have changed since.
+with description("a violation quoted from its node's source"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.violation = Violation(FoundBy("one-job"), "Class 'Order' has two jobs.", Location("src/order.py", 5, 5))
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("in a file the graph build read"):
+        with it("should quote the lines the build read, though the file changed since"):
+            path = _order_file(self.folder, "line 1")
+            with BuildReads():
+                FileLines(path).lines
+                path.write_text("changed\n" * 10, encoding="utf-8")
+                quoted = self.violation.quoted_from("src/order.py", Source.from_root(str(self.folder), Location("src/order.py", 5, 5)))
+            expect([(line.number, line.text) for line in quoted.source]).to(equal([(number, f"line {number}") for number in range(3, 10)]))
+
+    with context("in a file not there"):
+        with it("should quote no lines"):
+            quoted = self.violation.quoted_from("src/order.py", Source.from_root(str(self.folder), Location("src/order.py", 5, 5)))
+            expect(quoted.source).to(equal([]))

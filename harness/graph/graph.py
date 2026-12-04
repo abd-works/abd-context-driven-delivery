@@ -225,10 +225,22 @@ class Source:
                 return index + 1
         return len(lines)
 
+    def numbered_lines(self, first: int, last: int) -> list[tuple[int, str]]:
+        """Lines first to last of the file this slice is in, each with its number, as a graph build read them; none when
+        no file is there, such as a folder, so a quote never reads a folder's code files as one file."""
+        if not self._is_file():
+            return []
+        lines = self._file_lines()
+        return [(number, text.rstrip("\r")) for number, text in enumerate(lines[max(1, first) - 1 : last], max(1, first))]
+
     def _file_lines(self) -> list[str]:
         """The lines of the file this slice is in, or of every code file in its folder; a build reads each once."""
         full = self._full_path()
         return FileLines(full).lines if full is not None else []
+
+    def _is_file(self) -> bool:
+        full = self._full_path()
+        return full is not None and FileLines(full).kind is PathKind.FILE
 
     def _directory(self) -> bool:
         full = self._full_path()

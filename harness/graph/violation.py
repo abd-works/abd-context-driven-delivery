@@ -5,7 +5,6 @@ read it back from the saved graph."""
 from __future__ import annotations
 
 import copy
-from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, TypedDict
 
 from harness.graph.practice_rule import SCOPE_ALL, SCOPE_PATHS
@@ -220,16 +219,15 @@ class Violation:
         names no node, the file its judge named. A violation found on a node still holds that node's rule."""
         moved = copy.copy(self)
         moved._location = self._location.moved_to(location)
-        moved._source = self._lines_around(Path(source.root) / source.file)
+        moved._source = self._lines_around(source)
         return moved
 
-    def _lines_around(self, file: Path) -> list[SourceLine]:
+    def _lines_around(self, source: Source) -> list[SourceLine]:
+        """The lines around this violation's line in the file source names, as the graph read them."""
         line = self.line
-        if not line or not file.is_file():
+        if not line:
             return []
-        lines = file.read_text(encoding="utf-8", errors="replace").split("\n")
-        first = max(1, line - QUOTED_LINES_BEFORE)
-        return [SourceLine(number, text.rstrip("\r")) for number, text in enumerate(lines[first - 1 : line + QUOTED_LINES_AFTER], first)]
+        return [SourceLine(number, text) for number, text in source.numbered_lines(line - QUOTED_LINES_BEFORE, line + QUOTED_LINES_AFTER)]
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Violation) and self._identity == other._identity

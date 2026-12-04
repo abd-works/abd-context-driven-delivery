@@ -531,7 +531,7 @@ class ReportFile:
         node is read again."""
         findings: dict[str, list[ListedViolation]] = {}
         for judged in JudgedFindings(self._report, self._repo.root, self._workpath).violations:
-            shown = judged.quoted_from(judged.location, Source.from_root("", Location(str(self._file_in_repository(judged.location)), judged.line)))
+            shown = judged.quoted_from(judged.location, Source.from_root(str(self._repo.root), Location(self._file_in_repository(judged.location), judged.line)))
             named = Violation(FoundBy(judged.rule), judged.message, Location(judged.location, judged.line))
             findings.setdefault(judged.rule, []).append(ListedViolation(named, shown))
         return findings
@@ -549,12 +549,12 @@ class ReportFile:
         root = saved.root_in(self._workpath) if saved is not None else self._workpath
         return Path(root).resolve()
 
-    def _file_in_repository(self, location: str) -> Path:
-        """The file location names, a path from the project; the repository's top, which is no file, for a location
-        outside the repository, so no file outside it is read."""
+    def _file_in_repository(self, location: str) -> str:
+        """The file location names, as a path from the repository's top; the top itself, ``.``, which is no file, for a
+        location outside the repository, so no file outside it is read."""
         root = self._repo.root
         target = (root / location).resolve()
-        return target if root in target.parents else root
+        return target.relative_to(root).as_posix() if root in target.parents else "."
 
     def _changed_at(self, path: Path) -> int:
         """When path was last written, in nanoseconds; none while it is not there."""
