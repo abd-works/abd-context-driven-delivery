@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
+from harness.graph.same_nodes import SameNodes
 from harness.graph.graph import Graph
 from harness.markdown.markdown import heading_anchor
 
@@ -315,16 +316,16 @@ class Aggregate(DomainNode, Module):
     def take_words_from(self, earlier: "Aggregate", drawn_in: dict[str, str]) -> None:
         """Keep the sentence, group, and consumed events it has, and take earlier's where it has none, as an aggregate
         read from a drawing takes what the document it is written onto held; what a root listed under it, as the
-        bounded-context map writes it, says it is; and each card's words, card by card, given the card each class of
-        the document is drawn inside (drawn_in)."""
+        bounded-context map writes it, says it is; and each card's words from the earlier card it writes again
+        (``SameNodes``), given the card each class of the document is drawn inside (drawn_in)."""
         self.description = self.description or earlier.description
         self.group = self.group or earlier.group
         self.consumed_events = self.consumed_events or list(earlier.consumed_events)
         self._take_root_words_from(earlier)
-        was_named = {card.name: card for card in earlier.classes}
+        held = SameNodes(earlier.classes)
         for card in self.classes:
-            if card.name in was_named:
-                card.take_words_from(was_named[card.name], drawn_in)
+            if (was := held.of(card)) is not None:
+                card.take_words_from(was, drawn_in)
 
     def _take_root_words_from(self, earlier: "Aggregate") -> None:
         """A root listed under this aggregate, as the bounded-context map writes it, takes what earlier says the root

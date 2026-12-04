@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional
 
+from harness.graph.same_nodes import SameNodes
 from harness.markdown.identity_mark import IdentityMark
 
 
@@ -253,23 +254,23 @@ class OutlineLines:
 class ReplacedOutline:
     """The outline story map a render writes over, read as it is before the render. A format that holds no words under
     a heading, such as a drawing, hands back a map without them; each node of that map takes the lines the replaced
-    map's node of the same kind and name was read with, so a description, a story's link to its scenarios file and the
-    lines after the last story come back as the person wrote them."""
+    map's node it writes again was read with: the epic or story carrying the same identity, whatever the drawing names
+    it, else the one of the same kind and name (``SameNodes``), so a description, a story's link to its scenarios file
+    and the lines after the last story come back as the person wrote them."""
 
     def __init__(self, replaced: "MarkdownStoryMap") -> None:
         self._map = replaced
-        self._read: dict[tuple, list] = {}
-        for node in [*replaced.descendants.epics(), *replaced.descendants.stories()]:
-            self._read.setdefault(self._key(node), []).append(node)
+        self._epics = SameNodes(replaced.descendants.epics())
+        self._stories = SameNodes(replaced.descendants.stories())
 
     def lend_to(self, story_map: "MarkdownStoryMap") -> None:
         """Give story_map, and each of its epics and stories read with no lines of its own, the lines of the replaced
-        map's node of the same kind and name, each replaced node lending once, in map order."""
+        map's node it writes again, each replaced node lending once, in map order."""
         self._lend(self._map, story_map)
-        for node in [*story_map.descendants.epics(), *story_map.descendants.stories()]:
-            waiting = self._read.get(self._key(node), [])
-            if waiting:
-                self._lend(waiting.pop(0), node)
+        for held, nodes in ((self._epics, story_map.descendants.epics()), (self._stories, story_map.descendants.stories())):
+            for node in nodes:
+                if (read := held.of(node)) is not None:
+                    self._lend(read, node)
 
     def _lend(self, read: "StoryNode", node: "StoryNode") -> None:
         if node.outline is not None or read.outline is None:
@@ -277,9 +278,6 @@ class ReplacedOutline:
         node.outline = read.outline
         if not node.description_text.strip():
             node.description_text = read.outline.description
-
-    def _key(self, node: "StoryNode") -> tuple:
-        return (isinstance(node, Story), node.name)
 
 
 def described(description: str) -> List[str]:

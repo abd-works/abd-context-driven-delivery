@@ -12,6 +12,11 @@ before it writes the file, whatever the adapter did:
   one, when each stays where the render put it.
 - **A whiteboard**: the same, for its elements.
 
+A cell or element is the one the render drew when both carry the identity of the node they draw (``cdd_id`` on a
+draw.io cell, the end of a whiteboard element's id), whatever their names or words, so a node the source renamed or
+moved keeps the place a person gave it and is not drawn twice; a markdown line is written by the render when a line it
+wrote carries the identity mark the file's line carries. Anything that carries no identity is the render's by its name.
+
 A cell or element the render does not draw under the name the file gives it is kept, with one exception: a format
 that names its cells anew on every render draws the same cards again under other names, and adding the file's cells
 back would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under
@@ -30,8 +35,11 @@ import copy
 import json
 import xml.etree.ElementTree as ET
 
+from harness.drawio.drawio import IDENTITY_FIELD
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
 from harness.markdown.format import Format
+from harness.markdown.identity_mark import IdentityMark
+from harness.whiteboard.whiteboard import ElementId
 
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
 _HEADING_NOTE = "The lines below were in this file and the render did not write them. Move each to where it belongs, then delete it from here."
@@ -64,19 +72,26 @@ class KeptDocument:
         lines = existing.splitlines()
         marked = next((index for index, line in enumerate(lines) if line.strip() == _HEADING), len(lines))
         carried = [line for line in lines[marked + 1:] if line.strip() and line.strip() != _HEADING_NOTE]
-        apart = ExistingText("\n".join([*carried, *lines[:marked]])).lines_not_in(rendered)
+        drawn = self._identities_in(rendered.splitlines())
+        apart = [line for line in ExistingText("\n".join([*carried, *lines[:marked]])).lines_not_in(rendered) if IdentityMark(line).identity not in drawn]
         if not apart:
             return Reshaped(rendered, [], [])
         below = "\n\n".join(apart)
         text = f"{rendered.rstrip(chr(10))}\n\n{_HEADING}\n\n{_HEADING_NOTE}\n\n{below}\n"
-        written = ExistingText(rendered).lines_not_in("\n".join(lines[:marked]))
+        held = self._identities_in(lines[:marked])
+        written = [line for line in ExistingText(rendered).lines_not_in("\n".join(lines[:marked])) if IdentityMark(line).identity not in held]
         return Reshaped(text, [line.strip() for line in apart], [line.strip() for line in written], set_apart=len(apart))
+
+    def _identities_in(self, lines: list[str]) -> set[str]:
+        """The identities the markdown lines carry as their marks."""
+        return {identity for line in lines if (identity := IdentityMark(line).identity)}
 
     def _drawio(self, existing: str, rendered: str) -> Reshaped:
         before, after = ET.fromstring(existing), ET.fromstring(rendered)
         old_root, new_root = before.find(".//root"), after.find(".//root")
         drawn = {cell.get("id"): cell for cell in new_root if cell.get("id")}
-        held = {cell.get("id"): cell for cell in old_root if cell.get("id") and cell.get("id") not in _PAGE_CELLS}
+        by_identity = {cell.get(IDENTITY_FIELD): name for name, cell in drawn.items() if cell.get(IDENTITY_FIELD)}
+        held = {by_identity.get(cell.get(IDENTITY_FIELD) or "", cell.get("id")): cell for cell in old_root if cell.get("id") and cell.get("id") not in _PAGE_CELLS}
         said = {self._words_of(cell) for cell in drawn.values()}
         keeps_names = self._are_mostly_drawn(held, drawn)
         only_in_file = [cell for name, cell in held.items() if name not in drawn and self._is_kept(self._words_of(cell), said, keeps_names)]
@@ -117,7 +132,11 @@ class KeptDocument:
 
     def _whiteboard(self, existing: str, rendered: str) -> Reshaped:
         before, after = json.loads(existing), json.loads(rendered)
-        held, drawn = before["elements"], after["elements"]
+        drawn = after["elements"]
+        by_identity = {identity: name for name in drawn if (identity := ElementId.read(name).identity)}
+        named = {name: by_identity.get(ElementId.read(name).identity, name) for name in before["elements"]}
+        held = {named[name]: element for name, element in before["elements"].items()}
+        before = {**before, "order": [named.get(name, name) for name in before.get("order", list(named))]}
         said = {str(element.get("text") or "") for element in drawn.values()}
         keeps_names = self._are_mostly_drawn(held, drawn)
         only_in_file = [

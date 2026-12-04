@@ -5,13 +5,15 @@ for each integration and each call to another aggregate. It holds none of the do
 heading, a note, an invariant, the fields of an integration, the events, a call inside an aggregate. The Render action
 hands the markdown adapter the file as it is before the render (`RenderedFile.previous`), or, with no file there, the
 document the drawing keeps hidden (`KeepsDocumentInDrawing`), and the adapter asks that
-file, read as the map it was, to give those words to everything still on the map under the same name. What the drawing
+file, read as the map it was, to give those words to everything still on the map: the node carrying the same identity,
+whatever the drawing names it, else the node of the same name, which takes the file's identity (``SameNodes``). What the drawing
 does hold is the drawing's: a context, a class, a member or an arrow removed from it stays removed.
 """
 
 from __future__ import annotations
 
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap, Integration
+from harness.graph.same_nodes import SameNodes
 
 
 class ReplacedDocument:
@@ -31,23 +33,23 @@ class ReplacedDocument:
 
     def give_its_words(self) -> None:
         """Give the map read from the drawing what the replaced file writes round its title, and each context still on
-        it the words of the context of the same name."""
+        it the words of the file's context it writes again (``SameNodes``)."""
         read, replaced = self._read, self._replaced
         read.title = read.title or replaced.title
         read.opening = read.opening or list(replaced.opening)
         read.description = read.description or list(replaced.description)
-        was_named = {context.name: context for context in replaced.every_context}
+        held = SameNodes(replaced.every_context)
         for context in read.every_context:
-            if context.name in was_named:
-                self._give_context(was_named[context.name], context)
+            if (was := held.of(context)) is not None:
+                self._give_context(was, context)
 
     def _give_context(self, was: BoundedContext, context: BoundedContext) -> None:
         """The context's sentence, notes, module, and group notes, then each of its aggregates' words."""
         context.take_words_from(was)
-        was_named = {aggregate.name: aggregate for aggregate in was.aggregates}
+        held = SameNodes(was.aggregates)
         for aggregate in context.aggregates:
-            if aggregate.name in was_named:
-                _ReplacedAggregate(self, was_named[aggregate.name], aggregate).give_its_words()
+            if (earlier := held.of(aggregate)) is not None:
+                _ReplacedAggregate(self, earlier, aggregate).give_its_words()
 
     def same_target(self, was: Integration, drawn: Integration) -> bool:
         """Whether an integration the replaced file writes is the one an arrow of the drawing was read as: both reach
@@ -64,7 +66,7 @@ class ReplacedDocument:
 
 
 class _ReplacedAggregate:
-    """One aggregate of the replaced file and the aggregate of the same name read from the drawing."""
+    """One aggregate of the replaced file and the aggregate read from the drawing that writes it again."""
 
     def __init__(self, document: ReplacedDocument, was: Aggregate, aggregate: Aggregate) -> None:
         self._document = document
