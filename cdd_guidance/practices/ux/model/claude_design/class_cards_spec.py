@@ -94,3 +94,20 @@ with description("the class cards of the classes a story's steps name, written f
 
     with it("should not link the class to itself"):
         expect(list(self.cards[_CART]["links"])).not_to(contain("Cart"))
+
+
+with description("the class cards of a model file written over since the graph read it") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {".context/domain-model.md": _DOMAIN_MODEL, ".context/story-map.md": _STORY_MAP,
+                                             "story_tests/fill_cart_story.test.md": _SCENARIOS}, beside=(Ddd,))
+        graph = self.fixture.practice.reading.graph
+        written = self.fixture.root / ".context" / "domain-model.md"
+        written.write_text(_DOMAIN_MODEL.replace("+ cartId: CartId", "+ basketId: BasketId"), encoding="utf-8")
+        self.cards = ClassCards(graph).read(StoryTree.of_graph(graph).every_step()).shown()
+        self.member = graph.node("ddd:Property:.context/domain-model.md:cartId:Cart")
+
+    with it("should show each member as the graph read it, reading no file"):
+        expect(self.cards[_CART]["sections"][0]).to(equal({"n": "Cart", "m": [{"x": "+ cartId: CartId", "d": "    // identity"}]}))
+
+    with it("should keep on the member's node the line its class card writes for it and the lines set in under it"):
+        expect((self.member.get_fact("card_line"), self.member.get_fact("card_notes"))).to(equal(("+ cartId: CartId", ["\t// identity"])))

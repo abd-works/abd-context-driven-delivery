@@ -261,7 +261,7 @@ class Screen(ServesStories):
 
     _semantic_type_name = "Screen"
     graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "step_keys", "step_states", "state",
-                   "domain_terms", "prototype", "view")
+                   "domain_terms", "image", "prototype", "view")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A screen called name; its slug, layout, description, and the screen it is the chrome of are set on it once

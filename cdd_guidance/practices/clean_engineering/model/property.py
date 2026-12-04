@@ -75,7 +75,7 @@ _STEREOTYPE_NOTE = re.compile(r"^<<\s*(composition|aggregation|association)\s*>>
 
 class Property(InvariantHolder, OoadNode):
     _semantic_type_name = "Property"
-    graph_facts = ("owner", "value_type")
+    graph_facts = ("owner", "value_type", "card_line", "card_notes")
 
     def __init__(self, name: str, sequential_order: int = 0, type_hint: str = "") -> None:
         super().__init__(name, sequential_order)
@@ -163,6 +163,20 @@ class Property(InvariantHolder, OoadNode):
             else:
                 self.add_invariant(cleaned)
         self.arrow.derive()
+
+    @property
+    def card_line(self) -> str:
+        """Its line as its class card writes it, the line a class box shows for it (``property_line``)."""
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import property_line
+
+        return property_line(self)
+
+    @property
+    def card_notes(self) -> List[str]:
+        """The calls and notes its class card writes set in under its line."""
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import lines_under
+
+        return lines_under(self.callees, self.notes())
 
     def notes(self) -> List[str]:
         """Notes written back under the field, in file order: origin, cardinality, then invariants."""

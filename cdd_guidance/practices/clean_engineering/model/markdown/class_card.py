@@ -200,9 +200,9 @@ class ClassCard:
         constructors = [operation for operation in oclass.operations if _builds(oclass, operation)]
         lines: List[str] = []
         if self._writes_constructor:
-            lines.append(_public_line(_constructor_line(oclass, constructors)))
+            lines.append(public_line(_constructor_line(oclass, constructors)))
             for operation in constructors:
-                lines.extend(_notes_under(operation.callees, operation.invariant_lines()))
+                lines.extend(lines_under(operation.callees, operation.invariant_lines()))
         lines.append(PROPERTIES)
         properties = oclass.properties if properties is None else properties
         if serves_several_concepts([*properties, *self._operations_of(oclass)]):
@@ -219,7 +219,7 @@ class ClassCard:
 
     def property_lines(self, properties: List[Property]) -> List[str]:
         """Each property's line, with the calls and notes under it."""
-        return [line for prop in properties for line in (property_line(prop), *_notes_under(prop.callees, prop.notes()))]
+        return [line for prop in properties for line in (property_line(prop), *lines_under(prop.callees, prop.notes()))]
 
     def operation_lines(self, oclass: OoadClass) -> List[str]:
         """Each of oclass's operations but its constructor, with the calls and invariants under it; an interface's
@@ -248,7 +248,7 @@ class ClassCard:
 
 def _operation_lines(operation: Operation) -> List[str]:
     """An operation's line, with the calls and invariants under it."""
-    return [_public_line(operation.save()), *_notes_under(operation.callees, operation.invariant_lines())]
+    return [public_line(operation.save()), *lines_under(operation.callees, operation.invariant_lines())]
 
 
 def _paragraphs(lines: List[str]) -> str:
@@ -262,7 +262,7 @@ def property_line(prop: Property) -> str:
     property nobody marked is written plain."""
     kind = (prop.stereotype or "").lower()
     mark = f"<< {kind} >> " if kind in _RELATIONSHIP_KINDS else ""
-    return _public_line(f"{mark}{prop.save()}")
+    return public_line(f"{mark}{prop.save()}")
 
 
 def _builds(oclass: OoadClass, operation: Operation) -> bool:
@@ -282,12 +282,12 @@ def _constructor_line(oclass: OoadClass, constructors: List[Operation]) -> str:
     return f"{oclass.name}({params})"
 
 
-def _notes_under(callees: List[str], notes: List[str]) -> List[str]:
+def lines_under(callees: List[str], notes: List[str]) -> List[str]:
     """The calls and notes written under a member, indented."""
     return [f"\t{CALL} {callee}" for callee in callees] + [f"\t{NOTE} {note}" for note in notes]
 
 
-def _public_line(body: str) -> str:
+def public_line(body: str) -> str:
     """Public members lead with +. A leading - is already the private mark."""
     return body if body.startswith(("+", "-")) else f"+ {body}"
 

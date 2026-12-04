@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
@@ -28,7 +27,7 @@ CONCEPT_EDGE = "concepts"
 GROUPED_EDGE = "groups"
 # The edges a class records to the other classes it works with, whose cards its box links.
 ASSOCIATION_EDGES = ("dependsOn", "associates")
-# A member written in a markdown model writes the lines set in under it as part of it; a member in code is its line.
+# A member written in a markdown model shows the lines set in under it as part of it; a member in code shows its line.
 _MARKDOWN = ".md"
 _TAB_AS_SPACES = "    "
 
@@ -59,15 +58,14 @@ class ClassCard:
 class ClassCards:
     """The class card each term the steps name a class by opens, by the key the explorer names it with (the class
     node's id), and the card of each class a card's class depends on or associates with, so a class a box names opens
-    its own box. A term that names more than one class opens the one it names most often. Each file a member is written
-    in is read once, for the member's line."""
+    its own box. A term that names more than one class opens the one it names most often. It reads no file: each member
+    shows the lines its node keeps."""
 
     def __init__(self, graph: Optional[Graph] = None) -> None:
         """Cards of the classes on graph; none without a graph."""
         self._graph = graph
         self._named: Dict[str, Counter] = {}
         self._classes: Dict[str, Node] = {}
-        self._lines: Dict[Path, List[str]] = {}
 
     def read(self, steps: Iterable[Node]) -> "ClassCards":
         """Take each class steps name or invoke, and the classes each of those works with; these cards."""
@@ -160,26 +158,14 @@ class ClassCards:
         return sections
 
     def _member(self, member: Node) -> Dict[str, str]:
-        """A member as the box shows it: its line, and, in a markdown model, the lines set in under it."""
-        lines = self._file_lines(member)
-        start = member.source.start_line if member.source is not None else 0
-        if not 0 < start <= len(lines):
+        """A member as the box shows it: the line its class card writes for it (its ``card_line`` fact), and, in a
+        markdown model, the calls and notes set in under it (``card_notes``); its name for a member that keeps no line."""
+        line = member.get_fact("card_line")
+        if not line:
             return {"x": member.name, "d": ""}
-        set_in: List[str] = []
-        if member.source.file.endswith(_MARKDOWN):
-            for line in lines[start:]:
-                if not line.strip() or not line[:1].isspace():
-                    break
-                set_in.append(line)
-        return {"x": _shown([lines[start - 1].strip()]), "d": _shown(set_in)}
-
-    def _file_lines(self, member: Node) -> List[str]:
-        if member.source is None or not member.source.file:
-            return []
-        path = (Path(member.practice.reading.in_graph.source_root) / member.source.file).resolve()
-        if path not in self._lines:
-            self._lines[path] = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
-        return self._lines[path]
+        written_in_markdown = member.source is not None and member.source.file.endswith(_MARKDOWN)
+        set_in = list(member.get_fact("card_notes") or []) if written_in_markdown else []
+        return {"x": _shown([str(line)]), "d": _shown(set_in)}
 
 
 def _shown(lines: List[str]) -> str:

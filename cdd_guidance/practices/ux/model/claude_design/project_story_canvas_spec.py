@@ -553,3 +553,24 @@ with description("a project's story canvas configured on a UX map kept as the gr
     with it("should configure every screen as the nested map does"):
         expect({slug: (type(screen.markup), screen.theme, screen.positions) for slug, screen in self.screens.items()}).to(
             equal({slug: (type(screen.markup), screen.theme, screen.positions) for slug, screen in self.nested.items()}))
+
+
+with description("a screen image on the UX map the knowledge graph reads") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        imaged = {**PLACED_UX_MAP, "screens": [{**PLACED_UX_MAP["screens"][0], "image": "images/order-plan.png"}]}
+        self.root = configured_root("cdd-story-image-", imaged)
+        graph = graph_of(self.root)
+        self.screen = next(node for node in graph.practices.named("ux").reading.in_graph.nodes("Screen") if node.name == "order-plan")
+        write(self.root, "ux/ux.json", UxGraphSlice(graph).text_of("ux.json"))
+        self.sliced = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).ux_map()
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be a fact of the screen's node"):
+        expect(self.screen.get_fact("image")).to(equal("images/order-plan.png"))
+
+    with it("should be kept when the map is written as the graph's slice, so the canvas's thumbnails show it"):
+        expect(self.sliced.find_screen("order-plan").image).to(equal("images/order-plan.png"))

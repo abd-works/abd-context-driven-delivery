@@ -101,6 +101,8 @@ class Operation(InvariantHolder, OoadNode):
         an operation read now and from one read back from a saved graph."""
         return self.body.text
     graph_facts = (
+        "card_line",
+        "card_notes",
         "line_count",
         "is_static",
         "is_private",
@@ -302,6 +304,20 @@ class Operation(InvariantHolder, OoadNode):
         if self.line_count and self.line_count > 0:
             return start, start + self.line_count - 1
         return start, start
+
+    @property
+    def card_line(self) -> str:
+        """Its line as its class card writes it, the line a class box shows for it."""
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import public_line
+
+        return public_line(self.save())
+
+    @property
+    def card_notes(self) -> List[str]:
+        """The calls and invariants its class card writes set in under its line."""
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import lines_under
+
+        return lines_under(self.callees, self.invariant_lines())
 
     def save(self) -> str:
         params = ", ".join(parameter.save() for parameter in self.parameters)
