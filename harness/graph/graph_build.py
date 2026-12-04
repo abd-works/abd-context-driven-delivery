@@ -43,8 +43,9 @@ _ERROR_TAIL_CHARACTERS = 4000
 _ENDED_FROM_OUTSIDE = 4294967295
 # The part of a worker build the server does itself, writing what its graph holds into the order and reading the
 # worker's answer back into its graph, is CPU-bound Python in the interpreter every chat shares. Builds take turns at
-# it, so the event loop waits for one build's turn at most, never for several builds' at once.
-_SERVER_TURN = threading.Lock()
+# it, so the event loop waits for one build's turn at most, never for several builds' at once. A read that only reads
+# what the graph holds takes it too, so it never reads the graph half way through taking a worker's answer.
+SERVER_TURN = threading.Lock()
 
 
 class BuildStep(str, Enum):
@@ -327,14 +328,14 @@ class WorkerBuild:
         the answer each take the server's turn; the worker runs while other builds take theirs."""
         with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            with _SERVER_TURN:
+            with SERVER_TURN:
                 order_file.write_text(ordered().text, encoding="utf-8")
             with open(errors_file, "w", encoding="utf-8") as errors:
                 exit_code = self._run([str(order_file), str(answer), str(changes_file)], errors)
             if exit_code != 0:
                 answer.unlink(missing_ok=True)
                 raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
-            with _SERVER_TURN:
+            with SERVER_TURN:
                 self._take_answer(answer, changes_file)
 
     def _take_answer(self, answer: Path, changes_file: Path) -> None:

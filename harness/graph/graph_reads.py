@@ -5,12 +5,12 @@ apart, in a worker process, is said by the graph's toolset from the call it answ
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable, TypeVar
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
-from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles
+from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph
     from harness.graph.graph_manifest import GraphKey, ManifestCheck
     from harness.graph.saved_graph import SavedGraph
+
+
+Read = TypeVar("Read")
 
 
 class GraphReads:
@@ -232,6 +235,17 @@ class GraphReads:
                 return
             graph.scope = LoadScope(graph.scope.folder)
             self.load(False, apart)
+
+    def read_whole(self, read: Callable[[Graph], Read], apart: bool = False) -> Read:
+        """What read answers from the graph holding the whole working copy. A graph that holds it already is read as it
+        is, between a build's changes: a build changes the graph only as it takes its worker's answer, never while the
+        worker runs, so the read does not wait the minutes another call's build, such as a validate's, takes (#137). A
+        graph that does not hold it yet, or is stale, is read whole first, in its turn."""
+        graph = self._graph
+        if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
+            self.hold_whole(apart)
+        with SERVER_TURN:
+            return read(graph)
 
     def refreshed(self, paths: list[str], checked: Path, apart: bool = False) -> None:
         """Refresh the graph with exactly the files at paths and write the nodes read from them, as they save, at
