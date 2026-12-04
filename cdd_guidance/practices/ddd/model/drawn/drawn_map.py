@@ -9,7 +9,7 @@ each cell as the cell type the format names for it, and each cell reads itself i
 
 from __future__ import annotations
 
-from cdd_guidance.practices.clean_engineering.model import Module
+from cdd_guidance.practices.clean_engineering.model import Module, module_path_in
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap, Integration
 
 # What a drawn map is called on the page it is drawn on.
@@ -19,7 +19,19 @@ MODULES_TITLE_ENDING = "Modules Context"
 
 
 class MapCell:
-    """A module on a drawn map that reads itself back into the map: a context or an aggregate."""
+    """A module on a drawn map that reads itself back into the map: a context or an aggregate. It carries the identity
+    of the context or aggregate it draws, which every format writes the node with, so a drawing merges with and links to
+    the document it was drawn from by identity."""
+
+    def carry_identity_of(self, drawn: BoundedContext | Aggregate) -> None:
+        """Carry the identity drawn carries, when it carries one."""
+        if drawn.identity:
+            self.identity = drawn.identity
+
+    def give_identity_to(self, read: BoundedContext | Aggregate) -> None:
+        """Give read the identity this cell was drawn with, when it was drawn with one."""
+        if self.identity:
+            read.identity = self.identity
 
     def read_into(self, drawn: BoundedContextMap) -> None:
         raise NotImplementedError(f"{type(self).__name__} must read itself into the map")
@@ -37,10 +49,11 @@ class ContextCell(MapCell):
     def drawing(cls, context: BoundedContext) -> "ContextCell":
         cell = cls(context.module_path, context.sequential_order)
         cell.description = cls.PURPOSE
+        cell.carry_identity_of(context)
         return cell
 
     def read_into(self, drawn: BoundedContextMap) -> None:
-        drawn.context_at(self.name.split("/"))
+        self.give_identity_to(drawn.context_at(self.name.split("/")))
 
 
 class AggregateCell(MapCell):
@@ -55,6 +68,7 @@ class AggregateCell(MapCell):
         cell = cls(aggregate.module_path, aggregate.sequential_order)
         cell.description = cls.PURPOSE
         cell.seam_terms = aggregate.drawn_members[: cls.seam_bullets]
+        cell.carry_identity_of(aggregate)
         return cell
 
     def depend_on_aggregate(self, target: Aggregate, pattern: str) -> None:
@@ -66,7 +80,9 @@ class AggregateCell(MapCell):
         self.dependency_labels[target.module_path] = pattern
 
     def read_into(self, drawn: BoundedContextMap) -> None:
-        drawn.aggregate_at(self.name).take_drawn_root(self.seam_terms)
+        aggregate = drawn.aggregate_at(self.name)
+        aggregate.take_drawn_root(self.seam_terms)
+        self.give_identity_to(aggregate)
 
     def read_integrations_into(self, drawn: BoundedContextMap) -> None:
         source = drawn.aggregate_at(self.name)
@@ -86,6 +102,9 @@ class DrawnBoundedContextMap(BoundedContextMap):
     def __init__(self) -> None:
         super().__init__()
         self.name = _TITLE
+        # The identity of each context and aggregate the aggregate view draws, by the labels of its place, so the
+        # container drawn round each carries it.
+        self._identities: dict[tuple[str, ...], str] = {}
 
     @property
     def holds_document_words(self) -> bool:
@@ -101,9 +120,24 @@ class DrawnBoundedContextMap(BoundedContextMap):
         fidelity); otherwise the map. The drawing takes the map's own name."""
         self.title = source.title
         if source.has_class_cards:
+            self._identities = self._identities_by_place(source)
             source.write_classes(self, draws_repository_in_root=True)
         else:
             self.modules = self._cells(source)
+
+    def identity_at(self, labels: tuple[str, ...]) -> str:
+        """The identity of the context or aggregate the aggregate view draws at the place labels name; empty for a place
+        that carries none."""
+        return self._identities.get(labels, "")
+
+    def _identities_by_place(self, source: BoundedContextMap) -> dict[tuple[str, ...], str]:
+        """Each aggregate's identity by its place's labels, and its context's by the labels before its name."""
+        found: dict[tuple[str, ...], str] = {}
+        for aggregate in source.every_aggregate:
+            place = tuple(module_path_in(aggregate.code_place))
+            found[place] = aggregate.identity
+            found[place[:-1]] = aggregate.parent.identity
+        return found
 
     def _cells(self, source: BoundedContextMap) -> list[Module]:
         """A cell for each context and aggregate on the map, each context before what it holds, in the map's order;

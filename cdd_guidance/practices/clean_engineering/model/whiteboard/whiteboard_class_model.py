@@ -370,11 +370,18 @@ class WhiteboardModule(DiagramModule, _PlacedOnBoard):
 
     @property
     def element_id(self) -> str:
-        return _element(self.GROUPING_ROLE if self.only_groups else self.ROLE, self.name)
+        """The module's element id, ending in the identity it carries, so a renamed module keeps its element and the
+        board read back knows the module; keyed by its name while it carries none."""
+        return self._node_element(self.GROUPING_ROLE if self.only_groups else self.ROLE)
 
     @property
     def about_id(self) -> str:
-        return _element("about", self.name)
+        """The id of the words written under a section's title, ending as its section's id does, so a board read back
+        finds them under the section."""
+        return self._node_element("about")
+
+    def _node_element(self, role: str) -> ElementId:
+        return ElementId.of_node(role, self.identity, self.name, length=_PlacedOnBoard.KEY_LENGTH)
 
     @property
     def about_text(self) -> str:
@@ -819,7 +826,9 @@ class _ModulesReader:
             text = _BoardText(element.text)
         if not text.name:
             return None
-        return kind(name=text.name, sequential_order=len(self._model.modules) + 1).take_text(text)
+        module = kind(name=text.name, sequential_order=len(self._model.modules) + 1).take_text(text)
+        module.identity = ElementId.read(element.id).identity
+        return module
 
     def _take_nesting(self, by_id: Dict[str, WhiteboardModule]) -> None:
         """A module depends on the smallest section it sits in, as the drawio channel reads a nested cell."""

@@ -17,7 +17,7 @@ import html
 from typing import Dict, Iterable, List, Tuple
 from xml.etree import ElementTree as ET
 
-from harness.drawio import DrawioPage
+from harness.drawio import DrawioFile, DrawioPage
 from harness.whiteboard import Box
 
 from cdd_guidance.practices.clean_engineering.model import Module, module_path_in
@@ -127,17 +127,20 @@ class AggregateViewPage(ClassDiagramPageWriter):
         return cards, arrows
 
     def enclose(self, root_el: ET.Element, cards: Dict[str, DiagramClass]) -> None:
-        """A container round each aggregate's cards, and round each bounded context's aggregates' containers."""
+        """A container round each aggregate's cards, and round each bounded context's aggregates' containers, each
+        carrying the identity of the aggregate or context it draws."""
         page = DrawioPage("", root_el)
         for context_labels, modules in self._modules_by_context().items():
             held = [(module, [cards[cell_id].geometry for cell_id in self._cell_ids_of(module) if cell_id in cards]) for module in modules]
             aggregates = [(module, _round(_bounds(boxes))) for module, boxes in held if boxes]
             if not aggregates:
                 continue
-            label = " · ".join(context_labels)
-            page.add(f"context-{cell_slug(label)}", label, CONTEXT_STYLE, _round(_bounds(box for _module, box in aggregates)))
+            channel = self._writer.channel
+            page.add(_context_cell_id(context_labels), " · ".join(context_labels), CONTEXT_STYLE,
+                     _round(_bounds(box for _module, box in aggregates)), identity=channel.identity_at(context_labels))
             for module, box in aggregates:
-                page.add(f"aggregate-{cell_slug(module.name)}", module_path_in(module.name)[-1], AGGREGATE_STYLE, box)
+                place = tuple(module_path_in(module.name))
+                page.add(_aggregate_cell_id(module.name), place[-1], AGGREGATE_STYLE, box, identity=channel.identity_at(place))
 
     def _modules_by_context(self) -> Dict[Tuple[str, ...], List[Module]]:
         """Each aggregate's module, by the labels of the bounded contexts that hold it, in the model's order."""
@@ -163,6 +166,16 @@ class AggregateViewPage(ClassDiagramPageWriter):
         top = min(card.geometry.y for card in new)
         for card in new:
             card.geometry = card.geometry.shifted(0, bottom + CONTAINER_GAP - top)
+
+
+def _context_cell_id(labels: Iterable[str]) -> str:
+    """The id of the container drawn round the aggregates of the context whose place labels name."""
+    return f"context-{cell_slug(' · '.join(labels))}"
+
+
+def _aggregate_cell_id(place: str) -> str:
+    """The id of the container drawn round the cards of the aggregate at place, its module's name."""
+    return f"aggregate-{cell_slug(place)}"
 
 
 def _bounds(boxes: Iterable[Box]) -> Box:
@@ -221,4 +234,15 @@ class DrawIOBoundedContextMap(DrawnBoundedContextMap, DrawIOCleanEngineeringMode
     def parse(self, text: str, file: str = "") -> "DrawIOBoundedContextMap":
         """Read a drawing into this map, and return it."""
         DrawIOCleanEngineeringModel.parse(self, text)
-        return self.read_drawing()
+        self.read_drawing()
+        self._take_container_identities(text)
+        return self
+
+    def _take_container_identities(self, text: str) -> None:
+        """Give each context and aggregate read from an aggregate view the identity its container carries; a modules
+        view draws no containers, so its cells gave theirs."""
+        carried = {cell.id: cell.identity for cell in DrawioFile.from_text(text).whole.cells if cell.identity}
+        for aggregate in self.every_aggregate:
+            place = module_path_in(aggregate.code_place)
+            aggregate.identity = aggregate.identity or carried.get(_aggregate_cell_id(aggregate.code_place), "")
+            aggregate.parent.identity = aggregate.parent.identity or carried.get(_context_cell_id(place[:-1]), "")

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import NodeIdentity
@@ -286,10 +287,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         the cdd server; for a call answered in this process, before it."""
         resolved = [Path(file).resolve() for file in files]
         unread = [path for path in resolved if not self._has_read(path)]
+        put_off = set(unread) if unread and answers_a_chat() else set()
         if unread:
             self._read_into_graph(unread)
         ddd, placed = self._read_files()[1], self._placed_files()
-        return [file for file, path in zip(files, resolved) if path in ddd or path in placed]
+        return [file for file, path in zip(files, resolved) if path not in put_off and (path in ddd or path in placed)]
 
     def _has_read(self, file: Path) -> bool:
         """Whether the graph has read file: a practice read a node from it, the graph placed it, the graph's manifest of
@@ -324,18 +326,30 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
 
     def _placed_files(self) -> set[Path]:
         """The files the graph placed at a DDD fidelity, as whole paths, worked out once for each read."""
-        if self._placed is None:
-            root = Path(self.in_graph.source_root) if self.in_graph is not None and self.in_graph.source_root else None
-            self._placed = {(root / file).resolve() for file in self.fidelity_files.placed} if root is not None else set()
-        return self._placed
+        if self._placed is not None:
+            return self._placed
+        root = Path(self.in_graph.source_root) if self.in_graph is not None and self.in_graph.source_root else None
+        placed = {(root / file).resolve() for file in self.fidelity_files.placed} if root is not None else set()
+        if self._settled:
+            self._placed = placed
+        return placed
 
     def _read_files(self) -> tuple[set[Path], set[Path]]:
         """The files Clean Engineering read nodes from, and those DDD read nodes from, worked out once for each read."""
-        if self._read is None:
-            clean = self.graph.practices.loaded(CleanEngineering) if self.graph is not None else None
-            code = _files_of_nodes(clean.reading) if clean is not None else set()
-            self._read = (code, _files_of_nodes(self))
-        return self._read
+        if self._read is not None:
+            return self._read
+        clean = self.graph.practices.loaded(CleanEngineering) if self.graph is not None else None
+        code = _files_of_nodes(clean.reading) if clean is not None else set()
+        read = (code, _files_of_nodes(self))
+        if self._settled:
+            self._read = read
+        return read
+
+    @property
+    def _settled(self) -> bool:
+        """Whether no read put off is under way, so what the graph holds now may be kept for the next answer: worked out
+        while a read put off is changing the graph, it misses what that read adds after the read cleared it."""
+        return self.graph is None or not self.graph.reads.put_off.waiting
 
     def is_context_map(self, file: str) -> bool:
         """Whether file, a path, is a bounded-context map in a ``.context`` folder."""

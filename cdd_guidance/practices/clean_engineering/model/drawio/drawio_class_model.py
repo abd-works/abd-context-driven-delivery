@@ -158,7 +158,7 @@ class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, Diagr
         id_to_module: dict[str, Module] = {}
         for cell in document.vertices:
             style = cell.get('style', '')
-            if 'text;' in style:
+            if _is_text_style(style):
                 self._read_title(cell)
                 continue
             module = self._module_in(cell, len(id_to_module) + 1) if self._is_module_style(style) else None
@@ -193,7 +193,7 @@ class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, Diagr
             return None
         style = cell.get('style', '')
         value = cell.get('value', '')
-        if 'text;' in style:
+        if _is_text_style(style):
             return None
         if self._is_module_style(style):
             return 'module'
@@ -229,6 +229,12 @@ class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, Diagr
 
 
 
+
+
+def _is_text_style(style: str) -> bool:
+    """Whether a cell's style draws words alone, such as a title: its first word is `text`. A style that only ends in
+    `text;`, as `kind=boundedContext;` does, draws a box."""
+    return CellStyle(style).role == 'text'
 
 
 class _ClassDiagramReader:

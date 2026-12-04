@@ -217,7 +217,7 @@ class DrawIOModule(DiagramModule, DrawioVertex):
 
     @classmethod
     def from_cell(cls, cell: ET.Element, sequential_order: int) -> Optional['DrawIOModule']:
-        """The module a modules-view cell shows, read from the cell's HTML label; None when the cell's style names
+        """The module a modules-view cell shows, read from the cell's HTML label, with the identity the cell carries; None when the cell's style names
         another kind than this type's, or the label names no module. A plain module reads a cell of any kind, so a
         reader that knows no kind of its own reads every cell as a plain module."""
         if cls.KIND and CellStyle(cell.get('style', '')).value('kind') != cls.KIND:
@@ -227,7 +227,9 @@ class DrawIOModule(DiagramModule, DrawioVertex):
         name = bold.group(1).strip() if bold else None
         if not name:
             return None
-        return cls(name=name, sequential_order=sequential_order).take_label(label_html)
+        module = cls(name=name, sequential_order=sequential_order).take_label(label_html)
+        module.identity = cell.get(IDENTITY_FIELD, '')
+        return module
 
     def take_label(self, label_html: str) -> 'DrawIOModule':
         """Become the module a cell's label shows: its purpose and seam terms."""
