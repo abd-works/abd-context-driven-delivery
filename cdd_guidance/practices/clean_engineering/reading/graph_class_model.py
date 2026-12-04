@@ -30,7 +30,9 @@ _OPERATION = "Operation"
 class GraphClassModel:
     """The class model the graph reading holds of the files a drawing is made of. One model document draws the model the
     reading holds for it (``ModelDocuments.model_of``), already read with the graph, each class tied to its node by the
-    line its card starts on, the place the node keeps of it in that document. Code draws the classes the code's nodes
+    line its card starts on, the place the node keeps of it in that document. A drawing beside a model document draws
+    the model the reading keeps of it (``GraphReading.drawings``), each class tied to its node by the identity it was
+    drawn with. Code draws the classes the code's nodes
     hold, each with what it is for and the properties, operations and parameters their nodes hold, each operation with
     what it does and calls: the whole model the code writes, so a render of code takes it from the graph and does not
     read the code again."""
@@ -49,10 +51,22 @@ class GraphClassModel:
         files = [self._named(path) for path in paths]
         if all(PurePosixPath(file).name == CARD_NAME for file in files):
             return self._modules_drawn(files)
+        drawing = self._reading.drawings.of(files[0]) if len(files) == 1 else None
+        if drawing is not None:
+            return self._drawing_drawn(drawing)
         document = self._reading.model_documents.model_of(files[0]) if len(files) == 1 else None
         if document is not None:
             return self._document_drawn(files[0], document)
         return self._code_drawn(files)
+
+    def _drawing_drawn(self, drawing: CleanEngineeringModel) -> CleanEngineeringModel:
+        """The class model a drawing holds, as the reading keeps it (*DrawingsRead*), each class at the place of the
+        class node carrying the identity it was drawn with, whatever the drawing names it; a class no node carries the
+        identity of stays without a place."""
+        for oclass in drawing.every_class():
+            node = self._reading.in_graph.node_with_identity(oclass.identity) if oclass.identity else None
+            oclass.node_place = self.place_of(node) if node is not None and node.type == _CLASS else None
+        return drawing
 
     def _modules_drawn(self, cards: list[str]) -> CleanEngineeringModel:
         """The modules view the module cards at cards write, each card read on its own, so every module it heads is tied

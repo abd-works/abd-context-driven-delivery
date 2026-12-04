@@ -21,6 +21,7 @@ from harness.annotations.name import Name
 from harness.annotations.annotation import annotation_kinds, hosted_only
 from harness.markdown.format import TEMPLATE_FOLDER_NAMES, Format
 from harness.markdown.front_matter import FlatSettings
+from harness.markdown.identity_mark import IdentityMark
 
 # The seam other modules import from the package: a class's markdown read typed, the scope an owner hands it, and the
 # annotations that make a property read it. The classes that locate and read one file stay behind *Markdown*.
@@ -116,8 +117,9 @@ def heading_anchor(heading: str) -> str:
     """The anchor a link names a heading by, as GitHub writes it from the words the heading shows: lower case, its
     punctuation dropped, each space a hyphen (``Story: Delete Ticket`` is ``story-delete-ticket``,
     ``FilesPage (`files/files-page.ts`)`` is ``filespage-filesfiles-pagets``). A link the heading holds counts as its
-    words alone (``(S) Person --> [Delete Ticket](x.md)`` is ``s-person----delete-ticket``)."""
-    shown = link_words(heading)
+    words alone (``(S) Person --> [Delete Ticket](x.md)`` is ``s-person----delete-ticket``), and the identity mark it
+    ends in, which a rendered page does not show, counts for nothing (``Order <!-- id:cl-0rder1 -->`` is ``order``)."""
+    shown = link_words(IdentityMark(heading).words)
     return re.sub(r"[^\w\- ]", "", shown.strip().lower()).replace(" ", "-")
 
 

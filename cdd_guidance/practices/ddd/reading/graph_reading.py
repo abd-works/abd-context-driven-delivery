@@ -36,7 +36,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDE
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
-from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments
+from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawingsRead, DrawnDocuments, is_drawing
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
@@ -232,6 +232,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
     # The drawings rendered beside the documents the last read read, looked for as its files are placed.
     _drawn: DrawnDocuments | None = None
+    # The map each drawing beside a document that describes the domain holds, made for the folder the graph reads from.
+    _drawings: DrawingsRead | None = None
     # The files Clean Engineering and DDD read nodes from in the last read, worked out when first asked.
     _read: tuple[set[Path], set[Path]] | None = None
     # The files the graph placed at a DDD fidelity in the last read, worked out when first asked.
@@ -249,6 +251,20 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     def domain_documents(self) -> "DomainDocuments":
         """The documents that describe the domain, as the last read read them, by path from the root."""
         return DomainDocuments(self)
+
+    @property
+    def drawings(self) -> DrawingsRead:
+        """The map each drawing beside a document that describes the domain holds, as this reading keeps it
+        (*DrawingsRead*)."""
+        root = self.root.resolve()
+        if self._drawings is None or self._drawings.root != root:
+            self._drawings = DrawingsRead(root, self.practice.formats, self.keeps_drawing)
+        return self._drawings
+
+    def keeps_drawing(self, file: Path) -> bool:
+        """Whether file is a drawio or whiteboard drawn beside a domain model or the bounded-context map, whose map this
+        reading keeps."""
+        return is_drawing(Path(file)) and self.describes_the_domain(Path(file).with_suffix(".md"))
 
     def reads_model_document(self, file: Path) -> bool:
         """A domain model in a ``.context`` folder, ``domain-model.md``, which DDD reads in its own markdown format."""

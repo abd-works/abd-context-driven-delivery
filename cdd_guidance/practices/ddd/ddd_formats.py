@@ -11,16 +11,17 @@ from harness.guidance.practice_formats import ObjectModel, PracticeFormats, Rend
 
 from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.json.json_class_model import JsonCleanEngineeringModel
-from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlaces
+from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlaces, IdentityPlaces
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
-from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
+from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap, cards_of
 
 # A model DDD's formats hold: the bounded-context map of a document format, or the class model of a code format.
 DddFormatModel = BoundedContextMap | CleanEngineeringModel
-# What a render order hands a worker process of a model drawn from the graph: a class model of code itself, or the
-# places of a domain model document's cards by their lines.
-_MODEL, _PLACES = "model", "places"
+# What a render order hands a worker process of a model drawn from the graph: a class model of code itself, the places
+# of a domain model document's cards by their lines, or the places of a drawing's cards by the identities they were
+# drawn with.
+_MODEL, _PLACES, _IDENTITIES = "model", "places", "identities"
 # The levels a class's place names at least: its bounded context, then its aggregate.
 _PLACE_LEVELS = 2
 
@@ -39,34 +40,46 @@ class DddFormats(PracticeFormats):
         return GraphDomainMap(loaded.reading).drawn(files) if loaded is not None else None
 
     graph_holds_code = True
+    graph_reads_drawings = True
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one domain model document, whose whole map the reading keeps as it read it
-        (``DomainDocuments.of``), or code, whose classes the Clean Engineering reading DDD extends keeps whole
-        (*GraphDomainMap* ``_code_drawn``)."""
-        return (len(files) == 1 and self._practice.reading.reads_model_document(files[0])) or super().graph_holds_whole_model(files)
+        (``DomainDocuments.of``), or one drawing beside a document that describes the domain, whose map the reading
+        keeps as it read it (``DddReading.drawings``), or code, whose classes the Clean Engineering reading DDD extends
+        keeps whole (*GraphDomainMap* ``_code_drawn``)."""
+        reading = self._practice.reading
+        one = len(files) == 1 and (reading.reads_model_document(files[0]) or reading.keeps_drawing(files[0]))
+        return one or super().graph_holds_whole_model(files)
 
     def unlinked_parts(self, model: DddFormatModel) -> list[str]:
         """The class cards of model, drawn from the graph, that no building block is at, so carry no place."""
-        return [oclass.name for oclass in _cards_of(model) if oclass.node_place is None]
+        return [oclass.name for oclass in cards_of(model) if oclass.node_place is None]
 
     def drawn_order(self, model: ObjectModel) -> str:
         """model as a worker process is handed it: for a domain model document, which the order carries as its content,
         the place of each class card by the line its card starts on (*CardPlaces*); for code, the class model in
-        Clean Engineering's JSON, which keeps each class's place."""
+        Clean Engineering's JSON, which keeps each class's place; for a drawing, which the order carries as its content
+        too, the place of each class card by the identity it was drawn with (*IdentityPlaces*)."""
+        if self.read_from_drawing(model):
+            return json.dumps({_IDENTITIES: IdentityPlaces.of(cards_of(model)).text})
         if isinstance(model, BoundedContextMap):
-            return json.dumps({_PLACES: CardPlaces.of(_cards_of(model)).text})
+            return json.dumps({_PLACES: CardPlaces.of(cards_of(model)).text})
         return json.dumps({_MODEL: JsonCleanEngineeringModel().render(model)})
 
     def drawn_from_order(self, text: str, request: RenderRequest) -> DddFormatModel:
         """The model text hands a worker process: the domain model document request carries, read as the DDD reading
-        reads it, each card at the place text holds for its line; else the class model of code."""
+        reads it, each card at the place text holds for its line; a drawing request carries, read in its own format,
+        each card at the place text holds for its identity; else the class model of code."""
         order = json.loads(text)
         if _MODEL in order:
             return JsonCleanEngineeringModel().parse(order[_MODEL])
+        if _IDENTITIES in order:
+            drawing = self.parse(request.source_format, str(request.content))
+            IdentityPlaces.from_text(order[_IDENTITIES]).give(cards_of(drawing))
+            return drawing
         document = str(request.content)
         model = MarkdownBoundedContextMap().parse(document)
-        CardPlaces.from_text(order[_PLACES]).give(document, _cards_of(model))
+        CardPlaces.from_text(order[_PLACES]).give(document, cards_of(model))
         return model
 
     def model_for(self, target: DddFormatModel, model: DddFormatModel) -> DddFormatModel:
@@ -93,9 +106,3 @@ class DddFormats(PracticeFormats):
         classes = [oclass for oclass in model.every_class() if not oclass.name.startswith("_")]
         return bool(classes) and all(len(oclass.module_path) >= _PLACE_LEVELS for oclass in classes)
 
-
-def _cards_of(model: DddFormatModel) -> list:
-    """Every class card of the map's aggregates, in the map's order, or every class of a class model."""
-    if isinstance(model, BoundedContextMap):
-        return [oclass for aggregate in model.every_aggregate for oclass in aggregate.classes]
-    return model.every_class()

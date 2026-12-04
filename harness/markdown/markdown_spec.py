@@ -282,6 +282,11 @@ with description("a heading a link names by its anchor"):
             linked = MarkdownText("# Story Map\n\n### (S) Person --> [Delete Ticket](../story_tests/remove_tickets_story.test.md)\n\nThe Person removes a ticket.\n")
             expect(linked.anchored_lines("s-person----delete-ticket")).to(equal((3, 5)))
 
+    with context("that names a heading carrying an identity mark, which a rendered page does not show"):
+        with it("should be found by the anchor made from the words the heading shows"):
+            marked = MarkdownText("# sales\n\n## Order <!-- id:cl-0rder1 -->\n\n+ number: str\n")
+            expect(marked.anchored_lines("order")).to(equal((3, 5)))
+
     with context("that names the second of two headings written the same, as GitHub numbers it"):
         with it("should be found by the anchor ending in -1"):
             repeated = MarkdownText("# Story Map\n\n## (E) Register\n\nfirst\n\n## (E) Register\n\nsecond\n")

@@ -556,6 +556,11 @@ class PracticeFormats:
         """The model drawn from the graph that text, a render order's, hands a worker process, for request to draw."""
         return self.parse(_DRAWN_FORMAT, text)
 
+    def read_from_drawing(self, model: ObjectModel) -> bool:
+        """Whether model was read from a drawing: it is the model of one of these formats a person draws, such as a
+        drawio or a whiteboard."""
+        return any(isinstance(model, self.adapter_class(name)) for name in self._named if name.group == _DIAGRAMS)
+
     def read(self, paths: NamedPaths, request: RenderRequest) -> RenderContent:
         """What request converts from the files at paths: their text, one after another, read from the project of the
         session the practice works in. Code whose whole model the graph drew (``graph_holds_code``) is not read: the render converts
