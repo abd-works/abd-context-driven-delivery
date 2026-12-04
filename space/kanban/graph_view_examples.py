@@ -263,7 +263,7 @@ def opened_entries(world, paths: list[str], node_filter: dict | None = None) -> 
         if entry["children_left_out"]:
             entry = world.data_of(session.graph_branch(node_id=node_sent(entry)["node_id"], paths=paths, node_filter=node_filter)) or entry
         yield entry, above
-        below = [child for child in entry["children"] if "children_left_out" in child]
+        below = list(entry["children"])
         pending.extend((child, [*above, node_sent(entry)["name"]]) for child in reversed(below))
 
 

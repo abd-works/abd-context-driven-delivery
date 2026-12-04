@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../labels/kind-mark';
 import type { ExplorerEntryData, GraphRuleData, NodeMetricData } from '@cdd/harness/graph/graph';
-import { ExplorerTrees, labelOf } from './explorer-trees';
+import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
 import { ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
@@ -77,11 +77,38 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
       </div>
       {open && opens ? (
         <ul>
-          {entry.children.map((child) => (
-            <TreeNode key={child.node.node_id || child.node.name} node={child} {...row} />
-          ))}
+          {rowsBelow(entry).map((below) =>
+            'relation' in below ? (
+              <RelationNode key={`${shown.node_id}:${below.relation}`} relation={below.relation} entries={below.entries} {...row} />
+            ) : (
+              <TreeNode key={below.entry.node.node_id || below.entry.node.name} node={below.entry} {...row} />
+            ),
+          )}
           {entry.metrics.length > 0 ? <MetricsNode metrics={entry.metrics} /> : null}
           {entry.rules.length > 0 ? <RulesNode ownerId={shown.node_id} rules={entry.rules} {...row} /> : null}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+// The entries one relationship puts below a node, one row named for its kind a person opens to see them.
+function RelationNode({ relation, entries, ...row }: TreeRowProps & { relation: string; entries: ExplorerEntryData[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li data-kind={relation} data-relation={relation}>
+      <div className="tree-row">
+        <TreeTwist opens open={open} label={relation} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
+        <button type="button" onClick={() => setOpen((value) => !value)}>
+          <KindMark label={relation} />
+          <span className="node-name">{relation}</span>
+        </button>
+      </div>
+      {open ? (
+        <ul>
+          {entries.map((entry) => (
+            <TreeNode key={entry.node.node_id || entry.node.name} node={entry} {...row} />
+          ))}
         </ul>
       ) : null}
     </li>

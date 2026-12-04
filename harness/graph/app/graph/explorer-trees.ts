@@ -5,6 +5,32 @@ export function labelOf(entry: ExplorerEntryData): string {
   return entry.label;
 }
 
+// One row below an entry: an entry placed straight under it, or the entries one relationship puts there, together
+// under the relationship's kind, as each carries the edge that placed it.
+export type BelowRow = { entry: ExplorerEntryData } | { relation: string; entries: ExplorerEntryData[] };
+
+// The rows below entry: each part in its place, and each relationship's entries under one row, where the first of
+// them comes.
+export function rowsBelow(entry: ExplorerEntryData): BelowRow[] {
+  const rows: BelowRow[] = [];
+  const relations = new Map<string, ExplorerEntryData[]>();
+  for (const child of entry.children) {
+    if (!child.edge) {
+      rows.push({ entry: child });
+      continue;
+    }
+    const held = relations.get(child.edge.kind);
+    if (held) {
+      held.push(child);
+      continue;
+    }
+    const entries = [child];
+    relations.set(child.edge.kind, entries);
+    rows.push({ relation: child.edge.kind, entries });
+  }
+  return rows;
+}
+
 // The practice trees the explorer shows, as Python answered them, with each branch read later in the place of the entry
 // that left it out. It answers what the page asks of the trees: the rules a node runs, whether an entry breaks one.
 export class ExplorerTrees {

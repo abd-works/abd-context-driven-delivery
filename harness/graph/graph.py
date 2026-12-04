@@ -685,10 +685,19 @@ class NodeTree:
         return next((child for child in self._node.children if child.name == kind and self._holder(child)), None)
 
     def _written_at_home(self, seen: set[str], path: set[str]) -> list[ExplorerEntry]:
-        """The entries the node writes under it at its home place: each child."""
+        """The entries the node writes under it at its home place: each child, and in place of the child named for a
+        relationship kind, each node an edge of that kind leads to, carrying its edge."""
         node = self._node
         labels = PlaceLabels(node).by_node_id()
-        return [child.tree.serialize(seen, node, path, labels[child.node_id]) for child in node.children]
+        written: list[ExplorerEntry] = []
+        for child in node.children:
+            if not self._holder(child):
+                written.append(child.tree.serialize(seen, node, path, labels[child.node_id]))
+                continue
+            related = PlaceLabels(child).by_node_id()
+            edges = {id(edge.child): edge for edge in node.graph.edges.from_parent(child.name, node)}
+            written.extend(part.tree.serialize(seen, child, path, related[part.node_id]).placed_by(edges[id(part)]) for part in child.children)
+        return written
 
     def _shown_rules(self) -> list[GraphRule]:
         """The rules of the node the filter shows at its home place; none for a practice's root or a group."""

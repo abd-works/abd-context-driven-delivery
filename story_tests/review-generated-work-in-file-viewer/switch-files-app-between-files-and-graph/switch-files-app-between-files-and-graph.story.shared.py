@@ -642,16 +642,16 @@ def _(s):
 # --- Follow Story Steps To Code -----------------------------------------------------------------------------------
 
 
-def related_under(world, step: str, group: str, paths: list[str] = STEP_LISTED) -> list[str]:
-    """The names in step's relationship group, in the trees of the files at paths, each branch opened as the page opens
-    it."""
-    session = session_of(world)
-    opened = world.data_of(session.graph_branch(node_id=node_id_of(world, step, paths), paths=paths))
-    held = next((child for child in opened["children"] if node_sent(child)["name"] == group), None)
-    if held is None:
-        return []
-    branch = world.data_of(session.graph_branch(node_id=node_sent(held)["node_id"], paths=paths))
-    return [node_sent(child)["name"] for child in branch["children"] if "children_left_out" in child]
+def related_entries(world, step: str, kind: str, paths: list[str] = STEP_LISTED) -> list[dict]:
+    """The entries an edge of kind puts below step, in the trees of the files at paths, step's branch opened as the page
+    opens it."""
+    opened = world.data_of(session_of(world).graph_branch(node_id=node_id_of(world, step, paths), paths=paths))
+    return [child for child in opened["children"] if (child["edge"] or {}).get("kind") == kind]
+
+
+def related_under(world, step: str, kind: str, paths: list[str] = STEP_LISTED) -> list[str]:
+    """The names of the entries an edge of kind puts below step."""
+    return [node_sent(child)["name"] for child in related_entries(world, step, kind, paths)]
 
 
 @shared_stories.scenario("Follow Story Steps To Code", "A step in a Python story test invokes only the code it tests, never the test's own functions")
@@ -680,11 +680,12 @@ def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's Python shared story test, its When opened to the invokes group holding delete")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        expect(related_under(world, "when the Person deletes it", "invokes")).to(equal(["delete"]))
+        world.invoked = related_entries(world, "when the Person deletes it", "invokes")
+        expect([node_sent(entry)["name"] for entry in world.invoked]).to(equal(["delete"]))
 
     @s.when("the Person selects delete")
     def _(world):
-        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "delete", STEP_LISTED), paths=STEP_LISTED))
+        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_sent(world.invoked[0])["node_id"], paths=STEP_LISTED))
         world.lines = [(found["path"], found["start_line"], found["end_line"]) for found in ranges]
 
     @s.then("ticket.py opens at lines 8 to 9, delete's own lines, and the shared story test, whose When invokes it, does not open")

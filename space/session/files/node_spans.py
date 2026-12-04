@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import FilterRequest, Graph, Node
 from harness.graph.location import Location
 from space.session.files.session_files import NamedPathNotFoundError
@@ -115,23 +114,22 @@ class NodeSpans:
 
     def _named_file(self, node: Node) -> Path | None:
         """The file node's source names its lines in; none for a node read from no lines, such as a module that is a
-        folder or a relationship group, which carries its holder's source but no lines of its own."""
+        folder."""
         source = node.source
-        if node.type == node.name or not source.file or source.start_line < 1:
+        if not source.file or source.start_line < 1:
             return None
         return (Path(source.root or self._root) / source.file).resolve()
 
     def _below(self, node: Node, below_lines: bool) -> list[tuple[str, bool]]:
         """The nodes the request keeps at their home below node, still to take. A node shown under node only as a
-        relationship adds its own lines here, but nothing below it; an example node uses adds none."""
+        relationship adds its own lines here, but nothing below it; an example node uses adds none. The nodes a
+        relationship group's edges put below node, such as the operations a step invokes, are left out below a node read
+        from lines, and taken, each as read from no lines above it, below one read from none."""
         branch = self._graph.explorer_branch(node.node_id, self._request)
-        entries = [child for child in (branch.children if branch is not None else []) if isinstance(child, ExplorerEntry)]
-        children = [child for entry in entries if (child := self._graph.node(entry.node.node_id)) is not None]
-        for related in (child for child in children if not self._at_home_under(child, node) and not self._used_from_elsewhere(child)):
+        entries = branch.children if branch is not None else []
+        grouped = [child for entry in entries if entry.edge is not None and (child := self._graph.node(entry.node.node_id)) is not None]
+        children = [child for entry in entries if entry.edge is None and (child := self._graph.node(entry.node.node_id)) is not None]
+        for related in (child for child in children if child.parent is not node and not self._used_from_elsewhere(child)):
             self._widen_with(related)
-        return [(child.node_id, below_lines) for child in children if self._at_home_under(child, node)]
-
-    def _at_home_under(self, child: Node, holder: Node) -> bool:
-        """True when child sits under holder as its own, or holder is a relationship group, which holds every node it
-        shows."""
-        return child.parent is holder or holder.type == holder.name
+        held = [(child.node_id, below_lines) for child in children if child.parent is node]
+        return held if below_lines else [*held, *((child.node_id, False) for child in grouped)]

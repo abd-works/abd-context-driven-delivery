@@ -42,9 +42,10 @@ const CHECKOUT_FLOW_FILES = [
 const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465, content: '', anchor: '' }, violation: { rule: 'keep-operations-small-focused', message: 'activate runs 24 statements' } }
 
 // Seed: checkout-flow's nodes, each in its file at its lines, under its practice's root.
-// A node shown under a connector, such as the operation a step invokes, is its own node shown there: shows names it.
+// A node a relationship puts under another, such as the operation a step invokes, is its own node shown there: shows names
+// it, and edge the relationship's kind, which its entry carries as the edge that placed it.
 // A label is what the graph shows for a node that another beside it shares a name with; any other shows its name.
-type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; label?: string; rules?: GraphRuleData[]; metrics?: NodeMetricData[] }
+type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; edge?: string; label?: string; rules?: GraphRuleData[]; metrics?: NodeMetricData[] }
 
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
 const ruleOf = (name: string, status: string, violations: ViolationData[] = []): GraphRuleData => ({ slug: name, body: '', status, violations, scope: 'paths', requires_judge: false })
@@ -59,10 +60,9 @@ const ACTIVATE_RULES = [ruleOf('keep-operations-small-focused', 'violating', [AC
 const CHECKOUT_FLOW_NODES: SeedNode[] = [
   { id: 'stories', name: 'Stories', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
   { id: 'delete-ticket', name: 'Delete Ticket', type: 'Story', file: STORY_MAP, start: 315, end: 319, parent: 'stories' },
-  // Seed: Delete Ticket's When step, on lines 316 to 318, invoking Ticket.close, which its invokes connector shows.
+  // Seed: Delete Ticket's When step, on lines 316 to 318, invoking Ticket.close, which its invokes edge puts under it.
   { id: 'delete-ticket-when', name: 'when the Person deletes it', type: 'When', file: STORY_MAP, start: 316, end: 318, parent: 'delete-ticket' },
-  { id: 'delete-ticket-when-invokes', name: 'invokes', type: 'invokes', file: STORY_MAP, start: 316, end: 318, parent: 'delete-ticket-when' },
-  { id: 'delete-ticket-when-invokes-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'delete-ticket-when-invokes', shows: 'ticket-close' },
+  { id: 'delete-ticket-when-invokes-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'delete-ticket-when', shows: 'ticket-close', edge: 'invokes' },
   { id: 'clean_engineering', name: 'Clean Engineering', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
   { id: 'ticket', name: 'Ticket', type: 'OoadClass', typeLabel: 'Class', file: TICKET_CODE, start: 106, end: 670, parent: 'clean_engineering', label: 'Ticket (ticket.py)' },
   { id: 'ticket-activate', name: 'activate', type: 'Operation', file: TICKET_CODE, start: 460, end: 465, parent: 'ticket', rules: ACTIVATE_RULES, metrics: [ACTIVATE_LINES] },
@@ -123,7 +123,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-filter-choices')) return this.choices(body.node_types as string[]) as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
-    if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== node.name && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, identity: '', practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
+    if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, identity: '', practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
     if (path.endsWith('/cdd/progress')) return this.progress.map(message => ({ tool: 'session.graph_trees', message })) as Result
     if (path.endsWith('/file')) return { path: body.path, text: 'line\n'.repeat(700), language: 'python', comments: [], folds: [], violations: body.rules ? [BROKEN_RULE] : [], changes: [] } as Result
     return null
@@ -185,8 +185,9 @@ class FakeFilesServer implements CddApi {
     const metrics = node.metrics ?? []
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, identity: '', practice: '', source: null }
-    if (!isOpened) return { node: sent, label, children: [], rules, metrics, children_left_out: below.length } as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, metrics, children_left_out: 0 } as ExplorerEntryData
+    const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
+    if (!isOpened) return { node: sent, label, children: [], rules, metrics, edge, children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, metrics, edge, children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {
@@ -689,12 +690,12 @@ describe('Show A Graph Read That Failed', () => {
 })
 
 describe("Open A Relationship's Member In Its Own File", () => {
-  describe("with Delete Ticket's When step invoking Ticket.close, shown under its invokes group", () => {
+  describe("with Delete Ticket's When step invoking Ticket.close, shown under its invokes relationship", () => {
     async function selectedInvokedClose() {
       const shown = await showingGraph()
-      for (const name of ['Delete Ticket', 'when the Person deletes it', 'invokes']) await shown.page.graph.toggle(entryNamed(shown.page, name))
-      const invokes = entryNamed(shown.page, 'invokes')
-      await shown.page.graph.select(shown.page.graph.childrenOf(invokes)[0]!)
+      for (const name of ['Delete Ticket', 'when the Person deletes it']) await shown.page.graph.toggle(entryNamed(shown.page, name))
+      const step = entryNamed(shown.page, 'when the Person deletes it')
+      await shown.page.graph.select(shown.page.graph.childrenOf(step).find(entry => entry.edge?.kind === 'invokes')!)
       await settled()
       return shown
     }
@@ -709,6 +710,18 @@ describe("Open A Relationship's Member In Its Own File", () => {
       const { page, stop } = await selectedInvokedClose()
       stop()
       expect(page.linesShownIn(STORY_MAP)).toEqual([])
+    })
+
+    it("should draw close under one closed invokes row below the step, which the Person opens", async () => {
+      const { page, stop } = await showingGraph()
+      for (const name of ['Stories', 'Delete Ticket', 'when the Person deletes it']) await page.graph.toggle(entryNamed(page, name))
+      const view = render(createElement(FilesGraphView, { page }))
+      const invokes = view.container.querySelector('[data-relation="invokes"]')!
+      fireEvent.click(view.getByRole('button', { name: 'Open invokes' }))
+      const shown = [...invokes.querySelectorAll('.node-name')].map(name => name.textContent)
+      view.unmount()
+      stop()
+      expect(shown).toEqual(['invokes', 'close'])
     })
   })
 })

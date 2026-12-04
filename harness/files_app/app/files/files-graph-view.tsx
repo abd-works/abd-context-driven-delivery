@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore, type MouseEvent } from 'react'
 import type { GraphRuleData, NodeMetricData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { NodeFilterLists } from '@graph-app/filter/FilterView'
-import { labelOf } from '@graph-app/graph/explorer-trees'
+import { labelOf, rowsBelow } from '@graph-app/graph/explorer-trees'
 import { LoadProgressView } from '@graph-app/graph/LoadProgressView'
 import { KindMark } from '@graph-app/labels/kind-mark'
 import { FixButton } from '@source-view/FixButton'
@@ -55,7 +55,37 @@ function GraphEntryView({ page, entry }: { page: FilesPage; entry: ExplorerEntry
         <ul>
           {metrics.length ? <MetricsView metrics={metrics} /> : null}
           {rules.length ? <RulesView page={page} entry={entry} rules={rules} /> : null}
-          {below.map(child => (
+          {rowsBelow({ ...entry, children: below }).map(row =>
+            'relation' in row ? (
+              <RelationView key={`${entry.node.node_id}:${row.relation}`} page={page} relation={row.relation} entries={row.entries} />
+            ) : (
+              <GraphEntryView key={row.entry.node.node_id} page={page} entry={row.entry} />
+            ),
+          )}
+        </ul>
+      ) : null}
+    </li>
+  )
+}
+
+// The entries one relationship puts below a node, as the Graph app shows them: one closed row named for the
+// relationship's kind, such as invokes, a person opens to see each entry its edges place there.
+function RelationView({ page, relation, entries }: { page: FilesPage; relation: string; entries: ExplorerEntryData[] }) {
+  const [isOpen, setOpen] = useState(false)
+  return (
+    <li className="graph-entry" data-kind={relation} data-relation={relation}>
+      <div className="tree-row">
+        <button className="tree-twist" aria-expanded={isOpen} aria-label={`${isOpen ? 'Close' : 'Open'} ${relation}`} onClick={() => setOpen(!isOpen)}>
+          {isOpen ? '▼' : '▶'}
+        </button>
+        <span className="graph-node">
+          <KindMark label={relation} />
+          <span className="node-name">{relation}</span>
+        </span>
+      </div>
+      {isOpen ? (
+        <ul>
+          {entries.map(child => (
             <GraphEntryView key={child.node.node_id} page={page} entry={child} />
           ))}
         </ul>

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ExplorerEntryData, GraphRuleData } from '@cdd/harness/graph/graph';
 
-import { ExplorerTrees, labelOf } from './explorer-trees';
+import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
 
 const rule = (slug: string, status: string): GraphRuleData => ({ slug, body: '', scope: 'paths', requires_judge: false, status, violations: [] });
 const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, rules: GraphRuleData[] = []): ExplorerEntryData =>
-  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', identity: '', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, children_left_out: leftOut }) as unknown as ExplorerEntryData;
+  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', identity: '', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, metrics: [], edge: null, children_left_out: leftOut }) as unknown as ExplorerEntryData;
 
 // The practice trees the Graph app's explorer shows: each branch read later takes the place of the entry that left it
 // out, and the trees answer the rules a node runs and whether an entry breaks one.
@@ -59,5 +59,21 @@ describe('the explorer trees', () => {
 describe('the label of a tree entry', () => {
   it('should be the label the graph gives an entry', () => {
     expect(labelOf({ ...entry('ordering/order.py:Order'), label: 'Order (order.py)' })).toBe('Order (order.py)');
+  });
+});
+
+// A relationship is the edge each entry it puts below a node carries: a view shows those entries together under the
+// relationship's kind, where the first of them comes, and every other entry straight under the node.
+describe('the rows below an entry', () => {
+  const by = (kind: string, child: ExplorerEntryData): ExplorerEntryData => ({ ...child, edge: { kind, display: 'grouped', parent: 'Cart', child: child.node.node_id, facts: {} } });
+  const cart = entry('Cart', [entry('Cart.total'), by('invokes', entry('Price.of')), entry('Cart.add'), by('invokes', entry('Stock.take'))]);
+
+  it('should show each part straight under the node and each relationship once, at its first entry', () => {
+    expect(rowsBelow(cart).map((row) => ('relation' in row ? row.relation : row.entry.node.name))).toEqual(['Cart.total', 'invokes', 'Cart.add']);
+  });
+
+  it("should hold a relationship's entries under it, in the order they come", () => {
+    const invokes = rowsBelow(cart).find((row) => 'relation' in row);
+    expect(invokes && 'relation' in invokes ? invokes.entries.map((each) => each.node.name) : []).toEqual(['Price.of', 'Stock.take']);
   });
 });

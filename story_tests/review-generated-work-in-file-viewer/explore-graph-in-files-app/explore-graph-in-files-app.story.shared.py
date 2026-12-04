@@ -50,9 +50,11 @@ def _(s):
 
     @s.then("Ticket shows its operations and its dependsOn group, but their own children stay hidden until they are opened")
     def _(world):
-        shown = [child for child in world.ticket["children"] if "children_left_out" in child]
-        shown_below = [grandchild for child in shown for grandchild in child["children"] if "children_left_out" in grandchild]
-        expect(([node_sent(child)["name"] for child in shown], shown_below)).to(equal((["activate", "close", "delete", "dependsOn"], [])))
+        shown = world.ticket["children"]
+        parts = [node_sent(child)["name"] for child in shown if not child["edge"]]
+        groups = list(dict.fromkeys(child["edge"]["kind"] for child in shown if child["edge"]))
+        shown_below = [grandchild for child in shown for grandchild in child["children"]]
+        expect((parts, groups, shown_below)).to(equal((["activate", "close", "delete"], ["dependsOn"], [])))
 
 
 # --- Follow Relationships Under Node In Files App -----------------------------------------------------------------
@@ -70,9 +72,8 @@ def _(s):
 
     @s.then("Ticket.delete shows an invokes group holding Board.reread")
     def _(world):
-        invokes = next(child for child in world.delete["children"] if node_sent(child)["name"] == "invokes")
-        opened = world.data_of(session_of(world).graph_branch(node_id=node_sent(invokes)["node_id"], paths=LISTED))
-        expect([node_sent(child)["name"] for child in opened["children"] if "children_left_out" in child]).to(equal(["reread"]))
+        invoked = [node_sent(child)["name"] for child in world.delete["children"] if (child["edge"] or {}).get("kind") == "invokes"]
+        expect(invoked).to(equal(["reread"]))
 
 
 @shared_stories.scenario("Follow Relationships Under Node In Files App", "Selecting a related node opens the related node alone, in its own file")
@@ -82,8 +83,7 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         session = session_of(world)
         delete = world.data_of(session.graph_branch(node_id=node_id_of(world, "delete", LISTED), paths=LISTED))
-        invokes = next(child for child in delete["children"] if node_sent(child)["name"] == "invokes")
-        world.invoked = world.data_of(session.graph_branch(node_id=node_sent(invokes)["node_id"], paths=LISTED))["children"][0]
+        world.invoked = next(child for child in delete["children"] if (child["edge"] or {}).get("kind") == "invokes")
 
     @s.when("the Person selects Board.reread under Ticket.delete's invokes")
     def _(world):
@@ -300,8 +300,8 @@ def _opened(world, entry: dict) -> dict:
 
 
 def _shown(entry: dict) -> list:
-    """The type and name of each entry entry shows below it, leaving out its rules."""
-    return [(node_sent(child)["type"], node_sent(child)["name"]) for child in entry["children"] if "children_left_out" in child]
+    """Each entry entry shows below it: the kind of the relationship that puts it there, else its type, and its name."""
+    return [((child["edge"] or {}).get("kind") or node_sent(child)["type"], node_sent(child)["name"]) for child in entry["children"]]
 
 
 @shared_stories.scenario("Expand A Class's Concepts In Files App", "A class opens to its concepts, each to the members that serve it")
@@ -318,14 +318,13 @@ def _(s):
     def _(world):
         shown = _shown(world.cart)
         expect([entry for entry in shown if entry[0] == "Concept"]).to(equal([("Concept", "Lines"), ("Concept", "Price")]))
-        expect(shown.index(("Concept", "Lines")) > shown.index(("properties", "properties"))).to(equal(True))
+        expect(shown.index(("Concept", "Lines")) > [kind for kind, _name in shown].index("properties")).to(equal(True))
 
     @s.then("opening Lines shows lines and addLine, and no member shows both under Lines and straight under Cart")
     def _(world):
         lines = next(child for child in world.cart["children"] if node_sent(child).get("name") == "Lines")
         under_lines = [name for _type, name in _shown(_opened(world, lines))]
-        properties = next(child for child in world.cart["children"] if node_sent(child).get("name") == "properties")
-        under_cart = [name for _type, name in _shown(world.cart) + _shown(_opened(world, properties))]
+        under_cart = [name for _type, name in _shown(world.cart)]
         expect((under_lines, [name for name in under_lines if name in under_cart])).to(equal((["lines", "addLine"], [])))
 
 
@@ -341,4 +340,4 @@ def _(s):
 
     @s.then("Line shows its members straight under it, with no concept")
     def _(world):
-        expect(_shown(world.line)).to(equal([("Operation", "Line"), ("Operation", "cost"), ("properties", "properties")]))
+        expect(_shown(world.line)).to(equal([("Operation", "Line"), ("Operation", "cost"), ("properties", "price")]))

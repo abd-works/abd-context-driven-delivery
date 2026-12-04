@@ -230,15 +230,8 @@ const engineeringTree = {
               name: 'register',
               node_id: 'op-1',
               children: [
-                {
-                  type: 'invokes',
-                  name: 'invokes',
-                  node_id: 'invokes-1',
-                  children: [
-                    { type: 'Operation', name: 'save', node_id: 'save', children: [] },
-                    { type: 'Operation', name: 'notify', node_id: 'notify', children: [] },
-                  ],
-                },
+                { type: 'Operation', name: 'save', node_id: 'save', children: [], edge: 'invokes' },
+                { type: 'Operation', name: 'notify', node_id: 'notify', children: [], edge: 'invokes' },
               ],
               rules: [{ slug: 'limit-operation-parameters', status: 'passing' }],
             },
@@ -471,7 +464,7 @@ it('should list every invoke under an operation', async () => {
   await expand(user, 'account');
   await expand(user, 'AccountCredentials');
   await expand(user, 'register');
-  const invokes = document.querySelector('[data-node-id="invokes-1"]');
+  const invokes = document.querySelector('[data-relation="invokes"]');
   await expand(user, 'invokes');
   expect(invokes).toBeTruthy();
   expect(within(invokes as HTMLElement).getByText('save')).toBeTruthy();
@@ -1151,41 +1144,23 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
     name: 'when the User enters valid account credentials',
     node_id: 'step-valid',
     children: [
+      { type: 'Operation', name: 'register', node_id: 'op-register', children: [], edge: 'invokes' },
       {
-        type: 'invokes',
-        name: 'invokes',
-        node_id: 'invokes-valid',
-        children: [{ type: 'Operation', name: 'register', node_id: 'op-register', children: [] }],
-      },
-      {
-        type: 'observes',
-        name: 'observes',
-        node_id: 'observes-valid',
-        children: [
-          {
-            type: 'Example',
-            name: 'unverifiedAccountCredentials',
-            node_id: 'example-unverified',
-            children: [
-              {
-                type: 'demonstrates',
-                name: 'demonstrates',
-                node_id: 'demonstrates-account',
-                children: [{ type: 'OoadClass', name: 'AccountCredentials', node_id: 'class-account', children: [] }],
-              },
-            ],
-          },
-        ],
+        type: 'Example',
+        name: 'unverifiedAccountCredentials',
+        node_id: 'example-unverified',
+        edge: 'observes',
+        children: [{ type: 'OoadClass', name: 'AccountCredentials', node_id: 'class-account', children: [], edge: 'demonstrates' }],
       },
     ],
   };
   render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
-  expect(document.querySelector('[data-node-id="invokes-valid"]')).toBeTruthy();
-  expect(document.querySelector('[data-node-id="observes-valid"]')).toBeTruthy();
+  expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
+  expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Expand observes' }));
   await user.click(screen.getByRole('button', { name: 'Expand unverifiedAccountCredentials' }));
-  expect(document.querySelector('[data-node-id="demonstrates-account"]')).toBeTruthy();
+  expect(document.querySelector('[data-relation="demonstrates"]')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Expand demonstrates' }));
   expect(document.querySelector('[data-node-id="class-account"]')).toBeTruthy();
 });
@@ -1304,7 +1279,7 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'explorer_trees') {
     const picked = body.filter as { practices?: string[]; types?: string[]; violations?: boolean };
     shownViolations = Boolean(picked.violations);
-    return treesFor(picked.practices ?? [], picked.types ?? [], shownViolations).map(opened).map(sent);
+    return treesFor(picked.practices ?? [], picked.types ?? [], shownViolations).map(opened).map((tree) => sent(tree));
   }
   if (operation === 'explorer_branch') {
     const picked = body.filter as { practices?: string[]; types?: string[]; violations?: boolean };
@@ -1414,8 +1389,9 @@ function violationTree(node: Entry): Entry {
 // A rule as the fixtures write it: its slug and status, and the violations it found.
 type FixtureRule = { slug: string; status: string; violations?: { rule: string; message: string; location: string; line: number; end_line: number }[] };
 
-// An explorer entry as the fixtures write it: the node, the entries below it, and the rules its node runs.
-type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; children_left_out?: number };
+// An explorer entry as the fixtures write it: the node, the entries below it, the rules its node runs, and the kind of
+// the relationship edge that places it, when one does.
+type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; edge?: string; children_left_out?: number };
 
 // An entry as Python's explorer answers send it: the entries below it, each closed, keeping its rules and counting the
 // entries it left out, which explorer_branch answers.
@@ -1428,10 +1404,11 @@ const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
 
 // An entry as the explorer sends it: the node, as every view is sent a node, with its label, the entries below it and
 // the rules its node runs.
-function sent(entry: Entry): unknown {
-  const { type, name, node_id, children, rules, children_left_out } = entry;
+function sent(entry: Entry, parent = ''): unknown {
+  const { type, name, node_id, children, rules, edge, children_left_out } = entry;
+  const placedBy = edge ? { kind: edge, display: 'grouped', parent, child: node_id, facts: {} } : null;
   const sentRules = (rules ?? []).map((rule) => ({ body: '', scope: 'paths', requires_judge: false, violations: [], ...rule }));
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), rules: sentRules, metrics: [], children_left_out: children_left_out ?? 0 };
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, metrics: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.
@@ -1469,10 +1446,8 @@ function rowsFor(practices: string[], types: string[], violations = false) {
   const trees: Record<string, Entry> = { clean_engineering: engineeringTree, ddd: domainTree, stories: storiesTree };
   const rows: { practice: string; type: string; name: string; node_id: string; ancestors: string[]; children: string[] }[] = [];
   const walk = (node: Entry, practice: string) => {
-    const holder = node.type === node.name;
     const violating = (node.rules ?? []).some((rule) => rule.status === 'violating');
     if (
-      !holder &&
       node.type !== 'Practice' &&
       (types.length === 0 || types.includes(node.type)) &&
       (!violations || violating)

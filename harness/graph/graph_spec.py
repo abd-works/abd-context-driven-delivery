@@ -47,16 +47,15 @@ def tree_names(node: dict) -> list[str]:
 
 def tree_count(node: dict, type: str) -> int:
     """Distinct nodes of this type written by serialize. A relationship copy shares the home id."""
-    return len({node_sent(item).get("node_id") for item in walk_tree(node) if node_sent(item).get("type") == type and node_sent(item).get("type") != node_sent(item).get("name")})
+    return len({node_sent(item).get("node_id") for item in walk_tree(node) if node_sent(item).get("type") == type})
 
 
 def owned_types(node: dict, practice: str) -> set[str]:
-    """Types of this practice's nodes in the serialized tree. Holders are named for their kind."""
+    """Types of this practice's nodes in the serialized tree."""
     return {
         node_sent(item).get("type")
         for item in walk_tree(node)
         if node_sent(item).get("type") not in {None, "Practice"}
-        and node_sent(item).get("type") != node_sent(item).get("name")
         and str(node_sent(item).get("node_id") or "").startswith(f"{practice}:")
     }
 
@@ -94,11 +93,21 @@ def _is_type(item: dict, type: str) -> bool:
     return node_sent(item).get("type") == type
 
 
-def tree_with(node: dict, type: str, child_name: str) -> dict:
+def related(entry: dict, kind: str) -> list[dict]:
+    """The entries below entry an edge of kind puts there, each carrying that edge."""
+    return [child for child in entry.get("children") or [] if (child.get("edge") or {}).get("kind") == kind]
+
+
+def related_names(entry: dict, kind: str) -> list[str]:
+    return [node_sent(child)["name"] for child in related(entry, kind)]
+
+
+def tree_with(node: dict, type: str, kind: str) -> dict:
+    """The first entry of type with an entry below it that an edge of kind puts there."""
     for item in walk_tree(node):
-        if _is_type(item, type) and any(node_sent(child).get("name") == child_name for child in item.get("children") or []):
+        if _is_type(item, type) and related(item, kind):
             return item
-    raise AssertionError(f"no {type} with {child_name}")
+    raise AssertionError(f"no {type} with {kind}")
 
 
 def tree_by_id(node: dict, node_id: str) -> dict:
@@ -127,11 +136,11 @@ def _rule_names(entry: dict) -> list[str]:
     return [rule["slug"] for rule in entry["rules"]]
 
 
-def typed_child(node: dict, holder: str, type: str) -> dict:
-    for child in tree_child(node, holder).get("children") or []:
+def typed_child(node: dict, kind: str, type: str) -> dict:
+    for child in related(node, kind):
         if node_sent(child).get("type") == type:
             return child
-    raise AssertionError(f"missing {type} under {holder}")
+    raise AssertionError(f"missing {type} by {kind}")
 
 
 _STORY_FOLDER = "tests/onboard-a-customer/authenticate-user"
@@ -283,7 +292,7 @@ with description("a graph"):
                 expect(tree_names(self.account)).to(contain("register"))
 
             with it("should include properties on AccountCredentials"):
-                expect(tree_names(self.account)).to(contain("properties"))
+                expect(related(self.account, "properties")).not_to(equal([]))
 
             with it("should leave the belongsTo back-edge out of AccountCredentials' tree"):
                 expect(tree_names(self.account)).not_to(contain("belongsTo"))
@@ -312,17 +321,9 @@ with description("a graph"):
                     expect(node_sent(self.property)["type"]).to(equal("Property"))
 
                 with it("should parent the parameter on its operation through hasParameter"):
-                    parameter = None
-                    for item in walk_tree(self.clean_tree):
-                        if node_sent(item).get("type") != "Operation":
-                            continue
-                        for holder in item.get("children") or []:
-                            if node_sent(holder).get("name") != "hasParameter":
-                                continue
-                            for child in holder.get("children") or []:
-                                if node_sent(child).get("name") == "validationCode":
-                                    parameter = child
-                    expect(node_sent(parameter)["type"]).to(equal("Parameter"))
+                    parameters = [child for item in walk_tree(self.clean_tree) if node_sent(item).get("type") == "Operation"
+                                  for child in related(item, "hasParameter") if node_sent(child).get("name") == "validationCode"]
+                    expect(node_sent(parameters[-1])["type"]).to(equal("Parameter"))
 
             with context("with the register operation"):
                 with before.all:
@@ -658,7 +659,11 @@ with description("a graph"):
 
                 with it("should place that step back under the operation, under invokedBy"):
                     operation = tree_by_id(self.clean_tree, node_sent(self.invoked)["node_id"])
-                    expect(tree_names(tree_child(operation, "invokedBy"))).to(contain(node_sent(self.invoking_step)["name"]))
+                    expect(related_names(operation, "invokedBy")).to(contain(node_sent(self.invoking_step)["name"]))
+
+                # A relationship is the edge each entry below the step carries, never a made-up entry named for its kind.
+                with it("should send no entry named for the relationship"):
+                    expect([node_sent(child)["name"] for child in self.invoking_step["children"]]).not_to(contain("invokes"))
 
             with context("with a then step that observes an example"):
                 with before.all:
@@ -668,8 +673,8 @@ with description("a graph"):
                 with it("should place that example under observes"):
                     expect(node_sent(self.observed)["type"]).to(equal("Example"))
 
-                with it("should parent observes on the step"):
-                    expect(node_sent(tree_child(self.observing_step, "observes"))["name"]).to(equal("observes"))
+                with it("should send the observes edge from the step with the example"):
+                    expect(self.observed["edge"]["parent"]).to(equal(node_sent(self.observing_step)["node_id"]))
 
             with context("with an example that demonstrates a class"):
                 with before.all:
@@ -681,7 +686,7 @@ with description("a graph"):
 
                 with it("should place that example back on the class"):
                     class_node = tree_by_id(self.clean_tree, node_sent(self.demonstrated)["node_id"])
-                    expect(tree_names(tree_child(class_node, "demonstratedThrough"))).to(contain(node_sent(self.demonstrating)["name"]))
+                    expect(related_names(class_node, "demonstratedThrough")).to(contain(node_sent(self.demonstrating)["name"]))
 
             with context("with an example retrieved using a property"):
                 with before.all:
@@ -692,7 +697,7 @@ with description("a graph"):
                     expect(str(node_sent(self.retrieved)["node_id"]).startswith("clean_engineering:Property:")).to(equal(True))
 
                 with it("should parent retrievedUsing on the example"):
-                    expect(node_sent(tree_child(self.retrieving, "retrievedUsing"))["name"]).to(equal("retrievedUsing"))
+                    expect(self.retrieved["edge"]["parent"]).to(equal(node_sent(self.retrieving)["node_id"]))
 
             with context("with the practice selected"):
                 with before.all:
@@ -1110,7 +1115,7 @@ with description("a scenario"):
             self.step.tree.populate()
 
         with it("should keep that call order under the step"):
-            names = tree_names(tree_child(data_of(self.step.tree.serialize()), "invokes"))
+            names = related_names(data_of(self.step.tree.serialize()), "invokes")
             expect(names).to(equal([self.later.name, self.earlier.name]))
 
 
