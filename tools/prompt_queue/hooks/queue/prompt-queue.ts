@@ -688,7 +688,17 @@ export async function queueContext($: EngineInterface, sentId = ''): Promise<str
     return undefined
   }
   const instructions = (await read($, isPlanSeen)) ? QUEUE_INSTRUCTIONS : `${QUEUE_INSTRUCTIONS} ${KEEP_STEPS_YOURSELF}`
-  return [instructions, '', ...prompts.map((prompt, place) => `${place + 1}. [${prompt.id}] ${prompt.text}${attachedNote(prompt)}`)].join('\n')
+  return [instructions, '', ...prompts.map((prompt, place) => `${place + 1}. [${prompt.id}] ${prompt.text}${attachedNote(prompt)}`), ...unplannedNote(prompts)].join('\n')
+}
+
+/** The cards still to do that have no steps, named so the agent plans each with prompt-queue.set_steps before working
+ * it: a card with no steps shows nothing of where its work stands. */
+function unplannedNote(prompts: QueuedPrompt[]): string[] {
+  const unplanned = prompts.filter(prompt => (prompt.steps ?? []).length === 0)
+  if (unplanned.length === 0) {
+    return []
+  }
+  return ['', `No steps yet: ${unplanned.map(prompt => `[${prompt.id}]`).join(', ')}. Give each its major steps, five at most, with prompt-queue.set_steps (all pending) before you work it.`]
 }
 
 /** The files queued with a prompt, as the agent reads them beside it, to open when it takes the prompt. */

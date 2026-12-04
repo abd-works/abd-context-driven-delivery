@@ -616,9 +616,14 @@ class PromptQueue:
 
     @mcp
     @agent_tool
-    def add(self, text: str) -> PromptQueue:
-        """Queue text at the bottom of this chat's prompt queue, to be sent after every prompt already on it. A slash command queued runs as that command. Text that is only spaces queues nothing."""
-        return self.add_all([text])
+    def add(self, text: str, steps: list[str] | None = None) -> PromptQueue:
+        """Queue text at the bottom of this chat's prompt queue, to be sent after every prompt already on it, with steps, when given, as its planned steps, in order, each not started: plan a card's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces queues nothing."""
+        with self._file.held():
+            added = self._new_prompts([text])
+            for prompt in added:
+                if steps:
+                    prompt.plan([{"text": step, "state": "pending"} for step in steps])
+            return self._keep([*self.prompts, *added])
 
     @mcp
     @agent_tool

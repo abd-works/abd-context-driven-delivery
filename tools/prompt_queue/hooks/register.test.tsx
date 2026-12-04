@@ -703,6 +703,23 @@ const PASTED_LIST = [
   '7. No story tests for the three Choose Session And Practice Roots scenarios.',
 ].join(String.fromCharCode(10))
 
+test('a prompt carries the queue naming every card with no steps yet, for the agent to plan before working it', async ($, on) => {
+  seedQueue(on, false, '', [
+    { id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] },
+    { id: 'b', text: 'Run the unit tier' },
+  ] as Prompt[], true)
+  const carried: (readonly string[] | undefined)[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(e.context)
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+
+  const queueBlock = carried[0]?.find(block => block.includes(QUEUE_HEADING)) ?? ''
+  expect([queueBlock.includes('No steps yet: [b]'), queueBlock.includes('[a],')]).toEqual([true, false])
+})
+
 test('/queue given a pasted list queues each item in order, without asking the model', async ($, on) => {
   const store = seedQueue(on, false, '', [])
   let isModelAsked = false
@@ -722,6 +739,30 @@ test('/queue given a pasted list queues each item in order, without asking the m
       'No story tests for the three Choose Session And Practice Roots scenarios.',
     ],
     false,
+  ])
+})
+
+// Seen 2026-12-04 (pml-web): a goal followed by its parts became a card per line, none with steps, and the goal was lost.
+const GOAL_WITH_PARTS = [
+  'Make the canvas walk trustworthy',
+  '- wait for the mounted view to settle',
+  '- list every example value it did not find',
+].join(String.fromCharCode(10))
+
+test('/queue given a goal followed by its parts asks the model to place it, goal line and all, as cards with steps', async ($, on) => {
+  const store = seedQueue(on, false, '', [])
+  const asked: string[] = []
+  on('model.fork', (_, e) => {
+    asked.push((e as { prompt: string }).prompt)
+    return { value: { isAnswered: true, text: '[{"card": "Make the canvas walk trustworthy", "steps": ["Wait for the view", "List missing values"]}]', usage: NO_USAGE } }
+  })
+
+  await $.command.run({ command: 'queue', args: GOAL_WITH_PARTS, origin: { kind: 'composer' }, presentation: TERMINAL })
+  const queued = store.prompts as { text: string; steps?: { text: string }[] }[]
+
+  expect([asked[0]?.includes('Make the canvas walk trustworthy'), queued.map(prompt => [prompt.text, prompt.steps?.length])]).toEqual([
+    true,
+    [['Make the canvas walk trustworthy', 2]],
   ])
 })
 
