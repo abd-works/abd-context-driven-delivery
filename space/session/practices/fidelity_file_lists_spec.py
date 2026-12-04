@@ -91,3 +91,27 @@ with description("the specs a BDD fidelity lists in a session whose graph reads 
 
     with it("should list the spec with bodies at development"):
         expect(_listed(self.session, "development")).to(equal(["work/shop/shelf_spec.py"]))
+
+
+# Two patterns a fidelity declares for one format can both find one file, as Stories' scenarios declare a story test
+# both below a sub-epic and below an epic: the page lists that file once, as one tab.
+with description("the story tests the Stories scenarios fidelity lists in a session") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-once-")).resolve()
+        (self.repo / ".git").mkdir()
+        work = self.repo / "work"
+        story_test = work / "story_tests" / "fill-cart" / "add-books" / "add_book_to_cart_story.test.md"
+        story_test.parent.mkdir(parents=True)
+        story_test.write_text("# Add Book To Cart\n\n## Scenario: Add a book\n\nGiven a cart\nWhen the shopper adds a book\nThen the cart holds it\n", encoding="utf-8")
+        Sessions(self.repo).switch("alpha", work, create=True)
+        written = Sessions(self.repo).current().practice("stories").fidelities["scenarios"].session_output.written
+        self.markdown = [entry.path.replace("\\", "/") for entry in written.files()["markdown"]]
+
+    with after.all:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with context("with a story test that two of its declared markdown patterns find"):
+        with it("should list the story test once"):
+            expect(self.markdown).to(equal(["work/story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"]))

@@ -550,10 +550,7 @@ class WrittenFiles:
         changed = cache(self._session.session_files.branch_changes.files)
         output_paths = self._listed_paths()
         found = self._found_by_pattern(self._listed(path) for paths in output_paths.values() for path in paths)
-        return {
-            label: [entry for path in paths for entry in self._declared_files(label, path, changed, found)]
-            for label, paths in output_paths.items()
-        }
+        return {label: _once_each(entry for path in paths for entry in self._declared_files(label, path, changed, found)) for label, paths in output_paths.items()}
 
     def _found_by_pattern(self, declared: Iterable[DeclaredFile]) -> dict[str, list[Path]]:
         """The files each pattern among declared finds in the session's checkout, by its glob, all searched in one go; a
@@ -838,6 +835,15 @@ def publication_of(file: Path) -> Publication:
     version = file.parent.parent
     versions = CanvasVersions(version.parent)
     return Publication(versions.published.of(version.name) or "", DESIGN_CANVAS_KIND, versions.version_named(version.name).title)
+
+
+def _once_each(entries: Iterable[FileEntry]) -> list[FileEntry]:
+    """entries with each file once, where it is first listed: two patterns a fidelity declares for one format, such as a
+    story test below a sub-epic and below an epic, can both find one file, and a page shows each file as one tab."""
+    kept: dict[str, FileEntry] = {}
+    for entry in entries:
+        kept.setdefault(entry.path, entry)
+    return list(kept.values())
 
 
 class FidelityFormats:
