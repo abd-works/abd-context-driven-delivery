@@ -156,9 +156,29 @@ def assert_stories_files_pair(slug: str) -> None:
     RulePair(BY_SLUG[slug], RuleFixture(Stories, faulty, beside=_CODE_READ), RuleFixture(Stories, repaired, beside=_CODE_READ)).check()
 
 
+# A story map whose second story carries the identity given, the first story's (000003) when copied.
+_IDENTIFIED_MAP = (
+    "# (E) Sell Books <!-- id:ep-000001 -->\n"
+    "## (E) Take Orders <!-- id:ep-000002 -->\n"
+    "### (S) Customer --> Place Order <!-- id:st-000003 -->\n"
+    "### (S) Customer --> Cancel Order <!-- id:st-{cancel} -->\n"
+)
+
+
+def assert_formats_share_identity_pair() -> None:
+    """formats-share-identity flags a story that carries another story's identity, which a copied line makes, and
+    passes a map whose stories each carry their own."""
+    RulePair(
+        BY_SLUG["formats-share-identity"],
+        RuleFixture(Stories, {".context/story-map.md": _IDENTIFIED_MAP.format(cancel="000003")}),
+        RuleFixture(Stories, {".context/story-map.md": _IDENTIFIED_MAP.format(cancel="000004")}),
+    ).check()
+
+
 # What proves each rule flags its failing example and passes its repaired one, for the spec every practice shares: a
 # rule has a pair once its example folder holds a faulty and a repaired side, or it is written above.
 EXAMPLE_PAIRS = {
     **{slug: partial(assert_stories_example_pair, slug) for slug in BY_SLUG if _has_both_sides(slug)},
     **{slug: partial(assert_stories_files_pair, slug) for slug in FILE_PAIRS},
+    "formats-share-identity": assert_formats_share_identity_pair,
 }

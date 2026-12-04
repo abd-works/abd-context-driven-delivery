@@ -23,7 +23,7 @@ def _secret_loaded_after(statement: str) -> str:
 with description("the agent bdd practice"):
     with context("that is imported, as the MCP host does"):
         with it("should leave the agent's secrets out of the importing process"):
-            expect(_secret_loaded_after("import agent_bdd.agent_bdd")).to(equal("False"))
+            expect(_secret_loaded_after("import cdd_guidance.practices.agent_bdd.agent_bdd")).to(equal("False"))
 
     with context("that runs an agent for a spec"):
         # The secrets file is each checkout's own and often absent, so the spec writes one and loads it.

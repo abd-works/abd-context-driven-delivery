@@ -104,4 +104,18 @@ EXAMPLE_SOURCES: dict[str, tuple[str, str]] = {
     "shared-describe-subject": (_FAULT, _CLEAN),
 }
 # What proves each rule flags its failing example and passes its repaired one, for the spec every practice shares.
+# A spec whose second it block carries the identity given, the first block's (000002) when copied.
+_IDENTIFIED_SPEC = '''
+from mamba import description, it
+
+
+with description("a cart"):  # id:de-000001
+    with it("should total the book's price"):  # id:ob-000002
+        pass  # BDD: SIGNATURE
+
+    with it("should hold one line for the book"):  # id:ob-{line}
+        pass  # BDD: SIGNATURE
+'''
+EXAMPLE_SOURCES["formats-share-identity"] = (_IDENTIFIED_SPEC.format(line="000002"), _IDENTIFIED_SPEC.format(line="000003"))
+
 EXAMPLE_PAIRS = {slug: partial(assert_bdd_example_pair, slug) for slug in EXAMPLE_SOURCES}
