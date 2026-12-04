@@ -96,7 +96,7 @@ vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), sandbox);
 
 
 # Runs the rendered explorer's Component in one page with the screens' bundle loaded, as the canvas loads it, presses
-# the scenario's Test button, and answers each script the press adds to the page from the canvas's fixtures folder.
+# the scenario's Test button, shown first since the canvas hides it for now, and answers each script the press adds to the page from the canvas's fixtures folder.
 PRESS_TEST = """
 const fs = require('fs');
 const path = require('path');
@@ -117,6 +117,8 @@ class DCLogic { constructor() { this.props = {}; this.state = null; } setState(n
 const page = vm.createContext({ console, document, window, DCLogic });
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), page);
 const explorer = vm.runInContext(fs.readFileSync(0, 'utf8') + '; new Component();', page);
+// The Test button is hidden on the canvas until it runs Thens reliably (testControls); the press shows it first.
+explorer.testsShown = true;
 (async () => {
   await explorer.renderVals().rows.find((row) => row.is_scenario).test();
   const rows = explorer.renderVals().rows;
