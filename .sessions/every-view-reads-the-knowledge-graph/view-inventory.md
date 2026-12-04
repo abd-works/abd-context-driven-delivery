@@ -6,6 +6,8 @@ Ticket every-view-reads-the-knowledge-graph, 2026-11-30. Read from the code on b
 
 ## Headline
 
+Every **(ii)** entry below is marked done with the card and commit that moved it onto the graph (card 2e38a22a22a1, Bolt).
+
 | View | Associations from the graph | Own parsing that should be the graph |
 |---|---|---|
 | Graph app | Tree, relationships, rules, source, filters: all graph | Calls in source (`CallCatalog` regexes); heading folds |
@@ -28,10 +30,10 @@ Every node filter goes through the graph's `Filter` (card 7c138d1bbdb9): the Fil
 | Node source (file, text, lines) | GRAPH `graph.source` → `NodeSource`, `FileLines` | `explorer/source-pane.ts:276-291`; `explorer.py:245-291` | |
 | Filters: practice, node type, connector, rule, violations | GRAPH `filter_choices` + `Filter` | `filter/filter-selection.ts:204-220` | |
 | Overlays | GRAPH `set_overlays` | `explorer/overlays.ts:180-227` | |
-| **(ii)** Calls / class mentions in source text | OWN `CallCatalog` regexes (`MEMBER_CALL`, `BARE_CALL`, `variableTypes`), hard-coded `CLASS_KINDS` | `source/call-expansion.ts:41-283`; `SourceView.tsx:143-153` | `invokes` member → member (`clean_engineering/reading/call_links.py:164`) with a call-site line fact; `dependsOn`; `reading.class_types` |
-| **(ii)** Markdown heading folds | OWN regex `^(#{1,6})\s` | `source/source-folding.ts:14-59` | `Source` ranges of nodes read from headings |
-| (ii, minor) Decorator-aware unfold | OWN regex `^\s*@` | `source-folding.ts:62-74` | node range without decorators |
-| (ii, minor) Kind labels and icons | OWN `KIND_LABELS` map | `labels/kind-mark.tsx:4-60` | a display-label fact per practice node type |
+| **(ii)** Calls / class mentions in source text — **done**, card 4d7f40a13e27 (Nova), d59853642: `invokes` / `dependsOn` edges with their call-site line; CallCatalog deleted | OWN `CallCatalog` regexes (`MEMBER_CALL`, `BARE_CALL`, `variableTypes`), hard-coded `CLASS_KINDS` | `source/call-expansion.ts:41-283`; `SourceView.tsx:143-153` | `invokes` member → member (`clean_engineering/reading/call_links.py:164`) with a call-site line fact; `dependsOn`; `reading.class_types` |
+| **(ii)** Markdown heading folds — **done**, card 59bc0c70dc70 (Pike), 9485774a0: heading folds from the File node's sections | OWN regex `^(#{1,6})\s` | `source/source-folding.ts:14-59` | `Source` ranges of nodes read from headings |
+| (ii, minor) Decorator-aware unfold — **done**, card 59bc0c70dc70 (Pike), 137390ff0: folds the session's graph gives the file | OWN regex `^\s*@` | `source-folding.ts:62-74` | node range without decorators |
+| (ii, minor) Kind labels and icons — **done**, card 7f8b9ec61c8f (Bolt), a92664630: display-label fact of each practice | OWN `KIND_LABELS` map | `labels/kind-mark.tsx:4-60` | a display-label fact per practice node type |
 
 ## 2. Files app (`harness/files_app`, `space/session/files/*`)
 
@@ -41,15 +43,15 @@ Every node filter goes through the graph's `Filter` (card 7c138d1bbdb9): the Fil
 | Story-test step → invokes / observes callouts | GRAPH `edges.from_parent("invokes"/"observes")` | `session_file.py:304-329` | |
 | Callouts narrowed by the filter | GRAPH `Filter` (`FileViewFilter`) | `file_view_filter.py:165-216` | |
 | File → broken rules (chips, marks, Fix) | GRAPH saved graph / session graph | `session_file.py:375-461` | |
-| **(ii)** Markdown line → linked heading section (story → scenario, term → class), missing link / heading | OWN `_FILE_LINK`, `_HEADER_LINK` regexes + `MarkdownText.anchored_lines` | `session_file.py:36-40,335-373` | `names` / `namedBy` (built by `stories/model/term_links.py:106` from the same links), target node `Source`; story `places`; a new `links` edge for doc → doc links |
-| **(ii)** Code line → called operation / class | OWN `CallCatalog` (as Graph app) | `call-expansion.ts`; `files/file-view.tsx:119` | `invokes` + call-site line |
-| **(ii)** The line inside a step that names the target | OWN `StoryTestCode.line_naming`, `\bname\b` | `file_steps.py:25-87` | call-site line fact on `invokes` / `observes` |
-| **(ii)** Selected story's span stretched to its heading | OWN `NodeSpans._heading_above` re-reads headings, matches name | `node_spans.py:260-267` | the story node's `Source.start_line` is its heading |
-| **(ii)** Code folds | OWN `code-outline.ts` class/def regexes; graph `SessionFile.folds` is sent and never read | `files/code-outline.ts:8-50`; `file-source-view.tsx:45-53`; `session_file.py:285-302` | `SessionFile.folds` |
-| **(ii)** Markdown heading folds | OWN (as Graph app) | `source-folding.ts:14-59` | heading node ranges |
-| **(ii)** Heading anchors, three TS copies + Python | OWN | `drawio-link.ts:274-296`; `markdown-page.ts:185-199`; `rendered-callouts.ts:427-435` | node lookup by `Source` |
-| **(ii)** "Display violations" for a file/folder | OWN saved report files, `Report.within` | `space/kanban/ticket.py:749-751,961-966` | `return_nodes({paths, violations: true})` |
-| (ii, lower) File list → fidelity | OWN declared-output globs | `space/kanban/ticket_choices.py:44-62` | nodes' source files per practice and fidelity |
+| **(ii)** Markdown line → linked heading section (story → scenario, term → class), missing link / heading — **done**, card 59bc0c70dc70 (Pike), fcecea459 and 924e5445c: link callouts from `names` and `links` edges | OWN `_FILE_LINK`, `_HEADER_LINK` regexes + `MarkdownText.anchored_lines` | `session_file.py:36-40,335-373` | `names` / `namedBy` (built by `stories/model/term_links.py:106` from the same links), target node `Source`; story `places`; a new `links` edge for doc → doc links |
+| **(ii)** Code line → called operation / class — **done**, card 4d7f40a13e27 (Nova), d59853642: as the Graph app | OWN `CallCatalog` (as Graph app) | `call-expansion.ts`; `files/file-view.tsx:119` | `invokes` + call-site line |
+| **(ii)** The line inside a step that names the target — **done**, 3b1603aab: the line a step names its target on is the edge's `named_on` fact, read by the Stories reading (StepLines) | OWN `StoryTestCode.line_naming`, `\bname\b` | `file_steps.py:25-87` | call-site line fact on `invokes` / `observes` |
+| **(ii)** Selected story's span stretched to its heading — **done**, card 7f48ea901256 (Rivet), f61fd940f: the story's `headed_in` fact; `_heading_above` deleted | OWN `NodeSpans._heading_above` re-reads headings, matches name | `node_spans.py:260-267` | the story node's `Source.start_line` is its heading |
+| **(ii)** Code folds — **done**, card 59bc0c70dc70 (Pike), 137390ff0: `SessionFile.folds` read; code-outline regexes deleted | OWN `code-outline.ts` class/def regexes; graph `SessionFile.folds` is sent and never read | `files/code-outline.ts:8-50`; `file-source-view.tsx:45-53`; `session_file.py:285-302` | `SessionFile.folds` |
+| **(ii)** Markdown heading folds — **done**, card 59bc0c70dc70 (Pike), 9485774a0: as the Files app | OWN (as Graph app) | `source-folding.ts:14-59` | heading node ranges |
+| **(ii)** Heading anchors, three TS copies + Python — **done**, card ed66bf6eeaa0 (Pixel), ad977489a, and card 59bc0c70dc70 (Pike), 924e5445c: the session finds the heading an anchor names | OWN | `drawio-link.ts:274-296`; `markdown-page.ts:185-199`; `rendered-callouts.ts:427-435` | node lookup by `Source` |
+| **(ii)** "Display violations" for a file/folder — **done**, card 280246a17d86 (Sparky), c0de76efe: `ticket.violations_of` from the graph's nodes | OWN saved report files, `Report.within` | `space/kanban/ticket.py:749-751,961-966` | `return_nodes({paths, violations: true})` |
+| (ii, lower) File list → fidelity — **done**, card e74e14da7739 (Sparky), 0ce320769: FidelityFiles from the graph's nodes | OWN declared-output globs | `space/kanban/ticket_choices.py:44-62` | nodes' source files per practice and fidelity |
 | (i) Folder tree, canvas version name, rendered markdown, file language | OWN, presentation | `files/file-bar.ts`; `markdown-page.ts` | — |
 | Own filters: stage / practice / format chips, This session / All files, Rules / Cross-file toggles | OWN session guidance selection | `files/guidance-selector.ts`; `files-page.ts:180-294` | the node filter's practices / paths |
 
@@ -65,21 +67,21 @@ The TypeScript apps are thin clients over the Python tools (`cdd-routes.ts:10-13
 | Fidelity progress state, next action | OWN session-log text | `ticket.py:1125-1141,1245-1260` | — (workflow) |
 | Violations per rule (graph hits) | GRAPH saved `SavedGraph.violations` | `report.py:462-485` | |
 | Overlay choices, graph widget | GRAPH overlay registry; opens the Graph app | `ticket_choices.py:91-104`; `file-views-view.tsx:27-40` | |
-| **(ii)** Judged findings (rule, file, line) | OWN regexes on report markdown (`Judgment.from_report`) | `space/session/validation/validation_judgment.py:12-77`; `report.py:487-500` | judged findings saved as node violations in the saved graph |
-| **(ii)** Source lines around a violation | OWN `file.read_text()` | `harness/graph/violation.py:225-231` | `graph.source(node_id)` |
-| **(ii)** Fidelity → files; root files' fidelities; has output; format "made" | OWN declared-path globs, `holds`, `practice.claims` | `practice_session_output.py:526-685`; `ticket_choices.py:44-67`; `format_choice.py:30-68` | nodes' source files by practice and fidelity (`Node.source`, `fidelity_read_at`) |
-| (ii) Violations in a file or folder | OWN `Report.within` | `ticket.py:961-966` | `return_nodes({paths, violations: true})` |
+| **(ii)** Judged findings (rule, file, line) — **done**, card 280246a17d86 (Sparky), db0295fd7: judged findings saved as violations on the nodes they judge | OWN regexes on report markdown (`Judgment.from_report`) | `space/session/validation/validation_judgment.py:12-77`; `report.py:487-500` | judged findings saved as node violations in the saved graph |
+| **(ii)** Source lines around a violation — **done**, card c1328fab93b4 (Rivet), a7386ffba: `Source.numbered_lines` | OWN `file.read_text()` | `harness/graph/violation.py:225-231` | `graph.source(node_id)` |
+| **(ii)** Fidelity → files; root files' fidelities; has output; format "made" — **done**, card e74e14da7739 (Sparky), 0ce320769; UX files by content, card c277e8abcfa6 (Dash), 2326745d7 | OWN declared-path globs, `holds`, `practice.claims` | `practice_session_output.py:526-685`; `ticket_choices.py:44-67`; `format_choice.py:30-68` | nodes' source files by practice and fidelity (`Node.source`, `fidelity_read_at`) |
+| (ii) Violations in a file or folder — **done**, card 280246a17d86 (Sparky), c0de76efe | OWN `Report.within` | `ticket.py:961-966` | `return_nodes({paths, violations: true})` |
 | Filters: hide practices, practice switch, format chips, accepted violations | OWN guidance selection and report | `practice-grid-view.tsx:11-21`; `report.py:393-405` | — (selection, not node filters; checked on card 7c138d1bbdb9) |
 
 ## 4. Story editor (Story UI, `cdd_guidance/practices/stories/app`, `stories/model/story_map.py`)
 
 | Shown | Source | file:line | Replace with |
 |---|---|---|---|
-| **(ii)** Whole tree epic → sub-epic → story → scenario → step → examples, names, text, keyword, story type | OWN: `StoryMap.load` re-parses the file with the format adapter | `story_map.py:1425-1438`; `project_story_files.py:188-195` | Stories practice nodes and their child lists (`decomposedInto`, `scenarios`, `steps`, `examples`, `ands`) and facts. Edits still go through the model object |
-| **(ii)** Story → acceptance-test files | OWN: re-reads tests, matches by story name | `stories.py:139-143`; `opened_story_map.py:110-118`; `story_map.py:1088-1092` | the story node's `places` (the reading already merges tests onto stories, `graph_reading.py:218-245`) |
-| **(ii)** Ticket → stories in scope | OWN regex `^#+\s*Story:` on the idea file, name match | `space/session/idea_file.py:9,41-60`; `story_map.py:1496-1501` | no edge today; a ticket → story link resolved on the graph |
-| **(ii)** Increment → stories | OWN thin-slice markdown, name match | `markdown/nodes.py:366`; `story_map.py:504-561` | increment nodes and their story edges (check whether the reading has them) |
-| (ii, minor) Which file opens by default | OWN declared-path glob | `story_map.py:1440-1451` | the file the graph read the map from |
+| **(ii)** Whole tree epic → sub-epic → story → scenario → step → examples, names, text, keyword, story type — **done**, card 3205d50d09df (Bolt), 2d8baac58: `StoryMap.load` answers the graph's map; the save's map as read from the Stories reading, card 4db0ea1b4caa (Bolt), 4e49b967e | OWN: `StoryMap.load` re-parses the file with the format adapter | `story_map.py:1425-1438`; `project_story_files.py:188-195` | Stories practice nodes and their child lists (`decomposedInto`, `scenarios`, `steps`, `examples`, `ands`) and facts. Edits still go through the model object |
+| **(ii)** Story → acceptance-test files — **done**, card 75a7d12b6518 (Widget), ad977489a: story tests from the graph (`StoryTree.story_tests`) | OWN: re-reads tests, matches by story name | `stories.py:139-143`; `opened_story_map.py:110-118`; `story_map.py:1088-1092` | the story node's `places` (the reading already merges tests onto stories, `graph_reading.py:218-245`) |
+| **(ii)** Ticket → stories in scope — **done**, card 34df4f0329df (Quill), 25be3415f: ticket stories linked by identity | OWN regex `^#+\s*Story:` on the idea file, name match | `space/session/idea_file.py:9,41-60`; `story_map.py:1496-1501` | no edge today; a ticket → story link resolved on the graph |
+| **(ii)** Increment → stories — **done**, card d221d526716e (Bolt), 509007b2f: increments and their stories from the graph's increment edges | OWN thin-slice markdown, name match | `markdown/nodes.py:366`; `story_map.py:504-561` | increment nodes and their story edges (check whether the reading has them) |
+| (ii, minor) Which file opens by default — **done**, card 34df4f0329df (Quill), 25be3415f: the first story map file the graph read the map from | OWN declared-path glob | `story_map.py:1440-1451` | the file the graph read the map from |
 | Not shown: `names`, `shownOn`, `invokes`, `runBy`, violations | — | — | — |
 | Filters: ticket scope | GRAPH `Filter` `identities` (`OpenedStoryMap.in_scope`; `StoryMap.scope` sends each linked story and every epic above it; `EpicOnPage.within` keeps only what it names) | `opened_story_map.py`; `story-map-nodes.ts` | done, card 7c138d1bbdb9 |
 | Filters: increments, show scenarios, format toggles | OWN layout and guidance selection | `story-map-views.tsx:1003-1666` | — (where a story card is drawn, not which nodes) |
@@ -100,19 +102,19 @@ Root cause: `ProjectStoryCanvas` reads the story map with `MarkdownStoryMap().re
 
 | Shown | Source | file:line | Replace with |
 |---|---|---|---|
-| **(ii)** Epic → sub-epic → story, scenario → steps, G/W/T text | OWN parsed story map | `project_story_canvas.py:225-233`; `story_canvas.py:375-427` | Stories child lists and step facts (populated) |
-| **(ii)** Story / scenario `path:line` | OWN `scenario.source`, `story_line()` regex | `project_story_canvas.py:52-58,235-251` | node `Source` |
-| **(ii)** Step / scenario / story → screen; screens a scenario derives; context panel | OWN `screen.lists(node)` over `ux.json` links (graph `shownOn` only when attached, never here) | `story_canvas.py:73-104,255-260,402-444,504-510` | `shownOn` / `shows*` (populated by `ux/model/graph_reading.py:301-302`) |
-| **(ii)** Step → domain term → class card (known case) | OWN `DomainTermLinks(line).targets()` + own path/anchor resolution | `class_cards.py:144-165` | `step.names` (populated by `term_links.py:106`), plus classes reached through `step.invokes` so a class the code calls without a linked term shows |
-| **(ii)** Class card title, stereotypes | OWN heading parse | `class_cards.py:45-55,167-186` | class node name and `stereotypes` fact (exist) |
-| **(ii)** Class card language (definition text) | OWN text above the first rule | `class_cards.py:45-55` | **new** class `description` fact (not in CE `graph_facts`, `base_class_model.py:100-109`) |
-| **(ii)** Class members grouped by `// concept` | OWN member-line parsing | `class_cards.py:72-87` | `class.participants` (in schema); **new** `concept` fact on members |
-| **(ii)** Class → other classes it names | OWN whole-word name match in the model section | `class_cards.py:62-70` | `dependsOn` / `relationships` / `associates`; confirm markdown models populate them |
-| **(ii)** Example tables → class | OWN markdown-table regexes, first model link | `example_tables.py:37-118` | `example.demonstrates` / `demonstratedThrough` (populated); confirm example rows carry their values as facts |
-| **(ii)** Step group → example rows it names | OWN case-folded name match | `example_tables.py:44-52` | `then.observes` (populated, Then steps only) |
-| **(ii)** Outline rows | OWN `scenario.examples` | `story_canvas.py:568-589` | `scenario.examples` child list |
-| **(ii)** Realization block text | OWN from the markdown parser | `story_canvas.py:528-529,549-550` | `step.invokes` (populated); block text is not a fact |
-| (ii, minor) Screen image | OWN `ux.json` | `story_canvas.py:341-356` | **new** screen `image` fact (`prototype` already is one) |
+| **(ii)** Epic → sub-epic → story, scenario → steps, G/W/T text — **done**, card d474cb9d8580 (Gizmo), d150f9a24 and 3b1603aab: StoryCanvasGraph draws the canvas from the Stories nodes | OWN parsed story map | `project_story_canvas.py:225-233`; `story_canvas.py:375-427` | Stories child lists and step facts (populated) |
+| **(ii)** Story / scenario `path:line` — **done**, card d474cb9d8580 (Gizmo), 0d0d1c093: `StoryCanvasGraph.place_of`, from each node's Source | OWN `scenario.source`, `story_line()` regex | `project_story_canvas.py:52-58,235-251` | node `Source` |
+| **(ii)** Step / scenario / story → screen; screens a scenario derives; context panel — **done**, card d474cb9d8580 (Gizmo), 3b1603aab: `StoryCanvasGraph.shown_on` through `shownOn` edges | OWN `screen.lists(node)` over `ux.json` links (graph `shownOn` only when attached, never here) | `story_canvas.py:73-104,255-260,402-444,504-510` | `shownOn` / `shows*` (populated by `ux/model/graph_reading.py:301-302`) |
+| **(ii)** Step → domain term → class card (known case) — **done**, 3b1603aab and card da62fd0aa788 (Dash), a19997795: ClassCards takes terms from `names` and `invokes` edges | OWN `DomainTermLinks(line).targets()` + own path/anchor resolution | `class_cards.py:144-165` | `step.names` (populated by `term_links.py:106`), plus classes reached through `step.invokes` so a class the code calls without a linked term shows |
+| **(ii)** Class card title, stereotypes — **done**, card da62fd0aa788 (Dash), a19997795: class name and `stereotypes` fact | OWN heading parse | `class_cards.py:45-55,167-186` | class node name and `stereotypes` fact (exist) |
+| **(ii)** Class card language (definition text) — **done**, card da62fd0aa788 (Dash), a19997795: class `description` fact | OWN text above the first rule | `class_cards.py:45-55` | **new** class `description` fact (not in CE `graph_facts`, `base_class_model.py:100-109`) |
+| **(ii)** Class members grouped by `// concept` — **done**, 9106499d0 and card da62fd0aa788 (Dash), a19997795: members grouped by the class's concept edges | OWN member-line parsing | `class_cards.py:72-87` | `class.participants` (in schema); **new** `concept` fact on members |
+| **(ii)** Class → other classes it names — **done**, card da62fd0aa788 (Dash), a19997795: the classes it works with from its association edges | OWN whole-word name match in the model section | `class_cards.py:62-70` | `dependsOn` / `relationships` / `associates`; confirm markdown models populate them |
+| **(ii)** Example tables → class — **done**, card da62fd0aa788 (Dash), a19997795: ExampleTables from the cards the graph gives | OWN markdown-table regexes, first model link | `example_tables.py:37-118` | `example.demonstrates` / `demonstratedThrough` (populated); confirm example rows carry their values as facts |
+| **(ii)** Step group → example rows it names — **done**, card da62fd0aa788 (Dash), a19997795: as example tables | OWN case-folded name match | `example_tables.py:44-52` | `then.observes` (populated, Then steps only) |
+| **(ii)** Outline rows — **done**, card d474cb9d8580 (Gizmo), d150f9a24: outline rows from the scenario's `examples` edges (GraphStoryParts) | OWN `scenario.examples` | `story_canvas.py:568-589` | `scenario.examples` child list |
+| **(ii)** Realization block text — **done**, card d474cb9d8580 (Gizmo), 3b1603aab: steps and their realizations made by GraphStoryParts from the graph | OWN from the markdown parser | `story_canvas.py:528-529,549-550` | `step.invokes` (populated); block text is not a fact |
+| (ii, minor) Screen image — **done**, card 4a0382dbede3 (Dash), 1a4b82826: the screen's drawing named by the UX map the graph keeps | OWN `ux.json` | `story_canvas.py:341-356` | **new** screen `image` fact (`prototype` already is one) |
 | (i) Head assets, `canvas_explorer.py`, screen files and sources, canvas and versions | OWN, plumbing / reading its own output | `story_canvas.py:461-490`; `canvas_explorer.py:113-134`; `screen_files.py`; `harness/design_canvas/*` | — |
 | Not shown: story → bounded context (`epic.uses`), class → stories that exercise it (`namedBy`, `invokedBy`, `demonstratedThrough`) | — | — | those edges exist |
 
@@ -121,9 +123,9 @@ Root cause: `ProjectStoryCanvas` reads the story map with `MarkdownStoryMap().re
 | Shown | Source | file:line | Replace with |
 |---|---|---|---|
 | (i) Story map bars, cards, actors; UX screens and controls; CE class cards; DDD context → aggregates | parsed source model | `diagram_story_map.py`; `ux/model/*/nodes.py`; `drawio_class_model.py`; `whiteboard_bounded_context_map.py` | — (format conversion) |
-| **(ii)** Story → its scenario / test file, epic / story → `story-map.md#anchor` | OWN `StoryMapLinks` globs files, matches slug or `story_line` regex | `stories/model/markdown/links.py:87-178,220-233`; `whiteboard/nodes.py:88-159`; `drawio/nodes.py:366-420` | node `Source` |
+| **(ii)** Story → its scenario / test file, epic / story → `story-map.md#anchor` — **done**, card 28fe572a99b5 (Rivet), 0d0d1c093: StoryMapLinks writes the places each part carries from its node (NodeLinks) | OWN `StoryMapLinks` globs files, matches slug or `story_line` regex | `stories/model/markdown/links.py:87-178,220-233`; `whiteboard/nodes.py:88-159`; `drawio/nodes.py:366-420` | node `Source` |
 | Story → screens | GRAPH `shownOn` via `Story.screens`, empty on a map read from file text; prototype path OWN | `story_map.py:1055-1062`; `links.py:143-164` | render from the graph-held map; screen `prototype` fact |
-| **(ii)** Class → its model heading or code line | OWN `ClassModelLinks` globs `*-model.md`, matches the heading's first word to the class name | `clean_engineering/model/diagram/class_links.py:42-77` | class node `Source` |
+| **(ii)** Class → its model heading or code line — **done**, card 28fe572a99b5 (Rivet), 0d0d1c093: ClassModelLinks writes each class's `node_place` | OWN `ClassModelLinks` globs `*-model.md`, matches the heading's first word to the class name | `clean_engineering/model/diagram/class_links.py:42-77` | class node `Source` |
 
 ## 8. Render action and adapters (`cdd_guidance/actions/render`)
 
@@ -132,7 +134,7 @@ Root cause: `ProjectStoryCanvas` reads the story map with `MarkdownStoryMap().re
 | (i) Source → model → target | adapter `parse` / `render` | `practice_formats.py:300-307,425-506`; `render.py:124-142` | — |
 | Saved graph as source | GRAPH (BDD only) | `source_files.py:61-65`; `bdd/bdd.py:47-55` | |
 | Canvas comment anchor → node, screens, scenario, story | GRAPH `StoryTree.of_graph`, `ShownPlaces(graph)` | `canvas_comment.py:78-145` | |
-| **(ii)** Canvas comment node → markdown file and line | OWN walks `StoryMapFiles`, matches stem and heading words | `canvas_comment.py:147-168,189-214` | node `Source` (the code-file branch already uses it, `:170-175`) |
+| **(ii)** Canvas comment node → markdown file and line — **done**, card 7f48ea901256 (Rivet), f61fd940f: the canvas comment reads each node's Source; the walk over story map files deleted | OWN walks `StoryMapFiles`, matches stem and heading words | `canvas_comment.py:147-168,189-214` | node `Source` (the code-file branch already uses it, `:170-175`) |
 
 ## 9. E2e walk report and its story map page (`harness/e2e_review/report`, `harness/e2e_review/e2e_story_tree.py`)
 
