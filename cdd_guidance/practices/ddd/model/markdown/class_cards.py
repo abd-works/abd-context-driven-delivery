@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
+from harness.markdown.identity_mark import IdentityMark
 
 CARD = "#### "
 # A building block's card writes no constructor line: its members start at the properties.
@@ -49,5 +50,5 @@ class CardSection:
 
     def lines(self) -> list[str]:
         card = self._card
-        heading = f"**{card.name}** «Repository»" if card.written_in_root else f"{CARD}{card.heading}"
+        heading = f"**{card.name}** «Repository»" if card.written_in_root else f"{CARD}{IdentityMark(card.heading).on(card.identity)}"
         return [heading, "", *_MEMBERS.lines_of(card, card.plain_properties), ""]

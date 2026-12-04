@@ -466,3 +466,38 @@ with description("DDD's reading of bounded contexts whose files link their aggre
 
         with it("should give that context the aggregates the domain model heads under its name, as it always has"):
             expect(aggregates_owned_by(self.fixture, "Ordering")).to(equal(["Order", "Shopping Cart"]))
+
+
+def _domain_model_naming_root(heading: str) -> str:
+    """The shop's domain model, its aggregate root's card headed as heading."""
+    return _SHOP_DOMAIN_MODEL.replace("#### Cart <<Aggregate Root>> <<Entity>>", heading)
+
+
+with description("DDD's reading of a domain model whose card and the code class it describes carry identities"):
+    with context("the card naming the class Basket and carrying the identity the class Cart carries"):
+        with before.all:
+            self.fixture = RuleFixture(
+                Ddd,
+                {
+                    "src/.context/domain-model.md": _domain_model_naming_root("#### Basket <<Aggregate Root>> <<Entity>> <!-- id:cl-c4rt01 -->"),
+                    "src/cart/cart.py": "@aggregate_root\nclass Cart:  # id:cl-c4rt01\n    def total(self) -> int:\n        return 1\n",
+                },
+            )
+            self.roots = blocks_of(self.fixture, "EntityRoot")
+
+        with it("should hold one root, read from the code"):
+            expect([root.source.file for root in self.roots]).to(equal(["src/cart/cart.py"]))
+
+        with it("should keep the document's card for the root as the root's place in markdown"):
+            expect(self.roots[0].places["markdown"].file if self.roots else None).to(equal("src/.context/domain-model.md"))
+
+    with context("the card naming the class Cart, as the code does, and carrying another identity"):
+        with it("should hold two roots, the code's and the card's"):
+            fixture = RuleFixture(
+                Ddd,
+                {
+                    "src/.context/domain-model.md": _domain_model_naming_root("#### Cart <<Aggregate Root>> <<Entity>> <!-- id:cl-0th3r1 -->"),
+                    "src/cart/cart.py": "@aggregate_root\nclass Cart:  # id:cl-c4rt01\n    def total(self) -> int:\n        return 1\n",
+                },
+            )
+            expect(sorted(root.source.file for root in blocks_of(fixture, "EntityRoot"))).to(equal(["src/.context/domain-model.md", "src/cart/cart.py"]))

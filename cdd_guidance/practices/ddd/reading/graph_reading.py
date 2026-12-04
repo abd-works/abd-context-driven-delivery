@@ -28,6 +28,7 @@ from harness.graph.practice_reading import PracticeReading, context_documents
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.markdown.markdown import MarkdownText
 from harness.graph.model_node import schema_sync_paused
+from harness.graph.same_nodes import same_node
 from harness.graph.skipped_folders import skips_folder
 
 from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDELITY, MODEL_FIDELITY
@@ -103,7 +104,7 @@ class BuildingBlock(Node):
 
     def __init__(self, practice: PracticeGuidance, tactical: TacticalClass, kind: str) -> None:
         oclass = tactical.oclass
-        super().__init__(practice, NodeIdentity(type=kind, node_id="", name=oclass.name), oclass.source)
+        super().__init__(practice, NodeIdentity(type=kind, node_id="", name=oclass.name, identity=oclass.identity), oclass.source)
         self.tactical = tactical
 
     @property
@@ -995,7 +996,7 @@ class _DescribedDomain:
         document.cards.place(oclass)
         start = aggregate.source.start_line
         location = Location(document.relative, oclass.line or start, oclass.end_line or start)
-        block = self._declared_block(aggregate, oclass.name)
+        block = self._declared_block(aggregate, oclass)
         if block is not None:
             block.written_at(location)
         else:
@@ -1006,11 +1007,12 @@ class _DescribedDomain:
         if kind == "EntityRoot":
             self._roots[key] = block
 
-    def _declared_block(self, aggregate: Node, name: str) -> Node | None:
-        """The building block called name the code declares in aggregate, which the document's card for it describes;
-        none when the code declares none."""
+    def _declared_block(self, aggregate: Node, card: OoadClass) -> Node | None:
+        """The building block the code declares in aggregate that card, the document's card, describes: the one
+        carrying the card's identity, whatever each names the class, else, when either carries none, the one of its
+        name (``same_node``); none when the code declares neither."""
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
-        return next((block for block in found if block.type in BLOCK_KINDS and block.name == name and not block.has_fact(DESCRIBED_FACT)), None)
+        return next((block for block in found if block.type in BLOCK_KINDS and same_node(block, card) and not block.has_fact(DESCRIBED_FACT)), None)
 
     def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
         """Each property the card declares, then each domain operation, under its block at the line that declares it, so
