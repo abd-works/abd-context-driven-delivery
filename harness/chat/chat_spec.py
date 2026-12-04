@@ -16,6 +16,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.mcp.tool_calls import HeldCall
 from harness.chat.chat import SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
 from harness.installation.data_class import data_of
 
@@ -63,7 +64,7 @@ with description("a chat") as self:
         with before.each:
             Chat.load(CHAT).check_in(is_busy=True, name="repo · first words")
             call = ToolCall.sent({"paths": ["src"]}, "C:\dev\repo", ToolRequest(tool="validate.validate", chat=ChatPointer(CHAT), answers_a_chat=True))
-            SlowCallRequest().send(call, 60)
+            SlowCallRequest().send(call, 60, [HeldCall("board.show", 52.0)])
             self.sent = Chat.load(CHAT).messages()[0]
 
         with it("should be sent the debug session's fix as a message it submits, even while its turn runs"):
@@ -71,6 +72,10 @@ with description("a chat") as self:
 
         with it("should be asked to diagnose and fix the call, naming the tool and how long it held the thread"):
             expect(self.sent.text).to(contain("/space-session-debug-session choice=fix", "validate.validate", "over 60 seconds", "py-spy dump --pid"))
+
+        # #136: the call told about may only have been slowed by another one that held the interpreter.
+        with it("should name the other calls running then, with how long each held its thread"):
+            expect(self.sent.text).to(contain("board.show (52 s)"))
 
     with context("with no chat checked in"):
         with it("should list no chats"):

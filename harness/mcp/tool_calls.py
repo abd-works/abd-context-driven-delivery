@@ -35,6 +35,18 @@ _REPORT_SECONDS = 0.25
 SLOW_CALL_SECONDS = 60.0
 
 
+@dataclass(frozen=True)
+class HeldCall:
+    """Another call running on the server when one is reported slow, and the seconds it has held its thread running
+    Python: the one that held the interpreter may be this one, and the call reported only slowed by it (#136)."""
+
+    tool: str
+    seconds: float
+
+
+Teller = Callable[[ToolCall, float, list[HeldCall]], None]
+
+
 class SlowCalls:
     """How the server tells a chat that one of its calls has held a server thread past its budget, so the chat finds
     the cause and fixes it: the one teller the module that reaches chats registers when it is imported
@@ -42,22 +54,23 @@ class SlowCalls:
     one (``SLOW_CALLS``); with no teller registered, nobody is told."""
 
     def __init__(self) -> None:
-        self._tell: Callable[[ToolCall, float], None] | None = None
+        self._tell: Teller | None = None
 
-    def tell_with(self, tell: Callable[[ToolCall, float], None] | None) -> Callable[[ToolCall, float], None] | None:
-        """Have tell(call, seconds) tell call's chat that call held its thread past seconds. Answers the teller it
-        replaces, so a caller that registers its own for a while can put that one back."""
+    def tell_with(self, tell: Teller | None) -> Teller | None:
+        """Have tell(call, seconds, others) tell call's chat that call held its thread past seconds while others ran
+        beside it. Answers the teller it replaces, so a caller that registers its own for a while can put that one
+        back."""
         replaced, self._tell = self._tell, tell
         return replaced
 
-    def tell(self, call: ToolCall, seconds: float) -> None:
+    def tell(self, call: ToolCall, seconds: float, others: list[HeldCall]) -> None:
         """Tell call's chat, when a teller is registered. A teller that cannot reach the chat, because the chat has gone
         or its folder cannot be written, is logged, since the server's event loop runs this and must go on answering
         every chat."""
         if self._tell is None:
             return
         try:
-            self._tell(call, seconds)
+            self._tell(call, seconds, others)
         except (OSError, LookupError):
             logger.exception("could not tell chat %s that %s held a server thread past %g seconds", call.chat_id, call.request.tool, seconds)
 
@@ -225,6 +238,8 @@ class _ToolCalls:
         # The run each caller told its call is still running will ask for again, kept until that caller hears its
         # outcome: an outcome dropped before then is a run started again, which answers "still running" once more.
         self._promised: dict[str, _RunningCall] = {}
+        # Every run not yet ended, so a chat told its call is slow also hears what else was running then.
+        self._running: set[_RunningCall] = set()
 
     async def run(self, call: ToolCall, seconds: float, reporter: Reporter | None) -> SentValue | _StillRunning:
         """The work's value for call, run on a worker thread with reporter for its progress, waiting up to seconds. An
@@ -244,6 +259,7 @@ class _ToolCalls:
 
     def _start(self, call: ToolCall, reporter: Reporter | None, budget: float) -> _RunningCall:
         running = _RunningCall(call, reporter)
+        self._running.add(running)
         running.start(self._work, self._end, self._held_too_long, budget)
         return running
 
@@ -254,9 +270,11 @@ class _ToolCalls:
         if not call.request.answers_a_chat or call.request.tool in self._told:
             return
         self._told.add(call.request.tool)
-        SLOW_CALLS.tell(call, budget)
+        others = [HeldCall(other.call.request.tool, other.seconds_held) for other in list(self._running) if other is not running and not other.has_ended]
+        SLOW_CALLS.tell(call, budget, others)
 
     def _end(self, running: _RunningCall) -> None:
+        self._running.discard(running)
         running.end()
         if not running.callers_waiting:
             running.log_unheard_failure()

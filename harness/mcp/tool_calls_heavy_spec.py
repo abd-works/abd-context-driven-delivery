@@ -32,7 +32,7 @@ with description("a chat's call that waits on a worker process past the budget")
 
     with before.each:
         self.told = []
-        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds: self.told.append((call.request.tool, seconds)))
+        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds, _others: self.told.append((call.request.tool, seconds)))
         calls = _ToolCalls(_waits_on_a_worker, budget=BUDGET_SECONDS)
         call = ToolCall.sent({"paths": ["src"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True))
 
