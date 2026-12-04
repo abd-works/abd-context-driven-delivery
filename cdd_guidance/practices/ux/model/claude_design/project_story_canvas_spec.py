@@ -41,7 +41,7 @@ SCENARIOS = """# Story: Order Plan
 """
 
 UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_names": ["Order Plan"], "image": "", "prototype": "",
+    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
 
@@ -376,14 +376,16 @@ _TWO_PLANS = "Order Plan › Customer orders two plans › "
 # The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
 # the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_names": ["Order Plan"], "state": {"page": "plans"},
-     "step_names": [{"step": _TWO_PLANS + 'the **Customer** orders the "Ace" plan', "state": {"page": "plans", "sheet": "ace"}},
-                    _TWO_PLANS + 'the order holds the "Ace" plan',
-                    {"step": _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', "state": {"page": "order", "cartOpen": True}},
-                    "Order Plan › Customer orders a plan › the **Customer** orders {example}",
-                    {"step": "Order Plan › Customer orders a plan › the cart shows {outcome}", "state": {"page": "order"},
-                     "examples": {"a plan no longer sold": {"page": "plans", "error": "unsold"}}}]},
-    {"name": "browse-plans", "slug": "browse-plans", "story_names": []}]}
+    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "state": {"page": "plans"},
+     "step_keys": [_TWO_PLANS + 'the **Customer** orders the "Ace" plan', _TWO_PLANS + 'the order holds the "Ace" plan',
+                   _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans',
+                   "Order Plan › Customer orders a plan › the **Customer** orders {example}",
+                   "Order Plan › Customer orders a plan › the cart shows {outcome}"],
+     "step_states": [{"step": _TWO_PLANS + 'the **Customer** orders the "Ace" plan', "state": {"page": "plans", "sheet": "ace"}},
+                     {"step": _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', "state": {"page": "order", "cartOpen": True}},
+                     {"step": "Order Plan › Customer orders a plan › the cart shows {outcome}", "state": {"page": "order"},
+                      "examples": {"a plan no longer sold": {"page": "plans", "error": "unsold"}}}]},
+    {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
 
 
 with description("a project's story screens, placed from the UX map on the knowledge graph") as self:
@@ -468,7 +470,7 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "theme": "dark",
                                           "root_class": "shop-screen", "size": "100%,844px"},
                      "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
                      "screens": [{**PLACED_UX_MAP["screens"][0]},
-                                 {"name": "check-out", "slug": "check-out", "story_names": ["Order Plan"], "state": {"page": "pay"},
+                                 {"name": "check-out", "slug": "check-out", "story_keys": ["Order Plan"], "state": {"page": "pay"},
                                   "view": "CheckOutScreen"}]}
 
 

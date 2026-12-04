@@ -7,29 +7,41 @@
   "object_references": [
     "domain/order.js"
   ],
-  "notes": [
-    "Keep chrome shared across tabs --> always"
-  ],
-  "invariants": [
-    "Tab states are separate screens"
-  ],
+  "context": {
+    "type": "UxContext",
+    "identity": "",
+    "name": "context",
+    "notes": [
+      "Keep chrome shared across tabs --> always"
+    ],
+    "invariants": [
+      "Tab states are separate screens"
+    ]
+  },
+  "position_settings": [],
+  "theme": "",
+  "prototype_screen": {},
+  "production_views": {},
   "screens": [
     {
+      "type": "Screen",
+      "identity": "",
       "name": "Catalog",
       "slug": "catalog",
       "layout": "stack",
       "description": "Browse products",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Browse Product Catalog"
       ],
-      "scenario_names": [
+      "scenario_keys": [
         "Browse Product Catalog \u203a Products are listed"
       ],
-      "step_names": [
+      "step_keys": [
         "Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog"
       ],
+      "step_states": [],
       "domain_terms": [
         "Product"
       ],
@@ -38,12 +50,18 @@
       ],
       "image": "screens/catalog.png",
       "prototype": "screens/catalog.dc.html",
+      "view": "",
+      "state": {},
       "regions": [
         {
+          "type": "Region",
+          "identity": "",
           "name": "product list",
           "area": "body",
           "controls": [
             {
+              "type": "Control",
+              "identity": "",
               "name": "Browse",
               "control_type": "button",
               "label": "Browse <all>",
@@ -51,29 +69,36 @@
               "states": [
                 "primary"
               ],
-              "story_names": [],
-              "scenario_names": [],
-              "step_names": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
+                  "identity": "",
                   "name": "open cart",
                   "trigger": "click",
                   "effect": "shows the cart",
-                  "destination": "Cart"
+                  "destination": {
+                    "name": "Cart"
+                  }
                 }
               ]
             },
             {
+              "type": "StoryDemoControl",
+              "identity": "",
               "name": "Products",
               "control_type": "bound-list",
               "label": "Products",
               "bound_field": "catalog.products",
               "states": [],
-              "story_names": [],
-              "scenario_names": [],
-              "step_names": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "step_keys": [],
+              "step_states": [],
               "interactions": [],
-              "kind": "StoryDemoControl",
               "story_steps": [
                 {
                   "kind": "given",
@@ -95,51 +120,71 @@
       ]
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "Cart",
       "slug": "cart",
       "layout": "sidebar",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [],
-      "scenario_names": [],
-      "step_names": [],
+      "story_keys": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "",
       "prototype": "",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "Cart - Saved",
       "slug": "cart-saved",
       "layout": "",
       "description": "",
-      "chrome_of": "Cart",
+      "chrome_of": {
+        "name": "Cart"
+      },
       "inactive_tabs": [
         "Current"
       ],
-      "story_names": [],
-      "scenario_names": [],
-      "step_names": [],
+      "story_keys": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "",
       "prototype": "",
+      "view": "",
+      "state": {},
       "regions": []
     }
   ],
   "transitions": [
     {
+      "type": "Transition",
+      "identity": "",
       "name": "opens cart",
-      "from_screen": "Catalog",
-      "to_screen": "Cart",
+      "from_screen": {
+        "name": "Catalog"
+      },
+      "to_screen": {
+        "name": "Cart"
+      },
       "trigger": "opens cart",
       "nav_type": "action"
     }
   ],
   "content_types": [
     {
+      "type": "ContentType",
+      "identity": "",
       "name": "Product",
       "hierarchy": "Catalog > Product",
       "key_actions": [
@@ -149,11 +194,17 @@
   ],
   "nav_components": [
     {
+      "type": "NavComponent",
+      "identity": "",
       "name": "Top nav",
       "ux_type": "top nav",
       "destinations": [
-        "Catalog",
-        "Cart"
+        {
+          "name": "Catalog"
+        },
+        {
+          "name": "Cart"
+        }
       ]
     }
   ]

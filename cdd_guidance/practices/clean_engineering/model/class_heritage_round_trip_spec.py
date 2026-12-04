@@ -151,7 +151,7 @@ with description("a source the class model cannot read"):
         with it("should raise UnreadableSource, as every other format does"):
             expect(lambda: JsonCleanEngineeringModel().parse("{\"modules\": [")).to(raise_error(UnreadableSource))
 
-    with context("JSON that holds neither modules nor classes"):
+    with context("JSON that holds no modules"):
         with it("should raise UnreadableSource rather than read an empty model"):
             expect(lambda: JsonCleanEngineeringModel().parse("{\"name\": \"shop\"}")).to(raise_error(UnreadableSource))
 

@@ -1,8 +1,12 @@
-"""JSON channel for the CleanEngineering model."""
+"""JSON channel for the CleanEngineering model.
+
+A JSON class model is a straight port of the model: each record is what the model's own ``as_record`` writes, under the
+model's field names, nested as the model nests them (child modules under their module, parameters under their operation,
+a property's relationship on the property), and it reads back everything it writes."""
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
@@ -12,31 +16,19 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 )
 from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
-from cdd_guidance.practices.clean_engineering.model.operation import Operation
-from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
+from cdd_guidance.practices.clean_engineering.model.property import Invariant, Property
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import Written
 
-# One object of a JSON model document as the decoder gives it: the model, a module, a class, a member, or a
-# relationship, each keyed by the names `as_record` writes.
+# One object of a JSON model document as the decoder gives it: the model, a module, a class, a member, a parameter, or
+# a relationship, each keyed by the names `as_record` writes.
 JsonRecord = Dict[str, Any]
 
 
-class JsonProperty(Property):
-    @classmethod
-    def from_record(cls, record: JsonRecord) -> "JsonProperty":
-        loaded = cls(record["name"], type_hint=record.get("typeHint", ""))
-        loaded.description = record.get("description", "")
-        return loaded
-
-
-class JsonOperation(Operation):
-    @classmethod
-    def from_record(cls, record: JsonRecord) -> "JsonOperation":
-        loaded = cls(record["name"], return_type=record.get("returnType", ""))
-        loaded.take_parameters(record.get("parameters", []))
-        loaded.description = record.get("description", "")
-        return loaded
+def _invariants(record: JsonRecord) -> List[Invariant]:
+    """The invariants a member record lists, in their order."""
+    return [Invariant(text, order) for order, text in enumerate(record["invariants"], 1)]
 
 
 class JsonRelationship(Relationship):
@@ -44,10 +36,47 @@ class JsonRelationship(Relationship):
     def from_record(cls, record: JsonRecord) -> "JsonRelationship":
         return cls(
             target=record["target"],
-            kind=record.get("kind", ""),
-            cardinality=record.get("cardinality", ""),
-            description=record.get("description", ""),
+            kind=record["kind"],
+            cardinality=record["cardinality"],
+            description=record["description"],
+            sequential_order=record["sequential_order"],
+            label=record["label"],
+            details=dict(record["details"]),
         )
+
+
+class JsonParameter(Parameter):
+    @classmethod
+    def from_record(cls, record: JsonRecord) -> "JsonParameter":
+        return cls(record["name"], record["sequential_order"], record["type_hint"])
+
+
+class JsonProperty(Property):
+    @classmethod
+    def from_record(cls, record: JsonRecord) -> "JsonProperty":
+        loaded = cls(record["name"], record["sequential_order"], record["type_hint"])
+        loaded.description = record["description"]
+        loaded.access = record["access"]
+        loaded.stereotype = record["stereotype"]
+        loaded.cardinality = record["cardinality"]
+        loaded.origin = record["origin"]
+        loaded.is_static = record["is_static"]
+        loaded.invariants = _invariants(record)
+        loaded.callees = list(record["callees"])
+        loaded.relationship = JsonRelationship.from_record(record["relationship"]) if record["relationship"] else None
+        return loaded
+
+
+class JsonOperation(Operation):
+    @classmethod
+    def from_record(cls, record: JsonRecord) -> "JsonOperation":
+        loaded = cls(record["name"], record["sequential_order"], record["return_type"])
+        loaded.parameters = [JsonParameter.from_record(parameter) for parameter in record["parameters"]]
+        loaded.description = record["description"]
+        loaded.is_static = record["is_static"]
+        loaded.invariants = _invariants(record)
+        loaded.callees = list(record["callees"])
+        return loaded
 
 
 class JsonOoadClass(OoadClass):
@@ -62,20 +91,21 @@ class JsonOoadClass(OoadClass):
         return loaded
 
     @classmethod
-    def from_record(cls, record: JsonRecord, sequential_order: int) -> "JsonOoadClass":
-        loaded = cls(record["name"], record.get("sequentialOrder", sequential_order), record.get("intent", ""))
-        loaded.identity = str(record.get("id", "") or "")
-        loaded.collaborators = list(record.get("collaborators", []))
-        loaded.stereotypes = list(record.get("stereotypes", []))
-        loaded.bases = list(record.get("bases", []))
-        loaded.node_place = LinkTarget.from_record(record["place"]) if record.get("place") else None
-        members = [(JsonProperty.from_record(item), item.get("concept")) for item in record.get("properties", [])]
-        members.extend((JsonOperation.from_record(item), item.get("concept")) for item in record.get("operations", []))
+    def from_record(cls, record: JsonRecord) -> "JsonOoadClass":
+        loaded = cls(record["name"], record["sequential_order"], record["intent"])
+        loaded.identity = record["identity"]
+        loaded.stereotypes = list(record["stereotypes"])
+        loaded.module_path = list(record["module_path"])
+        loaded.bases = list(record["bases"])
+        loaded.invariants = list(record["invariants"])
+        loaded.collaborators = list(record["collaborators"])
+        loaded.dependencies = [JsonRelationship.from_record(item) for item in record["dependencies"]]
+        loaded.node_place = LinkTarget.from_record(record["place"]) if record["place"] else None
+        members = [(JsonProperty.from_record(item), item["concept"]) for item in record["properties"]]
+        members.extend((JsonOperation.from_record(item), item["concept"]) for item in record["operations"])
         loaded.properties = [member for member, _name in members if isinstance(member, JsonProperty)]
         loaded.operations = [member for member, _name in members if isinstance(member, JsonOperation)]
         gather_concepts(loaded, members)
-        for item in record.get("relationships", []):
-            loaded.arrows.place(JsonRelationship.from_record(item))
         return loaded
 
     def render(self) -> str:
@@ -86,21 +116,18 @@ class JsonModule(Module):
     class_type = JsonOoadClass
 
     @classmethod
-    def from_record(cls, record: JsonRecord, sequential_order: int) -> "JsonModule":
-        seam_terms = record.get("seamTerms") or record.get("seam_terms") or []
-        dependencies = record.get("dependencies") or []
-        if isinstance(seam_terms, str):
-            seam_terms = [term.strip() for term in seam_terms.split(",") if term.strip()]
-        if isinstance(dependencies, str):
-            dependencies = [term.strip() for term in dependencies.split(",") if term.strip()]
-        loaded = cls(record.get("name", ""), record.get("sequentialOrder", sequential_order))
-        loaded.description = record.get("description", "")
-        loaded.seam = record.get("seam", "")
-        loaded.constraint = record.get("constraint", "")
-        loaded.seam_terms = list(seam_terms)
-        loaded.dependencies = list(dependencies)
-        for index, class_record in enumerate(record.get("classes", []), 1):
-            loaded.classes.append(JsonOoadClass.from_record(class_record, index))
+    def from_record(cls, record: JsonRecord) -> "JsonModule":
+        loaded = cls(record["name"], record["sequential_order"])
+        loaded.identity = record["identity"]
+        loaded.description = record["description"]
+        loaded.language = record["language"]
+        loaded.seam = record["seam"]
+        loaded.seam_terms = list(record["seam_terms"])
+        loaded.dependencies = list(record["dependencies"])
+        loaded.constraint = record["constraint"]
+        loaded.node_place = LinkTarget.from_record(record["place"]) if record["place"] else None
+        loaded.modules = [JsonModule.from_record(module) for module in record["modules"]]
+        loaded.classes = [JsonOoadClass.from_record(oclass) for oclass in record["classes"]]
         return loaded
 
     def render(self) -> str:
@@ -121,21 +148,18 @@ class JsonCleanEngineeringModel(CleanEngineeringModel):
             raise UnreadableSource(f"Invalid JSON: {exc}") from exc
 
     def take_record(self, record: JsonRecord) -> "JsonCleanEngineeringModel":
-        """Become the model a JSON model document holds: its modules, or one unnamed module of its classes."""
-        self.name = record.get("name", "")
-        self.modules = []
-        if "modules" in record:
-            self.modules = [JsonModule.from_record(module, index) for index, module in enumerate(record["modules"], 1)]
-        elif "classes" in record:
-            module = JsonModule(name="", sequential_order=1)
-            module.classes = [JsonOoadClass.from_record(oclass, index) for index, oclass in enumerate(record["classes"], 1)]
-            self.modules = [module] if module.classes else []
-        else:
-            raise UnreadableSource("JSON must contain a 'modules' or 'classes' key")
+        """Become the model a JSON model document holds: its name and its modules, each record as the model writes it
+        (``as_record``). The model holds its classes only in modules, so a document without modules is refused."""
+        if "modules" not in record:
+            raise UnreadableSource("A JSON class model holds its classes in modules: it must contain a 'modules' key")
+        try:
+            self.name = record["name"]
+            self.modules = [JsonModule.from_record(module) for module in record["modules"]]
+        except KeyError as missing:
+            raise UnreadableSource(f"A JSON class model record is missing {missing}") from missing
         return self
 
     def render(self, canonical: CleanEngineeringModel, written: Written = Written()) -> str:
         if canonical is not self:
             self.translate_from(canonical)
         return json.dumps(self.as_record(), indent=2)
-

@@ -29,7 +29,7 @@ _DESCRIBING = frozenset({"is", "fidelity", "path", "name"})
 # The back-edge every child list records to its owner: a relationship, but none a node is required to have.
 _BACK_EDGE = "belongsTo"
 # Field values that name a value type rather than another schema type.
-VALUE_TYPES = frozenset({"string", "number", "dotPath"})
+VALUE_TYPES = frozenset({"string", "number", "boolean", "dotPath"})
 # A word of a field's value, which names a type unless it is a value type.
 _WORD = re.compile(r"[A-Za-z]\w*")
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from cdd_guidance.practices.ux.model.nodes import screen_reference
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -95,41 +96,42 @@ class UxGraphSlice:
     def _screen_record(self, screen: Node) -> dict:
         facts = screen.facts
         record = {name: facts.get(name) for name in ("slug", "layout", "description", "image", "prototype", "view") if facts.get(name)}
-        record.update({"name": screen.name, **self._served(screen)})
+        record.update({"type": screen.type, "identity": screen.identity, "name": screen.name, **self._served(screen)})
         if facts.get("state"):
             record["state"] = dict(facts["state"])
         record["domain_terms"] = list(facts.get("domain_terms") or [])
-        record["regions"] = [{"name": region.name, "area": region.get_fact("area") or "",
+        record["regions"] = [{"type": region.type, "identity": region.identity, "name": region.name, "area": region.get_fact("area") or "",
                               "controls": [self._control_record(control) for control in self._children("controls", region)]}
                              for region in self._children("regions", screen)]
         return record
 
     def _control_record(self, control: Node) -> dict:
         facts = control.facts
-        record = {"name": control.name, "control_type": facts.get("control_type") or "", "label": facts.get("label") or "",
+        record = {"type": control.type, "identity": control.identity, "name": control.name,
+                  "control_type": facts.get("control_type") or "", "label": facts.get("label") or "",
                   "bound_field": facts.get("bound_field") or "", "states": list(facts.get("states") or []), **self._served(control)}
-        record["interactions"] = [{"name": interaction.name, "trigger": interaction.get_fact("trigger") or "",
-                                   "effect": interaction.get_fact("effect") or "",
-                                   "destination": next((edge.child.name for edge in self.graph.edges.from_parent("destination", interaction)), "")}
+        record["interactions"] = [{"type": interaction.type, "identity": interaction.identity, "name": interaction.name,
+                                   "trigger": interaction.get_fact("trigger") or "", "effect": interaction.get_fact("effect") or "",
+                                   "destination": screen_reference(next((edge.child for edge in self.graph.edges.from_parent("destination", interaction)), None))}
                                   for interaction in self._children("interactions", control)]
         return record
 
     def _served(self, node: Node) -> dict:
-        """What node shows, by the key every json map writes, from its edges; a step with the state its edge keeps."""
+        """What node shows, by the key every json map writes, from its edges; each state a step's edge keeps."""
         from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
         def keys(kind: str) -> list:
             return [StoryTree.key_of(edge.child) for edge in self.graph.edges.from_parent(kind, node)]
 
-        steps = []
+        states = []
         for edge in self.graph.edges.from_parent("showsSteps", node):
-            key = StoryTree.key_of(edge.child)
             state = json.loads(edge.facts["state"][0]) if "state" in edge.facts else None
             examples = json.loads(edge.facts["example_states"][0]) if "example_states" in edge.facts else {}
             rows = {row.name: kept for row_id, kept in examples.items() for row in [self.graph.node(row_id)] if row is not None}
-            entry = {"step": key, **({"state": state} if state is not None else {}), **({"examples": rows} if rows else {})}
-            steps.append(entry if len(entry) > 1 else key)
-        return {"story_names": keys("shows"), "scenario_names": keys("showsScenarios"), "step_names": steps}
+            entry = {"step": StoryTree.key_of(edge.child), **({"state": state} if state is not None else {}), **({"examples": rows} if rows else {})}
+            if len(entry) > 1:
+                states.append(entry)
+        return {"story_keys": keys("shows"), "scenario_keys": keys("showsScenarios"), "step_keys": keys("showsSteps"), "step_states": states}
 
     def text_of(self, file: str) -> str:
         return json.dumps(self.of_file(file), indent=2, ensure_ascii=False) + "\n"

@@ -279,19 +279,19 @@ class OoadClass(OoadNode):
 
     def as_record(self) -> dict:
         return {
-            **({"id": self.identity} if self.identity else {}),
+            "identity": self.identity,
             "name": self.name,
-            "sequentialOrder": self.sequential_order,
+            "sequential_order": self.sequential_order,
             "intent": self.intent,
             "stereotypes": list(self.stereotypes),
-            "modulePath": list(self.module_path),
+            "module_path": list(self.module_path),
             "bases": list(self.bases),
+            "invariants": list(self.invariants),
+            "collaborators": list(self.collaborators),
+            "dependencies": [item.as_record() for item in self.dependencies],
             "properties": [item.as_record() for item in self.properties],
             "operations": [item.as_record() for item in self.operations],
-            "relationships": [item.as_record() for item in self.relationships],
-            "dependencies": [item.as_record() for item in self.dependencies],
-            "collaborators": list(self.collaborators),
-            **({"place": self.node_place.record()} if self.node_place is not None else {}),
+            "place": self.node_place.record() if self.node_place is not None else None,
         }
 
     def load_property(self, source: Property) -> Property:
@@ -466,13 +466,17 @@ class Module(OoadNode):
 
     def as_record(self) -> dict:
         return {
+            "identity": self.identity,
             "name": self.name,
-            "sequentialOrder": self.sequential_order,
+            "sequential_order": self.sequential_order,
             "description": self.description,
+            "language": self.language,
             "seam": self.seam,
-            "seamTerms": list(self.seam_terms),
+            "seam_terms": list(self.seam_terms),
             "dependencies": list(self.dependencies),
             "constraint": self.constraint,
+            "place": self.node_place.record() if self.node_place is not None else None,
+            "modules": [module.as_record() for module in self.modules],
             "classes": [loaded.as_record() for loaded in self.classes],
         }
 

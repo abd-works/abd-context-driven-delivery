@@ -66,7 +66,7 @@ class Parameter(OoadNode):
         return self.save()
 
     def as_record(self) -> dict:
-        return {"name": self.name, "typeHint": self.type_hint}
+        return {"name": self.name, "sequential_order": self.sequential_order, "type_hint": self.type_hint}
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Parameter)
@@ -326,15 +326,17 @@ class Operation(InvariantHolder, OoadNode):
         return f"{prefix}{self.name}({params}){suffix}"
 
     def as_record(self) -> dict:
-        record = {
+        return {
             "name": self.name,
-            "parameters": [parameter.save() for parameter in self.parameters],
-            "returnType": self.return_type,
+            "sequential_order": self.sequential_order,
+            "parameters": [parameter.as_record() for parameter in self.parameters],
+            "return_type": self.return_type,
             "description": self.description,
+            "is_static": self.is_static,
+            "invariants": [item.text for item in self.invariants],
+            "callees": list(self.callees),
+            "concept": self.concept.name if self.concept is not None else "",
         }
-        if self.concept is not None:
-            record["concept"] = self.concept.name
-        return record
 
     def update_self(self, source: OoadNode) -> None:
         assert isinstance(source, Operation)

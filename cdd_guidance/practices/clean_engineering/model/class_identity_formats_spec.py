@@ -47,8 +47,8 @@ with description("a class that carries its identity"):
         with before.all:
             self.text = JsonCleanEngineeringModel(name="", sequential_order=1).render(_ledger_model())
 
-        with it("should write the identity as the class's id"):
-            expect(self.text).to(contain('"id": "cl-4k2p9x"'))
+        with it("should write the identity as the class's identity"):
+            expect(self.text).to(contain('"identity": "cl-4k2p9x"'))
 
         with it("should read back each class with the identity it was written with"):
             expect(_identities(JsonCleanEngineeringModel(name="", sequential_order=1).parse(self.text))).to(equal(_CARRIED))

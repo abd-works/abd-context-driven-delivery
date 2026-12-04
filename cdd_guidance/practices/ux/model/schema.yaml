@@ -2,20 +2,25 @@
 
 map:
   fidelity: ia
-  id: dotPath
+  identity: string
   name: string
-  storyReferences?: [string]
-  objectReferences?: [string]
+  scope?: string
+  story_references?: [string]
+  object_references?: [string]
+  position_settings?: [string]
+  theme?: string
+  prototype_screen?: string
+  production_views?: string
   contentTypes?: [contentType]
   navComponents?: [navComponent]
   screens: [screen]
   transitions?: [transition]
   context?: uxContext
   where:
-    - id is this map name slug
     - screens come from the in-scope epics
-    - storyReferences are paths to story JavaScript
-    - objectReferences are paths to object-model JavaScript
+    - story_references are paths to story JavaScript
+    - object_references are paths to object-model JavaScript
+    - prototype_screen and production_views are the story canvas's settings for the screens it draws, each a mapping
   rules:
     - in-scope-epics-only
     - story-domain-js-imported
@@ -25,12 +30,23 @@ map:
 
 screen:
   fidelity: ia
-  id: dotPath
+  identity: string
   name: string
-  order: number
+  sequential_order: number
   belongsTo: map
   layout?: string
   slug?: string
+  description?: string
+  image?: string
+  prototype?: string
+  view?: string
+  state?: string
+  inactive_tabs?: [string]
+  domain_concepts?: [string]
+  story_keys?: [string]
+  scenario_keys?: [string]
+  step_keys?: [string]
+  step_states?: [string]
   chromeOf?: screen
   shows?: [story]
   showsScenarios?: [scenario]
@@ -38,7 +54,6 @@ screen:
   domainTerms?: [class]
   regions?: [region]
   where:
-    - id is the map id, then this screen name, joined by dots
     - about 4 stories
     - a tab or alternate state is its own screen
     - chromeOf shares chrome with the named screen
@@ -47,6 +62,8 @@ screen:
     - shows are the user stories this screen shows; each one records shownOn this screen
     - showsScenarios and showsSteps are the scenarios and steps this screen shows; each one records shownOn this screen
     - domainTerms are the classes named on the screen
+    - story_keys, scenario_keys and step_keys are shows, showsScenarios and showsSteps as every format writes them, each a name or a markdown link
+    - step_states holds the state the screen keeps at a step, by the step's key; state is where the screen opens for its story
   rules:
     - formats-share-identity
     - tab-states-are-separate-screens
@@ -64,14 +81,13 @@ screen:
 
 region:
   fidelity: ia
-  id: dotPath
+  identity: string
   name: string
-  order: number
+  sequential_order: number
   belongsTo: screen
   area?: string
   controls?: [control]
   where:
-    - id is the screen id, then this region name, joined by dots
     - area is the layout area this region fills
     - controls appear from mockup onward
   rules:
@@ -79,20 +95,25 @@ region:
 
 control:
   fidelity: mockup
-  id: dotPath
+  identity: string
   name: string
-  order: number
+  sequential_order: number
   belongsTo: region
-  controlType: string
+  control_type: string
   label?: string
+  bound_field?: string
   states?: [string]
+  story_keys?: [string]
+  scenario_keys?: [string]
+  step_keys?: [string]
+  step_states?: [string]
   shows?: [story]
   showsScenarios?: [scenario]
   showsSteps?: [step]
   interactions?: [interaction]
   where:
-    - id is the region id, then this control name, joined by dots
-    - controlType is the widget kind on the screen
+    - control_type is the widget kind on the screen
+    - bound_field is the property path the control shows the value of
     - shows, showsScenarios and showsSteps are the stories, scenarios and steps this control serves; each one records shownOn this control
   rules:
     - formats-share-identity
@@ -103,15 +124,15 @@ control:
 storyDemoControl:
   fidelity: mockup
   is: control
-  id: dotPath
   boundField: property
   storySteps: [step]
-  setInput?: string
-  itemStorySteps?: [step]
+  set_input?: string
+  item_story_steps?: [step]
+  item_value?: string
+  item_label?: string
   where:
-    - id is the region id, then this control name, joined by dots
     - storySteps labels match the story step text
-    - boundField is the property path this control displays
+    - boundField is the property its bound_field path names
     - a When in storySteps is the step Interactive runs
   rules:
     - formats-share-identity
@@ -122,15 +143,14 @@ storyDemoControl:
 
 interaction:
   fidelity: mockup
-  id: dotPath
+  identity: string
   name: string
-  order: number
+  sequential_order: number
   belongsTo: control
   trigger?: string
   effect?: string
   destination?: screen
   where:
-    - id is the control id, then this interaction name, joined by dots
   rules:
     - formats-share-identity
     - key-interactions-wired
@@ -138,52 +158,49 @@ interaction:
 
 transition:
   fidelity: ia
-  id: dotPath
+  identity: string
   name: string
   belongsTo: map
   from: screen
   to: screen
   trigger?: string
-  navType?: string
+  nav_type?: string
   where:
-    - id is the map id, then from, to, and trigger, joined by dots
     - from and to are screens on this map
-    - navType is "Quick Action" | "top nav" | "drawer nav" | "secondary nav" | "action" | "system"
+    - nav_type is "Quick Action" | "top nav" | "drawer nav" | "secondary nav" | "action" | "system"
   rules:
     - formats-share-identity
 
 contentType:
   fidelity: ia
-  id: dotPath
+  identity: string
   name: string
   belongsTo: map
   hierarchy?: string
-  keyActions?: [string]
+  key_actions?: [string]
   where:
-    - id is the map id, then this content type name, joined by dots
   rules:
     - formats-share-identity
 
 navComponent:
   fidelity: ia
-  id: dotPath
+  identity: string
   name: string
   belongsTo: map
-  uxType?: string
+  ux_type?: string
   destinations?: [screen]
   where:
-    - id is the map id, then this nav component name, joined by dots
   rules:
     - formats-share-identity
 
 uxContext:
   fidelity: ia
-  id: dotPath
+  identity: string
+  name: string
   belongsTo: map
   notes?: [string]
   invariants?: [string]
   where:
-    - id is the map id, then context, joined by dots
     - a deferred epic stays here and off the screens
   rules:
     - in-scope-epics-only

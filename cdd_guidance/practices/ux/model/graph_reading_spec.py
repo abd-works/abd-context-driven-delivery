@@ -41,13 +41,12 @@ _LINK_TO_FILE = f"[Browse Book List › List every book](../{_STORY_FILE})"
 _UX_MAP = {
     "name": "Bookshop",
     "scope": "Browse Books",
-    "notes": ["A Customer reaches the Cart from every screen."],
-    "invariants": [],
+    "context": {"notes": ["A Customer reaches the Cart from every screen."], "invariants": []},
     "screens": [
         {
             "name": "Book List",
             "layout": "list",
-            "story_names": ["Browse Book List"],
+            "story_keys": ["Browse Book List"],
             "domain_terms": ["Book"],
             "regions": [
                 {
@@ -58,14 +57,14 @@ _UX_MAP = {
                             "name": "Open book",
                             "control_type": "button",
                             "label": "Open",
-                            "story_names": [_STORY_LINK],
-                            "scenario_names": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
-                            "step_names": [_STEP_LINK],
-                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": "Book Details"}],
+                            "story_keys": [_STORY_LINK],
+                            "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
+                            "step_keys": [_STEP_LINK],
+                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"name": "Book Details"}}],
                         },
                         {
                             "name": "Titles",
-                            "kind": "StoryDemoControl",
+                            "type": "StoryDemoControl",
                             "control_type": "bound-list",
                             "bound_field": "book.title",
                             "story_steps": [
@@ -77,12 +76,12 @@ _UX_MAP = {
                 }
             ],
         },
-        {"name": "Home", "layout": "stack", "story_names": ["View Book", "Wish For Book"], "domain_terms": ["Shelf"], "regions": []},
-        {"name": "Book Details", "layout": "stack", "story_names": [_LINK_FROM_PROJECT], "scenario_names": [_LINK_TO_FILE], "regions": []},
+        {"name": "Home", "layout": "stack", "story_keys": ["View Book", "Wish For Book"], "domain_terms": ["Shelf"], "regions": []},
+        {"name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_LINK_TO_FILE], "regions": []},
     ],
-    "transitions": [{"name": "Open book", "from_screen": "Book List", "to_screen": "Book Details", "trigger": "Open book", "nav_type": "action"}],
+    "transitions": [{"name": "Open book", "from_screen": {"name": "Book List"}, "to_screen": {"name": "Book Details"}, "trigger": "Open book", "nav_type": "action"}],
     "content_types": [{"name": "Book Card", "hierarchy": "Book List > Book"}],
-    "nav_components": [{"name": "Main Nav", "ux_type": "top nav", "destinations": ["Book List"]}],
+    "nav_components": [{"name": "Main Nav", "ux_type": "top nav", "destinations": [{"name": "Book List"}]}],
 }
 
 _IA_DRAWING = (
@@ -140,11 +139,14 @@ _STATES_MAP = {
     "name": "Shelf",
     "screens": [{
         "name": "Book Shelf",
-        "story_names": ["Browse Book List"],
+        "story_keys": ["Browse Book List"],
         "state": {"page": "shelf"},
-        "step_names": [
-            {"step": "Browse Book List › List every book › the Customer opens the book list", "state": {"page": "list", "sheetOpen": True}},
+        "step_keys": [
+            "Browse Book List › List every book › the Customer opens the book list",
             "Browse Book List › List every book › every book is listed",
+        ],
+        "step_states": [
+            {"step": "Browse Book List › List every book › the Customer opens the book list", "state": {"page": "list", "sheetOpen": True}},
         ],
         "regions": [],
     }],
@@ -155,7 +157,7 @@ _NOT_MAPS = {
     "broken/.context/information-architecture.drawio": '<mxfile host="drawio-ux"><diagram name="Site Map">',
     "broken/mockup.html": "<html><!-- ux-map-json: {not json --></html>",
     "broken/ux-map.json": "{not json",
-    "broken/ux.json": json.dumps({"name": "Lost", "screens": [], "nav_components": [{"name": "Top", "destinations": ["Nowhere"]}]}),
+    "broken/ux.json": json.dumps({"name": "Lost", "screens": [], "nav_components": [{"name": "Top", "destinations": [{"name": "Nowhere"}]}]}),
 }
 
 
@@ -357,12 +359,13 @@ with description("a UX map read into the graph") as self:
             edge = next(edge for edge in self.shop.graph.edges.from_parent("shownOn", self.when) if edge.child is self.screen)
             expect(json.loads(edge.facts["state"][0])).to(equal({"page": "list", "sheetOpen": True}))
 
-        with it("should render the map it read back to JSON with each step's state beside the step"):
+        with it("should render the map it read back to JSON with each step's state under the step's key"):
             from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 
             ux_map = next(node for node in self.shop.ux.nodes("UxMap") if node.source.file == _STATES_FILE)
             written = json.loads(JsonUxMap.create().render(ux_map))["screens"][0]
-            expect((written["state"], written["step_names"])).to(equal((_STATES_MAP["screens"][0]["state"], _STATES_MAP["screens"][0]["step_names"])))
+            screen = _STATES_MAP["screens"][0]
+            expect((written["state"], written["step_keys"], written["step_states"])).to(equal((screen["state"], screen["step_keys"], screen["step_states"])))
 
         with it("should keep no state at a step the screen names without one"):
             then = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Then"))
@@ -406,7 +409,7 @@ with description("a UX map read into the graph") as self:
     with context("from a project of which only the map's file is read again"):
         with before.all:
             self.shop = Bookshop(("ux", "stories"))
-            changed = dict(_UX_MAP, screens=[*_UX_MAP["screens"], {"name": "Cart", "story_names": ["View Book"], "regions": []}])
+            changed = dict(_UX_MAP, screens=[*_UX_MAP["screens"], {"name": "Cart", "story_keys": ["View Book"], "regions": []}])
             (self.shop.root / _MAP_FILE).write_text(json.dumps(changed, indent=2) + "\n", encoding="utf-8")
             self.shop.graph.refresh([_MAP_FILE])
 

@@ -87,7 +87,7 @@ with description("a class's concepts") as self:
                 equal([("total", "Price"), ("applyVoucher", "Price")]))
 
         with it("should read the concepts back from the record each member writes"):
-            read = JsonOoadClass.from_record(_cart().as_record(), 1)
+            read = JsonOoadClass.from_record(_cart().as_record())
             expect([(concept.name, [member.name for member in concept.members]) for concept in read.concepts]).to(
                 equal([("Lines", ["lines", "addLine"]), ("Price", ["total", "applyVoucher"])]))
 

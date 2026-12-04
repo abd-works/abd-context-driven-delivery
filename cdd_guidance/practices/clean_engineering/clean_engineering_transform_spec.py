@@ -71,8 +71,13 @@ class Cart {
 _SAMPLE_JSON = """\
 {
   "name": "model",
-  "classes": [
-    {"name": "Cart", "sequentialOrder": 1, "intent": "A shopping cart.", "properties": [], "operations": [], "relationships": [], "collaborators": []}
+  "modules": [
+    {"identity": "", "name": "shop", "sequential_order": 1, "description": "", "language": "", "seam": "", "seam_terms": [],
+     "dependencies": [], "constraint": "", "place": null, "modules": [],
+     "classes": [
+       {"identity": "", "name": "Cart", "sequential_order": 1, "intent": "A shopping cart.", "stereotypes": [], "module_path": [],
+        "bases": [], "invariants": [], "collaborators": [], "dependencies": [], "properties": [], "operations": [], "place": null}
+     ]}
   ]
 }
 """

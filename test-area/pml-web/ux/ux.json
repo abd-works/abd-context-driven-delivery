@@ -3,21 +3,33 @@
   "scope": "",
   "story_references": [],
   "object_references": [],
-  "notes": [],
-  "invariants": [],
+  "context": {
+    "type": "UxContext",
+    "identity": "",
+    "name": "context",
+    "notes": [],
+    "invariants": []
+  },
+  "position_settings": [],
+  "theme": "",
+  "prototype_screen": {},
+  "production_views": {},
   "screens": [
     {
+      "type": "Screen",
+      "identity": "",
       "name": "display-plans",
       "slug": "display-plans",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Display Plans"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "PlanRepository.list",
         "Plan.name, tagline, price, tag, features",
@@ -27,20 +39,25 @@
       "domain_concepts": [],
       "image": "shots/display-plans.jpg",
       "prototype": "screens/display-plans.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "add-line-to-cart",
       "slug": "add-line-to-cart",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Add Line To Cart"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.addLine",
         "Line.position",
@@ -49,40 +66,50 @@
       "domain_concepts": [],
       "image": "shots/add-line-to-cart.jpg",
       "prototype": "screens/add-line-to-cart.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "view-cart",
       "slug": "view-cart",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "View Cart"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.lines, orderSummary, monthlyCharge, voucherDiscount, upFrontCharge, firstBill, nextFamilyDiscountLineCount"
       ],
       "domain_concepts": [],
       "image": "shots/view-cart.jpg",
       "prototype": "screens/view-cart.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "remove-line-from-cart",
       "slug": "remove-line-from-cart",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Remove Line From Cart"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.removeLine",
         "NumberInventorySearch.releaseHeld",
@@ -92,20 +119,25 @@
       "domain_concepts": [],
       "image": "shots/remove-line-from-cart.jpg",
       "prototype": "screens/remove-line-from-cart.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "apply-family-discount",
       "slug": "apply-family-discount",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Apply Family Discount"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.familyDiscount, monthlySaving, fullPrice, monthlyCharge, upFrontCharge",
         "orderSummary discountedPrice"
@@ -113,20 +145,25 @@
       "domain_concepts": [],
       "image": "shots/apply-family-discount.jpg",
       "prototype": "screens/apply-family-discount.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "apply-voucher",
       "slug": "apply-voucher",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Apply Voucher"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.applyVoucher, removeVoucher, appliedVoucher, voucherDiscount",
         "AppliedVoucher.code, plans, amountOff, percentOff, redeem, redeemFailed"
@@ -134,22 +171,27 @@
       "domain_concepts": [],
       "image": "shots/apply-voucher.jpg",
       "prototype": "screens/apply-voucher.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "unlock-promo-plan",
       "slug": "unlock-promo-plan",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Unlock Promo Plan"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
-        "Cart.applyVoucher → addLine",
+        "Cart.applyVoucher \u2192 addLine",
         "AppliedVoucher.trial",
         "Plan.isSellable, tag, tagline",
         "PlanRepository.load"
@@ -157,40 +199,50 @@
       "domain_concepts": [],
       "image": "shots/unlock-promo-plan.jpg",
       "prototype": "screens/unlock-promo-plan.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "create-credentials",
       "slug": "create-credentials",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Create Credentials"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Credentials.email, password, confirmPassword, registrationRequirements, register"
       ],
       "domain_concepts": [],
       "image": "shots/create-credentials.jpg",
       "prototype": "screens/create-credentials.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "enter-validation-code",
       "slug": "enter-validation-code",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Enter Validation Code"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CredentialsValidation.validationCode, verify, canActivate",
         "ValidationCodeMessage"
@@ -198,40 +250,50 @@
       "domain_concepts": [],
       "image": "shots/enter-validation-code.jpg",
       "prototype": "screens/enter-validation-code.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "resend-validation-code",
       "slug": "resend-validation-code",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Resend Validation Code"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CredentialsValidation.resendValidationCode, canResend, resendWaitSeconds"
       ],
       "domain_concepts": [],
       "image": "shots/resend-validation-code.jpg",
       "prototype": "screens/resend-validation-code.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "create-customer",
       "slug": "create-customer",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Create Customer"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CustomerProfileRepository.create",
         "CartRepository.create",
@@ -242,20 +304,25 @@
       "domain_concepts": [],
       "image": "shots/create-customer.jpg",
       "prototype": "screens/create-customer.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "check-order",
       "slug": "check-order",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Check Order"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.orderSummary, fullPrice, monthlyCharge, monthlySaving, appliedVoucher, cartStep",
         "Line.setUp",
@@ -265,20 +332,25 @@
       "domain_concepts": [],
       "image": "shots/check-order.jpg",
       "prototype": "screens/check-order.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "change-line-plan",
       "slug": "change-line-plan",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Change Line Plan"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Line.choosePlan, keepCurrentPlan, plan",
         "PlanRepository.list"
@@ -286,20 +358,25 @@
       "domain_concepts": [],
       "image": "shots/change-line-plan.jpg",
       "prototype": "screens/change-line-plan.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "return-to-order-review",
       "slug": "return-to-order-review",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Return To Order Review"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.returnToReview, orderSummary, monthlyCharge",
         "Line.nameLine, reserveSelectedNumber, keepCurrentNumber, selectSim",
@@ -308,20 +385,25 @@
       "domain_concepts": [],
       "image": "shots/return-to-order-review.jpg",
       "prototype": "screens/return-to-order-review.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "save-and-exit-order",
       "slug": "save-and-exit-order",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Save And Exit Order"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.saveAndExit",
         "CartRepository.update, load"
@@ -329,20 +411,25 @@
       "domain_concepts": [],
       "image": "shots/save-and-exit-order.jpg",
       "prototype": "screens/save-and-exit-order.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "name-line",
       "slug": "name-line",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Name Line"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Line.nameLine, nickname, bringsOwnNumber, position",
         "CartStep.line"
@@ -350,20 +437,25 @@
       "domain_concepts": [],
       "image": "shots/name-line.jpg",
       "prototype": "screens/name-line.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "pick-number",
       "slug": "pick-number",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Pick Number"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "NumberInventorySearch.search, select, reserve",
         "TermNumberSearch",
@@ -373,20 +465,25 @@
       "domain_concepts": [],
       "image": "shots/pick-number.jpg",
       "prototype": "screens/pick-number.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "enter-porting-number",
       "slug": "enter-porting-number",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Enter Porting Number"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Portability.donorOperator, portNumber, accountNumber, userType, accountType, informationConfirmed, permissionGranted, validate, beginPort, submit",
         "Line.recordPort, portability"
@@ -394,60 +491,75 @@
       "domain_concepts": [],
       "image": "shots/enter-porting-number.jpg",
       "prototype": "screens/enter-porting-number.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "verify-ported-number",
       "slug": "verify-ported-number",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Verify Ported Number"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Portability.codeSentTo, enterCode, canVerify, verify, refusedCode, resendVerificationSms, canResend, resendWaitSeconds"
       ],
       "domain_concepts": [],
       "image": "shots/verify-ported-number.jpg",
       "prototype": "screens/verify-ported-number.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "defer-port-verification",
       "slug": "defer-port-verification",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Defer Port Verification"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Portability.confirmDonorNumber, deferVerification, verificationSkipped"
       ],
       "domain_concepts": [],
       "image": "shots/defer-port-verification.jpg",
       "prototype": "screens/defer-port-verification.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "select-sim",
       "slug": "select-sim",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Select Sim"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Line.selectSim, sim",
         "Sim.simType"
@@ -455,20 +567,25 @@
       "domain_concepts": [],
       "image": "shots/select-sim.jpg",
       "prototype": "screens/select-sim.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "enter-existing-sim",
       "slug": "enter-existing-sim",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Enter Existing Sim"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Line.attachIccid",
         "Sim.iccid, iccidEntered, iccidFormatValid",
@@ -477,20 +594,25 @@
       "domain_concepts": [],
       "image": "shots/enter-existing-sim.jpg",
       "prototype": "screens/enter-existing-sim.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "request-paradise-sim-card",
       "slug": "request-paradise-sim-card",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Request Paradise Sim Card"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Line.selectSim",
         "Sim.awaitsParadiseSimCard"
@@ -498,20 +620,25 @@
       "domain_concepts": [],
       "image": "shots/request-paradise-sim-card.jpg",
       "prototype": "screens/request-paradise-sim-card.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "activate-sim",
       "slug": "activate-sim",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Activate Sim"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Line.activateSim",
         "SubscriptionRepository.update",
@@ -520,20 +647,25 @@
       "domain_concepts": [],
       "image": "shots/activate-sim.jpg",
       "prototype": "screens/activate-sim.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "verify-id-with-persona",
       "slug": "verify-id-with-persona",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Verify Id With Persona"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CustomerProfile.kycRequired",
         "PersonaInquiry.fromCompletion, failed"
@@ -541,20 +673,25 @@
       "domain_concepts": [],
       "image": "shots/verify-id-with-persona.jpg",
       "prototype": "screens/verify-id-with-persona.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "enter-id-details-manually",
       "slug": "enter-id-details-manually",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Enter Id Details Manually"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CustomerProfile.deferIdentityVerification, identityTicketRequired",
         "Identity.idTypesOffered, missingRequirements"
@@ -562,20 +699,25 @@
       "domain_concepts": [],
       "image": "shots/enter-id-details-manually.jpg",
       "prototype": "screens/enter-id-details-manually.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "confirm-details",
       "slug": "confirm-details",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Confirm Details"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CustomerProfile.confirmIdentity",
         "Identity.preferredName, otherPhoneNumber",
@@ -584,20 +726,25 @@
       "domain_concepts": [],
       "image": "shots/confirm-details.jpg",
       "prototype": "screens/confirm-details.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "record-kyc-inquiry",
       "slug": "record-kyc-inquiry",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Record Kyc Inquiry"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "CustomerProfile.confirmIdentity (locked fields), kyc, identityVerified",
         "Kyc.personaInquiryId, verified"
@@ -605,20 +752,25 @@
       "domain_concepts": [],
       "image": "shots/record-kyc-inquiry.jpg",
       "prototype": "screens/record-kyc-inquiry.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "reload-card-form",
       "slug": "reload-card-form",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Reload Card Form"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "BillingAccountRepository.create",
         "BillingAccount.enterCardAuthorization",
@@ -628,20 +780,25 @@
       "domain_concepts": [],
       "image": "shots/reload-card-form.jpg",
       "prototype": "screens/reload-card-form.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "enter-payment",
       "slug": "enter-payment",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Enter Payment"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.fullPrice, upFrontCharge, familyDiscount, voucherDiscount, monthlyCharge",
         "CardAuthorization.totalAmount"
@@ -649,20 +806,25 @@
       "domain_concepts": [],
       "image": "shots/enter-payment.jpg",
       "prototype": "screens/enter-payment.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "authorize-card",
       "slug": "authorize-card",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Authorize Card"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "BillingAccount.checkCardAuthorization",
         "Payment.checkStatus, paymentAttempts, maxAttempts, cardAdditionExhausted",
@@ -671,20 +833,25 @@
       "domain_concepts": [],
       "image": "shots/authorize-card.jpg",
       "prototype": "screens/authorize-card.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "create-billing-account",
       "slug": "create-billing-account",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Create Billing Account"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "BillingAccount.activate, status, active",
         "Cart.billingAccount, cartStep"
@@ -692,20 +859,25 @@
       "domain_concepts": [],
       "image": "shots/create-billing-account.jpg",
       "prototype": "screens/create-billing-account.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "pay-and-subscribe",
       "slug": "pay-and-subscribe",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Pay And Subscribe"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "ProductOrder.place",
         "BillingAccount.takePayment",
@@ -717,20 +889,25 @@
       "domain_concepts": [],
       "image": "shots/pay-and-subscribe.jpg",
       "prototype": "screens/pay-and-subscribe.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "create-order-ticket",
       "slug": "create-order-ticket",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Create Order Ticket"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "ProductOrder.ticketSubjects",
         "ProductOrderRepository.createTicket",
@@ -739,20 +916,25 @@
       "domain_concepts": [],
       "image": "shots/create-order-ticket.jpg",
       "prototype": "screens/create-order-ticket.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "view-order-result",
       "slug": "view-order-result",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "View Order Result"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Cart.orderResult, whatsNext, upFrontCharge, monthlyCharge",
         "Subscription.firstBillDueOn"
@@ -760,20 +942,25 @@
       "domain_concepts": [],
       "image": "shots/view-order-result.jpg",
       "prototype": "screens/view-order-result.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "sign-in-with-existing-account",
       "slug": "sign-in-with-existing-account",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Sign In With Existing Account"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Credentials.authenticateCredentials, isAuthenticatable, token",
         "CustomerProfileRepository.load",
@@ -783,20 +970,25 @@
       "domain_concepts": [],
       "image": "shots/sign-in-with-existing-account.jpg",
       "prototype": "screens/sign-in-with-existing-account.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "reset-password",
       "slug": "reset-password",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Reset Password"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Credentials.requestTemporaryPassword",
         "PasswordReset.send",
@@ -805,20 +997,25 @@
       "domain_concepts": [],
       "image": "shots/reset-password.jpg",
       "prototype": "screens/reset-password.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "set-new-password",
       "slug": "set-new-password",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Set New Password"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Credentials.setNewPassword, newPasswordRequirements, newPasswordRequired",
         "PasswordReset.clear"
@@ -826,62 +1023,79 @@
       "domain_concepts": [],
       "image": "shots/set-new-password.jpg",
       "prototype": "screens/set-new-password.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "sign-out",
       "slug": "sign-out",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Sign Out"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [
         "Credentials.signOut, isLoggedIn"
       ],
       "domain_concepts": [],
       "image": "shots/sign-out.jpg",
       "prototype": "screens/sign-out.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "create-customer-with-temporary-password",
       "slug": "create-customer-with-temporary-password",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Create Customer With Temporary Password"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "shots/create-customer-with-temporary-password.jpg",
       "prototype": "screens/create-customer-with-temporary-password.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     },
     {
+      "type": "Screen",
+      "identity": "",
       "name": "force-password-reset",
       "slug": "force-password-reset",
       "layout": "",
       "description": "",
-      "chrome_of": "",
+      "chrome_of": null,
       "inactive_tabs": [],
-      "story_names": [
+      "story_keys": [
         "Force Password Reset"
       ],
-      "scenario_names": [],
-      "step_names": [],
+      "scenario_keys": [],
+      "step_keys": [],
+      "step_states": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "shots/force-password-reset.jpg",
       "prototype": "screens/force-password-reset.dc.html",
+      "view": "",
+      "state": {},
       "regions": []
     }
   ],

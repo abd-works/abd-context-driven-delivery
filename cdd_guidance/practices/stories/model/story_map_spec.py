@@ -100,7 +100,7 @@ with description("an Increment") as self:
 
         with it(
             "should carry every field from the source "
-            "(name, sequentialOrder, outcome, slicingNotes, stories, decisionPrompt)"
+            "(name, sequential_order, outcome, slicing_notes, stories, decision_prompt)"
         ):
             expect(self.target.name).to(equal("Source Increment"))
             expect(self.target.sequential_order).to(equal(2))
@@ -212,7 +212,7 @@ with description("a Scenario") as self:
 
         with it(
             "should carry every field from the source "
-            "(name, sequentialOrder, steps, isOutline, examples, background, evidence)"
+            "(name, sequential_order, steps, is_outline, examples, background, evidence)"
         ):
             expect(self.target.name).to(equal("Original name"))
             expect(self.target.sequential_order).to(equal(1))
@@ -583,7 +583,7 @@ with description("a Story Map") as self:
                                     self.first_story.scenarios[0].steps
                                 ).to(equal(self.new_given))
 
-                            with it("should preserve its name and sequentialOrder"):
+                            with it("should preserve its name and sequential_order"):
                                 expect(self.first_story.scenarios[0].name).to(
                                     equal("Scenario 1")
                                 )
@@ -669,7 +669,7 @@ with description("a Story Map") as self:
                         equal("Transfers clear same day")
                     )
 
-                with it("should preserve its name and sequentialOrder"):
+                with it("should preserve its name and sequential_order"):
                     expect(self.story_map.increments[0].name).to(equal("Increment 1"))
                     expect(self.story_map.increments[0].sequential_order).to(equal(1))
 

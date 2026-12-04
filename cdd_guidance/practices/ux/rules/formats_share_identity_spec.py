@@ -11,7 +11,7 @@ from harness.graph.rule_fixture import RuleFixture, RulePair
 
 
 def _map(cart: str) -> str:
-    screens = [{"id": "sc-000001", "name": "Catalog", "regions": []}, {"id": f"sc-{cart}", "name": "Cart", "regions": []}]
+    screens = [{"identity": "sc-000001", "name": "Catalog", "regions": []}, {"identity": f"sc-{cart}", "name": "Cart", "regions": []}]
     return json.dumps({"name": "ordering", "screens": screens}, indent=2)
 
 

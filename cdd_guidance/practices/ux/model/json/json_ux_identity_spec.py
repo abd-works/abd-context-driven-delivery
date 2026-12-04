@@ -1,5 +1,5 @@
 """A UX map written as ux.json carries each screen's, region's, control's, interaction's, transition's, content type's
-and navigation component's identity as its record's id, and a copy into another format carries it too, so the map read
+and navigation component's identity as its record's identity, and a copy into another format carries it too, so the map read
 back from JSON is known to hold the same nodes as the drawing or document it was rendered from."""
 
 from expects import contain, equal, expect
@@ -39,8 +39,8 @@ with description("a UX map whose nodes carry identities"):
         self.rendered = JsonUxMap.create().render(self.source)
 
     with context("that is written as JSON"):
-        with it("should write a screen's identity as its record's id"):
-            expect(self.rendered).to(contain(f'"id": "{self.source.screens[0].identity}"'))
+        with it("should write a screen's identity as its record's identity"):
+            expect(self.rendered).to(contain(f'"identity": "{self.source.screens[0].identity}"'))
 
         with it("should read back every node with the identity it was written with"):
             expect(_identities(JsonUxMap.create().parse(self.rendered))).to(equal(_identities(self.source)))

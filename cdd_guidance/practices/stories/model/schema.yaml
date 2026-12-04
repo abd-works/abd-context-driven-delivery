@@ -2,14 +2,15 @@
 
 storyNode:
   fidelity: story_map
-  text: string
-  order: number
+  identity: string
+  name: string
+  sequential_order: number
+  description_text?: string
   belongsTo?: storyNode
-  id: dotPath
   decomposedInto?: [storyNode]
   where:
-    - id is the text slugs from the root to this node, joined by dots
-    - id is unique on the map
+    - identity is minted once, kept through every rename, and the same in every format the node is written in
+    - identity is unique on the map
   rules:
     - vocabulary-traces-to-domain-source
     - read-all-source-context-in-full
@@ -18,11 +19,10 @@ storyNode:
 
 epic:
   fidelity: story_map
-  id: dotPath
+  estimate?: string
   uses?: [module]
   decomposedInto: [subEpic | story]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - decomposedInto count 2..6 when it holds a subEpic, else 4..9
     - uses is the home module of a demonstrated class or an invoked member
   rules:
@@ -32,11 +32,9 @@ epic:
 
 subEpic:
   fidelity: story_map
-  id: dotPath
   belongsTo: epic
   decomposedInto: [subEpic | story]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - decomposedInto count 2..6 when it holds a subEpic, else 2..9
     - examples belong on this sub-epic, not on the epic
   rules:
@@ -46,10 +44,8 @@ subEpic:
 
 increment:
   fidelity: story_map
-  id: dotPath
   stories?: [story]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - stories are the stories this increment delivers, in the order its thin slice lists them; each stays under its own epic
     - a story is delivered by one increment at most
   rules:
@@ -57,15 +53,20 @@ increment:
 
 story:
   fidelity: story_map
-  id: dotPath
   belongsTo: [subEpic | epic]
-  background?: background
+  story_type: string
+  actors?: [string]
+  domain_terms?: [string]
+  evidence?: [string]
+  notes?: string
+  front_matter?: string
+  background?: [background]
   scenarios: [scenario]
   invokes?: [operation | property]
   shownOn?: [screen]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - scenarios count 0..7; more than 7 and the story is huge, and a story with none is waiting for its scenarios (story-scenarios-at-most-seven)
+    - story_type is user, system, or technical
     - background only when scenarios share its given
     - one observable interaction at one system boundary
     - invokes is the union of invokes on the steps this story owns
@@ -81,14 +82,14 @@ story:
 
 scenario:
   fidelity: scenarios
-  id: dotPath
+  is_outline: boolean
+  background?: [background]
   steps: [step]
   examples?: [example]
   invokes?: [operation | property]
   specifiedBy?: [observation]
   shownOn?: [screen]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - steps match given+ (when then+)+
     - shownOn is the screen whose showsScenarios holds this scenario; with none, the scenario shows its story's screen
     - outline when examples count > 2
@@ -107,15 +108,16 @@ scenario:
 
 step:
   fidelity: scenarios
-  id: dotPath
-  order: number
+  keyword: string
+  text: string
+  step_type: string
+  actor?: string
   belongsTo: scenario
   ands?: [step]
   shownOn?: [screen]
   runBy?: [storyDemoControl]
   names?: [class]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - ands continue the step they follow
     - runBy is the Story Demo control whose storySteps hold this step
     - a step with no shownOn of its own shows on its scenario's screen, else its story's
@@ -134,12 +136,8 @@ step:
 given:
   fidelity: scenarios
   is: step
-  id: dotPath
-  order: number
-  examples?: [example]
   invokes?: [operation | property]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - a realization's invokes are the model operations its calls name, matched through the step's domain-term links
   rules:
     - code-steps-invoke-code
@@ -150,11 +148,8 @@ given:
 when:
   fidelity: scenarios
   is: step
-  id: dotPath
-  order: number
   invokes?: [operation | property]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - invokes is required only of a When backed by code, a story test's or a realization's (code-steps-invoke-code)
     - a realization's invokes are the model operations its calls name, matched through the step's domain-term links
   rules:
@@ -166,11 +161,8 @@ when:
 then:
   fidelity: scenarios
   is: step
-  id: dotPath
-  order: number
   observes?: [example]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - observes is the examples its own text names and those the Givens of its scenario and of its story's Background name; an example of a markdown scenarios file is observed only by the steps of that file
     - observes is required only where a model is written for the story's area of the map (then-observes-an-example)
   rules:
@@ -183,23 +175,20 @@ then:
 background:
   fidelity: scenarios
   is: given
-  id: dotPath
-  given: given
-  belongsTo: story
+  given: [given]
+  belongsTo: [story | scenario]
   scopes?: [example]
   where:
-    - id is the text slugs from the root to this node, joined by dots
     - scopes the examples its given steps own
     - present only when more than one scenario shares the state
 
 example:
   fidelity: scenarios
-  id: dotPath
-  text: string
+  row: string
   demonstrates: class
   retrievedUsing: [operation | property]
   where:
-    - id is the text slugs from the root to this node, joined by dots
+    - row holds the value of each column of its examples table, by the column's name
     - demonstrates and retrievedUsing are required only where a model is written for the story's area of the map
   rules:
     - formats-share-identity

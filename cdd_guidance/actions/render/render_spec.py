@@ -1326,8 +1326,8 @@ _CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
 _CANVAS_UX_MAP = {
     "name": "Bookshop",
     "screens": [
-        {"name": "Book List", "story_names": ["Browse Book List"], "prototype": "screens/book-list.dc.html", "regions": []},
-        {"name": "Search", "story_names": ["Find Book"], "regions": []},
+        {"name": "Book List", "story_keys": ["Browse Book List"], "prototype": "screens/book-list.dc.html", "regions": []},
+        {"name": "Search", "story_keys": ["Find Book"], "regions": []},
     ],
 }
 

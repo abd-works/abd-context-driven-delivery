@@ -317,6 +317,14 @@ class Screen(ServesStories):
             self.domain_terms.append(term)
 
 
+def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
+    """How a record names a screen it links to, the Screen or its node on the graph: by its identity, or by its name
+    while it carries none; none for no screen."""
+    if screen is None:
+        return None
+    return {"identity": screen.identity} if screen.identity else {"name": screen.name}
+
+
 class UxComponent(UxNode):
     """A structural peer of the screens on the map: a transition, a content type, or a nav component."""
 

@@ -76,6 +76,7 @@ class Relationship:
             "kind": self.kind,
             "cardinality": self.cardinality,
             "description": self.description,
+            "sequential_order": self.sequential_order,
             "label": self.label,
             "details": dict(self.details),
         }

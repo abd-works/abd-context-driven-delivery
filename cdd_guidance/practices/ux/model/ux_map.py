@@ -300,3 +300,10 @@ class UxMap(UxNode, FormatAdapter):
             if screen.name == name:
                 return screen
         raise ScreenNotOnMap(name)
+
+    def screen_with_identity(self, identity: str) -> Screen:
+        """The screen on the map that carries identity; refused (*ScreenNotOnMap*) when none does."""
+        for screen in self.screens:
+            if screen.identity == identity:
+                return screen
+        raise ScreenNotOnMap(identity)

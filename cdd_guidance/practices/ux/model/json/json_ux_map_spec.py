@@ -1,4 +1,6 @@
-"""BDD spec for JsonUxMap - the whole map round-trips through JSON."""
+"""BDD spec for JsonUxMap - the whole map round-trips through JSON, a straight port of the model: each node's record
+names its type and carries the model's own field names, the map's context is one record, and a link to a screen names
+the screen by its identity, or by its name while it carries none."""
 
 import json
 import sys
@@ -20,6 +22,43 @@ with description("a UX map written as JSON"):
     with before.each:
         self.source = OrderingMap().build(UxMap.create())
         self.rendered = JsonUxMap.create().render(self.source)
+
+    with context("that is written"):
+        with before.each:
+            self.data = json.loads(self.rendered)
+            self.catalog = self.data["screens"][0]
+
+        with it("should name each node's type as the model names it"):
+            controls = self.catalog["regions"][0]["controls"]
+            expect([self.catalog["type"], controls[0]["type"], controls[1]["type"]]).to(equal(["Screen", "Control", "StoryDemoControl"]))
+
+        with it("should write what a screen shows under the model's names"):
+            expect([self.catalog["story_keys"], self.catalog["scenario_keys"]]).to(equal([
+                ["Browse Product Catalog"], ["Browse Product Catalog › Products are listed"]]))
+            expect(self.catalog["step_keys"]).to(equal(["Browse Product Catalog › Products are listed › the Customer opens the catalog"]))
+
+        with it("should write the map's context as one record"):
+            expect([self.data["context"]["notes"], self.data["context"]["invariants"]]).to(equal([
+                ["Keep chrome shared across tabs --> always"], ["Tab states are separate screens"]]))
+
+        with it("should name a screen a transition joins by its name while the screen carries no identity"):
+            expect(self.data["transitions"][0]["to_screen"]).to(equal({"name": "Cart"}))
+
+    with context("whose screens carry identities"):
+        with before.each:
+            self.source.find_screen("Cart").identity = "sc-cart"
+            self.data = json.loads(JsonUxMap.create().render(self.source))
+
+        with it("should name a screen a transition joins by its identity"):
+            expect(self.data["transitions"][0]["to_screen"]).to(equal({"identity": "sc-cart"}))
+
+        with it("should name a navigation component's destination by its identity"):
+            expect(self.data["nav_components"][0]["destinations"][1]).to(equal({"identity": "sc-cart"}))
+
+        with it("should link the screen a renamed screen's transition names by its identity"):
+            self.data["screens"][1]["name"] = "Basket"
+            parsed = JsonUxMap.create().parse(json.dumps(self.data))
+            expect(parsed.transitions[0].to_screen).to(be(parsed.find_screen("Basket")))
 
     with context("that is read back"):
         with before.each:
@@ -55,22 +94,24 @@ with description("a UX map written as JSON"):
             data = json.loads(self.rendered)
             screen = data["screens"][0]
             screen["state"] = {"page": "catalog"}
-            screen["step_names"] = [{"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}},
-                                    "Browse › List › every book is listed"]
+            screen["step_keys"] = ["Browse › List › the Customer opens the list", "Browse › List › every book is listed"]
+            screen["step_states"] = [{"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}}]
             self.written = json.loads(JsonUxMap.create().render(JsonUxMap.create().parse(json.dumps(data))))["screens"][0]
 
         with it("should write the screen's own state back"):
             expect(self.written["state"]).to(equal({"page": "catalog"}))
 
-        with it("should write the state of a step beside the step, and a step with none by its key alone"):
-            expect(self.written["step_names"]).to(equal([
-                {"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}},
-                "Browse › List › every book is listed"]))
+        with it("should write every step it shows by its key"):
+            expect(self.written["step_keys"]).to(equal(["Browse › List › the Customer opens the list", "Browse › List › every book is listed"]))
+
+        with it("should write the state it keeps at a step under the step's key"):
+            expect(self.written["step_states"]).to(equal([
+                {"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}}]))
 
     with context("that names a screen the map does not have"):
         with before.each:
             data = json.loads(self.rendered)
-            data["transitions"][0]["to_screen"] = "Checkout"
+            data["transitions"][0]["to_screen"] = {"name": "Checkout"}
             self.broken = json.dumps(data)
 
         with it("should refuse it as a screen not on the map"):

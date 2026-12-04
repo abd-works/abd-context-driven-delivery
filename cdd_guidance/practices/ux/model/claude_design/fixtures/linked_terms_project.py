@@ -120,7 +120,7 @@ Catalog.open()
 """
 
 UX_MAP = {"name": "Plan screens", "screens": [
-    {"name": SCREEN, "slug": "plan-catalog", "story_names": ["Choose Plan"], "image": "", "prototype": "plan-catalog.dc.html"}]}
+    {"name": SCREEN, "slug": "plan-catalog", "story_keys": ["Choose Plan"], "image": "", "prototype": "plan-catalog.dc.html"}]}
 
 
 class LinkedTermsProject:

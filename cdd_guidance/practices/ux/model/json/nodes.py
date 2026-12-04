@@ -1,8 +1,13 @@
 """JSON channel - the whole UxMap as one JSON document; every other format can round-trip through it.
 
-Each JSON node writes its own record (`as_record`) and reads one back (`from_record`), so the map reads a document by
-asking each of its parts to read its own record. Every screen is on the map before any link to a screen is read, so a
-transition, a tab, or a destination names a screen that is already there."""
+The document is a straight port of the model. Each JSON node writes its own record (`as_record`) and reads one back
+(`from_record`): the node's ``type`` as the model names it, its ``identity`` and ``name``, then its fields under the
+model's own names, such as ``story_keys``, ``scenario_keys``, ``step_keys`` and ``step_states`` for what a screen or a
+control shows. The map's context is one record (``context``). A link to a screen (a transition's ``from_screen`` and
+``to_screen``, a tab's ``chrome_of``, an interaction's ``destination``, a navigation component's ``destinations``) names
+the screen by its identity, ``{"identity": "..."}``, or by its name, ``{"name": "..."}``, while the screen carries no
+identity, so renaming a screen keeps every link to it. Every screen is on the map before any link to a screen is read,
+so a link names a screen that is already there."""
 
 from __future__ import annotations
 
@@ -21,6 +26,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     StoryDemoControl,
     StoryStep,
     Transition,
+    screen_reference,
 )
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Node
@@ -40,52 +46,48 @@ def _is_slice_text(text: str) -> bool:
         return False
 
 
-# The kind a Story Demo control's record names, so it reads back as one.
-_STORY_DEMO = "StoryDemoControl"
-
-
 def _identified(record: dict[str, Any], node: Node) -> dict[str, Any]:
-    """record with node's identity as its ``id``, first; as it is for a node no format gave one."""
-    return {"id": node.identity, **record} if node.identity else record
+    """record after what every node of the map is written with: its type, its identity, and its name."""
+    return {"type": node.semantic_type(), "identity": node.identity, "name": node.name, **record}
 
 
 def _carrying[Carried: Node](node: Carried, record: dict[str, Any]) -> Carried:
-    """node, carrying the identity record names as its ``id``; none for a record that names none."""
-    node.identity = str(record.get("id", "") or "")
+    """node, carrying the identity its record names."""
+    node.identity = str(record.get("identity", "") or "")
     return node
 
 
+
 class JsonServesStories(ServesStories):
-    """What a screen or a control serves as the JSON document writes it: the stories, scenarios, and steps, each a
-    list of names or of markdown links. A step the node keeps a state at is written as ``{"step": key, "state": {...}}``,
-    the settings that place the screen for the step group ending on that step, so the state stays with the step it
-    belongs to however the scenario's other steps change; ``"examples"`` gives an outline row's own state, by the row's
-    name."""
+    """What a screen or a control serves as the JSON document writes it, under the model's names: the stories,
+    scenarios, and steps (``story_keys``, ``scenario_keys``, ``step_keys``), each a name or a markdown link, and each
+    state it keeps at a step (``step_states``), ``{"step": key, "state": {...}}``, the settings that place the screen
+    for the step group ending on that step, so the state stays with the step it belongs to however the scenario's other
+    steps change; ``"examples"`` gives an outline row's own state, by the row's name."""
 
     def read_served(self, record: dict[str, Any]) -> None:
-        for story in record.get("story_names", []):
+        for story in record.get("story_keys", []):
             self.show_story(story)
-        for scenario in record.get("scenario_names", []):
+        for scenario in record.get("scenario_keys", []):
             self.show_scenario(scenario)
-        for step in record.get("step_names", []):
-            if isinstance(step, dict):
-                self.show_step(step.get("step", ""), step.get("state"), step.get("examples"))
-            else:
-                self.show_step(step)
+        states = {kept["step"]: kept for kept in record.get("step_states", [])}
+        for step in record.get("step_keys", []):
+            kept = states.get(step, {})
+            self.show_step(step, kept.get("state"), kept.get("examples"))
 
     def served_record(self) -> dict[str, Any]:
-        steps = [link.state_record() if link.keeps_state else link.written for link in self.links_of("Step")]
-        return {"story_names": self.story_keys, "scenario_names": self.scenario_keys, "step_names": steps}
+        return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, "step_keys": self.step_keys,
+                "step_states": self.step_states}
 
 
 class JsonControl(Control, JsonServesStories):
-    """A control as the JSON document writes it: its fields, its states, and each interaction, a link to a screen
-    written as that screen's name."""
+    """A control as the JSON document writes it: its fields, its states, and each interaction, its destination a
+    reference to a screen."""
 
     @classmethod
     def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> Control:
-        """The control a record writes: a Story Demo control when the record says it is one."""
-        demo = record.get("kind") == _STORY_DEMO or record.get("story_steps")
+        """The control a record writes: a Story Demo control when the record's type names one."""
+        demo = record.get("type") == StoryDemoControl._semantic_type_name
         control = (ux_map.story_demo_control_type if demo else cls)(record.get("name", f"Control {index}"), index)
         control.control_type, control.label = record.get("control_type", ""), record.get("label", "")
         control.bound_field = record.get("bound_field", "")
@@ -101,28 +103,27 @@ class JsonControl(Control, JsonServesStories):
         for index, written in enumerate(record.get("interactions", [])):
             interaction = _carrying(Interaction(written.get("name", f"Interaction {index}"), index), written)
             interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
-            interaction.destination = ux_map.screen_named(written.get("destination", ""))
+            interaction.destination = ux_map.screen_referenced(written.get("destination"))
             self.append_interaction(interaction)
 
     def as_record(self) -> dict[str, Any]:
         return _identified({
-            "name": self.name,
             "control_type": self.control_type,
             "label": self.label,
             "bound_field": self.bound_field,
             "states": list(self.states),
             **self.served_record(),
             "interactions": [
-                _identified({"name": interaction.name, "trigger": interaction.trigger, "effect": interaction.effect,
-                             "destination": interaction.destination_name}, interaction)
+                _identified({"trigger": interaction.trigger, "effect": interaction.effect,
+                             "destination": screen_reference(interaction.destination)}, interaction)
                 for interaction in self.interactions
             ],
         }, self)
 
 
 class JsonStoryDemoControl(StoryDemoControl, JsonControl):
-    """A Story Demo control as the JSON document writes it: a control's record, marked with its kind, with the steps
-    it runs and the input it fills."""
+    """A Story Demo control as the JSON document writes it: a control's record, with the steps it runs, the input it
+    fills, and how it shows its items."""
 
     def read_story_fields(self, record: dict[str, Any]) -> None:
         """The steps the record says this control runs, the input it fills, and how it shows its items."""
@@ -133,15 +134,14 @@ class JsonStoryDemoControl(StoryDemoControl, JsonControl):
         self.item_label = record.get("item_label", "") or ""
 
     def as_record(self) -> dict[str, Any]:
-        demo: dict[str, Any] = {
-            "kind": _STORY_DEMO,
+        return {
+            **super().as_record(),
             "story_steps": [step.as_dict() for step in self.story_steps],
             "set_input": self.set_input,
             "item_story_steps": [step.as_dict() for step in self.item_story_steps],
             "item_value": self.item_value,
             "item_label": self.item_label,
         }
-        return {**super().as_record(), **{key: value for key, value in demo.items() if value or key in ("kind", "story_steps")}}
 
 
 class JsonRegion(Region):
@@ -156,7 +156,7 @@ class JsonRegion(Region):
         return _carrying(region, record)
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({"name": self.name, "area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
+        return _identified({"area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
 
 
 class JsonScreen(Screen, JsonServesStories):
@@ -173,7 +173,7 @@ class JsonScreen(Screen, JsonServesStories):
     def read_record(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The rest of the screen's record, once every screen is on the map: the screen it is the chrome of, what it
         shows, and its regions."""
-        self.chrome_of = ux_map.screen_named(record.get("chrome_of", ""))
+        self.chrome_of = ux_map.screen_referenced(record.get("chrome_of"))
         self.inactive_tabs = list(record.get("inactive_tabs", []))
         self.read_served(record)
         self.domain_terms = list(record.get("domain_terms", []))
@@ -187,38 +187,36 @@ class JsonScreen(Screen, JsonServesStories):
 
     def as_record(self) -> dict[str, Any]:
         return _identified({
-            "name": self.name,
             "slug": self.slug,
             "layout": self.layout,
             "description": self.description,
-            "chrome_of": self.chrome_of_name,
+            "chrome_of": screen_reference(self.chrome_of),
             "inactive_tabs": list(self.inactive_tabs),
             **self.served_record(),
             "domain_terms": list(self.domain_terms),
             "domain_concepts": list(self.domain_concepts),
             "image": self.image,
             "prototype": self.prototype,
-            **({"view": self.view} if self.view else {}),
-            **({"state": dict(self.state)} if self.state else {}),
+            "view": self.view,
+            "state": dict(self.state),
             "regions": [region.as_record() for region in self.regions],
         }, self)
 
 
 class JsonTransition(Transition):
-    """A transition as the JSON document writes it, each screen it joins written as that screen's name."""
+    """A transition as the JSON document writes it, each screen it joins a reference to that screen."""
 
     @classmethod
     def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonTransition":
         transition = cls(record.get("name", f"Transition {index}"), index)
         transition.trigger, transition.nav_type = record.get("trigger", ""), record.get("nav_type", "action")
         _carrying(transition, record)
-        return transition.joining(ux_map.screen_named(record.get("from_screen", "")), ux_map.screen_named(record.get("to_screen", "")))
+        return transition.joining(ux_map.screen_referenced(record.get("from_screen")), ux_map.screen_referenced(record.get("to_screen")))
 
     def as_record(self) -> dict[str, Any]:
         return _identified({
-            "name": self.name,
-            "from_screen": self.from_name,
-            "to_screen": self.to_name,
+            "from_screen": screen_reference(self.from_screen),
+            "to_screen": screen_reference(self.to_screen),
             "trigger": self.trigger,
             "nav_type": self.nav_type,
         }, self)
@@ -235,21 +233,21 @@ class JsonContentType(ContentType):
         return _carrying(content_type, record)
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({"name": self.name, "hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}, self)
+        return _identified({"hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}, self)
 
 
 class JsonNavComponent(NavComponent):
-    """A navigation component as the JSON document writes it, each destination written as that screen's name."""
+    """A navigation component as the JSON document writes it, each destination a reference to that screen."""
 
     @classmethod
     def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonNavComponent":
         nav = cls(record.get("name", f"Nav {index}"), index)
         nav.ux_type = record.get("ux_type", "")
-        nav.destinations = [ux_map.find_screen(name) for name in record.get("destinations", [])]
+        nav.destinations = [ux_map.screen_referenced(reference) for reference in record.get("destinations", [])]
         return _carrying(nav, record)
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({"name": self.name, "ux_type": self.ux_type, "destinations": [screen.name for screen in self.destinations]}, self)
+        return _identified({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
 class JsonUxMap(UxMap):
@@ -295,8 +293,10 @@ class JsonUxMap(UxMap):
             self.production_views = dict(document.get("production_views") or {})
             self.story_references = document.get("story_references", [])
             self.object_references = document.get("object_references", [])
-            self.context.notes = list(document.get("notes", []))
-            self.context.invariants = list(document.get("invariants", []))
+            context = document.get("context") or {}
+            _carrying(self.context, context)
+            self.context.notes = list(context.get("notes", []))
+            self.context.invariants = list(context.get("invariants", []))
             screens = document.get("screens", [])
             for index, record in enumerate(screens):
                 self.append_screen(self.screen_type.from_record(record, index, self))
@@ -309,9 +309,14 @@ class JsonUxMap(UxMap):
             for index, record in enumerate(document.get("nav_components", [])):
                 self.nav_components.append(self.nav_component_type.from_record(record, index, self))
 
-    def screen_named(self, name: str) -> Optional[Screen]:
-        """The screen a record names, or none for a record that names none."""
-        return self.find_screen(name) if name else None
+    def screen_referenced(self, reference: Optional[dict[str, str]]) -> Optional[Screen]:
+        """The screen a record's reference names, by its identity, else by its name; none for a record that names
+        none. A reference to a screen the map does not hold is refused (*ScreenNotOnMap*)."""
+        if not reference:
+            return None
+        if reference.get("identity"):
+            return self.screen_with_identity(reference["identity"])
+        return self.find_screen(reference["name"])
 
     def render(self, canonical: UxMap, written: Written = Written()) -> str:
         """canonical in this format: copied into a map of this format, which writes itself."""
@@ -328,12 +333,11 @@ class JsonUxMap(UxMap):
             "scope": self.scope,
             "story_references": self.story_references.as_list(),
             "object_references": self.object_references.as_list(),
-            "notes": list(self.context.notes),
-            "invariants": list(self.context.invariants),
-            **({"position_settings": list(self.position_settings)} if self.position_settings else {}),
-            **({"theme": self.theme} if self.theme else {}),
-            **({"prototype_screen": dict(self.prototype_screen)} if self.prototype_screen else {}),
-            **({"production_views": dict(self.production_views)} if self.production_views else {}),
+            "context": _identified({"notes": list(self.context.notes), "invariants": list(self.context.invariants)}, self.context),
+            "position_settings": list(self.position_settings),
+            "theme": self.theme,
+            "prototype_screen": dict(self.prototype_screen),
+            "production_views": dict(self.production_views),
             "screens": [screen.as_record() for screen in self.screens],
             "transitions": [transition.as_record() for transition in self.transitions],
             "content_types": [content_type.as_record() for content_type in self.content_types],

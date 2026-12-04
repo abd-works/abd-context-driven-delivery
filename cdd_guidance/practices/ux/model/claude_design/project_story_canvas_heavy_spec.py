@@ -59,7 +59,7 @@ shareStory('Order Plan', () => {
 """
 
 UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_names": ["Order Plan"], "image": "", "prototype": ""}]}
+    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "image": "", "prototype": ""}]}
 
 
 def link_folder(link: Path, target: Path) -> None:
