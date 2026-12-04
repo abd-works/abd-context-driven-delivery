@@ -240,13 +240,13 @@ def seed_checkout_flow_with_graph_files(world, seed: SessionSeed = CHECKOUT_FLOW
 
 
 def seed_story_map_drawing(world) -> None:
-    """Seed: checkout-flow's story map drawn in drawio beside its markdown, as the Stories practice renders it."""
-    from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
+    """Seed: checkout-flow's story map drawn in drawio beside its markdown, as the Stories practice renders it: from
+    the map the session's knowledge graph holds of the markdown."""
+    from harness.guidance.practice_formats import RenderRequest
 
     stories = session_of(world).practice("stories").guidance
-    root = world.project.root
-    drawn = DrawIOStoryMap().render(stories.formats.adapter("markdown").read_file(root / STORY_MAP, root / ".context", None))
-    world.project.seed_file(STORY_MAP_DRAWIO, drawn)
+    story_map = next(fidelity for fidelity in stories.fidelities if fidelity.name == "story_map")
+    world.project.seed_file(STORY_MAP_DRAWIO, RenderRequest.from_files(story_map, "drawio", [STORY_MAP], "markdown").render().content)
 
 
 def session_of(world):

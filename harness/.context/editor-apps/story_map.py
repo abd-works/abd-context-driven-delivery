@@ -71,7 +71,7 @@ class StoryMap(StoryNode):
     @tool_subject
     def load(cls, file: str, *, call: ToolCall) -> StoryMap:
         # -> call.session.file_manager.read(file)
-        # -> call.session.graph.practices.of(Stories).read_files
+        # -> OpenedStoryMap(path, call.session).shown(), the map the session's knowledge graph holds of the file
         # -> StoryMap.file
         ...
 

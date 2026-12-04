@@ -564,7 +564,15 @@ class PracticeFormats:
     def read(self, paths: NamedPaths, request: RenderRequest) -> RenderContent:
         """What request converts from the files at paths: their text, one after another, read from the project of the
         session the practice works in. Code whose whole model the graph drew (``graph_holds_code``) is not read: the render converts
-        that model (``request.drawn``)."""
+        that model (``request.drawn``).
+
+        The text is read for format conversion alone, where no reading of the graph holds the model a view would show:
+        beside a model the graph drew, it is the document a drawing keeps or the file written over, whose lines no node
+        holds (front matter, prose) come back with the render (``_document_drawn_from``, ``_document_of``); a worker
+        process, which holds no graph, reads it in the same format classes the graph's reading uses and takes each part's
+        place from the order it is handed (``drawn_from_order``); and it is parsed only for a source the graph reads no
+        model from: a render in no session, a sketch, a UX front-end view converted to the other view format, or a
+        Claude Design canvas's pages beside its canvas.json (``UxFormats.read``)."""
         if self.graph_holds_code and request.drawn is not None and request.source_format.is_code:
             return request.drawn
         return document_in(self._practice.session, "", paths)

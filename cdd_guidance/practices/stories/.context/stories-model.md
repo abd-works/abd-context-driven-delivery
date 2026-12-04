@@ -18,9 +18,8 @@ The Stories practice: story map, scenarios, and acceptance tests.
 + reading_type: type
 	// StoriesReading
 ----
-+ read_folder(root: Path, on_file = None): StoryMap
-+ read_files(files: list[Path], project: Path, on_file = None): StoryMap
-	// a story test's scenarios go on the map's Story of the same name; a test with no map listed reads the map in its own folder or the nearest one above it
++ story_files(project: Path, on_file = None): ProjectStoryFiles
+	// the Stories files of a project, read in their formats' classes: what the practice's reading reads the graph's story map with, a story test's scenarios going on the map's Story of the same name, a test with no map listed reading the map in its own folder or the nearest one above it. No view reads them: each takes its map from the graph (StoriesReading)
 + reads_file_at(fidelity: str | None): StoryExampleFiles
 	// the story map examples alone at the story map; no whole-map example at the story map or at no fidelity
 ---<<creates>>--> StoryMap
@@ -35,6 +34,8 @@ How Stories takes part in the graph: it reads the story tests under its root, or
 + reads_after: tuple[type[PracticeGuidance], ...]
 + root: Path
 + << composition >> story_tree: StoryTree
++ << composition >> maps_as_read: MapsAsRead
+	// the map an edit to each Stories file writes back, the file read by itself in its format's classes, keeping the lines the graph keeps no node for; the Story UI's save asks for it (OpenedStoryMap)
 + object_model: PracticeReading | None
 	// Clean Engineering's reading, from the same graph
 + domain_model: PracticeReading | None
