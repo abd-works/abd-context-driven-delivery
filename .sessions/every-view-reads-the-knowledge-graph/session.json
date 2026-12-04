@@ -24,6 +24,10 @@
     }
   },
   "guidance": {
-    "version": 6
+    "version": 7,
+    "stages": [
+      "implementation",
+      "hardening"
+    ]
   }
 }
