@@ -203,3 +203,24 @@ with description("a story map read into the graph with a thin slice beside it") 
 
         with it("should name the thin slice from the project, as each story names the story map"):
             expect(self.kept_files).to(equal({".context/thin-slice.md"}))
+
+
+_MAP_NAMING_ITS_EPICS = (
+    "# Story Map\n\n"
+    "The stories of returns (Return Books) come from the old map; the selling epics, Take Orders to Sell Books, follow the prototype.\n\n"
+    "# (E) Take Orders\n"
+    "## (S) Customer --> Place Order\n"
+    "# (E) Sell Books\n"
+    "## (S) Customer --> Pay Order\n"
+    "# (E) Return Books\n"
+    "## (S) Customer --> Return Book\n"
+)
+
+
+with description("a story map whose opening prose names its epics, read into the graph") as self:
+    with before.all:
+        graph = RuleFixture(Stories, {"story-map.md": _MAP_NAMING_ITS_EPICS}).practice.reading.in_graph
+        self.epics = [(node.name, node.source.start_line) for node in graph.nodes("Epic")]
+
+    with it("should place each epic at its own heading, in the order the map writes them"):
+        expect(sorted(self.epics, key=lambda epic: epic[1])).to(equal([("Take Orders", 5), ("Sell Books", 7), ("Return Books", 9)]))
