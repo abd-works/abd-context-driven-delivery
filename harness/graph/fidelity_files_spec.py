@@ -161,3 +161,28 @@ with description("the files a practice's fidelity is written in, as the graph re
 
         with it("should hold the bounded-context map at the bounded context fidelity"):
             expect(self.domain.fidelity_of("shop/.context/bounded-context-map.md")).to(equal("bounded_context"))
+
+    # The drawings of the domain model and of the bounded-context map draw what those documents hold, so each is placed
+    # where its document is, though no reading reads a drawing.
+    with context("with a domain model and a bounded-context map, each drawn as a drawio and a whiteboard beside it"):
+        with before.all:
+            files = {
+                "shop/.context/domain-model.md": _DOMAIN_MODEL,
+                "shop/.context/domain-model.drawio": "<mxfile/>",
+                "shop/.context/domain-model.whiteboard": "{}",
+                "shop/.context/bounded-context-map.md": _CONTEXT_MAP,
+                "shop/.context/bounded-context-map.drawio": "<mxfile/>",
+                "shop/.context/bounded-context-map.whiteboard": "{}",
+            }
+            # The fixture is kept, since its folder holds the drawings and goes when it does.
+            self.drawn_domain_fixture = RuleFixture(Ddd, files)
+            self.drawn_domain = self.drawn_domain_fixture.practice.reading.fidelity_files
+
+        with it("should hold the drawings of the bounded-context map at the bounded context fidelity"):
+            drawings = ["shop/.context/bounded-context-map.drawio", "shop/.context/bounded-context-map.whiteboard"]
+            expect([self.drawn_domain.fidelity_of(drawing) for drawing in drawings]).to(equal(["bounded_context", "bounded_context"]))
+
+        with it("should hold the drawings of the domain model where the domain model is"):
+            drawings = ["shop/.context/domain-model.drawio", "shop/.context/domain-model.whiteboard"]
+            written_at = self.drawn_domain.fidelity_of("shop/.context/domain-model.md")
+            expect([self.drawn_domain.fidelity_of(drawing) for drawing in drawings]).to(equal([written_at, written_at]))

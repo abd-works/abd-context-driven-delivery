@@ -34,6 +34,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDE
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
+from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
@@ -182,6 +183,14 @@ class BuildingBlock(Node):
 _OWN_BLOCK_FACTS = (*BuildingBlock.graph_facts, READ_AT_FIDELITY, EXEMPT_FACT)
 
 
+def _files_of_nodes(reading: PracticeReading) -> set[Path]:
+    """Every file reading's practice read a node from, as a whole path; none before it is read from a folder."""
+    root = reading.in_graph.source_root if reading.in_graph is not None else ""
+    if not root:
+        return set()
+    return {(Path(root) / node.source.file).resolve() for node in reading.in_graph.nodes() if node.source is not None and node.source.file}
+
+
 class DddNodeTypes(PracticeNodeTypes):
     """DDD's node types: a domain model lists its bounded contexts and a context its aggregates; a repository
     ``accesses`` the root it keeps, and an entity root ``associates`` with each other root it holds a reference to."""
@@ -199,6 +208,10 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     reads_after = (CleanEngineering,)
     types = DddNodeTypes()
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
+    # The drawings rendered beside the documents the last read read, looked for as its files are placed.
+    _drawn: DrawnDocuments | None = None
+    # The files Clean Engineering and DDD read nodes from in the last read, worked out when first asked.
+    _read: tuple[set[Path], set[Path]] | None = None
 
     @property
     def root(self) -> Path:
@@ -217,12 +230,34 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The files a node is written in, at their fidelities, and for a bounded context the bounded-context map that
         heads it after another document headed it first, at the fidelity that creates a bounded context: the map is a
-        markdown document like the domain model, and a node keeps one place for each format."""
+        markdown document like the domain model, and a node keeps one place for each format. The drawio and whiteboard
+        rendered beside each such document are at the document's fidelity (*DrawnDocuments*)."""
         shown = super().fidelities_shown(node)
         mapped = str(node.data.get(CONTEXT_MAP_FACT) or "") if node.type == "BoundedContext" else ""
         if mapped:
             shown.setdefault(mapped, self.creating_fidelity(node))
-        return shown
+        if not self.in_graph.source_root:
+            return shown
+        if self._drawn is None:
+            self._drawn = DrawnDocuments(self.root)
+        drawings = {drawing: fidelity for file, fidelity in shown.items() for drawing in self._drawn.beside(file)}
+        return {**drawings, **shown}
+
+    def holds_none_of_its_model(self, file: Path) -> bool:
+        """Whether file is code Clean Engineering read classes from in which DDD found no building block: the graph read
+        it, so whether it is DDD's is the graph's to say, not a reading of its text (``Ddd.claims``), which decides only
+        a file the graph has not read."""
+        read = self._read_files()
+        resolved = Path(file).resolve()
+        return resolved in read[0] and resolved not in read[1]
+
+    def _read_files(self) -> tuple[set[Path], set[Path]]:
+        """The files Clean Engineering read nodes from, and those DDD read nodes from, worked out once for each read."""
+        if self._read is None:
+            clean = self.graph.practices.loaded(CleanEngineering) if self.graph is not None else None
+            code = _files_of_nodes(clean.reading) if clean is not None else set()
+            self._read = (code, _files_of_nodes(self))
+        return self._read
 
     def is_context_map(self, file: str) -> bool:
         """Whether file, a path, is a bounded-context map in a ``.context`` folder."""
@@ -253,6 +288,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         Bounded contexts come from the folders that hold ``.context/bounded-context.md``, aggregates from the folders
         that hold domain classes, and building blocks from the classes Clean Engineering read, each seen through the DDD
         stereotype its declaration or name gives it."""
+        self._drawn = None
+        self._read = None
         if not self.root.is_dir():
             return
         with schema_sync_paused():

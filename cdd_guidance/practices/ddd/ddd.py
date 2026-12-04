@@ -80,7 +80,9 @@ class Ddd(PracticeGuidance):
     def claims(self, file: Path) -> bool:
         """DDD's files are a domain's: a file whose path names a domain model or a bounded context, code declaring a
         class with a DDD stereotype, or code declaring a class named for a building block in a folder that holds a
-        domain, as DDD's graph reading decides one, so a page filtering on DDD shows no other file."""
+        domain, as DDD's graph reading decides one, so a page filtering on DDD shows no other file. It decides only a
+        file the knowledge graph has not read: one the graph read is DDD's when DDD's reading read a node from it, and
+        holds none of DDD's model when only Clean Engineering did (``DddReading.holds_none_of_its_model``)."""
         if any(name in file.as_posix().lower() for name in _DOMAIN_NAMES):
             return True
         if not file.is_file():
