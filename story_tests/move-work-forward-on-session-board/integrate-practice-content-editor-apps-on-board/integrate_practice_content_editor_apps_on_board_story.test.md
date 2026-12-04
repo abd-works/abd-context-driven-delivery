@@ -20,7 +20,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 - ++story map++ — the session's epics, sub-epics and stories, shown by the Story UI editor ([StoryMap](../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
 - ++knowledge graph++ — the practice trees the Graph app loads from a session's practice roots.
 - ++practice root++ — the folder a session names for one of its enabled practices ([PracticeGuidance.session_root](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
-- ++generated adapter++ — the `{Object}Adapter` and `{Object}ClientGenerated` the cdd_web_domain_access pattern generates for a Python domain object.
+- ++generated adapter++ — the `{Object}Adapter` and `{Object}ClientGenerated` the cdd_architecture pattern generates for a Python domain object.
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
 
@@ -205,7 +205,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md:591-593` | Requested (2026-11-12, non-functional, "like above but for kanban board"): the CDD Kanban follows cdd_web_domain_access and lern_domain_driven; its backend is the MCP-generated domain objects through the TypeScript adapter, not calls of its own |
+| `.context/story-map.md:591-593` | Requested (2026-11-12, non-functional, "like above but for kanban board"): the CDD Kanban follows cdd_architecture and lern_domain_driven; its backend is the MCP-generated domain objects through the TypeScript adapter, not calls of its own |
 | `space/kanban/app/src/kanban/board/board-api.ts` | Observed: *BoardApi* is the board's own call layer, posting to `/api/...` paths it names itself |
 | `space/kanban/app/packages/session-board/app.ts:41-60` | Observed: hand-written routes `/api/update`, `/api/claude/open`, `/api/build` beside the generated ones |
 | `harness/.context/grill-answers.md` (Board server's own routes) | Decided (2026-11-12): `claude/open` becomes `chat.open` on *Chat* in harness/chat, and Update reuses `app.install` of the Kanban app; the board's server keeps no route of its own |
@@ -213,7 +213,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 
 #### Scenario: Every board call reaches the domain through its generated adapter <!-- id:sc-7fic7e -->
 
-*Given* the cdd_web_domain_access pattern has generated the adapters for ++Board++, ++Ticket++, ++FidelityProgress++ and ++BacklogItem++ <!-- id:st-g1a6dl -->  
+*Given* the cdd_architecture pattern has generated the adapters for ++Board++, ++Ticket++, ++FidelityProgress++ and ++BacklogItem++ <!-- id:st-g1a6dl -->  
 *When* the Agent refactors the CDD Kanban <!-- id:st-px70om -->  
 *Then* every call the CDD Kanban makes to the CDD domain goes through that object's generated client <!-- id:st-hvflrz -->  
   *And* the board's server mounts only the generated routes for the domain <!-- id:st-lfo7x0 -->  
@@ -240,11 +240,11 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | Source | Note |
 |--------|------|
 | `.context/story-map.md` | Move Work Forward On Session Board > Integrate Practice Content Editor Apps On Board > Agent --> Refactor Knowledge Graph App To Web Domain Access |
-| `cdd_guidance/patterns/cdd_web_domain_access` | the TypeScript language adapter the pattern generates |
+| `cdd_guidance/patterns/cdd_architecture` | the TypeScript language adapter the pattern generates |
 
 #### Scenario: The Graph app reaches the CDD domain only through the generated adapter <!-- id:sc-wgr8ee -->
 
-*Given* the cdd_web_domain_access pattern has generated the TypeScript language adapter <!-- id:st-xyo3k3 -->  
+*Given* the cdd_architecture pattern has generated the TypeScript language adapter <!-- id:st-xyo3k3 -->  
 *When* the Agent refactors the Graph app <!-- id:st-hity4u -->  
 *Then* every call the Graph app makes to the CDD domain goes through the generated adapter <!-- id:st-6dyr1x -->  
   *And* the Graph app keeps no calls of its own to the domain's tools <!-- id:st-ogp45a -->

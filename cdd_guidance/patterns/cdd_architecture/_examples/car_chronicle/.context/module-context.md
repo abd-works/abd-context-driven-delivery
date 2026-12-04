@@ -1,6 +1,6 @@
 # CarChronicle
 
-**Purpose:** The smallest complete practice — a driving chronicle written in the car's voice — that CreatePracticeGuidance points new practices at, and that the action specs (iterate, partition, sketch) run on.
+**Purpose:** The smallest complete practice — a driving chronicle written in the car's voice — that the CDD architecture pattern points new practices at, and that the action specs (iterate, partition, sketch) run on.
 
 **Primary use case:** Expand generate, validate, satisfy, and repair against `car_chronicle.md`, its templates, and its repair fixtures; `ChronicleWithOutput` shows a `generate_output` recipe that calls its own `add_epic` tool.
 

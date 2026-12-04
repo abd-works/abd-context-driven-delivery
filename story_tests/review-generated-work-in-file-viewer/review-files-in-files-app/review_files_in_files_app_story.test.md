@@ -167,7 +167,7 @@ Requested (the person, 2026-11-15): the app's browser pane opens no tab of its o
 
 #### Scenario: Say so when the draw.io viewer does not start <!-- id:sc-qhwnql -->
 
-Required by the cdd_web_domain_access rule `fail-loud-on-mcp` this session overlays: when a call fails, the page shows the person what failed instead of an empty view.
+Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: when a call fails, the page shows the person what failed instead of an empty view.
 
 *Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) lists *story-map.drawio* <!-- id:st-wuv9oa -->
 *But* the draw.io viewer does not start <!-- id:st-3zb8h5 -->
@@ -196,7 +196,7 @@ Requested (the person, 2026-11-15): "add right click to file and folder -> open 
 
 #### Scenario: Say so when the file browser does not open <!-- id:sc-tchnqz -->
 
-Required by the cdd_web_domain_access rule `fail-loud-on-mcp` this session overlays.
+Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays.
 
 *Given* the system's file browser does not start <!-- id:st-nn1ejy -->
 *When* the Person chooses to open *story-map.md* in it <!-- id:st-tye50z -->
@@ -673,7 +673,7 @@ Requested 2026-11-16 by the person, in place of VS Code's Ctrl+K chords.
 
 #### Scenario: Keep Cursor's chords when the keybindings file is wrong <!-- id:sc-4qnimt -->
 
-Required by the cdd_web_domain_access rule `fail-loud-on-mcp` this session overlays. Changed 2026-11-16 by the person: the keys kept are Cursor's.
+Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays. Changed 2026-11-16 by the person: the keys kept are Cursor's.
 
 *Given* *.context/files-app-keybindings.json* is not a list of keys and fold commands <!-- id:st-gyp8qc -->
 *When* the Files app opens <!-- id:st-s9gzro -->
@@ -992,7 +992,7 @@ src/checkout/order.py:12-14
 
 #### Scenario: Say so when the chat is not connected <!-- id:sc-m68l7u -->
 
-Required by the cdd_web_domain_access rule `fail-loud-on-mcp` this session overlays.
+Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays.
 
 *Given* the Files app was opened from *checkout-chat* <!-- id:st-z5iy81 -->
 *But* *checkout-chat* has not checked in <!-- id:st-vlw3gm -->

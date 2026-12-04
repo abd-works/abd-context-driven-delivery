@@ -1,9 +1,9 @@
 # cdd_guidance/builders
 
-A *Builder* is guidance for building a new part of CDD; *CreateAgentToolset* and *CreatePracticeGuidance* are the two builders.
+A *Builder* is guidance for building a new part of CDD; *CreateAgentToolset* is its one builder; a new practice is built with the CDD architecture pattern.
 
-- **Purpose:** Start every new toolset and practice from the same templates, so it installs and runs with the existing actions on its first try.
-- **Seam (terms):** Builder, CreateAgentToolset, CreatePracticeGuidance
+- **Purpose:** Start every new toolset from the same templates, so it installs and runs with the existing actions on its first try.
+- **Seam (terms):** Builder, CreateAgentToolset
 - **Dependencies (one-way):** harness/agent_tools, harness/guidance
 
 ## Builder : PracticeGuidance
@@ -21,9 +21,3 @@ Scaffold a new agent toolset: an @agent_toolset class with @agent_tool and @agen
 ------
 ----
 
-## CreatePracticeGuidance : Builder
-
-Scaffold a new practice: its PracticeGuidance class, its markdown, templates, and examples.
-
-------
-----

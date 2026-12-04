@@ -1,7 +1,7 @@
 """PatternOverlays and GraphOverlay. The pattern overlays a graph applies on top of the practices, such as
 ``lern_domain_driven``, and what each pattern gives the graph.
 
-A pattern is a *PracticeGuidance* (LernDomainDriven, CddWebDomainAccess, CddClaudeMod) that owns a *GraphOverlay*: the
+A pattern is a *PracticeGuidance* (LernDomainDriven, CddArchitecture, CddClaudeMod) that owns a *GraphOverlay*: the
 nodes it adds on top of the practices and the rules it adds to each. The pattern makes its overlay once and keeps it as
 ``graph_overlay``; the overlay holds its pattern. The package that defines the patterns registers their classes with
 ``REGISTERED_PATTERNS`` when it is imported. Each graph holds one *PatternOverlays*, which makes each pattern once, the first time the graph

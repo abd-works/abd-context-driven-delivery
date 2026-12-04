@@ -33,7 +33,7 @@ What each increment delivers and why it matters, in build priority order. Drawn 
 | Sessions | Sessions, worktrees and branches · Handoffs and decision records · Server health | 12 Guard Work And Recover Fast · 14 Bring Chat Bar Level With Board · 16 Suggest The Next Step · 17 Maybe Later |
 | Bring in real context | Index and segment a source · Capture documents into a searchable index · Sandbox a live app · Meeting notes | — |
 | CDD Applications | CDD Kanban · Kanban fidelity work · Story UI editor · Design canvas and story demo · Knowledge graph · Catalog and project approach | 1 Maintain Tickets On Board · 2 Integrate Practice Content Editor Apps · 3 Sync Design Canvas With Production · 4 Integrate Stories With The Canvas Explorer · 8 Fully Integrated App Flow · 9 Review Work In Board Files · 10 Customize Board Workflow · 11 Author Story Maps · 13 Show Board Quickly · 15 Draw Linked Models On The Canvas |
-| Pattern overlays | Add your stack: LERN, MERN, CDD web domain access, Claude Code mods | — |
+| Pattern overlays | Add your stack: LERN, MERN, CDD architecture, Claude Code mods | — |
 | Extend CDD | Builders and annotations · Agent BDD and prompt log | — |
 
 ---
@@ -437,15 +437,15 @@ Each lesson has the same parts: **What you do**, **What you get** (the benefit),
 ### Pattern overlays: add your stack on top of the practices
 
 **Lesson 22. Add your stack: pattern overlays**
-- *What you do:* apply a pattern such as LERN or MERN domain-driven, CDD web domain access, or a Claude Code mod on top of the practices.
+- *What you do:* apply a pattern such as LERN or MERN domain-driven, CDD architecture, or a Claude Code mod on top of the practices.
 - *What you get:* stack-specific guidance and graph rules (acceptance tests first, then the code they drive) without changing a practice.
-- *Under the hood:* `cdd_guidance/patterns` (*DomainDrivenStack*, *LernDomainDriven*, *MernDomainDriven*, *CddWebDomainAccess*, *CddClaudeMod*).
+- *Under the hood:* `cdd_guidance/patterns` (*DomainDrivenStack*, *LernDomainDriven*, *MernDomainDriven*, *CddArchitecture*, *CddClaudeMod*).
 
 ### Extend CDD: build and test your own tools
 
 **Lesson 23. Build your own toolsets and practices**
 - *What you do:*
-  - Use the builders `builders-create-agent-toolset` and `builders-create-practice-guidance`.
+  - Use the builders `builders-create-agent-toolset` and `patterns-cdd-architecture`.
   - Annotate a plain class with `@agent_toolset`, `@agent_tool`, `@agent_instructions`, `@skill`, `@mcp`, `@hook` or `@Toast`.
   - Reinstall.
 - *What you get:* a team turns its own practices, tools and quality bar into commands, skills, MCP tools and hooks that work with every existing action on the first try.

@@ -3,16 +3,17 @@
 Each pattern is a *Pattern*, a *PracticeGuidance* named by its folder, that adds rules for one kind of solution, and its *GraphOverlay*, kept as `graph_overlay`, adds the nodes and facts those rules read; *DomainDrivenStack* is the base for a domain-organized TypeScript stack such as *LernDomainDriven* and *MernDomainDriven*. Importing the package registers the patterns with harness/graph's *PatternOverlays*, after registering the practices they build on.
 
 - **Purpose:** Add the guidance and the graph rules one kind of solution needs on top of the practices, without changing a practice.
-- **Seam (terms):** Pattern, FactFile, DomainDrivenStack, LernDomainDriven, MernDomainDriven, CddWebDomainAccess, CddClaudeMod, LernOverlay, WebDomainAccessOverlay
+- **Seam (terms):** Pattern, FactFile, DomainDrivenStack, LernDomainDriven, MernDomainDriven, CddArchitecture, CddClaudeMod, LernOverlay, CddArchitectureOverlay
 - **Dependencies (one-way):** harness/agent_tools, harness/guidance, harness/graph, cdd_guidance/practices (the package, which registers the practices), cdd_guidance/practices/stories, cdd_guidance/practices/ddd, cdd_guidance/practices/bdd, cdd_guidance/practices/clean_engineering (*SourceText*, to read facts)
 
 ## Pattern : PracticeGuidance
 
-A pattern's guidance, written in TypeScript, named by the folder it is defined in, the name a graph applies it by.
+A pattern's guidance, written in TypeScript unless the pattern names another language (default_format), named by the folder it is defined in, the name a graph applies it by.
 
-+ Pattern()
 ------
 + pattern: str
++ default_format: str
+	// typescript; CddArchitecture works in python
 	// its folder's name; a class only patterns share names itself none
 + << composition >> graph_overlay: GraphOverlay
 	// the base overlay, which gives the pattern's rules; a pattern that reads nodes makes its own
@@ -67,23 +68,23 @@ The MERN stack: MongoDB, Express, React, and Node, in TypeScript, organized by d
 ------
 ----
 
-## CddWebDomainAccess : Pattern
+## CddArchitecture : Pattern
 
-How code outside Python reaches the CDD domain: through MCP tools, by a language adapter the installer deploys.
+The CDD architecture: a practice's class, document, node schema, formats, and graph reading; one way to load, save, and render a model; and the MCP tools and language adapters through which views and other languages reach it. Works in Python (default_format).
 
 ------
-+ << composition >> graph_overlay: WebDomainAccessOverlay
++ << composition >> graph_overlay: CddArchitectureOverlay
 ----
----<<creates>>--> WebDomainAccessOverlay
+---<<creates>>--> CddArchitectureOverlay
 
-## WebDomainAccessOverlay : GraphOverlay
+## CddArchitectureOverlay : GraphOverlay
 
-Adds each access tier file of a working copy to DDD's part of the graph, with the facts its access rules read.
+Adds to Clean Engineering's part of the graph each practice of a working copy, linked to its document, formats, graph reading, and node schema; each file that reads a model's text outside the readings; and each access tier file, with the facts its rules read.
 
 ------
 ----
 + read(graph: Graph): None
----<<finds a practice with>>--> Ddd
+---<<finds a practice with>>--> CleanEngineering
 ---<<reads facts with>>--> SourceText
 
 ## CddClaudeMod : Pattern

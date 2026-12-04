@@ -15,10 +15,10 @@ with description("a folder's patterns file") as self:
 
     with context("that generate records patterns in"):
         with before.each:
-            PatternsFile(self.app).record(["lern_domain_driven", "cdd_web_domain_access"])
+            PatternsFile(self.app).record(["lern_domain_driven", "cdd_architecture"])
 
         with it("should name each pattern"):
-            expect(PatternsFile(self.app).patterns).to(equal(["lern_domain_driven", "cdd_web_domain_access"]))
+            expect(PatternsFile(self.app).patterns).to(equal(["lern_domain_driven", "cdd_architecture"]))
 
         with it("should be found from a file below the folder"):
             expect(PatternsFile.nearest(self.app / "src" / "board.tsx", self.root).folder).to(equal(self.app))
@@ -26,11 +26,11 @@ with description("a folder's patterns file") as self:
         with context("with roles a person named, and a later generate"):
             with before.each:
                 patterns = PatternsFile(self.app)
-                patterns.path.write_text("# Patterns\n\n- lern_domain_driven\n- cdd_web_domain_access: View, Client\n", encoding="utf-8")
-                patterns.record(["cdd_web_domain_access", "cdd_claude_mod"])
+                patterns.path.write_text("# Patterns\n\n- lern_domain_driven\n- cdd_architecture: View, Client\n", encoding="utf-8")
+                patterns.record(["cdd_architecture", "cdd_claude_mod"])
 
             with it("should keep the roles and add the new pattern"):
-                expect(PatternsFile(self.app).roles).to(equal({"lern_domain_driven": [], "cdd_web_domain_access": ["View", "Client"], "cdd_claude_mod": []}))
+                expect(PatternsFile(self.app).roles).to(equal({"lern_domain_driven": [], "cdd_architecture": ["View", "Client"], "cdd_claude_mod": []}))
 
     with context("that no folder up to the root holds"):
         with it("should be none"):

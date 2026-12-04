@@ -1,4 +1,10 @@
-# CDD web domain access rule slugs for graph nodes (see cdd_web_domain_access.md § Shared rules).
+# CDD architecture rule slugs for graph nodes (see cdd_architecture.md § Shared rules).
+archPractice:
+  rules:
+    - practice-has-its-document
+archModelParse:
+  rules:
+    - model-comes-from-the-reading
 accessRoute:
   rules:
     - one-class-per-object

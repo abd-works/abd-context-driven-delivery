@@ -1,4 +1,4 @@
-# CDD web domain access examples
+# CDD architecture examples
 
 ## `one-class-per-object`
 

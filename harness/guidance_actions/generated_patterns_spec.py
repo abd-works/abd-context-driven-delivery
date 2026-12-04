@@ -15,13 +15,13 @@ with description("the patterns content is generated with") as self:
         root = Path(tempfile.mkdtemp())
         app = root / "app"
         (app / "src").mkdir(parents=True)
-        GeneratedPatterns(PatternOverlays(["lern_domain_driven", "cdd_web_domain_access"])).record_content([app])
-        expect(GeneratedPatterns(PatternOverlays()).recorded_for([app / "src" / "board.tsx"], root)).to(equal(["lern_domain_driven", "cdd_web_domain_access"]))
+        GeneratedPatterns(PatternOverlays(["lern_domain_driven", "cdd_architecture"])).record_content([app])
+        expect(GeneratedPatterns(PatternOverlays()).recorded_for([app / "src" / "board.tsx"], root)).to(equal(["lern_domain_driven", "cdd_architecture"]))
 
     with it("should tell the agent how to record them in any other folder, with each pattern's roles"):
         root = Path(tempfile.mkdtemp())
-        told = GeneratedPatterns(PatternOverlays(["cdd_web_domain_access"])).record_content([root])
-        expect(told).to(contain("- cdd_web_domain_access: Domain, Tool, Contract"))
+        told = GeneratedPatterns(PatternOverlays(["cdd_architecture"])).record_content([root])
+        expect(told).to(contain("- cdd_architecture: Domain, Tool, Contract"))
 
     with it("should tell nothing when no pattern is applied"):
         expect(GeneratedPatterns(PatternOverlays()).record_content([Path(tempfile.mkdtemp())])).to(equal(""))

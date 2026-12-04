@@ -251,7 +251,7 @@ Deferred (still Intended on the map, 2026-11-06): the story explorer opening bel
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md:819-821` | Requested (2026-11-06, non-functional): the Story UI app runs on the same app server and instance as the board's state; Requested (2026-11-12): built with the cdd_web_domain_access and lern_domain_driven patterns |
+| `.context/story-map.md:819-821` | Requested (2026-11-06, non-functional): the Story UI app runs on the same app server and instance as the board's state; Requested (2026-11-12): built with the cdd_architecture and lern_domain_driven patterns |
 | `../story-ui/packages/story-map-workspace/serve.ts` | Observed: today it runs its own API on port 3001 and Vite on 3000 |
 
 #### Scenario: The board's server serves the Story UI editor <!-- id:sc-a9jk6z -->

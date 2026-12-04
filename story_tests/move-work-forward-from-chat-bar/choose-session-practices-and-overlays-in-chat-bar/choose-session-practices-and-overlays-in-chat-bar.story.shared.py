@@ -36,7 +36,7 @@ def patterns_in_folder() -> list[tuple[str, str]]:
 
 # Interaction: the patterns a person chooses, and a name that is no pattern.
 LERN = "lern_domain_driven"
-WEB_DOMAIN_ACCESS = "cdd_web_domain_access"
+ARCHITECTURE = "cdd_architecture"
 NO_PATTERN = "astrology"
 
 
@@ -109,29 +109,29 @@ def _(s):
         world.project.seed_session(CHECKOUT_FLOW)
         world.project.seed_session_fields(CHECKOUT_FLOW, overlays=[LERN])
 
-    @s.when("the Person also chooses cdd_web_domain_access")
+    @s.when("the Person also chooses cdd_architecture")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[LERN, WEB_DOMAIN_ACCESS]))
+        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[LERN, ARCHITECTURE]))
 
-    @s.then("checkout-flow's overlay choices show lern_domain_driven and cdd_web_domain_access chosen")
+    @s.then("checkout-flow's overlay choices show lern_domain_driven and cdd_architecture chosen")
     def _(world):
-        expect(chosen_in(world.choices)).to(equal([WEB_DOMAIN_ACCESS, LERN]))
+        expect(chosen_in(world.choices)).to(equal([ARCHITECTURE, LERN]))
 
 
 @shared_stories.scenario("Choose Graph Overlays", "Take a chosen pattern out")
 def _(s):
-    @s.given("checkout-flow's session has chosen lern_domain_driven and cdd_web_domain_access")
+    @s.given("checkout-flow's session has chosen lern_domain_driven and cdd_architecture")
     def _(world):
         world.project.seed_session(CHECKOUT_FLOW)
-        world.project.seed_session_fields(CHECKOUT_FLOW, overlays=[LERN, WEB_DOMAIN_ACCESS])
+        world.project.seed_session_fields(CHECKOUT_FLOW, overlays=[LERN, ARCHITECTURE])
 
     @s.when("the Person takes lern_domain_driven out of checkout-flow's overlays")
     def _(world):
-        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[WEB_DOMAIN_ACCESS]))
+        world.choices = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).choose_overlays(overlays=[ARCHITECTURE]))
 
-    @s.then("checkout-flow's overlay choices show only cdd_web_domain_access chosen")
+    @s.then("checkout-flow's overlay choices show only cdd_architecture chosen")
     def _(world):
-        expect(chosen_in(world.choices)).to(equal([WEB_DOMAIN_ACCESS]))
+        expect(chosen_in(world.choices)).to(equal([ARCHITECTURE]))
 
 
 @shared_stories.scenario("Choose Graph Overlays", "Apply the chosen overlays to the session's graph")

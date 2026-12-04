@@ -21,8 +21,8 @@ section: body
 
 | pattern | icon |
 | --- | --- |
+| ++cdd_architecture++ | CE |
 | ++cdd_claude_mod++ | CD |
-| ++cdd_web_domain_access++ | CS |
 | ++lern_domain_driven++ | LN |
 | ++mern_domain_driven++ | MN |
 
@@ -38,7 +38,7 @@ section: body
 
 #### Scenario: Offer every pattern the patterns folder holds <!-- id:sc-cfv69w -->
 
-*Given* the patterns folder holds ++cdd_claude_mod++, ++cdd_web_domain_access++, ++lern_domain_driven++ and ++mern_domain_driven++, each defining its pattern, and the project's config lists each of them among its guidelines <!-- id:st-9q8edq -->  
+*Given* the patterns folder holds ++cdd_architecture++, ++cdd_claude_mod++, ++lern_domain_driven++ and ++mern_domain_driven++, each defining its pattern, and the project's config lists each of them among its guidelines <!-- id:st-9q8edq -->  
   *And* checkout-flow's session has chosen no overlays <!-- id:st-vpkue1 -->  
 *When* the chat bar asks checkout-flow for its overlay choices <!-- id:st-00mhge -->  
 *Then* it receives one choice per pattern in name order, each with its ++overlay icon++ <!-- id:st-6ca52o -->  
@@ -71,14 +71,14 @@ section: body
 #### Scenario: Choose a second pattern beside the first <!-- id:sc-944qxp -->
 
 *Given* checkout-flow's session has chosen ++lern_domain_driven++ <!-- id:st-fhni2a -->  
-*When* the Person also chooses ++cdd_web_domain_access++ <!-- id:st-5r6bz7 -->  
-*Then* checkout-flow's overlay choices show lern_domain_driven and cdd_web_domain_access chosen <!-- id:st-2kg5du -->
+*When* the Person also chooses ++cdd_architecture++ <!-- id:st-5r6bz7 -->  
+*Then* checkout-flow's overlay choices show lern_domain_driven and cdd_architecture chosen <!-- id:st-2kg5du -->
 
 #### Scenario: Take a chosen pattern out <!-- id:sc-7n1fzf -->
 
-*Given* checkout-flow's session has chosen ++lern_domain_driven++ and ++cdd_web_domain_access++ <!-- id:st-u3mima -->  
+*Given* checkout-flow's session has chosen ++lern_domain_driven++ and ++cdd_architecture++ <!-- id:st-u3mima -->  
 *When* the Person takes lern_domain_driven out of checkout-flow's overlays <!-- id:st-jcc77x -->  
-*Then* checkout-flow's overlay choices show only cdd_web_domain_access chosen <!-- id:st-lde89n -->
+*Then* checkout-flow's overlay choices show only cdd_architecture chosen <!-- id:st-lde89n -->
 
 #### Scenario: Apply the chosen overlays to the session's graph <!-- id:sc-g7va9k -->
 
@@ -106,7 +106,7 @@ Intended: the request names no refusal; a name that is no pattern would otherwis
 
 #### Scenario: Show each overlay's icon between the + and the format chips <!-- id:sc-vocjf9 -->
 
-*Given* checkout-flow's session has chosen ++lern_domain_driven++ and ++cdd_web_domain_access++ <!-- id:st-2h312z -->  
+*Given* checkout-flow's session has chosen ++lern_domain_driven++ and ++cdd_architecture++ <!-- id:st-2h312z -->  
 *When* the chat bar draws checkout-flow's line <!-- id:st-c382pr -->  
 *Then* after the fidelity dots it shows the +, then LN and CS <!-- id:st-qbqo82 -->  
   *And* the format chips and the action button follow them <!-- id:st-32awsz -->  

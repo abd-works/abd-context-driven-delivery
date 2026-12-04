@@ -3,7 +3,7 @@
 from expects import equal, expect
 from mamba import context, description, it
 
-from cdd_guidance.patterns.cdd_web_domain_access.access_facts import AccessFile
+from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
 
 
 def _toolset(*decorators: str) -> str:

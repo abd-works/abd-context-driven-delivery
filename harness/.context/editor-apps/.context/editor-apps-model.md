@@ -10,7 +10,7 @@ format: md
 
 **Python model files:** `harness/.context/editor-apps/*.py`, one family file per class family, each naming the module it belongs to in its first line; this document is canonical.
 
-**Patterns:** cdd_web_domain_access (every rule below stays in Python and is reached through the generated `{Object}ClientGenerated`), lern_domain_driven (the pages that compose these clients live in their app folders: the Story UI editor in `cdd_guidance/practices/stories/app`, beside the Stories practice whose model it edits, as the Graph app lives in `harness/graph/app`; the board's server serves it at `/story-map`).
+**Patterns:** cdd_architecture (every rule below stays in Python and is reached through the generated `{Object}ClientGenerated`), lern_domain_driven (the pages that compose these clients live in their app folders: the Story UI editor in `cdd_guidance/practices/stories/app`, beside the Stories practice whose model it edits, as the Graph app lives in `harness/graph/app`; the board's server serves it at `/story-map`).
 
 This increment adds **three new types and three named failures** and extends **thirteen existing classes**; everything else the scenarios touch is reused as it is. It does not restate the classes it extends: each section names the canonical document of the class and lists only what this increment adds, changes, or deletes there.
 

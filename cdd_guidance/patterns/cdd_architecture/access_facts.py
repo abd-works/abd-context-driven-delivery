@@ -1,4 +1,4 @@
-"""CDD web domain access facts — read once from each file while the overlay records its nodes; the rules read them and open no file."""
+"""CDD architecture web access facts, read once from each file while the overlay records its nodes; the rules read them and open no file."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import ast
 import re
 from pathlib import Path
 
-from cdd_guidance.patterns.cdd_web_domain_access import fact_names
+from cdd_guidance.patterns.cdd_architecture import fact_names
 from cdd_guidance.patterns.fact_file import FactFile
 
 _TOOL_CALL = re.compile(r"\.call(?:<[^>]*>)?\(")

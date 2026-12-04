@@ -98,7 +98,8 @@ with description("Load Context Tool And Utility Registry"):
             names = {type(practice.practice).__name__ for practice in self.practices}
             expect("AgentBdd" in names).to(be_false)
             expect("LernDomainDriven" in names).to(be_false)
-            expect("CreatePracticeGuidance" in names).to(be_false)
+            expect("CreateAgentToolset" in names).to(be_false)
+            expect("CddArchitecture" in names).to(be_false)
 
         with it("shows the toolsets in space and tools as utilities"):
             names = [utility.toolset_class.__name__ for utility in self.utilities]

@@ -57,12 +57,12 @@ with description("an agent spec file"):
         with it("should strip prose after embedded run-request YAML in instruct_use_tool prompts"):
             prompt = (
                 "Invoke this request:\n"
-                "toolset: cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle\n"
+                "toolset: cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle\n"
                 "action: repair\n"
                 "Return the complete response.\n"
             )
             body = ToolsRunYaml().yaml_from_prompt(prompt)
-            expect(body).to(equal("toolset: cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle\naction: repair"))
+            expect(body).to(equal("toolset: cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle\naction: repair"))
 
         with it("should not mistake python source for run output"):
             garbage = "lines = [f\"toolset: {invoke['toolset']}\", f\"action: {invoke['action']}\"]"

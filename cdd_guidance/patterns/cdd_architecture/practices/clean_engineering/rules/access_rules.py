@@ -1,4 +1,4 @@
-"""CDD web domain access rules — read the facts recorded on each access node."""
+"""The CDD architecture's web access rules: each reads the facts recorded on an access node."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
-from cdd_guidance.patterns.cdd_web_domain_access import fact_names
+from cdd_guidance.patterns.cdd_architecture import fact_names
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node

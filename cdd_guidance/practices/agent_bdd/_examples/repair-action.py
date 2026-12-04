@@ -15,10 +15,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SESSIONS = Path(__file__).resolve().parents[1] / ".agent_bdd_sessions"
 
 _REPAIR_YAML = """\
-toolset: cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle
+toolset: cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle
 action: repair
 arguments:
-  asset: cdd_guidance/builders/create_practice_guidance/_examples/car_chronicle/output/driving-log.md
+  asset: cdd_guidance/patterns/cdd_architecture/_examples/car_chronicle/output/driving-log.md
   violation: Scanner use-driving-voice - chronicle reads like a spec sheet
 """
 
@@ -27,7 +27,7 @@ with description("a CarChronicle generator"):
         with it("drives repair and asserts tools + argument substitution"):
             with agent(_REPO_ROOT, _SESSIONS / "repair-action-example.json") as run:
                 run.instruct(
-                    "Read cdd_guidance/builders/create_practice_guidance/_examples/car_chronicle/car_chronicle.py from the workspace.",
+                    "Read cdd_guidance/patterns/cdd_architecture/_examples/car_chronicle/car_chronicle.py from the workspace.",
                     timeout_seconds=60,
                 )
 

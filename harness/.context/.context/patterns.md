@@ -1,4 +1,4 @@
 # Patterns
 
-- cdd_web_domain_access
+- cdd_architecture
 - lern_domain_driven

@@ -27,7 +27,7 @@ from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
 
 _CAR_CHRONICLE_TOOLSET = (
-    "cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle"
+    "cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle"
 )
 _STORIES_TOOLSET = "cdd_guidance.practices.stories.stories:Stories"
 _DEFAULT_PARTITION_SNIPPET = "Hard fail"

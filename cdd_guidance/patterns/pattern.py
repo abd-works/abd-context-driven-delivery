@@ -11,20 +11,18 @@ from harness.guidance.guidance import PracticeGuidance
 
 
 class Pattern(PracticeGuidance):
-    """A pattern's guidance, written in TypeScript, named by the folder it is defined in (``pattern``), the name a graph
-    applies it by, and the overlay it gives the graph (``graph_overlay``): the rules it adds to each practice, with no
-    nodes of its own unless the pattern reads some. A class that only holds what several patterns share names itself
-    no pattern (``pattern = ""``)."""
+    """A pattern's guidance, written in TypeScript unless the pattern names another language (``default_format``),
+    named by the folder it is defined in (``pattern``), the name a graph applies it by, and the overlay it gives the
+    graph (``graph_overlay``): the rules it adds to each practice, with no nodes of its own unless the pattern reads
+    some. A class that only holds what several patterns share names itself no pattern (``pattern = ""``)."""
 
     pattern = ""
+    default_format = "typescript"
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         if "pattern" not in cls.__dict__:
             cls.pattern = class_folder(cls).name
-
-    def __init__(self) -> None:
-        super().__init__(format="typescript")
 
     @cached_property
     def graph_overlay(self) -> GraphOverlay:

@@ -1,4 +1,4 @@
-"""The CDD web domain access pattern: guidance, rules, and templates."""
+"""The CDD architecture pattern: guidance, rules, and templates."""
 
 import re
 from pathlib import Path
@@ -6,30 +6,54 @@ from pathlib import Path
 from expects import be_a, be_true, contain, equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.patterns.cdd_web_domain_access.cdd_web_domain_access import CddWebDomainAccess
+from cdd_guidance.patterns.cdd_architecture.cdd_architecture import CddArchitecture
+from cdd_guidance.patterns.lern_domain_driven.lern_domain_driven import LernDomainDriven
 from harness.guidance.rule import RulesCollection
 
 _MODULE_DIR = Path(__file__).resolve().parent
-_MARKDOWN = (_MODULE_DIR / "cdd_web_domain_access.md").read_text(encoding="utf-8")
+_MARKDOWN = (_MODULE_DIR / "cdd_architecture.md").read_text(encoding="utf-8")
 _RULE_SLUGS = re.findall(r"^- \*\*`([a-z0-9-]+)`\*\*", _MARKDOWN, re.M)
 _TEMPLATES = (
     "src/cdd/cdd-routes.ts",
     "src/{context}/{object}/{object}-client.tsx",
+    "practice/domain-md.md",
+    "practice/domain-toolset.py",
+    "practice/domain-examples.md",
 )
 
 
-with description("a CDD web domain access pattern"):
+with description("a CDD architecture pattern"):
     with context("that has been constructed"):
         with before.all:
-            self.pattern = CddWebDomainAccess()
+            self.pattern = CddArchitecture()
 
-        with it("should default format to typescript"):
-            expect(self.pattern.format).to(equal("typescript"))
+        with it("should work in python"):
+            expect(self.pattern.format).to(equal("python"))
 
-        with it("should key context_index on cdd_web_domain_access"):
-            expect(self.pattern.pattern).to(equal("cdd_web_domain_access"))
+        with it("should be named cdd_architecture"):
+            expect(self.pattern.pattern).to(equal("cdd_architecture"))
+
+        with it("should leave the other patterns in typescript"):
+            expect(LernDomainDriven().format).to(equal("typescript"))
 
     with context("whose guidance has been read"):
+        with it("should list the components of a practice"):
+            for component in ("| Practice class |", "| Practice document |", "| Node schema |", "| Practice formats |", "| Graph reading |"):
+                expect(_MARKDOWN).to(contain(component))
+
+        with it("should list the edges between the components"):
+            for edge in ("`describedBy`", "`formats`", "`reading`", "`declares`"):
+                expect(_MARKDOWN).to(contain(edge))
+
+        with it("should list the reads of a model's text that stay, with their reasons"):
+            expect(_MARKDOWN).to(contain("### Reads of a model's text that stay"))
+
+        with it("should keep the scaffold-vs-patch guidance of a new practice"):
+            expect(_MARKDOWN).to(contain("`scaffold-vs-patch`"))
+
+        with it("should have a drawing of the components beside it"):
+            expect((_MODULE_DIR / "cdd_architecture.drawio").is_file()).to(be_true)
+
         with it("should keep the domain in Python"):
             expect(_MARKDOWN).to(contain("The domain, its rules, and its state stay in Python"))
 
@@ -51,7 +75,7 @@ with description("a CDD web domain access pattern"):
 
     with context("whose rules collection injects on matching paths"):
         with before.all:
-            self.rules = CddWebDomainAccess().rules
+            self.rules = CddArchitecture().rules
 
         with it("should load shared rules as a RulesCollection"):
             expect(self.rules).to(be_a(RulesCollection))

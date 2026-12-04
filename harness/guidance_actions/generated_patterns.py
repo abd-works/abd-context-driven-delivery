@@ -48,7 +48,7 @@ class GeneratedPatterns:
             f"This content is generated with {names}, recorded in `.context/patterns.md` at the root of each folder it is "
             f"written in ({written}). Record the same patterns at the root of any other folder you write content in. When "
             "a pattern's layers sit in several folders, name after the pattern the roles this folder holds "
-            "(`- cdd_web_domain_access: Domain, Tool, Contract`); a folder that holds the whole pattern names none. Keep "
+            "(`- cdd_architecture: Domain, Tool, Contract`); a folder that holds the whole pattern names none. Keep "
             "the patterns and roles already there. The roles each pattern has:",
             "",
             *(f"- {overlay.name}: {', '.join(overlay.roles)}" for overlay in overlays if overlay.roles),

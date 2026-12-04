@@ -72,7 +72,7 @@ Counted on branch `version-1-refactoring` at `725163e74`, with this change appli
 **Over the limit:** `harness/annotations`, `harness/chat`, `harness/design_canvas`, `harness/guidance`, `harness/hooks`, `harness/process` and `harness/whiteboard`. These are real findings under the method measure, not tuned away.
 
 **Reading some rows:**
-- `cdd_guidance/builders` and `cdd_guidance/practices/bdd` show public classes but no seam methods: `CreateAgentToolset`, `CreatePracticeGuidance` and `Bdd` declare no methods of their own. Their tools are the methods of `PracticeGuidance`, counted once in `harness/guidance`.
+- `cdd_guidance/builders` and `cdd_guidance/practices/bdd` show public classes but no seam methods: `CreateAgentToolset` and `Bdd` declare no methods of their own. Their tools are the methods of `PracticeGuidance`, counted once in `harness/guidance`.
 - `harness/chat-ui/pane` has many public methods but no seam: its public methods are the functions its files export to the Claude Code mod host that loads them, and no module of the repository imports its classes. Its `@cdd/...` imports point the other way; they make the Python classes they reach public in their own modules.
 - `cdd_guidance/catalog` holds no counted classes; its methods are the functions of the catalog's page scripts, none of them exported.
 

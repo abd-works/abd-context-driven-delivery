@@ -14,10 +14,10 @@ for _cat in ("practices", "tools", "actions"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle import (
+from cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle import (
     CarChronicle,
 )
-from cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.chronicle_with_output import (
+from cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.chronicle_with_output import (
     ChronicleWithOutput,
 )
 

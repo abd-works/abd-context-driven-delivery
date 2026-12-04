@@ -1,4 +1,4 @@
-"""The CDD web domain access rules, proven through the graph a validate run loads, so a rule the schema does not allow cannot pass."""
+"""The CDD architecture's web access rules, proven through the graph a validate run loads, so a rule the schema does not allow cannot pass."""
 
 import tempfile
 from pathlib import Path
@@ -31,16 +31,16 @@ def _violations(files):
     _write(root, files)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
-    graph.load_working_copy(str(root), roots, database=str(root), overlays=["cdd_web_domain_access", "lern_domain_driven"], force=True)
+    graph.load_working_copy(str(root), roots, database=str(root), overlays=["cdd_architecture", "lern_domain_driven"], force=True)
     found = {}
-    for practice in ("ddd", "bdd"):
+    for practice in ("clean_engineering", "ddd", "bdd"):
         for node in graph.practices.named(practice).reading.in_graph.nodes():
             for violation in node.rules.violations:
                 found.setdefault(violation.rule, []).append(violation.message)
     return found
 
 
-with description("the cdd_web_domain_access pattern rules"):
+with description("the cdd_architecture pattern's web access rules"):
     with context("with an application that breaks them"):
         with before.all:
             self.found = _violations({

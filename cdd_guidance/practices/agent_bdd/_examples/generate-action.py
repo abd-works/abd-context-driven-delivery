@@ -22,12 +22,12 @@ with description("a CarChronicle generator"):
         with it("drives generate then judges the log"):
             with agent(_REPO_ROOT, _SESSIONS / "generate-action-example.json") as run:
                 run.read_workspace(
-                    "cdd_guidance/builders/create_practice_guidance/_examples/car_chronicle/car_chronicle.py"
+                    "cdd_guidance/patterns/cdd_architecture/_examples/car_chronicle/car_chronicle.py"
                 )
 
                 response = run.run_toolset(
                     ToolsetRequest(
-                        "cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle",
+                        "cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle",
                         action="generate",
                     ),
                     timeout_seconds=120,

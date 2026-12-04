@@ -264,7 +264,7 @@ with description("a sketch action"):
 with description("PracticeGuidance operations for sketch"):
     with it("should not expose sketch on practice Guidance"):
         cls = type(
-            ToolsetReference.parsed("cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle").made()
+            ToolsetReference.parsed("cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle").made()
         )
         practice = cls()
         expect("sketch" in practice.tools).to(equal(False))

@@ -1,0 +1,35 @@
+# CDD architecture overlay on clean_engineering. Extend only.
+archPractice:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/{practice}"
+  - describedBy: archPracticeDocument
+  - formats: archPracticeFormats
+  - reading: archPracticeReading
+  - declares: archNodeSchema
+archPracticeDocument:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/{practice}.md"
+archPracticeFormats:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/{practice}_formats"
+archPracticeReading:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/model/graph_reading"
+archNodeSchema:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/model/schema.yaml"
+archModelParse:
+  - is: class
+  - path: "{module}/{file}"
+accessRoute:
+  - is: class
+  - path: "src/{context}/{object}/{object}-routes"
+accessNode:
+  - is: class
+  - path: "src/{context}/{object}/{object}-node"
+accessHandWrittenAdapter:
+  - is: class
+  - path: "src/{context}/{object}/{object}-adapter"
+accessAnnotatedToolset:
+  - is: class
+  - path: "harness/{domain}/{object}"

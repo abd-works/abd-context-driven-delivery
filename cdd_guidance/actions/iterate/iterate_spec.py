@@ -60,7 +60,7 @@ with description("an iterate action"):
 with description("PracticeGuidance operations for iterate"):
     with it("should not expose iterate on practice Guidance"):
         cls = type(
-            ToolsetReference.parsed("cdd_guidance.builders.create_practice_guidance._examples.car_chronicle.car_chronicle:CarChronicle").made()
+            ToolsetReference.parsed("cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle").made()
         )
         practice = cls()
         expect("iterate" in practice.tools).to(equal(False))
