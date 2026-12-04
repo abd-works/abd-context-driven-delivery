@@ -1,5 +1,5 @@
-"""The rules that apply to one graph node, in the same collection shape as a practice's guidance rules. In the
-explorer tree the collection is the node's rules entry and each rule is a child of it."""
+"""The rules that apply to one graph node, in the same collection shape as a practice's guidance rules. An explorer
+entry sends the ones its filter shows as its node's rules."""
 
 from __future__ import annotations
 
@@ -73,27 +73,6 @@ class GraphRule:
 
     @property
     @data_field
-    def type(self) -> str:
-        return "Rule"
-
-    @property
-    @data_field
-    def name(self) -> str:
-        return self.slug
-
-    @property
-    @data_field
-    def node_id(self) -> str:
-        return f"{self.node.node_id}:rules:{self.slug}"
-
-    @property
-    @data_field
-    def children(self) -> list[GraphRule]:
-        """None: a rule is a leaf of the explorer tree."""
-        return []
-
-    @property
-    @data_field
     def status(self) -> str:
         """``violating`` when it found a violation here, ``candidate`` when everything it listed here is for a judge to
         read, ``prompt`` when no check runs it, else ``passing``."""
@@ -158,27 +137,6 @@ class GraphRulesCollection:
         of the practice it extends, and of each pattern overlay its graph applies."""
         checks = dict(node.practice.reading.checks())
         return cls(node, {slug: GraphRule(node, slug, checks.get(slug)) for slug in node.schema.for_node(node).slugs_for(node.type)})
-
-    @property
-    @data_field
-    def type(self) -> str:
-        return "rules"
-
-    @property
-    @data_field
-    def name(self) -> str:
-        return "rules"
-
-    @property
-    @data_field
-    def node_id(self) -> str:
-        return f"{self.node.node_id}:rules"
-
-    @property
-    @data_field
-    def children(self) -> list[GraphRule]:
-        """The rules shown under the node."""
-        return self.shown
 
     @property
     def shown(self) -> list[GraphRule]:

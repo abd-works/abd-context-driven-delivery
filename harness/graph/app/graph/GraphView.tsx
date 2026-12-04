@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../labels/kind-mark';
-import { ExplorerTrees, isRule, labelOf, leftOutOf, nodeOf, typeLabelOf, type TreeItem } from './explorer-trees';
+import type { ExplorerEntryData, GraphRuleData } from '@cdd/harness/graph/graph';
+import { ExplorerTrees, labelOf } from './explorer-trees';
 import { ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
@@ -40,93 +41,108 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
   );
 }
 
-function TreeNode({
-  node,
-  trees,
-  selectedId,
-  activeRule,
-  onSelect,
-  onOpenBranch,
-  ownerId,
-}: {
-  node: TreeItem;
+type TreeRowProps = {
   trees: ExplorerTrees;
   selectedId: string;
   activeRule: string;
   onSelect: (selection: GraphSelection) => void;
   onOpenBranch: (nodeId: string) => Promise<void>;
-  ownerId?: string;
-}) {
+};
+
+// One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
+function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
+  const { trees, selectedId, onSelect, onOpenBranch } = row;
   const [open, setOpen] = useState(false);
-  const shown = nodeOf(node);
-  const children: TreeItem[] = node.children;
-  const leftOut = leftOutOf(node);
+  const shown = entry.node;
+  const leftOut = entry.children_left_out;
   // An open entry whose answer left its children out reads them: when a person opens it, and when new trees, after a
   // change of filter, arrive under an entry already open.
   useEffect(() => {
     if (open && leftOut > 0) void onOpenBranch(shown.node_id);
   }, [open, leftOut, shown.node_id]);
-  const toggle = () => setOpen((value) => !value);
-  const rule = shown.type === 'Rule';
-  const rulesHolder = shown.type === 'rules';
-  const selected = rule ? ownerId === selectedId && shown.name === activeRule : shown.node_id === selectedId;
-  const violating = trees.isViolating(node);
-  const hits = isRule(node) ? ruleHits(node) : [];
-  const isCandidate = isRule(node) && node.status === 'candidate';
-  const hitHint = isRule(node) && (node.status === 'violating' || isCandidate) && hits.length > 0 ? hits.map((hit) => hit.message).join('\n') : undefined;
-  const violationHint = hitHint && isCandidate ? `Candidate for a judge to read, not an error:\n${hitHint}` : hitHint;
+  const opens = entry.children.length > 0 || entry.rules.length > 0 || leftOut > 0;
+  const violating = trees.isViolating(entry);
   return (
-    <li
-      data-node-id={shown.node_id}
-      data-kind={shown.type}
-      data-testid={rulesHolder ? 'tree-rules' : undefined}
-      className={selected ? 'is-selected' : undefined}
-    >
+    <li data-node-id={shown.node_id} data-kind={shown.type} className={shown.node_id === selectedId ? 'is-selected' : undefined}>
       <div className="tree-row">
-        {children.length > 0 || leftOut > 0 ? (
-          <button
-            type="button"
-            className="tree-twist"
-            data-testid={rulesHolder ? 'tree-expand-rules' : 'tree-expand'}
-            aria-expanded={open}
-            aria-label={`${open ? 'Collapse' : 'Expand'} ${labelOf(node)}`}
-            onClick={toggle}
-          >
-            {open ? '▼' : '▶'}
-          </button>
-        ) : (
-          <span className="tree-twist-spacer" />
-        )}
+        <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
         <button
           type="button"
-          className={[selected ? 'selected' : '', isRule(node) ? `rule-status ${node.status}` : '', violating ? 'tree-violating' : trees.hasCandidate(node) ? 'tree-candidate' : '']
-            .filter(Boolean)
-            .join(' ')}
-          title={violationHint}
-          data-testid={rule ? (isCandidate ? 'tree-candidate-rule' : violationHint ? 'tree-violation-rule' : 'tree-rule') : undefined}
-          onClick={() => onSelect(rule && isRule(node) ? selectionForRule(ownerId || shown.node_id, node) : { nodeId: shown.node_id })}
+          className={[shown.node_id === selectedId ? 'selected' : '', violating ? 'tree-violating' : trees.hasCandidate(entry) ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
+          onClick={() => onSelect({ nodeId: shown.node_id })}
         >
-          <KindMark label={typeLabelOf(node)} />
-          <span className="node-name">{labelOf(node)}</span>
+          <KindMark label={shown.type_label} />
+          <span className="node-name">{labelOf(entry)}</span>
         </button>
       </div>
-      {open && children.length > 0 ? (
+      {open && opens ? (
         <ul>
-          {children.map((child) => (
-            <TreeNode
-              key={nodeOf(child).node_id || nodeOf(child).name}
-              node={child}
-              trees={trees}
-              selectedId={selectedId}
-              activeRule={activeRule}
-              onSelect={onSelect}
-              onOpenBranch={onOpenBranch}
-              ownerId={nodeOf(child).type === 'rules' || nodeOf(child).type === 'Rule' ? ownerId || shown.node_id : undefined}
-            />
+          {entry.children.map((child) => (
+            <TreeNode key={child.node.node_id || child.node.name} node={child} {...row} />
+          ))}
+          {entry.rules.length > 0 ? <RulesNode ownerId={shown.node_id} rules={entry.rules} {...row} /> : null}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+// The rules a node runs, one row a person opens to see each rule's row.
+function RulesNode({ ownerId, rules, ...row }: TreeRowProps & { ownerId: string; rules: GraphRuleData[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li data-kind="rules" data-testid="tree-rules">
+      <div className="tree-row">
+        <TreeTwist opens open={open} label="rules" testId="tree-expand-rules" onToggle={() => setOpen((value) => !value)} />
+        <button type="button" onClick={() => setOpen((value) => !value)}>
+          <KindMark label="Rules" />
+          <span className="node-name">rules</span>
+        </button>
+      </div>
+      {open ? (
+        <ul>
+          {rules.map((rule) => (
+            <RuleNode key={rule.slug} ownerId={ownerId} rule={rule} {...row} />
           ))}
         </ul>
       ) : null}
     </li>
+  );
+}
+
+// One rule a node runs, marked by its status; choosing it opens the node's source at its first violation.
+function RuleNode({ ownerId, rule, selectedId, activeRule, onSelect }: TreeRowProps & { ownerId: string; rule: GraphRuleData }) {
+  const hits = ruleHits(rule);
+  const isCandidate = rule.status === 'candidate';
+  const hitHint = (rule.status === 'violating' || isCandidate) && hits.length > 0 ? hits.map((hit) => hit.message).join('\n') : undefined;
+  const violationHint = hitHint && isCandidate ? `Candidate for a judge to read, not an error:\n${hitHint}` : hitHint;
+  const selected = ownerId === selectedId && rule.slug === activeRule;
+  return (
+    <li data-kind="Rule" className={selected ? 'is-selected' : undefined}>
+      <div className="tree-row">
+        <span className="tree-twist-spacer" />
+        <button
+          type="button"
+          className={[selected ? 'selected' : '', `rule-status ${rule.status}`].filter(Boolean).join(' ')}
+          title={violationHint}
+          data-testid={isCandidate ? 'tree-candidate-rule' : violationHint ? 'tree-violation-rule' : 'tree-rule'}
+          onClick={() => onSelect(selectionForRule(ownerId, rule))}
+        >
+          <KindMark label="Rule" />
+          <span className="node-name">{rule.slug}</span>
+        </button>
+      </div>
+    </li>
+  );
+}
+
+// The twist that opens a row, or the space it would take on a row that opens nothing.
+function TreeTwist({ opens, open, label, testId, onToggle }: { opens: boolean; open: boolean; label: string; testId: string; onToggle: () => void }) {
+  if (!opens) return <span className="tree-twist-spacer" />;
+  return (
+    <button type="button" className="tree-twist" data-testid={testId} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${label}`} onClick={onToggle}>
+      {open ? '▼' : '▶'}
+    </button>
   );
 }
 

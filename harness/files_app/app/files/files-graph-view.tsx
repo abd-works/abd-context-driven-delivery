@@ -82,17 +82,17 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
       {isOpen ? (
         <ul>
           {rules.map(rule => (
-            <li key={rule.name} className="graph-entry" data-kind="Rule">
+            <li key={rule.slug} className="graph-entry" data-kind="Rule">
               <div className="tree-row">
                 <span className="tree-twist-spacer" />
                 <button className={`graph-node rule-status ${rule.status}`} title={ruleTitleOf(rule)} onClick={() => void page.graph.selectRule(entry, rule)}>
                   <KindMark label="Rule" />
-                  <span className="node-name">{rule.name}</span>
+                  <span className="node-name">{rule.slug}</span>
                 </button>
                 {isFailing(rule) ? (
                   <span className="graph-rule-fixes">
-                    <FixButton label="Fix this one" title={`Send the fix of ${rule.name} on ${entry.node.name} to the chat that opened the page`} testId="graph-fix-one" fix={() => page.graph.fix({ rule: rule.name, nodeId: entry.node.node_id })} />
-                    <FixButton label="Fix rule" title={`Send the fix of ${rule.name} on every node the graph view shows to the chat that opened the page`} testId="graph-fix-rule" fix={() => page.graph.fix({ rule: rule.name })} />
+                    <FixButton label="Fix this one" title={`Send the fix of ${rule.slug} on ${entry.node.name} to the chat that opened the page`} testId="graph-fix-one" fix={() => page.graph.fix({ rule: rule.slug, nodeId: entry.node.node_id })} />
+                    <FixButton label="Fix rule" title={`Send the fix of ${rule.slug} on every node the graph view shows to the chat that opened the page`} testId="graph-fix-rule" fix={() => page.graph.fix({ rule: rule.slug })} />
                   </span>
                 ) : null}
               </div>

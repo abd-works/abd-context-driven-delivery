@@ -26,7 +26,7 @@ from harness.graph.graph_reads import GraphReads
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.violation_correction import ViolationCorrections
 from harness.graph.node_metric import METRIC_TYPE, METRICS_GROUP
-from harness.graph.graph_rules_collection import GraphRulesCollection
+from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOverlays
@@ -590,7 +590,7 @@ class NodeTree:
         if not first_home:
             return ExplorerEntry(node, [], label=label)
         seen.add(node.node_id)
-        return ExplorerEntry(node, self._written_at_home(seen, stack | {node.node_id}), label=label)
+        return ExplorerEntry(node, self._written_at_home(seen, stack | {node.node_id}), label=label, rules=self._shown_rules())
 
     def _placed_under(self, parent: Node | None) -> bool:
         """Join parent's children, taking parent as the node's own unless it has a better one; whether the node's own
@@ -702,22 +702,17 @@ class NodeTree:
         return next((child for child in self._node.children if child.name == kind and self._holder(child)), None)
 
     def _written_at_home(self, seen: set[str], path: set[str]) -> list[ExplorerEntry]:
-        """The entries the node writes under it at its home place: each child, then its rules when the filter shows
-        them."""
+        """The entries the node writes under it at its home place: each child."""
         node = self._node
         labels = PlaceLabels(node).by_node_id()
-        written = [child.tree.serialize(seen, node, path, labels[child.node_id]) for child in node.children]
-        category = self._rule_category()
-        if category is not None:
-            written.append(category)
-        return written
+        return [child.tree.serialize(seen, node, path, labels[child.node_id]) for child in node.children]
 
-    def _rule_category(self) -> GraphRulesCollection | None:
-        """The rules that apply to the node, as one child of it in the explorer tree; none when the filter shows none."""
+    def _shown_rules(self) -> list[GraphRule]:
+        """The rules of the node the filter shows at its home place; none for a practice's root, a group or a metric."""
         node = self._node
         if node.type == node.name or node.type in ("Practice", METRIC_TYPE):
-            return None
-        return node.rules if node.rules.shown else None
+            return []
+        return node.rules.shown
 
 
 class Inventory:

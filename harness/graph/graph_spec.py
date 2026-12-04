@@ -32,8 +32,6 @@ _OVER_LIMIT = "exception"
 _HANDLE_REQUEST_END = 449
 # Stories records each step as its phase type; the schema declares given, when, and then as steps.
 _STEP_TYPES = {"Step", "Given", "When", "Then"}
-# Serialize appends each node's applicable rules as a "rules" category of Rule rows.
-_RULE_TYPES = {"rules", "Rule"}
 
 
 def walk_tree(node: dict):
@@ -43,8 +41,8 @@ def walk_tree(node: dict):
 
 
 def tree_names(node: dict) -> list[str]:
-    """Graph children by name. The rules category serialize appends is not a graph child."""
-    return [node_sent(child).get("name") for child in node.get("children") or [] if node_sent(child).get("type") not in _RULE_TYPES]
+    """Graph children by name."""
+    return [node_sent(child).get("name") for child in node.get("children") or []]
 
 
 def tree_count(node: dict, type: str) -> int:
@@ -57,7 +55,7 @@ def owned_types(node: dict, practice: str) -> set[str]:
     return {
         node_sent(item).get("type")
         for item in walk_tree(node)
-        if node_sent(item).get("type") not in {None, "Practice", *_RULE_TYPES}
+        if node_sent(item).get("type") not in {None, "Practice"}
         and node_sent(item).get("type") != node_sent(item).get("name")
         and str(node_sent(item).get("node_id") or "").startswith(f"{practice}:")
     }
@@ -68,7 +66,7 @@ def opened_tree(graph: Graph, entry: dict, request: dict | None = None) -> dict:
     person opening each one sees it."""
     if entry.get("children_left_out"):
         entry = data_of(graph.explorer_branch(node_sent(entry)["node_id"], request))
-    children = [child if node_sent(child).get("type") in _RULE_TYPES else opened_tree(graph, child, request) for child in entry.get("children") or []]
+    children = [opened_tree(graph, child, request) for child in entry.get("children") or []]
     return {**entry, "children": children}
 
 
@@ -120,12 +118,13 @@ def direct_child(node: dict, parent_type: str, child_type: str) -> dict:
     raise AssertionError(f"no {child_type} under {parent_type}")
 
 
-def rule_on(node: dict, slug: str) -> dict:
-    return tree_child(tree_child(node, "rules"), slug)
+def rule_on(entry: dict, slug: str) -> dict:
+    """The rule slug as an explorer entry sends it among its node's rules."""
+    return next(rule for rule in entry["rules"] if rule["slug"] == slug)
 
 
-def _rule_names(node: dict) -> list[str]:
-    return [node_sent(child)["name"] for child in tree_child(node, "rules")["children"]]
+def _rule_names(entry: dict) -> list[str]:
+    return [rule["slug"] for rule in entry["rules"]]
 
 
 def typed_child(node: dict, holder: str, type: str) -> dict:
@@ -397,7 +396,7 @@ with description("a graph"):
 
                     with it("should leave the class dependency rule off an operation"):
                         failure = tree_named(self.clean_tree, "failure", "Operation")
-                        attached = [node_sent(child)["name"] for child in tree_child(failure, "rules")["children"]]
+                        attached = _rule_names(failure)
                         expect("use-explicit-dependencies" in attached).to(equal(False))
 
                 with context("with violations of the parameter rule"):
@@ -417,7 +416,7 @@ with description("a graph"):
                     with it("should attach the violation on the returned operation"):
                         returned = data_of(self.graph.return_nodes(self.request))
                         failure = next(node for node in returned if node_sent(node)["name"] == _OVER_LIMIT)
-                        attached = [rule for rule in failure["rules"] if rule["name"] == "limit-operation-parameters"]
+                        attached = [rule for rule in failure["rules"] if rule["slug"] == "limit-operation-parameters"]
                         expect(len(attached)).to(equal(1))
                         expect(attached[0]["status"]).to(equal("violating"))
                         expect(len(attached[0]["violations"])).to(be_above(0))
@@ -430,7 +429,7 @@ with description("a graph"):
 
                     with it("should leave the passing rule off the serialized graph"):
                         kept = [item for item in walk_tree(self.violation_tree) if node_sent(item).get("name") == "register" and node_sent(item).get("type") == "Operation"]
-                        attached = [rule["name"] for register in kept for child in register.get("children") or [] if node_sent(child).get("name") == "rules" for rule in child.get("children") or []]
+                        attached = [rule["slug"] for register in kept for rule in register["rules"]]
                         expect("limit-operation-parameters" in attached).to(equal(False))
 
                 with context("with classes selected"):
@@ -443,11 +442,10 @@ with description("a graph"):
 
                     with it("should attach the class dependency rule to the class"):
                         rule = rule_on(self.account, "use-explicit-dependencies")
-                        expect(node_sent(rule)["type"]).to(equal("Rule"))
                         expect(rule["status"] in {"passing", "violating"}).to(equal(True))
 
                     with it("should leave the operation parameter rule off the class"):
-                        attached = [node_sent(child)["name"] for child in tree_child(self.account, "rules")["children"]]
+                        attached = _rule_names(self.account)
                         expect("limit-operation-parameters" in attached).to(equal(False))
 
                     with it("should leave the operation parameter rule out of the rule filter"):
@@ -869,7 +867,7 @@ with description("a graph"):
 
                     with it("should send the explorer tree with the entries below its first level left out"):
                         tree = data_of(self.graph.explorer_trees(self.request))[0]
-                        below = [entry for child in tree["children"] for entry in child.get("children") or [] if node_sent(entry)["type"] not in _RULE_TYPES]
+                        below = [entry for child in tree["children"] for entry in child.get("children") or []]
                         expect(below).to(equal([]))
 
                     with it("should say how many entries each first-level entry left out"):
@@ -880,7 +878,7 @@ with description("a graph"):
                         with it("should answer the entries the branch left out"):
                             closed = next(child for child in data_of(self.graph.explorer_trees(self.request))[0]["children"] if child.get("children_left_out"))
                             opened = data_of(self.graph.explorer_branch(node_sent(closed)["node_id"], self.request))
-                            expect(len([child for child in opened["children"] if node_sent(child)["type"] not in _RULE_TYPES])).to(equal(closed["children_left_out"]))
+                            expect(len(opened["children"])).to(equal(closed["children_left_out"]))
 
                     with it("should keep the account-credentials aggregate in the explorer tree"):
                         tree = opened_tree(self.graph, data_of(self.graph.explorer_trees(self.request))[0], self.request)
@@ -889,11 +887,11 @@ with description("a graph"):
                     with it("should keep an entity root in the explorer tree only as the way to an aggregate, without its rules"):
                         tree = opened_tree(self.graph, data_of(self.graph.explorer_trees(self.request))[0], self.request)
                         roots = [item for item in walk_tree(tree) if node_sent(item)["type"] == "EntityRoot"]
-                        expect([node_sent(child)["type"] for root in roots for child in root["children"] if node_sent(child)["type"] in _RULE_TYPES]).to(equal([]))
+                        expect([rule["slug"] for root in roots for rule in root["rules"]]).to(equal([]))
 
                     with it("should keep the aggregates' rules in the explorer tree"):
                         aggregate = tree_named(opened_tree(self.graph, data_of(self.graph.explorer_trees(self.request))[0], self.request), "account-credentials", "Aggregate")
-                        expect([node_sent(child)["type"] for child in aggregate["children"]]).to(contain("rules"))
+                        expect(aggregate["rules"]).not_to(equal([]))
 
         with context("with behavior-driven development that has one story spec without describes"):
             with before.all:

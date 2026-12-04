@@ -142,7 +142,7 @@ with description("a working copy scan") as self:
 
         with it("should pass named-seam-and-constraint on a module card"):
             returned = data_of(self.graph.return_nodes({"types": ["Module"], "name": "orders"}))
-            rows = [rule for node in returned for rule in node["rules"] if rule["name"] == "named-seam-and-constraint"]
+            rows = [rule for node in returned for rule in node["rules"] if rule["slug"] == "named-seam-and-constraint"]
             expect(len(rows)).to(be_above(0))
             expect({rule["status"] for rule in rows}).to(equal({"passing"}))
 

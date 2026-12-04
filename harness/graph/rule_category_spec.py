@@ -16,14 +16,9 @@ from harness.graph.saved_graph import NodeIdentity
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
 
-def rule_on(node: dict, slug: str) -> dict:
-    for child in node.get("children") or []:
-        if node_sent(child).get("name") != "rules":
-            continue
-        for rule in child.get("children") or []:
-            if rule.get("name") == slug:
-                return rule
-    raise AssertionError(f"missing {slug}")
+def rule_on(entry: dict, slug: str) -> dict:
+    """The rule slug as an explorer entry sends it among its node's rules."""
+    return next(rule for rule in entry["rules"] if rule["slug"] == slug)
 
 
 with description("rule categories"):
@@ -52,17 +47,20 @@ with description("rule categories"):
             expect(rule_on(data_of(self.register.tree.serialize()), "limit-operation-parameters")["status"]).to(equal("passing"))
 
         with it("should leave the class rule off an operation"):
-            category = next(child for child in data_of(self.failure.tree.serialize())["children"] if node_sent(child)["name"] == "rules")
-            names = [node_sent(child)["name"] for child in category["children"]]
+            names = [rule["slug"] for rule in data_of(self.failure.tree.serialize())["rules"]]
             expect("use-explicit-dependencies" in names).to(equal(False))
+
+        # A node's rules are its own, sent beside the entries below it, never as one of them.
+        with it("should send the node's rules as its rules, not as an entry below it"):
+            entry = data_of(self.failure.tree.serialize())
+            expect(("rules" in [node_sent(child)["name"] for child in entry["children"]], "limit-operation-parameters" in [rule["slug"] for rule in entry["rules"]])).to(equal((False, True)))
 
         with it("should attach the class rule to the class"):
             rule = rule_on(data_of(self.account.tree.serialize()), "use-explicit-dependencies")
             expect(rule["status"]).to(equal("passing"))
 
         with it("should leave the parameter rule off the class"):
-            category = next(child for child in data_of(self.account.tree.serialize())["children"] if node_sent(child)["name"] == "rules")
-            names = [node_sent(child)["name"] for child in category["children"]]
+            names = [rule["slug"] for rule in data_of(self.account.tree.serialize())["rules"]]
             expect("limit-operation-parameters" in names).to(equal(False))
 
         with context("with violations of the parameter rule"):

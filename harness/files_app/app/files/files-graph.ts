@@ -1,7 +1,7 @@
 import type { CddApi, CddProgress } from '@cdd/cdd-shared'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '@source-view/violation-prompt'
-import type { FilterChoicesData, GraphRuleData, GraphRulesCollectionData, NodeSourceData } from '@cdd/harness/graph/graph'
+import type { FilterChoicesData, GraphRuleData, NodeSourceData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
 import { NO_CHOICES, chosen, nodeFilter, type FilterSelection } from '@graph-app/filter/filter-selection'
 
@@ -50,13 +50,9 @@ export function choicesAnswered(answer: unknown): FilterChoicesData {
   throw new Error(`session.graph_filter_choices answered no choices: ${saidBy(answer)}`)
 }
 
-// An entry below another is a node's entry; the rules a node lists sit beside them and show with the violations.
 // The lines a section fold-out names, in the file it names, as a range of that file.
 const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.path, start_line: foldOut.startLine, end_line: foldOut.endLine, content: foldOut.text, anchor: '' }) as RangeData
 
-export const isEntry = (child: unknown): child is ExplorerEntryData => typeof child === 'object' && child !== null && 'children_left_out' in child
-// The group the graph sends first under every node, open or closed, holding the rules the node is judged by.
-const isRulesGroup = (child: unknown): child is GraphRulesCollectionData => typeof child === 'object' && child !== null && (child as { type?: string }).type === 'rules'
 // The lines a broken rule names: each place its violations point at.
 const violationRange = (hit: GraphRuleData['violations'][number]): RangeData => ({ path: hit.location, start_line: hit.line ?? 1, end_line: hit.end_line ?? hit.line ?? 1, content: '', anchor: '' })
 
@@ -67,7 +63,7 @@ export const isFailing = (rule: GraphRuleData): boolean => rule.status === 'viol
 // A rule's title, which a hover shows: its name, and what it found on its node when it found something.
 export function ruleTitleOf(rule: GraphRuleData): string {
   const messages = isFailing(rule) ? rule.violations.map(hit => hit.message).filter(Boolean) : []
-  return messages.length ? `Rule ${rule.name}: ${messages.join('\n')}` : `Rule ${rule.name}`
+  return messages.length ? `Rule ${rule.slug}: ${messages.join('\n')}` : `Rule ${rule.slug}`
 }
 
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
@@ -205,7 +201,7 @@ export class FilesGraph {
 
   // The entries below entry, as read with it or, once a person opened it, as its branch was read.
   childrenOf(entry: ExplorerEntryData): ExplorerEntryData[] {
-    return (this.store.state.graph.branches[entry.node.node_id] ?? entry).children.filter(isEntry)
+    return (this.store.state.graph.branches[entry.node.node_id] ?? entry).children
   }
 
   // Go to file on a fold-out: the node it shows opens in its own file at its lines, as selecting it at its home in the
@@ -224,8 +220,7 @@ export class FilesGraph {
 
   // The rules entry is judged by, passing, broken and left to the agent's judgement, as the graph sent them with it.
   rulesOf(entry: ExplorerEntryData): GraphRuleData[] {
-    const group = (this.store.state.graph.branches[entry.node.node_id] ?? entry).children.find(isRulesGroup)
-    return group ? group.children : []
+    return (this.store.state.graph.branches[entry.node.node_id] ?? entry).rules
   }
 
   breaksARule(entry: ExplorerEntryData): boolean {

@@ -101,4 +101,4 @@ def names_of(world, node_type: str, paths: list[str], node_filter: dict | None =
 def rule_slugs_on(world, name: str, path: str, paths: list[str]) -> set[str]:
     """The rules the graph view shows on the nodes named name read from the file at path, by slug."""
     held = [entry for entry in entries_in(world, paths) if node_sent(entry)["name"] == name and f":{path}:" in node_sent(entry)["node_id"]]
-    return {rule["slug"] for entry in held for rules in entry["children"] if node_sent(rules).get("type") == "rules" for rule in rules["children"]}
+    return {rule["slug"] for entry in held for rule in entry["rules"]}

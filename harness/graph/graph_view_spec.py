@@ -118,4 +118,4 @@ with description("a graph"):
 
         with it("should parent the class on the package"):
             package = next(child for child in self.tree["children"][0]["children"] if node_sent(child)["name"] == "customer")
-            expect([node_sent(child)["name"] for child in package["children"] if node_sent(child)["type"] != "rules"]).to(equal(["Customer"]))
+            expect([node_sent(child)["name"] for child in package["children"]]).to(equal(["Customer"]))

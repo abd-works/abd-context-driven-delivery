@@ -60,7 +60,7 @@ export class SourcePane {
   // The rules the selected node in trees runs, as the source pane lists them.
   rulesIn(trees: ExplorerTrees): SourceRule[] {
     return trees.rulesOf(this.selectedId).map((rule) => ({
-      name: rule.name,
+      name: rule.slug,
       status: rule.status,
       messages: ruleHits(rule).map((hit) => hit.message).filter(Boolean),
     }));
@@ -68,7 +68,7 @@ export class SourcePane {
 
   // Choose the rule called name on the selected node in trees.
   chooseRule(trees: ExplorerTrees, name: string): void {
-    const rule = trees.rulesOf(this.selectedId).find((child) => child.name === name);
+    const rule = trees.rulesOf(this.selectedId).find((child) => child.slug === name);
     if (rule) void this.choose(selectionForRule(this.selectedId, rule));
   }
 }

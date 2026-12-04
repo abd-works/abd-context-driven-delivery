@@ -82,7 +82,7 @@ def _(s):
     @s.and_("each of them lists only the rules it breaks or is a candidate for")
     def _(world):
         kept = [entry for entry in entries_in(world, LISTED_WITH_TICKET, VIOLATIONS) if node_sent(entry)["type"] in ("Story", "Parameter")]
-        statuses = {rule["status"] for entry in kept for rules in entry["children"] if node_sent(rules).get("type") == "rules" for rule in rules["children"]}
+        statuses = {rule["status"] for entry in kept for rule in entry["rules"]}
         expect((bool(statuses), statuses - {"violating", "candidate"})).to(equal((True, set())))
 
 

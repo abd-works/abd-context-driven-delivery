@@ -39,10 +39,10 @@ export function selectionForRule(ownerId: string, rule: GraphRuleData): GraphSel
   const violating = (rule.status === 'violating' || isCandidate) && hits.length > 0;
   return {
     nodeId: ownerId,
-    rule: rule.name,
+    rule: rule.slug,
     violation: violating
       ? {
-          rule: rule.name,
+          rule: rule.slug,
           places: [{ message: hits.map((hit) => hit.message).filter(Boolean).join('\n'), startLine: first?.line ?? undefined, endLine: first?.end_line ?? undefined }],
           isCandidate,
         }

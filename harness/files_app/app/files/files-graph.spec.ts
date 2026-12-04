@@ -47,7 +47,7 @@ const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465
 type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; label?: string; rules?: GraphRuleData[] }
 
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
-const ruleOf = (name: string, status: string, violations: ViolationData[] = []): GraphRuleData => ({ slug: name, body: '', type: 'Rule', name, node_id: `ticket-activate:rules:${name}`, children: [], status, violations, scope: 'paths', requires_judge: false })
+const ruleOf = (name: string, status: string, violations: ViolationData[] = []): GraphRuleData => ({ slug: name, body: '', status, violations, scope: 'paths', requires_judge: false })
 // Seed: Ticket.activate breaks keep-operations-small-focused on lines 460 to 465, passes use-intention-revealing-names,
 // and leaves hide-inner-details to the agent's judgement.
 const ACTIVATE_TOO_LONG: ViolationData = { rule: 'keep-operations-small-focused', practice: 'clean_engineering', node_id: 'ticket-activate', subject: 'activate', location: TICKET_CODE, line: 460, end_line: 465, message: 'activate runs 24 statements', severity: 'error', source: [], scope: 'paths' }
@@ -178,12 +178,12 @@ class FakeFilesServer implements CddApi {
   private entry(node: SeedNode, paths: string[], isOpened: boolean): ExplorerEntryData {
     const below = CHECKOUT_FLOW_NODES.filter(child => child.parent === node.id && this.holds(child, paths))
     const node_id = node.shows ?? node.id
-    // Every entry keeps its rules, open or closed, in a rules group the graph puts first.
-    const rules = node.rules ? [{ type: 'rules', name: 'rules', node_id: `${node_id}:rules`, children: node.rules }] : []
+    // Every entry keeps its node's rules, open or closed.
+    const rules = node.rules ?? []
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, identity: '', practice: '', source: null }
-    if (!isOpened) return { node: sent, label, children: rules as never[], children_left_out: below.length } as ExplorerEntryData
-    return { node: sent, label, children: [...rules, ...below.map(child => this.entry(child, paths, false))] as never[], children_left_out: 0 } as ExplorerEntryData
+    if (!isOpened) return { node: sent, label, children: [], rules, children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {

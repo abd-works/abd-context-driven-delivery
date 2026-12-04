@@ -239,47 +239,25 @@ const engineeringTree = {
                     { type: 'Operation', name: 'notify', node_id: 'notify', children: [] },
                   ],
                 },
-                {
-                  type: 'rules',
-                  name: 'rules',
-                  node_id: 'op-1:rules',
-                  children: [
-                    {
-                      type: 'Rule',
-                      name: 'limit-operation-parameters',
-                      node_id: 'op-1:rules:limit-operation-parameters',
-                      status: 'passing',
-                      children: [],
-                    },
-                  ],
-                },
               ],
+              rules: [{ slug: 'limit-operation-parameters', status: 'passing' }],
             },
             {
               type: 'Operation',
               name: 'failure',
               node_id: 'op-failure',
-              children: [
+              children: [],
+              rules: [
                 {
-                  type: 'rules',
-                  name: 'rules',
-                  node_id: 'op-failure:rules',
-                  children: [
+                  slug: 'limit-operation-parameters',
+                  status: 'violating',
+                  violations: [
                     {
-                      type: 'Rule',
-                      name: 'limit-operation-parameters',
-                      node_id: 'op-failure:rules:limit-operation-parameters',
-                      status: 'violating',
-                      violations: [
-                        {
-                          rule: 'limit-operation-parameters',
-                          message: "Operation 'failure' takes 4 parameters (maximum 2).",
-                          location: 'register.ts',
-                          line: 1,
-                          end_line: 2,
-                        },
-                      ],
-                      children: [],
+                      rule: 'limit-operation-parameters',
+                      message: "Operation 'failure' takes 4 parameters (maximum 2).",
+                      location: 'register.ts',
+                      line: 1,
+                      end_line: 2,
                     },
                   ],
                 },
@@ -1417,35 +1395,32 @@ function choicesFor(practices: string[], nodeTypes: string[], before: string[] |
   return found.answer;
 }
 
-function violationTree(node: Entry): Entry | null {
-  const children = node.children.map((child) => violationTree(child)).filter((child): child is Entry => Boolean(child));
-  if (node.type === 'Rule') {
-    return node.status === 'violating' ? { ...node, children } : null;
-  }
-  if (node.type === 'rules') {
-    return children.length > 0 ? { ...node, children } : null;
-  }
-  return { ...node, children };
+// The tree with only the violating rules on each entry, as a filter for violations keeps them.
+function violationTree(node: Entry): Entry {
+  return { ...node, children: node.children.map(violationTree), rules: (node.rules ?? []).filter((rule) => rule.status === 'violating') };
 }
 
-// An explorer tree item as the fixtures write it: an entry, a rules collection, or a rule with its status.
-type Entry = { type: string; name: string; node_id: string; children: Entry[]; status?: string; children_left_out?: number };
+// A rule as the fixtures write it: its slug and status, and the violations it found.
+type FixtureRule = { slug: string; status: string; violations?: { rule: string; message: string; location: string; line: number; end_line: number }[] };
+
+// An explorer entry as the fixtures write it: the node, the entries below it, and the rules its node runs.
+type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; children_left_out?: number };
 
 // An entry as Python's explorer answers send it: the entries below it, each closed, keeping its rules and counting the
 // entries it left out, which explorer_branch answers.
 function opened(entry: Entry): Entry {
-  return { ...entry, children: entry.children.map((child) => (child.type === 'rules' ? child : closed(child))), children_left_out: 0 };
+  return { ...entry, children: entry.children.map(closed), children_left_out: 0 };
 }
 
 // The label Python sends with a node whose type does not read as words, as its practice gives it.
 const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
 
-// An entry as the explorer sends it: the node, as every view is sent a node, with its label and the entries below it; a
-// rules collection or a rule, which is no node of the graph, as it is.
+// An entry as the explorer sends it: the node, as every view is sent a node, with its label, the entries below it and
+// the rules its node runs.
 function sent(entry: Entry): unknown {
-  if (entry.type === 'rules' || entry.type === 'Rule') return entry;
-  const { type, name, node_id, children, children_left_out } = entry;
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), children_left_out: children_left_out ?? 0 };
+  const { type, name, node_id, children, rules, children_left_out } = entry;
+  const sentRules = (rules ?? []).map((rule) => ({ body: '', scope: 'paths', requires_judge: false, violations: [], ...rule }));
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), rules: sentRules, children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.
@@ -1454,8 +1429,7 @@ function graphNode({ file, start_line, end_line, ...named }: { node_id: string; 
 }
 
 function closed(entry: Entry): Entry {
-  const rules = entry.children.filter((child) => child.type === 'rules');
-  return { ...entry, children: rules, children_left_out: entry.children.length - rules.length };
+  return { ...entry, children: [], children_left_out: entry.children.length };
 }
 
 function* walked(entry: Entry): Generator<Entry> {
@@ -1473,15 +1447,11 @@ function treesFor(practices: string[], types: string[], violations: boolean): En
 }
 
 function keptBy(node: Entry, matched: Set<string>): Entry | null {
-  const rules = node.children.filter((child) => child.type === 'rules');
-  const entries = node.children
-    .filter((child) => child.type !== 'rules')
-    .map((child) => keptBy(child, matched))
-    .filter((child): child is Entry => child !== null);
+  const entries = node.children.map((child) => keptBy(child, matched)).filter((child): child is Entry => child !== null);
   if (node.type === 'Practice' || matched.has(node.node_id)) {
-    return { ...node, children: [...entries, ...rules] };
+    return { ...node, children: entries };
   }
-  return entries.length > 0 ? { ...node, children: entries } : null;
+  return entries.length > 0 ? { ...node, children: entries, rules: [] } : null;
 }
 
 function rowsFor(practices: string[], types: string[], violations = false) {
@@ -1489,14 +1459,10 @@ function rowsFor(practices: string[], types: string[], violations = false) {
   const rows: { practice: string; type: string; name: string; node_id: string; ancestors: string[]; children: string[] }[] = [];
   const walk = (node: Entry, practice: string) => {
     const holder = node.type === node.name;
-    const violating = (node.children ?? []).some(
-      (child) => child.name === 'rules' && (child.children ?? []).some((hit) => hit.status === 'violating'),
-    );
+    const violating = (node.rules ?? []).some((rule) => rule.status === 'violating');
     if (
       !holder &&
       node.type !== 'Practice' &&
-      node.type !== 'rules' &&
-      node.type !== 'Rule' &&
       (types.length === 0 || types.includes(node.type)) &&
       (!violations || violating)
     ) {
