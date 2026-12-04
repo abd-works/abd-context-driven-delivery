@@ -63,10 +63,18 @@ def _operation_in(line: str) -> Optional[Operation]:
     underscore."""
     private = line.startswith("- ")
     body, _kind = _without_access(line[2:].strip() if private else line)
-    operation = Operation.from_signature(body)
-    if operation is not None and private and not operation.name.startswith("_"):
+    static = _STATIC_MARK.match(body)
+    operation = Operation.from_signature(body[static.end():] if static else body)
+    if operation is None:
+        return None
+    operation.is_static = static is not None
+    if private and not operation.name.startswith("_"):
         operation.name = f"_{operation.name}"
     return operation
+
+
+# The mark a card writes before an operation its class answers rather than its instances: `+ {static} create(...)`.
+_STATIC_MARK = re.compile(r"^\{static\}\s*")
 
 
 # The bold line a card lists the invariants no single member governs under, one `- ` bullet each.
