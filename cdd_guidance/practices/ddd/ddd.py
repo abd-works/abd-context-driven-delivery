@@ -11,14 +11,8 @@ from cdd_guidance.practices.ddd.ddd_formats import DddFormats
 from cdd_guidance.practices.ddd.reading.graph_reading import DddReading
 from cdd_guidance.practices.ddd.model.building_blocks import DomainNode
 from cdd_guidance.practices.ddd.model.sketch.sketch_ddd_model import SketchDddModel
-from cdd_guidance.practices.ddd.reading.graph_reading import BOUNDED_CONTEXT_MARKER, DOMAIN_MODEL_NAMES
-from cdd_guidance.practices.ddd.model.stereotypes import carries_a_stereotype, names_a_building_block
 
 
-# The words a path holds when it is a domain model or a bounded context, written with a hyphen or an underscore.
-_DOMAIN_NAMES = (*DOMAIN_MODEL_NAMES, "bounded-context", "bounded_context")
-# The code files whose classes say whether a folder holds a domain.
-_CODE_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".jsx")
 # The model each format reads and writes, by format name: its module and its class.
 _FORMATS = {
     "sketch": ("cdd_guidance.practices.ddd.model.sketch.sketch_ddd_model", "SketchDddModel"),
@@ -78,24 +72,14 @@ class Ddd(PracticeGuidance):
         return not self.reading.test_code.is_test_code(file)
 
     def claims(self, file: Path) -> bool:
-        """DDD's files are a domain's: a file whose path names a domain model or a bounded context, code declaring a
-        class with a DDD stereotype, or code declaring a class named for a building block in a folder that holds a
-        domain, as DDD's graph reading decides one, so a page filtering on DDD shows no other file. It decides only a
-        file the knowledge graph has not read: one the graph read is DDD's when DDD's reading read a node from it, and
-        holds none of DDD's model when only Clean Engineering did (``DddReading.holds_none_of_its_model``)."""
-        if any(name in file.as_posix().lower() for name in _DOMAIN_NAMES):
-            return True
-        if not file.is_file():
-            return False
-        source = file.read_text(encoding="utf-8", errors="replace")
-        return carries_a_stereotype(source) or (names_a_building_block(source) and self._holds_a_domain(file.parent))
+        """Whether file is a domain's, as the knowledge graph reads it (``claims_among``)."""
+        return bool(self.claims_among([file]))
 
-    def _holds_a_domain(self, folder: Path) -> bool:
-        """Whether folder holds a domain, as DDD's graph reading decides one: a bounded context, the folder holding
-        ``.context/bounded-context.md``, or an aggregate under one; or a folder where a class carries a DDD stereotype."""
-        if any((each / BOUNDED_CONTEXT_MARKER).is_file() for each in (folder, *folder.parents)):
-            return True
-        return any(carries_a_stereotype(file.read_text(encoding="utf-8", errors="replace")) for file in folder.iterdir() if file.suffix in _CODE_SUFFIXES and file.is_file())
+    def claims_among(self, files: list[Path]) -> list[Path]:
+        """DDD's files are a domain's, as the knowledge graph reads them (``DddReading.claims_among``): a file DDD's
+        reading read a node from, or one the graph placed at a DDD fidelity, so a page filtering on DDD shows no other
+        file. The files the graph has not read yet are read into it first, together."""
+        return self.reading.claims_among(files)
 
     first_fidelity = "bounded_context"
 

@@ -78,6 +78,7 @@ One practice as a class plus its markdown: its identity, overview, shared rules,
 + scoped_markdown: str
 ----
 + claims(file: Path): bool
++ claims_among(files: list[Path]): list[Path]
 + rules(): RulesCollection
 + hold_set(practices: dict[str, PracticeGuidance], supplements: list[Any] | None = None): None
 + answers_to(slug: str): PracticeGuidance | FidelityGuidance | None

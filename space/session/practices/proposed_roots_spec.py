@@ -15,16 +15,23 @@ from space.session.spec_support.session_roots_examples import RefundOrderSession
 # (E) Guide Work Through Practices On Board
 # (S) Person --> Choose Session And Practice Roots
 with description("a fidelity's proposed roots"):
-    with before.each:
-        self.refund = RefundOrderSession()
-        self.session = self.refund.session
-        self.proposed = lambda practice, fidelity: self.refund.output(practice, fidelity).proposed_roots
-        self.changed = self.refund.changed
-
-    with after.each:
-        self.refund.close()
+    # DDD decides its pieces from what the knowledge graph reads, and the first read a process makes imports every
+    # practice's graph reading; one read here, so no example pays for that first import.
+    with before.all:
+        warmed = RefundOrderSession()
+        warmed.output("ddd", "model").proposed_roots.holding(warmed.changed("domain/orders/refund/refund.py"))
+        warmed.close()
 
     with context("for the files the ticket's branch changed"):
+        # Each example changes files on the branch, so each has a session of its own.
+        with before.each:
+            self.refund = RefundOrderSession()
+            self.proposed = lambda practice, fidelity: self.refund.output(practice, fidelity).proposed_roots
+            self.changed = self.refund.changed
+
+        with after.each:
+            self.refund.close()
+
         with it("should propose the aggregate's folder for the DDD model"):
             holding = self.proposed("ddd", "model").holding(self.changed("domain/orders/refund/refund.py"))
             expect(holding).to(equal(["domain/orders/refund"]))
@@ -64,19 +71,36 @@ with description("a fidelity's proposed roots"):
             expect(holding).to(equal([]))
 
     with context("for the names the ticket gives"):
+        # The examples only ask, so one session serves them all.
+        with before.all:
+            refund = RefundOrderSession()
+            proposed = lambda practice, fidelity: refund.output(practice, fidelity).proposed_roots
+            self.aggregate_named = proposed("ddd", "model").named(["Refund"])
+            self.sub_epic_named = proposed("stories", "scenarios").named(["refund"])
+            self.package_named = proposed("clean_engineering", "code").named(["refund"])
+            self.none_named = proposed("ddd", "model").named([])
+            refund.close()
+
         with it("should propose the folder of the aggregate named, and not its neighbour's, for the DDD model"):
-            expect(self.proposed("ddd", "model").named(["Refund"])).to(equal(["domain/orders/refund"]))
+            expect(self.aggregate_named).to(equal(["domain/orders/refund"]))
 
         with it("should propose the sub-epic named, and not its sibling, for the scenarios"):
-            expect(self.proposed("stories", "scenarios").named(["refund"])).to(equal(["story_tests/manage-orders/refund-order"]))
+            expect(self.sub_epic_named).to(equal(["story_tests/manage-orders/refund-order"]))
 
         with it("should propose the package named for Clean Engineering's code"):
-            expect(self.proposed("clean_engineering", "code").named(["refund"])).to(contain("src/orders/refund"))
+            expect(self.package_named).to(contain("src/orders/refund"))
 
         with it("should propose nothing for no names"):
-            expect(self.proposed("ddd", "model").named([])).to(equal([]))
+            expect(self.none_named).to(equal([]))
 
     with context("that an agent asks a fidelity for the roots it proposes"):
+        with before.all:
+            self.asked_refund = RefundOrderSession()
+            self.session = self.asked_refund.session
+
+        with after.all:
+            self.asked_refund.close()
+
         with it("should answer the pieces the names name, in a project whose branch changed nothing"):
             scenarios = self.session.practice("stories").of_fidelity(self.session.practice("stories").fidelities.entries["scenarios"])
             expect(scenarios.propose_roots(["Refund"])).to(equal(["story_tests/manage-orders/refund-order"]))

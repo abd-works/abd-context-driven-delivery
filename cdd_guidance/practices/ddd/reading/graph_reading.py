@@ -183,6 +183,15 @@ class BuildingBlock(Node):
 _OWN_BLOCK_FACTS = (*BuildingBlock.graph_facts, READ_AT_FIDELITY, EXEMPT_FACT)
 
 
+def _read_with(file: Path) -> list[Path]:
+    """file and what DDD's reading decides it by: the files in its folder written in its language, where a class
+    carrying a DDD stereotype makes the folder an aggregate, and the bounded-context document of each folder above it
+    (``BOUNDED_CONTEXT_MARKER``)."""
+    beside = [path for path in file.parent.iterdir() if path.is_file() and path.suffix == file.suffix]
+    contexts = [folder / BOUNDED_CONTEXT_MARKER for folder in file.parents if (folder / BOUNDED_CONTEXT_MARKER).is_file()]
+    return [file, *beside, *contexts]
+
+
 def _files_of_nodes(reading: PracticeReading) -> set[Path]:
     """Every file reading's practice read a node from, as a whole path; none before it is read from a folder."""
     root = reading.in_graph.source_root if reading.in_graph is not None else ""
@@ -212,6 +221,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     _drawn: DrawnDocuments | None = None
     # The files Clean Engineering and DDD read nodes from in the last read, worked out when first asked.
     _read: tuple[set[Path], set[Path]] | None = None
+    # The files the graph placed at a DDD fidelity in the last read, worked out when first asked.
+    _placed: set[Path] | None = None
+    # Each file this reading read into the graph to decide whether it is DDD's, with its modification time then, so a
+    # file that holds no node is not read again until it changes.
+    _read_in: dict[Path, int] | None = None
 
     @property
     def root(self) -> Path:
@@ -245,11 +259,62 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
 
     def holds_none_of_its_model(self, file: Path) -> bool:
         """Whether file is code Clean Engineering read classes from in which DDD found no building block: the graph read
-        it, so whether it is DDD's is the graph's to say, not a reading of its text (``Ddd.claims``), which decides only
-        a file the graph has not read."""
+        it, so whether it is DDD's is the graph's to say."""
         read = self._read_files()
         resolved = Path(file).resolve()
         return resolved in read[0] and resolved not in read[1]
+
+    def claims_among(self, files: list[Path]) -> list[Path]:
+        """The files among files that are DDD's, as the knowledge graph reads them: a file DDD read a node from, such
+        as a domain model or code declaring a building block, or one the graph placed at a DDD fidelity, such as the
+        drawing beside a domain model. The files the graph has not read yet, before its first read or changed on the
+        session's branch since, are read into the graph first, all in one refresh, and decided the same way; nothing is
+        decided from a file's text, so a page filtering on DDD and the roots a ticket proposes say what the graph says."""
+        resolved = [Path(file).resolve() for file in files]
+        unread = [path for path in resolved if not self._has_read(path)]
+        if unread:
+            self._read_into_graph(unread)
+        ddd, placed = self._read_files()[1], self._placed_files()
+        return [file for file, path in zip(files, resolved) if path in ddd or path in placed]
+
+    def _has_read(self, file: Path) -> bool:
+        """Whether the graph has read file: a practice read a node from it, the graph placed it, the graph's manifest of
+        the files its last whole read read names it, or this reading already read it into the graph as it is now."""
+        read = self._read_files()
+        if file in read[0] or file in read[1] or file in self._placed_files():
+            return True
+        manifest = self.graph.manifest if self.graph is not None else None
+        if manifest is not None and manifest.project in file.parents:
+            return manifest.file_key.state_of(file.relative_to(manifest.project).as_posix()) is not None
+        return False
+
+    def _read_into_graph(self, files: list[Path]) -> None:
+        """Refresh the graph with files, in one refresh, as an after-edit check does, so the nodes read from each decide
+        whether it is DDD's. Each is read with what DDD decides it by (``_read_with``): the code beside it in its folder
+        and the bounded contexts above it, since a class named for a building block is a domain's only in a folder that
+        holds one. Only those files, so a page asking about thousands of files reads none of the other practices'
+        documents, such as a story map. A file that is not there, or one already read this way and
+        unchanged since, is left out; nothing on a graph opened on no folder."""
+        graph = self.graph
+        if graph is None or graph.scope.folder is None:
+            return
+        if self._read_in is None:
+            self._read_in = {}
+        fresh = [file for file in files if file.is_file() and self._read_in.get(file) != file.stat().st_mtime_ns]
+        if not fresh:
+            return
+        self._read_in.update({file: file.stat().st_mtime_ns for file in fresh})
+        read_with = sorted({str(path) for file in fresh for path in _read_with(file)})
+        graph.reads.refresh(read_with, apart=False)
+        self._read = None
+        self._placed = None
+
+    def _placed_files(self) -> set[Path]:
+        """The files the graph placed at a DDD fidelity, as whole paths, worked out once for each read."""
+        if self._placed is None:
+            root = Path(self.in_graph.source_root) if self.in_graph is not None and self.in_graph.source_root else None
+            self._placed = {(root / file).resolve() for file in self.fidelity_files.placed} if root is not None else set()
+        return self._placed
 
     def _read_files(self) -> tuple[set[Path], set[Path]]:
         """The files Clean Engineering read nodes from, and those DDD read nodes from, worked out once for each read."""
@@ -290,6 +355,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         stereotype its declaration or name gives it."""
         self._drawn = None
         self._read = None
+        self._placed = None
         if not self.root.is_dir():
             return
         with schema_sync_paused():

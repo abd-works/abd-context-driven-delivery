@@ -1,8 +1,6 @@
 """BDD spec for practices/ddd/ddd.py — Ddd toolset CE delegation.
 """
-import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -13,7 +11,7 @@ for _cat in ("cdd_guidance/practices", "tools"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import be_a, be_false, be_true, equal, expect, have_key, raise_error
+from expects import be_a, be_false, be_true, contain, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -21,6 +19,7 @@ from cdd_guidance.practices.ddd.ddd import Ddd
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.practice_formats import Rendered
+from harness.graph.rule_fixture import RuleFixture
 
 
 class _DddSpecSupport:
@@ -36,6 +35,8 @@ class _DddSpecSupport:
 
 
 _support = _DddSpecSupport()
+# A domain model holding one bounded context and its aggregate, which DDD reads nodes from.
+_CLAIMED_DOMAIN_MODEL = "# Domain Model\n\n## Sales | custom\n\n### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ id: string\n"
 
 
 with description("a Ddd toolset"):
@@ -170,52 +171,89 @@ with description("a Ddd practice made in a set with the Clean Engineering practi
 # (E) Review Generated Work In File Viewer
 # (S) Person --> Review Files In Files App
 with description("a file the DDD practice claims as its own, so a page filtering on DDD lists it"):
-    with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="ddd-claims-"))
-        self.ddd = _support.ddd()
+    # The graph decides it: a file is DDD's when DDD's reading read a node from it, or the graph placed it at a DDD
+    # fidelity. One read serves every example; a file written after it is one the graph has not read yet.
+    with before.all:
+        self.fixture = RuleFixture(Ddd, {
+            "shop/cart.py": "@aggregate_root\nclass Cart:\n    pass\n",
+            "shop/.context/domain-model.md": _CLAIMED_DOMAIN_MODEL,
+            "shop/.context/domain-model.drawio": "<mxfile/>\n",
+            "chat_bar.py": "class ChatBarClient:\n    pass\n",
+            "domain_model_notes.py": "class Note:\n    pass\n",
+            "ordering/.context/bounded-context.md": "# Ordering\n",
+            "ordering/ordering.ts": "export class OrderRepository {}\n",
+            "ordering/carts/carts.ts": "export class CartRepository {}\n",
+            "carts/cart.py": "@aggregate_root\nclass Cart:\n    pass\n",
+            "carts/carts.py": "class CartRepository:\n    pass\n",
+            "agent_tools/agent_tools.py": "class AgentOperation:\n    pass\n",
+        })
+        self.ddd = self.fixture.practice
 
         def written(name: str, text: str) -> Path:
-            file = self.folder / name
+            file = self.fixture.root / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8")
             return file
 
         self.written = written
-
-    with after.each:
-        shutil.rmtree(self.folder, ignore_errors=True)
+        self.at = lambda name: self.fixture.root / name
 
     with it("should claim code whose class carries a DDD stereotype"):
-        expect(self.ddd.claims(self.written("cart.py", "@aggregate_root\nclass Cart:\n    pass\n"))).to(be_true)
+        expect(self.ddd.claims(self.at("shop/cart.py"))).to(be_true)
 
-    with it("should claim a domain model by its name"):
-        expect(self.ddd.claims(self.written("domain-model.md", "# Orders\n"))).to(be_true)
+    with it("should claim a domain model DDD read its aggregates from"):
+        expect(self.ddd.claims(self.at("shop/.context/domain-model.md"))).to(be_true)
 
-    with it("should claim a bounded context map by its name"):
-        expect(self.ddd.claims(self.written("bounded-context-map.drawio", "<mxfile/>\n"))).to(be_true)
+    with it("should claim the drawing beside a domain model, which the graph places with it"):
+        expect(self.ddd.claims(self.at("shop/.context/domain-model.drawio"))).to(be_true)
 
     with it("should leave code with neither to the other practices"):
-        expect(self.ddd.claims(self.written("chat_bar.py", "class ChatBarClient:\n    pass\n"))).to(be_false)
+        expect(self.ddd.claims(self.at("chat_bar.py"))).to(be_false)
+
+    with it("should leave code to the other practices though its path names a domain model, the path deciding nothing"):
+        expect(self.ddd.claims(self.at("domain_model_notes.py"))).to(be_false)
 
     with context("with a class named for a building block"):
         with context("in a bounded context's folder"):
             with it("should claim it"):
-                self.written("ordering/.context/bounded-context.md", "# Ordering\n")
-                expect(self.ddd.claims(self.written("ordering/ordering.ts", "export class OrderRepository {}\n"))).to(be_true)
+                expect(self.ddd.claims(self.at("ordering/ordering.ts"))).to(be_true)
 
         with context("in an aggregate, a folder under a bounded context"):
             with it("should claim it"):
-                self.written("ordering/.context/bounded-context.md", "# Ordering\n")
-                expect(self.ddd.claims(self.written("ordering/carts/carts.ts", "export class CartRepository {}\n"))).to(be_true)
+                expect(self.ddd.claims(self.at("ordering/carts/carts.ts"))).to(be_true)
 
         with context("in a folder where a class carries a DDD stereotype"):
             with it("should claim it"):
-                self.written("carts/cart.py", "@aggregate_root\nclass Cart:\n    pass\n")
-                expect(self.ddd.claims(self.written("carts/carts.py", "class CartRepository:\n    pass\n"))).to(be_true)
+                expect(self.ddd.claims(self.at("carts/carts.py"))).to(be_true)
 
         with context("in a folder that holds no domain"):
             with it("should leave it to the other practices, its name saying nothing about the business"):
-                expect(self.ddd.claims(self.written("agent_tools/agent_tools.py", "class AgentOperation:\n    pass\n"))).to(be_false)
+                expect(self.ddd.claims(self.at("agent_tools/agent_tools.py"))).to(be_false)
+
+    # A file the graph has not read, written since its read or changed on the session's branch, is read into the graph
+    # first, then decided by what was read from it.
+    with context("that the graph has not read yet"):
+        with context("holding a class that carries a DDD stereotype"):
+            with before.all:
+                self.basket = self.written("shop/basket.py", "@aggregate_root\nclass Basket:\n    pass\n")
+                self.basket_claimed = self.ddd.claims(self.basket)
+
+            with it("should claim it"):
+                expect(self.basket_claimed).to(be_true)
+
+            with it("should read it into the graph"):
+                expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "shop/basket.py"]).to(contain("Basket"))
+
+        with context("holding a plain class"):
+            with it("should leave it to the other practices"):
+                expect(self.ddd.claims(self.written("shop/printer.py", "class Printer:\n    pass\n"))).to(be_false)
+
+        # A class named for a building block is a domain's only in a folder that holds one, so the code beside it is
+        # read with it.
+        with context("holding a class named for a building block, beside an aggregate root the graph has not read either"):
+            with it("should claim it"):
+                self.written("orders/order.py", "@aggregate_root\nclass Order:\n    pass\n")
+                expect(self.ddd.claims(self.written("orders/orders.py", "class OrderRepository:\n    pass\n"))).to(be_true)
 
 
 # (S) Person --> Choose Action And Formats

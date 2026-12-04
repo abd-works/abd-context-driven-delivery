@@ -43,22 +43,22 @@ class ProposedRoots:
     def holding(self, files: Iterable[Path]) -> list[str]:
         """The narrowest folder holding the piece of each of files this fidelity writes, each once; none for a file it
         does not write."""
-        claimed = (file for file in files if self._is_own(Path(file)))
-        folders = (self._piece_folder(self._session.repo.path_from_top(file)) for file in claimed)
+        folders = (self._piece_folder(self._session.repo.path_from_top(file)) for file in self._own([Path(file) for file in files]))
         return sorted({folder for folder in folders if folder is not None})
 
-    def _is_own(self, file: Path) -> bool:
-        """Whether file is a piece of this fidelity's: one its practice claims, and, for a practice that claims all code,
-        one no other practice the session works on claims as its narrower piece, such as DDD an aggregate's code."""
+    def _own(self, files: list[Path]) -> list[Path]:
+        """The files among files that are pieces of this fidelity's: those its practice claims, and, for a practice that
+        claims all code, those no other practice the session works on claims as its narrower piece, such as DDD an
+        aggregate's code. Each practice is asked about all of them in one go (``claims_among``)."""
         practice = self._output.fidelity.practice_guidance
         if practice is None:
-            return True
-        if not practice.claims(file):
-            return False
+            return files
+        claimed = practice.claims_among(files)
         if practice.claims_some_code:
-            return True
-        narrower = (output.guidance for output in self._session.own_practices.values() if output.enabled and output.guidance is not practice)
-        return not any(other.claims_some_code and other.claims(file) for other in narrower)
+            return claimed
+        narrower = [output.guidance for output in self._session.own_practices.values() if output.enabled and output.guidance is not practice]
+        taken = {file for other in narrower if other.claims_some_code for file in other.claims_among(claimed)}
+        return [file for file in claimed if file not in taken]
 
     def named(self, names: list[str]) -> list[str]:
         """The folders of the pieces this fidelity holds in the project whose own name holds one of names, as text

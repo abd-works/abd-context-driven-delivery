@@ -326,6 +326,11 @@ class PracticeGuidance(Guidance):
         practice says which code there is its. Every practice claims all of it unless it narrows that."""
         return True
 
+    def claims_among(self, files: list[Path]) -> list[Path]:
+        """The files among files this practice claims, each as ``claims`` decides it, asked in one go: a practice that
+        decides from what the knowledge graph read, as DDD does, reads the files the graph has not read together."""
+        return [file for file in files if self.claims(file)]
+
     def is_production_code(self, file: str) -> bool:
         """Whether file, named from the project's root, is production code a fidelity of this practice that writes a
         folder per module writes there, rather than a test of it. Every file is, unless the practice tells its tests

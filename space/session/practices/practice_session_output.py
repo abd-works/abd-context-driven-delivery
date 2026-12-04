@@ -582,16 +582,18 @@ class WrittenFiles:
         roots = [_PathText(paths.resolved(root)) for root in self._output.roots] if code_suffixes else []
         practice = self._fidelity.practice_guidance
         placement = self._placement()
-        return [
+        files = list(files)
+        candidates = [
             file for file in files
-            if paths.is_sketch(file)
-            or (
-                not (placement is not None and self._listed_elsewhere(placement, file))
-                and (self._placed_here_by_content(placement, file) or self._names_or_writes_code_to(file, code_suffixes, roots))
-                and (practice is None or (placement is not None and placement.fidelity_of(file) == self._fidelity.name) or practice.claims(file))
-                and not (placement is not None and placement.holds_none_of(file))
-            )
+            if not paths.is_sketch(file)
+            and not (placement is not None and self._listed_elsewhere(placement, file))
+            and (self._placed_here_by_content(placement, file) or self._names_or_writes_code_to(file, code_suffixes, roots))
         ]
+        placed_here = {file for file in candidates if placement is not None and placement.fidelity_of(file) == self._fidelity.name}
+        # The practice is asked about every file it decides in one go, so one that reads them into the graph reads them together.
+        claimed = set(practice.claims_among([file for file in candidates if file not in placed_here])) if practice is not None else set(candidates)
+        kept = {file for file in candidates if (file in placed_here or file in claimed) and not (placement is not None and placement.holds_none_of(file))}
+        return [file for file in files if paths.is_sketch(file) or file in kept]
 
     def _names_or_writes_code_to(self, file: Path, code_suffixes: frozenset[str], roots: list[_PathText]) -> bool:
         """Whether one of the fidelity's outputs names file, or file is production code in a format it writes as a
