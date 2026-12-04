@@ -350,6 +350,8 @@ class ModelDocuments:
         # The format the practice's model documents are written in, which reads each into the class model it describes.
         self._format: type[CleanEngineeringModel] = reading.practice.model_document_format
         self._models: dict[str, CleanEngineeringModel] = {}
+        # The text each model was read from, by the same path, so a document changed since is read again when asked for.
+        self._texts: dict[str, str] = {}
         # The documents the last read read, by path from the source root: a refresh reads only some.
         self._read_now: list[str] = []
         # Whether the documents have been read for the graph the practice is in.
@@ -361,14 +363,19 @@ class ModelDocuments:
         graph = self._reading.graph
         if graph.scope.edited_files is None or not self._read:
             self._models = {}
+            self._texts = {}
         self._read = True
         self._read_now = []
         for file in self._files():
             relative = file.relative_to(self._root).as_posix()
             report_progress(f"clean_engineering · model · {relative}")
-            text = self._text_of(file)
-            self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
+            self._keep(relative, self._text_of(file))
             self._read_now.append(relative)
+
+    def _keep(self, relative: str, text: str) -> None:
+        """Hold the class model the document at relative describes, read from text, each class at its card's lines."""
+        self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
+        self._texts[relative] = text
 
     def described_now(self) -> list[tuple[str, OoadClass]]:
         """Each class the documents the last read read describe, with its document's path from the source root, in the
@@ -389,10 +396,21 @@ class ModelDocuments:
     def model_of(self, relative: str) -> CleanEngineeringModel | None:
         """The class model the document at relative, its path from the source root, describes, as the graph's read
         holds it, each class at its card's lines; none for a file that is no model document the practice reads. A graph
-        read back from a saved file reads the documents under its source root the first time it is asked."""
+        read back from a saved file reads the documents under its source root the first time it is asked, and a
+        document written or changed since it was read is read again as it is now, so its drawing holds every class."""
         if not self._read:
             self.read()
+        file = self._root / relative
+        if self._is_document(file):
+            text = self._text_of(file)
+            if self._texts.get(relative) != text:
+                self._keep(relative, text)
         return self._models.get(relative)
+
+    def _is_document(self, file: Path) -> bool:
+        """Whether file is a model document of the practice's own, there now: a graph built in a worker process reads
+        its documents there, so the reading in this process holds only those it read itself, as they were then."""
+        return file.name.endswith(MODEL_DOCUMENT_ENDING) and file.is_file() and not self._read_by_another_practice(file)
 
     def described_member(self, owner: str, name: str) -> Operation | Property | None:
         """The operation or property a document describes as owner.name; none when none does. A graph read back from a

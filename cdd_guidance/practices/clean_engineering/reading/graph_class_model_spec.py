@@ -75,6 +75,20 @@ with description("a class diagram drawn from the knowledge graph") as self:
         with it("should link each other class card to its own heading"):
             expect(self.links["OrderLine"]).to(equal("shop-model.md#orderline-entity"))
 
+    with context("of a model document written after the reading last read its documents"):
+        with before.all:
+            # A graph built in a worker process, as the cdd server's are, reads its documents there: the reading in the
+            # server read them once, before this one was written.
+            self.fixture = RuleFixture(CleanEngineering, {_CODE: _ORDER_CODE})
+            reading = self.fixture.practice.reading
+            reading.model_documents.model_of(_DOCUMENT)
+            (self.fixture.root / _DOCUMENT).parent.mkdir(parents=True, exist_ok=True)
+            (self.fixture.root / _DOCUMENT).write_text(_SHOP_MODEL, encoding="utf-8")
+            self.drawn = GraphClassModel(reading).drawn([self.fixture.root / _DOCUMENT])
+
+        with it("should draw every class the document describes, as it is now"):
+            expect(_class_names(self.drawn)).to(equal(["Order", "OrderLine"]))
+
     with context("of code a model document also describes"):
         with before.all:
             self.fixture = RuleFixture(CleanEngineering, {_CODE: _ORDER_CODE, "shop/.context/shop-model.md": _SHOP_MODEL})
