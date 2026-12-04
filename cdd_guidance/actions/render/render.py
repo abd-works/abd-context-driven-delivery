@@ -15,6 +15,7 @@ from harness.guidance.guidance import FidelityGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
 import re
+from itertools import chain
 from pathlib import Path
 
 from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset, instructions, noSessionLog, tools
@@ -271,16 +272,31 @@ class Render(GuidanceAction):
 
     def _file_published_to(self, board: str) -> Path:
         """The whiteboard file of the session's project whose board is at board, as the file's own board field keeps
-        it; refused when none was published to it."""
+        it: looked for first among the whiteboards the session's knowledge graph placed, then among every whiteboard
+        file of the project, for one the graph has not read; refused when none was published to it."""
         root = self.session.work_root
-        for file in self.session.session_files.find(f"{root.as_posix()}/**/*{Whiteboard.SUFFIX}"):
+        searched = (file for file in self.session.session_files.find(f"{root.as_posix()}/**/*{Whiteboard.SUFFIX}"))
+        for file in chain(self._placed_whiteboards(), searched):
             if Whiteboard.board_of(file) == board:
                 return file
         raise BoardNotKept(board, root)
 
+    def _placed_whiteboards(self) -> list[Path]:
+        """The whiteboard files the session's knowledge graph placed at a fidelity of one of its practices."""
+        placements = [(practice, self.session.session_graph.placement(practice.key)) for practice in self.work.practice_set()]
+        placed = (file for practice, placement in placements if placement is not None for fidelity in practice.fidelities for file in placement.placed_at(fidelity.name))
+        return [file for file in placed if file.suffix == Whiteboard.SUFFIX]
+
     def _fidelity_drawing(self, relative: str):
-        """The fidelity of the session's practices that writes the file at relative as its whiteboard; none when none
-        declares it."""
+        """The fidelity of the session's practices that writes the file at relative as its whiteboard: the one the
+        session's knowledge graph placed it at, with what it draws, else one whose declared whiteboard path names it;
+        none when neither does."""
+        file = self.session.work_root / relative
+        for practice in self.work.practice_set():
+            placement = self.session.session_graph.placement(practice.key)
+            placed = placement.fidelity_of(file) if placement is not None else ""
+            if placed:
+                return next((fidelity for fidelity in practice.fidelities if fidelity.name == placed), None)
         fidelities = (fidelity for practice in self.work.practice_set() for fidelity in practice.fidelities)
         return next((fidelity for fidelity in fidelities if fidelity.declared.includes(relative, WHITEBOARD)), None)
 
