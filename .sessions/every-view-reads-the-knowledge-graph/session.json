@@ -20,10 +20,10 @@
       "enabled": false
     },
     "bdd": {
-      "enabled": false
+      "enabled": true
     }
   },
   "guidance": {
-    "version": 5
+    "version": 6
   }
 }
