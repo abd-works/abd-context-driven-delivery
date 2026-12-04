@@ -41,6 +41,11 @@ class SameNodes(Generic[Held]):
             node.identity = found.identity
         return found
 
+    @property
+    def left(self) -> list[Held]:
+        """The file's nodes no node has found yet, in the file's order: what only the file holds."""
+        return list(self._waiting)
+
     def _carrying(self, identity: str) -> Held | None:
         return next((held for held in self._waiting if identity and held.identity == identity), None)
 

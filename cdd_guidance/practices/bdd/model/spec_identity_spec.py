@@ -6,6 +6,7 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.bdd.model.code_spec_model import PythonBddModel, TypeScriptBddModel
+from harness.guidance.practice_formats import Written
 
 _PYTHON = '''\
 from mamba import context, description, it
@@ -25,6 +26,28 @@ import { describe, it } from "vitest";
 
 describe("a cart", () => {  // id:de-4k2p9x
   it("should total the book's price", () => {  // id:ob-2b7c0d
+  });
+});
+"""
+
+
+# Seed: the Python spec a person wrote a test body in, and the TypeScript spec that renames its it, moved into a context.
+_PYTHON_WITH_BODY = '''\
+from mamba import context, description, it
+
+
+with description("a cart"):  # id:de-4k2p9x
+    with it("should total the book's price"):  # id:ob-2b7c0d
+        expect(cart.total).to(equal(12))
+'''
+
+_TYPESCRIPT_RENAMED = """\
+import { describe, it } from "vitest";
+
+describe("a cart", () => {  // id:de-4k2p9x
+  describe("with a book added", () => {
+    it("should total the price", () => {  // id:ob-2b7c0d
+    });
   });
 });
 """
@@ -70,3 +93,14 @@ with description("a BDD spec whose block lines carry identity comments"):
 
         with it("should give each block the identity its line names"):
             expect(_tree(self.spec)).to(equal([("a cart", "de-4k2p9x"), ("should total the book's price", "ob-2b7c0d")]))
+
+    with context("rendered in Python over the file it was written in, from a spec that renames and moves its marked it"):
+        with before.all:
+            renamed = TypeScriptBddModel().parse(_TYPESCRIPT_RENAMED)
+            self.written = PythonBddModel().render(renamed, Written(_PYTHON_WITH_BODY))
+
+        with it("should write the it under its new name, with its identity"):
+            expect(self.written).to(contain('with it("should total the price"):  # id:ob-2b7c0d\n'))
+
+        with it("should keep the body the file wrote for it"):
+            expect(self.written).to(contain('with it("should total the price"):  # id:ob-2b7c0d\n            expect(cart.total).to(equal(12))\n'))

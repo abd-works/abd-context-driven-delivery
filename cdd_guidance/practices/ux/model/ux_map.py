@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, List
 
 from harness.graph.model_node import ModelChildren
+from harness.graph.same_nodes import SameNodes
 from harness.graph.graph import Graph
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
 
@@ -210,17 +211,19 @@ class UxMap(UxNode, FormatAdapter):
 
     def keep_served_by(self, held: "UxMap") -> None:
         """Take from held, the map a file already holds, what its screens and controls serve and the domain terms its
-        screens name, for each screen and control this map holds too: a control is the one of the same name on the
-        same screen, in whichever region. What this map holds comes first; nothing it holds is replaced."""
+        screens name, for each screen and control this map holds too: the one carrying the same identity, whatever
+        either is named, else the one of the same name (``SameNodes``); a control is found on the same screen, in
+        whichever region. What this map holds comes first; nothing it holds is replaced."""
         for mine, theirs in self._screens_also_in(held):
             mine.show_what(theirs)
             for term in theirs.domain_terms:
                 mine.attach_domain_term(term)
             mine.layout = mine.layout or theirs.layout
-            own = {control.name: control for region in mine.regions for control in region.controls}
-            for control in (control for region in theirs.regions for control in region.controls if control.name in own):
-                own[control.name].show_what(control)
-                own[control.name].control_type = own[control.name].control_type or control.control_type
+            controls = SameNodes(control for region in theirs.regions for control in region.controls)
+            for control in (control for region in mine.regions for control in region.controls):
+                if (found := controls.of(control)) is not None:
+                    control.show_what(found)
+                    control.control_type = control.control_type or found.control_type
 
     def keep_what_only(self, held: "UxMap") -> None:
         """Take from held, the map a file already holds, everything only it holds, so drawing this map over that file
@@ -239,38 +242,59 @@ class UxMap(UxNode, FormatAdapter):
             self._keep_components_only(held, screens)
 
     def _screens_also_in(self, held: "UxMap") -> list[tuple[Screen, Screen]]:
-        """Each screen of this map with the screen of the same name held holds."""
-        own = {screen.name: screen for screen in self.screens}
-        return [(own[theirs.name], theirs) for theirs in held.screens if theirs.name in own]
+        """Each screen of this map with the screen held holds that it draws again (``SameNodes``)."""
+        theirs = SameNodes(held.screens)
+        return [(mine, found) for mine in self.screens if (found := theirs.of(mine)) is not None]
 
     def _keep_parts_only(self, mine: Screen, theirs: Screen, screens: ScreenCopies) -> None:
         """Give mine each region only theirs holds, and each of mine's regions the controls only theirs holds in the
-        region of the same name."""
-        own = {region.name: region for region in mine.regions}
+        region mine's draws again; a region or control is found by identity, else by name (``SameNodes``)."""
+        regions = SameNodes(theirs.regions)
+        own = {id(found): region for region in mine.regions if (found := regions.of(region)) is not None}
+        controls = SameNodes(control for region in theirs.regions for control in region.controls)
+        for control in [control for region in mine.regions for control in region.controls]:
+            controls.of(control)
+        only_theirs = {id(control) for control in controls.left}
         for region in theirs.regions:
-            if region.name not in own:
+            if id(region) not in own:
                 mine.append_region(self._region_copy(region, screens))
                 continue
-            own[region.name].area = own[region.name].area or region.area
-            named = {control.name for held_region in mine.regions for control in held_region.controls}
-            for control in (control for control in region.controls if control.name not in named):
-                own[region.name].append_control(self._control_copy(control, screens))
+            own[id(region)].area = own[id(region)].area or region.area
+            for control in (control for control in region.controls if id(control) in only_theirs):
+                own[id(region)].append_control(self._control_copy(control, screens))
 
     def _keep_transitions_only(self, held: "UxMap", screens: ScreenCopies) -> None:
-        """Give this map each transition only held holds, joining this map's own screens."""
-        own = {(transition.trigger, transition.from_name, transition.to_name) for transition in self.transitions}
+        """Give this map each transition only held holds, joining this map's own screens: one this map holds is the
+        one carrying its identity, else the one of its trigger joining the screens this map draws for its screens."""
+        own = list(self.transitions)
         for transition in held.transitions:
-            if (transition.trigger, transition.from_name, transition.to_name) not in own:
+            if not any(self._draws_again(mine, transition, screens) for mine in own):
                 self.transitions.append(self._transition_copy(transition, screens, len(self.transitions)))
 
+    @staticmethod
+    def _draws_again(mine: Transition, theirs: Transition, screens: ScreenCopies) -> bool:
+        """Whether mine is theirs drawn again: carrying its identity, or, when either carries none, of its trigger and
+        joining the screens of this map that draw the screens theirs joins."""
+        if mine.identity and theirs.identity:
+            return mine.identity == theirs.identity
+        return (
+            mine.trigger == theirs.trigger
+            and mine.from_screen is screens.get(id(theirs.from_screen))
+            and mine.to_screen is screens.get(id(theirs.to_screen))
+        )
+
     def _keep_components_only(self, held: "UxMap", screens: ScreenCopies) -> None:
-        """Give this map each content type and each nav component only held holds, by name, a nav component reaching
-        this map's own screens."""
-        own_types = {content_type.name for content_type in self.content_types}
-        for content_type in (content_type for content_type in held.content_types if content_type.name not in own_types):
+        """Give this map each content type and each nav component only held holds, by identity, else by name
+        (``SameNodes``), a nav component reaching this map's own screens."""
+        content_types = SameNodes(held.content_types)
+        for content_type in list(self.content_types):
+            content_types.of(content_type)
+        for content_type in content_types.left:
             self.content_types.append(self._content_type_copy(content_type, len(self.content_types)))
-        own_navs = {nav.name for nav in self.nav_components}
-        for nav in (nav for nav in held.nav_components if nav.name not in own_navs):
+        navs = SameNodes(held.nav_components)
+        for nav in list(self.nav_components):
+            navs.of(nav)
+        for nav in navs.left:
             self.nav_components.append(self._nav_component_copy(nav, screens, len(self.nav_components)))
 
     @property

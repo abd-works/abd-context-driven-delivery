@@ -139,7 +139,7 @@ class CodeBddModel(BddModel):
 
     def _render_body(self, observation: Observation, path: tuple, written: Optional[WrittenBlock]) -> List[str]:
         inner = self._indents(path)[1]
-        kept = self._kept.node_at(path)
+        kept = self._kept.block_written_again(observation, path)
         body = observation.body.in_language_of(kept.body if isinstance(kept, Observation) else CodeBody(), self.language)
         as_read = written.inside_for(body) if written is not None else None
         if as_read is not None:
@@ -185,7 +185,7 @@ class CodeBddModel(BddModel):
 
     def _render_inside(self, node: Union[Description, Context], path: tuple, written: Optional[WrittenBlock]) -> List[str]:
         inner = self._indents(path)[1]
-        kept = self._kept.node_at(path)
+        kept = self._kept.block_written_again(node, path)
         body = node.setup.in_language_of(kept.setup if kept is not None else CodeBody(), self.language)
         as_read = written.inside_for(body) if written is not None and body.language is self.language else None
         setup = as_read if as_read is not None else body.lines_in(self.language, inner, "")
@@ -197,7 +197,9 @@ class CodeBddModel(BddModel):
         return [f"{inner}{line}" for line in self.empty_block()]
 
     def _written(self, node: Union[BddModel, BehaviorBlock], path: tuple) -> Optional[WrittenBlock]:
-        """The node's own lines when it was read in this language, else the previous file's for the same block."""
+        """The node's own lines when it was read in this language, else the previous file's for the same block at the
+        same place, whose lines stand at its indent; a block found elsewhere by its identity gives only its body and
+        setup (``block_written_again``), written again at the node's own indent."""
         name = path[-1] if path else _SPEC
         kept = self._kept.node_at(path)
         for written in (node.written, kept.written if kept is not None else None):

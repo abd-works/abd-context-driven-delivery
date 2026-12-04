@@ -45,6 +45,10 @@ with description("the nodes a file held before a render") as self:
             self.held.of(_Written("Cart"))
             expect(self.held.of(_Written("Cart", "ag-c4rt01"))).to(be_none)
 
+        with it("should leave Order, in the file's order, once Cart is found"):
+            self.held.of(_Written("Basket", "ag-c4rt01"))
+            expect(self.held.left).to(equal([self.order]))
+
     with context("holding two stories named Checkout, as a map holds one under each of two epics"):
         with it("should find them in the file's order, one for each node named Checkout"):
             first, second = _Written("Checkout"), _Written("Checkout")

@@ -212,3 +212,33 @@ with description("a UX map that takes what only another map of the same screens 
         before_again = len(self.details.regions[0].controls), len(self.drawn.transitions)
         self.drawn.keep_what_only(mockup())
         expect((len(self.details.regions[0].controls), len(self.drawn.transitions))).to(equal(before_again))
+
+    with context("whose screen and control the other map names otherwise, carrying the same identities"):
+        with before.all:
+            self.renamed = mockup()
+            page = self.renamed.find_screen("Book Details")
+            page.name, page.identity = "Book Page", "sc-b00k01"
+            back = page.regions[1].controls[1]
+            back.name, back.identity = "Return", "ct-r3turn"
+            held = mockup()
+            details = held.find_screen("Book Details")
+            details.identity = "sc-b00k01"
+            details.show_story(_PERSONS_LINK)
+            details.regions[1].controls[1].identity = "ct-r3turn"
+            details.regions[1].controls[1].show_story(_PERSONS_LINK)
+            self.renamed.keep_what_only(held)
+            self.page = self.renamed.find_screen("Book Page")
+
+        with it("should hold the screen once, under the name this map gives it"):
+            expect([screen.name for screen in self.renamed.screens]).to(equal(["Book Page", "Checkout"]))
+
+        with it("should serve the story the other map's screen of the same identity serves"):
+            expect(self.page.story_keys).to(equal([_PERSONS_LINK]))
+
+        with it("should hold the control once, serving the story the other map's control of the same identity serves"):
+            expect([(control.name, control.story_keys) for control in self.page.regions[1].controls]).to(
+                equal([("Quantity", [_STORY_LINK]), ("Return", [_PERSONS_LINK])])
+            )
+
+        with it("should hold the transition once"):
+            expect([(t.trigger, t.from_screen is self.page) for t in self.renamed.transitions]).to(equal([("Check out", True)]))

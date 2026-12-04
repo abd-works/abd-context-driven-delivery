@@ -141,6 +141,18 @@ class BddModel(ModelNode, FormatAdapter):
         if tests:
             raise SpecBodiesNotKept(tests)
 
+    def block_written_again(self, block: Description | Context | Observation, path: tuple) -> Description | Context | Observation | None:
+        """The block of this spec that block, the same block in another reading of the spec, writes again: the one
+        carrying block's identity, wherever it sits, so a block renamed or moved elsewhere keeps what this spec holds
+        for it; else the one at path, its path of names, unless that one carries another identity, which makes it
+        another block; none when this spec holds neither."""
+        if block.identity:
+            found = next((held for held in self.behavior_nodes() if held.identity == block.identity), None)
+            if found is not None:
+                return found
+        at = self.node_at(path)
+        return at if at is not None and not (at.identity and block.identity) else None
+
     def node_at(self, path: tuple) -> BddModel | Description | Context | Observation | None:
         """The block at this path of names, the spec itself at the empty path; None when this spec has no such block."""
         found, children = self, list(self.descriptions)
