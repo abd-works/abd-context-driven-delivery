@@ -20,11 +20,11 @@
       "enabled": false
     },
     "bdd": {
-      "enabled": false
+      "enabled": true
     }
   },
   "guidance": {
-    "version": 10,
+    "version": 11,
     "stages": [
       "hardening"
     ]
