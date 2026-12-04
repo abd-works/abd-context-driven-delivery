@@ -44,6 +44,10 @@ class StoriesFormats(PracticeFormats):
     that names them, so it is drawn on that map; and the TypeScript format is made with the folder of the step library
     its story tests import."""
 
+    # The graph's reading of Stories keeps the whole story map its story tests in code write, so a render from them
+    # converts the map the graph drew and never reads the code.
+    graph_holds_code = True
+
     @property
     def adapter_settings(self) -> dict[str, Any]:
         """The folder story tests are written under, the project's story_tests, where the scenarios and acceptance

@@ -119,21 +119,25 @@ def _lanes(read) -> list:
     return [(increment.name, [story.name for story in increment.stories]) for increment in read.increments]
 
 
-with description("a thin slice written in thin-slice.md beside its story map") as self:
-    with before.each:
-        project = Path(tempfile.mkdtemp())
-        self.context = project / ".context"
-        self.context.mkdir()
-        (self.context / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
-        (self.context / "thin-slice.md").write_text(_THIN_SLICE, encoding="utf-8")
-        self.story_map = MarkdownStoryMap().parse(_STORY_MAP)
-        # A render draws the thin slice the knowledge graph of the session its practice works in holds.
-        stories = Stories(fidelity="story_map")
-        stories.work_in(Sessions(project).named("main").practice("stories"))
-        self.fidelity = stories.fidelities.current
+def _written(spec) -> None:
+    """A project of its own for spec's context, holding the story map and the thin slice beside it, and the story map
+    fidelity working in a session of it: a render draws the thin slice the knowledge graph of that session holds."""
+    project = Path(tempfile.mkdtemp())
+    spec.context = project / ".context"
+    spec.context.mkdir()
+    (spec.context / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
+    (spec.context / "thin-slice.md").write_text(_THIN_SLICE, encoding="utf-8")
+    spec.story_map = MarkdownStoryMap().parse(_STORY_MAP)
+    stories = Stories(fidelity="story_map")
+    stories.work_in(Sessions(project).named("main").practice("stories"))
+    spec.fidelity = stories.fidelities.current
 
+
+# Each context writes its project and renders once; the examples only read what was drawn.
+with description("a thin slice written in thin-slice.md beside its story map") as self:
     with context("that is rendered to drawio"):
-        with before.each:
+        with before.all:
+            _written(self)
             self.drawn = self.fidelity.render_files("drawio", [str(self.context / "thin-slice.md")], "markdown").content
 
         with it("should draw each increment as a lane of the stories it delivers"):
@@ -144,7 +148,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
             expect([heading for heading in ("Product / context", "Increments") if f'value="{heading}"' in self.drawn]).to(be_empty)
 
     with context("that is rendered to drawio named first, with its story map named beside it"):
-        with before.each:
+        with before.all:
+            _written(self)
             named = [str(self.context / "thin-slice.md"), str(self.context / "story-map.md")]
             self.drawn = self.fidelity.render_files("drawio", named, "markdown").content
 
@@ -153,7 +158,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
             expect(_lanes(read)).to(equal([("Walking skeleton", ["Add Book To Cart", "Submit Order"]), ("Quantities", ["Change Cart Line Quantity"])]))
 
     with context("that is rendered to a whiteboard named first, with its story map named beside it"):
-        with before.each:
+        with before.all:
+            _written(self)
             named = [str(self.context / "thin-slice.md"), str(self.context / "story-map.md")]
             self.drawn = self.fidelity.render_files("whiteboard", named, "markdown").content
 
@@ -162,7 +168,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
             expect(_lanes(read)).to(equal([("Walking skeleton", ["Add Book To Cart", "Submit Order"]), ("Quantities", ["Change Cart Line Quantity"])]))
 
     with context("that is rendered to whiteboard"):
-        with before.each:
+        with before.all:
+            _written(self)
             self.board = self.fidelity.render_files("whiteboard", [str(self.context / "thin-slice.md")], "markdown").content
 
         with it("should draw each increment as a lane of the stories it delivers"):
@@ -170,7 +177,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
             expect(_lanes(read)).to(equal([("Walking skeleton", ["Add Book To Cart", "Submit Order"]), ("Quantities", ["Change Cart Line Quantity"])]))
 
     with context("whose story map is rendered to drawio"):
-        with before.each:
+        with before.all:
+            _written(self)
             self.drawn = self.fidelity.render_files("drawio", [str(self.context / "story-map.md")], "markdown").content
 
         with it("should draw the story map, not the thin slice's lanes"):
@@ -178,7 +186,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
 
     # Seen on main, 2026-11-23: a bullet that said more after its story's name dropped the story from the lane.
     with context("whose story bullet says more after the story's name, rendered to drawio"):
-        with before.each:
+        with before.all:
+            _written(self)
             (self.context / "thin-slice.md").write_text(_NOTED_THIN_SLICE, encoding="utf-8")
             self.drawn = self.fidelity.render_files("drawio", [str(self.context / "thin-slice.md")], "markdown").content
 
@@ -189,7 +198,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
     # Seen on main, 2026-11-23: rendered onto the thin slice drawing a person laid out, the cards kept their places while
     # the sub-epic bars were drawn anew, so cards stood outside the bars that hold them.
     with context("that is rendered to drawio onto the thin slice drawing a person laid out"):
-        with before.each:
+        with before.all:
+            _written(self)
             first = self.fidelity.render_files("drawio", [str(self.context / "thin-slice.md")], "markdown").content
             self.drawing = self.context / "thin-slice.drawio"
             self.drawing.write_text(_laid_out_by_a_person(first), encoding="utf-8")
@@ -212,7 +222,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
     # Seen on main, 2026-11-23: a sub-epic the drawing did not hold was drawn over the bars to its right, since the save
     # put each of them back where the drawing had it.
     with context("whose story map gained a sub-epic between two the thin slice drawing a person laid out holds"):
-        with before.each:
+        with before.all:
+            _written(self)
             first = self.fidelity.render_files("drawio", [str(self.context / "thin-slice.md")], "markdown").content
             self.drawing = self.context / "thin-slice.drawio"
             self.drawing.write_text(_laid_out_by_a_person(first), encoding="utf-8")

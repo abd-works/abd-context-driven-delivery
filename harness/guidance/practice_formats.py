@@ -558,8 +558,7 @@ class PracticeFormats:
 
     def read(self, paths: NamedPaths, request: RenderRequest) -> RenderContent:
         """What request converts from the files at paths: their text, one after another, read from the project of the
-        session the practice works in. Formats that read their files another way, such as Stories' story tests, read
-        them themselves. Code whose whole model the graph drew (``graph_holds_code``) is not read: the render converts
+        session the practice works in. Code whose whole model the graph drew (``graph_holds_code``) is not read: the render converts
         that model (``request.drawn``)."""
         if self.graph_holds_code and request.drawn is not None and request.source_format.is_code:
             return request.drawn
