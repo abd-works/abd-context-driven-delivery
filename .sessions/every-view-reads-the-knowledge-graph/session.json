@@ -17,13 +17,13 @@
       "enabled": false
     },
     "clean_engineering": {
-      "enabled": true
+      "enabled": false
     },
     "bdd": {
       "enabled": false
     }
   },
   "guidance": {
-    "version": 4
+    "version": 5
   }
 }
