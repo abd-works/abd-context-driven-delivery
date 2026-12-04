@@ -456,8 +456,9 @@ class Example(StoryNode):
     @property
     def outline_row(self) -> bool:
         """Whether it is a row of its scenario's own Examples table, an outline's, rather than an example its story, its
-        epic or a background shares."""
-        return isinstance(self.scope, Scenario)
+        epic or a background shares. A scenario that holds an example only by its name, such as a code story test that
+        calls a name it imports from its examples module, refers to it and holds no row of it."""
+        return isinstance(self.scope, Scenario) and not isinstance(self.value, str)
 
     def _names_it(self, field: str) -> bool:
         """Whether its row names it by field: `example` always does, `name` while it says its name."""
