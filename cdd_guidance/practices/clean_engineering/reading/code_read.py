@@ -377,15 +377,23 @@ class ClassNodes:
         return node
 
     def _link_property(self, cls: "Node", prop: "Node") -> None:
-        """The class depends on each other class its property's type names, which the property has as its type."""
+        """The class depends on each other class its property's type names, which the property has as its type. A
+        property whose type names no class the graph holds, such as one whose class's file was deleted since a read
+        linked it, keeps no relative edge from its class, as a fresh build of the files leaves it."""
         hint = prop.get_fact("value_type")
         if not self._names_in(hint):
+            self._unrelate(cls, prop)
             return
         self._graph.edges.link("relative", cls, prop)
         for other in self._classes_named_in(hint, cls.source.file):
             if other.name != cls.name:
                 self._graph.edges.relate("hasType", prop, other)
                 self._graph.edges.relate("dependsOn", cls, other)
+
+    def _unrelate(self, cls: "Node", prop: "Node") -> None:
+        """Drop the relative edge from cls to prop, which an earlier read linked; nothing when it holds none."""
+        if any(edge.child is prop for edge in self._graph.edges.from_parent("relative", cls)):
+            self._in_graph.edge_index.drop(lambda edge: edge.type.kind == "relative" and edge.parent is cls and edge.child is prop)
 
     def _classes_named_in(self, hint: str | None, file: str) -> "list[Node]":
         """The class file means by each name the hint names: the one it declares or imports."""
