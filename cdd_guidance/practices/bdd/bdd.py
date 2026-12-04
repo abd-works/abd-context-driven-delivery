@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+from typing import Any
+
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 from cdd_guidance.practices.bdd.model.code_spec_model import JavaScriptBddModel, PythonBddModel, TypeScriptBddModel
 from cdd_guidance.practices.bdd.model.graph_bdd_model import GraphBddModel
@@ -10,6 +14,25 @@ from cdd_guidance.practices.bdd.model.nodes import BehaviorNode
 from cdd_guidance.practices.bdd.model.sketch.sketch_bdd_model import SketchBddModel
 from harness.agent_tools.agent_tools import agent_toolset
 from harness.guidance.guidance import PracticeGuidance
+from harness.guidance.practice_formats import PracticeFormats
+
+
+class BddFormats(PracticeFormats):
+    """The formats BDD reads and writes. The graph's BDD reading keeps the describe tree of every spec file it reads,
+    so a render of one spec draws that tree rather than parsing the file again."""
+
+    def drawn_in(self, graph: Any, files: list[Path]) -> BddModel | None:
+        """The describe tree graph's BDD reading holds of the one spec file among files; none when graph reads no BDD,
+        or the file is no spec."""
+        loaded = graph.practices.loaded(type(self._practice))
+        if loaded is None or len(files) != 1:
+            return None
+        reading = loaded.reading
+        return reading.specs.of(os.path.relpath(Path(files[0]).resolve(), Path(reading.in_graph.source_root).resolve()).replace("\\", "/"))
+
+    def graph_holds_whole_model(self, files: list[Path]) -> bool:
+        """Whether files are one spec file, whose whole describe tree the reading keeps as it read it (``SpecsRead``)."""
+        return len(files) == 1 and self._practice.reading.reads_spec(Path(files[0]))
 
 
 @agent_toolset
@@ -57,6 +80,7 @@ class Bdd(PracticeGuidance):
 
     # In the knowledge graph: BDD's describe trees, linked to the Clean Engineering members each observation drives.
     reading_type = BddGraphReading
+    formats_type = BddFormats
 
 
 BddModel.practice_class = Bdd

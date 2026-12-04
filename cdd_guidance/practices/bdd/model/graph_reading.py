@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
+from harness.graph.documents_read import DocumentsRead
 from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
@@ -77,6 +78,20 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     source_ordered_types = frozenset({"Description", "Context", "Observation"})
     # The realization documents beside the specs one read read, looked for once for each read.
     _realizations: RealizationDocuments | None = None
+    # The describe tree of each spec file read, kept for a render of the file (*SpecsRead*), made the first time asked.
+    _specs: "SpecsRead | None" = None
+
+    @property
+    def specs(self) -> "SpecsRead":
+        """The describe tree of each spec file this reading read, by the file's path from its root."""
+        if self._specs is None:
+            self._specs = SpecsRead(self)
+        return self._specs
+
+    def reads_spec(self, file: Path) -> bool:
+        """Whether the file at file is a spec this reading reads: in a language its formats read, and named or written
+        as the project's test code says a spec is."""
+        return file.suffix in self.practice.formats.suffixes and self.test_code.is_spec(file)
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language the practice reads specs in, a spec or not, since a file is told for a
@@ -154,6 +169,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         if text is None:
             return
         spec = self.practice.formats.for_file(file).parse_code(text)
+        self.specs.hold(relative, spec)
         spec.load_source_facts(text)
         spec.imported_classes = [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
         spec.name = file.stem
@@ -179,6 +195,38 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
             added[id(node)] = self.in_graph.add(node, node_id, Location(relative, node.line, node.end_line))
             parent = added.get(id(parents[id(node)]), added[id(spec)])
             self.graph.edges.link(_BEHAVIOR_EDGES[node.type], parent, added[id(node)])
+
+
+class SpecsRead:
+    """The describe tree each spec file holds, as the BDD reading read it, by the file's path from the reading's root: a
+    render of the file draws from it rather than parsing the file again. A refresh read in a worker process hands this
+    process the spec's nodes but not the tree it read, and a graph read back from a saved file read no file here, so a
+    file written since, or never read here, is read again (*DocumentsRead*)."""
+
+    def __init__(self, reading: BddGraphReading) -> None:
+        self._reading = reading
+        self._held: dict[str, object] = {}
+        self._read = DocumentsRead()
+
+    def hold(self, relative: str, spec: object) -> None:
+        """Keep spec as the describe tree the file at relative, named from the root, holds: the reading just read it."""
+        self._held[relative] = spec
+        self._read.read(relative, self._root / relative)
+
+    def of(self, relative: str) -> object | None:
+        """The describe tree the spec file at relative, named from the root, holds; none for a file that is no spec or
+        is not there."""
+        file = self._root / relative
+        if relative in self._held and not self._read.is_written_since(relative, file):
+            return self._held[relative]
+        if not file.is_file() or not self._reading.reads_spec(file):
+            return None
+        self.hold(relative, self._reading.practice.formats.for_file(file).parse_code(file.read_text(encoding="utf-8", errors="replace")))
+        return self._held[relative]
+
+    @property
+    def _root(self) -> Path:
+        return Path(self._reading.in_graph.source_root)
 
 
 class ObservationLinks:
