@@ -1446,6 +1446,16 @@ class GraphEdges:
         return found
 
 
+def _built_on_in(practice: PracticeGuidance, held: list[PracticeGuidance]) -> PracticeGuidance | None:
+    """The practice of held that practice builds on, whose class practice's class subclasses, when both read with the
+    same kind of reading: the graph makes that reading once, for the practice built on, and practice shares it, as Agent
+    BDD shares BDD's. None for a practice that builds on none of held."""
+    return next(
+        (other for other in held if type(other) is not type(practice) and isinstance(practice, type(other)) and other.reading_type is practice.reading_type),
+        None,
+    )
+
+
 @language_adapter(language="typescript")
 @agent_toolset
 class Graph(GraphExplorer):
@@ -1470,9 +1480,14 @@ class Graph(GraphExplorer):
         self.documents = DocumentFiles(self)
         self.build = GraphBuild(self)
         held = list(PRACTICE_CATALOGUE.create_all(fidelity=None) if practices is None else practices)
-        for practice in held:
+        readers = [practice for practice in held if _built_on_in(practice, held) is None]
+        for practice in readers:
             practice.reading.held_in(self, PracticeNodes(self, practice))
-        self.practices = GraphPractices(self, held)
+        # A practice shares after the one it builds on, so a practice built on one that shares in turn reads with the first.
+        sharing = sorted((practice for practice in held if practice not in readers), key=lambda practice: len(type(practice).__mro__))
+        for practice in sharing:
+            practice.shares_reading_of(_built_on_in(practice, held))
+        self.practices = GraphPractices(self, readers, sharing)
         # The scope of the load or refresh the graph last made: its folder, and the files it was limited to.
         self.scope = LoadScope(None)
         # The saved graph file of the folder last loaded, with that folder.

@@ -22,7 +22,7 @@ _TEXT_SUFFIXES = frozenset({".py", ".ts", ".tsx"})
 
 class CddArchitectureOverlay(GraphOverlay):
     # A practice's parts sit under it in the explorer tree.
-    direct_kinds = frozenset({"describedBy", "formats", "reading", "declares"})
+    direct_kinds = frozenset({"describedBy", "formats", "reading", "declares", "buildsOn"})
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a scan of the working copy at root lists: the overlay reads them all for practices, model reads, and

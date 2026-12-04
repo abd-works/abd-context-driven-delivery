@@ -33,10 +33,13 @@ class GraphPractices:
     ``loaded``). It holds a saved graph's practices and rebuilds each open practice's tree; the build takes every other
     step on the open practices itself."""
 
-    def __init__(self, graph: Graph, held: Iterable[PracticeGuidance]) -> None:
+    def __init__(self, graph: Graph, held: Iterable[PracticeGuidance], sharing: Iterable[PracticeGuidance] = ()) -> None:
         self._graph = graph
-        # Every practice the graph holds, by key, whether a load reads it or not.
+        # Every practice the graph holds that reads into it, by key, whether a load reads it or not.
         self.held = {practice.key: practice for practice in held}
+        # Every practice the graph holds through the reading of the practice it builds on, by key, such as Agent BDD,
+        # which shares BDD's: the graph reads its files once, as that practice, so no load, close, or save names it.
+        self.sharing = {practice.key: practice for practice in sharing}
         # The practices open in the graph, by key, in the order they were opened.
         self.opened: dict[str, PracticeGuidance] = {}
         # The practices the next load reads, each from the source root its part keeps.
@@ -57,22 +60,24 @@ class GraphPractices:
     def named(self, key: str) -> PracticeGuidance:
         """The practice called key, opened in the graph on the folder it last loaded the first time it is asked for: the
         one lookup by key, for a call that names a practice by the key it sent."""
-        practice = self.held.get(key)
+        practice = self.held.get(key) or self.sharing.get(key)
         if practice is None:
-            raise UnknownPractice(key, tuple(self.held))
+            raise UnknownPractice(key, (*self.held, *self.sharing))
         return self._opened(practice)
 
     def of(self, kind: type) -> PracticeGuidance:
-        """The practice of class kind, such as the graph's Stories for ``Stories``, opened like ``named``."""
-        practice = next((held for held in self.held.values() if type(held) is kind), None)
+        """The practice of class kind, such as the graph's Stories for ``Stories``, opened like ``named``: the practice of
+        that class itself, never one that builds on it, so ``of(Bdd)`` is BDD and not Agent BDD."""
+        practice = next((held for held in (*self.held.values(), *self.sharing.values()) if type(held) is kind), None)
         if practice is None:
-            raise UnknownPractice(kind.__name__, tuple(self.held))
+            raise UnknownPractice(kind.__name__, (*self.held, *self.sharing))
         return self._opened(practice)
 
     def loaded(self, kind: type) -> PracticeGuidance | None:
         """The practice of class kind when it is open in the graph; none when it is not. A practice that links its
         nodes to another's, or checks them against another's, asks this, so it opens nothing."""
-        return next((practice for practice in self.opened.values() if type(practice) is kind), None)
+        candidates = (*self.opened.values(), *self.sharing.values())
+        return next((practice for practice in candidates if type(practice) is kind and practice.reading.in_graph.practice.key in self.opened), None)
 
     def load_on_demand(self, node_type: str) -> list[Node]:
         """The nodes of node_type, a type an open practice loads only when asked for, read now as the working copy holds
@@ -142,9 +147,11 @@ class GraphPractices:
             practice.reading.in_graph.root.tree.rebuild()
 
     def _opened(self, practice: PracticeGuidance) -> PracticeGuidance:
-        """practice, opened in the graph on the folder it last loaded the first time it is asked for."""
-        if practice.key not in self.opened:
-            self._open(practice, practice.reading.in_graph.source_root_path or self._graph.scope.folder)
+        """practice, opened in the graph on the folder it last loaded the first time it is asked for: the practice whose
+        reading it shares, for one that builds on another."""
+        reader = practice.reading.in_graph.practice
+        if reader.key not in self.opened:
+            self._open(reader, reader.reading.in_graph.source_root_path or self._graph.scope.folder)
         return practice
 
     def _open(self, practice: PracticeGuidance, root: Path | None) -> None:

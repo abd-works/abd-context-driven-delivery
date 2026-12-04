@@ -12,6 +12,7 @@ from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
 from harness.guidance.action_catalogue import ACTION_CATALOGUE, FidelityActions
 from harness.guidance.declared_outputs import DeclaredOutputs
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.guidance_instructions import GuidanceInstructions
 from harness.guidance.practice_formats import PracticeFormats, RenderContent, Rendered, RenderRequest
 from harness.guidance.rule import Rule, RulesCollection
@@ -274,6 +275,15 @@ class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Gui
     def instructions(self) -> str: ...
 
 
+def _document_scope_of(practice_class: type | None) -> MarkdownScope | None:
+    """The document of practice_class, a practice another builds on, whose sections that practice reads where its own
+    document has none, and in turn the document of the practice practice_class builds on; none for no class."""
+    if practice_class is None:
+        return None
+    folder = class_folder(practice_class)
+    return MarkdownScope(folder, folder.name, based_on=_document_scope_of(PRACTICE_CATALOGUE.built_on(practice_class)))
+
+
 @hosted_only
 @identity("key")
 class PracticeGuidance(Guidance):
@@ -437,7 +447,8 @@ class PracticeGuidance(Guidance):
         """Where this practice's markdown lives when read at fidelity: its templates are looked for by that fidelity's
         name first, and the files of its folders are those the practice reads at that fidelity (``reads_file_at``)."""
         name = fidelity.name if fidelity is not None else None
-        return replace(super().markdown_scope, template_name=name or None, reads_file=self.reads_file_at(name))
+        based_on = _document_scope_of(PRACTICE_CATALOGUE.built_on(type(self)))
+        return replace(super().markdown_scope, template_name=name or None, reads_file=self.reads_file_at(name), based_on=based_on)
 
     def reads_file_at(self, fidelity: str | None) -> FileFilter | None:
         """Which files of its folders, such as its examples, the practice reads at fidelity, given the label read and
@@ -451,6 +462,21 @@ class PracticeGuidance(Guidance):
         if self.reading_type is None:
             raise TypeError(f"{self.key} has no kind of reading: harness/graph, which gives the default, is not imported")
         return self.reading_type(self)
+
+    def built_on_section(self, label: str) -> str:
+        """The prose of one labelled section, such as its Overview, of the document of the practice this one builds on,
+        whose class its class subclasses, read at this practice's fidelity and format, as Agent BDD reads BDD's; empty
+        for a practice that builds on none."""
+        scope = self.markdown_scope
+        if scope.based_on is None:
+            return ""
+        return Markdown.from_label(self, label, scope.read_in(scope.based_on)).extract()
+
+    def shares_reading_of(self, practice: PracticeGuidance) -> None:
+        """Take part in the knowledge graph through practice's reading, and read and write files through its formats, as
+        a practice that builds on practice does in a graph that holds both, so the graph reads each file once."""
+        vars(self)["reading"] = practice.reading
+        self.formats = practice.formats
 
     @property
     def graph_overlay(self) -> GraphOverlay | None:

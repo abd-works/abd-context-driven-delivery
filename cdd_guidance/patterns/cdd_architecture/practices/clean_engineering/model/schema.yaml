@@ -6,6 +6,7 @@ archPractice:
   - formats: archPracticeFormats
   - reading: archPracticeReading
   - declares: archNodeSchema
+  - buildsOn: archPractice
 archPracticeDocument:
   - is: class
   - path: "cdd_guidance/practices/{practice}/{practice}.md"

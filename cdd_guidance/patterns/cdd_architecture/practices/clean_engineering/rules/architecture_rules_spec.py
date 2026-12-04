@@ -11,6 +11,8 @@ from harness.graph.graph import Graph
 
 _PRACTICE_CLASS = "from harness.guidance.guidance import PracticeGuidance\n\n\nclass Widget(PracticeGuidance):\n    pass\n"
 _WHOLE_DOCUMENT = "## Overview\n\nWidgets.\n\n## Guidance\n\nMake them.\n\n## Shared rules\n\n- **`one`** — One.\n\n## Fidelities\n\n### sketch\n"
+_PRACTICE_ON_WIDGET = "from cdd_guidance.practices.widget.widget import Widget\n\n\nclass AgentWidget(Widget):\n    pass\n"
+_DOCUMENT_WITHOUT_FIDELITIES = "## Overview\n\nAgent widgets.\n\n## Guidance\n\nMake them.\n\n## Shared rules\n\n- **`one`** — One.\n"
 _VIEW_THAT_PARSES = (
     "from cdd_guidance.practices.stories.model.story_map import StoryMap\n"
     "\n"
@@ -94,6 +96,48 @@ with description("the cdd_architecture pattern's architecture"):
 
         with it("should name each section the document is missing"):
             expect(self.found["practice-has-its-document"][0]).to(contain("Guidance, Shared rules, Fidelities"))
+
+    with context("with a practice that builds on another whose document has its fidelities"):
+        with before.all:
+            self.graph = _graph({
+                "cdd_guidance/practices/widget/widget.py": _PRACTICE_CLASS,
+                "cdd_guidance/practices/widget/widget.md": _WHOLE_DOCUMENT,
+                "cdd_guidance/practices/widget/widget_formats.py": "class WidgetFormats:\n    pass\n",
+                "cdd_guidance/practices/agent_widget/agent_widget.py": _PRACTICE_ON_WIDGET,
+                "cdd_guidance/practices/agent_widget/agent_widget.md": _DOCUMENT_WITHOUT_FIDELITIES,
+            })
+            self.agent = next(node for node in _architecture(self.graph).nodes("ArchPractice") if "agent_widget" in node.source.file)
+
+        with it("should link the practice to the practice it builds on"):
+            expect(_children(self.graph, "buildsOn", self.agent)).to(equal(["cdd_guidance/practices/widget/widget.py"]))
+
+        with it("should link the practice to the formats of the practice it builds on, which it shares"):
+            expect(_children(self.graph, "formats", self.agent)).to(equal(["cdd_guidance/practices/widget/widget_formats.py"]))
+
+        with it("should take the fidelities from the practice it builds on"):
+            expect(_violations(self.graph)).not_to(have_key("practice-has-its-document"))
+
+    with context("with a practice that builds on another whose document has no fidelities"):
+        with before.all:
+            self.found = _violations(_graph({
+                "cdd_guidance/practices/widget/widget.py": _PRACTICE_CLASS,
+                "cdd_guidance/practices/widget/widget.md": _DOCUMENT_WITHOUT_FIDELITIES,
+                "cdd_guidance/practices/agent_widget/agent_widget.py": _PRACTICE_ON_WIDGET,
+                "cdd_guidance/practices/agent_widget/agent_widget.md": _DOCUMENT_WITHOUT_FIDELITIES,
+            }))
+
+        with it("should name the practice it builds on as having no fidelities either"):
+            expect(" ".join(self.found["practice-has-its-document"])).to(contain("nor does cdd_guidance/practices/widget/widget.md"))
+
+    with context("with a practice that has no fidelities and builds on no other"):
+        with before.all:
+            self.found = _violations(_graph({
+                "cdd_guidance/practices/widget/widget.py": _PRACTICE_CLASS,
+                "cdd_guidance/practices/widget/widget.md": _DOCUMENT_WITHOUT_FIDELITIES,
+            }))
+
+        with it("should say the document has no Fidelities section"):
+            expect(self.found["practice-has-its-document"][0]).to(contain("has no section Fidelities"))
 
     with context("with a practice that has no document"):
         with before.all:

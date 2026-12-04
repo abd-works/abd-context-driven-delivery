@@ -34,7 +34,9 @@ The prose one property loads: the folder or file named after the property, or th
 
 Where an owner keeps its markdown and which part of it the owner reads: the folder beside its class, the slug its `{slug}.md` is named by, the format whose templates it reads, the name its own template is looked for by first, the headings its own sections are read under, and the owner's own filter of the files of a folder it reads. An owner that knows these hands them over as its `markdown_scope` property; the scope names no practice or fidelity.
 
-+ MarkdownScope(folder: Path, slug: str, format: str | None = None, template_name: str | None = None, within: tuple[str, ...] = (), reads_file: FileFilter | None = None)
+A section the owner's own document lacks is read from the document `based_on` names, the scope of the practice the owner builds on, read with the owner's own headings and format (`read_in`), as Agent BDD reads BDD's fidelities.
+
++ MarkdownScope(folder: Path, slug: str, format: str | None = None, template_name: str | None = None, within: tuple[str, ...] = (), reads_file: FileFilter | None = None, values: tuple[tuple[str, str], ...] = (), based_on: MarkdownScope | None = None)
 ------
 + folder: Path
 + slug: str
@@ -48,6 +50,8 @@ Where an owner keeps its markdown and which part of it the owner reads: the fold
 + beside(owner_class: type): MarkdownScope
 + of(owner: Any): MarkdownScope
 + at(format: str | None): MarkdownScope
++ read_in(other: MarkdownScope): MarkdownScope
+	// this scope moved to other's folder and slug, read under the same headings in the same format
 
 ## MarkdownCollection
 

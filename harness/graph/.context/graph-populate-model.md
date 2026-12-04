@@ -101,7 +101,9 @@ worker process; the graph's tools work it out from the call they answer.
 ## GraphPractices (graph_practices.py)
 
 + held: dict[str, PracticeGuidance]
-	// every practice the graph holds, read or not
+	// every practice the graph holds that reads into it, read or not
++ sharing: dict[str, PracticeGuidance]
+	// every practice that shares the reading of the practice it builds on (its class a subclass of that one's), such as Agent BDD; no load, close, or save names it
 + opened: dict[str, PracticeGuidance]
 	// the practices open in the graph, which hold its nodes
 + chosen: list[PracticeGuidance]

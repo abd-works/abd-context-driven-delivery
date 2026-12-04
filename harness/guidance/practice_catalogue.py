@@ -156,6 +156,12 @@ class PracticeCatalogue:
             supplement.working_set.hold(made)
         return [supplement for supplement in supplements if supplement.always_apply]
 
+    def built_on(self, practice_class: type) -> type[PracticeGuidance] | None:
+        """The practice CDD ships that practice_class builds on: the nearest of the registered practices its class
+        subclasses, such as BDD for Agent BDD; none for a class that subclasses no registered practice."""
+        shipped = self._practices.classes
+        return next((base for base in practice_class.__mro__[1:] if base in shipped), None)
+
     def practice_class(self, name: str) -> type[PracticeGuidance]:
         practice_class = self._registered().named(name)
         if practice_class is None:

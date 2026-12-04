@@ -115,7 +115,9 @@ class CatalogPractice:
         return sorted(shown, key=lambda practice: (practice.order, practice.display_name))
 
     def _card_of(self, practice_class: type) -> dict[str, Any]:
-        card = {**self._CARD_DEFAULTS, **(getattr(practice_class, "catalog_card", None) or {})}
+        """The card practice_class declares itself, never the card of a practice it builds on, so Agent BDD is shown
+        under its own name and not as BDD."""
+        card = {**self._CARD_DEFAULTS, **(vars(practice_class).get("catalog_card") or {})}
         card.setdefault("name", " ".join(word.capitalize() for word in Name(practice_class.__name__).words))
         card.setdefault("label", Name(card["name"]).title_slug)
         return card

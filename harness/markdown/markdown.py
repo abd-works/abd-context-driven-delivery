@@ -477,6 +477,9 @@ class AssetLocation:
     within: tuple[str, ...] = ()
     reads_file: FileFilter | None = None
     format: str | None = None
+    # Where the same section lives in the document of the practice the owner builds on, read when the owner's own
+    # document has no such section, as Agent BDD reads BDD's fidelities; none for an owner that builds on none.
+    based_on: AssetLocation | None = None
 
     def extract(self) -> str:
         if self.kind == "file":
@@ -547,6 +550,13 @@ class AssetLocation:
         return self.reads_file is None or self.reads_file(self.label or "", path)
 
     def _extract_section(self) -> str:
+        """The section from the owner's own document, else from the document of the practice it builds on."""
+        own = self._extract_own_section()
+        if not own and self.based_on is not None:
+            return self.based_on.extract()
+        return own
+
+    def _extract_own_section(self) -> str:
         if self.section_file is None:
             return ""
         markdown_file = MarkdownFile(self.section_file, self.section_heading or "")
@@ -577,6 +587,9 @@ class MarkdownScope:
     # The values the owner's code holds and its markdown names by a marker, such as ``{{child_band.sub_epic}}``: each
     # name with what is written in its place, so a number a check holds is typed in the code alone.
     values: tuple[tuple[str, str], ...] = ()
+    # The scope of the practice the owner builds on, whose class its class subclasses: a section the owner's own
+    # document lacks is read from that practice's document. None for an owner that builds on no other practice.
+    based_on: MarkdownScope | None = None
 
     def filled(self, text: str) -> str:
         """text with each marker ``{{name}}`` the owner holds a value for written as that value. Any other marker stays
@@ -598,6 +611,11 @@ class MarkdownScope:
         if isinstance(handed, property):
             return handed.fget(owner)
         return cls._beside(type(owner))
+
+    def read_in(self, other: MarkdownScope) -> MarkdownScope:
+        """This scope moved to other's document, the folder and slug of the practice the owner builds on, reading the same
+        part of it in the same format; other's own base, when it builds on one in turn, is read after it."""
+        return replace(self, folder=other.folder, slug=other.slug, based_on=other.based_on)
 
     def at(self, format: str | None) -> MarkdownScope:
         """This scope in another format when one is named, so a caller reads that format's template without changing
@@ -682,11 +700,13 @@ class AssetLocator:
         return AssetLocation("file", path=first.resolve()) if first else None
 
     def _section_of_domain_markdown(self, within: tuple[str, ...] = ()) -> AssetLocation:
+        based_on = self._scope.based_on
         return AssetLocation(
             "section",
             section_file=self._canonical_domain_md().resolve(),
             section_heading=_section_heading(self._label),
             within=within,
+            based_on=AssetLocator(self._scope.read_in(based_on), self._label).locate() if based_on is not None else None,
         )
 
     def _first_extension_match(self, search_root: Path) -> Path | None:

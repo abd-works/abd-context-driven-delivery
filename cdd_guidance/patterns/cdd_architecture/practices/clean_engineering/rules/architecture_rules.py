@@ -18,7 +18,9 @@ _PRACTICE_SECTIONS = ("Overview", "Guidance", "Shared rules", "Fidelities")
 
 
 class PracticeHasItsDocument(PracticeGraphRule):
-    """A practice whose document is missing, or lacks a section, gives its fidelities and rules nothing to read."""
+    """A practice whose document is missing, or lacks a section, gives its fidelities and rules nothing to read. A
+    practice that builds on another, whose class subclasses that practice's class, reads a section its own document
+    lacks from that practice's document, as Agent BDD reads BDD's fidelities, so the section only has to be in one."""
 
     slug = "practice-has-its-document"
     node_types = ("ArchPractice",)
@@ -28,9 +30,13 @@ class PracticeHasItsDocument(PracticeGraphRule):
         sections = node.get_fact(fact_names.DOCUMENT_SECTIONS, None)
         if sections is None:
             return [Finding(node, f"{node.source.file}: has no document; write {document} with the sections {', '.join(_PRACTICE_SECTIONS)}.")]
-        missing = [section for section in _PRACTICE_SECTIONS if section not in sections]
+        base_document = node.get_fact(fact_names.BASE_DOCUMENT, "")
+        base_sections = node.get_fact(fact_names.BASE_DOCUMENT_SECTIONS, None) or []
+        missing = [section for section in _PRACTICE_SECTIONS if section not in sections and section not in base_sections]
         if not missing:
             return []
+        if base_document:
+            return [Finding(node, f"{document}: has no section {', '.join(missing)}, nor does {base_document}, the document of the practice it builds on; add each as a `## ` heading to one of them.")]
         return [Finding(node, f"{document}: has no section {', '.join(missing)}; add each as a `## ` heading.")]
 
 

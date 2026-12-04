@@ -27,6 +27,7 @@ A practice is a lens on the work, such as Stories or DDD. Each one is made of th
 | `formats` | Practice class | Practice formats | The adapters every load, save, and render of the practice goes through. |
 | `reading` | Practice class | Graph reading | How the practice's files become nodes of the knowledge graph. |
 | `declares` | Practice class | Node schema | The node types and edges the reading may add. |
+| `buildsOn` | Practice class | Practice class | The practice whose class this practice's class subclasses, as Agent BDD subclasses BDD. It works at that practice's fidelities, reads any section its own document lacks from that practice's document, and in a knowledge graph that holds both shares that practice's reading and formats, so the graph reads each file once; its formats, reading and schema edges go to that practice's. |
 
 The components and their edges are drawn in [cdd_architecture.drawio](cdd_architecture.drawio) beside this document.
 
@@ -492,7 +493,7 @@ These four rules hold for every practice, so they are written once here and chec
 
 ### The knowledge graph and the practice's formats
 
-- **`practice-has-its-document`** — Give every practice class its `{practice}.md` beside it, with `## Overview`, `## Guidance`, `## Shared rules`, and `## Fidelities`. *PracticeGuidance* reads each section by its heading, so a missing document or section leaves the practice's fidelities and rules with nothing to read. Checked: the graph decides this rule, and what it finds is a violation.
+- **`practice-has-its-document`** — Give every practice class its `{practice}.md` beside it, with `## Overview`, `## Guidance`, `## Shared rules`, and `## Fidelities`. *PracticeGuidance* reads each section by its heading, so a missing document or section leaves the practice's fidelities and rules with nothing to read. A practice that builds on another, its class a subclass of that practice's class, reads a section its own document lacks from that practice's document, so the section needs to be in only one of them, as Agent BDD's fidelities are in BDD's. Checked: the graph decides this rule, and what it finds is a violation.
 - **`model-comes-from-the-reading`** — Get a practice's model from its reading of the session's knowledge graph, such as `StoriesReading.maps_as_read`, and parse a model's text only inside the practice's reading, model, and formats. A second parse reads a file the graph already holds, by rules of its own, and goes stale the moment the graph refreshes. The reads that stay, and why, are listed in the Overview. Checked: the graph decides this rule, and what it finds is a violation.
 - **`writes-go-through-render-or-node-lines`** — Write a change to a practice's file through the Render action or through the node's own lines, never by writing the file's text by hand. A hand write skips the format's adapter, so the next render undoes it or the next read misreads it.
 - **`render-through-practice-formats`** — Render a model only through the practice's formats (`PracticeFormats`), one adapter per declared format. A render written beside them is a second converter that drifts from the first.

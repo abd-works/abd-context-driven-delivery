@@ -64,9 +64,12 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 
 The practices one graph holds, which the graph makes once and keeps (`graph.practices`): code that knows a practice's class reaches it by that class, and only a call that names a practice by its key looks it up by key.
 
-+ GraphPractices(graph: Graph, held: Iterable[PracticeGuidance])
+A practice whose class subclasses another practice the graph holds, and reads with the same kind of reading, shares that practice's reading and formats (`shares_reading_of`), so the graph makes one reading for each kind and reads each file once; it is kept in `sharing`, which `named` and `of` also answer, and `of(Bdd)` is BDD itself, never Agent BDD.
+
++ GraphPractices(graph: Graph, held: Iterable[PracticeGuidance], sharing: Iterable[PracticeGuidance] = ())
 ------
 + held: dict[str, PracticeGuidance]
++ sharing: dict[str, PracticeGuidance]
 + opened: dict[str, PracticeGuidance]
 + chosen: list[PracticeGuidance]
 + roots_by_key: dict[str, Path]

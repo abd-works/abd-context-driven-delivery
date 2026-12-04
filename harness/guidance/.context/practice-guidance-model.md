@@ -137,7 +137,11 @@ render(format: str, content: RenderContent, source: str | None, previous: str): 
 	-> fidelities.current.render
 	-> formats.render
 scope_at(fidelity: FidelityGuidance | None): MarkdownScope
-	// its markdown read at fidelity: templates named for that fidelity first, and the files reads_file_at gives
+	// its markdown read at fidelity: templates named for that fidelity first, and the files reads_file_at gives; based on the document of the practice it builds on (PracticeCatalogue.built_on), whose sections it reads where its own document has none
+built_on_section(label: str): str
+	// one section of the document of the practice it builds on, such as BDD's Overview for Agent BDD; empty when it builds on none
+shares_reading_of(practice: PracticeGuidance): None
+	// takes part in the knowledge graph through practice's reading and formats, as a subclass of practice does in a graph holding both
 reads_file_at(fidelity: str | None): FileFilter | None
 	// which files of its folders it reads at fidelity; every file, and Stories' story map examples alone at the story map
 

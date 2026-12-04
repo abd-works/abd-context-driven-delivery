@@ -1,28 +1,33 @@
-"""Agent BDD generator - write agent specs against the agent() harness, composing vanilla bdd."""
+"""Agent BDD generator - write agent specs against the agent() harness, a BDD practice working at BDD's fidelities."""
 
 from __future__ import annotations
 
 from cdd_guidance.practices.bdd.bdd import Bdd
 from harness.agent_tools.agent_tools import agent_instructions, agent_toolset, instructions
-from harness.guidance.guidance import PracticeGuidance
 
 
 @agent_toolset
-class AgentBdd(PracticeGuidance):
+class AgentBdd(Bdd):
     """# Instructions"""
 
-    def __init__(self, format: str = "python") -> None:
-        super().__init__(format=format)
+    # How the catalog shows this practice, under its own name rather than BDD's.
+    catalog_card = {
+        "name": "Agent BDD",
+        "label": "agent-bdd",
+        "blurb": "Specify what an agent does through specs that drive a real agent and judge its work.",
+    }
+
+    def __init__(self, format: str = "python", fidelity: str | None = "") -> None:
+        super().__init__(format=format, fidelity=fidelity)
 
     @agent_instructions
     def generate_output(self) -> str:
-        """Write the agent specs the way vanilla BDD writes its specs at the fidelity the session works in."""
-        instructions(self.bdd.instructions)
-        instructions(self.bdd.generate_output)
+        """Write the agent specs the way BDD writes its specs, at the fidelity the session works in."""
+        instructions(self.bdd_guidance)
         return ""
 
     @property
-    def bdd(self) -> Bdd:
-        """The session's own BDD practice, at the fidelity and in the format the session works in: agent specs compose
-        vanilla BDD."""
-        return self.session.graph.practices.of(Bdd)
+    @agent_instructions
+    def bdd_guidance(self) -> str:
+        """BDD's own Overview and Guidance, from the document of the practice Agent BDD builds on."""
+        return "\n\n".join(part for part in (self.built_on_section("overview"), self.built_on_section("guidance")) if part)

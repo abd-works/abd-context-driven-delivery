@@ -4,10 +4,14 @@ import time
 from contextvars import ContextVar
 from pathlib import Path
 
-from expects import be_true, equal, expect, raise_error
+from expects import be, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.agent_bdd.agent import agent
+from cdd_guidance.practices.agent_bdd.agent_bdd import AgentBdd
+from cdd_guidance.practices.bdd.bdd import Bdd
+from harness.catalog_generator.catalog_practice import CatalogPractice
+from harness.graph.graph import Graph
 from cdd_guidance.practices.agent_bdd.agent_bdd_common import (
     AgentHarnessError,
     AgentSession,
@@ -40,6 +44,45 @@ class _ChatWithoutAnAgent(CursorCli):
 
     def create_chat(self, workspace: str) -> str:
         return "3f2a1b4c-0000-4000-8000-000000000001"
+
+
+with description("the Agent BDD practice"):
+    with it("should be a BDD practice"):
+        expect(issubclass(AgentBdd, Bdd)).to(be_true)
+
+    with it("should work at BDD's fidelities"):
+        expect(list(AgentBdd(fidelity=None).fidelities.entries)).to(equal(list(Bdd(fidelity=None).fidelities.entries)))
+
+    with it("should carry its own document's shared rules"):
+        expect(AgentBdd(fidelity=None).section_text("shared rules")).to(contain("instruct_use_tool"))
+
+    with context("with a knowledge graph that holds BDD as well"):
+        with before.all:
+            self.bdd = Bdd(fidelity=None)
+            self.agent_bdd = AgentBdd(fidelity=None)
+            self.graph = Graph(practices=[self.agent_bdd, self.bdd])
+
+        with it("should share BDD's reading, so the graph reads BDD once"):
+            expect(self.agent_bdd.reading).to(be(self.bdd.reading))
+
+        with it("should share BDD's formats"):
+            expect(self.agent_bdd.formats).to(be(self.bdd.formats))
+
+        with it("should answer the BDD practice itself when asked for BDD"):
+            expect(self.graph.practices.of(Bdd)).to(be(self.bdd))
+
+        with it("should answer Agent BDD when asked for Agent BDD"):
+            expect(self.graph.practices.of(AgentBdd)).to(be(self.agent_bdd))
+
+    with context("with the catalogue listing it beside BDD"):
+        with before.all:
+            self.listed = {type(card.practice): card for card in CatalogPractice.of_practices([Bdd(fidelity=None), AgentBdd(fidelity=None)])}
+
+        with it("should list it under its own name"):
+            expect(self.listed[AgentBdd].display_name).to(equal("Agent BDD"))
+
+        with it("should list it under its own slug"):
+            expect(self.listed[AgentBdd].label).to(equal("agent-bdd"))
 
 
 with description("an agent spec file"):
