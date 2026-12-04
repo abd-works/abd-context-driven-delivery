@@ -1,5 +1,5 @@
 """The thin slice a markdown story map keeps its increments in (`thin-slice.md` beside it): `### Increment 1: Name`
-headings in order, each with its outcome and slicing notes, then the stories it delivers as `- *Story*` bullets.
+headings in order, each carrying the increment's identity mark (``IdentityMark``), each with its outcome and slicing notes, then the stories it delivers as `- *Story*` bullets.
 
 A thin slice is written back as it was read: every line an edit does not touch stays as written, so one laid out by hand
 can be edited through the story map."""
@@ -14,6 +14,7 @@ from cdd_guidance.practices.stories.model.markdown.map_reading import described
 from cdd_guidance.practices.stories.model.markdown.markup import strip_markup
 from cdd_guidance.practices.stories.model.story_map_files import NEW_THIN_SLICE_FILE, StoryMapFiles, path_from, source_at
 from cdd_guidance.practices.stories.model.story_map import Increment, Story, StoryMap
+from harness.markdown.identity_mark import IdentityMark
 
 _INCREMENT_H3 = re.compile(r"^###\s+Increment\s+(\d+)\s*:\s*(.+?)\s*$", re.IGNORECASE)
 _KV_OUTCOME = re.compile(r"^\*\*Outcome\s*:\*\*\s*(.+)$", re.IGNORECASE)
@@ -28,13 +29,13 @@ _NEW_THIN_SLICE = ["# Thin slicing", "", "## Increments", ""]
 
 
 class IncrementLines:
-    """The lines one increment was read with: its heading, the lines that describe it (its outcome and slicing notes),
+    """The lines one increment was read with: its heading, the name, number and identity it said, the lines that describe it (its outcome and slicing notes),
     the label above its stories, each story bullet as written with the story it named (none for a name the story map
     does not hold) and that story's name then, and the lines after them."""
 
-    def __init__(self, heading: str, name: str, number: int) -> None:
+    def __init__(self, heading: str, name: str, number: int, identity: str) -> None:
         self.heading = heading
-        self.said = (name, number)
+        self.said = (name, number, identity)
         self.described: List[str] = []
         self.above: List[str] = []
         self.bullets: List[tuple] = []
@@ -53,15 +54,16 @@ class MarkdownIncrement(Increment):
         self.lines: Optional[IncrementLines] = None
 
     def thin_slice_lines(self, number: int) -> List[str]:
-        """This increment as the thin slice writes it, numbered number: as read where it is unchanged."""
-        heading = f"### Increment {number}: {self.name}"
+        """This increment as the thin slice writes it, numbered number and carrying its identity: as read where it is
+        unchanged."""
+        heading = IdentityMark(f"### Increment {number}: {self.name}").on(self.identity)
         if self.lines is None:
             return [heading, *(described(self.description_text) or [""]), _STORIES_LABEL, "", *map(self._bullet, self.stories), ""]
         lines = self.lines
         bullets = self._bullets()
         # The first story of an increment read with none sits apart from the label above it.
         apart = [""] if bullets and not lines.bullets and lines.above[-1:] != [""] else []
-        kept = lines.heading if lines.said == (self.name, number) else heading
+        kept = lines.heading if lines.said == (self.name, number, self.identity) else heading
         return [kept, *self._description_lines(), *lines.above, *apart, *bullets, *lines.below]
 
     def _description_lines(self) -> List[str]:
@@ -151,7 +153,7 @@ class _ThinSliceReading:
 
     def read(self, lines: List[str]) -> List[MarkdownIncrement]:
         for number, raw in enumerate(lines, start=1):
-            heading = _INCREMENT_H3.match(raw.strip())
+            heading = _INCREMENT_H3.match(IdentityMark(raw.strip()).words)
             if heading is not None:
                 self._open(raw, heading, number)
             elif self.increments:
@@ -169,7 +171,8 @@ class _ThinSliceReading:
         name = strip_markup(heading.group(2))
         increment = MarkdownIncrement(name, len(self.increments) + 1)
         increment.source = source_at(self.file, number)
-        increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments))
+        increment.identity = IdentityMark(raw.strip()).identity
+        increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments), increment.identity)
         self.increments.append(increment)
         self.in_stories = False
 

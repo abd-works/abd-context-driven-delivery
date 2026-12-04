@@ -560,8 +560,8 @@ class ColumnLayoutBuilder {
 
   private layOutEpic(epic: EpicOnPage): void {
     const epicStart = this.col;
-    const subEpicsById = new Map(this.epics.flatMap((e) => e.subEpics.map((s) => [s.id, s] as const)));
-    const displaySubIds = computeDisplayIds(epic.subEpics.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, this.preview);
+    const subEpicsById = new Map(this.epics.flatMap((e) => e.lanes.map((s) => [s.id, s] as const)));
+    const displaySubIds = computeDisplayIds(epic.lanes.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, this.preview);
     for (const subId of displaySubIds) this.layOutSubEpic(subEpicsById.get(subId)!);
     if (displaySubIds.length === 0) this.col += EMPTY_PARENT_COLUMNS;
     this.layout.epicCols.set(epic.id, { start: epicStart, span: this.col - epicStart });
@@ -652,18 +652,18 @@ export function StoryHierarchyView({
   /** Render a StoryCard with all callbacks wired — used in both spine and increment rows.
    *  Pass `isFirst=true` for the first story in a sub-epic group to show the prepend + button. */
   // The rows of every epic, and the epics, by the id a drop's list names them by.
-  const rowsById = new Map(epics.flatMap((e) => e.subEpics.map((s) => [s.id, s] as const)));
+  const rowsById = new Map(epics.flatMap((e) => e.lanes.map((s) => [s.id, s] as const)));
   const epicsById = new Map(epics.map((e) => [e.id, e] as const));
   const getSubEpicStoryIds = (subEpicId: string) => rowsById.get(subEpicId)?.stories.map((st) => st.id) ?? [];
   const getEpicIds = () => epics.map((e) => e.id);
-  const getEpicSubEpicIds = (epicId: string) => epicsById.get(epicId)?.subEpics.map((s) => s.id) ?? [];
+  const getEpicSubEpicIds = (epicId: string) => epicsById.get(epicId)?.lanes.map((s) => s.id) ?? [];
   // A node dropped into a list goes before the node that follows it there; dropped last, it stays where it was.
   const moveInto = (siblings: StoryNodeOnPage[], dragged: StoryNodeOnPage | undefined, order: string[]) => {
     const next = siblings.find((each) => each.id === order[order.indexOf(dragged?.id ?? '') + 1]);
     if (dragged && next) edit(() => dragged.moveBefore(next));
   };
   const onMoveStory = (storyId: string, rowId: string, order: string[]) => moveInto(rowsById.get(rowId)?.stories ?? [], storiesById.get(storyId), order);
-  const onMoveSubEpic = (subEpicId: string, epicId: string, order: string[]) => moveInto(epicsById.get(epicId)?.subEpics ?? [], rowsById.get(subEpicId), order);
+  const onMoveSubEpic = (subEpicId: string, epicId: string, order: string[]) => moveInto(epicsById.get(epicId)?.lanes ?? [], rowsById.get(subEpicId), order);
   const onReorderEpics = (order: string[]) => edit(() => map.reorder(epics, order));
 
   // ── Authoritative container-level drop commit ──────────────────────────────
@@ -874,8 +874,8 @@ export function StoryHierarchyView({
       {epics.flatMap((epic) => {
         const epicAt = epicCols.get(epic.id)!;
         // A sub-epic added first goes before the first epic nested under this one, after the row of its own stories.
-        const firstNested = epic.subEpics.find((sub) => sub.id !== epic.id);
-        const displaySubEpicIds = computeDisplayIds(epic.subEpics.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, dragVisuals);
+        const firstNested = epic.lanes.find((sub) => sub.id !== epic.id);
+        const displaySubEpicIds = computeDisplayIds(epic.lanes.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, dragVisuals);
         if (displaySubEpicIds.length === 0) {
           return [
             // The "+" button stays small/visible, but the drop target spans the whole
@@ -898,7 +898,7 @@ export function StoryHierarchyView({
             </div>,
           ];
         }
-        return epic.subEpics.map((sub, subIdx) => {
+        return epic.lanes.map((sub, subIdx) => {
           const at = subEpicCols.get(sub.id)!;
           const isFirst = subIdx === 0;
           const subEpicDragHandlers = makeSubEpicDragHandlers(
@@ -906,7 +906,7 @@ export function StoryHierarchyView({
             dragKindRef,
             sub.id,
             epic.id,
-            () => epic.subEpics.map((s) => s.id),
+            () => epic.lanes.map((s) => s.id),
             onMoveSubEpic,
             dragVisuals,
           );
@@ -954,7 +954,7 @@ export function StoryHierarchyView({
                       title="Add SubEpic"
                       buttonLabel="+"
                       placeholder="SubEpic title (optional)"
-                      onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.subEpics[subIdx + 1]))}
+                      onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.lanes[subIdx + 1]))}
                     />
                     <button className="node-btn minus-btn" title="Delete SubEpic" onClick={(e) => { e.stopPropagation(); edit(() => sub.remove()); }}>−</button>
                   </span>
@@ -972,7 +972,7 @@ export function StoryHierarchyView({
 
       {/* ── Row 3: Spine (unassigned) story cards ────────────────────── */}
       {epics.flatMap((epic) =>
-        epic.subEpics.flatMap((sub) => {
+        epic.lanes.flatMap((sub) => {
           const subAt = subEpicCols.get(sub.id)!;
           const displayStoryIds = computeDisplayIds(sub.stories.map((s) => s.id), { listKey: sub.id, kind: 'story' }, dragVisuals);
           if (displayStoryIds.length === 0) {
@@ -1075,7 +1075,7 @@ export function StoryHierarchyView({
             />
             {/* Increment story cards — placed at their story column positions */}
             {epics.flatMap((epic) =>
-              epic.subEpics.flatMap((sub) => {
+              epic.lanes.flatMap((sub) => {
                 const filtered = sub.stories.filter((s) => inc.delivers(s));
                 return filtered.map((story, storyIdx) => (
                   <div key={story.id} data-row-type={`increment-${inc.id}`} style={{ gridRow: cardsRow, gridColumn: storyCol.get(story.id) }}>
@@ -1352,6 +1352,8 @@ function AddNodePopoverButton({
 
 function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edit }) {
   const stepDragRef = useRef<string | null>(null);
+  // An And or But step is dragged among the steps chained onto its own step only, so it keeps a ref of its own.
+  const andDragRef = useRef<string | null>(null);
   const [scenarioName, setScenarioName] = useState(scenario.name);
   const saveScenarioName = () => { if (scenarioName && scenarioName !== scenario.name) edit(() => scenario.rename(scenarioName)); };
 
@@ -1390,6 +1392,21 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
               <span className="drag-handle" aria-hidden="true">⠿</span>
               <StepEditor key={`${step.id}-${step.keyword}-${step.text}`} step={step} edit={edit} />
               <button className="node-btn minus-btn" title="Delete Step" onClick={() => edit(() => step.remove())}>−</button>
+              {step.ands.length > 0 && (
+                <ol className="step-list step-ands">
+                  {step.ands.map((chained) => (
+                    <li
+                      key={chained.id}
+                      className="step-row"
+                      {...makeDragHandlers(andDragRef, chained.id, () => step.ands.map((s) => s.id), (ids) => edit(() => step.reorderAnds(ids)))}
+                    >
+                      <span className="drag-handle" aria-hidden="true">⠿</span>
+                      <StepEditor key={`${chained.id}-${chained.keyword}-${chained.text}`} step={chained} edit={edit} />
+                      <button className="node-btn minus-btn" title="Delete Step" onClick={() => edit(() => chained.remove())}>−</button>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </li>
           ))}
         </ol>
@@ -1446,8 +1463,8 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
             <tr key={example.id}>
               {columns.map((column) => (
                 <td key={column}>
-                  {column in example.fields
-                    ? <ExampleCellEditor key={`${example.id}-${example.fields[column]}`} label={`${column} of ${example.name}`} value={example.fields[column]!} onSave={(value) => edit(() => example.editField(column, value))} />
+                  {column in example.row
+                    ? <ExampleCellEditor key={`${example.id}-${example.row[column]}`} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(value) => edit(() => example.editField(column, value))} />
                     : null}
                 </td>
               ))}
@@ -1650,7 +1667,7 @@ type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'tog
 };
 
 function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, toggleShowScenarios, expandDescendants, collapseAll, theme, setTheme }: StoryMapToolbarProps) {
-  const everyNode = () => epics.flatMap((epic) => [epic.id, ...epic.subEpics.flatMap((sub) => [sub.id, ...sub.stories.map((story) => story.id)])]);
+  const everyNode = () => epics.flatMap((epic) => [epic.id, ...epic.lanes.flatMap((sub) => [sub.id, ...sub.stories.map((story) => story.id)])]);
   return (
     <div className="workspace-toolbar">
       <img className="brand-logo" src={`${import.meta.env.BASE_URL}${theme === 'engineering' ? 'logo-wordmark-white.svg' : 'logo-wordmark-black.svg'}`} alt="abd.works" />

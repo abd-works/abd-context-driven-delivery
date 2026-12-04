@@ -23,7 +23,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.minted_identities import MintedIdentities
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
-from harness.installation.data_class import SourceFile, data_field, identity, language_adapter
+from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
@@ -134,7 +134,7 @@ class StoryNodeNotFound(LookupError):
 
 
 @hosted_only
-@identity("node")
+@identity("file", "identity")
 class StoryNode(ModelNode, ABC):
     """A story-map object and the graph node for that object.
 
@@ -213,17 +213,16 @@ class StoryNode(ModelNode, ABC):
 
     # -- edits a person or an agent makes through the story map's tools ---------------------------------------------
     # Every edit saves through its story map before it answers, and answers the story map, so the page shows the map as
-    # its files now hold it. A tool names a node `{file}#{path}`: the file its map was opened from, and the slugs from
-    # its top epic down (`checkout.pay.pay-by-card`), a step by its place under its scenario (`step-2`).
+    # its files now hold it. A tool names a node by the file its map was opened from and the identity the node carries,
+    # which every format writes it with and a rename keeps.
 
     @classmethod
     @tool_subject
-    def load(cls, node: str, *, call: ToolCall) -> "StoryNode":
-        """The node the call names, `{file}#{path}`, on the story map read from that file now."""
-        file, _, path = node.partition("#")
-        found = StoryMap.load(file, call=call).descendants.node_at(path)
+    def load(cls, file: str, identity: str, *, call: ToolCall) -> "StoryNode":
+        """The node carrying identity on the story map read from file now."""
+        found = StoryMap.load(file, call=call).part_with(identity)
         if not isinstance(found, cls):
-            raise StoryNodeNotFound(node, cls)
+            raise StoryNodeNotFound(identity, cls)
         return found
 
     @property
@@ -241,36 +240,14 @@ class StoryNode(ModelNode, ABC):
         """The list of its own that holds part, which an edit inserts into and takes from."""
         raise StoryMapEditRefused(part, "move", f"{self.name} holds no {type(part).__name__}")
 
-    segment_prefix = ""
-
     @property
-    def segment(self) -> str:
-        """Its step on a path: its slug, after the prefix its kind of node goes by."""
-        return f"{self.segment_prefix}{self.slug}"
+    @data_field
+    def file(self) -> Annotated[str, SourceFile]:
+        """The file its story map was opened from, as a path from the project, which its tools read the map from; empty
+        for a map read any other way."""
+        return self.story_map.file
 
-    @property
-    def path(self) -> str:
-        """The segments from its top epic down to it, joined by dots; empty for the story map itself."""
-        parent = getattr(self, "parent", None)
-        if parent is None:
-            return ""
-        return f"{parent.path}.{self.segment}" if parent.path else self.segment
-
-    @property
-    @data_field(key="node")
-    def address(self) -> str:
-        """`{file}#{path}`: what a tool call names this node by, sent as its `node`."""
-        return f"{self.story_map.file}#{self.path}"
-
-    @property
-    @data_field(key="name")
-    def shown_name(self) -> str:
-        return self.name
-
-    @property
-    @data_field(key="description")
-    def written_description(self) -> str:
-        return self.description_text
+    _description_text_data = attribute_data("description_text", str)
 
     @mcp
     @agent_tool
@@ -291,7 +268,7 @@ class StoryNode(ModelNode, ABC):
     def move_before(self, other: "StoryNode") -> "StoryMap":
         """Move this node to just before other, a node of its own kind on the same story map, under other's parent; save
         the map and return it. A node of another kind is refused with StoryMapEditRefused."""
-        target = self.story_map.descendants.node_at(other.path)
+        target = self.story_map.part_with(other.identity)
         if target.semantic_type() != self.semantic_type():
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
         self._leave()
@@ -351,8 +328,6 @@ class Example(StoryNode):
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
     graph_facts = (*StoryNode.graph_facts, "row", "outline_row")
-    # An example goes by its slug after `example:`, so it never shares a path with a step of its scenario.
-    segment_prefix = "example:"
     # The columns an example's row may name it by, in the order a table is read for its name.
     naming_columns = ("example", "name", "scenario")
 
@@ -415,7 +390,7 @@ class Example(StoryNode):
         return cells if self.is_named_by_its_row else {"example": self.name, **cells}
 
     @property
-    @data_field(key="fields")
+    @data_field
     def row(self) -> Dict[str, str]:
         """Its row of its table, as its table writes it (``table_cells``), each cell as text."""
         return {column: "" if value is None else str(value) for column, value in self.table_cells.items()}
@@ -532,8 +507,6 @@ class Increment(StoryNode):
     objects, which stay under their epics; a story is delivered by one increment at most."""
 
     _semantic_type_name = "Increment"
-    # An increment goes by its slug after `increment:`, so it never shares a path with an epic of the same name.
-    segment_prefix = "increment:"
 
     def __init__(self, name: str, sequential_order: int = 0, stories: Optional[List["Story"]] = None) -> None:
         super().__init__(name=name, sequential_order=sequential_order)
@@ -564,25 +537,21 @@ class Increment(StoryNode):
                 recording.graph.edges.relate("stories", node, delivered)
 
     @property
+    @data_field(reference=True)
     def stories(self) -> List["Story"]:
+        """The stories it delivers, each sent by its file and identity, since its epic sends it in full."""
         return self._stories
 
     @stories.setter
     def stories(self, stories: List["Story"]) -> None:
         self._stories.refill(stories)
 
-    @property
-    @data_field(key="stories")
-    def delivered(self) -> List[str]:
-        """The stories it delivers, by the address each one's tools take."""
-        return [story.address for story in self.stories]
-
     @mcp
     @agent_tool
     def add_story(self, story: "Story") -> "StoryMap":
         """Deliver story, a story of the same story map, in this increment, taking it off the increment that delivered
         it before; save the map and return it."""
-        found = self.story_map.descendants.node_at(story.path)
+        found = self.story_map.part_with(story.identity)
         for increment in self.story_map.increments:
             increment.stories = [each for each in increment.stories if each is not found]
         self.stories = [*self.stories, found]
@@ -592,7 +561,7 @@ class Increment(StoryNode):
     @agent_tool
     def remove_story(self, story: "Story") -> "StoryMap":
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
-        found = self.story_map.descendants.node_at(story.path)
+        found = self.story_map.part_with(story.identity)
         self.stories = [each for each in self.stories if each is not found]
         return self.story_map.opened.save()
 
@@ -636,21 +605,13 @@ class Step(CodeHeld):
         self.ands = [copy_part(extra, type(self)) for extra in original.ands]
 
     @property
-    def segment(self) -> str:
-        """A step goes by its place: `step-2` is the second step of its scenario, or of the step it continues."""
-        return f"step-{self.parent.holding(self).index(self) + 1}"
-
-    @property
     def parts(self) -> List["StoryNode"]:
         return self.ands
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._ands
 
-    @property
-    @data_field(key="text")
-    def written_text(self) -> str:
-        return self.text
+    _text_data = attribute_data("text", str)
 
     @mcp
     @agent_tool
@@ -713,6 +674,14 @@ class Step(CodeHeld):
         continued.keyword = keyword
         self.ands = [*self.ands, continued]
         return continued
+
+    @mcp
+    @agent_tool
+    def new_continuation(self, keyword: str, text: str) -> "StoryMap":
+        """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
+        its story map and return it."""
+        self.continue_with(keyword, text)
+        return self.story_map.opened.save()
 
     @property
     def continuation(self) -> bool:
@@ -1561,8 +1530,16 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @agent_tool
     def show(self) -> "StoryMap":
         """Return the story map as the session's knowledge graph holds its file now, with the formats chosen for its
-        fidelity and, when an edit would not be saved, why."""
-        return self.opened.shown()
+        fidelity and, when an edit would not be saved, why. A part that carries no identity is given one first, saved in
+        its file, since every tool names the part it edits by its identity; a file that cannot be saved is shown as it
+        is."""
+        shown = self.opened.shown()
+        if shown.refusal or all(part.identity for part in shown.written_parts):
+            return shown
+        try:
+            return shown.give_identities()
+        except StoryMapEditRefused:
+            return self.opened.shown()
 
     @mcp
     @agent_tool
@@ -1582,13 +1559,13 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
         return self.opened.save()
 
     @property
-    @data_field
-    def scope(self) -> List[str]:
-        """The stories of this map the session it was opened in links, by address, in the order its ticket links them:
-        the part of the map that session's ticket covers, found by the identity each story carries. None when the
-        session links no story, or the map was opened in no session."""
+    @data_field(reference=True)
+    def scope(self) -> List["Story"]:
+        """The stories of this map the session it was opened in links, in the order its ticket links them: the part of
+        the map that session's ticket covers, found by the identity each story carries, each sent by its file and
+        identity. None when the session links no story, or the map was opened in no session."""
         held = {story.identity: story for story in self.descendants.stories() if story.identity}
-        return [held[identity].address for identity in self.opened.session_story_identities if identity in held]
+        return [held[identity] for identity in self.opened.session_story_identities if identity in held]
 
     @property
     def parts(self) -> List["StoryNode"]:
@@ -1609,6 +1586,14 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
             if isinstance(part, Background):
                 held = [*part.steps, *part.examples.values()]
             pending[:0] = held
+        return found
+
+    def part_with(self, identity: str) -> StoryNode:
+        """The part of this map carrying identity, the map itself when it carries it; StoryNodeNotFound when none
+        does."""
+        found = next((part for part in [self, *self.written_parts] if part.identity == identity), None)
+        if found is None:
+            raise StoryNodeNotFound(identity, StoryNode)
         return found
 
     @mcp
@@ -1699,16 +1684,6 @@ class Descendants:
         for node in [*self._holding_stories(), *self.stories()]:
             if not node.has_source_file:
                 node.source = source_at(file)
-
-    def node_at(self, path: str) -> StoryNode:
-        """The node path names below its holder; the holder itself for an empty path. StoryNodeNotFound for one it does
-        not hold."""
-        node: StoryNode = self._holder
-        for segment in filter(None, path.split(".")):
-            node = next((part for part in node.parts if part.segment == segment), None)
-            if node is None:
-                raise StoryNodeNotFound(path, StoryNode)
-        return node
 
     def _holding_stories(self) -> List[Epic]:
         """The epics whose own stories are its stories: an epic holder itself, then every epic under it."""

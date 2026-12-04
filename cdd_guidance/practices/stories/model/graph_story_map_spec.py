@@ -1,6 +1,6 @@
 """A story map shown from the knowledge graph: the tree the Story UI draws, read from the Stories nodes' child lists and
 facts, so the page shows what the graph read and never parses the file again. An edit still goes through the story map
-read from its file, so every node shown sits at the path a read of that file gives it."""
+read from its file, so every node shown is the node a read of that file gives, in the same place."""
 
 
 from expects import equal, expect
@@ -112,12 +112,12 @@ with story("Place Order"):
 """
 
 
-def _paths(story_map) -> list[str]:
-    """The path of every node under story_map, its epics first, each node before its parts."""
+def _nodes(story_map) -> list[tuple]:
+    """Every node under story_map as its kind and name, its epics first, each node before its parts."""
     found, pending = [], list(reversed(story_map.parts))
     while pending:
         node = pending.pop()
-        found.append(node.path)
+        found.append((type(node).__name__.removeprefix("Markdown"), node.name))
         pending.extend(reversed(node.parts))
     return found
 
@@ -145,8 +145,8 @@ with description("a story map shown from the knowledge graph") as self:
                 equal([("Sell Books", [("Take Orders", ["Place Order", "Cancel Order"])])])
             )
 
-        with it("should place each node at the path a read of the file gives it"):
-            expect(_paths(self.shown)).to(equal(_paths(self.read)))
+        with it("should hold each node a read of the file gives, in its place"):
+            expect(_nodes(self.shown)).to(equal(_nodes(self.read)))
 
         with it("should show no scenario the story map does not write"):
             expect([scenario.name for story in self.shown.descendants.stories() for scenario in story.scenarios]).to(equal([]))
@@ -163,10 +163,12 @@ with description("a story map shown from the knowledge graph") as self:
         with it("should show each increment's description"):
             expect(self.shown.increments[0].description_text).to(equal(self.read.increments[0].description_text))
 
-        with it("should show the stories each increment delivers by the path each story's tools take"):
-            expect([[story.path for story in increment.stories] for increment in self.shown.increments]).to(
-                equal([["sell-books.take-orders.place-order"], ["sell-books.take-orders.cancel-order"]])
-            )
+        with it("should show the stories each increment delivers as the stories the map holds"):
+            stories = _stories(self.shown)
+            expect([[story is stories.get(story.name) for story in increment.stories] for increment in self.shown.increments]).to(equal([[True], [True]]))
+
+        with it("should name the stories each increment delivers"):
+            expect([[story.name for story in increment.stories] for increment in self.shown.increments]).to(equal([["Place Order"], ["Cancel Order"]]))
 
     with context("opened on a scenarios file"):
         with before.all:
@@ -179,8 +181,8 @@ with description("a story map shown from the knowledge graph") as self:
                 equal([(epic.name, [(sub.name, [story.name for story in sub.stories]) for sub in epic.epics]) for epic in self.read.epics])
             )
 
-        with it("should place each node at the path a read of the file gives it"):
-            expect(_paths(self.shown)).to(equal(_paths(self.read)))
+        with it("should hold each node a read of the file gives, in its place"):
+            expect(_nodes(self.shown)).to(equal(_nodes(self.read)))
 
         with it("should show each step's keyword and text, with the steps chained onto it"):
             expect([(step.keyword, step.text, [(chained.keyword, chained.text) for chained in step.ands]) for step in self.scenario.steps]).to(

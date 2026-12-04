@@ -76,6 +76,10 @@ class PublishedSchema:
         kind = self._schema.get("type")
         if kind == "array":
             return f"{PublishedSchema(self._schema.get('items', {})).typescript_type}[]"
+        if kind == "object" and self._schema.get("properties"):
+            required = set(self._schema.get("required", []))
+            fields = (f"{name}{'' if name in required else '?'}: {PublishedSchema(field).typescript_type}" for name, field in self._schema["properties"].items())
+            return f"{{ {'; '.join(fields)} }}"
         if kind == "object":
             return _OPEN_DATA
         return _SCHEMA_TYPES.get(kind, "unknown")

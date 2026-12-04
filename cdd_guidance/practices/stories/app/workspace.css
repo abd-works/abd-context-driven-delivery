@@ -709,6 +709,17 @@ body {
   margin-bottom: var(--space-xs);
 }
 
+/* The And and But steps chained onto a step, drawn under it and set in. */
+.step-row:has(> .step-ands) {
+  flex-wrap: wrap;
+}
+
+.step-ands {
+  flex-basis: 100%;
+  padding-left: var(--space-md, 16px);
+  margin-bottom: 0;
+}
+
 .step-row {
   display: flex;
   align-items: baseline;

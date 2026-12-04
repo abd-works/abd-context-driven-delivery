@@ -44,13 +44,13 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The epics the page shows: scoped, only the part the session's ticket covers (its `scope`) when the session names any
   // of its stories, each part still edited through its own node; else every epic.
   epicsShown(scoped: boolean): EpicOnPage[] {
-    const scope = new Set(this.scope)
+    const scope = new Set(this.scope.map(story => story.identity))
     return scoped && scope.size ? this.epicsOnPage.flatMap(epic => epic.within(scope) ?? []) : this.epicsOnPage
   }
 
   // A new epic, placed before the epic before names, else last.
   addEpic(name: string, before?: EpicOnPage): Answer {
-    return addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1)?.node, before, address => EpicClientGenerated.named(this.api, address))
+    return addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1), before, added => EpicClientGenerated.named(this.api, added.file, added.identity))
   }
 
   addIncrement(name: string): Answer {

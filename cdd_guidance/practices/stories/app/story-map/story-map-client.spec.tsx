@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
+import type { StepData } from '@cdd/practices/stories/model/step'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import { SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
@@ -15,46 +16,45 @@ import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
 const FILE = '.context/story-map.md'
-const SUB_EPIC = `${FILE}#move-work-forward-from-chat-bar.integrate-practice-content-editor-apps-in-chat-bar`
-const story = (slug: string, name: string) => ({ node: `${SUB_EPIC}.${slug}`, name, description: '', story_type: 'user', scenarios: [], acceptance_tests: [] })
-const OPEN_STORY_UI = `${SUB_EPIC}.open-story-ui-side-panel-from-chat-bar`
-const TRACE_STORY = `${SUB_EPIC}.trace-story-through-artifacts`
-const INCREMENT = `${FILE}#increment:integrate-practice-content-editor-apps`
+// The parts every node of the map is sent with: its graph node's, its file and identity, and its description.
+const node = (identity: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, identity, source: null, practice: 'stories', file: FILE, description_text })
+const SUB_EPIC = 'ep-subep1'
+const story = (identity: string, name: string) => ({ ...node(identity, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [] })
+const OPEN_STORY_UI = 'st-open01'
+const TRACE_STORY = 'st-trace1'
+const INCREMENT = 'in-incr01'
+// The path a node's own tool is reached at: its kind, its file and its identity.
+const toolPath = (kind: string, identity: string, tool: string) => `/api/${kind}/${encodeURIComponent(FILE)}/${encodeURIComponent(identity)}/${tool}`
 
 // The checkout-flow story map as the story map tools send it.
 const CHECKOUT_FLOW: StoryMapData = {
-  node: `${FILE}#`,
-  name: 'StoryMap',
-  description: '',
-  file: FILE,
+  ...node('', 'StoryMap', 'StoryMap'),
   refusal: '',
   scope: [],
-  increments: [{ node: INCREMENT, name: 'Integrate Practice Content Editor Apps', description: '**Outcome:** the editor apps open on the ticket.', stories: [OPEN_STORY_UI] }],
+  increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, identity: OPEN_STORY_UI }] }],
   formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'], root_paths: [] },
   epics: [
     {
-      node: `${FILE}#move-work-forward-from-chat-bar`,
-      name: 'Move Work Forward From Chat Bar',
-      description: '',
+      ...node('ep-epic01', 'Move Work Forward From Chat Bar', 'Epic'),
       stories: [],
       epics: [
         {
-          node: SUB_EPIC,
-          name: 'Integrate Practice Content Editor Apps In Chat Bar',
-          description: 'Requested (2026-11-06): the chat bar opens the editor apps.',
+          ...node(SUB_EPIC, 'Integrate Practice Content Editor Apps In Chat Bar', 'Epic', 'Requested (2026-11-06): the chat bar opens the editor apps.'),
           epics: [],
-          stories: [story('open-story-ui-side-panel-from-chat-bar', 'Open Story UI Side Panel From Chat Bar'), story('trace-story-through-artifacts', 'Trace Story Through Artifacts')],
+          stories: [story(OPEN_STORY_UI, 'Open Story UI Side Panel From Chat Bar'), story(TRACE_STORY, 'Trace Story Through Artifacts')],
         },
       ],
     },
   ],
 }
 
-const SCENARIO = `${OPEN_STORY_UI}.a-press-opens-the-editor`
-const EXAMPLE = `${SCENARIO}.example:story-ui-editor`
+const SCENARIO = 'sc-press01'
+const STEP = 'st-given01'
+const EXAMPLE = 'ex-editor1'
 const STORY_TEST = 'move-work-forward-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py'
 const CHAT = 'ad6c04ab-chat'
-// The checkout-flow story map with a scenario of the Story UI story, its examples, and an acceptance-test file.
+const step = (identity: string, keyword: string, text: string, ands: StepData[] = []): StepData => ({ ...node(identity, text, 'Step'), text, keyword, ands })
+// The checkout-flow story map with a scenario of the Story UI story, its steps, its examples, and an acceptance-test file.
 const WITH_EXAMPLES: StoryMapData = {
   ...CHECKOUT_FLOW,
   epics: [{
@@ -62,9 +62,13 @@ const WITH_EXAMPLES: StoryMapData = {
     epics: [{
       ...CHECKOUT_FLOW.epics[0]!.epics[0]!,
       stories: [{
-        ...story('open-story-ui-side-panel-from-chat-bar', 'Open Story UI Side Panel From Chat Bar'),
+        ...story(OPEN_STORY_UI, 'Open Story UI Side Panel From Chat Bar'),
         acceptance_tests: [STORY_TEST],
-        scenarios: [{ node: SCENARIO, name: 'A press opens the editor', description: '', steps: [], examples: [{ node: EXAMPLE, name: 'Story UI editor', description: '', fields: { example: 'Story UI editor', status: 'running' } }] }],
+        scenarios: [{
+          ...node(SCENARIO, 'A press opens the editor', 'Scenario'),
+          steps: [step(STEP, 'Given', 'the chat bar is open', [step('st-and0001', 'And', 'the editor is installed')])],
+          examples: [{ ...node(EXAMPLE, 'Story UI editor', 'Example'), row: { example: 'Story UI editor', status: 'running' } }],
+        }],
       }],
     }],
   }],
@@ -74,7 +78,7 @@ type Posted = { path: string; body: Record<string, unknown> }
 
 // The map the Story UI holds for state, answering nothing: its nodes as the page makes them.
 const mapOf = (state: StoryMapData, send: Send = serverAnswering({}), posted?: Posted[]) => new StoryMapClient(new StoryMapApi(() => {}, posted ? serverAnswering({}, posted) : send), state)
-const rowsOf = (client: StoryMapClient) => client.epicsOnPage[0]!.subEpics
+const rowsOf = (client: StoryMapClient) => client.epicsOnPage[0]!.lanes
 const storyNamed = (client: StoryMapClient, name: string) => rowsOf(client).flatMap(row => row.stories).find(each => each.name === name)!
 
 // The board's server as the page reaches it: it answers each path from answers, and refuses the rest as down.
@@ -97,8 +101,27 @@ describe('the story map the Story UI draws', () => {
     expect(rowsOf(mapOf(CHECKOUT_FLOW)).map(sub => sub.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar'])
   })
 
-  it('should draw each story under its sub-epic, named by the node its tools take', () => {
-    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.stories.map(each => each.id)).toEqual([`${SUB_EPIC}.open-story-ui-side-panel-from-chat-bar`, `${SUB_EPIC}.trace-story-through-artifacts`])
+  it('should draw each story under its sub-epic, named by the identity its tools take', () => {
+    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.stories.map(each => each.reference)).toEqual([{ file: FILE, identity: OPEN_STORY_UI }, { file: FILE, identity: TRACE_STORY }])
+  })
+
+  it('should draw an epic nested under a sub-epic in a lane of its own, with its own stories', () => {
+    const nested = { ...node('ep-nested1', 'Trace Artifacts', 'Epic'), epics: [], stories: [story('st-deep01', 'Follow A Link')] }
+    const deep: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, epics: [nested] }] }] }
+    expect(rowsOf(mapOf(deep)).map(lane => [lane.name, lane.depth, lane.stories.map(each => each.name)])).toEqual([
+      ['Integrate Practice Content Editor Apps In Chat Bar', 1, ['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts']],
+      ['Trace Artifacts', 2, ['Follow A Link']],
+    ])
+  })
+
+  it("should draw an epic's own stories in the epic's own lane", () => {
+    const own: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, stories: [story('st-own0001', 'Open Board')] }] }
+    expect(rowsOf(mapOf(own))[0]!.id).toBe('ep-epic01')
+  })
+
+  it('should draw the And steps chained onto a step under that step', () => {
+    const scenario = rowsOf(mapOf(WITH_EXAMPLES))[0]!.stories[0]!.scenarios[0]!
+    expect(scenario.steps.map(each => [each.text, each.ands.map(chained => chained.text)])).toEqual([['the chat bar is open', ['the editor is installed']]])
   })
 
   it('should make its nodes once from each answer, so reading them again draws the same nodes', () => {
@@ -124,23 +147,23 @@ describe('the story model the Story UI draws', () => {
     expect([storyNamed(client, 'Open Story UI Side Panel From Chat Bar').increment?.id, storyNamed(client, 'Trace Story Through Artifacts').increment]).toEqual([INCREMENT, undefined])
   })
 
-  it("should draw a scenario's examples as the story model's one table, each row by the node its tools take", () => {
+  it("should draw a scenario's examples as the story model's one table, each row by the identity its tools take", () => {
     const scenario = rowsOf(mapOf(WITH_EXAMPLES))[0]!.stories[0]!.scenarios[0]!
-    expect([scenario.exampleColumns, scenario.examples.map(example => [example.id, example.fields])]).toEqual([['example', 'status'], [[EXAMPLE, { example: 'Story UI editor', status: 'running' }]]])
+    expect([scenario.exampleColumns, scenario.examples.map(example => [example.id, example.row])]).toEqual([['example', 'status'], [[EXAMPLE, { example: 'Story UI editor', status: 'running' }]]])
   })
 
   it("should draw only the stories the ticket's session names, scoped", () => {
-    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: [TRACE_STORY] }).epicsShown(true)
-    expect(scoped.flatMap(epic => epic.subEpics.flatMap(sub => sub.stories.map(each => each.name)))).toEqual(['Trace Story Through Artifacts'])
+    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, identity: TRACE_STORY }] }).epicsShown(true)
+    expect(scoped.flatMap(epic => epic.lanes.flatMap(sub => sub.stories.map(each => each.name)))).toEqual(['Trace Story Through Artifacts'])
   })
 
   it('should keep editing a scoped sub-epic through the sub-epic itself', () => {
-    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: [TRACE_STORY] }).epicsShown(true)
-    expect(scoped[0]!.subEpics[0]!.id).toBe(SUB_EPIC)
+    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, identity: TRACE_STORY }] }).epicsShown(true)
+    expect(scoped[0]!.lanes[0]!.id).toBe(SUB_EPIC)
   })
 
   it('should draw the whole map when the session names no story', () => {
-    expect(mapOf(CHECKOUT_FLOW).epicsShown(true)[0]!.subEpics[0]!.stories.length).toBe(2)
+    expect(mapOf(CHECKOUT_FLOW).epicsShown(true)[0]!.lanes[0]!.stories.length).toBe(2)
   })
 })
 
@@ -149,62 +172,62 @@ describe('an edit through the story map tools', () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await storyNamed(client, 'Trace Story Through Artifacts').describe('Requested: one trace view.')
-    expect(posted).toEqual([{ path: `/api/story/${encodeURIComponent(TRACE_STORY)}/edit-description`, body: { description: 'Requested: one trace view.' } }])
+    expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'edit-description'), body: { description: 'Requested: one trace view.' } }])
   })
 
   it("should give a story to an increment through the increment's own tool", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/add-story': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
-    expect(posted).toEqual([{ path: `/api/increment/${encodeURIComponent(INCREMENT)}/add-story`, body: { story: TRACE_STORY } }])
+    expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, identity: TRACE_STORY } } }])
   })
 
   it('should rename the story through its own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/rename': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
-    expect(posted).toEqual([{ path: `/api/story/${encodeURIComponent(`${SUB_EPIC}.trace-story-through-artifacts`)}/rename`, body: { name: 'Trace Story Across Artifacts' } }])
+    expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'rename'), body: { name: 'Trace Story Across Artifacts' } }])
   })
 
   it('should move a story dropped first before the story it was dropped on', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/move-before': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
-    const [first, second] = [`${SUB_EPIC}.open-story-ui-side-panel-from-chat-bar`, `${SUB_EPIC}.trace-story-through-artifacts`]
+    const [first, second] = [OPEN_STORY_UI, TRACE_STORY]
     await client.reorder(rowsOf(client)[0]!.stories, [second, first])
-    expect(posted.map(each => [each.path, each.body])).toEqual([[`/api/story/${encodeURIComponent(second)}/move-before`, { other: first }]])
+    expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('story', second, 'move-before'), { other: { file: FILE, identity: first } }]])
   })
 
   it("should change a cell of an example's row through that example's own tool", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-field': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
     await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.examples[0]!.editField('status', 'not running')
-    expect(posted).toEqual([{ path: `/api/example/${encodeURIComponent(EXAMPLE)}/edit-field`, body: { field: 'status', text: 'not running' } }])
+    expect(posted).toEqual([{ path: toolPath('example', EXAMPLE, 'edit-field'), body: { field: 'status', text: 'not running' } }])
   })
 
   it("should remove an example through its own tool", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/remove': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
     await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.examples[0]!.remove()
-    expect(posted).toEqual([{ path: `/api/example/${encodeURIComponent(EXAMPLE)}/remove`, body: {} }])
+    expect(posted).toEqual([{ path: toolPath('example', EXAMPLE, 'remove'), body: {} }])
   })
 
   it("should change an epic's description through its own tool", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await rowsOf(client)[0]!.describe('Requested: the editor apps open from the chat bar.')
-    expect(posted).toEqual([{ path: `/api/epic/${encodeURIComponent(SUB_EPIC)}/edit-description`, body: { description: 'Requested: the editor apps open from the chat bar.' } }])
+    expect(posted).toEqual([{ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: the editor apps open from the chat bar.' } }])
   })
 
   it('should add a story before the story it is added ahead of, moving the new story there', async () => {
     const posted: Posted[] = []
-    const added = `${SUB_EPIC}.new-story`
-    const withNew: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, stories: [...CHECKOUT_FLOW.epics[0]!.epics[0]!.stories, story('new-story', 'New Story')] }] }] }
+    const added = 'st-new0001'
+    const withNew: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, stories: [...CHECKOUT_FLOW.epics[0]!.epics[0]!.stories, story(added, 'New Story')] }] }] }
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-story': withNew, '/move-before': withNew }, posted)), CHECKOUT_FLOW)
     const row = rowsOf(client)[0]!
     await row.newStory('New Story', row.stories[1])
     expect(posted.map(each => [each.path, each.body])).toEqual([
-      [`/api/epic/${encodeURIComponent(SUB_EPIC)}/new-story`, { name: 'New Story' }],
-      [`/api/story/${encodeURIComponent(added)}/move-before`, { other: TRACE_STORY }],
+      [toolPath('epic', SUB_EPIC, 'new-story'), { name: 'New Story' }],
+      [toolPath('story', added, 'move-before'), { other: { file: FILE, identity: TRACE_STORY } }],
     ])
   })
 
@@ -212,14 +235,21 @@ describe('an edit through the story map tools', () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-story': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await rowsOf(client)[0]!.newStory('New Story')
-    expect(posted.map(each => each.path)).toEqual([`/api/epic/${encodeURIComponent(SUB_EPIC)}/new-story`])
+    expect(posted.map(each => each.path)).toEqual([toolPath('epic', SUB_EPIC, 'new-story')])
   })
 
-  it("should write a new And step as a Then, through its scenario's own tool", async () => {
+  it("should chain a new And step onto the scenario's last step, through that step's own tool", async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-continuation': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
+    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('and', 'the editor shows')
+    expect(posted).toEqual([{ path: toolPath('step', STEP, 'new-continuation'), body: { keyword: 'and', text: 'the editor shows' } }])
+  })
+
+  it('should write a new Given step through its scenario\'s own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-step': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
-    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('and', 'the editor shows')
-    expect(posted).toEqual([{ path: `/api/scenario/${encodeURIComponent(SCENARIO)}/new-step`, body: { step_type: 'then', text: 'the editor shows' } }])
+    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the editor shows')
+    expect(posted).toEqual([{ path: toolPath('scenario', SCENARIO, 'new-step'), body: { step_type: 'given', text: 'the editor shows' } }])
   })
 
   it('should turn a format off for the fidelity in the session', async () => {
@@ -283,7 +313,7 @@ describe("a scenario's example row on the page", () => {
     const cell = screen.getByRole('textbox', { name: 'status of Story UI editor' })
     fireEvent.change(cell, { target: { value: 'not running' } })
     fireEvent.blur(cell)
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: `/api/example/${encodeURIComponent(EXAMPLE)}/edit-field`, body: { field: 'status', text: 'not running' } }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('example', EXAMPLE, 'edit-field'), body: { field: 'status', text: 'not running' } }))
   })
 
   it('should name each cell by the example, whatever column its table names it in', async () => {
@@ -291,7 +321,7 @@ describe("a scenario's example row on the page", () => {
     const scenario = story.scenarios[0]!
     const namedByScenario: StoryMapData = {
       ...WITH_EXAMPLES,
-      epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...story, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, fields: { scenario: 'Story UI editor', status: 'running' } }] }] }] }] }],
+      epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...story, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, row: { scenario: 'Story UI editor', status: 'running' } }] }] }] }] }],
     }
     await openedPage({ '/show': namedByScenario }, CHAT)
     expect(screen.getByRole('textbox', { name: 'status of Story UI editor' })).toBeTruthy()
@@ -306,7 +336,7 @@ describe("an epic's description on the page", () => {
     const description = screen.getByRole('textbox', { name: 'Description of Integrate Practice Content Editor Apps In Chat Bar' })
     fireEvent.change(description, { target: { value: 'Requested: the editor apps open from the chat bar.' } })
     fireEvent.blur(description)
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: `/api/epic/${encodeURIComponent(SUB_EPIC)}/edit-description`, body: { description: 'Requested: the editor apps open from the chat bar.' } }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: the editor apps open from the chat bar.' } }))
   })
 
   it("should show the epic's description once the epic is opened", async () => {

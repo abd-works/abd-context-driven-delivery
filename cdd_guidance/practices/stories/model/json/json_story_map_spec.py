@@ -12,7 +12,7 @@ for _candidate in _HERE.parents:
         break
 
 from mamba import description, context, it, before
-from expects import equal, have_len, be_true, be_false, expect, raise_error
+from expects import equal, have_key, have_len, be_true, be_false, expect, raise_error
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, Epic
 from cdd_guidance.practices.stories.model.story_map import Scenario
@@ -62,26 +62,32 @@ with description("a story-graph.json document") as self:
 
         with context("the first Epic entry"):
             with it("should contain 3 Epic entries"):
-                expect(self.payload["epics"][0]["subEpics"]).to(have_len(3))
+                expect(self.payload["epics"][0]["epics"]).to(have_len(3))
 
         with context("every Story"):
             with it("should be nested under its Epic entry"):
-                for sub in self.payload["epics"][0]["subEpics"]:
+                for sub in self.payload["epics"][0]["epics"]:
                     expect(sub["stories"]).to(have_len(1))
 
         with context("every Scenario"):
             with it("should be nested under its Story entry"):
-                first_sub = self.payload["epics"][0]["subEpics"][0]
+                first_sub = self.payload["epics"][0]["epics"][0]
                 expect(first_sub["stories"][0]["scenarios"]).to(have_len(1))
 
         with context("every Story entry"):
             with it("should preserve its StoryType field"):
-                for sub in self.payload["epics"][0]["subEpics"]:
+                for sub in self.payload["epics"][0]["epics"]:
                     for story in sub["stories"]:
-                        expect(story["storyType"]).to(equal("system"))
+                        expect(story["story_type"]).to(equal("system"))
+
+        with it("should write each node's type"):
+            expect([self.payload["epics"][0]["type"], self.payload["epics"][0]["epics"][0]["stories"][0]["type"]]).to(equal(["Epic", "Story"]))
+
+        with it("should write each node's description"):
+            expect(self.payload["epics"][0]).to(have_key("description_text"))
 
         with it("should preserve the sequential order of every node"):
-            orders = [e["sequentialOrder"] for e in self.payload["epics"]]
+            orders = [e["sequential_order"] for e in self.payload["epics"]]
             expect(orders).to(equal([1, 2, 3, 4]))
 
         with context(

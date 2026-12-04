@@ -10,7 +10,7 @@ import sys
 import types
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Iterator, Mapping, get_type_hints
+from typing import Any, Callable, ClassVar, Iterator, Mapping, TypedDict, get_type_hints
 
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
@@ -888,16 +888,18 @@ class _OperationOnSubject:
         a caller already holds stays as it is."""
         for name, load_other in self._named_objects.items():
             named = arguments.get(name)
-            if isinstance(named, str):
+            if isinstance(named, (str, dict)):
                 arguments[name] = self._object_named(load_other, named, from_call)
 
-    def _object_named(self, load_other: Callable[..., Any], named: str, from_call: dict[str, Any]) -> Any:
-        """The object a call names by its identity, loaded as its own tools load it; none when the call names none."""
+    def _object_named(self, load_other: Callable[..., Any], named: str | dict[str, Any], from_call: dict[str, Any]) -> Any:
+        """The object a call names by its identity, loaded as its own tools load it: by its one identity field, or by
+        each of the fields a class named by several sends it by, such as a story node's file and identity; none when
+        the call names none."""
         if not named:
             return None
-        identity = next(iter(inspect.signature(load_other).parameters))
         wanted = TakesFromCall.names_on(load_other)
-        return load_other(**{identity: named, **{name: value for name, value in from_call.items() if name in wanted}})
+        fields = named if isinstance(named, dict) else {_identity_fields(load_other)[0]: named}
+        return load_other(**fields, **{name: value for name, value in from_call.items() if name in wanted})
 
     def _publish(self, on_subject: ClassMember) -> None:
         """Give the tool the signature a caller reads: the loader's arguments, then the operation's own, with each
@@ -906,7 +908,7 @@ class _OperationOnSubject:
         published = [self._by_name(param) if param.name in self._named_objects else param for param in self._own]
         on_subject.__signature__ = inspect.Signature(identity + published, return_annotation=inspect.signature(self._operation).return_annotation)
         on_subject.__annotations__ = {
-            name: (str if name in self._named_objects else hint)
+            name: (self._named_as(name) if name in self._named_objects else hint)
             for name, hint in {**self._load.__annotations__, **self._operation.__annotations__}.items() if name != SERVED_CALL
         }
 
@@ -918,9 +920,22 @@ class _OperationOnSubject:
         return named[0] if len(named) == 1 and type(None) in getattr(hint, "__args__", ()) else None
 
     def _by_name(self, param: inspect.Parameter) -> inspect.Parameter:
-        """An object argument as a tool publishes it: its name, empty for none when the operation allows none."""
+        """An object argument as a tool publishes it: its name, empty for none when the operation allows none; an object
+        its class names by several fields is published as those fields."""
         default = "" if param.default is None else param.default
-        return param.replace(annotation=str, default=default)
+        return param.replace(annotation=self._named_as(param.name), default=default)
+
+    def _named_as(self, name: str) -> type:
+        """What a call names the object argument name by: a string, or, for a class named by several fields, an object
+        of those fields, each a string, so a caller sees which fields to send."""
+        fields = _identity_fields(self._named_objects[name])
+        return TypedDict(f"{Name(name).title_pascal}Reference", {field: str for field in fields}) if len(fields) > 1 else str
+
+
+def _identity_fields(load: Callable[..., Any]) -> list[str]:
+    """The fields a ``@tool_subject`` loader names its object by: its arguments, less what it takes from the call."""
+    taken = {*TakesFromCall.names_on(load), SERVED_CALL}
+    return [param.name for param in inspect.signature(load).parameters.values() if param.name not in taken and param.kind is not param.KEYWORD_ONLY]
 
 
 class AgentToolDestination:

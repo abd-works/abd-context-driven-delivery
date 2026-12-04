@@ -27,6 +27,10 @@ _DOCUMENT = (
 )
 
 
+def _example_identities(story_map):
+    return [example.identity for example in story_map.written_parts if type(example).__name__.endswith("Example")]
+
+
 def _scenarios(story_map):
     return [scenario for epic in story_map.epics for sub in [epic, *epic.epics] for story in sub.stories for scenario in story.scenarios]
 
@@ -105,6 +109,9 @@ with description("a scenarios document whose steps and example rows carry identi
         with it("should give an example the identity its row names"):
             expect(_outline(self.parsed).examples["three columns"].identity).to(equal("ex-5f2a9q"))
 
+        with it("should keep the example's identity on a copy of it"):
+            expect(_outline(self.parsed).examples["three columns"].clone().identity).to(equal("ex-5f2a9q"))
+
         with it("should give the example its cells without the mark"):
             expect(_outline(self.parsed).examples["three columns"].row.get("columns")).to(equal("3"))
 
@@ -166,6 +173,12 @@ with description("a scenarios document whose headings and steps carry no identit
 
         with it("should write each step with the identity minted for it"):
             expect([step.identity for step in _scenarios(self.read)[0].steps]).to(equal([step.identity for step in _scenarios(self.minted)[0].steps]))
+
+        with it("should write each example's row with the identity minted for it"):
+            expect(_example_identities(self.read)).to(equal(_example_identities(self.minted)))
+
+        with it("should give every example an identity"):
+            expect([bool(identity) for identity in _example_identities(self.minted)]).to(equal([True]))
 
         with it("should keep every line it marks as it was written"):
             unmarked = re.sub(r" <!-- id:[0-9a-z]{2}-[0-9a-z]{6} -->", "", self.written)

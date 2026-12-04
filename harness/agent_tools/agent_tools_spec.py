@@ -1398,6 +1398,26 @@ class Pallet:
         return f"{self.label} lifted for {self.chat}"
 
 
+@agent_toolset
+class Bin:
+    """A bin named by its shelf and its own label, as a story node is named by its file and identity."""
+
+    def __init__(self, shelf: str, label: str) -> None:
+        self.shelf = shelf
+        self.label = label
+
+    @classmethod
+    @tool_subject
+    def load(cls, shelf: str, bin: str) -> "Bin":
+        return cls(shelf, bin)
+
+    @_tool
+    def stack_on(self, other: "Bin | None" = None) -> str:
+        if other is None:
+            return f"{self.label} on the floor"
+        return f"{self.label} on {other.label} of {other.shelf}"
+
+
 with description("a domain class whose constructor takes collaborators"):
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
@@ -1464,6 +1484,24 @@ with description("a domain class whose constructor takes collaborators"):
                 expect(stack_on.invoke({"crate": "crate-1"}, project=self.project)).to(
                     equal(f"crate-1 on the floor of {self.project.name}")
                 )
+
+    with context("whose loader names it by two fields"):
+        with before.each:
+            self.stack_on = ToolsetReference.of(Bin).made().tools["stack_on"]
+
+        with it("should take the bin by both fields"):
+            expect(list(self.stack_on.parameter_schema.names)).to(equal(["shelf", "bin", "other"]))
+
+        with it("should publish the other bin as the fields its class names it by"):
+            expect(self.stack_on.parameter_schema.json_schema["properties"]["other"]["properties"]).to(
+                equal({"shelf": {"type": "string"}, "bin": {"type": "string"}})
+            )
+
+        with it("should hand the operation the bin those fields load"):
+            expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1", "other": {"shelf": "b", "bin": "bin-2"}})).to(equal("bin-1 on bin-2 of b"))
+
+        with it("should hand it no bin when the other is left out"):
+            expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1"})).to(equal("bin-1 on the floor"))
 
     with context("whose loader takes the call it serves"):
         with before.each:

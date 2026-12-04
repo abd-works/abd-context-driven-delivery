@@ -1,5 +1,6 @@
-"""A story map written to story-graph.json carries each part's identity as its record's id, so the map read back from
-JSON is known to hold the same nodes as the markdown or drawing it was rendered from."""
+"""A story map written to story-graph.json carries each part's identity, under the model's own name, so the map read back
+from JSON is known to hold the same nodes as the markdown or drawing it was rendered from, and an increment names the
+stories it delivers by their identities."""
 
 import json
 
@@ -18,19 +19,24 @@ with description("a story map saved as story-graph.json") as self:
             self.text = JsonStoryMap().render(self.story_map)
             self.payload = json.loads(self.text)
 
-        with it("should write an epic's identity as its record's id"):
-            expect(self.payload["epics"][0]["id"]).to(equal(self.story_map.epics[0].identity))
+        with it("should write an epic's identity as the model names it"):
+            expect(self.payload["epics"][0]["identity"]).to(equal(self.story_map.epics[0].identity))
 
-        with it("should write an example's identity apart from its cells"):
-            scenario = self.payload["epics"][0]["subEpics"][0]["stories"][0]["scenarios"][0]
-            expect(scenario["examples"][0]).to(equal({"exampleName": "due bill", "exampleId": scenario["examples"][0]["exampleId"], "amount": "40"}))
+        with it("should write an example as its identity, its name and its row"):
+            scenario = self.payload["epics"][0]["epics"][0]["stories"][0]["scenarios"][0]
+            example = scenario["examples"][0]
+            expect({key: example[key] for key in ("name", "row")}).to(equal({"name": "due bill", "row": {"amount": "40"}}))
 
-        with it("should write an increment's identity as its record's id"):
-            expect(self.payload["increments"][0]).to(have_key("id"))
+        with it("should write an increment's identity as the model names it"):
+            expect(self.payload["increments"][0]).to(have_key("identity"))
+
+        with it("should name each story an increment delivers by its identity"):
+            delivered = self.story_map.increments[0].stories
+            expect(self.payload["increments"][0]["stories"]).to(equal([{"identity": story.identity} for story in delivered]))
 
         with it("should read back every part with the identity it was written with"):
             expect(identities(JsonStoryMap().parse(self.text))).to(equal(identities(self.story_map)))
 
     with context("whose parts carry none"):
-        with it("should write no id"):
-            expect(JsonStoryMap().render(round_trip_story_map())).not_to(contain('"id"'))
+        with it("should write each part with an empty identity"):
+            expect(json.loads(JsonStoryMap().render(round_trip_story_map()))["epics"][0]["identity"]).to(equal(""))

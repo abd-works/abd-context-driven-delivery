@@ -598,6 +598,11 @@ with description("a language adapter"):
         with it("should become a TypeScript array"):
             expect(PublishedSchema({"type": "array", "items": {"type": "string"}}).typescript_type).to(equal("string[]"))
 
+        with context("naming its fields"):
+            with it("should become a TypeScript object of those fields, as a reference to a class named by several is sent"):
+                schema = {"type": "object", "properties": {"file": {"type": "string"}, "identity": {"type": "string"}}, "required": ["file", "identity"]}
+                expect(PublishedSchema(schema).typescript_type).to(equal("{ file: string; identity: string }"))
+
         with context("with a union"):
             with it("should keep every option"):
                 expect(PublishedSchema({"anyOf": [{"type": "integer"}, {"type": "null"}]}).typescript_type).to(equal("number | null"))

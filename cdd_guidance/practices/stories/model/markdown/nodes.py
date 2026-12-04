@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
-from cdd_guidance.practices.stories.model.story_map import Background, StepType, Scenario
+from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import DomainTermLinks, StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
@@ -35,7 +35,7 @@ from harness.guidance.practice_formats import OnFile, Written
 from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
-    from cdd_guidance.practices.stories.model.story_map import Examples, Step, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import Step, StoryNode
 
 # The heading a sketch writes its Stories section under, which tells a sketch from a story map already written.
 _SKETCH_SECTION = "## stories:"
@@ -608,14 +608,17 @@ class MarkdownStoryMap(StoryMap):
     def _scenario_document_epics(self, reading: ScenarioFileReading, file: str) -> tuple["MarkdownEpic", "MarkdownEpic"]:
         """The epic a scenarios document sits under and the epic that holds its stories, both read at the document's
         tree heading: one epic when the heading names an epic, else a Stories epic holding the sub-epic the heading
-        names. The holder takes the document's examples."""
+        names. The holder takes the document's examples themselves, each the example its row writes, so an edit or an
+        identity given to one is written at its row."""
         level, name = reading.tree_heading.said if reading.tree_heading is not None else ("sub-epic", "Scenarios")
         epic = MarkdownEpic(name if level.lower() == "epic" else "Stories", 1)
         holder = epic if level.lower() == "epic" else MarkdownEpic(name, 1)
         read_at(epic, file, reading.tree_heading_line)
         read_at(holder, file, reading.tree_heading_line)
         if reading.document_examples is not None:
-            holder.examples = reading.document_examples.clone(holder)
+            holder.examples = Examples(holder)
+            for name, example in reading.document_examples.items():
+                holder.examples[name] = example
         return epic, holder
 
     def _take_section(self, line: ReadLine, holder: MarkdownEpic, file: str) -> None:

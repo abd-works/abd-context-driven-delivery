@@ -1,709 +1,1518 @@
 {
+  "description_text": "",
+  "examples": [],
   "epics": [
     {
+      "type": "Epic",
+      "identity": "",
       "name": "Onboard A Customer",
-      "sequentialOrder": 1,
-      "subEpics": [
+      "sequential_order": 1,
+      "epics": [
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Sign Up Plan",
-          "sequentialOrder": 1,
-          "subEpics": [],
+          "sequential_order": 1,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Hand Off Sign Up To Onboarding",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Website"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Open Plan Deep Link",
-              "sequentialOrder": 2,
-              "storyType": "user",
+              "sequential_order": 2,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Load Plan Catalog",
-              "sequentialOrder": 3,
-              "storyType": "user",
+              "sequential_order": 3,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Apply Catalog Voucher",
-              "sequentialOrder": 4,
-              "storyType": "user",
+              "sequential_order": 4,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Create Customer",
-          "sequentialOrder": 2,
-          "subEpics": [],
+          "sequential_order": 2,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Enter Account Credentials",
-              "sequentialOrder": 1,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 1,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Create Unconfirmed Cognito User",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Enter Validation Code",
-              "sequentialOrder": 3,
-              "storyType": "user",
+              "sequential_order": 3,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Confirm Cognito User",
-              "sequentialOrder": 4,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Issue Account Token To Browser Session",
-              "sequentialOrder": 5,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Validate Mavenir Customer in Cognito User Attributes",
-              "sequentialOrder": 6,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Submit Create Customer Request to Mid-Tier",
-              "sequentialOrder": 7,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Validate Cognito User",
-              "sequentialOrder": 8,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Submit Create Mavenir Customer",
-              "sequentialOrder": 9,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Create Customer",
-              "sequentialOrder": 10,
-              "storyType": "user",
+              "sequential_order": 4,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Issue Account Token To Browser Session",
+              "sequential_order": 5,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Validate Mavenir Customer in Cognito User Attributes",
+              "sequential_order": 6,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Submit Create Customer Request to Mid-Tier",
+              "sequential_order": 7,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Validate Cognito User",
+              "sequential_order": 8,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Submit Create Mavenir Customer",
+              "sequential_order": 9,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Create Customer",
+              "sequential_order": 10,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Store Mavenir Customer Id on Cognito User",
-              "sequentialOrder": 11,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 11,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Load My Paradise Customer From Midtier And Store In Session",
-              "sequentialOrder": 12,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 12,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Get Mavenir Customer and Transform To My Paradise Customer And Return",
-              "sequentialOrder": 13,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 13,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Get Mavenir Customer",
-              "sequentialOrder": 14,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 14,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Ensure Cart on Customer",
-              "sequentialOrder": 15,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 15,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Fix Orphan Cognito Account",
-              "sequentialOrder": 16,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 16,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Read False Initial Activation",
-              "sequentialOrder": 17,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 17,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Sign In With Existing Account",
-              "sequentialOrder": 18,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 18,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Number",
-          "sequentialOrder": 3,
-          "subEpics": [],
+          "sequential_order": 3,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Determine Number",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Query Msisdn Inventory",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "List Msisdn Resources",
-              "sequentialOrder": 3,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Search Msisdn Inventory",
-              "sequentialOrder": 4,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 4,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Search Msisdn Resources",
-              "sequentialOrder": 5,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 5,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Choose a Number",
-              "sequentialOrder": 6,
-              "storyType": "user",
+              "sequential_order": 6,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Submit Reserve Number Request to Mid-Tier",
-              "sequentialOrder": 7,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Submit Reserve Msisdn",
-              "sequentialOrder": 8,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Reserve Msisdn Resource",
-              "sequentialOrder": 9,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Submit Patch Cart With Number Request to Mid-Tier",
-              "sequentialOrder": 10,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Patch Cart With Number",
-              "sequentialOrder": 11,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Patch Shopping Cart",
-              "sequentialOrder": 12,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Bring a Number",
-              "sequentialOrder": 13,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Confirm Number Already With Paradise",
-              "sequentialOrder": 14,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Evaluate Porting Two Factor Flag",
-              "sequentialOrder": 15,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Submit Portability Request to Mid-Tier",
-              "sequentialOrder": 16,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Patch Cart With Portability",
-              "sequentialOrder": 17,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Send Port Verification",
-              "sequentialOrder": 18,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Send Verification Sms",
-              "sequentialOrder": 19,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Enter Porting Sms Code",
-              "sequentialOrder": 20,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Check Port Verification",
-              "sequentialOrder": 21,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Check Verification",
-              "sequentialOrder": 22,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Keep Current Number",
-              "sequentialOrder": 23,
-              "storyType": "user",
+              "sequential_order": 7,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Submit Reserve Msisdn",
+              "sequential_order": 8,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Reserve Msisdn Resource",
+              "sequential_order": 9,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Submit Patch Cart With Number Request to Mid-Tier",
+              "sequential_order": 10,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Patch Cart With Number",
+              "sequential_order": 11,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Patch Shopping Cart",
+              "sequential_order": 12,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Bring a Number",
+              "sequential_order": 13,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Confirm Number Already With Paradise",
+              "sequential_order": 14,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Evaluate Porting Two Factor Flag",
+              "sequential_order": 15,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Submit Portability Request to Mid-Tier",
+              "sequential_order": 16,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Patch Cart With Portability",
+              "sequential_order": 17,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Send Port Verification",
+              "sequential_order": 18,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Send Verification Sms",
+              "sequential_order": 19,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Enter Porting Sms Code",
+              "sequential_order": 20,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Check Port Verification",
+              "sequential_order": 21,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Check Verification",
+              "sequential_order": 22,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Keep Current Number",
+              "sequential_order": 23,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Sweep Stale Number Reservations",
-              "sequentialOrder": 24,
-              "storyType": "user",
+              "sequential_order": 24,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Care"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Onboarding Plan",
-          "sequentialOrder": 4,
-          "subEpics": [],
+          "sequential_order": 4,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Query Product Offerings And Map To Catalog",
-              "sequentialOrder": 1,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "List Product Offerings",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Load Plan Catalog",
-              "sequentialOrder": 3,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "List Product Offerings",
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Load Plan Catalog",
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Choose Onboarding Plan",
-              "sequentialOrder": 4,
-              "storyType": "user",
+              "sequential_order": 4,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Patch Cart With Plan",
-              "sequentialOrder": 5,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 5,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Patch Shopping Cart",
-              "sequentialOrder": 6,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 6,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Keep Current Plan",
-              "sequentialOrder": 7,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 7,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Sim",
-          "sequentialOrder": 5,
-          "subEpics": [],
+          "sequential_order": 5,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Choose Esim",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Request a Paradise Sim Card",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Enter Existing Sim",
-              "sequentialOrder": 3,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Activate Sim",
-              "sequentialOrder": 4,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 4,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Complete Draft Sim Order",
-              "sequentialOrder": 5,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 5,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Verified Profile",
-          "sequentialOrder": 6,
-          "subEpics": [],
+          "sequential_order": 6,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Customer Complete Persona Kyc",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Collect Identity With Brand Amassador",
-              "sequentialOrder": 2,
-              "storyType": "user",
+              "sequential_order": 2,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Ambassador"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Order Review",
-          "sequentialOrder": 7,
-          "subEpics": [],
+          "sequential_order": 7,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Check The Order",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Upgrade To Data Freedom",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Change Plan From Review",
-              "sequentialOrder": 3,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Payment",
-          "sequentialOrder": 8,
-          "subEpics": [],
+          "sequential_order": 8,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Enter Payment",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Evaluate Payment Flags",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Authorize Card",
-              "sequentialOrder": 3,
-              "storyType": "user",
+              "sequential_order": 3,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Provide Apple Pay Certificate",
-              "sequentialOrder": 4,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 4,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Adjust Credit Manually",
-              "sequentialOrder": 5,
-              "storyType": "user",
+              "sequential_order": 5,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Care"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Place Order",
-          "sequentialOrder": 9,
-          "subEpics": [],
+          "sequential_order": 9,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Create Billing Account",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Create Product Order",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "View Order Result",
-              "sequentialOrder": 3,
-              "storyType": "user",
+              "sequential_order": 3,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Create Order Ticket",
-              "sequentialOrder": 4,
-              "storyType": "user",
+              "sequential_order": 4,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "View Order History",
-              "sequentialOrder": 5,
-              "storyType": "user",
+              "sequential_order": 5,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Care"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Get Voucher Credit",
-          "sequentialOrder": 10,
-          "subEpics": [],
+          "sequential_order": 10,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Redeem Voucher and Apply Credit",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "My Paradise"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         }
       ],
-      "stories": []
+      "stories": [],
+      "examples": [],
+      "description_text": ""
     },
     {
+      "type": "Epic",
+      "identity": "",
       "name": "Self-Serve Subscription",
-      "sequentialOrder": 2,
-      "subEpics": [
+      "sequential_order": 2,
+      "epics": [
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Access Selfcare",
-          "sequentialOrder": 1,
-          "subEpics": [],
+          "sequential_order": 1,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "Enter Sign In Credentials",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Reset Password",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Edit Profile",
-              "sequentialOrder": 3,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Sign Out",
-              "sequentialOrder": 4,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 4,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Manage Billing",
-          "sequentialOrder": 2,
-          "subEpics": [],
+          "sequential_order": 2,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "View Billing",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Pay Now",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 2,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Enter New Payment Method",
-              "sequentialOrder": 3,
-              "storyType": "user",
-              "scenarios": []
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         },
         {
+          "type": "Epic",
+          "identity": "",
           "name": "Manage Services",
-          "sequentialOrder": 3,
-          "subEpics": [],
+          "sequential_order": 3,
+          "epics": [],
           "stories": [
             {
+              "type": "Story",
+              "identity": "",
               "name": "View Dashboard",
-              "sequentialOrder": 1,
-              "storyType": "user",
+              "sequential_order": 1,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             },
             {
+              "type": "Story",
+              "identity": "",
               "name": "Change Plan",
-              "sequentialOrder": 2,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Request Line Portability",
-              "sequentialOrder": 3,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Purchase Device",
-              "sequentialOrder": 4,
-              "storyType": "user",
-              "scenarios": []
-            },
-            {
-              "name": "Send Support Request",
-              "sequentialOrder": 5,
-              "storyType": "user",
+              "sequential_order": 2,
+              "story_type": "user",
               "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Request Line Portability",
+              "sequential_order": 3,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Purchase Device",
+              "sequential_order": 4,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
+              "actors": [],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
+            },
+            {
+              "type": "Story",
+              "identity": "",
+              "name": "Send Support Request",
+              "sequential_order": 5,
+              "story_type": "user",
+              "scenarios": [],
+              "backgrounds": [],
               "actors": [
                 "Customer"
-              ]
+              ],
+              "domain_terms": [],
+              "evidence": [],
+              "notes": "",
+              "front_matter": "",
+              "description_text": ""
             }
-          ]
+          ],
+          "examples": [],
+          "description_text": ""
         }
       ],
-      "stories": []
+      "stories": [],
+      "examples": [],
+      "description_text": ""
     }
-  ]
+  ],
+  "increments": []
 }
