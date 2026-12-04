@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import PropertyMock, patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -29,7 +30,7 @@ from harness.installation.data_class import data_of  # noqa: E402
 from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: E402
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
-from space.kanban.ticket import Ticket  # noqa: E402
+from space.kanban.ticket import StageWork, Ticket  # noqa: E402
 from space.kanban.ticket_tree import ClosedTicketTakesNoChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
@@ -960,3 +961,22 @@ with description("a ticket") as self:
 
         with it("should have its folder in the archive"):
             expect((self.root / "_archive" / "pet-visits" / "session.log").is_file()).to(be_true)
+
+
+def _progress(state: str, report_file: str) -> SimpleNamespace:
+    """A fidelity's progress as a stage's work reads it for its report: its state and its latest report."""
+    return SimpleNamespace(state=state, report_file=report_file)
+
+
+# A stage head's link opens one fidelity's report: the board takes the one Python names and picks none of its own.
+with description("a ticket's work in one stage taken together") as self:
+    with it("should open the report of the first fidelity left with violations"):
+        done, failing = _progress("done", "done.md"), _progress("violations", "failing.md")
+        expect(StageWork(None, None, [done, failing]).reported).to(be(failing))
+
+    with it("should open the first report when no fidelity is left with violations"):
+        unreported, done = _progress("not_started", ""), _progress("done", "done.md")
+        expect(StageWork(None, None, [unreported, done]).reported).to(be(done))
+
+    with it("should open no report while no fidelity has one"):
+        expect(StageWork(None, None, [_progress("not_started", "")]).reported).to(be_none)

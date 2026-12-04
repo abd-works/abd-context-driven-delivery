@@ -91,9 +91,9 @@ describe('Fix Report Violations', () => {
       const { page } = await board.page()
       const chat = await board.connectChat(page)
       const rule = await brokenRule(page)
-      const violation = rule.violations[0]!
-      await reportPanel(page).report.fixViolation(rule, violation)
-      return { rule, violation, commands: await chat.checkIn() }
+      const listed = rule.violations[0]!
+      await reportPanel(page).report.fixViolation(listed)
+      return { rule, violation: listed.violation, commands: await chat.checkIn() }
     }
 
     it('should send one message to the chat', async () => {
@@ -136,9 +136,9 @@ describe('Fix Report Violations', () => {
       const { page } = await board.page()
       const chat = await board.connectChat(page)
       const rule = await brokenRule(page)
-      const violation = rule.violations[0]!
-      await reportPanel(page).report.reportFalseViolation(rule, violation)
-      return { rule, violation, commands: await chat.checkIn() }
+      const listed = rule.violations[0]!
+      await reportPanel(page).report.reportFalseViolation(listed)
+      return { rule, violation: listed.violation, commands: await chat.checkIn() }
     }
 
     it('should say the violation is false and ask for the rule to be investigated for errors', async () => {
@@ -196,13 +196,13 @@ describe('Fix Report Violations', () => {
 
     it('should list the accepted violation under its rule, to take back', async () => {
       const { rule, report } = await accepted()
-      expect(report.accepted.map(entry => [entry.rule.slug, entry.violations.map(violation => violation.message)])).toEqual([[rule.rule.slug, [rule.violations[0]!.message]]])
+      expect(report.accepted.map(entry => [entry.rule.slug, entry.violations.map(listed => listed.violation.message)])).toEqual([[rule.rule.slug, [rule.violations[0]!.violation.message]]])
     })
 
     it("should keep it in the project's .context/violations-accepted.json by its rule and its node's id", async () => {
       const { rule } = await accepted()
       const kept = JSON.parse(readFileSync(join(board.root, '.context', 'violations-accepted.json'), 'utf8')).accepted
-      expect(kept.map((entry: { rule: string; node_id: string }) => [entry.rule, entry.node_id])).toEqual([[rule.rule.slug, rule.violations[0]!.node_id]])
+      expect(kept.map((entry: { rule: string; node_id: string }) => [entry.rule, entry.node_id])).toEqual([[rule.rule.slug, rule.violations[0]!.violation.node_id]])
     })
 
     it("should leave the ticket's story map with no violations on the next board read", async () => {

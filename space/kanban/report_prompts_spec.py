@@ -16,7 +16,7 @@ from space.kanban.board_tools_examples import DISCOVERY_DONE, ProjectTools, STOR
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 from harness.graph.location import Location  # noqa: E402
 from harness.graph.violation import FoundBy, FoundOn, Violation  # noqa: E402
-from space.kanban.report import ViolationPrompts  # noqa: E402
+from space.kanban.report import ReportedViolation  # noqa: E402
 
 _REPORT = ".sessions/pet-visits/validation-reports/stories-story-map-20261031T041200.md"
 _SESSION = " session=.sessions/pet-visits/session.json"
@@ -43,15 +43,19 @@ with description("a validation report's prompts on the board") as self:
     with after.all:
         OPEN_PROJECTS.close_all()
 
+    # The board reads each violation's prompts from the violation itself, never by pairing two lists.
+    with it("should list each violation with what its buttons send"):
+        expect((self.rule["violations"][0]["violation"]["message"], "fix" in self.rule["violations"][0])).to(equal(("Name the story with a verb", True)))
+
     with it("should ask one violation's Fix to fix it in every format, keeping what the code does, then validate the rule on the files changed"):
-        expect(self.rule["violation_prompts"][0]["fix"]).to(equal(
+        expect(self.rule["violations"][0]["fix"]).to(equal(
             f"Fix this violation of the stories-story-map rule.\n\n{self.described}\n\n1. {_ERROR}\n\n"
             f"Change each file so the content marked > follows the rule, and change nothing the errors do not name. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR} "
             f"Then validate stories-story-map with rule verb-noun-format on the files you changed.{_SESSION}"
         ))
 
     with it("should ask one violation's False to investigate the rule and leave the content alone"):
-        expect(self.rule["violation_prompts"][0]["false"]).to(equal(
+        expect(self.rule["violations"][0]["false"]).to(equal(
             f"This violation of the stories-story-map rule is false. Investigate the rule for errors.\n\n{self.described}\n\n{_ERROR}\n\n"
             "Find why verb-noun-format reported this: read the rule's text and the check that judges it, and run it on the content marked >. "
             "Say whether the rule's wording, its check, or what the check read is wrong, then correct that test first. Change none of the content "
@@ -65,7 +69,7 @@ with description("a validation report's prompts on the board") as self:
         expect(self.report["fix_prompt"]).to(equal(f"Fix all violations found in this report: {_REPORT}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}{_SESSION}"))
 
     with it("should name one violation's comment subject by its fidelity, rule and place, telling the chat the rule, the report and the error"):
-        expect(self.rule["violation_prompts"][0]["comment_subject"]).to(equal({
+        expect(self.rule["violations"][0]["comment_subject"]).to(equal({
             "anchor": "stories-story-map violation verb-noun-format at docs/map.md:12",
             "about": f"A violation of the stories-story-map rule verb-noun-format, listed in the validation report {_REPORT}.\n{self.described}\n{_ERROR}",
         }))
@@ -75,7 +79,7 @@ with description("a comment subject of a violation on a folder") as self:
     with it("should name the folder alone, with no line, and the rule's message"):
         fidelity, rule = SimpleNamespace(slug="clean-engineering-code"), SimpleNamespace(slug="limit-module-file-lines", body="Keep every file of a module short.")
         on_folder = Violation(FoundBy("limit-module-file-lines", "clean_engineering", FoundOn("")), "lizard is not installed", Location("cdd_guidance/practices/ux"))
-        subject = ViolationPrompts(fidelity, rule, on_folder, ".sessions/pet-visits/validation-reports/clean-engineering-code-20261130T043017.md").comment_subject
+        subject = ReportedViolation(fidelity, rule, on_folder, ".sessions/pet-visits/validation-reports/clean-engineering-code-20261130T043017.md").comment_subject
         expect((subject.anchor, subject.about.splitlines()[-1])).to(equal((
             "clean-engineering-code violation limit-module-file-lines at cdd_guidance/practices/ux",
             "cdd_guidance/practices/ux: lizard is not installed",

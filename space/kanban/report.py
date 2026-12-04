@@ -74,9 +74,10 @@ def _error_lines(violation: Violation) -> list[str]:
     return [f"{place}: {violation.message}", *(f"{'>' if line.number == violation.line else ' '} {line.number} | {line.text}" for line in violation.source)]
 
 
-class ViolationPrompts:
-    """What a report's Fix and False buttons send a ticket's chat about one violation, in the report's own words, so the
-    agent needs no second validate to find out what failed."""
+class ReportedViolation:
+    """One violation as a report lists it, with what the report's Fix and False buttons send a ticket's chat about it,
+    in the report's own words, so the agent needs no second validate to find out what failed, and what a comment on it
+    is on."""
 
     def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str) -> None:
         self._fidelity = fidelity
@@ -84,6 +85,12 @@ class ViolationPrompts:
         self._violation = violation
         # The report, as a path from the project, that lists the violation, which a comment on it names.
         self._report_path = report_path
+
+    @property
+    @data_field
+    def violation(self) -> Violation:
+        """The violation, at its file and lines, with the lines around it."""
+        return self._violation
 
     @property
     @data_field
@@ -171,14 +178,9 @@ class ReportRule:
 
     @property
     @data_field
-    def violations(self) -> list[Violation]:
-        return list(self._violations)
-
-    @property
-    @data_field
-    def violation_prompts(self) -> list[ViolationPrompts]:
-        """What each violation's Fix and False send, one for each of violations, in the same order."""
-        return [ViolationPrompts(self._fidelity, self._rule, violation, self._report_path) for violation in self._violations]
+    def violations(self) -> list[ReportedViolation]:
+        """Each violation of the rule, with what its Fix and False send."""
+        return [ReportedViolation(self._fidelity, self._rule, violation, self._report_path) for violation in self._violations]
 
     @property
     @data_field

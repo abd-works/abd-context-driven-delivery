@@ -25,7 +25,7 @@ const ROOT_FILES = [fileOf('.context/story-map.md'), fileOf('docs/notes.md'), fi
 const ALL_FILES = [...ROOT_FILES, fileOf('c/vb/hr/e/story-1.md'), fileOf('scratch/todo.txt')]
 // Seed: the story map's violation of verb-noun-format at line 12, as ticket.violations_of answers it.
 const VIOLATION = { rule: 'verb-noun-format', practice: 'stories', node_id: 'node-1', subject: '', location: '.context/story-map.md', line: 12, end_line: 12, message: 'Name the story with a verb', severity: 'violation', scope: '', source: [] }
-const VIOLATIONS = { path: '.sessions/release-2/validation-reports', rules: [{ fidelity: { slug: 'stories-story-map' }, rule: { slug: 'verb-noun-format' }, count: 1, violations: [VIOLATION] }] }
+const VIOLATIONS = { path: '.sessions/release-2/validation-reports', rules: [{ fidelity: { slug: 'stories-story-map' }, rule: { slug: 'verb-noun-format' }, count: 1, violations: [{ violation: VIOLATION, fix: '', false: '', comment_subject: { anchor: '', about: '' } }] }] }
 
 const LINK = '?files=release-2&fidelity=stories-story-map&chat=chat-1'
 

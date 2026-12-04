@@ -218,7 +218,7 @@ def _(s):
 
     @s.and_("it lists verb-noun-format with one violation at .context/story-map.md line 6 and the source lines around it")
     def _(world):
-        listed = [(rule["rule"]["slug"], [(violation["location"], violation["line"], {"number": 6, "text": "- Handle Payment"} in violation["source"]) for violation in rule["violations"]]) for rule in world.report["rules"]]
+        listed = [(rule["rule"]["slug"], [(listed["violation"]["location"], listed["violation"]["line"], {"number": 6, "text": "- Handle Payment"} in listed["violation"]["source"]) for listed in rule["violations"]]) for rule in world.report["rules"]]
         expect(listed).to(equal([("verb-noun-format", [(STORY_MAP_FILE, 6, True)])]))
 
 
@@ -391,7 +391,7 @@ def _(s):
     def _(world):
         progress = world.Ticket.load(CHECKOUT_FLOW.name).work.progress_of("ddd-tactics")
         rule = next(rule for rule in world.data_of(progress.report())["rules"] if rule["rule"]["slug"] == "private-method-naming")
-        world.accepted = rule["violations"]
+        world.accepted = [listed["violation"] for listed in rule["violations"]]
         for violation in world.accepted:
             progress.accept_violation(**{name: violation[name] for name in ("rule", "message", "location", "line", "node_id")})
 
@@ -467,7 +467,7 @@ def _(s):
 
     @s.and_("the story_map report lists that violation among the accepted ones")
     def _(world):
-        world.accepted = story_map_report(world)["accepted"][0]["violations"][0]
+        world.accepted = story_map_report(world)["accepted"][0]["violations"][0]["violation"]
 
     @s.when("the Person takes that acceptance back")
     def _(world):
@@ -518,7 +518,7 @@ SUBMIT_COMMENT = "Call it Submit Order"
 def story_map_hit_subject(world) -> dict:
     """What a comment on the story map's one violation is on, as the report the board opens names it."""
     rule = story_map_report(world)["rules"][0]
-    return rule["violation_prompts"][0]["comment_subject"]
+    return rule["violations"][0]["comment_subject"]
 
 
 def comment_on_story_map_hit(world, text: str) -> dict:

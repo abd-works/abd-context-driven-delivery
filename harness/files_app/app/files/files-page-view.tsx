@@ -255,7 +255,7 @@ function ViolationsPanelView({ page }: { page: FilesPage }) {
             {rule.rule.slug} <span className="files-note">{rule.fidelity.slug}</span>
           </h4>
           <ul>
-            {rule.violations.map(violation => (
+            {rule.violations.map(({ violation }) => (
               <li key={`${violation.location}:${violation.line}:${violation.message}`}>
                 <button type="button" onClick={() => void page.openViolation(violation)}>
                   {violation.location}

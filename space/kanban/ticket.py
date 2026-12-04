@@ -1618,6 +1618,14 @@ class StageWork(Work):
         return sum(progress.violation_count for progress in self._progress)
 
     @property
+    @data_field(reference=True)
+    def reported(self) -> FidelityProgress | None:
+        """The fidelity whose report a stage head's link opens: the first left with violations, else the first with a
+        report; none while none has one. Sent by reference, since the ticket sends each progress in full."""
+        reported = [progress for progress in self._progress if progress.report_file]
+        return next((progress for progress in reported if progress.state == "violations"), reported[0] if reported else None)
+
+    @property
     def fidelities(self) -> list[FidelityGuidance]:
         """Each of its fidelities, which one command names together."""
         return [progress.fidelity for progress in self._progress]

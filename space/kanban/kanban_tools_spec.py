@@ -278,7 +278,7 @@ with description("the board tools") as self:
 
             with it("should list the judgment's findings beside the graph's hits"):
                 judged = next(rule for rule in self.from_kept["rules"] if rule["rule"]["slug"] == "one-way-deps")
-                expect((judged["violations"][0]["location"], judged["violations"][0]["line"])).to(equal(("docs/map.md", 4)))
+                expect((judged["violations"][0]["violation"]["location"], judged["violations"][0]["violation"]["line"])).to(equal(("docs/map.md", 4)))
 
         # (S) Person --> Open Validation Report
         with context("with validation reports saved for a fidelity"):
@@ -292,15 +292,15 @@ with description("the board tools") as self:
             # (S) Person --> Fix Report Violations
             with it("should list each rule the report names with its violations"):
                 report = self.report
-                expect(report["rules"][0]["violations"][0]["message"]).to(equal("Name the story with a verb"))
+                expect(report["rules"][0]["violations"][0]["violation"]["message"]).to(equal("Name the story with a verb"))
 
             with it("should give a violation the line it failed on"):
                 report = self.report
-                expect(report["rules"][0]["violations"][0]["location"] + ":" + str(report["rules"][0]["violations"][0]["line"])).to(equal("docs/map.md:12"))
+                expect(report["rules"][0]["violations"][0]["violation"]["location"] + ":" + str(report["rules"][0]["violations"][0]["violation"]["line"])).to(equal("docs/map.md:12"))
 
             with it("should show no source for a file that is not in the repository"):
                 report = self.report
-                expect(report["rules"][0]["violations"][0]["source"]).to(equal([]))
+                expect(report["rules"][0]["violations"][0]["violation"]["source"]).to(equal([]))
 
             # A graph names each file from the session's root, which can be a folder of the project with its own docs/map.md.
             with context("with a session whose root is a folder of the project"):
@@ -320,11 +320,11 @@ with description("the board tools") as self:
 
                 with it("should name the violation's file from the project's root"):
                     report = self.report
-                    expect(report["rules"][0]["violations"][0]["location"]).to(equal("harness/pets/docs/map.md"))
+                    expect(report["rules"][0]["violations"][0]["violation"]["location"]).to(equal("harness/pets/docs/map.md"))
 
                 with it("should show the source lines of the file in the session's root"):
                     report = self.report
-                    expect(report["rules"][0]["violations"][0]["source"][0]["text"]).to(equal("pets line 10"))
+                    expect(report["rules"][0]["violations"][0]["violation"]["source"][0]["text"]).to(equal("pets line 10"))
 
             # A practice can read its files from a folder of its own below the session's root, such as its .context; the
             # saved graph keeps that folder, and each hit names its node's file from it.
@@ -347,15 +347,15 @@ with description("the board tools") as self:
 
                 with it("should name the violation's file from the project's root, through the practice's folder"):
                     report = self.report
-                    expect(report["rules"][0]["violations"][0]["location"]).to(equal(".context/docs/map.md"))
+                    expect(report["rules"][0]["violations"][0]["violation"]["location"]).to(equal(".context/docs/map.md"))
 
                 with it("should show the source lines of the node's file in the practice's folder"):
                     report = self.report
-                    expect(report["rules"][0]["violations"][0]["source"][0]["text"]).to(equal("practice line 10"))
+                    expect(report["rules"][0]["violations"][0]["violation"]["source"][0]["text"]).to(equal("practice line 10"))
 
             with it("should return exactly the fields a Violation marks as its data"):
                 report = self.report
-                expect(set(report["rules"][0]["violations"][0])).to(equal(set(DataClass(Violation).fields)))
+                expect(set(report["rules"][0]["violations"][0]["violation"])).to(equal(set(DataClass(Violation).fields)))
 
             with it("should return exactly the fields a ReportRule marks as its data"):
                 report = self.report
@@ -450,15 +450,15 @@ with description("the board tools") as self:
                     expect(report["rules"][2]["count"]).to(equal(1))
 
                 with it("should give a judged finding the judged file and its line"):
-                    finding = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")["rules"][1]["violations"][0]
+                    finding = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")["rules"][1]["violations"][0]["violation"]
                     expect((finding["location"], finding["line"])).to(equal(("docs/map.md", 7)))
 
                 with it("should show the source lines around a judged finding"):
-                    finding = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")["rules"][1]["violations"][0]
+                    finding = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")["rules"][1]["violations"][0]["violation"]
                     expect(finding["source"][0]["text"]).to(equal("line 5"))
 
                 with it("should give a finding that names no line its message"):
-                    finding = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")["rules"][2]["violations"][0]
+                    finding = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")["rules"][2]["violations"][0]["violation"]
                     expect(finding["message"]).to(equal("`Do Stuff` does not say what it does."))
 
         with context("with no validation report of the fidelity"):
@@ -487,7 +487,7 @@ with description("the board tools") as self:
                 self.candidates = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
 
             with it("should show the candidate under its rule as a candidate"):
-                expect(self.candidates["rules"][0]["violations"][0]["severity"]).to(equal("candidate"))
+                expect(self.candidates["rules"][0]["violations"][0]["violation"]["severity"]).to(equal("candidate"))
 
             with it("should count the rule's candidates"):
                 expect(self.candidates["rules"][0]["candidate_count"]).to(equal(1))
@@ -508,7 +508,7 @@ with description("the board tools") as self:
                     self.judged = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
 
                 with it("should show the judge's finding in place of the candidate"):
-                    expect([violation["severity"] for violation in self.judged["rules"][0]["violations"]]).to(equal(["error"]))
+                    expect([listed["violation"]["severity"] for listed in self.judged["rules"][0]["violations"]]).to(equal(["error"]))
 
                 with it("should count the finding as a violation"):
                     expect(self.judged["violation_count"]).to(equal(1))
@@ -1365,7 +1365,7 @@ with description("the board tools") as self:
         with context("that are asked for in one file"):
             with it("should list only the violations in that file"):
                 rules = self.project.call("ticket.violations_of", ticket="sign-up", path="docs/map.md")["rules"]
-                expect({violation["location"] for rule in rules for violation in rule["violations"]}).to(equal({"docs/map.md"}))
+                expect({listed["violation"]["location"] for rule in rules for listed in rule["violations"]}).to(equal({"docs/map.md"}))
 
         with context("that are asked for in a folder"):
             with it("should list the violations of every file in it, here every violation the ticket has"):

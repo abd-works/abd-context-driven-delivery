@@ -1,4 +1,4 @@
-import type { ReportData, ReportRuleData, ViolationData } from '@cdd/space/kanban/ticket'
+import type { ReportData, ReportedViolationData, ReportRuleData, ViolationData } from '@cdd/space/kanban/ticket'
 
 import type { BoardClient } from '../board/board-client'
 import type { BoardPage } from '../board/board-page'
@@ -8,10 +8,6 @@ export const locationOf = (violation: ViolationData): string => (violation.line 
 
 // Whether a rule that requires a judge listed violation for a reading: a candidate, which nothing has decided is wrong.
 export const isCandidate = (violation: ViolationData): boolean => violation.severity === 'candidate'
-
-// What Python writes beside each violation of a rule, in the same order: what its Fix and False send, and what a comment
-// on it is on.
-export const promptsOf = (rule: ReportRuleData, violation: ViolationData) => rule.violation_prompts[rule.violations.indexOf(violation)]
 
 // A Fix button's title says where the fix goes, as the repository's board sends fixes.
 export const fixTitleOn = (board: BoardClient): string => (board.sendsFixesDirectly ? 'Send this fix to the chat' : "Put this fix in the chat's prompt to edit and send")
@@ -35,25 +31,25 @@ export class ReportClient {
 
   // A report's fixes are for its ticket, so they go to its chat in the words Python wrote, which name its session: into
   // its prompt for the person to edit before sending, unless the repository's board sends fixes directly.
-  fixViolation(rule: ReportRuleData, violation: ViolationData): Promise<void> {
-    return this.deliver(promptsOf(rule, violation)?.fix ?? '')
+  fixViolation(listed: ReportedViolationData): Promise<void> {
+    return this.deliver(listed.fix)
   }
 
   // The person says the finding is wrong: the chat investigates the rule, in the same place a fix would go.
-  reportFalseViolation(rule: ReportRuleData, violation: ViolationData): Promise<void> {
-    return this.deliver(promptsOf(rule, violation)?.false ?? '')
+  reportFalseViolation(listed: ReportedViolationData): Promise<void> {
+    return this.deliver(listed.false)
   }
 
   // The person accepts the finding as it is. Python keeps the acceptance, by the rule and the id of the node the
   // violation is on, and decides what it covers; the page names the violation as the report showed it and reads the
   // open report again.
-  async acceptViolation(rule: ReportRuleData, violation: ViolationData): Promise<void> {
+  async acceptViolation(rule: ReportRuleData, { violation }: ReportedViolationData): Promise<void> {
     const kept = await this.progressOf(rule)?.acceptViolation(rule.rule.slug, violation.message, violation.location, violation.line ?? 0, violation.node_id)
     if (kept) await this.page.panels.reload()
   }
 
   // The person takes an acceptance back, so the violation is reported again.
-  async reopenViolation(rule: ReportRuleData, violation: ViolationData): Promise<void> {
+  async reopenViolation(rule: ReportRuleData, { violation }: ReportedViolationData): Promise<void> {
     const reopened = await this.progressOf(rule)?.reopenViolation(rule.rule.slug, violation.message, violation.location, violation.line ?? 0, violation.node_id)
     if (reopened) await this.page.panels.reload()
   }

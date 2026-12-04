@@ -1,10 +1,10 @@
-import type { ReportRuleData, SourceLineData, ViolationData } from '@cdd/space/kanban/ticket'
+import type { ReportedViolationData, ReportRuleData, SourceLineData, ViolationData } from '@cdd/space/kanban/ticket'
 
 import { countOf } from '../shared/board-brand'
 import { useBoard } from '../shared/board-context'
 import type { ReportPanel } from '../shared/board-store'
 import { ChevronIcon } from '../shared/icons'
-import { ACCEPT_TITLE, CANDIDATE_TITLE, falseTitleOn, fixTitleOn, isCandidate, locationOf, promptsOf, TAKE_BACK_TITLE, type ReportClient } from './report-client'
+import { ACCEPT_TITLE, CANDIDATE_TITLE, falseTitleOn, fixTitleOn, isCandidate, locationOf, TAKE_BACK_TITLE, type ReportClient } from './report-client'
 import { SubjectCommentView } from './subject-comment-view'
 
 function SourceLineView({ violation, entry }: { violation: ViolationData; entry: SourceLineData }) {
@@ -43,11 +43,12 @@ function ViolationSourceView({ panel, rule, violation }: { panel: ReportPanel; r
   )
 }
 
-function ViolationView({ panel, rule, violation, isOff }: { panel: ReportPanel; rule: ReportRuleData; violation: ViolationData; isOff: boolean }) {
+function ViolationView({ panel, rule, listed, isOff }: { panel: ReportPanel; rule: ReportRuleData; listed: ReportedViolationData; isOff: boolean }) {
   const { page } = useBoard()
+  const { violation } = listed
   const hasSource = violation.source.length > 0
   return (
-    <SubjectCommentView ticket={panel.ticket} subject={promptsOf(rule, violation)?.comment_subject} isShown>
+    <SubjectCommentView ticket={panel.ticket} subject={listed.comment_subject} isShown>
       <article className={isCandidate(violation) ? 'violation is-candidate' : 'violation'}>
         <div className="violation-head">
           <div className="violation-words">
@@ -60,13 +61,13 @@ function ViolationView({ panel, rule, violation, isOff }: { panel: ReportPanel; 
             <div className="violation-message">{violation.message}</div>
           </div>
           <div className="violation-actions">
-            <button className="fix-button" aria-label={`Fix ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.board)} onClick={() => void panel.report.fixViolation(rule, violation)}>
+            <button className="fix-button" aria-label={`Fix ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.board)} onClick={() => void panel.report.fixViolation(listed)}>
               Fix
             </button>
-            <button className="ghost-button false-button" aria-label={`False ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send this' : falseTitleOn(page.board)} onClick={() => void panel.report.reportFalseViolation(rule, violation)}>
+            <button className="ghost-button false-button" aria-label={`False ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send this' : falseTitleOn(page.board)} onClick={() => void panel.report.reportFalseViolation(listed)}>
               False
             </button>
-            <button className="ghost-button accept-button" aria-label={`Accept ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={ACCEPT_TITLE} onClick={() => void panel.report.acceptViolation(rule, violation)}>
+            <button className="ghost-button accept-button" aria-label={`Accept ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={ACCEPT_TITLE} onClick={() => void panel.report.acceptViolation(rule, listed)}>
               Accept
             </button>
           </div>
@@ -105,12 +106,13 @@ export function RuleView({ panel, rule, isOff }: { panel: ReportPanel; rule: Rep
   return (
     <section className="report-rule">
       <RuleHeadView report={panel.report} rule={rule} place={place} isOpen={isOpen} isOff={isOff} />
-      {isOpen ? rule.violations.map((violation, index) => <ViolationView key={`${violation.location}-${violation.line}-${index}`} panel={panel} rule={rule} violation={violation} isOff={isOff} />) : null}
+      {isOpen ? rule.violations.map((listed, index) => <ViolationView key={`${listed.violation.location}-${listed.violation.line}-${index}`} panel={panel} rule={rule} listed={listed} isOff={isOff} />) : null}
     </section>
   )
 }
 
-function AcceptedViolationView({ panel, rule, violation }: { panel: ReportPanel; rule: ReportRuleData; violation: ViolationData }) {
+function AcceptedViolationView({ panel, rule, listed }: { panel: ReportPanel; rule: ReportRuleData; listed: ReportedViolationData }) {
+  const { violation } = listed
   return (
     <li className="accepted-violation">
       <div className="violation-words">
@@ -119,7 +121,7 @@ function AcceptedViolationView({ panel, rule, violation }: { panel: ReportPanel;
         </span>
         <div className="accepted-message">{violation.message}</div>
       </div>
-      <button className="ghost-button" aria-label={`Take back ${rule.rule.slug} ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={TAKE_BACK_TITLE} onClick={() => void panel.report.reopenViolation(rule, violation)}>
+      <button className="ghost-button" aria-label={`Take back ${rule.rule.slug} ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={TAKE_BACK_TITLE} onClick={() => void panel.report.reopenViolation(rule, listed)}>
         Take back
       </button>
     </li>
@@ -135,7 +137,7 @@ export function AcceptedViolationsView({ panel }: { panel: ReportPanel }) {
       <summary>{countOf(report.acceptedCount, 'accepted violation')} left out</summary>
       <ul>
         {report.accepted.flatMap(rule =>
-          rule.violations.map((violation, index) => <AcceptedViolationView key={`${rule.fidelity.slug}/${rule.rule.slug}/${violation.location}-${violation.line}-${index}`} panel={panel} rule={rule} violation={violation} />),
+          rule.violations.map((listed, index) => <AcceptedViolationView key={`${rule.fidelity.slug}/${rule.rule.slug}/${listed.violation.location}-${listed.violation.line}-${index}`} panel={panel} rule={rule} listed={listed} />),
         )}
       </ul>
     </details>

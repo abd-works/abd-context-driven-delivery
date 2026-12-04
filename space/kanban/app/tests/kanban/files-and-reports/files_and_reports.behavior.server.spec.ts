@@ -43,7 +43,7 @@ class FilesAndReportsAdapterDriver implements FilesDriver, ReportsDriver {
   }
 
   async failingLineOf(ticket: string, fidelity: string): Promise<number> {
-    return (await this.progress(ticket, fidelity).report()).rules[0]?.violations[0]?.line ?? 0
+    return (await this.progress(ticket, fidelity).report()).rules[0]?.violations[0]?.violation.line ?? 0
   }
 }
 

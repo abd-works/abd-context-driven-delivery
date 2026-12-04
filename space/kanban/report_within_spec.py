@@ -21,7 +21,7 @@ def _report() -> Report:
 
 
 def _messages(report: Report) -> list[str]:
-    return [violation.message for rule in report.rules for violation in rule.violations]
+    return [listed.violation.message for rule in report.rules for listed in rule.violations]
 
 
 with description("the violations a report finds in one file or folder") as self:

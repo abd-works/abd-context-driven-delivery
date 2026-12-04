@@ -25,12 +25,6 @@ export type TileBar = {
   hasViolations: boolean
 }
 
-// A tile can hold several fidelities: its link opens the report of the one left with violations, else the first report.
-function reportOf(progress: FidelityProgressClient[]): FidelityProgressClient | undefined {
-  const reported = progress.filter(entry => entry.reportFile)
-  return reported.find(entry => entry.state === 'violations') ?? reported[0]
-}
-
 function chipFaceOf(tile: Tile, choice: FormatChoiceData): ChipFace {
   const { made, offered } = choice
   const isOn = choice.is_chosen
@@ -85,6 +79,14 @@ export class TileActionsClient {
     return ticket.work.progressOn(tile.fidelities)[0]?.toJSON()
   }
 
+  // A stage head's link opens the report of the fidelity Python names for the stage's work; a tile's, its one
+  // fidelity's latest report.
+  private reportedOn(ticket: TicketClient, tile: Tile): FidelityProgressClient | undefined {
+    if (tile.place !== headPlace(tile.stage.name)) return ticket.work.progressOn(tile.fidelities).find(progress => progress.reportFile)
+    const reported = ticket.work.workIn(tile.stage)?.reported
+    return reported ? ticket.work.progressNamed(reported.fidelity.slug) : undefined
+  }
+
   // Python says which actions have something to work on; Render waits for output to convert.
   private allows(ticket: TicketClient, work: BarWork | undefined, action: string): boolean {
     return !ticket.isLocked && Boolean(work?.allowed_actions.includes(action))
@@ -107,7 +109,7 @@ export class TileActionsClient {
       // Validate runs in the chat.
       validateOff: !this.chat.canSend || !this.allows(ticket, work, 'validate'),
       validate,
-      report: reportOf(ticket.work.progressOn(tile.fidelities)),
+      report: this.reportedOn(ticket, tile),
       hasViolations: validate.text !== '',
     }
   }
