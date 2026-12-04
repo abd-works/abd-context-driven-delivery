@@ -5,12 +5,12 @@ import type { BacklogItemOverviewData, BoardOverviewData, BoardPracticeData } fr
 import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
 import type { TicketData } from '@cdd/space/kanban/ticket'
 
-import type { ChatBarJson, FormatChoiceJson } from '../../types'
+import type { ChatBarJson } from '../../types'
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { callTool } from '../shared/cdd-tool'
 import { debugCommandOf } from '../shared/debug-command'
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { FormatGroupData, GuidanceSelectionData } from '@cdd/space/session/session'
 
 import { FidelityProgressClient, PracticeDotClient } from './fidelity-progress-client'
 import { currentGuidance } from './guidance-client'
@@ -162,8 +162,8 @@ export class ChatBarClient {
   }
 
   // The format chips: each format group the selected fidelities offer, selected or not, as the session holds them.
-  get formatChoices(): FormatChoiceJson[] {
-    return (this.guidance?.formats ?? []).map(format => ({ label: format.label, formats: format.formats, offered: format.offered, made: 0, is_chosen: format.is_selected }))
+  get formatChoices(): FormatGroupData[] {
+    return this.guidance?.formats ?? []
   }
 
   // Every fidelity of the shown stage, its practice on or off for the session: the Files app shows a toggle for each

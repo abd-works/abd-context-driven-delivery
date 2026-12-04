@@ -594,9 +594,9 @@ function FormatTogglesView({ page }: { page: FilesPage }) {
         <button
           key={format.label}
           type="button"
-          className={`format-toggle ${format.is_selected ? 'is-chosen' : 'is-not-made'}`}
-          aria-pressed={format.is_selected}
-          title={`${format.label}: offered by ${format.offered}; ${format.is_selected ? 'selected, press to show every format' : 'press to show only the formats selected'}`}
+          className={`format-toggle ${format.is_chosen ? 'is-chosen' : 'is-not-made'}`}
+          aria-pressed={format.is_chosen}
+          title={`${format.label}: offered by ${format.offered}; ${format.is_chosen ? 'selected, press to show every format' : 'press to show only the formats selected'}`}
           onClick={() => void page.guidance.toggle('format', format.label)}
         >
           {formatGlyphOf(format.label)}

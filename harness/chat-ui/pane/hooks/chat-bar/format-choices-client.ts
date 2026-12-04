@@ -1,10 +1,11 @@
-import type { FormatChoiceJson } from '../../types'
+import type { FormatGroupData } from '@cdd/space/session/session'
+
 import type { ChatBarClient } from './chat-bar-client'
 
 // The format chips beside the action button: each format group the selected fidelities offer, selected or not, as the
 // session's guidance selection holds them (ChatBarClient.formatChoices), the same chips the Files app shows; and the
 // group a press is filtering by now, whose chip shows the busy wheel until the answer lands.
-export type FormatChips = { choices: FormatChoiceJson[]; filtering: string; wheel: string }
+export type FormatChips = { choices: FormatGroupData[]; filtering: string; wheel: string }
 
 const FORMAT_PART = 'format:'
 

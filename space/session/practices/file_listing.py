@@ -44,7 +44,7 @@ class FileListing:
     @cached_property
     def _chosen_groups(self) -> list:
         """The format groups selected among those the fidelities the selection covers and those listed offer."""
-        return [group for group in self._selection.format_groups_with(self.listed) if group.is_selected]
+        return [group for group in self._selection.format_groups_with(self.listed) if group.is_chosen]
 
     def of_fidelity(self, slug: str, format: str, entry: FileEntry) -> FileEntry:
         """entry, a file fidelity slug declares in format: listed while slug is listed and format is selected, or no

@@ -33,7 +33,7 @@ const OVERVIEW = { project: 'shop', is_clone: true, folder: FOLDER, practices: [
 // Seed: the session's guidance selection, offering the markdown group, as session.guidance_selection answers it.
 const selection = (version: number, isChosen: boolean) => ({
   version, is_stage_chosen: false, stages: [], covered_stages: [], practices: [], fidelities: [], commands: {},
-  formats: [{ label: 'markdown', offered: 1, formats: ['markdown'], is_selected: isChosen }],
+  formats: [{ label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: isChosen }],
 })
 
 /** A chat in FOLDER, with CDD installed there, whose session offers the markdown chip, and whose toggle answers only

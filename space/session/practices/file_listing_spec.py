@@ -20,8 +20,8 @@ def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, 
     were chosen, whether each practice is selected, the fidelities of the practices selected in every stage (those it
     covers when none are given), and the format groups selected that a fidelity it does not cover offers, by slug. Each
     group is labelled by its first format."""
-    groups = [SimpleNamespace(label=group[0], formats=group, is_selected=True) for group in formats or []]
-    offered_groups = {slug: [SimpleNamespace(label=group[0], formats=group, is_selected=True) for group in each] for slug, each in (offered or {}).items()}
+    groups = [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in formats or []]
+    offered_groups = {slug: [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in each] for slug, each in (offered or {}).items()}
     return SimpleNamespace(
         fidelities=fidelities,
         formats=groups,

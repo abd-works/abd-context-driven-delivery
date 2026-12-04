@@ -112,8 +112,8 @@ class PracticeSelection:
 class FormatGroup:
     """One group of formats some fidelities offer, such as markdown, code, or a diagram's drawio and whiteboard, as each
     of them works in it in the session: chosen while every one of them has a format of the group chosen, and for a
-    diagram every format of it the fidelity writes. The chat bar's format chips read it as it is, and an action bar's
-    chips (*FormatChoice*, space/kanban) each show one."""
+    diagram every format of it the fidelity writes. It is the one format chip: the chat bar's chips read it as it is, and
+    an action bar's chip (*FormatChoice*, space/kanban) is one with how many of its fidelities have made a file in it."""
 
     def __init__(self, label: str, offering: list[FidelityGuidance]) -> None:
         self._label = label
@@ -151,7 +151,7 @@ class FormatGroup:
 
     @property
     @data_field
-    def is_selected(self) -> bool:
+    def is_chosen(self) -> bool:
         """Whether the group is chosen for every fidelity offering it."""
         return all(fidelity.session_output.formats.is_chosen_from(self.in_group(fidelity)) for fidelity in self._offering)
 
@@ -271,7 +271,7 @@ class GuidanceSelection:
         any other works in the format each fidelity keeps."""
         named = " ".join(fidelity.slug for fidelity in fidelities)
         session = self._session.session_file_from_project
-        formats = list(dict.fromkeys(name for group in FormatGroup.every(fidelities) if group.is_selected for name in group.formats))
+        formats = list(dict.fromkeys(name for group in FormatGroup.every(fidelities) if group.is_chosen for name in group.formats))
         taking = {action.name for action in ACTION_CATALOGUE.taking_formats}
         chosen = f" format={','.join(formats)}" if formats else ""
         return {
@@ -298,7 +298,7 @@ class GuidanceSelection:
         offered = {
             "stage": lambda: [(stage.name, stage.is_selected) for stage in self.stages],
             "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
-            "format": lambda: [(group.label, group.is_selected) for group in self.formats],
+            "format": lambda: [(group.label, group.is_chosen) for group in self.formats],
         }[part]()
         if name not in [each for each, _ in offered]:
             raise UnknownSelectionName(part, name, [each for each, _ in offered])
@@ -342,7 +342,7 @@ class GuidanceSelection:
         chosen: dict[tuple[str, str], list[str]] = {}
         for label, group in groups.items():
             is_chosen = label in formats
-            if group.is_selected == is_chosen:
+            if group.is_chosen == is_chosen:
                 continue
             for fidelity in group.offering:
                 key = (fidelity.practice_guidance.key, fidelity.name)

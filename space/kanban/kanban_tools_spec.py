@@ -24,6 +24,8 @@ from harness.installation.ide_layout import IdeLayout  # noqa: E402
 from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from harness.installation.json_file import JsonFileUnreadable  # noqa: E402
+from space.kanban.format_choice import FormatChoice
+from space.session.practices.guidance_selection import FormatGroup
 from space.kanban.backlog_item import BacklogItem  # noqa: E402
 from space.kanban.board import Stage  # noqa: E402
 from space.kanban.card_name import NAME_LENGTH_LIMIT, BacklogItemTakenError, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError  # noqa: E402
@@ -1077,6 +1079,10 @@ with description("the board tools") as self:
 
             with it("should show the chip of its default format chosen until a person chooses"):
                 expect([chip["label"] for chip in self.chips if chip["is_chosen"]]).to(equal(["markdown"]))
+
+            # One chip shape: the chat bar's chip (FormatGroup) and how many fidelities have made a file in it.
+            with it("should send each chip as the format group the chat bar shows, with what it has made"):
+                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["formats", "is_chosen", "label", "made", "offered"])))
 
             with context("that turns the diagram chip on"):
                 with before.all:

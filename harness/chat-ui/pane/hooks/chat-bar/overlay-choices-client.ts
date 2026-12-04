@@ -1,7 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { OverlayChoiceJson, OverlayChoicesJson } from '../../types'
+import type { OverlayChoiceData } from '@cdd/space/kanban/ticket'
+
+import type { OverlayChoicesJson } from '../../types'
 import { shownAsFailure } from '../error-display/failure-client'
 import { callTool } from '../shared/cdd-tool'
 import type { ChatBarClient } from './chat-bar-client'
@@ -12,12 +14,12 @@ import type { ChatBarClient } from './chat-bar-client'
 // pane/types/index.d.ts.
 const overlayChoices = atom({ plugin: 'cdd-board', key: 'overlayChoices' } as const, { ticket: '', choices: [], isOpen: false } as OverlayChoicesJson)
 
-export type OverlayChips = { ticket: string; choices: OverlayChoiceJson[]; chosen: OverlayChoiceJson[]; isOpen: boolean }
+export type OverlayChips = { ticket: string; choices: OverlayChoiceData[]; chosen: OverlayChoiceData[]; isOpen: boolean }
 
 // The overlays as last read for the session the bar shows; drawing only reads.
 export async function currentOverlayChips($: EngineInterface, chatBar: ChatBarClient): Promise<OverlayChips> {
   const held = (await read($, overlayChoices)) ?? { ticket: '', choices: [], isOpen: false }
-  const choices = held.ticket === chatBar.sessionName ? held.choices : []
+  const choices = held.ticket === chatBar.sessionName ? (held.choices as OverlayChoiceData[]) : []
   return { ticket: chatBar.sessionName, choices, chosen: choices.filter(choice => choice.is_chosen), isOpen: held.isOpen && choices.length > 0 }
 }
 
@@ -30,7 +32,7 @@ let isReadSinceLoad = false
 export async function loadOverlayChoices($: EngineInterface, chatBar: ChatBarClient): Promise<void> {
   const held = await read($, overlayChoices)
   if (!chatBar.sessionName || (isReadSinceLoad && held?.ticket === chatBar.sessionName)) return
-  const choices = await callTool<OverlayChoiceJson[]>($, 'ticket.overlay_choices', { ticket: chatBar.sessionName })
+  const choices = await callTool<OverlayChoiceData[]>($, 'ticket.overlay_choices', { ticket: chatBar.sessionName })
   await update($, overlayChoices, () => ({ ticket: chatBar.sessionName, choices, isOpen: false }))
   isReadSinceLoad = true
 }
@@ -59,7 +61,7 @@ export async function toggleOverlay($: EngineInterface, chips: OverlayChips, pat
   const chosen = chips.chosen.map(choice => choice.pattern)
   const overlays = chosen.includes(pattern) ? chosen.filter(each => each !== pattern) : [...chosen, pattern]
   try {
-    const choices = await callTool<OverlayChoiceJson[]>($, 'ticket.choose_overlays', { ticket: chips.ticket, overlays })
+    const choices = await callTool<OverlayChoiceData[]>($, 'ticket.choose_overlays', { ticket: chips.ticket, overlays })
     await update($, overlayChoices, held => ({ ...(held ?? { isOpen: true }), ticket: chips.ticket, choices }))
   } catch (failure) {
     await shownAsFailure($, `The overlay ${pattern} was not ${chosen.includes(pattern) ? 'removed' : 'added'}`, `Pressing ${pattern} in the overlay list, calling ticket.choose_overlays`)(failure)

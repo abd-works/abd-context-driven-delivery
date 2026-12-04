@@ -1676,8 +1676,13 @@ with description("a session's guidance selection") as self:
                 record.update = write
 
             with it("should keep both presses, diagram on and markdown off"):
-                chips = {group.label: group.is_selected for group in Sessions(self.repo).current().guidance_selection().formats}
+                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
                 expect(chips).to(equal({"diagram": True, "markdown": False}))
+
+            # The chat bar and an action bar draw one chip, so the selection sends it as an action bar's chip is sent.
+            with it("should send each format chip in the shape of an action bar's, without what it has made"):
+                chip = data_of(Sessions(self.repo).current().guidance_selection().formats[0])
+                expect(sorted(chip)).to(equal(["formats", "is_chosen", "label", "offered"]))
 
         with context("that has a part pressed there is none of"):
             with it("should refuse it, naming the parts"):

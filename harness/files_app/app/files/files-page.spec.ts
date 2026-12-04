@@ -82,11 +82,11 @@ class FakeFilesServer implements CddApi {
   }
 
   private labelsSelected(): string[] {
-    return this.selection().formats.filter(format => format.is_selected).map(format => format.label)
+    return this.selection().formats.filter(format => format.is_chosen).map(format => format.label)
   }
 
   private formatsSelected(): string[] {
-    return this.selection().formats.filter(format => format.is_selected).flatMap(format => format.formats)
+    return this.selection().formats.filter(format => format.is_chosen).flatMap(format => format.formats)
   }
 
   // A press, as Session.toggle_guidance answers it: the one named taken out of those selected, or put in.
@@ -122,8 +122,8 @@ class FakeFilesServer implements CddApi {
       covered_stages: (chosen.length ? chosen : Object.keys(FIDELITIES)).map(name => name.charAt(0).toUpperCase() + name.slice(1)),
       practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key) })),
       formats: [
-        { label: 'markdown', formats: ['markdown'], offered: fidelities.length, is_selected: this.formats.includes('markdown') },
-        { label: 'diagram', formats: ['drawio', 'whiteboard'], offered: fidelities.length, is_selected: this.formats.includes('diagram') },
+        { label: 'markdown', formats: ['markdown'], offered: fidelities.length, is_chosen: this.formats.includes('markdown') },
+        { label: 'diagram', formats: ['drawio', 'whiteboard'], offered: fidelities.length, is_chosen: this.formats.includes('diagram') },
       ],
       fidelities,
     } as GuidanceSelectionData
