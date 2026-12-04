@@ -140,6 +140,14 @@ with description("a class diagram drawn from the knowledge graph") as self:
         with it("should draw an operation that belongs to the class, not to an instance, as static"):
             expect(self.operations["create"].is_static).to(equal(True))
 
+        with it("should draw an operation's statements, as its code writes them, so a render into another language translates them"):
+            expect(self.operations["add_line"].body.text).to(equal("line = Line(product)\nself._lines.append(line)\nreturn line"))
+
+        with it("should draw an operation's statements in the language its code is written in"):
+            from cdd_guidance.practices.source_code.code_body import PYTHON
+
+            expect(self.operations["add_line"].body.language is PYTHON).to(equal(True))
+
     with context("of files the graph holds no class of"):
         with it("should draw nothing"):
             fixture = RuleFixture(CleanEngineering, {_CODE: _ORDER_CODE})

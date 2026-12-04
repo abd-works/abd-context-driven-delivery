@@ -15,6 +15,7 @@ from cdd_guidance.practices.clean_engineering.model.module_context_files import 
 from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.source_code.code_body import CODE_LANGUAGES, CodeBody, CodeLanguage
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -112,7 +113,8 @@ class GraphClassModel:
 
     def _class_of(self, node: Node, order: int) -> OoadClass:
         """The class node holds: what it is for, its stereotypes and bases, its properties, and its operations with
-        their parameters, what each does and calls, and whether it belongs to the class rather than to an instance."""
+        their parameters, what each does and calls, the statements of its body in the language its code is written in, and
+        whether it belongs to the class rather than to an instance."""
         oclass = OoadClass(name=node.name, sequential_order=order, intent=str(_own(node, "description") or ""))
         oclass.stereotypes = list(node.get_fact("stereotypes") or [])
         oclass.bases = list(node.get_fact("bases") or [])
@@ -135,6 +137,7 @@ class GraphClassModel:
         operation.description = str(_own(node, "description") or "")
         operation.is_static = bool(_own(node, "is_static"))
         operation.callees = list(_own(node, "callees") or [])
+        operation.body = CodeBody(str(_own(node, "body_text") or ""), _language_of(node.source.file))
         return operation
 
     def place_of(self, node: Node) -> LinkTarget:
@@ -166,6 +169,12 @@ class GraphClassModel:
     def _named(self, path: Path) -> str:
         """path as the graph names a file: from its source root, with forward slashes."""
         return _posix(os.path.relpath(Path(path).resolve(), self._root))
+
+
+def _language_of(file: str | None) -> CodeLanguage | None:
+    """The language the code at file is written in, by its extension; none for a file no code language writes."""
+    suffix = PurePosixPath(_posix(file)).suffix
+    return next((language for language in CODE_LANGUAGES if suffix in language.suffixes), None)
 
 
 def _own(node: Node, fact: str) -> object:
