@@ -41,9 +41,9 @@ def node_titles(page, kind: str) -> list[str]:
     return sorted(page.locator(f'button.graph-node[title^="{kind} "]').evaluate_all("nodes => nodes.map(node => node.title)"))
 
 
-def metric_titles(entry) -> list[str]:
-    """The metrics shown under one entry of the graph tree, each as its title reads."""
-    return entry.locator('button.graph-node[title^="Metric "]').evaluate_all("nodes => nodes.map(node => node.title)")
+def metrics_said(entry) -> list[str]:
+    """The metrics shown under one entry of the graph tree, each as the graph says it."""
+    return entry.locator('li.graph-entry[data-kind="Metric"] .node-name').all_inner_texts()
 
 
 def filter_to_operations(page) -> None:
@@ -180,13 +180,13 @@ with description("Story: Follow Relationships Under Node In Files App, on a proj
                     open_branches(self.page, "delete")
                     self.delete = self.page.locator("li.graph-entry").filter(has=self.page.locator('button.graph-node[title="Operation delete"]')).last
                     self.delete.get_by_role("button", name="Open metrics", exact=True).first.click()
-                    self.delete.locator('button.graph-node[title^="Metric "]').first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+                    self.delete.locator('li.graph-entry[data-kind="Metric"]').first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
 
                 with it("Then the metrics group holds the lines of Ticket.delete, 5, with the limit 50"):
-                    expect(metric_titles(self.delete)).to(contain("Metric lines in a function: 5, limit 50"))
+                    expect(metrics_said(self.delete)).to(contain("lines in a function: 5, limit 50"))
 
                 with it("And the parameters Ticket.delete takes, 1, with the limit 3"):
-                    expect(metric_titles(self.delete)).to(contain("Metric parameters a function takes: 1, limit 3"))
+                    expect(metrics_said(self.delete)).to(contain("parameters a function takes: 1, limit 3"))
 
 
 with description("Story: Filter Graph By Node Type And Connector In Files App") as self:
