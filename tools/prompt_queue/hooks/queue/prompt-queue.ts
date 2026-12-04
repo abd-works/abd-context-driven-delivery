@@ -905,13 +905,18 @@ function keptInterruptions(before: PromptStep[], after: PromptStep[]): PromptSte
   return [...after, ...before.filter(step => step.text.startsWith(INTERRUPTION_MARK) && !listed.has(step.text))]
 }
 
-/** The agent gave a queued prompt its steps: that is the prompt it took, so it becomes the one being worked, and the
- * task list's next changes follow onto it from those steps. */
+/** The agent gave a queued prompt steps it started: that is the prompt it took, so it becomes the one being worked, and
+ * the task list's next changes follow onto it from those steps. Steps that are all pending only plan a card queued for
+ * later, so the prompt being worked stays as it was, and the chat's task list never finishes steps nobody started. */
 export async function followTakenPrompt($: EngineInterface, call: { prompt?: unknown; steps?: unknown }): Promise<void> {
   if (typeof call.prompt !== 'string' || call.prompt === '') {
     return
   }
   const steps = Array.isArray(call.steps) ? (call.steps as PromptStep[]) : []
+  if (steps.every(step => step.state === 'pending')) {
+    await refreshQueue($)
+    return
+  }
   await update($, askedAbout, () => call.prompt as string)
   await update($, plan, () => steps)
   await refreshQueue($)

@@ -1167,6 +1167,31 @@ test('the prompt the agent gives steps to becomes the one being worked, so its t
 })
 
 
+test('steps planned for a card, none started, leave the prompt being worked as it was', async ($, on) => {
+  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps: [
+    { text: 'Reproduce it', state: 'pending' },
+    { text: 'Fix it', state: 'pending' },
+  ] })
+
+  expect(seeded.stored.askedAbout?.value).toBe('a')
+})
+
+test("a wrapped-up turn leaves pending the steps just planned for a card nobody started", async ($, on) => {
+  const planned = [{ text: 'Reproduce it', state: 'pending' }, { text: 'Fix it', state: 'pending' }]
+  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps: planned }] as Prompt[], true, '', 'a')
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps: planned })
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Done.' })
+
+  expect(seeded.prompts[1]!.steps!.map(step => step.state)).toEqual(['pending', 'pending'])
+})
+
+
 const WITH_STEPS = [
   { id: 'a', text: 'Write the scenarios', steps: [
     { text: 'Read the epic', state: 'done' },
