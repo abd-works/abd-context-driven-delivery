@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.node_filter import Filter
 from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
 
@@ -13,6 +14,7 @@ from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
 if TYPE_CHECKING:
+    from harness.graph.graph import Node
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
@@ -110,6 +112,12 @@ class OpenedStoryMap:
         the story map, already gave one. A name two nodes of one kind carry with different identities is left out, since
         it names neither alone."""
         self._session.session_graph.current()
+        return self._identities_held
+
+    @property
+    def _identities_held(self) -> dict[tuple, str]:
+        """The identity each epic and story carries, by its kind and name, as the session's graph holds them now, made
+        current or not."""
         found: dict[tuple, set[str]] = {}
         for recorded, kind in _KINDS_BY_RECORDED_TYPE.items():
             for node in self._stories.reading.in_graph.nodes(recorded):
@@ -141,12 +149,31 @@ class OpenedStoryMap:
         return shown
 
     @property
-    def session_story_identities(self) -> list[str]:
-        """The identities of the stories the session's ticket links: the part of the map it covers. A `Story:` heading
-        of its idea file that carries no identity yet is linked first to the story of that name the session's knowledge
-        graph holds (``identities_on_graph``), so from then on the ticket covers that story whatever it is renamed to."""
+    def in_scope(self) -> set[str]:
+        """The identities of the part of the map the session's ticket covers: each story it links and each epic above
+        one, as the graph *Filter* keeps them on the session's knowledge graph as the map was shown, which is not made
+        current again for it. Empty when the ticket links no story."""
+        linked = self._session_story_identities
+        if not linked:
+            return set()
+        wanted = Filter(self._session.graph, {"practice": self._stories.key, "types": list(_KINDS_BY_RECORDED_TYPE), "identities": linked})
+        kept = [found.node for found in wanted.collect([self._stories.reading.in_graph.root]) if found.node is not None]
+        return {node.identity for story in kept if story.type == "Story" for node in self._with_epics_above(story) if node.identity}
+
+    def _with_epics_above(self, story: Node) -> list[Node]:
+        """story and each node above it, up to its practice's root."""
+        found = [story]
+        while found[-1].parent is not None:
+            found.append(found[-1].parent)
+        return found
+
+    @property
+    def _session_story_identities(self) -> list[str]:
+        """The identities of the stories the session's ticket links. A `Story:` heading of its idea file that carries no
+        identity yet is linked first to the story of that name the session's knowledge graph holds, so from then on the
+        ticket covers that story whatever it is renamed to."""
         idea = self._session.idea_file
-        idea.link_stories({name: identity for (kind, name), identity in self.identities_on_graph.items() if kind == "Story"})
+        idea.link_stories({name: identity for (kind, name), identity in self._identities_held.items() if kind == "Story"})
         return idea.story_identities
 
     @property
@@ -259,8 +286,8 @@ class UnopenedStoryMap:
         self._story_map = story_map
 
     @property
-    def session_story_identities(self) -> list[str]:
-        return []
+    def in_scope(self) -> set[str]:
+        return set()
 
     def shown(self) -> StoryMap:
         return self._story_map

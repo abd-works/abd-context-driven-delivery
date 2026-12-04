@@ -4,6 +4,8 @@ from expects import be_false, be_true, expect
 from mamba import before, context, description, it
 
 from harness.annotations.annotation import NoCatalog, NoDeploy, noCatalog, noDeploy
+from harness.hooks.hooks import Hook
+from harness.installation.data_class import DataField, Identity
 
 
 class _Shown:
@@ -67,9 +69,6 @@ with description("a class"):
 
 with description("an annotation on an operation"):
     with before.each:
-        from harness.hooks.hooks import Hook
-        from harness.installation.data_class import DataField, Identity
-
         self.Hook, self.DataField, self.Identity = Hook, DataField, Identity
 
         def stop(payload: dict) -> dict:

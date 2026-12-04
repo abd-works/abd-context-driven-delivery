@@ -859,11 +859,11 @@ with description("a validate action on practice guidance") as self:
 
 
 with description("two validate calls running at once on one cdd server") as self:
-    with after.each:
+    with after.all:
         OPEN_PROJECTS.close_all()
 
-    # Actions log to the open session, so each example works on its own project rather than this repository's.
-    with before.each:
+    # Actions log to the open session, so the calls work on a project of their own rather than this repository's.
+    with before.all:
         project = ThrowawayProject().root
         served = Validate()
         self.wrong = []

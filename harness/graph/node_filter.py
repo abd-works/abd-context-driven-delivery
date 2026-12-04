@@ -19,15 +19,16 @@ if TYPE_CHECKING:
 
 class FilterRequest(TypedDict, total=False):
     """What a call to ``graph.return_nodes``, ``graph.explorer_trees``, or ``graph.explorer_branch`` asks the filter
-    for: practice(s), type(s), a name, rules, relationships, whether only violations, path(s), and the format groups a
-    view chose (``formats``, such as ``markdown``, ``code`` or ``diagram``). A key that takes a list also takes one
-    value under its singular name."""
+    for: practice(s), type(s), a name, the identities a view names (``identities``, as every format writes a node's),
+    rules, relationships, whether only violations, path(s), and the format groups a view chose (``formats``, such as
+    ``markdown``, ``code`` or ``diagram``). A key that takes a list also takes one value under its singular name."""
 
     practices: list[str]
     practice: str
     types: list[str]
     type: str
     name: str
+    identities: list[str]
     rules: list[str]
     relationships: list[str]
     violations: bool
@@ -132,8 +133,8 @@ class FilterChoices:
 
 
 class Filter:
-    """The filter one request asks for, made for that request: the practices, node types, name, rules, relationships,
-    violations, paths, and format groups it names. It matches a node, lists a file, and collects the nodes it keeps
+    """The filter one request asks for, made for that request: the practices, node types, name, identities, rules,
+    relationships, violations, paths, and format groups it names. It matches a node, lists a file, and collects the nodes it keeps
     under roots."""
 
     def __init__(self, graph: Graph, request: FilterRequest | None = None) -> None:
@@ -142,6 +143,7 @@ class Filter:
         self.practices = self._listed(request, "practices", "practice")
         self.node_types = self._listed(request, "types", "type")
         self.name = request.get("name") or ""
+        self.identities = set(request.get("identities") or [])
         self.paths = self._listed(request, "paths", "path")
         self.violations = bool(request.get("violations"))
         self.rules = list(request.get("rules") or [])
@@ -153,11 +155,13 @@ class Filter:
         return list(request.get(many) or ([request[one]] if request.get(one) else []))
 
     def matches(self, node: Node) -> bool:
-        """True when the node is of a chosen practice and type, has the chosen name, fails a chosen rule when only
+        """True when the node is of a chosen practice and type, has the chosen name, carries a chosen identity, fails a chosen rule when only
         violations are wanted, sits on a chosen relationship, and lies under a chosen path."""
         if node.type == "Practice" or node.type == node.name:
             return False
         if self.name and node.name != self.name:
+            return False
+        if self.identities and node.identity not in self.identities:
             return False
         if self.node_types and node.type not in self.node_types:
             return False

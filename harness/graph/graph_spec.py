@@ -471,6 +471,18 @@ with description("a graph"):
             with it("should count six stories"):
                 expect(tree_count(self.stories_tree, "Story")).to(equal(6))
 
+            with context("filtered to the identities a view names"):
+                with before.all:
+                    self.named_story = self.stories.reading.in_graph.nodes("Story")[0]
+                    kept = Filter(self.graph, {"practice": "stories", "identities": [self.named_story.carried_identity()]})
+                    self.kept = kept.collect([self.stories.reading.in_graph.root])
+
+                with it("should keep the node carrying a named identity"):
+                    expect([found.node for found in self.kept]).to(equal([self.named_story]))
+
+                with it("should name the nodes above it as the way to it"):
+                    expect(self.kept[0].ancestors).to(contain(self.named_story.parent.node_id))
+
             with it("should include epic, sub-epic, story, scenario, background, step, and example nodes"):
                 expect(
                     {"Epic", "SubEpic", "Story", "Scenario", "Background", "Given", "When", "Then", "Example"}

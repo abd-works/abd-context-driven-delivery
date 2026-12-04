@@ -123,11 +123,12 @@ export class EpicOnPage extends StoryNodeOnPage {
     return [this, ...this.epics.flatMap(deeper => deeper.lanesWithin)]
   }
 
-  // This epic with only the stories scope names, and only the epics that keep one; none when it keeps none.
+  // This epic with only the epics and stories scope names, as the graph's filter kept them: none when scope does not
+  // name it.
   within(scope: ReadonlySet<string>): EpicOnPage | null {
+    if (!scope.has(this.id)) return null
     const epics = this.epics.map(nested => nested.within(scope)).filter((nested): nested is EpicOnPage => nested !== null)
-    const stories = this.stories.filter(story => scope.has(story.id))
-    return epics.length || stories.length ? new EpicOnPage(this.map, this.sentNode, epics, stories, this.depth) : null
+    return new EpicOnPage(this.map, this.sentNode, epics, this.stories.filter(story => scope.has(story.id)), this.depth)
   }
 
   // A new sub-epic, placed before the sub-epic before names, else last.

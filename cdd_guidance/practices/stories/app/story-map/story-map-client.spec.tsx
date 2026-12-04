@@ -17,12 +17,15 @@ import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
 const FILE = '.context/story-map.md'
 // The parts every node of the map is sent with: its graph node's, its file and identity, and its description.
-const node = (identity: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, identity, source: null, practice: 'stories', file: FILE, description_text })
+const node = (identity: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, identity, source: null, practice: 'stories', file: FILE, description_text })
 const SUB_EPIC = 'ep-subep1'
 const story = (identity: string, name: string) => ({ ...node(identity, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [] })
 const OPEN_STORY_UI = 'st-open01'
 const TRACE_STORY = 'st-trace1'
 const INCREMENT = 'in-incr01'
+// The scope the story map sends for a ticket linking the trace story: that story and each epic above it, as the graph's
+// filter keeps them.
+const TRACE_SCOPE = ['ep-epic01', SUB_EPIC, TRACE_STORY].map(identity => ({ file: FILE, identity }))
 // The path a node's own tool is reached at: its kind, its file and its identity.
 const toolPath = (kind: string, identity: string, tool: string) => `/api/${kind}/${encodeURIComponent(FILE)}/${encodeURIComponent(identity)}/${tool}`
 
@@ -153,13 +156,17 @@ describe('the story model the Story UI draws', () => {
   })
 
   it("should draw only the stories the ticket's session names, scoped", () => {
-    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, identity: TRACE_STORY }] }).epicsShown(true)
+    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: TRACE_SCOPE }).epicsShown(true)
     expect(scoped.flatMap(epic => epic.lanes.flatMap(sub => sub.stories.map(each => each.name)))).toEqual(['Trace Story Through Artifacts'])
   })
 
   it('should keep editing a scoped sub-epic through the sub-epic itself', () => {
-    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, identity: TRACE_STORY }] }).epicsShown(true)
+    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: TRACE_SCOPE }).epicsShown(true)
     expect(scoped[0]!.lanes[0]!.id).toBe(SUB_EPIC)
+  })
+
+  it('should draw no epic the scope does not name, though it holds a story the scope names', () => {
+    expect(mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, identity: TRACE_STORY }] }).epicsShown(true)).toEqual([])
   })
 
   it('should draw the whole map when the session names no story', () => {

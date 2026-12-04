@@ -1560,12 +1560,13 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
 
     @property
     @data_field(reference=True)
-    def scope(self) -> List["Story"]:
-        """The stories of this map the session it was opened in links, in the order its ticket links them: the part of
-        the map that session's ticket covers, found by the identity each story carries, each sent by its file and
-        identity. None when the session links no story, or the map was opened in no session."""
-        held = {story.identity: story for story in self.descendants.stories() if story.identity}
-        return [held[identity] for identity in self.opened.session_story_identities if identity in held]
+    def scope(self) -> List["StoryNode"]:
+        """The part of this map the ticket of the session it was opened in covers, in map order: each story the ticket
+        links and each epic above one, as the graph's filter keeps them by the identity each carries
+        (``OpenedStoryMap.in_scope``), each sent by its file and identity. None when the session links no story, or the
+        map was opened in no session."""
+        kept = self.opened.in_scope
+        return [part for part in self.written_parts if isinstance(part, (Epic, Story)) and part.identity in kept]
 
     @property
     def parts(self) -> List["StoryNode"]:

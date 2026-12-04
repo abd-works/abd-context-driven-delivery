@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Iterable, Mapping, Optional
 
+from harness.graph.node_filter import Filter
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode
 
 if TYPE_CHECKING:
@@ -75,7 +76,11 @@ class CanvasGraph:
     def _kept(self, edges: list[Edge]) -> dict[str, Node]:
         """The nodes the canvas carries, by id: the UX map's, the story map's, what each step's edges reach, and each
         class with a card or examples."""
-        ux = [node for node in self._nodes_of(_UX) if self.ux_file is None or (node.source is not None and node.source.file == self.ux_file)]
+        # The UX map file drawn, as the graph's filter lists a file for a view of the graph. Every node of the practices
+        # kept is carried, the UX map's own node and the File nodes among them, which no explorer tree holds, so the
+        # filter's file test is taken, not the nodes it collects from the trees.
+        drawn = Filter(self.graph, {"paths": [self.ux_file]}) if self.ux_file is not None else None
+        ux = [node for node in self._nodes_of(_UX) if drawn is None or (node.source is not None and drawn.lists(node.source.file))]
         stories = list(self._nodes_of(_STORIES))
         kept = {node.node_id: node for node in [*ux, *stories]}
         steps = {node.node_id for node in stories if node.type in ("Given", "When", "Then", "Step")}

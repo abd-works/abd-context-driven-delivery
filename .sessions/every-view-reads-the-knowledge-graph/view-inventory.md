@@ -17,7 +17,7 @@ Ticket every-view-reads-the-knowledge-graph, 2026-11-30. Read from the code on b
 | Whiteboard and drawio renders | `Story.screens` via `shownOn`, but empty on a map read from file text | Story → its file (`StoryMapLinks`); class → its heading (`ClassModelLinks`, by name) |
 | Render action and adapters | BDD's graph adapter; canvas comment anchor → node | Canvas comment node → markdown file/line by walking files; everything else is (i) format conversion |
 
-Only one view filters through the graph's `Filter`: the Files app (its graph view and its callouts). The board, the chat bar, the Story UI and the canvas filter on their own, and none of their filters is a node filter today.
+Every node filter goes through the graph's `Filter` (card 7c138d1bbdb9): the Files and Graph apps through `SessionGraph.viewed` and `FileViewFilter`, the Story UI's ticket scope through `Filter` `identities` on the session's graph as the map was shown (`OpenedStoryMap.in_scope`), and the canvas's UX map file through the filter's file test (`CanvasGraph._kept`). The board and the chat bar hold no node filter: their chips, switches and dots choose the session's guidance selection, which Python sends.
 
 ## 1. Graph app (`harness/graph/app`, `explorer.py`, `file_lines.py`)
 
@@ -69,7 +69,7 @@ The TypeScript apps are thin clients over the Python tools (`cdd-routes.ts:10-13
 | **(ii)** Source lines around a violation | OWN `file.read_text()` | `harness/graph/violation.py:225-231` | `graph.source(node_id)` |
 | **(ii)** Fidelity → files; root files' fidelities; has output; format "made" | OWN declared-path globs, `holds`, `practice.claims` | `practice_session_output.py:526-685`; `ticket_choices.py:44-67`; `format_choice.py:30-68` | nodes' source files by practice and fidelity (`Node.source`, `fidelity_read_at`) |
 | (ii) Violations in a file or folder | OWN `Report.within` | `ticket.py:961-966` | `return_nodes({paths, violations: true})` |
-| Filters: hide practices, practice switch, format chips, accepted violations | OWN | `practice-grid-view.tsx:11-21`; `report.py:393-405` | — (selection, not node filters) |
+| Filters: hide practices, practice switch, format chips, accepted violations | OWN guidance selection and report | `practice-grid-view.tsx:11-21`; `report.py:393-405` | — (selection, not node filters; checked on card 7c138d1bbdb9) |
 
 ## 4. Story editor (Story UI, `cdd_guidance/practices/stories/app`, `stories/model/story_map.py`)
 
@@ -81,7 +81,8 @@ The TypeScript apps are thin clients over the Python tools (`cdd-routes.ts:10-13
 | **(ii)** Increment → stories | OWN thin-slice markdown, name match | `markdown/nodes.py:366`; `story_map.py:504-561` | increment nodes and their story edges (check whether the reading has them) |
 | (ii, minor) Which file opens by default | OWN declared-path glob | `story_map.py:1440-1451` | the file the graph read the map from |
 | Not shown: `names`, `shownOn`, `invokes`, `runBy`, violations | — | — | — |
-| Filters: ticket scope, increments, show scenarios, format toggles | OWN | `story-map-client.ts:44-49`; `story-map-views.tsx:1003-1666` | node filter |
+| Filters: ticket scope | GRAPH `Filter` `identities` (`OpenedStoryMap.in_scope`; `StoryMap.scope` sends each linked story and every epic above it; `EpicOnPage.within` keeps only what it names) | `opened_story_map.py`; `story-map-nodes.ts` | done, card 7c138d1bbdb9 |
+| Filters: increments, show scenarios, format toggles | OWN layout and guidance selection | `story-map-views.tsx:1003-1666` | — (where a story card is drawn, not which nodes) |
 
 ## 5. Chat bar (`harness/chat-ui/pane`)
 
@@ -91,7 +92,7 @@ The TypeScript apps are thin clients over the Python tools (`cdd-routes.ts:10-13
 | Changed-file check | GRAPH validate on the file, after OWN file → fidelity by declared globs | `chat-bar/changed-artifact-client.ts:10-28`; `changed_artifact.py:43-59` | the nodes read from that file |
 | Overlays | GRAPH registry | `chat-bar/overlay-choices-client.ts` | |
 | Sessions, chat name, turns, health | OWN, not graph content | `board-chat/*`; `health/*` | — |
-| Filters: shown stages, practice dots, format chips | OWN | `chat-bar-client.ts:84-172`; `chat-bar-view.tsx:201-215` | — |
+| Filters: shown stages, practice dots, format chips | OWN guidance selection | `chat-bar-client.ts:84-172`; `chat-bar-view.tsx:201-215` | — (selection sent by Python, not node filters; checked on card 7c138d1bbdb9) |
 
 ## 6. Story explorer and design canvas (`cdd_guidance/practices/ux/model/claude_design`, `harness/design_canvas`)
 
@@ -166,4 +167,4 @@ Added 2026-12-03 from the main chat (card b724fbb875ae, Quill). Test runs are no
 4. **`CallCatalog` replaced by `invokes` edges with a call-site line** (both apps).
 5. **Story UI tree from the graph**, story → tests from `places`; increments and ticket scope as edges.
 6. **Board / chat bar file → fidelity from nodes' sources**, `violations_of` and judged findings through the graph.
-7. **One filter:** every view's node filtering sent as the graph's `Filter` (built on the cached graph from cached-knowledge-graph-that-filters-never-rebuild, not rebuilt).
+7. **One filter:** every view's node filtering sent as the graph's `Filter` (built on the cached graph from cached-knowledge-graph-that-filters-never-rebuild, not rebuilt). Done on card 7c138d1bbdb9.

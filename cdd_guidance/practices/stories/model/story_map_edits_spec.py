@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 from functools import cached_property
+from unittest.mock import patch
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -17,6 +18,7 @@ from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.graph_reads import GraphReads
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
@@ -269,6 +271,11 @@ def _named_examples_project() -> tuple[StoryMapProject, dict]:
 def _unmarked(text: str) -> str:
     """text with every identity mark taken off its lines."""
     return re.sub(r" <!-- id:\S+ -->", "", text)
+
+
+def _in_map(identity: str) -> dict:
+    """The part of the story map carrying identity, as a scope sends it: its file and its identity."""
+    return {"file": MAP_FILE, "identity": identity}
 
 
 def _subject(part: dict) -> dict:
@@ -760,12 +767,17 @@ with description("a story map edited through its tools") as self:
     # (S) Open Story UI On Ticket Scope: the story map says which part of it the ticket's session covers.
     with context("opened in a session whose ticket links its stories"):
         with before.all:
-            project = StoryMapProject(SPACED_MAP)
-            project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n\n## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n")
-            self.shown = project.call("story-map.open_in_session")
+            self.project = StoryMapProject(SPACED_MAP)
+            self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n")
+            self.shown = self.project.call("story-map.open_in_session")
 
-        with it("should scope the map to the stories the session links"):
-            expect(self.shown["scope"]).to(equal([{"file": MAP_FILE, "identity": "st-osuis1"}, {"file": MAP_FILE, "identity": "st-oksp01"}]))
+        with it("should scope the map to the stories the session links and the epics above them, in map order"):
+            expect(self.shown["scope"]).to(equal([_in_map("ep-mwfcb1"), _in_map("ep-ipcea1"), _in_map("st-osuis1"), _in_map("st-oksp01")]))
+
+        with it("should answer its scope from the knowledge graph as the map was shown, reading nothing into it again"):
+            loaded = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root))
+            with patch.object(GraphReads, "current", side_effect=AssertionError("the graph was made current again for the scope")):
+                expect([part.identity for part in loaded.scope]).to(equal(["ep-mwfcb1", "ep-ipcea1", "st-osuis1", "st-oksp01"]))
 
     with context("opened in a session whose ticket links a story renamed on the map since"):
         with before.all:
@@ -774,7 +786,7 @@ with description("a story map edited through its tools") as self:
             self.shown = project.call("story-map.open_in_session")
 
         with it("should scope the map to that story under its new name"):
-            expect(self.shown["scope"]).to(equal([{"file": MAP_FILE, "identity": "st-osuis1"}]))
+            expect(self.shown["scope"]).to(equal([_in_map("ep-mwfcb1"), _in_map("ep-ipcea1"), _in_map("st-osuis1")]))
 
     with context("opened in a session whose ticket names a story by a heading with no identity"):
         with before.all:
@@ -783,7 +795,7 @@ with description("a story map edited through its tools") as self:
             self.shown = self.project.call("story-map.open_in_session")
 
         with it("should scope the map to the story of that name on the knowledge graph"):
-            expect(self.shown["scope"]).to(equal([{"file": MAP_FILE, "identity": "st-oksp01"}]))
+            expect(self.shown["scope"]).to(equal([_in_map("ep-mwfcb1"), _in_map("ep-ipcea1"), _in_map("st-oksp01")]))
 
         with it("should link the heading to that story by writing its identity on it"):
             expect(self.project.text(IDEA_FILE)).to(contain("## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n"))
