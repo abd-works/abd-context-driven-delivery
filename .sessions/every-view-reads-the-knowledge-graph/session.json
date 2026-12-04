@@ -11,10 +11,10 @@
       "enabled": false
     },
     "ddd": {
-      "enabled": true
+      "enabled": false
     },
     "ux": {
-      "enabled": true
+      "enabled": false
     },
     "clean_engineering": {
       "enabled": true
@@ -24,6 +24,6 @@
     }
   },
   "guidance": {
-    "version": 1
+    "version": 3
   }
 }
