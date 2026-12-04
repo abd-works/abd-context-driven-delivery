@@ -30,6 +30,7 @@ from cdd_guidance.practices.clean_engineering.measures.checked_measures import C
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import CallLinks, ClassLinks, FieldLinks
+from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
@@ -84,6 +85,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.calls_changed: list[Node] | None = None
         # The files the last read links, worked out once for its linking passes.
         self.relinked_files: RelinkedFiles | None = None
+        # The drawings rendered beside what the last read read, looked for as its files are placed.
+        self._drawn: DrawnDocuments | None = None
 
     @property
     def chosen_tools(self) -> ChosenTools:
@@ -147,12 +150,28 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at, as every practice's node shows them, and for a
         module its card (``.context/module-context.md``), whose words are facts of the module read from its folder, at
-        the fidelity that creates modules."""
+        the fidelity that creates modules. The drawings rendered from them are at the same fidelity (*DrawnDocuments*):
+        a model document's drawio and whiteboard beside it, and the project's drawings of its modules for a module."""
         shown = super().fidelities_shown(node)
         card = str(node.get_fact(CARD_FACT, "") or "") if node.type in FOLDER_TYPES else ""
         if card:
             shown[card] = self.creating_fidelity(node)
-        return shown
+        drawn = self._drawn_documents()
+        if drawn is None:
+            return shown
+        drawings = {drawing: fidelity for file, fidelity in shown.items() for drawing in drawn.beside(file)}
+        if card:
+            drawings.update({drawing: shown[card] for drawing in drawn.of_modules()})
+        return {**drawings, **shown}
+
+    def _drawn_documents(self) -> DrawnDocuments | None:
+        """The drawings rendered beside what this read read, looked for once for each read; none before a read."""
+        root = self.in_graph.source_root
+        if not root:
+            return None
+        if self._drawn is None:
+            self._drawn = DrawnDocuments(Path(root))
+        return self._drawn
 
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class
@@ -161,6 +180,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         measures of those files as facts too; a read of the whole working copy keeps none, because a measuring tool run
         over every file would slow every load of the graph."""
         self.code_index.forget()
+        self._drawn = None
         # The project's choices are read again with each read, so a limit changed in its config holds from the next one.
         self._chosen_tools = None
         with schema_sync_paused():

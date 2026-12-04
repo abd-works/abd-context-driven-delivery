@@ -130,6 +130,29 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should hold the card at the modules fidelity"):
             expect(self.modules.fidelity_of("orders/.context/module-context.md")).to(equal("modules"))
 
+    # The drawings rendered from the modules and from a model document draw the nodes those documents hold, so each is
+    # placed where they are, though no reading reads a drawing.
+    with context("with the modules drawn as a drawio and a whiteboard, and a model document drawn beside it"):
+        with before.all:
+            files = {
+                "orders/.context/module-context.md": "# orders\n\nTakes orders.\n",
+                "orders/order.py": _WITHOUT_BODIES,
+                ".context/modules.drawio": "<mxfile/>",
+                ".context/modules.whiteboard": "{}",
+                ".context/shelf-model.md": "# Shelf model\n\n## Module: src\n\n**Shelf**\n- count: Number\n- stock(book)\n",
+                ".context/shelf-model.drawio": "<mxfile/>",
+                ".context/shelf-model.whiteboard": "{}",
+            }
+            # The fixture is kept, since its folder holds the drawings and goes when it does.
+            self.drawn_fixture = RuleFixture(CleanEngineering, files)
+            self.drawn = self.drawn_fixture.practice.reading.fidelity_files
+
+        with it("should hold the drawings of the modules at the modules fidelity"):
+            expect(self.drawn.of("modules")).to(equal([".context/modules.drawio", ".context/modules.whiteboard", "orders", "orders/.context/module-context.md"]))
+
+        with it("should hold the drawings of the model document at the model fidelity"):
+            expect([file for file in self.drawn.of("model") if file.startswith(".context/")]).to(equal([".context/shelf-model.drawio", ".context/shelf-model.md", ".context/shelf-model.whiteboard"]))
+
     # A bounded context the domain model heads first is one node; the map that heads it again is a file it is written in.
     with context("with a domain model and a bounded-context map that both head one bounded context"):
         with before.all:
