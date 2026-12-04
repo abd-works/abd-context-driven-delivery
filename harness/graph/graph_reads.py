@@ -55,7 +55,9 @@ class GraphReads:
     refresh, and a write each run alone: calls in one session can arrive at once, so a caller that chooses what to read
     first holds ``changing`` while it chooses and reads. A refresh that fails leaves the graph stale (``stale_because``),
     and the next load, refresh, hold of the whole working copy, or current reads it whole again and says why, so no call
-    is answered from the old graph or a partial one.
+    is answered from the old graph or a partial one. An after-edit check's refresh is the exception: it reads just the
+    edited files and leaves the graph stale, since a whole read takes minutes and a failed one would be started again by
+    every edit.
 
     Each read keeps the graph's manifest (``graph.manifest``, CDR 0005 §2) true to what the graph holds: a read made
     current, or a saved graph held, sets it; a refresh hashes the files it reads again before reading them; a read of
@@ -315,7 +317,9 @@ class GraphReads:
 
     def _carry_out_joined(self, joined: JoinedRefresh) -> None:
         """Carry out joined, unless a refresh that joined it already has: one refresh of every waiting check's files,
-        then each check's own nodes written at its file. A refresh that arrives from now on waits for the next one."""
+        then each check's own nodes written at its file. A refresh that arrives from now on waits for the next one. On a
+        stale graph it refreshes just those files and leaves the graph stale: an after-edit check never reads the whole
+        working copy, which takes minutes, and a whole read that failed is not started again by every edit (#135)."""
         with self._joining:
             if joined.taken:
                 return
@@ -325,9 +329,9 @@ class GraphReads:
         checks = joined.checks
         try:
             if len(checks) == 1:
-                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart))
+                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
                 return
-            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart))
+            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
             for check in checks:
                 check.write(self._graph)
         except Exception as failure:
@@ -354,13 +358,14 @@ class GraphReads:
         graph.build.run(BuildTask(BuildStep.READ, apart=apart))
         return len(graph.scope.edited_files or [])
 
-    def _refresh(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None) -> GraphLoaded:
+    def _refresh(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None, keeps_stale: bool = False) -> GraphLoaded:
         """Read again the files at paths in the graph's folder, and the files a practice reads together with them; when
         task checks files, write the nodes read from the files it names, whether or not anything was refreshed. The
-        graph then holds manifest, when a check made it, else its own with the files read again hashed before the read."""
+        graph then holds manifest, when a check made it, else its own with the files read again hashed before the read.
+        A stale graph is read whole again instead, unless the refresh keeps it stale, refreshing just those files."""
         graph = self._graph
         scope = graph.scope.refreshing(paths)
-        if scope.named and graph.practices.chosen and self._stale_because is not None:
+        if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
             return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:
             report_progress(f"Refreshing {len(scope.named)} files")

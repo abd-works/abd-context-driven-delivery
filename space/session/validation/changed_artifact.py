@@ -64,12 +64,18 @@ class ChangedArtifact:
         the session's graph refreshes just the file, never reading the whole working copy first, so the check after each
         edit stays quick however large the session's roots are. While another call changes the session's graph, the
         check never waits for it: it answers at once that it is put off, and runs once that change ends, apart from the
-        call (*PutOffChecks*), so a burst of edits holds no server thread behind one refresh (defect #121)."""
-        if self._session.graph.reads.changing.is_held_elsewhere:
+        call (*PutOffChecks*), so a burst of edits holds no server thread behind one refresh (defect #121). A check
+        that finds the graph free takes it once for the whole check, its first refresh and each validate's, so no other
+        call takes it between them and leaves the check waiting (defect #135)."""
+        changing = self._session.graph.reads.changing
+        if not changing.take_if_free():
             self._session.put_off_checks.add(self._path, self._call)
             self._put_off = PUT_OFF
             return self
-        return self.check_now()
+        try:
+            return self.check_now()
+        finally:
+            changing.release()
 
     def check_now(self) -> ChangedArtifact:
         """Run the check, waiting for the session's graph when another call is changing it. The edit may have made the

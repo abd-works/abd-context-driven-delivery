@@ -86,6 +86,60 @@ class GraphChanging:
         self._thread.join()
 
 
+class ChangingAfterFirstRefresh:
+    """Another call that starts changing the session's graph once the check's first refresh is done, as the put-off
+    checks' thread did between an after-edit check's two refreshes (defect #135): it takes the graph's changing lock
+    from another thread when it can, and keeps it for seconds. The check's refreshes are carried out as asked."""
+
+    def __init__(self, session, seconds: float) -> None:
+        self._seconds = seconds
+        self._started: threading.Thread | None = None
+        reads = session.graph.reads
+        refreshes = reads.refreshed
+
+        def refreshed(paths, checked, apart=False, joins=False) -> None:
+            refreshes(paths, checked, apart, joins)
+            if self._started is None:
+                self._start(reads.changing)
+
+        reads.refreshed = refreshed
+
+    def _start(self, changing) -> None:
+        held = threading.Event()
+        self._started = threading.Thread(target=self._hold, args=(changing, held), daemon=True)
+        self._started.start()
+        # Long enough for the other call to take the lock when it is free.
+        held.wait(0.2)
+
+    def _hold(self, changing, held) -> None:
+        with changing:
+            held.set()
+            time.sleep(self._seconds)
+
+    def let_go(self) -> None:
+        if self._started is not None:
+            self._started.join()
+
+
+class StaleGraph:
+    """A session's graph left stale by a refresh whose build failed, as a worker that exited did (defect #135)."""
+
+    def __init__(self, session, path: str) -> None:
+        build = session.graph.build
+        runs = build.run
+
+        def fails(task: BuildTask, state=None) -> None:
+            raise RuntimeError("the graph's worker exited with code 1")
+
+        build.run = fails
+        try:
+            session.graph.reads.refresh([path], apart=False)
+        except RuntimeError:
+            pass
+        finally:
+            build.run = runs
+
+
 def reports_once_checked(project, session, seconds: float = 120.0) -> int:
     """The reports written once the checks the session put off are done, or when seconds have passed."""
     deadline = time.monotonic() + seconds
@@ -234,3 +288,48 @@ with description("ChangedArtifact") as self:
 
         with it("should check the file once the graph is changed, saving its report"):
             expect(self.reports_after).to(equal(1))
+
+    # Defect #135: an after-edit check passed the put-off gate, then waited over ten minutes on the graph's lock, which
+    # the put-off checks' thread took between the check's first refresh and its validate's refresh.
+    with context("whose session's graph another call starts changing after the check's first refresh"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            session = checkout_flow_of(self.project)
+            other_call = ChangingAfterFirstRefresh(session, seconds=3.0)
+            started = time.monotonic()
+            self.checked = session.check_changed_artifact(STORY_MAP)
+            self.seconds = time.monotonic() - started
+            other_call.let_go()
+
+        with after.all:
+            self.project.close()
+
+        with it("should never wait for the other call, holding the graph for the whole check"):
+            expect(self.seconds).to(be_below(1.0))
+
+        with it("should run that fidelity's graph rules on the file"):
+            expect(self.checked.checked).to(equal(["stories-story-map"]))
+
+    # Defect #135: once a refresh failed, every after-edit check read the whole working copy again in the worker, for
+    # many minutes, and a whole read that failed was started again by the next edit.
+    with context("whose session's graph a failed refresh left stale"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            StaleGraph(self.session, STORY_MAP)
+            self.builds = BuildsAsked(self.session)
+            self.checked = self.session.check_changed_artifact(STORY_MAP)
+
+        with after.all:
+            self.project.close()
+
+        with it("should refresh only the edited file, never reading the whole working copy"):
+            expect(self.builds.steps).to(equal(["refresh", "refresh"]))
+
+        with it("should run that fidelity's graph rules on the file"):
+            expect(self.checked.checked).to(equal(["stories-story-map"]))
+
+        with it("should keep the graph stale, so the next whole read reads it again"):
+            expect(self.session.graph.reads.stale_because is not None).to(be_true)
