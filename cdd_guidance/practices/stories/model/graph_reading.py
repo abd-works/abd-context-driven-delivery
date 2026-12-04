@@ -31,7 +31,7 @@ from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -148,12 +148,18 @@ class StoriesReading(PracticeReading):
         or a file one of its nodes was read from: a story takes its scenarios from its story tests and its place from
         the map, so a refresh of one of them reads them all, as the load did. A story map reads with it, too, the story
         files its stories are written in (``_story_files_of``), so a graph that held none of them, such as one a render
-        of the map refreshes with only the map, links its stories to their files. A refresh of any other file reads
-        none."""
+        of the map refreshes with only the map, links its stories to their files; and a thin slice reads with it the
+        story map beside it, whose stories its increments deliver, and that map's story files. A refresh of any other
+        file reads none."""
         held = self._files_held()
         if not any(path in held or self._is_story_file(path) for path in files):
             return []
-        return sorted(held.union(*(self._story_files_of(path) for path in files if is_story_map_file(path))))
+        maps = {path for path in files if is_story_map_file(path)} | {found for found in map(self._map_beside, files) if found is not None}
+        return sorted(held.union(maps, *(self._story_files_of(path) for path in maps)))
+
+    def _map_beside(self, path: Path) -> Path | None:
+        """The story map nearest the thin slice at path; none when path is no thin slice, or no map is beside it."""
+        return StoryMapFiles(path.parent).nearest() if path.name in THIN_SLICING_FILES else None
 
     def _story_files_of(self, story_map: Path) -> set[Path]:
         """The files the stories of the map at story_map are written in: the markdown scenarios files and the story tests
@@ -170,8 +176,8 @@ class StoriesReading(PracticeReading):
 
     def _is_story_file(self, path: Path) -> bool:
         """Whether Stories reads the file at path: a story map, a story's scenarios in markdown, or a story test in a
-        code format the practice reads."""
-        if is_story_map_file(path) or path.name.endswith(STORY_FILE_SUFFIXES):
+        code format the practice reads, or a thin slice beside a story map."""
+        if is_story_map_file(path) or path.name.endswith(STORY_FILE_SUFFIXES) or path.name in THIN_SLICING_FILES:
             return True
         return any(reader.is_story_file(path.as_posix()) for reader in self._story_files().code_readers)
 

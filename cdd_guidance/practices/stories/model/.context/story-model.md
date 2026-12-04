@@ -143,13 +143,15 @@ The map a Stories file was read as, in its format's classes, made to say what th
 
 ## GraphStoryMap
 
-The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what a render that draws links draws (*StoriesFormats.graph_drawn*). Each node sits at the path a read of one file by itself gives it, so an edit made on it names the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
+The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what every render of Stories files draws (*StoriesFormats.drawn_for*): a render into a format that draws links, of story tests in code, of scenarios files to code, and of a thin slice to a drawing. Each node sits at the path a read of one file by itself gives it, so an edit made on it names the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
 
 + GraphStoryMap(tree: StoryTree, paths: list[Path], project: Path)
 	// the files, or the folders whose files, the map is made of
 ----
 + story_map(): StoryMap
 	// the epics, sub-epics, stories, scenarios, steps and example rows the file holds, from the nodes' child lists and facts, each part made by GraphStoryParts; each story's acceptance tests from its places (`StoryTree.story_tests`); on a story map file, the increments of the thin slice beside it from the `increments` and `stories` edges
++ on_their_map(): StoryMap
+	// the stories the files write, each under every epic above it up to the map's own epics, as a render from story tests in code or of scenarios files to code draws them, naming each story test's folders for its epic and sub-epic
 
 ## GraphStoryParts
 

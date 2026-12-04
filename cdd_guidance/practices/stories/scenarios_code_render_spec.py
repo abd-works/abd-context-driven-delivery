@@ -34,8 +34,9 @@ _SCENARIOS = """## Story: Add Book To Cart
 _ADD_BOOK_PYTHON = "story_tests/fill-cart/add-books/add-book-to-cart/add_book_to_cart_story.test.py"
 
 
+# Each project is written and each render made once; the examples only read what the render answered.
 with description("the scenarios files of one sub-epic, in a project whose story map holds other epics") as self:
-    with before.each:
+    with before.all:
         self.project = Path(tempfile.mkdtemp())
         (self.project / ".context").mkdir()
         (self.project / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
@@ -48,7 +49,7 @@ with description("the scenarios files of one sub-epic, in a project whose story 
         self.fidelity = stories.fidelities.current
 
     with context("that are rendered to Python by their folder"):
-        with before.each:
+        with before.all:
             self.files = self.fidelity.render_files("python", ["story_tests/fill-cart/add-books"], "markdown").content
 
         with it("should write the story's test in its own folder, under the epic and sub-epic the map gives it"):
@@ -61,7 +62,7 @@ with description("the scenarios files of one sub-epic, in a project whose story 
             expect(self.files[_ADD_BOOK_PYTHON]).not_to(contain("Change Cart Line Quantity"))
 
     with context("that are rendered to TypeScript by one file"):
-        with before.each:
+        with before.all:
             named = ["story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"]
             self.files = self.fidelity.render_files("typescript", named, "markdown").content
 
@@ -77,7 +78,7 @@ def _fidelity_in(project: Path, name: str):
 
 
 with description("the story tests of Pack Orders, in a project with their story map") as self:
-    with before.each:
+    with before.all:
         self.project = Path(tempfile.mkdtemp())
         for file, text in {".context/story-map.md": PACK_ORDERS_STORY_MAP, **PACK_ORDERS_FILES["typescript"]}.items():
             path = self.project / file
@@ -86,7 +87,7 @@ with description("the story tests of Pack Orders, in a project with their story 
 
     # Exploratory testing, r3-sparky-07: a render of one shared story file wrote a story test for every story of the map.
     with context("whose shared story file alone is rendered to Python"):
-        with before.each:
+        with before.all:
             named = ["story_tests/fulfil-order/pack-orders/pack-orders.story.shared.ts"]
             self.files = _fidelity_in(self.project, "acceptance_tests").render_files("python", named, "typescript").content
 
@@ -94,7 +95,7 @@ with description("the story tests of Pack Orders, in a project with their story 
             expect(list(self.files)).to(equal(["story_tests/fulfil-order/pack-orders/cancel-order/cancel_order_story.test.py"]))
 
     with context("that are rendered to markdown scenarios by their folder"):
-        with before.each:
+        with before.all:
             fidelity = _fidelity_in(self.project, "scenarios")
             self.declared = fidelity.declared
             self.files = fidelity.render_files("markdown", ["story_tests"], "typescript").content

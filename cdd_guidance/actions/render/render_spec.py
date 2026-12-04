@@ -280,13 +280,16 @@ with description("Render"):
         results = Render().render(_STORIES, format="markdown", paths=str(folder), source="sketch")
         expect(Path(results[0].path).read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
+    # A render draws the story tests on their map from the knowledge graph of the session its practice works in.
     with it("should read the story tests in a folder under their story map"):
         folder = Path(tempfile.mkdtemp(prefix="render-story-tests-"))
         (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         story_test = folder / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
         story_test.mkdir(parents=True)
         (story_test / "browse_product_catalog_story.test.py").write_text(_STORY_TEST, encoding="utf-8")
-        rendered = Stories(fidelity="scenarios").fidelities.current.render_files("markdown", str(folder), "python")
+        stories = Stories(fidelity="scenarios")
+        stories.work_in(Sessions(folder).named("main").practice("stories"))
+        rendered = stories.fidelities.current.render_files("markdown", "manage-customer-orders", "python")
         expect(str(rendered.content)).to(contain("Scenario: Show the products in stock"))
 
     # Every link comes from a session's knowledge graph, so a render in no session has none to draw, and says so.

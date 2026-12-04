@@ -62,6 +62,16 @@ class GraphStoryMap:
             shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
         return shown
 
+    def on_their_map(self) -> StoryMap:
+        """The stories the files write, each under every epic above it on the story map, up to the map's own epics: the
+        map a render from story tests in code, or of scenarios files to code, draws, which names each story test's
+        folders for its epic and sub-epic. A story the map does not hold sits under the sub-epic its file's other
+        stories sit in, else under one named for the folder the file sits in."""
+        shown = StoryMap()
+        kept = self._kept(to_the_top=True)
+        shown.epics.extend(self._with_unplaced([self._epic(top, kept) for top in self._tops(kept)], kept))
+        return shown
+
     def _with_unplaced(self, tops: list[Epic], kept: set[str]) -> list[Epic]:
         """tops with the stories the scenarios file writes that the story map does not hold, which the graph keeps
         under no epic: under the sub-epic its other stories sit in, else under a sub-epic named for the folder the file
@@ -104,9 +114,9 @@ class GraphStoryMap:
 
     ## which nodes the file holds
 
-    def _kept(self) -> set[str]:
-        """The ids of the nodes written in the files and of the nodes above each, up to the nearest epic; each file a
-        node is written in is held."""
+    def _kept(self, to_the_top: bool = False) -> set[str]:
+        """The ids of the nodes written in the files and of the nodes above each, up to the nearest epic, or to the
+        map's own epics when to_the_top; each file a node is written in is held."""
         kept: set[str] = set()
         for node in self._tree.stories.in_graph.nodes():
             written = self._files_written(node)
@@ -116,7 +126,7 @@ class GraphStoryMap:
             above: Node | None = node
             while above is not None and above.node_id not in kept:
                 kept.add(above.node_id)
-                above = None if self._tree.is_epic(above) else self._edges.direct_parent(above)
+                above = None if self._tree.is_epic(above) and not to_the_top else self._edges.direct_parent(above)
         return kept
 
     def _written_here(self, node: Node) -> bool:

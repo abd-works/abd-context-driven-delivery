@@ -14,6 +14,7 @@ from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStor
 from cdd_guidance.practices.stories.stories import Stories
 from harness.drawio import DrawioFile
 from harness.markdown.format import Format
+from space.session import Sessions
 
 _STORY_MAP = """# Story Map — Bookshop
 
@@ -120,12 +121,16 @@ def _lanes(read) -> list:
 
 with description("a thin slice written in thin-slice.md beside its story map") as self:
     with before.each:
-        self.context = Path(tempfile.mkdtemp()) / ".context"
+        project = Path(tempfile.mkdtemp())
+        self.context = project / ".context"
         self.context.mkdir()
         (self.context / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
         (self.context / "thin-slice.md").write_text(_THIN_SLICE, encoding="utf-8")
         self.story_map = MarkdownStoryMap().parse(_STORY_MAP)
-        self.fidelity = Stories(fidelity="story_map").fidelities.current
+        # A render draws the thin slice the knowledge graph of the session its practice works in holds.
+        stories = Stories(fidelity="story_map")
+        stories.work_in(Sessions(project).named("main").practice("stories"))
+        self.fidelity = stories.fidelities.current
 
     with context("that is rendered to drawio"):
         with before.each:

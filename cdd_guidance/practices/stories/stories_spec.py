@@ -195,7 +195,7 @@ with description("Stories"):
                 story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
                 stories = Stories(fidelity="scenarios")
                 stories.work_in(Sessions(self.root).named("main").practice("stories"))
-                self.model = stories.formats.read("tests", RenderRequest(Format("markdown"), source=Format("python")))
+                self.model = RenderRequest.from_files(stories.fidelities.current, "drawio", ["tests/story-map.md"], "markdown").drawn
 
             with after.all:
                 import shutil
@@ -205,17 +205,8 @@ with description("Stories"):
             with it("should read the stories on that project's map"):
                 expect([story.name for story in self.model.descendants.stories()]).to(equal(["Open Board"]))
 
-            with it("should name each story's file from that project's root"):
-                expect([str(story.source.file) for story in self.model.descendants.stories()]).to(equal(["tests/story-map.md"]))
-
-        with context("that works in no session, so it has no project to name paths from"):
-            with it("should refuse to read story tests by a relative path rather than read them from the host's own folder"):
-                from cdd_guidance.practices.stories.stories_formats import PracticeOutsideSession
-
-                request = RenderRequest(Format("markdown"), source=Format("python"))
-                expect(lambda: Stories(fidelity="story_map").formats.read("tests", request)).to(
-                    raise_error(PracticeOutsideSession)
-                )
+            with it("should link each story to its entry in that project's map"):
+                expect([story.node_links.entry.path.resolve() for story in self.model.descendants.stories()]).to(equal([(self.root / "tests" / "story-map.md").resolve()]))
 
     # A module imported under two names loads twice, and an object made by one copy fails isinstance against the other.
     with context("that renders through a format adapter"):

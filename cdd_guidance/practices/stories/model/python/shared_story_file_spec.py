@@ -10,6 +10,7 @@ from mamba import after, before, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.python.python_story_map import PythonStoryMap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session import Sessions
 
 _EXAMPLES = '''\
 from dataclasses import dataclass
@@ -114,7 +115,9 @@ with description("a Python shared story file"):
         with before.all:
             folder = _project()
             root = Path(folder.name)
+            # A render draws the story map the knowledge graph of the session its practice works in holds.
             practice = PRACTICE_CATALOGUE.create("stories", fidelity="scenarios")
+            practice.work_in(Sessions(root).named("main").practice("stories"))
             paths = [str(root / "shop" / "edit-ticket-text.story.shared.py"), str(root / "story-map.md")]
             # The render answers a scenarios file for each story; the examples read them one after another.
             self.markdown = "\n".join(practice.fidelities.current.render_files("markdown", paths, "python").content.values())

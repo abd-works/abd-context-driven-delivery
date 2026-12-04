@@ -509,7 +509,7 @@ class PracticeFormats:
         if not drawn and not kept:
             return request
         session.graph.refresh([str(file) for file in [*drawn, *kept]], CALLS_BEING_ANSWERED.current)
-        return replace(request, drawn=self.drawn_in(session.graph, drawn) if drawn else None, held=self.drawn_in(session.graph, kept) if kept else None)
+        return replace(request, drawn=self.drawn_for(request.format, session.graph, drawn) if drawn else None, held=self.drawn_in(session.graph, kept) if kept else None)
 
     def _drawn_files(self, files: list[Path], request: RenderRequest) -> list[Path]:
         """files, when request draws the model the graph holds of them; else none."""
@@ -536,6 +536,11 @@ class PracticeFormats:
         """The model graph, the session's knowledge graph, holds of files, each part carrying the links its node gives
         it; none for a practice whose formats draw no link, as here."""
         return None
+
+    def drawn_for(self, format: Format, graph: Any, files: list[Path]) -> ObjectModel | None:
+        """The model graph holds of files as a render into format draws it: the model ``drawn_in`` gives, here, for a
+        practice that draws every render of the files alike."""
+        return self.drawn_in(graph, files)
 
     def unlinked_parts(self, model: ObjectModel) -> list[str]:
         """The parts of model, drawn from the graph, that carry no link, since no node is written at their place; none
@@ -600,7 +605,7 @@ class PracticeFormats:
     def _document_of(self, content: RenderContent, source: Format) -> SourceDocument | None:
         """content as the document a drawing rendered from it keeps: text in source; none for an object model, guidance,
         or the files of a code format."""
-        if not isinstance(content, str) or not content.strip() or not source:
+        if not isinstance(content, str) or not content.strip() or not source or source.is_code:
             return None
         return SourceDocument(source, content)
 

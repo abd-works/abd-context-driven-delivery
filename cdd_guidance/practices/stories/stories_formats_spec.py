@@ -1,0 +1,148 @@
+"""Mamba spec: a render of Stories files takes the story map the session's knowledge graph holds of them. Story tests
+in code and scenarios files rendered to code are drawn on their map, under every epic above their stories; a thin slice
+drawn as a diagram is drawn from the increments the graph holds of the map beside it. No render reads the files for a
+story map of its own."""
+
+import tempfile
+from pathlib import Path
+
+from expects import be_a, be_none, equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.stories.model.fixtures.pack_orders_project import PACK_ORDERS_FILES, PACK_ORDERS_STORY_MAP
+from cdd_guidance.practices.stories.stories import Stories
+from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
+from harness.guidance.practice_formats import RenderRequest
+from space.session import Sessions
+
+_STORY_MAP = """# Story Map — Bookshop
+
+# (E) Fill Cart
+## (E) Add Books
+### (S) Customer --> Add Book To Cart
+### (S) Customer --> Change Cart Line Quantity
+# (E) Check Out
+## (E) Place Order
+### (S) Customer --> Submit Order
+"""
+
+_SCENARIOS = """## Story: Add Book To Cart
+
+### Scenario: Add a first book
+
+*Given* the Cart is empty
+*When* the Customer adds Tiny Tales
+*Then* the Cart holds Tiny Tales
+"""
+
+_THIN_SLICE = """# Thin slicing
+
+## Increments
+
+### Increment 1: Walking skeleton
+
+**Stories in this increment:**
+
+- *Add Book To Cart*
+- *Submit Order*
+
+### Increment 2: Quantities
+
+**Stories in this increment:**
+
+- *Change Cart Line Quantity*
+"""
+
+
+def _project(files: dict) -> Path:
+    project = Path(tempfile.mkdtemp())
+    for file, text in files.items():
+        path = project / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return project
+
+
+def _fidelity_in(project: Path, name: str):
+    """The Stories fidelity called name, working in a session of project, whose graph a render draws from."""
+    stories = Stories(fidelity=name)
+    stories.work_in(Sessions(project).named("main").practice("stories"))
+    return stories.fidelities.current
+
+
+def _paths(story_map) -> list:
+    """Each story of story_map as the names of the epics above it and its own name."""
+    found = []
+
+    def walk(epic, above):
+        for sub in epic.epics:
+            walk(sub, [*above, epic.name])
+        found.extend([*above, epic.name, story.name] for story in epic.stories)
+
+    for epic in story_map.epics:
+        walk(epic, [])
+    return found
+
+
+def _lanes(story_map) -> list:
+    return [(increment.name, [story.name for story in increment.stories]) for increment in story_map.increments]
+
+
+with description("a render of Stories files in a session") as self:
+    with context("of a scenarios file of one sub-epic, to Python"):
+        with before.all:
+            project = _project({".context/story-map.md": _STORY_MAP, "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS})
+            self.request = RenderRequest.from_files(_fidelity_in(project, "scenarios"), "python", ["story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"], "markdown")
+
+        with it("should draw the story the graph holds of the file under every epic the map puts it in, and no other story"):
+            expect(_paths(self.request.drawn)).to(equal([["Fill Cart", "Add Books", "Add Book To Cart"]]))
+
+    with context("of a scenarios file of one sub-epic, to drawio"):
+        with before.all:
+            project = _project({".context/story-map.md": _STORY_MAP, "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS})
+            self.request = RenderRequest.from_files(_fidelity_in(project, "scenarios"), "drawio", ["story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"], "markdown")
+
+        with it("should draw the file's sub-epic as a read of the file by itself holds it"):
+            expect(_paths(self.request.drawn)).to(equal([["Stories", "Add Books", "Add Book To Cart"]]))
+
+    with context("of story tests in code, by their folder, to markdown"):
+        with before.all:
+            project = _project({".context/story-map.md": PACK_ORDERS_STORY_MAP, **PACK_ORDERS_FILES["typescript"]})
+            self.request = RenderRequest.from_files(_fidelity_in(project, "scenarios"), "markdown", ["story_tests"], "typescript")
+
+        with it("should draw each story the tests hold under every epic the map puts it in"):
+            expect(_paths(self.request.drawn)).to(equal([["Fulfil Order", "Pack Orders", "Pack Order"], ["Fulfil Order", "Pack Orders", "Cancel Order"]]))
+
+    with context("of one shared story file in code, to Python"):
+        with before.all:
+            project = _project({".context/story-map.md": PACK_ORDERS_STORY_MAP, **PACK_ORDERS_FILES["typescript"]})
+            named = ["story_tests/fulfil-order/pack-orders/pack-orders.story.shared.ts"]
+            self.request = RenderRequest.from_files(_fidelity_in(project, "acceptance_tests"), "python", named, "typescript")
+
+        with it("should draw only the story that file holds"):
+            expect(_paths(self.request.drawn)).to(equal([["Fulfil Order", "Pack Orders", "Cancel Order"]]))
+
+    with context("of a thin slice beside its story map, to drawio"):
+        with before.all:
+            project = _project({".context/story-map.md": _STORY_MAP, ".context/thin-slice.md": _THIN_SLICE})
+            self.fidelity = _fidelity_in(project, "story_map")
+            self.request = RenderRequest.from_files(self.fidelity, "drawio", [".context/thin-slice.md"], "markdown")
+
+        with it("should draw the thin slice the graph holds"):
+            expect(self.request.drawn).to(be_a(ThinSlicedMap))
+
+        with it("should draw each increment as the stories of the map it delivers"):
+            expect(_lanes(self.request.drawn.story_map)).to(equal([("Walking skeleton", ["Add Book To Cart", "Submit Order"]), ("Quantities", ["Change Cart Line Quantity"])]))
+
+        with it("should hand a render's worker process the same thin slice"):
+            formats = self.fidelity.practice_guidance.formats
+            handed = formats.drawn_from_order(formats.drawn_order(self.request.drawn), self.request)
+            expect(_lanes(handed.story_map)).to(equal(_lanes(self.request.drawn.story_map)))
+
+    with context("of a thin slice beside its story map, to markdown"):
+        with before.all:
+            project = _project({".context/story-map.md": _STORY_MAP, ".context/thin-slice.md": _THIN_SLICE})
+            self.request = RenderRequest.from_files(_fidelity_in(project, "story_map"), "markdown", [".context/thin-slice.md"], "markdown")
+
+        with it("should draw no thin slice"):
+            expect(isinstance(self.request.drawn, ThinSlicedMap)).to(equal(False))
