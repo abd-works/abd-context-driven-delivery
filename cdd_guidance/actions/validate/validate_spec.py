@@ -171,6 +171,20 @@ with description("a validate action on practice guidance") as self:
             validate = lambda: self.action.validate(guidance=["stories-story-map"], rule="no-such-rule")
             expect(validate).to(raise_error(UnknownRule, contain("verb-noun-format")))
 
+    # From pml-web: its pml_mern overlay's persistence-wraps-mid-tier-calls was refused as rule=, so checking that one
+    # rule needed a whole validate.
+    with context("with a rule named that a pattern the session overlays adds"):
+        with before.each:
+            self.action.session.choose_overlays(["lern_domain_driven"])
+
+        with it("should check that rule alone"):
+            report = self.action.validate(guidance=["clean-engineering-code"], rule="node-tier-uses-node-suffix")
+            expect(report).to(contain("Evaluate the current context against this rule (node-tier-uses-node-suffix)"))
+
+        with it("should leave the practice's own rules out"):
+            report = self.action.validate(guidance=["clean-engineering-code"], rule="node-tier-uses-node-suffix")
+            expect(report).not_to(contain("Evaluate the current context against this rule (hide-inner-details)"))
+
     with context("with a fidelity active"):
         with it("should pass that fidelity's rules with the shared rules"):
             guidance = SamplePracticeGuidance(format="markdown", fidelity="sketch")

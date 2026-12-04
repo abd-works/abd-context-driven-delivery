@@ -66,26 +66,6 @@ class ChatLaunch:
             server.wait()
 
 
-class StubbedLaunch:
-    """The chat bar's part of a press with no server started: an app that is not running gets its command recorded,
-    and its throwaway app answers on its port from this process."""
-
-    def __init__(self, apps: list) -> None:
-        self._apps = apps
-        self.started: list[tuple[list[str], str]] = []
-
-    def opened(self, app: dict, report: Any) -> dict:
-        """The app as the side panel opens it: launched first when it was not running."""
-        if app["status"] == "running":
-            return app
-        self.started.append((app["server"]["command"], app["server"]["folder"]))
-        next(throwaway for throwaway in reversed(self._apps) if throwaway.example.label == app["label"]).listen()
-        return next(listed for listed in report()["apps"] if listed["label"] == app["label"])
-
-    def end(self) -> None:
-        """Each throwaway app stops answering when it closes."""
-
-
 class DomainTier:
     """*App* and *ServerHealth* on a throwaway project, with nothing between a step and the domain. The project keeps
     sessions, as the Graph app's and the Story UI's calls work in the session open in it (`app_call`). A press launches
@@ -102,7 +82,7 @@ class DomainTier:
         project = sessions_project.root
         ports = None if self._starts_servers else ThrowawayPorts()
         apps = [] if ports is None else [ThrowawayApp(AppExample(app.label, app.page), ports) for app in APPS.registered]
-        chat = ChatLaunch() if self._starts_servers else StubbedLaunch(apps)
+        chat = ChatLaunch()
         report = lambda: data_of(ServerHealth.load(project=project).report())  # noqa: E731
         return SimpleNamespace(
             project=project,

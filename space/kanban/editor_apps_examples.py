@@ -105,9 +105,22 @@ class ThrowawayPorts(PortProbe):
         self._listening.discard(port)
 
 
+class ListeningServer(AppServer):
+    """An app server whose start answers on its stand-in port from this process instead of running its script, so an
+    app opened on stand-in ports is started, as App.open starts one, with no process and no real socket."""
+
+    def __init__(self, script: NodeScript, ports: tuple[int, ...], machine: ThrowawayPorts) -> None:
+        super().__init__(script, ports, machine)
+        self._machine = machine
+
+    def _start_detached(self) -> None:
+        for port in self.ports:
+            self._machine.listen(port)
+
+
 class ThrowawayApp:
     """An app of the example's label in a throwaway folder on a free port, registered in place of the real one. Given
-    ports, it answers on them rather than on a real socket."""
+    ports, it answers on them rather than on a real socket, and starting its server answers on them too."""
 
     def __init__(self, example: AppExample, ports: ThrowawayPorts | None = None, npm: Npm | None = None) -> None:
         self.example = example
@@ -117,8 +130,9 @@ class ThrowawayApp:
         self._ports = ports
         self._replaced = App.load(example.label)
         self._listener: socket.socket | None = None
-        server = AppServer(NodeScript(self.folder, "serve.js"), (self.port,), ports)
-        self.app = App(example.label, AppPackage(self.folder, npm=self.npm), AppPage(server, example.page)).register()
+        script = NodeScript(self.folder, "serve.js")
+        self._server = AppServer(script, (self.port,)) if ports is None else ListeningServer(script, (self.port,), ports)
+        self.app = App(example.label, AppPackage(self.folder, npm=self.npm), AppPage(self._server, example.page)).register()
         self.write_code(FOUND_DEPENDENCY, SERVE)
 
     def write_code(self, dependency: str, server: str) -> None:
@@ -156,11 +170,14 @@ class ThrowawayApp:
         return f"http://127.0.0.1:{self.port}{self.example.page}"
 
     def close(self) -> None:
-        """Put the real app back and remove the folder."""
+        """Stop the server opening it started, put the real app back and remove the folder: App.open starts a server
+        on its own, past whoever opened it, so a real one would otherwise outlive the scenario."""
         if self._listener is not None:
             self._listener.close()
         if self._ports is not None:
             self._ports.close(self.port)
+        else:
+            self._server.stop()
         self._replaced.register()
         shutil.rmtree(self.folder, ignore_errors=True)
 
