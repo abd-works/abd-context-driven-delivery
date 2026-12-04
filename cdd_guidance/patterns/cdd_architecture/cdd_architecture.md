@@ -39,11 +39,13 @@ The components and their edges are drawn in [cdd_architecture.drawio](cdd_archit
 
 ### Reads of a model's text that stay
 
-Three reads of a model's text stay outside the readings, each for a reason:
+These reads of a model's text stay outside the readings, each for a reason. `PracticeFormats.read` lists the same ones:
 
-- **Format conversion of in-process text**: converting text an action was handed, such as a pasted story map, into another format holds no file the graph reads.
-- **The worker process**: a render or a graph build that runs in a worker holds no graph of its own, so it reads the drawing or document it was handed in the practice's format.
+- **The document kept beside a drawn model**: when a render draws the model the graph holds, the text of the document a drawing keeps, or of the file the render writes over, is still read, because its lines that no node holds, such as front matter and prose, come back with the render.
+- **Format conversion of in-process text**: converting text an action was handed, such as a pasted story map, or a render in no session, holds no file the graph reads.
+- **The worker process**: a render or a graph build that runs in a worker holds no graph of its own, so it reads the drawing or document it was handed in the practice's format, and takes each part's place from the order it is handed.
 - **Sketches**: a sketch is not one of a practice's files, so no reading holds it.
+- **UX views and canvas pages**: a UX front-end view converted to the other view format is code no reading models as a UX map, and a Claude Design canvas's prototype pages beside its `canvas.json` are read with it as the canvas's own content.
 
 The graph still lists each one as an `ArchModelParse` node; validate shows it, and the reason above is the answer.
 

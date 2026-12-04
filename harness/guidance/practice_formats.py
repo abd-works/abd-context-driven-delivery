@@ -571,8 +571,9 @@ class PracticeFormats:
         holds (front matter, prose) come back with the render (``_document_drawn_from``, ``_document_of``); a worker
         process, which holds no graph, reads it in the same format classes the graph's reading uses and takes each part's
         place from the order it is handed (``drawn_from_order``); and it is parsed only for a source the graph reads no
-        model from: a render in no session, a sketch, a UX front-end view converted to the other view format, or a
-        Claude Design canvas's pages beside its canvas.json (``UxFormats.read``)."""
+        model from: in-process text an action was handed, a render in no session, a sketch, a UX front-end view converted to the other view format, or a
+        Claude Design canvas's pages beside its canvas.json (``UxFormats.read``). The CDD architecture pattern lists the
+        same reads (``cdd_architecture.md``, Reads of a model's text that stay)."""
         if self.graph_holds_code and request.drawn is not None and request.source_format.is_code:
             return request.drawn
         return document_in(self._practice.session, "", paths)
