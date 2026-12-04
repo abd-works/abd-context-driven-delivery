@@ -6,7 +6,7 @@ story map of its own."""
 import tempfile
 from pathlib import Path
 
-from expects import be_a, be_none, equal, expect
+from expects import be_a, contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.pack_orders_project import PACK_ORDERS_FILES, PACK_ORDERS_STORY_MAP
@@ -146,3 +146,19 @@ with description("a render of Stories files in a session") as self:
 
         with it("should draw no thin slice"):
             expect(isinstance(self.request.drawn, ThinSlicedMap)).to(equal(False))
+
+
+with description("a story map drawing read back in a session") as self:
+    with before.all:
+        project = _project({".context/story-map.md": _STORY_MAP})
+        self.fidelity = _fidelity_in(project, "story_map")
+        drawn = self.fidelity.render_files("drawio", [".context/story-map.md"], "markdown").content
+        (project / ".context" / "story-map.drawio").write_text(drawn, encoding="utf-8")
+        self.request = RenderRequest.from_files(self.fidelity, "markdown", [".context/story-map.drawio"], "drawio")
+        self.markdown = self.request.render().content
+
+    with it("should draw the story map the graph read from the drawing"):
+        expect(_paths(self.request.drawn)).to(equal([["Fill Cart", "Add Books", "Add Book To Cart"], ["Fill Cart", "Add Books", "Change Cart Line Quantity"], ["Check Out", "Place Order", "Submit Order"]]))
+
+    with it("should write the map back as the markdown the drawing keeps"):
+        expect(self.markdown).to(contain("# Story Map — Bookshop"))

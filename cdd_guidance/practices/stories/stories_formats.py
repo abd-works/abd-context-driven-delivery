@@ -47,6 +47,9 @@ class StoriesFormats(PracticeFormats):
     # The graph's reading of Stories keeps the whole story map its story tests in code write, so a render from them
     # converts the map the graph drew and never reads the code.
     graph_holds_code = True
+    # The graph's reading of Stories reads a story map drawn in draw.io as a map of its own, so a drawing read back
+    # draws the map the graph read from it. A board it does not read draws nothing from the graph, and is read as text.
+    graph_reads_drawings = True
 
     @property
     def adapter_settings(self) -> dict[str, Any]:
