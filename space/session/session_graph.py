@@ -171,7 +171,7 @@ class SessionGraph:
         folder = self.graph.folder
         paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        formats = [group.label for group in self._session.guidance.formats if group.is_selected]
+        formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
         return {**chosen, "practices": practices, "paths": paths, "formats": formats}
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
