@@ -157,3 +157,29 @@ with description("the supported Python check") as self:
         with it("should parse under the oldest Python it is meant for, so any Python can run the check"):
             source = _MODULE.read_text(encoding="utf-8")
             expect(lambda: __import__("ast").parse(source, feature_version=(3, 8))).not_to(raise_error(SyntaxError))
+
+
+_PYPROJECT = """[project]
+dependencies = [
+  "lizard>=1.26",
+  # a comment between them
+  "radon>=6",
+  "markitdown[docx,pdf]>=0.1.8",
+  "pywin32>=310; sys_platform == 'win32'",
+  "pyobjc>=10; sys_platform == 'darwin'",
+]
+"""
+
+
+with description("the packages CDD needs, checked in the Python the cdd server runs on") as self:
+    with it("should name each dependency pyproject lists that the Python does not hold"):
+        missing = supported_python.missing_packages(_PYPROJECT, {"radon", "markitdown"}, "win32")
+        expect(missing).to(equal(["lizard", "pywin32"]))
+
+    with it("should leave out a dependency whose marker names another platform"):
+        missing = supported_python.missing_packages(_PYPROJECT, {"lizard", "radon", "markitdown", "pywin32"}, "win32")
+        expect(missing).to(equal([]))
+
+    with it("should match a package's name with no regard to case, dashes or underscores"):
+        missing = supported_python.missing_packages('[project]\ndependencies = ["Faiss_CPU>=1.8"]\n', {"faiss-cpu"}, "linux")
+        expect(missing).to(equal([]))
