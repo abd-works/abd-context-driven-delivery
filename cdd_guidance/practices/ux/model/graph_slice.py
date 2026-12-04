@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from cdd_guidance.practices.ux.model.nodes import screen_reference
+from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -69,69 +69,15 @@ class UxGraphSlice:
         }
 
     def ux_map_of(self, file: str) -> "JsonUxMap":
-        """The map read from file as a UX map, followed from its node on the graph (``map_document``); a map with no
-        screens when the graph holds none read from file."""
+        """The map read from file as a UX map of the json format, made by following the graph's edges from the map's
+        node (*FollowedMap*): its screens with their regions, controls and interactions, its transitions, content types,
+        navigation components and context, each node with its facts and the stories, scenarios and steps its edges
+        show, each step with the state on its edge. The json format writes it with its own records, so a map kept as a
+        slice or written nested draws the same; a map with no screens when the graph holds none read from file."""
         from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 
-        return JsonUxMap().parse(self.map_document(file))
-
-    def map_document(self, file: str) -> dict:
-        """The map read from file as the json format's nested document, made by following the graph's edges from the
-        map's node: each screen (``screens``) with its facts and the stories, scenarios and steps its edges show, each
-        step with the state on its edge, then its regions, controls and interactions. The canvas draws a map from it, so
-        a map kept as a slice or written nested draws the same."""
         maps = [node for node in self.part.nodes("UxMap") if node.source is not None and node.source.file == file]
-        if not maps:
-            return {}
-        ux_map = maps[0]
-        document = {"name": ux_map.name, "scope": ux_map.get_fact("scope") or "",
-                    "position_settings": list(ux_map.get_fact("position_settings") or []),
-                    **{name: ux_map.get_fact(name) for name in _CANVAS_FACTS if ux_map.get_fact(name)},
-                    "screens": [self._screen_record(screen) for screen in self._children("screens", ux_map)]}
-        return document
-
-    def _children(self, kind: str, node: Node) -> list:
-        return sorted((edge.child for edge in self.graph.edges.from_parent(kind, node)), key=_written_order)
-
-    def _screen_record(self, screen: Node) -> dict:
-        facts = screen.facts
-        record = {name: facts.get(name) for name in ("slug", "layout", "description", "image", "prototype", "view") if facts.get(name)}
-        record.update({"type": screen.type, "identity": screen.identity, "name": screen.name, **self._served(screen)})
-        if facts.get("state"):
-            record["state"] = dict(facts["state"])
-        record["domain_terms"] = list(facts.get("domain_terms") or [])
-        record["regions"] = [{"type": region.type, "identity": region.identity, "name": region.name, "area": region.get_fact("area") or "",
-                              "controls": [self._control_record(control) for control in self._children("controls", region)]}
-                             for region in self._children("regions", screen)]
-        return record
-
-    def _control_record(self, control: Node) -> dict:
-        facts = control.facts
-        record = {"type": control.type, "identity": control.identity, "name": control.name,
-                  "control_type": facts.get("control_type") or "", "label": facts.get("label") or "",
-                  "bound_field": facts.get("bound_field") or "", "states": list(facts.get("states") or []), **self._served(control)}
-        record["interactions"] = [{"type": interaction.type, "identity": interaction.identity, "name": interaction.name,
-                                   "trigger": interaction.get_fact("trigger") or "", "effect": interaction.get_fact("effect") or "",
-                                   "destination": screen_reference(next((edge.child for edge in self.graph.edges.from_parent("destination", interaction)), None))}
-                                  for interaction in self._children("interactions", control)]
-        return record
-
-    def _served(self, node: Node) -> dict:
-        """What node shows, by the key every json map writes, from its edges; each state a step's edge keeps."""
-        from cdd_guidance.practices.stories.model.story_tree import StoryTree
-
-        def keys(kind: str) -> list:
-            return [StoryTree.key_of(edge.child) for edge in self.graph.edges.from_parent(kind, node)]
-
-        states = []
-        for edge in self.graph.edges.from_parent("showsSteps", node):
-            state = json.loads(edge.facts["state"][0]) if "state" in edge.facts else None
-            examples = json.loads(edge.facts["example_states"][0]) if "example_states" in edge.facts else {}
-            rows = {row.name: kept for row_id, kept in examples.items() for row in [self.graph.node(row_id)] if row is not None}
-            entry = {"step": StoryTree.key_of(edge.child), **({"state": state} if state is not None else {}), **({"examples": rows} if rows else {})}
-            if len(entry) > 1:
-                states.append(entry)
-        return {"story_keys": keys("shows"), "scenario_keys": keys("showsScenarios"), "step_keys": keys("showsSteps"), "step_states": states}
+        return FollowedMap(self.graph, maps[0]).ux_map() if maps else JsonUxMap.create()
 
     def text_of(self, file: str) -> str:
         return json.dumps(self.of_file(file), indent=2, ensure_ascii=False) + "\n"
@@ -186,3 +132,104 @@ def _line_naming(lines: list[str], node_id: str) -> int:
     written = f'"node_id": {json.dumps(node_id, ensure_ascii=False)}'
     return next((number for number, line in enumerate(lines, start=1) if written in line), 1)
 
+
+
+class FollowedMap:
+    """A UX map of the json format made from one map's node on a graph by following its edges, each node made as the
+    json format's own node with the facts the graph keeps on it."""
+
+    def __init__(self, graph: Graph, map_node: Node) -> None:
+        self.graph = graph
+        self.map_node = map_node
+        self.screens: dict[str, Screen] = {}
+
+    def ux_map(self) -> "JsonUxMap":
+        from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+
+        node = self.map_node
+        ux_map = JsonUxMap.create(name=node.name)
+        ux_map.identity = node.identity
+        ux_map.scope = node.get_fact("scope") or ""
+        ux_map.position_settings = list(node.get_fact("position_settings") or [])
+        for name in _CANVAS_FACTS:
+            setattr(ux_map, name, node.get_fact(name) or ({} if name != "theme" else ""))
+        for context in self._children("context", node):
+            ux_map.context.identity = context.identity
+            ux_map.context.notes = list(context.get_fact("notes") or [])
+            ux_map.context.invariants = list(context.get_fact("invariants") or [])
+        screen_nodes = self._children("screens", node)
+        for order, screen_node in enumerate(screen_nodes):
+            screen = self._made(ux_map.screen_type, screen_node, order)
+            self.screens[screen_node.node_id] = screen
+            ux_map.append_screen(screen)
+        for screen_node in screen_nodes:
+            self._fill_screen(self.screens[screen_node.node_id], screen_node, ux_map)
+        for order, transition_node in enumerate(self._children("transitions", node)):
+            transition = self._made(ux_map.transition_type, transition_node, order)
+            transition.trigger, transition.nav_type = transition_node.get_fact("trigger") or "", transition_node.get_fact("nav_type") or "action"
+            ux_map.transitions.append(transition.joining(self._screen_at("from", transition_node), self._screen_at("to", transition_node)))
+        for order, content_node in enumerate(self._children("contentTypes", node)):
+            content_type = self._made(ux_map.content_type_type, content_node, order)
+            content_type.hierarchy = content_node.get_fact("hierarchy") or ""
+            content_type.key_actions = list(content_node.get_fact("key_actions") or [])
+            ux_map.content_types.append(content_type)
+        for order, nav_node in enumerate(self._children("navComponents", node)):
+            nav = self._made(ux_map.nav_component_type, nav_node, order)
+            nav.ux_type = nav_node.get_fact("ux_type") or ""
+            nav.destinations = [self.screens[edge.child.node_id] for edge in self.graph.edges.from_parent("destinations", nav_node)
+                                if edge.child.node_id in self.screens]
+            ux_map.nav_components.append(nav)
+        return ux_map
+
+    def _fill_screen(self, screen: Screen, node: Node, ux_map: "JsonUxMap") -> None:
+        for name in ("slug", "layout", "description", "image", "prototype", "view"):
+            setattr(screen, name, node.get_fact(name) or "")
+        screen.state = dict(node.get_fact("state") or {})
+        screen.domain_terms = list(node.get_fact("domain_terms") or [])
+        screen.chrome_of = self._screen_at("chromeOf", node)
+        self._show(screen, node)
+        for order, region_node in enumerate(self._children("regions", node)):
+            region = self._made(ux_map.region_type, region_node, order)
+            region.area = region_node.get_fact("area") or ""
+            for control_order, control_node in enumerate(self._children("controls", region_node)):
+                region.append_control(self._control(control_node, control_order, ux_map))
+            screen.append_region(region)
+
+    def _control(self, node: Node, order: int, ux_map: "JsonUxMap") -> Control:
+        control_type = ux_map.story_demo_control_type if node.type == StoryDemoControl._semantic_type_name else ux_map.control_type
+        control = self._made(control_type, node, order)
+        control.control_type, control.label = node.get_fact("control_type") or "", node.get_fact("label") or ""
+        control.bound_field = node.get_fact("bound_field") or ""
+        control.states = list(node.get_fact("states") or [])
+        self._show(control, node)
+        for interaction_order, interaction_node in enumerate(self._children("interactions", node)):
+            interaction = self._made(Interaction, interaction_node, interaction_order)
+            interaction.trigger, interaction.effect = interaction_node.get_fact("trigger") or "", interaction_node.get_fact("effect") or ""
+            interaction.destination = self._screen_at("destination", interaction_node)
+            control.append_interaction(interaction)
+        return control
+
+    def _show(self, served: ServesStories, node: Node) -> None:
+        """Serve the Stories nodes node's edges show, each step with the state, and each outline row's, its edge keeps."""
+        for edge in self.graph.edges.from_parent("shows", node):
+            served.show_story(edge.child)
+        for edge in self.graph.edges.from_parent("showsScenarios", node):
+            served.show_scenario(edge.child)
+        for edge in self.graph.edges.from_parent("showsSteps", node):
+            state = json.loads(edge.facts["state"][0]) if "state" in edge.facts else None
+            examples = json.loads(edge.facts["example_states"][0]) if "example_states" in edge.facts else {}
+            rows = {row.name: kept for row_id, kept in examples.items() for row in [self.graph.node(row_id)] if row is not None}
+            served.show_step(edge.child, state, rows)
+
+    def _made[Made: Node](self, node_type: type[Made], node: Node, order: int) -> Made:
+        made = node_type(node.name, order)
+        made.identity = node.identity
+        return made
+
+    def _children(self, kind: str, node: Node) -> list[Node]:
+        return sorted((edge.child for edge in self.graph.edges.from_parent(kind, node)), key=_written_order)
+
+    def _screen_at(self, kind: str, node: Node) -> Screen | None:
+        """The screen node's edge of kind leads to; none when it has none."""
+        return next((self.screens[edge.child.node_id] for edge in self.graph.edges.from_parent(kind, node)
+                     if edge.child.node_id in self.screens), None)

@@ -135,6 +135,8 @@ _MAP_FILE = "bookshop/ux-map.json"
 # A map whose screen opens at its own state, and at a state of its own at the When it names: the step group that ends on
 # that When. The Then it names keeps none.
 _STATES_FILE = "shelf/ux.json"
+# A whole map kept as the graph's slice, in a folder of its own.
+_SLICED_FILE = "sliced/ux.json"
 _STATES_MAP = {
     "name": "Shelf",
     "screens": [{
@@ -405,6 +407,31 @@ with description("a UX map read into the graph") as self:
 
         with it("should write the same slice it read"):
             expect(self.again).to(equal(self.slice))
+
+    with context("from a project whose whole map, kept as the graph's slice, is followed back from the graph"):
+        with before.all:
+            from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+            from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+
+            nested = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(_UX_MAP, indent=2) + "\n"})
+            sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
+            shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
+            self.followed = json.loads(JsonUxMap.create().render(UxGraphSlice(shop.graph).ux_map_of(_SLICED_FILE)))
+
+        with it("should hold each transition between the screens the map names"):
+            expect([(t["name"], t["from_screen"]["name"], t["to_screen"]["name"]) for t in self.followed["transitions"]]).to(
+                equal([("Open book", "Book List", "Book Details")]))
+
+        with it("should hold the map's content types and navigation components"):
+            expect([[c["name"] for c in self.followed["content_types"]], [n["name"] for n in self.followed["nav_components"]]]).to(
+                equal([["Book Card"], ["Main Nav"]]))
+
+        with it("should hold the map's context"):
+            expect(self.followed["context"]["notes"]).to(equal(["A Customer reaches the Cart from every screen."]))
+
+        with it("should hold each screen's regions, controls and interactions"):
+            control = self.followed["screens"][0]["regions"][0]["controls"][0]
+            expect((control["name"], control["interactions"][0]["destination"]["name"])).to(equal(("Open book", "Book Details")))
 
     with context("from a project of which only the map's file is read again"):
         with before.all:
