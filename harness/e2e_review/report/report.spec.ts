@@ -10,6 +10,10 @@ const STORY = 'Maintain Tickets';
 const SCENARIO = 'Rename a ticket';
 const GIVEN_SHOT = 'screens/maintain-tickets-rename-a-ticket-1-given.png';
 const THEN_SHOT = 'screens/maintain-tickets-rename-a-ticket-2-then.png';
+const FOLDER = 'move-work-forward-on-session-board/maintain-tickets';
+const SPEC = `story_tests/${FOLDER}/maintain-tickets.story.ui.spec.ts`;
+const SCENARIOS = `story_tests/${FOLDER}/maintain_tickets_story.test.md`;
+const TITLE = 'Move Work Forward › Maintain Tickets';
 
 function screenshot(grey: number): Buffer {
   const image = new PNG({ width: 16, height: 16 });
@@ -22,6 +26,7 @@ const MEETS: StepRow = {
   step: 'Given a ticket called alpha on the board',
   screenshot: GIVEN_SHOT,
   by: 'walked by hand',
+  place: `${SPEC}:5`,
   verdict: 'meets the intent',
   reason: 'The board shows a card titled alpha in Discovery.',
 };
@@ -31,17 +36,39 @@ const MISSES: StepRow = {
   step: 'Then the card reads beta',
   screenshot: THEN_SHOT,
   by: 'walked by hand',
+  place: `${SPEC}:6`,
   verdict: 'misses the intent',
   reason: 'The card still reads alpha <until reload>.',
 };
 
-/** A run folder `<root>/<epic>/<sub-epic>/<run>` holding the given rows and both screenshots. */
+/**
+ * The story tree beside the runs, as Python reads it from the knowledge graph: the sub-epic's story with its one
+ * scenario, whose Then is shown on the ticket board, a story with no scenario yet, and a sub-epic with no run.
+ */
+function storyTree(root: string): void {
+  const step = (identity: string, text: string, line: number, links: object[] = []) => ({ identity, keyword: text.split(' ')[0], text, place: `${SCENARIOS}:${line}`, links });
+  const shown = { kind: 'shownOn', type: 'Screen', name: 'Ticket Board', owner: '', place: 'ux/board.md:12' };
+  const scenario = { identity: 'sc-000002', name: SCENARIO, place: `${SCENARIOS}:5`, steps: [step('gi-000003', MEETS.step, 7), step('th-000004', MISSES.step, 8, [shown])] };
+  const stories = [
+    { identity: 'st-000001', name: STORY, place: 'story-map.md:3', scenarios: [scenario] },
+    { identity: 'st-000007', name: 'Archive Ticket', place: 'story-map.md:4', scenarios: [] },
+  ];
+  // Every run the specs write took the Given and the Then, and the knowledge graph linked each result to its step.
+  const results = [{ key: MEETS.key, step: 'gi-000003' }, { key: MISSES.key, step: 'th-000004' }];
+  const runs = ['walk-1', 'walk-2', 'run-1', 'run-2'].map(name => ({ name, report: `${FOLDER}/${name}/report.html`, accepted: false, results }));
+  const subEpic = (folder: string, name: string, held: object[], ran: object[] = []) => ({ folder, identity: `ep-${name.length}`, name, epic: { identity: 'ep-000009', name: 'Move Work Forward' }, place: 'story-map.md:2', stories: held, runs: ran });
+  const closing = [{ identity: 'st-000008', name: 'Close Ticket', place: 'story-map.md:6', scenarios: [] }];
+  writeFileSync(path.join(root, 'story-tree.json'), JSON.stringify({ sub_epics: [subEpic(FOLDER, 'Maintain Tickets', stories, runs), subEpic('move-work-forward-on-session-board/close-tickets', 'Close Tickets', closing)] }));
+}
+
+/** A run folder `<root>/<epic>/<sub-epic>/<run>` holding the given rows and both screenshots, the story tree beside it. */
 function runFolder(rows: StepRow[], run = 'walk-1', root = mkdtempSync(path.join(tmpdir(), 'walk-report-'))): { root: string; runDir: string } {
   const runDir = path.join(root, 'move-work-forward-on-session-board', 'maintain-tickets', run);
   mkdirSync(path.join(runDir, 'screens'), { recursive: true });
   writeFileSync(path.join(runDir, RESULTS_FILE), JSON.stringify(rows));
   writeFileSync(path.join(runDir, GIVEN_SHOT), screenshot(255));
   writeFileSync(path.join(runDir, THEN_SHOT), screenshot(0));
+  storyTree(root);
   return { root, runDir };
 }
 
@@ -52,16 +79,28 @@ describe('a walk report', () => {
       page = readFileSync(writeWalkReport(new Run(runFolder([MISSES, MEETS]).runDir)), 'utf8');
     });
 
-    it('should name the sub-epic from the run folder', () => {
-      expect(page).toContain('Move Work Forward On Session Board › Maintain Tickets');
+    it('should name the sub-epic as the knowledge graph does', () => {
+      expect(page).toContain(`End-to-end walk — ${TITLE}`);
     });
 
     it("should show each step's Given, When or Then text", () => {
-      expect(page).toContain('1 Given a ticket called alpha on the board');
+      expect(page).toContain('<h4>Given a ticket called alpha on the board</h4>');
     });
 
-    it('should list the steps in their numbered order', () => {
-      expect(page.indexOf('1 Given a ticket')).toBeLessThan(page.indexOf('2 Then the card reads beta'));
+    it('should list the steps in the order their scenario writes them', () => {
+      expect(page.indexOf('<h4>Given a ticket')).toBeLessThan(page.indexOf('<h4>Then the card reads beta'));
+    });
+
+    it('should place each step at its line in its scenarios file', () => {
+      expect(page).toContain(`<p class="place">${SCENARIOS}:8</p>`);
+    });
+
+    it('should list the screen a step is shown on', () => {
+      expect(page).toContain('<span class="link-kind">shownOn</span> Screen Ticket Board');
+    });
+
+    it('should show a story with no scenario yet', () => {
+      expect(page).toMatch(/Archive Ticket[^]*?no scenario yet/);
     });
 
     it("should show each step's judge verdict among its checks", () => {
@@ -90,6 +129,20 @@ describe('a walk report', () => {
 
     it('should offer a filter to show only the missed steps', () => {
       expect(page).toContain('id="missed-only"');
+    });
+  });
+
+  describe('that has been written for a run that took one step of its scenario', () => {
+    it('should show the step the run did not take as not run', () => {
+      const page = readFileSync(writeWalkReport(new Run(runFolder([MEETS]).runDir)), 'utf8');
+      expect(page).toContain('<h4>Then the card reads beta</h4></header><div class="checks"><div class="check none"><span class="check-name">Test</span><span class="check-value">not run</span></div></div>');
+    });
+  });
+
+  describe('that has been written for a run with a step the knowledge graph does not place', () => {
+    it('should show the step among the steps not placed on the knowledge graph', () => {
+      const page = readFileSync(writeWalkReport(new Run(runFolder([MEETS, { ...MISSES, key: `${STORY} › ${SCENARIO} › 9 Then the card reads beta`, place: `${SPEC}:40` }]).runDir)), 'utf8');
+      expect(page).toMatch(/Steps not placed on the knowledge graph<\/span>[^]*?<h4>Then the card reads beta<\/h4>/);
     });
   });
 
@@ -260,7 +313,11 @@ describe('the end-to-end story map report', () => {
     });
 
     it("should link the sub-epic to its newest run's report", () => {
-      expect(page).toContain('href="move-work-forward-on-session-board/maintain-tickets/walk-2/report.html#move-work-forward-on-session-board-maintain-tickets"');
+      expect(page).toContain(`href="${FOLDER}/walk-2/report.html#move-work-forward-maintain-tickets"`);
+    });
+
+    it('should list a sub-epic with no run', () => {
+      expect(page).toContain('Move Work Forward › Close Tickets <span class="muted">no run yet</span>');
     });
 
     it("should count the newest run's steps", () => {

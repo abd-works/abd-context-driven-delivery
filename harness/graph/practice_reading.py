@@ -67,6 +67,11 @@ class PracticeReading:
     fidelity declares call it, and no other fidelity's: what a UX map file holds, not its name, says whether it is
     information architecture or a mockup. Otherwise a placed file is listed only where a declared path names it."""
 
+    on_demand_types: frozenset[str] = frozenset()
+    """Node types the graph loads only when asked for (``GraphPractices.load_on_demand``): no load of the working copy
+    reads them, a whole read neither, and no save keeps them, so a graph is never slowed or changed by them until a view
+    asks, such as the test runs a walk report is drawn from. A type is not on demand unless the practice names it."""
+
     types: PracticeNodeTypes = PracticeNodeTypes()
     """What the practice says of its node types to the graph's shared tables (``NODE_TYPE_TABLES``): its schema keys,
     child lists and edge order, the relationships its nodes' evidence decides, and the types a session's stories
@@ -124,6 +129,14 @@ class PracticeReading:
     def read_working_copy(self) -> None:
         """Read this practice's nodes and edges into its graph, and link them to the nodes of the practices it reads
         after. A practice that reads no files from the working copy reads nothing."""
+
+    def is_on_demand(self, node_type: str) -> bool:
+        """Whether nodes of node_type are loaded only when asked for (``on_demand_types``)."""
+        return node_type in self.on_demand_types
+
+    def read_on_demand(self, node_type: str) -> None:
+        """Read the nodes of node_type, one of ``on_demand_types``, into the graph as the working copy holds them now, in
+        place of those read before. A practice with no type on demand reads nothing."""
 
     def read_with(self, files: list[Path]) -> list[Path]:
         """The other files a refresh of files reads again with them, because this practice reads them as one: a story

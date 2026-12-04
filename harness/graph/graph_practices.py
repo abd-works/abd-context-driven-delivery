@@ -10,7 +10,7 @@ from harness.agent_tools.progress import report_progress
 from harness.guidance.practice_catalogue import UnknownPractice
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Graph, PracticeNodes
+    from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.saved_graph import SavedGraph
     from harness.guidance.guidance import PracticeGuidance
 
@@ -73,6 +73,16 @@ class GraphPractices:
         """The practice of class kind when it is open in the graph; none when it is not. A practice that links its
         nodes to another's, or checks them against another's, asks this, so it opens nothing."""
         return next((practice for practice in self.opened.values() if type(practice) is kind), None)
+
+    def load_on_demand(self, node_type: str) -> list[Node]:
+        """The nodes of node_type, a type an open practice loads only when asked for, read now as the working copy holds
+        them, in place of those read before; none when no open practice loads node_type on demand."""
+        found: list[Node] = []
+        for practice in self.opened.values():
+            if practice.reading.is_on_demand(node_type):
+                practice.reading.read_on_demand(node_type)
+                found.extend(practice.reading.in_graph.nodes(node_type))
+        return found
 
     def part_of(self, practice: PracticeGuidance) -> PracticeNodes:
         """practice's part of the graph, where its nodes and edges are kept; ``UnknownPractice`` for a practice another

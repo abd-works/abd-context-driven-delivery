@@ -28,6 +28,7 @@ from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
+from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, StoryMapFiles, is_story_map_file
 
@@ -76,6 +77,7 @@ class StoriesReading(PracticeReading):
 
     reads_after = (CleanEngineering, Ddd)
     source_ordered_types = frozenset({"Background", "Scenario", "Step", "Story"})
+    on_demand_types = TEST_RUN_TYPES
     types = StoryNodeTypes()
     rule_types = {
         "SubEpic": ("Epic", "StoryNode"),
@@ -87,6 +89,11 @@ class StoriesReading(PracticeReading):
     }
     """A step is recorded as the Given, When, or Then it is, while the schema keeps every step's rules on Step (its
     given, when, and then types are each a Step), so each carries Step's rules; its check says which kind it judges."""
+
+    def read_on_demand(self, node_type: str) -> None:
+        """Read the stories' test runs and their results (``TestRuns``), only ever when asked for."""
+        if node_type in TEST_RUN_TYPES:
+            TestRuns(self).read()
 
     def steps(self) -> list[Node]:
         """Every step its graph holds, a Given, When, or Then, each with the operations it invokes and the examples it

@@ -5,8 +5,9 @@ A run folder is `<project>/.sessions/<release>/e2e-test-results/<epic>/<sub-epic
 row per step (written by the step capture hook, or by `record_walked_step` on a walk), `screens/` its screenshots,
 `review.json` its verdicts, and `changed.json` its summary. The one model of a run, its pixel check, its verdict rules,
 and the reports are `harness/e2e_review/report/`, run through Node, which keeps each run's summary beside it after every
-command; Python reads only that summary, so the health report never starts Node. This toolset is the seam an agent and
-the cdd server call."""
+command; Python reads only that summary, so the health report never starts Node. Before each command, a review working
+in a session writes the story tree its knowledge graph holds beside the runs (*E2eStoryTree*), which the reports draw
+the runs on and pair steps by. This toolset is the seam an agent and the cdd server call."""
 from __future__ import annotations
 
 import json
@@ -15,13 +16,18 @@ import shutil
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable, Protocol
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
+from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall
+from harness.e2e_review.e2e_story_tree import E2eStoryTree
 from harness.installation.data_class import data_field
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.process.process import BackgroundStart
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Graph
 
 RESULTS_FOLDER = "e2e-test-results"
 RESULTS_FILE = "results.json"
@@ -43,6 +49,23 @@ RUN_STAMP_FORMAT = "%Y-%m-%d-%H-%M-%S"
 
 class E2eReviewRefused(ValueError):
     """A call the review cannot do: no such run, no run to compare with, or a verdict the rules refuse."""
+
+
+class _CurrentGraph(Protocol):
+    def current(self, call: ToolCall | None = None) -> object:
+        """Read again the files changed since the graph read them."""
+
+
+class GraphedSession(Protocol):
+    """The session a review works in, as it reads it: its knowledge graph, and what makes that graph current."""
+
+    @property
+    def graph(self) -> Graph:
+        """Its knowledge graph."""
+
+    @property
+    def session_graph(self) -> _CurrentGraph:
+        """What keeps its knowledge graph, which makes it current before it is read."""
 
 
 class ReportTool:
@@ -212,17 +235,21 @@ class E2eReview:
     changed against the accepted run, and accept a reviewed run as the baseline, as TDD's Reviewing e2e screens says."""
 
     def __init__(self, project: Path | str, release: str = "local", tool: ReportTool | None = None,
-                 starter: Callable[[list[str], Path, dict[str, str], Path], int] | None = None) -> None:
+                 starter: Callable[[list[str], Path, dict[str, str], Path], int] | None = None,
+                 session: GraphedSession | None = None, call: ToolCall | None = None) -> None:
         self.project = Path(project).resolve()
         self.release = release
         self._tool = tool or ReportTool()
         self._start = starter or _start_in_background
+        self._session = session
+        self._call = call
 
     @classmethod
     @tool_subject
-    def load(cls, *, project: Path | str) -> E2eReview:
-        """The end-to-end runs of project, the folder the call names, under its `.sessions/local/`."""
-        return cls(project)
+    def load(cls, *, project: Path | str, call: ToolCall | None = None) -> E2eReview:
+        """The end-to-end runs of project, the folder the call names, under its `.sessions/local/`, drawn on the
+        knowledge graph of the session the call works in."""
+        return cls(project, session=call.session if call is not None else None, call=call)  # type: ignore[arg-type]
 
     @property
     def results_root(self) -> Path:
@@ -248,7 +275,8 @@ class E2eReview:
         """Open a walk by hand of target, `<epic>/<sub-epic>`: a new run folder whose steps the agent records. Walk each
         scenario of the sub-epic's story markdown in the running app; after each Given, When and Then save the page's
         screenshot under the run folder's screens/ and call record_walked_step with the step's key (`Story › Scenario ›
-        <number> <step text>`), its text, the screenshot, and meets the intent or misses the intent with the reason."""
+        <number> <step text>`), its text, the screenshot, meets the intent or misses the intent with the reason, and its
+        place, the scenarios file from the project and the line the step is written on (`<file>:<line>`)."""
         folder = self.sub_epic_folder(target) / f"walk-{self._stamp()}"
         (folder / "screens").mkdir(parents=True, exist_ok=True)
         (folder / RESULTS_FILE).write_text("[]\n", encoding="utf-8")
@@ -279,7 +307,7 @@ class E2eReview:
         both screenshots: what to judge. Read both images before giving a verdict."""
         found = self.run_of(run)
         args = ["pairs", str(found.folder)] + (["--against", str(self.run_of(against).folder)] if against else [])
-        pairs = json.loads(self._tool.run("review.ts", *args))
+        pairs = json.loads(self._review(*args))
         base = self.run_of(against).folder if against else self.baseline_of(found.folder.parent)
         for pair in pairs:
             pair["ours"] = str(found.folder / pair["ours"]) if pair.get("ours") else ""
@@ -297,7 +325,7 @@ class E2eReview:
         found = self.run_of(run)
         args = ["verdict", str(found.folder), step, verdict, reason] + (["--cites", cites] if cites else [])
         args += ["--against", str(self.run_of(against).folder)] if against else []
-        self._tool.run("review.ts", *args)
+        self._review(*args)
         return found
 
     @mcp
@@ -309,10 +337,13 @@ class E2eReview:
 
     @mcp
     @agent_tool
-    def record_walked_step(self, run: str, step: str, step_text: str, screenshot: str, verdict: str, reason: str) -> E2eRun:
+    def record_walked_step(self, run: str, step: str, step_text: str, screenshot: str, verdict: str, reason: str, place: str = "") -> E2eRun:
         """Record one step of a walk by hand: its key, its Given, When or Then text, its screenshot (saved first, relative
-        to the run folder), and meets the intent or misses the intent with the reason. Walking it again replaces it."""
-        return self._step_verdict("walk", run, verdict, "walk-step", step, step_text, screenshot, verdict, reason)
+        to the run folder), meets the intent or misses the intent with the reason, and its place, `<file>:<line>` of the
+        scenarios file from the project that writes the step, which the report finds the step on the knowledge graph by.
+        Walking it again replaces it."""
+        placed = ["--place", place] if place else []
+        return self._step_verdict("walk", run, verdict, "walk-step", step, step_text, screenshot, verdict, reason, *placed)
 
     def _step_verdict(self, given_by: str, run: str, verdict: str, command: str, *arguments: str) -> E2eRun:
         """Write a meets-or-misses verdict on one step of run through review.ts's command, refused when verdict is not
@@ -320,7 +351,7 @@ class E2eReview:
         if verdict not in WALK_VERDICTS:
             raise E2eReviewRefused(f"no {given_by} verdict {verdict!r}: give one of {', '.join(WALK_VERDICTS)}")
         found = self.run_of(run)
-        self._tool.run("review.ts", command, str(found.folder), *arguments)
+        self._review(command, str(found.folder), *arguments)
         return found
 
     @mcp
@@ -329,7 +360,7 @@ class E2eReview:
         """The person accepts run as its sub-epic's baseline: refused while a changed step is not judged intended. Only the
         person accepts, so by names them."""
         found = self.run_of(run)
-        self._tool.run("review.ts", "accept", str(found.folder), "--by", by)
+        self._review("accept", str(found.folder), "--by", by)
         self.write_report(found)
         return found
 
@@ -349,7 +380,21 @@ class E2eReview:
 
     def write_report(self, run: E2eRun, against: Path | None = None) -> None:
         """Write run's report pages, comparing its screens with the run in against when one is given."""
+        self.write_story_tree()
         self._tool.run("report.ts", str(run.folder), *(["--against", str(against)] if against else []))
+
+    def write_story_tree(self) -> Path | None:
+        """Write the story tree the session's knowledge graph holds, made current first, beside the runs; none when the
+        review works in no session, which leaves the tree written before, or none, in place."""
+        if self._session is None:
+            return None
+        self._session.session_graph.current(self._call)
+        return E2eStoryTree(self._session.graph, self.project).write(self.results_root)
+
+    def _review(self, *args: str) -> str:
+        """Run one command of the review on the runs as the knowledge graph places their steps now."""
+        self.write_story_tree()
+        return self._tool.run("review.ts", *args)
 
     def _stamp(self) -> str:
         return datetime.now(timezone.utc).strftime(RUN_STAMP_FORMAT)
@@ -365,7 +410,7 @@ class ScheduledReview:
                  agent_start: Callable[[str, Path], None] | None = None) -> None:
         self.checkout = checkout
         self.run_name = run_name
-        self.review = review or E2eReview(checkout, self.RELEASE)
+        self.review = review or E2eReview(checkout, self.RELEASE, session=SESSION_OPENING.saved_in(checkout))  # type: ignore[arg-type]
         self._agent_start = agent_start or _start_review_agent
 
     @property

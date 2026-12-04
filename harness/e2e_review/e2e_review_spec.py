@@ -37,6 +37,32 @@ class StarterStub:
         return 4242
 
 
+class SessionStub:
+    """The session a call works in, as the review reads it: a knowledge graph that holds no practice yet, and what keeps
+    it, which counts each time it is made current."""
+
+    class _Practices:
+        opened: dict = {}
+
+        def load_on_demand(self, node_type: str) -> list:
+            return []
+
+    class _Graph:
+        def __init__(self) -> None:
+            self.practices = SessionStub._Practices()
+
+    class _SessionGraph:
+        def __init__(self) -> None:
+            self.made_current = 0
+
+        def current(self, call=None) -> None:
+            self.made_current += 1
+
+    def __init__(self) -> None:
+        self.graph = SessionStub._Graph()
+        self.session_graph = SessionStub._SessionGraph()
+
+
 def changed(key: str) -> dict:
     return {"key": key, "change": "changed", "changedPercent": 0.93, "ours": "screens/2.png", "theirs": "screens/2.png"}
 
@@ -73,6 +99,11 @@ with description("the end-to-end screen review of a project") as self:
         with context("with a step walked and judged"):
             with before.each:
                 self.walk = self.review.walk(TARGET)
+
+            with it("should pass the step's place in its scenarios file to the review"):
+                self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "meets the intent", "Shows it.",
+                                               place="story_tests/x/y/y_story.test.md:7")
+                expect(self.tool.calls[-1][-2:]).to(equal(["--place", "story_tests/x/y/y_story.test.md:7"]))
 
             with it("should pass the step, its text, its screenshot, and its verdict to the review"):
                 self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "misses the intent", "The board is empty.")
@@ -149,6 +180,25 @@ with description("the end-to-end screen review of a project") as self:
         with it("should pass the review's refusal on"):
             self.tool.refusal = "run-2 has 1 changed step(s) not judged intended"
             expect(lambda: self.review.accept(f"{TARGET}/run-2", "Jeff")).to(raise_error(E2eReviewRefused, "run-2 has 1 changed step(s) not judged intended"))
+
+    with context("that works in a session"):
+        with before.each:
+            self.session = SessionStub()
+            self.review = E2eReview(self.project, tool=self.tool, starter=self.starter, session=self.session)
+            self.run_folder("run-1")
+            self.review.judge_step(f"{TARGET}/run-1", GIVEN, "meets the intent", "Shows it.")
+
+        with it("should make the session's knowledge graph current before the review reads a run"):
+            expect(self.session.session_graph.made_current).to(equal(1))
+
+        with it("should write the story tree beside the runs"):
+            expect((self.project / ".sessions" / "local" / "e2e-test-results" / "story-tree.json").exists()).to(equal(True))
+
+    with context("that works in no session"):
+        with it("should write no story tree"):
+            self.run_folder("run-1")
+            self.review.judge_step(f"{TARGET}/run-1", GIVEN, "meets the intent", "Shows it.")
+            expect((self.project / ".sessions" / "local" / "e2e-test-results" / "story-tree.json").exists()).to(equal(False))
 
     with it("should refuse a run it does not have"):
         expect(lambda: self.review.run_of(f"{TARGET}/run-9")).to(raise_error(E2eReviewRefused))

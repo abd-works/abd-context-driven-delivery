@@ -4,6 +4,9 @@
  * summary (*Run*). The command line (`review.ts`) and the pages (`report.ts`) both read runs through here, and Python
  * reads a run's summary, which every command that changes a run writes beside it.
  *
+ * A run's steps are paired with another run's by the identity of the story step each tested, as the knowledge graph's
+ * test runs link each result to its step (`story-tree.ts`); a step the graph places nowhere is paired by its key.
+ *
  * A sub-epic's folder (`<epic>/<sub-epic>/`) holds its runs and `baseline.json`, naming the accepted run. A run's folder
  * holds `results.json`, one row per step; `screens/`, its screenshots; `review.json`, its verdict on each changed pair;
  * and `changed.json`, its summary.
@@ -12,6 +15,8 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
+
+import { StoryTree, type SubEpicStories } from './story-tree';
 
 export const RESULTS_FILE = 'results.json';
 export const BASELINE_FILE = 'baseline.json';
@@ -38,6 +43,10 @@ export type StepRow = {
   /** The screenshot, relative to the run folder. */
   screenshot: string;
   by: 'walked by hand' | 'run by a test';
+  /** `<file>:<line>` from the project the step ran from: its browser story test's `step(...)` call, or the line a walk names. */
+  place?: string;
+  /** The identity of the story step it tested, kept once the knowledge graph linked its result to that step. */
+  identity?: string;
   /** A test's result; a walk by hand has none. */
   result?: StepResult;
   verdict?: Verdict;
@@ -85,6 +94,12 @@ const JUDGE_VERDICTS: Verdict[] = ['meets the intent', 'misses the intent'];
 /** A sub-epic's runs: its folder, the run it accepted, and its runs by name. */
 export class SubEpicRuns {
   constructor(readonly dir: string) {}
+
+  /** The sub-epic's stories, as the story tree beside the runs holds them; none before Python wrote the tree. */
+  get stories(): SubEpicStories | undefined {
+    const epicDir = path.dirname(this.dir);
+    return StoryTree.readFrom(path.dirname(epicDir)).subEpic(`${path.basename(epicDir)}/${path.basename(this.dir)}`);
+  }
 
   /** The run the sub-epic's next run is compared with: the last one the person accepted, or none yet. */
   get baseline(): Run | undefined {
@@ -162,17 +177,43 @@ export class Run {
   }
 
   /**
+   * The identity of the story step `row`, one of this run's, tested: the one it keeps, else the one the knowledge
+   * graph's test run links its result to; none for a step the graph places nowhere.
+   */
+  identityOf(row: StepRow): string | undefined {
+    return row.identity || this.subEpic.stories?.identityOf(this.name, row.key);
+  }
+
+  /**
+   * Keep on each step that has no identity yet the identity of the story step the knowledge graph links its result
+   * to, so a step keeps the identity it ran as when its file moves on. Answer how many steps were placed now.
+   */
+  placeSteps(): number {
+    const rows = this.steps;
+    let placed = 0;
+    for (const row of rows) {
+      const identity = row.identity ? undefined : this.identityOf(row);
+      if (!identity) continue;
+      row.identity = identity;
+      placed++;
+    }
+    if (placed) this.keep(rows);
+    return placed;
+  }
+
+  /**
    * Each step of this run paired with the same step of `other` (an accepted walk, or the last accepted run), saying
    * whether its screen changed, by pixels: the share of 8px blocks whose average grey moved by more than 6 levels.
    */
   pairsAgainst(other: Run): StepPair[] {
-    const ours = new Map(this.steps.map(row => [row.key, row]));
-    const theirs = new Map(other.steps.map(row => [row.key, row]));
-    const keys = [...new Set([...ours.keys(), ...theirs.keys()])];
-    return keys.map(key => {
-      const mine = ours.get(key);
-      const their = theirs.get(key);
-      if (!their) return { key, change: 'new', changedPercent: 100, ours: mine };
+    const ours = new Map(this.steps.map(row => [this.sameStep(row), row]));
+    const theirs = new Map(other.steps.map(row => [other.sameStep(row), row]));
+    const steps = [...new Set([...ours.keys(), ...theirs.keys()])];
+    return steps.map(same => {
+      const mine = ours.get(same);
+      const their = theirs.get(same);
+      if (!their) return { key: mine!.key, change: 'new', changedPercent: 100, ours: mine };
+      const key = mine?.key ?? their.key;
       if (!mine) return { key, change: 'gone', changedPercent: 100, theirs: their };
       const look = lookDifference(path.join(other.dir, their.screenshot), path.join(this.dir, mine.screenshot));
       return { key, change: look.changedBlocks >= LOOK_GATE_BLOCKS ? 'changed' : 'same', changedPercent: look.changedPercent, changedArea: look.area, ours: mine, theirs: their };
@@ -194,7 +235,7 @@ export class Run {
     const rows = this.steps;
     const previous = this.previous;
     if (!previous) return rows;
-    const earlierRows = new Map(previous.checkedSteps.map(row => [row.key, row]));
+    const earlierRows = new Map(previous.checkedSteps.map(row => [previous.sameStep(row), row]));
     const pairs = new Map(this.pairsAgainst(previous).map(pair => [pair.key, pair]));
     const review = this.review;
     const reviewed = review?.against === previous.name ? review.pairs : {};
@@ -205,7 +246,7 @@ export class Run {
         const judged = reviewed[row.key];
         Object.assign(checked, { previousShot: pair.theirs?.screenshot, changedPercent: pair.changedPercent, changedArea: pair.changedArea, changeReview: judged ? `${judged.verdict}: ${judged.reason}` : undefined });
       }
-      const earlier = earlierRows.get(row.key);
+      const earlier = earlierRows.get(this.sameStep(row));
       if (!row.verdict && pair?.change === 'same' && earlier?.verdict) return { ...checked, verdict: earlier.verdict, reason: earlier.reason, judgedIn: earlier.judgedIn ?? previous.name };
       return checked;
     });
@@ -285,6 +326,11 @@ export class Run {
     const summary = this.summary(against);
     writeFileSync(path.join(this.dir, SUMMARY_FILE), `${JSON.stringify(summary, null, 2)}\n`);
     return summary;
+  }
+
+  /** What tells one of this run's steps from another across runs: the identity of the story step it tested, or its key when none is known. */
+  private sameStep(row: StepRow): string {
+    return this.identityOf(row) || row.key;
   }
 
   private keep(rows: StepRow[]): void {

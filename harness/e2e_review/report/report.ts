@@ -1,7 +1,12 @@
 /**
  * Walk report: one self-contained `report.html` per run folder, built from the run (*Run*, `run.ts`) and its
- * screenshots. Each step shows its Given/When/Then text, its one screenshot, and the agent's verdict with its reason.
- * This file only renders; what a run holds and how it compares with another is *Run*'s.
+ * screenshots, drawn on the sub-epic's stories and test runs as the knowledge graph holds them (*SubEpicStories*,
+ * `story-tree.ts`): each step the run took is shown on the story step its result tested.
+ * Each story shows its scenarios and each scenario its steps, in the order the scenarios file writes them, those with no
+ * run too; each step shows its Given/When/Then text, the file and line it is written at, what it links to (the screen
+ * it is shown on, the operation it invokes), its one screenshot, and the agent's verdict with its reason. A step the
+ * run took that the story tree does not place is shown in a section that says so. This file only renders; what a run
+ * holds and how it compares with another is *Run*'s.
  *
  * Copied from pml-web's `test-utils/legacy-compare/report.ts` and reduced to one run: no second system, no check kinds.
  * `npx tsx harness/e2e_review/report/report.ts .sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>` rebuilds it.
@@ -13,20 +18,26 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 
-import { type Area, type Change, RESULTS_FILE, Run, type StepPair, type StepRow } from './run';
+import { type Area, type Change, RESULTS_FILE, Run, type StepPair, type StepRow, SubEpicRuns } from './run';
+import { StoryTree, type SubEpicStories, type TreeLink, type TreeStep } from './story-tree';
 
 export const REPORT_FILE = 'report.html';
 
-type Step = StepRow & { title: string; number: number };
-type Scenario = { story: string; scenario: string; steps: Step[] };
-type Tally = { meets: number; misses: number; unjudged: number; failed: number; changed: number };
+/** One step as a page draws it: what the run holds of it (`item`, none for a step the run did not take), its text, and where the story tree writes it. */
+type Drawn<Item> = { item?: Item; title: string; place: string; links: TreeLink[] };
+type DrawnScenario<Item> = { story: string; scenario: string; place: string; steps: Drawn<Item>[] };
+type DrawnStory<Item> = { name: string; place: string; scenarios: DrawnScenario<Item>[] };
+/** A sub-epic as a page draws it: its title, its stories with each step the run took, and the steps no story places. */
+type DrawnSubEpic<Item> = { title: string; stories: DrawnStory<Item>[]; unplaced: Drawn<Item>[] };
+type Tally = { meets: number; misses: number; unjudged: number; failed: number; changed: number; notRun: number };
 
 const ASSETS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets');
+const UNPLACED = 'Steps not placed on the knowledge graph';
 
 /** Write the run's `report.html` and return its path. */
 export function writeWalkReport(run: Run): string {
   const file = path.join(run.dir, REPORT_FILE);
-  writeFileSync(file, renderPage(run.dir, groupScenarios(run.checkedSteps)));
+  writeFileSync(file, renderPage(run.dir, drawnRun(run)));
   return file;
 }
 
@@ -35,26 +46,30 @@ export function writeWalkReport(run: Run): string {
  * add the run's counts and missed steps to `<historyDir>/summary.md`. Return the page's path. The history is never cleared.
  */
 export function writeHistoryReport(run: Run, historyDir: string, named: string): string {
-  const scenarios = groupScenarios(run.checkedSteps);
+  const drawn = drawnRun(run);
   const file = path.join(historyDir, `${named}.html`);
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, renderPage(run.dir, scenarios, false));
-  appendFileSync(path.join(historyDir, 'summary.md'), renderSummaryMarkdown(named, scenarios));
+  writeFileSync(file, renderPage(run.dir, drawn, false));
+  appendFileSync(path.join(historyDir, 'summary.md'), renderSummaryMarkdown(named, drawn));
   return file;
 }
 
 /**
- * Write `<root>/story-map.html` and return its path: each sub-epic's newest run on one page, linked to that run's own
- * report. `root` is `e2e-test-results`; a run folder is `<epic>/<sub-epic>/<run>` and holds `results.json`.
+ * Write `<root>/story-map.html` and return its path: every sub-epic of the story tree, each drawn with its newest run
+ * and linked to that run's own report, a sub-epic or story with no run too, then each sub-epic that ran but that the
+ * tree does not hold. `root` is `e2e-test-results`; a run folder is `<epic>/<sub-epic>/<run>` and holds `results.json`.
  */
 export function writeStoryMapReport(root: string): string {
-  const newest = new Map<string, string>();
-  for (const run of runFolders(root)) newest.set(subEpicOf(run), run);
-  const groups = new Map<string, Scenario[]>();
+  const tree = StoryTree.readFrom(root);
+  const ran = new Set(runFolders(root).map(run => path.posix.dirname(run)));
+  const folders = [...tree.subEpics.map(subEpic => subEpic.folder), ...[...ran].filter(folder => !tree.subEpic(folder)).sort()];
+  const groups: DrawnSubEpic<StepRow>[] = [];
   const reportOf = new Map<string, string>();
-  for (const [subEpic, run] of [...newest.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    groups.set(subEpic, groupScenarios(new Run(path.join(root, run)).checkedSteps));
-    reportOf.set(subEpic, `${run}/${REPORT_FILE}`);
+  for (const folder of folders) {
+    const newest = new SubEpicRuns(path.join(root, ...folder.split('/'))).runs.at(-1);
+    const drawn = drawnOn(tree.subEpic(folder), newest?.checkedSteps ?? [], folder, row => newest?.identityOf(row));
+    groups.push(drawn);
+    if (newest) reportOf.set(drawn.title, `${folder}/${newest.name}/${REPORT_FILE}`);
   }
   const file = path.join(root, 'story-map.html');
   writeFileSync(file, renderStoryMap(groups, reportOf));
@@ -70,63 +85,116 @@ export function writeCompareReport(run: Run, against: Run): string {
   return file;
 }
 
+/** The run's checked steps drawn on its sub-epic's stories. */
+function drawnRun(run: Run): DrawnSubEpic<StepRow> {
+  return drawnOn(run.subEpic.stories, run.checkedSteps, folderOf(run), row => run.identityOf(row));
+}
+
+/** `<epic>/<sub-epic>`, the folder a run sits in under the results, which names a sub-epic the story tree does not hold. */
+function folderOf(run: Run): string {
+  return `${path.basename(path.dirname(path.dirname(run.dir)))}/${path.basename(path.dirname(run.dir))}`;
+}
+
+/**
+ * Each step of `stories` with the item of the run that took it (`rowOf` reads its row), found by the identity of the
+ * story step it tested (`identityOf`); the items no story step takes are the sub-epic's unplaced steps. With no
+ * stories, every item is unplaced, under the folder's name.
+ */
+function drawnOn<Item>(stories: SubEpicStories | undefined, items: Item[], folder: string, identityOf: (item: Item) => string | undefined,
+  rowOf: (item: Item) => StepRow = item => item as StepRow): DrawnSubEpic<Item> {
+  const left = new Set(items);
+  const takenBy = (step: TreeStep): Item | undefined => {
+    const found = items.find(item => identityOf(item) === step.identity);
+    if (found !== undefined) left.delete(found);
+    return found;
+  };
+  const drawnStories = (stories?.stories ?? []).map(story => ({
+    name: story.name,
+    place: story.place,
+    scenarios: story.scenarios.map(scenario => ({
+      story: story.name,
+      scenario: scenario.name,
+      place: scenario.place,
+      steps: scenario.steps.map(step => ({ item: takenBy(step), title: step.text, place: step.place, links: step.links })),
+    })),
+  }));
+  const unplaced = [...left].map(item => ({ item, title: rowOf(item).step, place: rowOf(item).place ?? '', links: [] }));
+  return { title: stories?.title ?? folder, stories: drawnStories, unplaced };
+}
+
+function scenariosOf<Item>(drawn: DrawnSubEpic<Item>): DrawnScenario<Item>[] {
+  return drawn.stories.flatMap(story => story.scenarios);
+}
+
+function stepsOf<Item>(drawn: DrawnSubEpic<Item>): Drawn<Item>[] {
+  return [...scenariosOf(drawn).flatMap(scenario => scenario.steps), ...drawn.unplaced];
+}
+
 function renderComparePage(ours: Run, theirs: Run): string {
   const runDir = ours.dir;
   const againstDir = theirs.dir;
   const pairs = ours.pairsAgainst(theirs);
   const run = ours.name;
   const against = theirs.name;
-  const subEpic = subEpicOf([path.basename(path.dirname(path.dirname(runDir))), path.basename(path.dirname(runDir)), run].join('/'));
+  const tested = (pair: StepPair) => (pair.ours ? ours.identityOf(pair.ours) : theirs.identityOf(pair.theirs!));
+  const drawn = drawnOn(ours.subEpic.stories, pairs, folderOf(ours), tested, pair => pair.ours ?? pair.theirs!);
   const shots = new EmbeddedShots(runDir);
-  const scenarios = new Map<string, StepPair[]>();
-  for (const pair of pairs) {
-    const { story, scenario } = keyParts(pair.key);
-    const id = `${story} › ${scenario}`;
-    scenarios.set(id, [...(scenarios.get(id) ?? []), pair]);
-  }
   const review = ours.review;
   const judged = review?.against === against ? review.pairs : {};
   const counts = (list: StepPair[]) => (['same', 'changed', 'new', 'gone'] as Change[]).map(change => `${list.filter(pair => pair.change === change).length} ${change}`).join(' · ');
-  const cards = [...scenarios.entries()].map(([id, list]) => {
-    list.sort((a, b) => (Number.parseInt(keyParts(a.key).step, 10) || 0) - (Number.parseInt(keyParts(b.key).step, 10) || 0));
-    const differs = list.some(pair => pair.change !== 'same');
-    const steps = list.map(pair => {
-      const row = pair.ours ?? pair.theirs!;
-      const chip = `<span class="chip ${pair.change === 'same' ? 'pass' : 'fail'}">${pair.change}${pair.change === 'changed' ? ` ${pair.changedPercent.toFixed(2)}%` : ''}</span>`;
-      const judgement = judged[pair.key];
-      const verdict = judgement
-        ? `<span class="chip ${judgement.verdict === 'intended' ? 'pass' : 'fail'}">${escapeHtml(judgement.verdict)}</span>`
-        : pair.change !== 'same' ? '<span class="chip none">not judged</span>' : pair.ours?.verdict ? verdictChip(pair.ours) : '';
-      const why = judgement ? `${judgement.reason}${judgement.cites ? ` (${judgement.cites})` : ''}` : pair.ours?.reason ?? '';
-      const reason = why ? `<p class="reason">${escapeHtml(why)}</p>` : '';
-      const pictures = `<div class="shots">${pair.theirs ? renderShot(shots, pair.theirs.screenshot, againstDir, against) : `<div class="shot missing">${escapeHtml(against)}: no such step</div>`}${pair.ours ? renderShot(shots, pair.ours.screenshot, runDir, run) : `<div class="shot missing">${escapeHtml(run)}: no such step</div>`}</div>`;
-      return `<article class="step${pair.change !== 'same' ? ' failing' : ''}"><header><h4>${escapeHtml(keyParts(row.key).step)}</h4><div class="chips">${chip}${verdict}${pair.ours ? resultChip(pair.ours) : ''}</div></header>${reason}${pictures}</article>`;
-    });
-    return `<details class="scenario${differs ? ' failing' : ''}" id="${anchor(id)}"${differs ? ' open' : ''}><summary><span class="title">${escapeHtml(id)}</span><span class="counts">${counts(list)}</span></summary>${steps.join('')}</details>`;
-  });
+  const comparedStep = (step: Drawn<StepPair>): string => {
+    const pair = step.item;
+    if (!pair) return `<article class="step"><header><h4>${escapeHtml(step.title)}</h4><div class="chips"><span class="chip none">not run</span></div></header>${renderPlace(step)}</article>`;
+    const chip = `<span class="chip ${pair.change === 'same' ? 'pass' : 'fail'}">${pair.change}${pair.change === 'changed' ? ` ${pair.changedPercent.toFixed(2)}%` : ''}</span>`;
+    const judgement = judged[pair.key];
+    const verdict = judgement
+      ? `<span class="chip ${judgement.verdict === 'intended' ? 'pass' : 'fail'}">${escapeHtml(judgement.verdict)}</span>`
+      : pair.change !== 'same' ? '<span class="chip none">not judged</span>' : pair.ours?.verdict ? verdictChip(pair.ours) : '';
+    const why = judgement ? `${judgement.reason}${judgement.cites ? ` (${judgement.cites})` : ''}` : pair.ours?.reason ?? '';
+    const reason = why ? `<p class="reason">${escapeHtml(why)}</p>` : '';
+    const pictures = `<div class="shots">${pair.theirs ? renderShot(shots, pair.theirs.screenshot, againstDir, against) : `<div class="shot missing">${escapeHtml(against)}: no such step</div>`}${pair.ours ? renderShot(shots, pair.ours.screenshot, runDir, run) : `<div class="shot missing">${escapeHtml(run)}: no such step</div>`}</div>`;
+    return `<article class="step${pair.change !== 'same' ? ' failing' : ''}"><header><h4>${escapeHtml(step.title)}</h4><div class="chips">${chip}${verdict}${pair.ours ? resultChip(pair.ours) : ''}</div></header>${renderPlace(step)}${reason}${pictures}</article>`;
+  };
+  const card = (id: string, title: string, steps: Drawn<StepPair>[]): string => {
+    const taken = steps.flatMap(step => (step.item ? [step.item] : []));
+    const differs = taken.some(pair => pair.change !== 'same');
+    return `<details class="scenario${differs ? ' failing' : ''}" id="${anchor(id)}"${differs ? ' open' : ''}><summary><span class="title">${escapeHtml(title)}</span><span class="counts">${counts(taken)}</span></summary>${steps.map(comparedStep).join('')}</details>`;
+  };
+  const cards = scenariosOf(drawn).map(scenario => card(`${scenario.story} ${scenario.scenario}`, `${scenario.story} › ${scenario.scenario}`, scenario.steps));
+  if (drawn.unplaced.length) cards.push(card(UNPLACED, UNPLACED, drawn.unplaced));
   return fillTemplate({
-    title: escapeHtml(`End-to-end compare — ${subEpic}`),
+    title: escapeHtml(`End-to-end compare — ${drawn.title}`),
     run: escapeHtml(`${run} against ${against}`),
     totals: `${counts(pairs)} &nbsp;·&nbsp; ${escapeHtml(run)} against ${escapeHtml(against)} &nbsp;·&nbsp; written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     logo: logoImages(),
     summary: '',
-    sections: `<section class="sub-epic-section" id="${anchor(subEpic)}">${sectionLabel(1, subEpic)}${cards.join('')}</section>`,
+    sections: `<section class="sub-epic-section" id="${anchor(drawn.title)}">${sectionLabel(1, drawn.title)}${cards.join('')}</section>`,
     shotLoader: SHOT_LOADER.replace('{{shots}}', () => shots.json()),
   });
 }
 
 /** One run's section of the history summary: counts per story, then every missed or failed step as text. */
-function renderSummaryMarkdown(run: string, scenarios: Scenario[]): string {
-  const all = tally(scenarios.flatMap(scenario => scenario.steps));
-  const lines = [`## ${run} — ${all.meets} meet · ${all.misses} miss · ${all.unjudged} not judged · ${all.failed} failed`, '', '| Story | meet | miss | not judged | failed |', '|---|---|---|---|---|'];
-  for (const story of storiesOf(scenarios)) {
-    const counts = tally(stepsOfStory(scenarios, story));
-    lines.push(`| ${story} | ${counts.meets} | ${counts.misses} | ${counts.unjudged} | ${counts.failed} |`);
+function renderSummaryMarkdown(run: string, drawn: DrawnSubEpic<StepRow>): string {
+  const all = tally(stepsOf(drawn));
+  const lines = [`## ${run} — ${all.meets} meet · ${all.misses} miss · ${all.unjudged} not judged · ${all.failed} failed · ${all.notRun} not run`, '', '| Story | meet | miss | not judged | failed | not run |', '|---|---|---|---|---|---|'];
+  for (const story of storyLines(drawn)) {
+    const counts = tally(story.steps);
+    lines.push(`| ${story.name} | ${counts.meets} | ${counts.misses} | ${counts.unjudged} | ${counts.failed} | ${counts.notRun} |`);
   }
-  const missed = scenarios.flatMap(scenario => scenario.steps).filter(isFailing);
+  const missed = stepsOf(drawn).flatMap(step => (step.item && isFailing(step.item) ? [step.item] : []));
   lines.push('', missed.length ? '### Missed or failed steps' : 'No missed or failed steps.', '');
   for (const step of missed) lines.push(`- ${step.key} — ${step.verdict ?? 'not judged'}${step.result === 'fail' ? ', test failed' : ''} — ${(step.reason ?? '').replace(/\s+/g, ' ')}`);
   return `${lines.join('\n')}\n\n`;
+}
+
+/** Each story of the sub-epic with its steps and the anchor of its first scenario, then the unplaced steps when there are any. */
+function storyLines<Item>(drawn: DrawnSubEpic<Item>): { name: string; anchor: string; steps: Drawn<Item>[] }[] {
+  const stories = drawn.stories.map(story => ({
+    name: story.name,
+    anchor: anchor(story.scenarios.length ? `${story.name} ${story.scenarios[0].scenario}` : story.name),
+    steps: story.scenarios.flatMap(scenario => scenario.steps),
+  }));
+  return drawn.unplaced.length ? [...stories, { name: UNPLACED, anchor: anchor(UNPLACED), steps: drawn.unplaced }] : stories;
 }
 
 /** The run folders under `root`, `<epic>/<sub-epic>/<run>` as forward-slash paths, oldest name first. */
@@ -140,53 +208,20 @@ function runFolders(root: string, under = ''): string[] {
     .sort();
 }
 
-/** `Epic › Sub-epic` from a run's `<epic>/<sub-epic>/<run>` folder. */
-function subEpicOf(run: string): string {
-  const parts = run.split('/').slice(0, -1);
-  return parts.length ? parts.map(titleCase).join(' › ') : 'Other stories';
-}
-
-function keyParts(key: string): { story: string; scenario: string; step: string } {
-  const [story = key, scenario = '', ...step] = key.split(' › ');
-  return { story, scenario, step: step.join(' › ') };
-}
-
-function groupScenarios(rows: StepRow[]): Scenario[] {
-  const scenarios = new Map<string, Scenario>();
-  for (const row of rows) {
-    const parts = keyParts(row.key);
-    const id = `${parts.story} › ${parts.scenario}`;
-    if (!scenarios.has(id)) scenarios.set(id, { story: parts.story, scenario: parts.scenario, steps: [] });
-    scenarios.get(id)!.steps.push({ ...row, title: parts.step, number: Number.parseInt(parts.step, 10) || 0 });
-  }
-  for (const scenario of scenarios.values()) scenario.steps.sort((a, b) => a.number - b.number);
-  return [...scenarios.values()];
-}
-
-function storiesOf(scenarios: Scenario[]): string[] {
-  return [...new Set(scenarios.map(scenario => scenario.story))];
-}
-
-function stepsOfStory(scenarios: Scenario[], story: string): Step[] {
-  return scenarios.filter(scenario => scenario.story === story).flatMap(scenario => scenario.steps);
-}
-
 function isFailing(step: StepRow): boolean {
   return step.verdict === 'misses the intent' || step.result === 'fail';
 }
 
-function tally(steps: StepRow[]): Tally {
+function tally(steps: Drawn<StepRow>[]): Tally {
+  const rows = steps.flatMap(step => (step.item ? [step.item] : []));
   return {
-    meets: steps.filter(step => step.verdict === 'meets the intent').length,
-    misses: steps.filter(step => step.verdict === 'misses the intent').length,
-    unjudged: steps.filter(step => !step.verdict).length,
-    failed: steps.filter(step => step.result === 'fail').length,
-    changed: steps.filter(step => step.change === 'changed' || step.change === 'new').length,
+    meets: rows.filter(step => step.verdict === 'meets the intent').length,
+    misses: rows.filter(step => step.verdict === 'misses the intent').length,
+    unjudged: rows.filter(step => !step.verdict).length,
+    failed: rows.filter(step => step.result === 'fail').length,
+    changed: rows.filter(step => step.change === 'changed' || step.change === 'new').length,
+    notRun: steps.length - rows.length,
   };
-}
-
-function titleCase(slugText: string): string {
-  return slugText.replace(/[-_]/g, ' ').replace(/(^|\s)\S/g, letter => letter.toUpperCase());
 }
 
 function escapeHtml(text: string): string {
@@ -313,20 +348,38 @@ function renderChange(step: StepRow): string {
   return `<p class="change"><span class="change-label">What changed since ${escapeHtml(step.previous ?? '')}:</span> ${step.changedPercent.toFixed(2)}% of the screen${escapeHtml(where)}, boxed in both screens.${review}</p>`;
 }
 
-function renderStep(step: Step, shots: EmbeddedShots): string {
-  const reason = step.reason ? `<p class="reason">${step.judgedIn ? `<span class="muted">${escapeHtml(step.judgedIn)}: </span>` : ''}${escapeHtml(step.reason)}</p>` : '';
-  const previousDir = step.previous ? path.join(path.dirname(shots.runDir), step.previous) : '';
-  const pictures = step.previousShot && previousDir
-    ? `<div class="shots">${renderShot(shots, step.previousShot, previousDir, step.previous, step.changedArea)}${renderShot(shots, step.screenshot, shots.runDir, path.basename(shots.runDir), step.changedArea)}</div>`
-    : renderShot(shots, step.screenshot);
-  return `<article class="step${isFailing(step) ? ' failing' : ''}"><header><h4>${escapeHtml(step.title)}</h4></header>${renderChecks(step)}${reason}${renderChange(step)}${pictures}</article>`;
+/** Where the step is written, and what it links to: the screen it is shown on, the operation it invokes. */
+function renderPlace<Item>(step: Drawn<Item>): string {
+  const place = step.place ? `<p class="place">${escapeHtml(step.place)}</p>` : '';
+  const links = step.links.map(link => `<li><span class="link-kind">${escapeHtml(link.kind)}</span> ${escapeHtml(link.type)} ${escapeHtml(link.owner ? `${link.owner}.${link.name}` : link.name)}${link.place ? ` <span class="muted">${escapeHtml(link.place)}</span>` : ''}</li>`);
+  return `${place}${links.length ? `<ul class="links">${links.join('')}</ul>` : ''}`;
 }
 
-function renderScenario(scenario: Scenario, shots: EmbeddedShots): string {
-  const counts = tally(scenario.steps);
-  const failing = scenario.steps.some(isFailing);
-  const id = anchor(`${scenario.story} ${scenario.scenario}`);
-  return `<details class="scenario${failing ? ' failing' : ''}" id="${id}"${failing ? ' open' : ''}><summary><span class="title">${escapeHtml(scenario.story)} › ${escapeHtml(scenario.scenario)}</span><span class="counts">${countsText(counts)}</span></summary>${scenario.steps.map(step => renderStep(step, shots)).join('')}</details>`;
+function renderStep(step: Drawn<StepRow>, shots: EmbeddedShots): string {
+  const row = step.item;
+  if (!row) return `<article class="step"><header><h4>${escapeHtml(step.title)}</h4></header><div class="checks">${check('Test', 'not run', 'none')}</div>${renderPlace(step)}</article>`;
+  const reason = row.reason ? `<p class="reason">${row.judgedIn ? `<span class="muted">${escapeHtml(row.judgedIn)}: </span>` : ''}${escapeHtml(row.reason)}</p>` : '';
+  const previousDir = row.previous ? path.join(path.dirname(shots.runDir), row.previous) : '';
+  const pictures = row.previousShot && previousDir
+    ? `<div class="shots">${renderShot(shots, row.previousShot, previousDir, row.previous, row.changedArea)}${renderShot(shots, row.screenshot, shots.runDir, path.basename(shots.runDir), row.changedArea)}</div>`
+    : renderShot(shots, row.screenshot);
+  return `<article class="step${isFailing(row) ? ' failing' : ''}"><header><h4>${escapeHtml(step.title)}</h4></header>${renderChecks(row)}${renderPlace(step)}${reason}${renderChange(row)}${pictures}</article>`;
+}
+
+/** A card of steps: a scenario, or the steps no story places. */
+function renderCard(id: string, title: string, place: string, steps: Drawn<StepRow>[], shots: EmbeddedShots): string {
+  const failing = steps.some(step => step.item && isFailing(step.item));
+  const where = place ? ` <span class="muted small">${escapeHtml(place)}</span>` : '';
+  return `<details class="scenario${failing ? ' failing' : ''}" id="${anchor(id)}"${failing ? ' open' : ''}><summary><span class="title">${escapeHtml(title)}${where}</span><span class="counts">${countsText(tally(steps))}</span></summary>${steps.map(step => renderStep(step, shots)).join('')}</details>`;
+}
+
+/** The sub-epic's stories, each scenario a card, a story with no scenario yet saying so, then the steps no story places. */
+function renderSubEpic(drawn: DrawnSubEpic<StepRow>, shots: EmbeddedShots, position: number): string {
+  const cards = drawn.stories.flatMap(story => (story.scenarios.length
+    ? story.scenarios.map(scenario => renderCard(`${scenario.story} ${scenario.scenario}`, `${scenario.story} › ${scenario.scenario}`, scenario.place, scenario.steps, shots))
+    : [`<details class="scenario" id="${anchor(story.name)}"><summary><span class="title">${escapeHtml(story.name)}${story.place ? ` <span class="muted small">${escapeHtml(story.place)}</span>` : ''}</span><span class="counts">no scenario yet</span></summary></details>`]));
+  if (drawn.unplaced.length) cards.push(renderCard(UNPLACED, UNPLACED, '', drawn.unplaced, shots));
+  return `<section class="sub-epic-section" id="${anchor(drawn.title)}">${sectionLabel(position, drawn.title)}${cards.join('')}</section>`;
 }
 
 function countsText(counts: Tally): string {
@@ -334,6 +387,7 @@ function countsText(counts: Tally): string {
   if (counts.unjudged) parts.push(`${counts.unjudged} not judged`);
   if (counts.failed) parts.push(`<span class="n-fail">${counts.failed}</span> test failed`);
   if (counts.changed) parts.push(`${counts.changed} new or changed`);
+  if (counts.notRun) parts.push(`${counts.notRun} not run`);
   return parts.join(' · ');
 }
 
@@ -346,21 +400,24 @@ function countCell(count: number, isBad: boolean): string {
   return `<td class="num">${count && isBad ? `<span class="n-fail">${count}</span>` : count}</td>`;
 }
 
-/** `reportOf` points each sub-epic at the page that shows its scenarios; without it they are on this page. */
-function renderSummary(groups: Map<string, Scenario[]>, reportOf = new Map<string, string>()): string {
-  const body = [...groups.entries()]
-    .map(([subEpic, scenarios]) => {
-      const page = reportOf.get(subEpic) ?? '';
-      const storyRows = storiesOf(scenarios).map(story => {
-        const counts = tally(stepsOfStory(scenarios, story));
-        const first = scenarios.find(scenario => scenario.story === story)!;
-        return `<tr class="${counts.misses + counts.failed ? 'failing' : ''}"><td class="story"><a href="${page}#${anchor(`${first.story} ${first.scenario}`)}">${escapeHtml(story)}</a></td>${countCell(counts.meets, false)}${countCell(counts.misses, true)}${countCell(counts.unjudged, false)}${countCell(counts.failed, true)}${countCell(counts.changed, false)}</tr>`;
+/** `reportOf` points each sub-epic, by its title, at the page that shows its scenarios; without it they are on this page. */
+function renderSummary(groups: DrawnSubEpic<StepRow>[], reportOf = new Map<string, string>(), onThisPage = true): string {
+  const body = groups
+    .map(drawn => {
+      const page = reportOf.get(drawn.title) ?? '';
+      const linked = onThisPage || page !== '';
+      const storyRows = storyLines(drawn).map(story => {
+        const counts = tally(story.steps);
+        const name = linked ? `<a href="${page}#${story.anchor}">${escapeHtml(story.name)}</a>` : escapeHtml(story.name);
+        return `<tr class="${counts.misses + counts.failed ? 'failing' : ''}"><td class="story">${name}</td>${countCell(counts.meets, false)}${countCell(counts.misses, true)}${countCell(counts.unjudged, false)}${countCell(counts.failed, true)}${countCell(counts.changed, false)}${countCell(counts.notRun, false)}</tr>`;
       });
-      const all = tally(scenarios.flatMap(scenario => scenario.steps));
-      return `<tr class="sub-epic"><th colspan="6"><a href="${page}#${anchor(subEpic)}">${escapeHtml(subEpic)}</a> <span class="muted">${all.meets} meet · ${all.misses} miss</span></th></tr>${storyRows.join('')}`;
+      const all = tally(stepsOf(drawn));
+      const title = linked ? `<a href="${page}#${anchor(drawn.title)}">${escapeHtml(drawn.title)}</a>` : escapeHtml(drawn.title);
+      const ran = linked ? `${all.meets} meet · ${all.misses} miss` : 'no run yet';
+      return `<tr class="sub-epic"><th colspan="7">${title} <span class="muted">${ran}</span></th></tr>${storyRows.join('')}`;
     })
     .join('');
-  return `<section>${sectionLabel(1, 'Summary')}<p class="muted small">Each step has three checks: its test passed, the judge found its screen shows what its Given, When or Then says, and its screen is the same as the previous run's. A same screen keeps the previous run's judgement; new or changed screens need a judge pass.</p><div class="table-wrap"><table><thead><tr><th>Story</th><th class="num">meet</th><th class="num">miss</th><th class="num">not judged</th><th class="num">test failed</th><th class="num">new or changed</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+  return `<section>${sectionLabel(1, 'Summary')}<p class="muted small">Each step has three checks: its test passed, the judge found its screen shows what its Given, When or Then says, and its screen is the same as the previous run's. A same screen keeps the previous run's judgement; new or changed screens need a judge pass. The stories, scenarios and steps are the knowledge graph's, so a step no run took is listed as not run.</p><div class="table-wrap"><table><thead><tr><th>Story</th><th class="num">meet</th><th class="num">miss</th><th class="num">not judged</th><th class="num">test failed</th><th class="num">new or changed</th><th class="num">not run</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
 /** The abd.works wordmark (copied from abd-works-brand/logo), inlined so the page stays one file. */
@@ -369,20 +426,19 @@ function wordmark(colour: 'black' | 'white'): string {
   return `data:image/svg+xml;base64,${svg.toString('base64')}`;
 }
 
+
 /** `withImages` false: the same report with no screenshot or logo image, for the run history. */
-function renderPage(runDir: string, scenarios: Scenario[], withImages = true): string {
+function renderPage(runDir: string, drawn: DrawnSubEpic<StepRow>, withImages = true): string {
   const run = path.basename(runDir);
-  const subEpic = subEpicOf([path.basename(path.dirname(path.dirname(runDir))), path.basename(path.dirname(runDir)), run].join('/'));
   const shots = new EmbeddedShots(runDir, withImages);
-  const all = tally(scenarios.flatMap(scenario => scenario.steps));
-  const groups = new Map([[subEpic, scenarios]]);
+  const all = tally(stepsOf(drawn));
   const slots: Record<string, string> = {
-    title: escapeHtml(`End-to-end walk — ${subEpic}`),
+    title: escapeHtml(`End-to-end walk — ${drawn.title}`),
     run: escapeHtml(run),
-    totals: `${all.meets} meet · ${all.misses} miss · ${all.unjudged} not judged · ${all.failed} test failed · ${all.changed} new or changed &nbsp;·&nbsp; written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+    totals: `${all.meets} meet · ${all.misses} miss · ${all.unjudged} not judged · ${all.failed} test failed · ${all.changed} new or changed · ${all.notRun} not run &nbsp;·&nbsp; written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     logo: withImages ? logoImages() : TEXT_LOGO,
-    summary: renderSummary(groups),
-    sections: `<section class="sub-epic-section" id="${anchor(subEpic)}">${sectionLabel(2, subEpic)}${scenarios.map(scenario => renderScenario(scenario, shots)).join('')}</section>`,
+    summary: renderSummary([drawn]),
+    sections: renderSubEpic(drawn, shots, 2),
     shotLoader: withImages ? SHOT_LOADER.replace('{{shots}}', () => shots.json()) : '',
   };
   return fillTemplate(slots);
@@ -406,14 +462,15 @@ const SHOT_LOADER = `<script type="application/json" id="shots">{{shots}}</scrip
 })();
 </script>`;
 
-function renderStoryMap(groups: Map<string, Scenario[]>, reportOf: Map<string, string>): string {
-  const all = tally([...groups.values()].flat().flatMap(scenario => scenario.steps));
+
+function renderStoryMap(groups: DrawnSubEpic<StepRow>[], reportOf: Map<string, string>): string {
+  const all = tally(groups.flatMap(stepsOf));
   return fillTemplate({
     title: 'End-to-end story map',
     run: 'story map',
-    totals: `${all.meets} meet · ${all.misses} miss · ${all.unjudged} not judged · ${all.failed} test failed · ${all.changed} new or changed &nbsp;·&nbsp; written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+    totals: `${all.meets} meet · ${all.misses} miss · ${all.unjudged} not judged · ${all.failed} test failed · ${all.changed} new or changed · ${all.notRun} not run &nbsp;·&nbsp; written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     logo: logoImages(),
-    summary: renderSummary(groups, reportOf),
+    summary: renderSummary(groups, reportOf, false),
     shotLoader: '',
   });
 }
@@ -550,6 +607,9 @@ details.scenario > summary .counts { font-family: var(--font-mono); font-size: v
 .check.none .check-value { color: var(--muted); font-weight: 500; }
 @media (max-width: 600px) { .checks { grid-template-columns: 1fr; } }
 .reason { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.place { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); overflow-wrap: anywhere; }
+.links { list-style: none; display: grid; gap: 2px; font-size: var(--text-sm); }
+.link-kind { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .shot { min-width: 0; max-width: 720px; }
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .shots .shot { max-width: none; }
@@ -640,6 +700,7 @@ body.missed-only tbody tr:not(.failing):not(.sub-epic) { display: none; }
 </html>
 `;
 
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const againstAt = args.indexOf('--against');
@@ -652,6 +713,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   for (const runDir of runDirs) {
     const run = new Run(path.resolve(runDir));
     const compared = against ? new Run(path.resolve(against)) : undefined;
+    run.placeSteps();
     if (compared) console.log(`Compare report: ${writeCompareReport(run, compared)}`);
     console.log(`Walk report: ${writeWalkReport(run)}`);
     console.log(`Story map: ${writeStoryMapReport(path.resolve(run.dir, '..', '..', '..'))}`);

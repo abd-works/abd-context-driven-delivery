@@ -133,6 +133,18 @@ Root cause: `ProjectStoryCanvas` reads the story map with `MarkdownStoryMap().re
 | Canvas comment anchor → node, screens, scenario, story | GRAPH `StoryTree.of_graph`, `ShownPlaces(graph)` | `canvas_comment.py:78-145` | |
 | **(ii)** Canvas comment node → markdown file and line | OWN walks `StoryMapFiles`, matches stem and heading words | `canvas_comment.py:147-168,189-214` | node `Source` (the code-file branch already uses it, `:170-175`) |
 
+## 9. E2e walk report and its story map page (`harness/e2e_review/report`, `harness/e2e_review/e2e_story_tree.py`)
+
+Added 2026-12-03 from the main chat (card b724fbb875ae, Quill). Test runs are nodes on the knowledge graph, loaded only when asked for: the Stories reading's `on_demand_types` (`TestRun`, `TestResult`) are left out of every load and every save, and `graph.practices.load_on_demand("TestRun")` reads `.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>/results.json` (`stories/model/test_runs.py`). A Test Run holds its Test Results (`results` edge) and names its report (`report` fact) and whether it is accepted; a result links to the step it tested (`tested`) and keeps the identities of that step, its scenario, story, sub-epic and epic, its screen, and its result data. No screenshot is on a story or step node.
+
+| Shown | Source | file:line | Replace with |
+|---|---|---|---|
+| ~~**(ii)** Epic → sub-epic → story → scenario → step hierarchy~~ | was OWN: split of each step key `story › scenario › step` (`keyParts`, `groupScenarios`) and run folder names (`subEpicOf`) | `report.ts` (deleted) | done: the Stories nodes under each sub-epic, written by `E2eStoryTree` to `story-tree.json`; an untested story or step shows as not run |
+| ~~**(ii)** A step's baseline across runs~~ | was OWN: paired by key, so a renamed step lost its baseline | `run.ts` `pairsAgainst` | done: paired by the identity of the step each result tested (`Run.identityOf`), kept on the row once linked (`placeSteps`) |
+| Step → scenario file and line, screens it is shown on, operations it invokes | GRAPH: step `Source`, `shownOn`, `invokes` | `e2e_story_tree.py` `_step`, `_links` | — |
+| A captured step's place | the step capture hook records the spec file and line of its `step(...)` call; a walk names its scenarios file and line (`record_walked_step(place=)`) | `space/kanban/app/tests/step-capture.ts` `placeOf` | — |
+| (i) Pixel check, verdicts, baseline | OWN, the run's own data | `run.ts` | — |
+
 ## Gaps in the graph the refactors need
 
 | Missing | Where it goes | Needed by |

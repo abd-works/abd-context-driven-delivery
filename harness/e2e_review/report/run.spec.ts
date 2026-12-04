@@ -207,3 +207,71 @@ describe("a compared run's summary", () => {
     expect(ours.summary(against)).toEqual({ steps: 2, changed_steps: [THEN.key], unjudged_steps: [], missed_steps: [THEN.key] });
   });
 });
+
+const SCENARIOS = 'story_tests/manage-work/maintain-tickets/maintain_tickets_story.test.md';
+const RENAMED = 'Tag Ticket Session › Tag a ticket › 2 Then the card shows the billing tag';
+
+/**
+ * The story tree Python writes beside the runs from the knowledge graph: one scenario with a Given and a Then, and the
+ * test runs the graph holds, each result under its key with the identity of the step it tested (`tested`).
+ */
+function storyTree(root: string, tested: Record<string, Record<string, string>>): void {
+  const step = (identity: string, text: string, line: number) => ({ identity, keyword: text.split(' ')[0], text, place: `${SCENARIOS}:${line}`, links: [] });
+  const scenario = { identity: 'sc-000002', name: 'Tag a ticket', place: `${SCENARIOS}:5`, steps: [step('gi-000003', 'Given the ticket has no tags', 7), step('th-000004', 'Then the card shows the tag billing', 8)] };
+  const runs = Object.entries(tested).map(([name, results]) => ({ name, report: '', accepted: false, results: Object.entries(results).map(([key, identity]) => ({ key, step: identity })) }));
+  const subEpic = { folder: 'manage-work/maintain-tickets', identity: 'ep-000005', name: 'Maintain Tickets', epic: { identity: 'ep-000006', name: 'Manage Work' }, place: 'story-map.md:2', stories: [{ identity: 'st-000001', name: 'Tag Ticket Session', place: 'story-map.md:3', scenarios: [scenario] }], runs };
+  writeFileSync(path.join(root, 'story-tree.json'), JSON.stringify({ sub_epics: [subEpic] }));
+}
+
+describe('a run whose results the knowledge graph links to the steps they tested', () => {
+  let root: string;
+  let subEpicDir: string;
+  /** A run whose Then was written under `thenKey`. */
+  const ran = (name: string, thenKey = THEN.key): Run => {
+    const runDir = run(subEpicDir, name, 255);
+    writeFileSync(path.join(runDir, RESULTS_FILE), JSON.stringify([GIVEN, { ...THEN, key: thenKey }]));
+    return new Run(runDir);
+  };
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'review-'));
+    subEpicDir = path.join(root, 'manage-work', 'maintain-tickets');
+    storyTree(root, { 'run-1': { [GIVEN.key]: 'gi-000003', [THEN.key]: 'th-000004' }, 'run-2': { [GIVEN.key]: 'gi-000003', [RENAMED]: 'th-000004' } });
+  });
+
+  it('should keep on each step the identity of the step its result tested', () => {
+    const ours = ran('run-1');
+    ours.placeSteps();
+    expect(ours.steps.map(row => row.identity)).toEqual(['gi-000003', 'th-000004']);
+  });
+
+  it('should leave a step whose result the graph links to no step without an identity', () => {
+    storyTree(root, { 'run-1': { [GIVEN.key]: 'gi-000003', [THEN.key]: '' } });
+    const ours = ran('run-1');
+    ours.placeSteps();
+    expect(ours.steps[1].identity).toBeUndefined();
+  });
+
+  it('should keep the identity it ran as once the graph links its result elsewhere', () => {
+    const ours = ran('run-1');
+    ours.placeSteps();
+    storyTree(root, { 'run-1': { [GIVEN.key]: 'gi-000003', [THEN.key]: '' } });
+    ours.placeSteps();
+    expect(ours.steps[1].identity).toBe('th-000004');
+  });
+
+  describe('with a step renamed since the accepted run', () => {
+    let ours: Run;
+    beforeEach(() => {
+      new SubEpicRuns(subEpicDir).accept(ran('run-1'), 'Jeff');
+      ours = ran('run-2', RENAMED);
+    });
+
+    it('should pair the renamed step with its accepted screen', () => {
+      expect(ours.pairsAgainst(new SubEpicRuns(subEpicDir).baseline!).map(pair => pair.change)).toEqual(['same', 'same']);
+    });
+
+    it('should name the pair by the step as this run names it', () => {
+      expect(ours.pairsAgainst(new SubEpicRuns(subEpicDir).baseline!).map(pair => pair.key)).toEqual([GIVEN.key, RENAMED]);
+    });
+  });
+});

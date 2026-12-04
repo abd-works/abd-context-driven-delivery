@@ -1,7 +1,9 @@
 /**
  * The step capture hook for browser story tests: each Given, When and Then runs through `step`, which waits for the
  * page to settle, screenshots it, and writes one row to the run's `results.json` under its story › scenario › step key,
- * the row the walk report (`harness/e2e_review/report/report.ts`) reads.
+ * the row the walk report (`harness/e2e_review/report/report.ts`) reads. The row names its place, the spec file from the
+ * repository and the line its `step(...)` call is written on, where the knowledge graph places the story step the call
+ * runs, so the report finds the step's identity, its scenario, and what it links to by the place, not by its words.
  *
  * The run folder is `<repo>/.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>`, the epic and sub-epic taken
  * from the spec's folder under `story_tests/`. `E2E_RELEASE` names the release (default `local`), `E2E_RUN` the run
@@ -25,7 +27,10 @@ const RESULTS_FILE = 'results.json'
 const PAGE_QUIET_MS = 300
 const PAGE_SETTLE_MAX_MS = 5_000
 
-type StepRow = { key: string; step: string; screenshot: string; by: 'run by a test'; result: 'pass' | 'fail' }
+type StepRow = { key: string; step: string; screenshot: string; by: 'run by a test'; result: 'pass' | 'fail'; place: string }
+
+// One frame of a stack: the file and line it runs, as `at fn (file:///C:/x.ts:5:11)` or `at C:\x.ts:5:11` writes it.
+const STACK_FRAME = /\(?(?:file:\/\/\/?)?([^()\s]+):(\d+):\d+\)?\s*$/
 
 const stepsTaken = new Map<string, number>()
 
@@ -35,6 +40,7 @@ const stepsTaken = new Map<string, number>()
  */
 export async function step(page: Page, text: string, body: () => Promise<void> | void): Promise<void> {
   const info = test.info()
+  const place = placeOf(info.file, new Error().stack ?? '')
   const number = (stepsTaken.get(info.testId) ?? 0) + 1
   stepsTaken.set(info.testId, number)
   const story = info.titlePath[info.titlePath.length - 2] ?? ''
@@ -47,17 +53,28 @@ export async function step(page: Page, text: string, body: () => Promise<void> |
       failure = error
     }
   })
-  await capture(page, info.file, key, text, failure === undefined ? 'pass' : 'fail')
+  await capture(page, info.file, { key, step: text, place }, failure === undefined ? 'pass' : 'fail')
   if (failure !== undefined) throw failure
 }
 
-async function capture(page: Page, specFile: string, key: string, text: string, result: 'pass' | 'fail'): Promise<void> {
+async function capture(page: Page, specFile: string, taken: Pick<StepRow, 'key' | 'step' | 'place'>, result: 'pass' | 'fail'): Promise<void> {
   const runDir = runFolderOf(specFile)
-  const screenshot = `screens/${slug(key)}.png`
+  const screenshot = `screens/${slug(taken.key)}.png`
   mkdirSync(join(runDir, 'screens'), { recursive: true })
   await settle(page)
   await page.screenshot({ path: join(runDir, screenshot) }).catch(() => undefined)
-  writeRow(runDir, { key, step: text, screenshot, by: 'run by a test', result })
+  writeRow(runDir, { ...taken, screenshot, by: 'run by a test', result })
+}
+
+/**
+ * `<spec file>:<line>` of the `step(...)` call, the spec file from the repository: the first frame of `stack` in the
+ * spec file is the call. Only the spec file when no frame names it, so the step is shown as one the graph does not place.
+ */
+function placeOf(specFile: string, stack: string): string {
+  const spec = resolve(specFile).toLowerCase()
+  const line = stack.split('\n').map(frame => STACK_FRAME.exec(frame)).find(found => found && resolve(decodeURI(found[1])).toLowerCase() === spec)?.[2]
+  const file = relative(REPO_ROOT, specFile).split(sep).join('/')
+  return line ? `${file}:${line}` : file
 }
 
 /** `<results>/<epic>/<sub-epic>/<run>` for a spec in `story_tests/<epic>/<sub-epic>/`. */

@@ -545,12 +545,18 @@ class SavedFiles:
 
     def keeps_node(self, node: Node) -> bool:
         """Whether a save keeps node: one read from the files, or one holding a violation of a rule that runs over the
-        whole working copy, which a validate reports wherever it is."""
+        whole working copy, which a validate reports wherever it is. A node of a type loaded only when asked for is never
+        kept, so a graph opened from the save holds none until asked again."""
+        if _on_demand(node):
+            return False
         return self.reads(node) or any(violation.runs_over_all for violation in node.rules.violations)
 
     def keeps(self, edge: Edge[Node]) -> bool:
-        """Whether edge joins two nodes read from the files, or one of them to its practice's root."""
+        """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
+        only when asked for."""
         ends = (edge.parent, edge.child)
+        if any(_on_demand(end) for end in ends):
+            return False
         return all(self.reads(end) or end.type == "Practice" for end in ends) and any(self.reads(end) for end in ends)
 
     def folders_beside(self, graph: Graph) -> list[str]:
@@ -736,3 +742,9 @@ class GraphChanges:
     @property
     def text(self) -> str:
         return json.dumps({"practices": {key: changes.record for key, changes in self.practices.items()}}, separators=(",", ":"))
+
+
+def _on_demand(node: Node) -> bool:
+    """Whether node is of a type its practice loads only when asked for."""
+    practice = getattr(node, "practice", None)
+    return practice is not None and practice.reading.is_on_demand(node.type)
