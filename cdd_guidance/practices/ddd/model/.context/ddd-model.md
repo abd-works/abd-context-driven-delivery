@@ -221,7 +221,8 @@ names its building block; its name names one (`TacticalClass.inferred_kind`) onl
 a folder's `.context/bounded-context.md` covers, or one where a class carries a DDD stereotype. Elsewhere, such as a
 toolkit folder whose `MarkdownRepository` or `AgentOperation` only ends like a building block, DDD makes nothing.
 Each aggregate keeps the production classes in its folder that are no building block as its `bare_classes` fact,
-leaving out test code, React screen modules, and classes marked as another system's;
+leaving out test code, React screen modules, classes marked as another system's, and classes whose name says they are no
+building block (a tier's `VoucherNode` or `VoucherClient`, a view, routes, an error);
 `every-class-carries-ddd-stereotype` reports them. Each repository accesses the root its name says it keeps, and each
 root associates with every other root its lines name with `// foreign Name`. Each *ContextMapping* a bounded context's
 file lists sits under that context and is linked to the aggregates its sides name.

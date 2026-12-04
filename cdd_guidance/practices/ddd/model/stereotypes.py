@@ -112,8 +112,14 @@ def names_a_building_block(source: str) -> bool:
     return any(_named_as_a_building_block(name) for name in _DECLARED_CLASS.findall(source))
 
 
+def named_as_no_building_block(name: str) -> bool:
+    """Whether a class's name says it is no building block: a tier's node or client, a view or screen, routes, or an
+    error, which a pattern names that way and the domain's rules leave alone."""
+    return plain_class_name(name).endswith(_NON_TACTICAL_SUFFIXES)
+
+
 def _named_as_a_building_block(name: str) -> bool:
-    if name.endswith(_NON_TACTICAL_SUFFIXES):
+    if named_as_no_building_block(name):
         return False
     return any(name.endswith(endings) for endings in _NAME_ENDINGS.values()) or _SPECIFICATION in name or name.endswith(_FACTORY)
 

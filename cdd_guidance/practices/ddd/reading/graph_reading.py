@@ -37,7 +37,7 @@ from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import TARGET_SEGMENT, Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
-from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, root_kept_by
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, named_as_no_building_block, root_kept_by
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
@@ -306,10 +306,12 @@ class _DomainClasses:
 
     def _is_domain_class(self, cls: Node) -> bool:
         """A production class of the domain: not a private one (`_module`, which holds a file's functions, or a helper
-        named with `_`), not test code, not a React screen module's, and not one marked as another system's."""
+        named with `_`), not test code, not a React screen module's, not one marked as another system's, and not one
+        its name says is no building block (a tier's `VoucherNode`, a `VoucherClient`)."""
         file = cls.source.file
         return not (
             cls.name.startswith("_") or self._test_code.is_test_code(file) or file.lower().endswith(_SCREEN_MODULE) or marks_another_system(cls.get_fact("stereotypes") or [])
+            or named_as_no_building_block(cls.name)
         )
 
 
