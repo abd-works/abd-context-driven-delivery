@@ -17,6 +17,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     HELD_AS_A_FIELD,
     JOINED_BY_A_GUESS,
     JOINED_FACT,
+    LOOKED_UP_BY_NAME,
     REACHED_FACT,
     THROUGH_FACT,
 )
@@ -34,6 +35,10 @@ _DOCSTRING = re.compile(r'(?s)\A\s*(?:"""|\'\'\').*?(?:"""|\'\'\')')
 # The marker the source view puts after a line for each call on it, `/* call:show */`, which is no code.
 _CALL_MARKER = re.compile(r"\s*/\* call:[^*]*\*/")
 _NO_BODY = {"", "...", "pass", "raise NotImplementedError", "raise NotImplementedError()"}
+# A call a model document writes under an operation, `Class.operation(...)` or `operation(...)` on the caller's own class.
+_MODEL_CALL = re.compile(r"^\s*(?:(?P<owner>[A-Za-z_$][\w$]*)\.)?(?P<member>[A-Za-z_$][\w$]*)\s*\(")
+# The files a model document is written in: their operations have no body, only the calls written under them.
+_MODEL_DOCUMENT_SUFFIX = ".md"
 # An attribute a class's body assigns at its top level: `written = _NoWrittenFiles()`, `foam: str = 'thin'`, `foam: str`.
 _CLASS_ATTRIBUTE = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?::[^=\n]*)?(?:=(?!=)|$)")
 # The relationships a class has with the class a field of its holds, each its own kind of edge, as the schema names them.
@@ -169,10 +174,51 @@ class CallLinks:
             if owner is not None:
                 self._depend(owner, caller, reach)
                 unjoined.setdefault(id(owner), Counter()).update(reach.unresolved_calls)
+        self._link_model_calls()
         for node in in_graph.nodes("OoadClass"):
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
+
+    def _link_model_calls(self) -> None:
+        """Record an ``invokes`` edge from each operation a model document describes to each operation a call written
+        under it names: on the class the call names, else on the caller's own class; and a ``dependsOn`` edge from the
+        caller's class to each other class a call names. A model with no code behind it has no body to read, so the calls
+        it writes are the only way to tell which classes it uses."""
+        operations = self._operations_by_class()
+        classes: "dict[str, list[Node]]" = {}
+        for cls in self._reading.in_graph.nodes("OoadClass"):
+            classes.setdefault(cls.name, []).append(cls)
+        for caller in self._reading.in_graph.nodes("Operation"):
+            if caller.source.file.endswith(_MODEL_DOCUMENT_SUFFIX):
+                for callee in getattr(caller, "callees", []):
+                    self._link_model_call(caller, callee, operations, classes)
+
+    def _link_model_call(self, caller: "Node", callee: str, operations: "dict[tuple[str, str], list[Node]]", classes: "dict[str, list[Node]]") -> None:
+        """Join one call written under caller, `Class.operation(...)` or `operation(...)`, to the operations it names."""
+        written = _MODEL_CALL.match(callee)
+        own_class = self._graph.edges.direct_parent(caller)
+        if written is None or own_class is None:
+            return
+        owner = written.group("owner") or own_class.name
+        for member in operations.get((owner, written.group("member")), []):
+            if member is not caller:
+                self._graph.edges.relate("invokes", caller, member)
+        if owner == own_class.name:
+            return
+        for other in classes.get(owner, []):
+            self._graph.edges.relate("dependsOn", own_class, other, {REACHED_FACT: [LOOKED_UP_BY_NAME], THROUGH_FACT: [caller.name]})
+
+    def _operations_by_class(self) -> "dict[tuple[str, str], list[Node]]":
+        """Each operation the graph holds, by the name of the class that owns it and its own name."""
+        in_graph = self._reading.in_graph
+        operations = {id(node) for node in in_graph.nodes("Operation")}
+        found: "dict[tuple[str, str], list[Node]]" = {}
+        for cls in in_graph.nodes("OoadClass"):
+            for edge in self._graph.edges.from_parent("owns", cls):
+                if id(edge.child) in operations:
+                    found.setdefault((cls.name, edge.child.name), []).append(edge.child)
+        return found
 
     def _depend(self, owner: "Node", caller: "Node", reach: "SpanReach") -> None:
         """Record that owner depends on each other class caller reaches, with how it reaches it, through caller, and on
