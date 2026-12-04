@@ -447,6 +447,19 @@ with description("a fidelity read from its practice's document"):
             fidelity = FidelityGuidance.from_block("sample", '```yaml\nglobs: "**/*.md"\nstage: discovery\n```')
             expect(hasattr(fidelity, "globs")).to(equal(False))
 
+        # Every view names a fidelity by its own title, so none rebuilds it from the fidelity's name.
+        with it("should be titled by its name in words when its block gives no title"):
+            from harness.guidance.guidance import FidelityGuidance
+
+            fidelity = FidelityGuidance.from_block("front_end_code", "```yaml\nstage: implementation\n```")
+            expect((fidelity.title, fidelity.short_title)).to(equal(("Front end code", "Front end code")))
+
+        with it("should take the title and the short title its block gives"):
+            from harness.guidance.guidance import FidelityGuidance
+
+            fidelity = FidelityGuidance.from_block("ia", "```yaml\ntitle: Information architecture\nshort_title: Info architecture\n```")
+            expect((fidelity.title, fidelity.short_title)).to(equal(("Information architecture", "Info architecture")))
+
     with context("with a template in the format it works in"):
         with it("should give the file its template is read from"):
             expect(self.story_map.template_file.as_posix()).to(contain("stories/templates/md/story-map.md"))

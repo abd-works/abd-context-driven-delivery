@@ -144,21 +144,15 @@ export class ChatBarClient {
     })
   }
 
-  // One dot per practice with fidelities in the stages shown, on or off: a press turns the practice on or off for the
-  // session, all its fidelities of those stages.
+  // One dot per practice with fidelities in the stages shown, on or off, as Python's PracticeProgress sends them: a press
+  // turns the practice on or off for the session, all its fidelities of those stages.
   get practiceDots(): PracticeDotClient[] {
-    const byPractice = new Map<string, FidelityProgressClient[]>()
-    for (const fidelity of this.fidelitiesOfShownStages) byPractice.set(fidelity.progress.practice.key, [...(byPractice.get(fidelity.progress.practice.key) ?? []), fidelity])
-    return [...byPractice].map(([key, fidelities]) => new PracticeDotClient(key, fidelities, this.isPracticeOn(key)))
-  }
-
-  // Every fidelity of the stages shown, its practice on or off, each marked selected while its practice is on.
-  private get fidelitiesOfShownStages(): FidelityProgressClient[] {
     const ticket = this.ticket
     if (!ticket) return []
-    return ticket.progress
-      .filter(progress => this.shownStages.includes(progress.stage.name))
-      .map(progress => new FidelityProgressClient(progress, ticket, this))
+    return (ticket.practice_progress ?? []).map(progress => new PracticeDotClient(progress, progress.fidelities.flatMap(sent => {
+      const shown = ticket.progress.find(each => each.fidelity.slug === sent.fidelity.slug)
+      return shown ? [new FidelityProgressClient(shown, ticket, this)] : []
+    })))
   }
 
   // The format chips: each format group the selected fidelities offer, selected or not, as the session holds them.
@@ -233,9 +227,9 @@ export class ChatBarClient {
     return this.board?.active ?? null
   }
 
-  // A fidelity's label as the board names it, such as story-map; its slug when the board names none.
-  labelOf(slug: string): string {
-    return this.board?.fidelities.find(shown => shown.fidelity.slug === slug)?.label ?? slug
+  // A fidelity's short title as its guidance gives it, such as Info architecture; its slug when the board names none.
+  shortTitleOf(slug: string): string {
+    return this.board?.fidelities.find(shown => shown.fidelity.slug === slug)?.short_title ?? slug
   }
 
   // The practice a fidelity's progress names, as the board sends it with its colour.

@@ -836,6 +836,13 @@ class OverviewTicket(Ticket):
         `progress`."""
         return []
 
+    @property
+    @data_field
+    def practice_progress(self) -> list[PracticeProgress]:
+        """Each practice's progress over the stages its session's guidance selection shows, which the chat bar draws as
+        one dot a practice."""
+        return PracticeProgress.of(self.work.progress, self._session.guidance)
+
 
 class TicketSummary(Ticket):
     """*TicketSummary* is a closed ticket as `board.show` sends it in Complete, which holds every ticket ever closed:
@@ -871,6 +878,69 @@ class TicketSummary(Ticket):
     def stage_work(self) -> list[StageWork]:
         """Empty: a closed ticket is in no stage, so no stage head acts on it."""
         return []
+
+
+class PracticeProgress:
+    """*PracticeProgress* is one practice's progress on a ticket over the stages its session's guidance selection
+    shows: its fidelities there, the least finished of them, which sets its state, and their violations taken together
+    while the session works on the practice. The chat bar draws it as the practice's dot."""
+
+    # From least to most done; violations count as less done than work under way, so they are never hidden behind it.
+    STATES_BY_PROGRESS = ("violations", "not_started", "in_progress", "done")
+
+    def __init__(self, practice: PracticeGuidance, fidelities: list[FidelityProgress], is_on: bool) -> None:
+        self._practice = practice
+        self._fidelities = fidelities
+        self._is_on = is_on
+
+    @classmethod
+    def of(cls, progress: list[FidelityProgress], selection: GuidanceSelection) -> list[PracticeProgress]:
+        """The progress of each practice with a fidelity in the stages selection shows, in the order progress names
+        them."""
+        shown = set(selection.covered_stages)
+        on = {practice.key for practice in selection.practices if practice.is_selected}
+        by_practice: dict[PracticeGuidance, list[FidelityProgress]] = {}
+        for each in progress:
+            if each.stage.name in shown:
+                by_practice.setdefault(each.practice, []).append(each)
+        return [cls(practice, fidelities, practice.key in on) for practice, fidelities in by_practice.items()]
+
+    @property
+    @data_field(reference=True)
+    def practice(self) -> PracticeGuidance:
+        """The practice, sent by its key."""
+        return self._practice
+
+    @property
+    @data_field
+    def is_on(self) -> bool:
+        """Whether the session works on the practice, as its guidance selection says."""
+        return self._is_on
+
+    @property
+    @data_field(reference=True)
+    def fidelities(self) -> list[FidelityProgress]:
+        """Its fidelities' progress in the stages shown, each sent by its ticket and fidelity."""
+        return list(self._fidelities)
+
+    @property
+    @data_field
+    def state(self) -> str:
+        """The state of its least finished fidelity there, violations first."""
+        return min((each.state for each in self._fidelities), key=self.STATES_BY_PROGRESS.index)
+
+    @property
+    @data_field
+    def violation_count(self) -> int:
+        """Its fidelities' violations taken together while the session works on the practice; none while it does not."""
+        return sum(each.violation_count for each in self._fidelities) if self._is_on else 0
+
+    @property
+    @data_field(reference=True)
+    def violating(self) -> FidelityProgress | None:
+        """Its first fidelity there with violations, whose report a press on its count opens; none while the session
+        does not work on the practice or none has violations."""
+        return next((each for each in self._fidelities if each.violation_count > 0), None) if self._is_on else None
 
 
 class TicketMoves:

@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { AppData } from '@cdd/harness/apps/app'
 import type { BoardPracticeData } from '@cdd/space/kanban/board'
 import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import type { PracticeProgressData, TicketData } from '@cdd/space/kanban/ticket'
 
 import { post } from '../board-chat/board'
 import type { ChatBarClient } from './chat-bar-client'
@@ -20,8 +20,7 @@ const LOOKS: Record<string, { mark: string; word: string; colour: string; shade:
   done: { mark: '✓', word: 'done', colour: '#22C55E', shade: 'FF' },
 }
 
-// Names too long for the session card's fidelity column, by the short form the card shows.
-const SHORT_NAMES: Record<string, string> = { 'Information architecture': 'Info architecture' }
+const lookOf = (state: string): (typeof LOOKS)[string] => LOOKS[state] ?? LOOKS.not_started!
 
 // One fidelity's progress on the active session, as the Python FidelityProgress sends it, drawn as a dot of its
 // practice's colour shaded by its state. It holds the progress itself and reads every answer from it; the chat bar it
@@ -38,10 +37,6 @@ export class FidelityProgressClient {
     return this.chatBar.isPracticeOn(this.progress.practice.key)
   }
 
-  private get label(): string {
-    return this.chatBar.labelOf(this.progress.fidelity.slug)
-  }
-
   private get practice(): BoardPracticeData | undefined {
     return this.chatBar.practiceNamed(this.progress.practice.key)
   }
@@ -52,12 +47,10 @@ export class FidelityProgressClient {
     return this.progress.fidelity.slug
   }
 
-  // The fidelity's own name as the session card shows it, such as Scenarios or Front end code, from the board's label;
-  // a name too long for the card's column is shortened, so every state lines up after it.
+  // The fidelity's short title as its guidance gives it, such as Scenarios or Info architecture, which the session card's
+  // column has room for, so every state lines up after it.
   get name(): string {
-    const words = this.label.replace(/[-_]/g, ' ')
-    const name = words.charAt(0).toUpperCase() + words.slice(1)
-    return SHORT_NAMES[name] ?? name
+    return this.chatBar.shortTitleOf(this.progress.fidelity.slug)
   }
 
   get word(): string {
@@ -114,45 +107,45 @@ export class FidelityProgressClient {
   }
 
   get #look(): (typeof LOOKS)[string] {
-    return LOOKS[this.progress.state] ?? LOOKS.not_started
+    return lookOf(this.progress.state)
   }
 }
 
-// The states from least to most done, so a practice's dot shows its least finished fidelity; violations count as less
-// done than work under way, so they are never hidden behind it.
-const STATES_BY_PROGRESS = ['violations', 'not_started', 'in_progress', 'done']
-
-// One practice's dot on the chat bar: its fidelities in every stage shown, one dot however many stages show. While the
-// practice is on it is shaded by the least finished of them and carries their violations together; while it is off it
-// is faint. A press turns the practice on or off for the session.
+// One practice's dot on the chat bar, as Python's PracticeProgress sends it: its fidelities in every stage shown, one dot
+// however many stages show, shaded by the state of the least finished of them and carrying their violations together
+// while the practice is on; faint while it is off. A press turns the practice on or off for the session.
 export class PracticeDotClient {
   constructor(
-    readonly practice: string,
+    readonly progress: PracticeProgressData,
     readonly fidelities: FidelityProgressClient[],
-    readonly isOn: boolean,
   ) {}
+
+  get practice(): string {
+    return this.progress.practice.key
+  }
+
+  get isOn(): boolean {
+    return this.progress.is_on
+  }
 
   // The session.json of the ticket's session, which a press on the dot turns the practice on or off in.
   get sessionFile(): string {
-    return this.least.sessionFile
-  }
-
-  get least(): FidelityProgressClient {
-    const rank = (fidelity: FidelityProgressClient) => STATES_BY_PROGRESS.indexOf(fidelity.state)
-    return [...this.fidelities].sort((one, other) => rank(one) - rank(other))[0]!
+    return this.fidelities[0]!.sessionFile
   }
 
   get shade(): string {
-    return this.isOn ? this.least.shade : `${this.least.colour}${OFF_SHADE}`
+    const colour = this.fidelities[0]!.colour
+    return this.isOn ? `${colour}${lookOf(this.progress.state).shade}` : `${colour}${OFF_SHADE}`
   }
 
   get violationCount(): number {
-    return this.isOn ? this.fidelities.reduce((count, fidelity) => count + fidelity.violationCount, 0) : 0
+    return this.progress.violation_count
   }
 
-  // The first fidelity with violations, whose validation report a press on the count opens.
+  // The fidelity with violations whose validation report a press on the count opens, as Python names it.
   get violating(): FidelityProgressClient | undefined {
-    return this.isOn ? this.fidelities.find(fidelity => fidelity.violationCount > 0) : undefined
+    const slug = this.progress.violating?.fidelity.slug
+    return slug ? this.fidelities.find(fidelity => fidelity.slug === slug) : undefined
   }
 }
 

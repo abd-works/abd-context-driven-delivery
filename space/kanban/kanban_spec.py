@@ -297,6 +297,10 @@ with description("a board") as self:
         with it("should send the slash command of each fidelity's skill"):
             expect(self.sent[0]["skill"]).to(equal("/practices-ux-ux-ia"))
 
+        with it("should send each fidelity's title and short title as its guidance gives them"):
+            expect([(fidelity["title"], fidelity["short_title"]) for fidelity in self.sent]).to(equal(
+                [("Information architecture", "Info architecture"), ("Mockup", "Mockup"), ("Front end code", "Front end code")]))
+
         with it("should send each fidelity by its slug"):
             expect(self.sent[0]["fidelity"]).to(equal({"slug": "ux-ia"}))
 
@@ -710,6 +714,11 @@ with description("a ticket") as self:
             with it("should still need Validate for that fidelity"):
                 expect(story_map(ticket_with(self.lines)).next_action).to(equal("validate"))
 
+            # The chat bar draws one dot a practice from this, so it ranks no states of its own.
+            with it("should send each practice of the stages shown at its least finished fidelity, violations first"):
+                sent = data_of(ticket_with(self.lines).in_overview())["practice_progress"]
+                expect([(each["practice"]["key"], each["state"]) for each in sent]).to(equal([("stories", "violations"), ("ddd", "not_started"), ("ux", "not_started")]))
+
         with context("that has a validate with no violations"):
             with before.each:
                 self.lines.append(VALIDATE_STORY_MAP)
@@ -722,6 +731,11 @@ with description("a ticket") as self:
 
             with it("should show the fidelity done"):
                 expect(story_map(ticket_with(self.lines)).is_done).to(be_true)
+
+            with it("should send each practice of the stages shown with its fidelities there, by their slugs"):
+                sent = data_of(ticket_with(self.lines).in_overview())["practice_progress"]
+                expect([(each["state"], [progress["fidelity"]["slug"] for progress in each["fidelities"]]) for each in sent]).to(
+                    equal([("done", ["stories-story-map"]), ("not_started", ["ddd-bounded-context"]), ("not_started", ["ux-ia"])]))
 
             # (S) Person --> Send Action To Stage Practices: a stage head's bar shows the stage's work taken together.
             with it("should show Validate in progress across Discovery while one of its fidelities is validated"):

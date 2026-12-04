@@ -68,6 +68,8 @@ Whenever you name screens, attach stories, or import domain terms on the UX surf
 ### ia
 
 ```yaml
+title: Information architecture
+short_title: Info architecture
 default_format: drawio
 stage: discovery
 outputs:

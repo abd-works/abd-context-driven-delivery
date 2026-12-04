@@ -837,6 +837,18 @@ class BoardFidelity:
 
     @property
     @data_field
+    def title(self) -> str:
+        """The fidelity's title, which its guidance gives (``FidelityGuidance.title``)."""
+        return self._shown.fidelity.title
+
+    @property
+    @data_field
+    def short_title(self) -> str:
+        """The fidelity's title for a view with little room (``FidelityGuidance.short_title``)."""
+        return self._shown.fidelity.short_title
+
+    @property
+    @data_field
     def skill(self) -> str:
         """The slash command of its skill, such as /practices-stories-stories-story-map."""
         return f"/{self._catalogued.skills.skill_of(self._shown.fidelity)}"

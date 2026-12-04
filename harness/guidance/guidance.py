@@ -667,6 +667,11 @@ class FidelityGuidance(Guidance):
     """What each format it declares cannot hold and where that content is kept, as its practice document's
     ``leaves_out`` says for the format: a drawing holds no description, which stays in the markdown file. Whoever picks
     a format that holds less is told here what the file will not carry."""
+    given_title: str = ""
+    """The title its practice document's ``title`` gives it, where its name in words does not read as one: UX's ``ia``
+    is titled Information architecture."""
+    given_short_title: str = ""
+    """The shorter title its practice document's ``short_title`` gives it, for a view with little room."""
     reviews_files_of: tuple[str, ...] = ()
     """The fidelities of its own practice whose files a person reviews for this one, as its practice document's
     ``reviews_files_of`` names them: UX's front-end code is reviewed against its information architecture and mockup,
@@ -710,6 +715,10 @@ class FidelityGuidance(Guidance):
             self.leaves_out = {str(Format(str(format))): str(words) for format, words in said.items()}
         if "reviews_files_of" in block_fields:
             self.reviews_files_of = tuple(str(name) for name in block_fields["reviews_files_of"] or ())
+        if "title" in block_fields:
+            self.given_title = str(block_fields["title"] or "")
+        if "short_title" in block_fields:
+            self.given_short_title = str(block_fields["short_title"] or "")
 
     @property
     def stage(self) -> str:
@@ -743,6 +752,20 @@ class FidelityGuidance(Guidance):
     def name(self, value: str) -> None:
         self._name = value or ""
         vars(self).pop("_own_name", None)
+
+    @property
+    @data_field
+    def title(self) -> str:
+        """What every view names the fidelity by, such as Story map or Information architecture: the title its practice
+        document gives it, else its name in words."""
+        return self.given_title or self._name.replace("_", " ").capitalize()
+
+    @property
+    @data_field
+    def short_title(self) -> str:
+        """Its title for a view with little room, such as the chat bar's session card: the short title its practice
+        document gives it, else its title."""
+        return self.given_short_title or self.title
 
     @property
     @data_field
