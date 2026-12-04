@@ -14,6 +14,13 @@ export function nodeOf(item: TreeItem): Pick<NodeData, 'node_id' | 'name' | 'typ
   return 'node' in item ? item.node : item;
 }
 
+// What a person reads item's type as: the label Python sends with an entry's node, else Rules for a rules collection
+// and Rule for one rule, which are no nodes of the graph.
+export function typeLabelOf(item: TreeItem): string {
+  if ('node' in item) return item.node.type_label;
+  return isRule(item) ? 'Rule' : 'Rules';
+}
+
 // How many entries below item its answer left out; a rules collection and a rule leave none out.
 export function leftOutOf(item: TreeItem): number {
   return 'children_left_out' in item ? item.children_left_out : 0;

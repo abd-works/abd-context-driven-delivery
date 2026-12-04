@@ -121,7 +121,7 @@ class CanvasComment:
             return "Step"
         if node.type == EXAMPLE_TYPE:
             return "Outline example"
-        return "Sub-epic" if node.type == "SubEpic" else node.type
+        return node.type_label
 
     def _label_of(self, node: "Node") -> str:
         if node.type in STEP_TYPES:

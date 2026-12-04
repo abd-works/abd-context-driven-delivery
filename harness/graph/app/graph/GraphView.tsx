@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../labels/kind-mark';
-import { ExplorerTrees, isRule, labelOf, leftOutOf, nodeOf, type TreeItem } from './explorer-trees';
+import { ExplorerTrees, isRule, labelOf, leftOutOf, nodeOf, typeLabelOf, type TreeItem } from './explorer-trees';
 import { ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
@@ -106,7 +106,7 @@ function TreeNode({
           data-testid={rule ? (isCandidate ? 'tree-candidate-rule' : violationHint ? 'tree-violation-rule' : 'tree-rule') : undefined}
           onClick={() => onSelect(rule && isRule(node) ? selectionForRule(ownerId || shown.node_id, node) : { nodeId: shown.node_id })}
         >
-          <KindMark kind={rule ? 'Rule' : rulesHolder ? 'Rules' : shown.type} isFile={false} />
+          <KindMark label={typeLabelOf(node)} />
           <span className="node-name">{labelOf(node)}</span>
         </button>
       </div>

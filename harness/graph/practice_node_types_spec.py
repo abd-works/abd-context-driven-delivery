@@ -7,6 +7,7 @@ from harness.graph.practice_node_types import NodeTypeTables, NodeTypeTablesDisa
 
 class _CodeTypes(PracticeNodeTypes):
     schema_node_types = {"class": "OoadClass"}
+    display_labels = {"OoadClass": "Class"}
     child_lists = frozenset({"participants"})
     edge_order = {"participants": 1, "invokes": 12}
 
@@ -19,6 +20,10 @@ class _StepTypes(PracticeNodeTypes):
 
 class _OtherInvokes(PracticeNodeTypes):
     edge_order = {"invokes": 3}
+
+
+class _OtherClassLabel(PracticeNodeTypes):
+    display_labels = {"OoadClass": "Type"}
 
 
 class _Registered:
@@ -58,6 +63,12 @@ with description("node type tables") as self:
         with it("should write a node type as the first key that names it"):
             expect(self.tables.key_of("Step")).to(equal("given"))
 
+        with it("should label a node type as its practice says a person reads it"):
+            expect(self.tables.label_of("OoadClass")).to(equal("Class"))
+
+        with it("should label a node type no practice labels by its own name"):
+            expect(self.tables.label_of("Step")).to(equal("Step"))
+
         with it("should hold each practice's child lists and the graph's back-edge"):
             expect([self.tables.is_child_list(kind) for kind in ("participants", "steps", "belongsTo", "invokes")]).to(equal([True, True, True, False]))
 
@@ -65,6 +76,11 @@ with description("node type tables") as self:
         with it("should refuse to choose one, naming the kind"):
             tables = _tables(_CodeTypes(), _OtherInvokes())
             expect(lambda: tables.order_of("invokes")).to(raise_error(NodeTypeTablesDisagree, "the edge order gives 'invokes' both 12 and 3; give it one, in every practice and pattern that names it"))
+
+    with context("whose practices label one node type two ways"):
+        with it("should refuse to choose one, naming the node type"):
+            tables = _tables(_CodeTypes(), _OtherClassLabel())
+            expect(lambda: tables.label_of("OoadClass")).to(raise_error(NodeTypeTablesDisagree, "the display labels gives 'OoadClass' both 'Class' and 'Type'; give it one, in every practice and pattern that names it"))
 
     with context("before any practice is registered"):
         with it("should still place the graph's own kinds"):

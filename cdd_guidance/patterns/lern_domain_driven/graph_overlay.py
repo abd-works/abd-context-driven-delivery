@@ -46,6 +46,11 @@ class LernNodeTypes(PracticeNodeTypes):
         "node": "NodeRoot", "client": "ClientRoot", "share": "StoryShared", "server": "ServerSpec", "domain": "DomainSpec",
         "playwright": "PlaywrightSpec", "view": "DomainView",
     }
+    display_labels = {
+        "NodeRoot": "Node root", "ClientRoot": "Client root", "DomainView": "View", "JsonStore": "JSON store",
+        "NodeRepository": "Node repository", "StoryShared": "Story shared", "DomainSpec": "Domain spec",
+        "ServerSpec": "Server spec", "PlaywrightSpec": "Playwright spec",
+    }
 
 
 class LernOverlay(GraphOverlay):

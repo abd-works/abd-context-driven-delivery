@@ -21,6 +21,7 @@ class StoryNodeTypes(PracticeNodeTypes):
     ``subEpic`` is an ``Epic``, and its ``given``, ``when`` and ``then`` are each a ``Step``."""
 
     schema_node_types = {"subEpic": "Epic", "given": "Step", "when": "Step", "then": "Step"}
+    display_labels = {"SubEpic": "Sub-epic"}
     child_lists = frozenset({"decomposedInto", "background", "scenarios", "steps", "examples", "increments", "stories", "ands"})
     edge_order = {
         "decomposedInto": 1, "background": 2, "given": 2, "scenarios": 3, "steps": 4, "demonstrates": 4, "shownOn": 4, "runBy": 4,

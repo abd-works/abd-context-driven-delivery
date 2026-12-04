@@ -206,6 +206,10 @@ class DddNodeTypes(PracticeNodeTypes):
 
     child_lists = frozenset({"contexts", "aggregates"})
     edge_order = {"contexts": 2, "aggregates": 2, "accesses": 6, "associates": 7}
+    display_labels = {
+        "BoundedContext": "Bounded context", "EntityRoot": "Entity root", "ValueObject": "Value object",
+        "DomainEvent": "Domain event", "DomainService": "Domain service", "ContextMapping": "Context mapping",
+    }
 
 
 class DddReading(HoldsProjectTestCode, PracticeReading):

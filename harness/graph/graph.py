@@ -30,6 +30,7 @@ from harness.graph.graph_rules_collection import GraphRulesCollection
 from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOverlays
+from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.schema_edges import SchemaEdges
@@ -332,6 +333,13 @@ class Node:
         self.parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    @property
+    @data_field
+    def type_label(self) -> str:
+        """What a person reads the node's type as, which every view draws its kind by: the label its practice gives the
+        type, such as Class for OoadClass, else the type's own name (``NODE_TYPE_TABLES``)."""
+        return NODE_TYPE_TABLES.label_of(self.type)
 
     @property
     @data_field(key="practice")

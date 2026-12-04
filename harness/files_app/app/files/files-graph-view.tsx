@@ -5,7 +5,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { NodeFilterLists } from '@graph-app/filter/FilterView'
 import { labelOf } from '@graph-app/graph/explorer-trees'
 import { LoadProgressView } from '@graph-app/graph/LoadProgressView'
-import { KindMark, kindLabel } from '@graph-app/labels/kind-mark'
+import { KindMark } from '@graph-app/labels/kind-mark'
 import { FixButton } from '@source-view/FixButton'
 
 import { isFailing, ruleTitleOf } from './files-graph'
@@ -33,8 +33,8 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
       ) : (
         <span className="tree-twist-spacer" />
       )}
-      <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${kindLabel(entry.node.type, false)} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
-        <KindMark kind={entry.node.type} isFile={false} />
+      <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
+        <KindMark label={entry.node.type_label} />
         <span className="node-name">{labelOf(entry)}</span>
       </button>
     </div>
@@ -75,7 +75,7 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
           {isOpen ? '▼' : '▶'}
         </button>
         <span className="graph-node rules-group">
-          <KindMark kind="Rules" isFile={false} />
+          <KindMark label="Rules" />
           <span className="node-name">rules</span>
         </span>
       </div>
@@ -86,7 +86,7 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
               <div className="tree-row">
                 <span className="tree-twist-spacer" />
                 <button className={`graph-node rule-status ${rule.status}`} title={ruleTitleOf(rule)} onClick={() => void page.graph.selectRule(entry, rule)}>
-                  <KindMark kind="Rule" isFile={false} />
+                  <KindMark label="Rule" />
                   <span className="node-name">{rule.name}</span>
                 </button>
                 {isFailing(rule) ? (

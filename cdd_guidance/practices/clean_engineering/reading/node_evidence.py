@@ -71,6 +71,7 @@ class CodeNodeTypes(PracticeNodeTypes):
     explorer tree, each with the members it groups."""
 
     schema_node_types = {"class": "OoadClass"}
+    display_labels = {"OoadClass": "Class"}
     child_lists = frozenset({"participants", "parameters", "concepts", "groups"})
     edge_order = {
         "participants": 1, "parameters": 2, "properties": 3, "concepts": 4, "groups": 4, "hasParameter": 6, "hasType": 7, "returnType": 7,

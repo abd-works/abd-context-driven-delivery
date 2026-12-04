@@ -302,6 +302,10 @@ with description("a graph"):
                 with it("should parent the class on its module"):
                     expect(node_sent(tree_child(self.module, "AccountCredentials"))["type"]).to(equal("OoadClass"))
 
+                # The views draw a node's kind by the label its practice gives the type, sent with it.
+                with it("should send the class with the label a person reads its type by"):
+                    expect(node_sent(self.class_node)["type_label"]).to(equal("Class"))
+
                 with it("should parent the operation on its class"):
                     expect(node_sent(self.operation)["type"]).to(equal("Operation"))
 

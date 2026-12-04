@@ -17,7 +17,7 @@ const reach = (kind: string, child: string, line: number): ReachedOnData => ({ e
 const call = (node_id: string, line: number): ReachedOnData => reach('invokes', node_id, line)
 const named = (node_id: string, line: number): ReachedOnData => reach('dependsOn', node_id, line)
 const source = (node_id: string, name: string, type: string, owner: string, file: string, start_line: number, end_line: number, reaches: ReachedOnData[] = []): NodeSourceData => ({
-  node: { node_id, name, type, identity: '', practice: 'clean_engineering', source: { file, start_line, end_line } },
+  node: { node_id, name, type, type_label: type, identity: '', practice: 'clean_engineering', source: { file, start_line, end_line } },
   owner,
   text: `${name} body`,
   files: [file],

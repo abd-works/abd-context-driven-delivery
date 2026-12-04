@@ -15,7 +15,7 @@ import filterChoices from './filter-choices.json';
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
 function sourced({ node_id, name, type, file, start_line, end_line, ...answer }: SourceFixture): NodeSourceData {
-  return { node: { node_id, name, type, identity: '', practice: '', source: { file, start_line, end_line } }, ...answer };
+  return { node: { node_id, name, type, type_label: type, identity: '', practice: '', source: { file, start_line, end_line } }, ...answer };
 }
 
 const foldMarks = vi.hoisted(() => ({
@@ -452,6 +452,16 @@ it('should leave every practice collapsed until it is opened', async () => {
   await expand(user, 'clean_engineering');
   expect(screen.getByText('account')).toBeTruthy();
   expect(screen.queryByText('AccountCredentials')).toBeNull();
+});
+
+// A node's mark is named by the label Python sends with it, as its practice reads the type.
+it('should mark a class by the label Python sends with its type', async () => {
+  const user = userEvent.setup();
+  await openFolder(user);
+  await expand(user, 'clean_engineering');
+  await expand(user, 'account');
+  const row = screen.getByText('AccountCredentials').closest('button')!;
+  expect(row.querySelector('.kind-mark')?.getAttribute('aria-label')).toBe('Class');
 });
 
 it('should read the entries a closed entry left out when it is opened', async () => {
@@ -1427,12 +1437,15 @@ function opened(entry: Entry): Entry {
   return { ...entry, children: entry.children.map((child) => (child.type === 'rules' ? child : closed(child))), children_left_out: 0 };
 }
 
+// The label Python sends with a node whose type does not read as words, as its practice gives it.
+const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
+
 // An entry as the explorer sends it: the node, as every view is sent a node, with its label and the entries below it; a
 // rules collection or a rule, which is no node of the graph, as it is.
 function sent(entry: Entry): unknown {
   if (entry.type === 'rules' || entry.type === 'Rule') return entry;
   const { type, name, node_id, children, children_left_out } = entry;
-  return { node: { node_id, name, type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), children_left_out: children_left_out ?? 0 };
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.

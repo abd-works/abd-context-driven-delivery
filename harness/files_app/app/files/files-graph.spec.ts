@@ -44,7 +44,7 @@ const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465
 // Seed: checkout-flow's nodes, each in its file at its lines, under its practice's root.
 // A node shown under a connector, such as the operation a step invokes, is its own node shown there: shows names it.
 // A label is what the graph shows for a node that another beside it shares a name with; any other shows its name.
-type SeedNode = { id: string; name: string; type: string; file: string; start: number; end: number; parent: string; shows?: string; label?: string; rules?: GraphRuleData[] }
+type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; label?: string; rules?: GraphRuleData[] }
 
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
 const ruleOf = (name: string, status: string, violations: ViolationData[] = []): GraphRuleData => ({ slug: name, body: '', type: 'Rule', name, node_id: `ticket-activate:rules:${name}`, children: [], status, violations, scope: 'paths', requires_judge: false })
@@ -62,10 +62,10 @@ const CHECKOUT_FLOW_NODES: SeedNode[] = [
   { id: 'delete-ticket-when-invokes', name: 'invokes', type: 'invokes', file: STORY_MAP, start: 316, end: 318, parent: 'delete-ticket-when' },
   { id: 'delete-ticket-when-invokes-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'delete-ticket-when-invokes', shows: 'ticket-close' },
   { id: 'clean_engineering', name: 'Clean Engineering', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
-  { id: 'ticket', name: 'Ticket', type: 'OoadClass', file: TICKET_CODE, start: 106, end: 670, parent: 'clean_engineering', label: 'Ticket (ticket.py)' },
+  { id: 'ticket', name: 'Ticket', type: 'OoadClass', typeLabel: 'Class', file: TICKET_CODE, start: 106, end: 670, parent: 'clean_engineering', label: 'Ticket (ticket.py)' },
   { id: 'ticket-activate', name: 'activate', type: 'Operation', file: TICKET_CODE, start: 460, end: 465, parent: 'ticket', rules: ACTIVATE_RULES },
   { id: 'ticket-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'ticket' },
-  { id: 'board', name: 'Board', type: 'OoadClass', file: BOARD_CODE, start: 104, end: 397, parent: 'clean_engineering' },
+  { id: 'board', name: 'Board', type: 'OoadClass', typeLabel: 'Class', file: BOARD_CODE, start: 104, end: 397, parent: 'clean_engineering' },
   { id: 'board-reread', name: 'reread', type: 'Operation', file: BOARD_CODE, start: 286, end: 289, parent: 'board' },
 ]
 
@@ -181,7 +181,7 @@ class FakeFilesServer implements CddApi {
     // Every entry keeps its rules, open or closed, in a rules group the graph puts first.
     const rules = node.rules ? [{ type: 'rules', name: 'rules', node_id: `${node_id}:rules`, children: node.rules }] : []
     const label = node.label ?? node.name
-    const sent = { node_id, name: node.name, type: node.type, identity: '', practice: '', source: null }
+    const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, identity: '', practice: '', source: null }
     if (!isOpened) return { node: sent, label, children: rules as never[], children_left_out: below.length } as ExplorerEntryData
     return { node: sent, label, children: [...rules, ...below.map(child => this.entry(child, paths, false))] as never[], children_left_out: 0 } as ExplorerEntryData
   }

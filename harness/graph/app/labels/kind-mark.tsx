@@ -1,33 +1,5 @@
 import type { ReactNode } from 'react';
 
-// What the explorer calls each node type whose own name does not read as words.
-const KIND_LABELS = new Map<string, string>([
-  ['FieldGroup', 'Properties'],
-  ['OoadClass', 'Class'],
-  ['SubEpic', 'Sub-epic'],
-  ['BoundedContext', 'Bounded context'],
-  ['EntityRoot', 'Entity root'],
-  ['ValueObject', 'Value object'],
-  ['DomainEvent', 'Domain event'],
-  ['DomainService', 'Domain service'],
-  ['NodeRoot', 'Node root'],
-  ['ClientRoot', 'Client root'],
-  ['DomainView', 'View'],
-  ['JsonStore', 'JSON store'],
-  ['NodeRepository', 'Node repository'],
-  ['Route', 'Route'],
-  ['ContextMapping', 'Context mapping'],
-  ['StoryShared', 'Story shared'],
-  ['DomainSpec', 'Domain spec'],
-  ['ServerSpec', 'Server spec'],
-  ['PlaywrightSpec', 'Playwright spec'],
-]);
-
-export function kindLabel(kind: string, isFile: boolean): string {
-  if (isFile && kind === 'Module') return 'File';
-  return KIND_LABELS.get(kind) ?? (kind || 'Node');
-}
-
 // The labels the explorer knows: each draws its own mark, or none, and any other label draws the plain circle.
 const KNOWN_MARKS = new Set([
   'File',
@@ -428,8 +400,8 @@ const UNKNOWN_MARK = (
   </g>
 );
 
-export function KindMark({ kind, isFile }: { kind: string; isFile: boolean }) {
-  const label = kindLabel(kind, isFile);
+// label is what a person reads the node's type as, which Python sends with each node (type_label).
+export function KindMark({ label }: { label: string }) {
   return (
     <svg className="kind-mark" viewBox="0 0 16 16" width="16" height="16" data-kind={label} aria-label={label} role="img">
       <title>{label}</title>
