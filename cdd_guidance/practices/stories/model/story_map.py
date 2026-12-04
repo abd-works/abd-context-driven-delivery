@@ -28,6 +28,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
+from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 
 from .name_facts import NameFacts
@@ -1079,7 +1080,7 @@ class Headings(list):
 class Story(CodeHeld):
     _semantic_type_name = "Story"
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
-    graph_facts = (*StoryNode.graph_facts, "notes", "front_matter")
+    graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
     scenario_class = Scenario
     background_class = Background
     """The scenario and background classes this format's stories are made of; a story copied into this format makes
@@ -1096,6 +1097,9 @@ class Story(CodeHeld):
         # such as its kind, a link to the story map, its domain terms and prose. Each format carries them as written.
         self.front_matter = ""
         self.notes = ""
+        # The target each domain term the notes link names (``term_targets``), read with the notes, so a scenarios file
+        # written from the story links each underlined term its steps name.
+        self.term_targets: Dict[str, str] = {}
         self.headings = Headings()
         self._backgrounds = ModelChildren(self, "background")
         self._scenarios = ModelChildren(self, "scenarios")
@@ -1109,6 +1113,7 @@ class Story(CodeHeld):
         self.actors, self.domain_terms, self.evidence = list(original.actors), list(original.domain_terms), list(original.evidence)
         self.description_text = original.description_text
         self.front_matter, self.notes = original.front_matter, original.notes
+        self.term_targets = dict(original.term_targets)
         self.headings = Headings(original.headings)
         self.story_test_files = list(original.story_test_files)
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
@@ -1192,6 +1197,12 @@ class Story(CodeHeld):
         """What this story says in code apart from its scenarios, which keep their own keys."""
         backgrounds = tuple(background.code_key for background in self.backgrounds)
         return (self.name, tuple(self.actors), tuple(self.evidence), backgrounds)
+
+    def take_notes(self, notes: str) -> None:
+        """Keep notes as the story's own, read from whichever format holds them, with the target each domain term they
+        link names (``term_targets``)."""
+        self.notes = notes
+        self.term_targets = term_targets(notes)
 
     @property
     def top_epic(self) -> Optional[Epic]:

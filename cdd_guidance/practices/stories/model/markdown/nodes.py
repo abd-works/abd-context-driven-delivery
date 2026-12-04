@@ -23,7 +23,7 @@ from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryD
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
-from cdd_guidance.practices.stories.model.markdown.links import DomainTermLinks, StoryMapLinks, unlink
+from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles
@@ -46,6 +46,8 @@ _DEEPEST_HEADING = 6
 # below it.
 _SECTION_TOP = 3
 _SECTION_HEADING = re.compile(r"^(#{3,6}) (.*)$")
+# A term a step names underlined and not yet linked, ``++Cart++``, which its story's term target links.
+_UNDERLINED_TERM = re.compile(r"\+\+([^\[\]+\n]+?)\+\+")
 
 
 # The heading level the scenarios template writes a scenario and an outline's Examples at, under Behaviors.
@@ -187,9 +189,16 @@ class MarkdownStory(Story):
         lines = [self.front_matter, ""] if self.front_matter else []
         lines.extend([self._story_heading("##"), ""] if self.name else [])
         lines.extend([self.notes, ""] if self.notes else [])
-        links = DomainTermLinks(self.notes)
-        lines.extend(links.linked(line) if STEP_LINE.match(line) else line for line in self._template_lines())
+        lines.extend(self._terms_linked(line) if STEP_LINE.match(line) else line for line in self._template_lines())
         return "\n".join(lines).rstrip() + "\n"
+
+    def _terms_linked(self, line: str) -> str:
+        """A step line with each underlined term the story's term targets name written as its link, ``++Cart++`` as
+        ``++[Cart](domain-model.md#cart-entity)++``; every other term as it is."""
+        def linked(match: re.Match) -> str:
+            target = self.term_targets.get(match.group(1).strip())
+            return f"++[{match.group(1)}]({target})++" if target else match.group(0)
+        return _UNDERLINED_TERM.sub(linked, line)
 
     def _template_lines(self) -> List[str]:
         """The story's examples, its background and its scenarios under the headings the scenarios template writes:

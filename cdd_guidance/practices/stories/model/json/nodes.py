@@ -253,7 +253,7 @@ class JsonStory(Story):
         story.actors = list(record.get("actors") or [])
         story.domain_terms = list(record.get("domain_terms") or [])
         story.evidence = list(record.get("evidence") or [])
-        story.notes = str(record.get("notes", "") or "")
+        story.take_notes(str(record.get("notes", "") or ""))
         story.front_matter = str(record.get("front_matter", "") or "")
         story.node_links = NodeLinks.from_record(record.get("links"))
         for background in record.get("backgrounds") or []:

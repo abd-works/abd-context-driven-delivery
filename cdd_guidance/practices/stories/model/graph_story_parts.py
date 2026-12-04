@@ -20,6 +20,7 @@ Part = TypeVar("Part", bound=StoryNode)
 _DESCRIPTION_FACT = "description_text"
 _NOTES_FACT = "notes"
 _FRONT_MATTER_FACT = "front_matter"
+_TERM_TARGETS_FACT = "term_targets"
 
 
 class GraphStoryParts:
@@ -42,6 +43,7 @@ class GraphStoryParts:
         part.identity = node.identity
         if isinstance(part, Story):
             part.notes = str(node.facts.get(_NOTES_FACT) or "")
+            part.term_targets = dict(node.facts.get(_TERM_TARGETS_FACT) or {})
             part.front_matter = str(node.facts.get(_FRONT_MATTER_FACT) or "")
         self._nodes[id(part)] = (part, node)
         return part

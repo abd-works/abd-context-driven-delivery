@@ -63,7 +63,7 @@ class StorySection:
         if not story.front_matter and self.front_matter:
             story.front_matter = "\n".join(self.front_matter)
         if not story.notes and self.notes:
-            story.notes = "\n".join(self.notes).strip("\n")
+            story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
         """Whether this section holds story's scenarios: its heading carries the story's identity, or, when either

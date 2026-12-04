@@ -281,7 +281,7 @@ class CodeStory(Story, CodeStoryNode):
         if evidence:
             self.evidence = [part.strip() for part in evidence.group(1).split(",") if part.strip()]
         self.front_matter = self._marked_lines(content, FRONT_MATTER_MARK)
-        self.notes = self._marked_lines(content, NOTES_MARK)
+        self.take_notes(self._marked_lines(content, NOTES_MARK))
 
     def _marked_lines(self, content: str, mark: str) -> str:
         """The lines the story's comment writes under mark, as its scenarios file held them (``story_notes_lines``)."""

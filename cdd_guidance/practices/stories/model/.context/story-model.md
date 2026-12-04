@@ -236,7 +236,11 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + evidence: list[str]
 + front_matter: str
 + notes: str
-	// what a person wrote about the story in its scenarios file that no scenario holds: the front matter above its heading, and the lines under it before its examples, backgrounds and scenarios (its kind, a story map link, its domain terms, prose). A code format writes each line in the story's comment under `^` or `|` and reads it back; the scenarios file (`MarkdownStory.scenarios_text`) is written in the scenarios template's layout and links each underlined domain term a step names as the notes link it (*DomainTermLinks*), so a file written after the template comes back through code byte for byte
+	// what a person wrote about the story in its scenarios file that no scenario holds: the front matter above its heading, and the lines under it before its examples, backgrounds and scenarios (its kind, a story map link, its domain terms, prose). A code format writes each line in the story's comment under `^` or `|` and reads it back; the scenarios file (`MarkdownStory.scenarios_text`) is written in the scenarios template's layout and links each underlined domain term a step names to the story's term target for it, so a file written after the template comes back through code byte for byte
++ term_targets: dict[str, str]
+	// the target each domain term the notes link names, by the term (`++[Cart](domain-model.md#cart-entity)++` gives Cart its target), read with the notes by every format that reads them (`take_notes`) and kept on the story's node in the knowledge graph, so the scenarios file a render writes from the graph links its steps' terms without reading the notes again
++ take_notes(notes: str)
+	// keep the notes read from a format, with their term targets
 + backgrounds: list[Background]
 + scenarios: list[Scenario]
 + scenario_class: type

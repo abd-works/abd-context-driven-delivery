@@ -23,8 +23,17 @@ _TERM_LINK = re.compile(r"\[(?P<term>[^\]\n]+)\]\((?P<file>[^)\s#]+\.md)#(?P<anc
 # The fact a ``names`` edge keeps: each term, as the link writes it, the step names the class by, as a page that shows the
 # step, such as the story explorer, finds the term in the step's words.
 NAMED_TERMS = "terms"
+# A domain term a story's notes link, underlined, `++[Cart](../.context/domain-model.md#cart-entity)++`.
+_NOTED_TERM = re.compile(r"\+\+\[([^\]\n]+)\]\(([^)\n]*)\)\+\+")
 # What stands between a linked term and the example named after it: the underline marks around each, and spaces.
 _BEFORE_EXAMPLE = "+ "
+
+
+def term_targets(notes: str) -> dict[str, str]:
+    """The target each domain term a story's notes link names, by the term, as written
+    (``../.context/domain-model.md#cart-entity``): what a story is read with, from whichever format holds its notes, so
+    a step that names the term underlined is written with the same link."""
+    return {label.strip(): target for label, target in _NOTED_TERM.findall(notes)}
 
 
 class TermLink(NamedTuple):
