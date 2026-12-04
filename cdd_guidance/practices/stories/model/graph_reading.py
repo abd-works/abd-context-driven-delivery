@@ -14,6 +14,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.markdown.format import Format
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -79,6 +80,8 @@ class StoriesReading(PracticeReading):
     source_ordered_types = frozenset({"Background", "Scenario", "Step", "Story"})
     on_demand_types = TEST_RUN_TYPES
     types = StoryNodeTypes()
+    # The scenario realizations beside the files one read read, looked for once for each read.
+    _realizations: RealizationDocuments | None = None
     rule_types = {
         "SubEpic": ("Epic", "StoryNode"),
         "Epic": ("StoryNode",),
@@ -194,6 +197,7 @@ class StoriesReading(PracticeReading):
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link
         each step to the operations it calls and each example to the classes and properties it shows."""
+        self._realizations = None
         story_map = self._story_map()
         report_progress("stories · record")
         story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
@@ -226,7 +230,27 @@ class StoriesReading(PracticeReading):
             shown.update({place.file: "acceptance_tests" for name, place in node.places.items() if place.file and Format(name).is_code})
         if node.type == EXAMPLE_TYPE and node.file_language is not None and Format(str(node.file_language)).is_code:
             shown[node.source.file] = "acceptance_tests"
+        if node.type == "Scenario":
+            shown.update(self._realizations_of(node))
         return shown
+
+    def holds_none_of_its_model(self, file: Path) -> bool:
+        """A realization document the graph placed at no fidelity, once Stories is read, heads no scenario it read, so
+        no Stories fidelity lists it by the pattern it declares."""
+        return bool(self.in_graph.source_root) and is_realization_document(file)
+
+    def _realizations_of(self, scenario: Node) -> dict[str, str]:
+        """Each scenario realization near a file scenario is written in that heads it (``### Scenario: <name>``), at the
+        scenarios fidelity, which writes it (*RealizationDocuments*). No reading reads a realization as nodes of its
+        own, and one that heads no scenario the graph read is placed nowhere."""
+        if not self.in_graph.source_root:
+            return {}
+        if self._realizations is None:
+            self._realizations = RealizationDocuments(self.root)
+        heading = re.compile(rf"^#+\s*Scenario(?: Outline)?:\s*{re.escape(scenario.name)}\s*$")
+        files = {place.file for place in scenario.places.values() if place.file}
+        near = {document for file in files for document in self._realizations.near(file)}
+        return {document: "scenarios" for document in near if any(heading.match(line) for line in self._realizations.lines_of(document))}
 
     def _record_read_fidelities(self) -> None:
         """Record the fidelity each story was read at (``Node.read_at``), by what it holds and never by its format: a

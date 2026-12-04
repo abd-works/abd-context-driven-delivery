@@ -7,6 +7,7 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.stories.stories import Stories
@@ -23,6 +24,15 @@ _SCENARIOS = (
 _THIN_SLICE = "# Thin slicing\n\n## Increments\n\n### Increment 1: First\n\n**Stories in this increment:**\n\n- *Place Order*\n"
 _DOMAIN_MODEL = "# Domain Model\n\n## Sales | custom\n\n### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ id: string\n----\n+ checkOut(): void\n"
 _CONTEXT_MAP = "# Bounded Context Map — Shop\n\n## Sales | custom\n\n### Cart\n\nCart - the cart\n"
+_SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
+_BDD_REALIZATION = (
+    "# BDD Realization — Basket\n\nFidelity: realization\n\n## behavior driven development:\n\n"
+    "<!-- spec: basket/basket_spec.py -->\n\n### a basket\n\n```\nit should total its lines\n-> Basket.total()\n```\n"
+)
+_SCENARIO_REALIZATION = (
+    "# Scenario Realizations: Take Orders\n\n## Place Order\n\n### Scenario: Order one book\n\n"
+    "*Given* a Customer with an empty basket\n-> Basket.create()\n"
+)
 _STORY_TEST = '''from story_test import given, scenario, story, then, when
 
 # Epic: Sell Books
@@ -186,3 +196,50 @@ with description("the files a practice's fidelity is written in, as the graph re
             drawings = ["shop/.context/domain-model.drawio", "shop/.context/domain-model.whiteboard"]
             written_at = self.drawn_domain.fidelity_of("shop/.context/domain-model.md")
             expect([self.drawn_domain.fidelity_of(drawing) for drawing in drawings]).to(equal([written_at, written_at]))
+
+    # A BDD realization draws the describe tree of the specs it names, each under a comment naming the spec's file, so
+    # it is placed at the realization fidelity when it names a spec the graph read, and nowhere when it names none.
+    with context("with a spec and a BDD realization that names it"):
+        with before.all:
+            files = {
+                "basket/basket_spec.py": _SIGNATURES,
+                "basket/.context/basket-bdd-realization.md": _BDD_REALIZATION,
+                "basket/.context/gone-bdd-realization.md": _BDD_REALIZATION.replace("basket/basket_spec.py", "gone/gone_spec.py"),
+            }
+            # The fixture is kept, since its folder holds the realizations and goes when it does.
+            self.realized_fixture = RuleFixture(Bdd, files)
+            self.realized = self.realized_fixture.practice.reading.fidelity_files
+
+        with it("should hold the realization at the realization fidelity"):
+            expect(self.realized.fidelity_of("basket/.context/basket-bdd-realization.md")).to(equal("realization"))
+
+        with it("should hold a realization naming no spec the graph read at none"):
+            expect(self.realized.fidelity_of("basket/.context/gone-bdd-realization.md")).to(equal(""))
+
+        with it("should say a realization naming no spec the graph read holds none of its model"):
+            reading = self.realized_fixture.practice.reading
+            expect(reading.holds_none_of_its_model(self.realized_fixture.root / "basket/.context/gone-bdd-realization.md")).to(equal(True))
+
+    # A scenario realization holds the calls of the scenarios it heads, so it is placed at the scenarios fidelity when
+    # it heads a scenario the graph read, and nowhere when it heads none.
+    with context("with a story's scenarios and a scenario realization that heads one of them"):
+        with before.all:
+            files = {
+                ".context/story-map.md": _MAP,
+                "story_tests/sell-books/take-orders/take_orders_story.test.md": _SCENARIOS,
+                ".context/take-orders-scenario-realization.md": _SCENARIO_REALIZATION,
+                ".context/other-scenario-realization.md": _SCENARIO_REALIZATION.replace("Order one book", "Return a book"),
+            }
+            # The fixture is kept, since its folder holds the realizations and goes when it does.
+            self.scenario_fixture = RuleFixture(Stories, files)
+            self.scenario_files = self.scenario_fixture.practice.reading.fidelity_files
+
+        with it("should hold the realization at the scenarios fidelity"):
+            expect(self.scenario_files.fidelity_of(".context/take-orders-scenario-realization.md")).to(equal("scenarios"))
+
+        with it("should hold a realization heading no scenario the graph read at none"):
+            expect(self.scenario_files.fidelity_of(".context/other-scenario-realization.md")).to(equal(""))
+
+        with it("should say a realization heading no scenario the graph read holds none of its model"):
+            reading = self.scenario_fixture.practice.reading
+            expect(reading.holds_none_of_its_model(self.scenario_fixture.root / ".context/other-scenario-realization.md")).to(equal(True))

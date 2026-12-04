@@ -15,6 +15,7 @@ from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.installation.context_config import ContextConfig
 from harness.graph.model_node import schema_sync_paused
 
@@ -44,6 +45,10 @@ _SPEC_STATE = re.compile(r"\bself\.(\w+)")
 # A block that runs after each observation or after them all: `with after.each:`, `afterEach(() => {`.
 _PYTHON_TEARDOWN = re.compile(r"^(\s*)with\s+after\.(?:each|all)\b")
 _SCRIPT_TEARDOWN = re.compile(r"^\s*after(?:Each|All)\s*\(")
+# The comment a BDD realization writes above the spec tree of each spec it draws: `<!-- spec: space/cart/cart_spec.py -->`.
+_REALIZED_SPEC = re.compile(r"^\s*<!--\s*spec:\s*(\S+?)\s*-->")
+# The fidelity a BDD realization is written at.
+_REALIZATION = "realization"
 
 
 class BddNodeTypes(PracticeNodeTypes):
@@ -70,6 +75,8 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     types = BddNodeTypes()
     # A describe's states and observations are listed as its spec writes them, in turn, not kind by kind.
     source_ordered_types = frozenset({"Description", "Context", "Observation"})
+    # The realization documents beside the specs one read read, looked for once for each read.
+    _realizations: RealizationDocuments | None = None
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language the practice reads specs in, a spec or not, since a file is told for a
@@ -83,6 +90,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         are added to its graph as they are; then each observation is linked to the operations and properties of the
         code it drives, when the graph reads Clean Engineering too."""
         root = Path(self.in_graph.source_root)
+        self._realizations = None
         specs = [file for file in self.graph.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file)]
         with schema_sync_paused():
             for index, file in enumerate(specs, start=1):
@@ -93,6 +101,33 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         clean = self.clean_engineering_reading
         if clean is not None:
             ObservationLinks(self, clean).link()
+
+    def fidelities_shown(self, node: Node) -> dict[str, str]:
+        """The fidelity node shows each file it is written in to be at; a spec shows, besides, each BDD realization near
+        it that draws its spec tree, one whose spec comment names the spec's file, at the realization fidelity
+        (*RealizationDocuments*). No reading reads a realization as nodes of its own, and one that names no spec the
+        graph read is placed nowhere."""
+        shown = super().fidelities_shown(node)
+        realizations = self._realization_documents()
+        if node.type != "Spec" or realizations is None:
+            return shown
+        spec = str(node.source.file)
+        shown.update({document: _REALIZATION for document in realizations.near(spec) if _names_spec(realizations.lines_of(document), spec)})
+        return shown
+
+    def holds_none_of_its_model(self, file: Path) -> bool:
+        """A realization document the graph placed at no fidelity, once BDD is read, draws no spec it read, so no BDD
+        fidelity lists it by the pattern it declares."""
+        return bool(self.in_graph.source_root) and is_realization_document(file)
+
+    def _realization_documents(self) -> RealizationDocuments | None:
+        """The realization documents beside what this read read, looked for once for each read; none before a read."""
+        root = self.in_graph.source_root
+        if not root:
+            return None
+        if self._realizations is None:
+            self._realizations = RealizationDocuments(Path(root))
+        return self._realizations
 
     def _record_developed_specs(self) -> None:
         """Whether each description and observation sits in a finished spec (``in_developed_spec``), one whose every
@@ -299,6 +334,16 @@ class _SpecCode:
         self.tools = [(toolset, operation) for _transport, toolset, operation in named]
         self.transports = {transport for transport, _toolset, _operation in named}
         self.code = _SPEC_STATE.sub(r"\1", _QUOTED.sub('""', CodeSpan.code_of(text)))
+
+
+def _names_spec(lines: list[str], spec: str) -> bool:
+    """Whether a realization's lines name spec, a file from the folder BDD reads, in a spec comment, which names the
+    spec from the project's top, a folder at or above it."""
+    for line in lines:
+        found = _REALIZED_SPEC.match(line)
+        if found and (found.group(1) == spec or found.group(1).endswith(f"/{spec}")):
+            return True
+    return False
 
 
 def _without_teardown(lines: list[str]) -> list[str]:
