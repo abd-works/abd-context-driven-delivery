@@ -5,5 +5,25 @@
   "branch": "every-view-reads-the-knowledge-graph",
   "worktree": "C:\\dev\\abd-cdd-every-view-reads-the-kno",
   "stage": "Implementation",
-  "stage_mark": "in-progress"
+  "stage_mark": "in-progress",
+  "practices": {
+    "stories": {
+      "enabled": false
+    },
+    "ddd": {
+      "enabled": true
+    },
+    "ux": {
+      "enabled": true
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": true
+    }
+  },
+  "guidance": {
+    "version": 1
+  }
 }
