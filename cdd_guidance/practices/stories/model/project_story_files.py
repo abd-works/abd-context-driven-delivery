@@ -180,15 +180,6 @@ class ProjectStoryFiles:
         reader = self.reader_of(self.project / test.file)
         merged.test_scenarios.take(reader.story_file(test.file, test.text, self.project).stories, test.file)
 
-    def opened(self, path: Path):
-        """The story map an edit to the Stories file at path writes back: a markdown story map or scenarios file read
-        by itself (``MarkdownStoryMap.opened_from``), so a save keeps every line it does not change; a story map in
-        another format read by the format that reads its extension; a story test, which is read and not edited, merged
-        onto its story map (``read_files``)."""
-        if self.reader_of(Path(path)) is not None:
-            return self.story_map_of([path])
-        return self._formats.for_file(Path(path)).opened_from(Path(path), self.project)
-
     def _story_map_of_code(self, tests: list[Path]) -> StoryMap:
         """The story map the story tests in code among tests hold under the project's story_tests, each language read
         by its own format: their folders are its epics and sub-epics, and their stories and scenarios its own, each

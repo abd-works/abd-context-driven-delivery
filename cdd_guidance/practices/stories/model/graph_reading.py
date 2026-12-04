@@ -20,6 +20,7 @@ from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
+from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_recording import StorySource, imported_files
@@ -121,6 +122,12 @@ class StoriesReading(PracticeReading):
         """The story map as this practice's graph holds it, read through its edges and saved facts: what every reader of
         Stories' nodes asks for an epic's stories, a story's scenarios, or a scenario's steps."""
         return StoryTree(self)
+
+    @cached_property
+    def maps_as_read(self) -> MapsAsRead:
+        """The map an edit to each Stories file writes back, the file read by itself in its format's classes, so the
+        Story UI never reads a Stories file itself."""
+        return MapsAsRead(self)
 
     @property
     def root(self) -> Path:

@@ -189,7 +189,7 @@ class OpenedStoryMap:
         # The map as read imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.story_map_as_read import StoryMapAsRead
 
-        read = self._story_files.opened(self._path)
+        read = self._stories.reading.maps_as_read.of(self._path, self._session.checkout.root)
         before = self._rendered(self.own_format, read)
         edited = StoryMapAsRead(read).take(self._story_map)
         written = [self._write_own(before, self._rendered(self.own_format, edited))]
