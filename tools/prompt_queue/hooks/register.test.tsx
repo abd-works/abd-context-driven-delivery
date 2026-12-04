@@ -2632,37 +2632,43 @@ test('a card shows no mark until it is selected', async ($, on) => {
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
-  expect([await ui.find({ type: 'Text', key: 'selected-a' }), await ui.find({ type: 'Button', key: 'queue-send-to-chat' })]).toEqual([undefined, undefined])
+  expect([await ui.find({ type: 'Box', key: 'selected-a' }), await ui.find({ type: 'Button', key: 'queue-send-to-chat' })]).toEqual([undefined, undefined])
   await ui.unmount()
 })
+
+/** The queue as drawn after each of keys is pressed in turn, each press on the queue as its next render draws it: a press
+ * changes the stored state, and only the next render shows what it changed. */
+async function queueAfterPresses($: TestEngine, keys: string[]) {
+  for (const key of keys) {
+    const pressing = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await pressing.press({ key })
+    await pressing.unmount()
+  }
+  return $.ui.mount({ ...BAND, surface: 'desktop' })
+}
 
 test('selecting a card marks it and shows send to chat', async ($, on) => {
   seedQueue(on, true)
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'select-a' })
+  const ui = await queueAfterPresses($, ['select-a'])
 
-  expect([(await ui.find({ type: 'Text', key: 'selected-a' })) !== undefined, (await ui.find({ type: 'Button', key: 'queue-send-to-chat' })) !== undefined]).toEqual([true, true])
+  expect([(await ui.find({ type: 'Box', key: 'selected-a' })) !== undefined, (await ui.find({ type: 'Button', key: 'queue-send-to-chat' })) !== undefined]).toEqual([true, true])
   await ui.unmount()
 })
 
 test('selecting a selected card again leaves it unselected', async ($, on) => {
   seedQueue(on, true)
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'select-a' })
-  await ui.press({ key: 'select-a' })
+  const ui = await queueAfterPresses($, ['select-a', 'select-a'])
 
-  expect(await ui.find({ type: 'Text', key: 'selected-a' })).toBeUndefined()
+  expect(await ui.find({ type: 'Box', key: 'selected-a' })).toBeUndefined()
   await ui.unmount()
 })
 
 test('send to chat lists the other chats to pick from, not this one', async ($, on) => {
   seedQueue(on, true)
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'select-a' })
-  await ui.press({ key: 'queue-send-to-chat' })
+  const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat'])
 
   expect([(await ui.find({ type: 'Button', key: 'send-to-chat-chat-2' })) !== undefined, await ui.find({ type: 'Button', key: `send-to-chat-${CHAT}` })]).toEqual([true, undefined])
   await ui.unmount()
@@ -2671,11 +2677,7 @@ test('send to chat lists the other chats to pick from, not this one', async ($, 
 test('picking a chat sends the selected cards, done or not, to it through the cdd server', async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'b', text: 'Run the unit tier' }, { id: 'c', text: 'Report the defect' }])
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'select-c' })
-  await ui.press({ key: 'select-a' })
-  await ui.press({ key: 'queue-send-to-chat' })
-  await ui.press({ key: 'send-to-chat-chat-2' })
+  const ui = await queueAfterPresses($, ['select-c', 'select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
   expect(seeded.sends).toEqual([{ prompts: ['a', 'c'], to_chat: 'chat-2' }])
   await ui.unmount()
@@ -2684,10 +2686,7 @@ test('picking a chat sends the selected cards, done or not, to it through the cd
 test('the sent cards leave this queue, and the selection and the chat list close', async ($, on) => {
   const seeded = seedQueue(on, true)
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'select-a' })
-  await ui.press({ key: 'queue-send-to-chat' })
-  await ui.press({ key: 'send-to-chat-chat-2' })
+  const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
   expect([seeded.prompts.map(prompt => prompt.id), await ui.find({ type: 'Button', key: 'queue-send-to-chat' }), await ui.find({ type: 'Button', key: 'send-to-chat-chat-2' })]).toEqual([['b'], undefined, undefined])
   await ui.unmount()
@@ -2697,11 +2696,8 @@ test('a send the cdd server refuses keeps the cards and the selection', async ($
   const seeded = seedQueue(on, true)
   seeded.refuse('prompt-queue.send_to_chat')
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'select-a' })
-  await ui.press({ key: 'queue-send-to-chat' })
-  await ui.press({ key: 'send-to-chat-chat-2' })
+  const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
-  expect([seeded.prompts.length, (await ui.find({ type: 'Text', key: 'selected-a' })) !== undefined]).toEqual([2, true])
+  expect([seeded.prompts.length, (await ui.find({ type: 'Box', key: 'selected-a' })) !== undefined]).toEqual([2, true])
   await ui.unmount()
 })

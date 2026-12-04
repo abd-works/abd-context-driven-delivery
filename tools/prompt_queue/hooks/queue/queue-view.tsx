@@ -255,7 +255,7 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
           ? TaskButtonView($, e, `steps-${prompt.id}`, progress, 'Tasks', 'shows or hides them', () => toggleSteps($, prompt.id))
           : TaskButtonView($, e, `steps-${prompt.id}`, '+', 'Add task', 'from the draft in the prompt box', () => addStep($, prompt))}
       </Box>
-      {state.selected.includes(prompt.id) && <Text key={`selected-${prompt.id}`} color={LOOK.accent}>☑</Text>}
+      {state.selected.includes(prompt.id) && <Box key={`selected-${prompt.id}`}><Text color={LOOK.accent}>☑</Text></Box>}
       {(prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} color={LOOK.muted}>{`📎${prompt.attachments!.length}`}</Text>}
       <Box position="relative" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" paddingX={1}
         backgroundColor={LOOK.card} borderStyle="round" borderColor={isWorking ? LOOK.accent : LOOK.card}>
