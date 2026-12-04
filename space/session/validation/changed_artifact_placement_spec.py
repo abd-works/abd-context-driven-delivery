@@ -30,7 +30,8 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
         spec.write_text(_SIGNATURES, encoding="utf-8")
         Sessions(self.repo).switch("alpha", work, create=True)
         self.session = Sessions(self.repo).current()
-        for stage in ("specification", "implementation"):
+        # Behavior is a Discovery fidelity and development an Implementation one, so the session shows every stage.
+        for stage in ("discovery", "specification", "implementation"):
             if stage not in [chosen.name for chosen in self.session.guidance.stages if chosen.is_selected]:
                 self.session.toggle_guidance("stage", stage)
         self.session.graph.load_working_copy(str(work), {"bdd": str(work)}, force=True)

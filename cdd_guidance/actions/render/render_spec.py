@@ -675,29 +675,39 @@ with description("Render asked for a path, in a session") as self:
     # it could use, read every practice over the whole working copy and held a server thread for minutes. A drawing
     # needs only the nodes of the map it draws and the story files its stories link to.
     with context("that is a story map, in a session with no saved graph it can use"):
-        with before.each:
-            story_file = self.folder / "orders" / "browse_product_catalog_story.test.md"
-            story_file.parent.mkdir()
+        # One render serves every example here, since each only reads what it read and saved; the render is made in a
+        # project of its own, as the session each example is given starts with no graph at all.
+        with before.all:
+            self.unsaved = ThrowawayProject()
+            folder = self.unsaved.root / ".context"
+            story_file = folder / "orders" / "browse_product_catalog_story.test.md"
+            story_file.parent.mkdir(parents=True)
+            (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
-            (self.project.root / "shop").mkdir()
-            (self.project.root / "shop" / "cart.py").write_text(_PYTHON, encoding="utf-8")
-            self.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
-            self.graph = self.action.session.session_graph
+            (self.unsaved.root / "shop").mkdir()
+            (self.unsaved.root / "shop" / "cart.py").write_text(_PYTHON, encoding="utf-8")
+            action = Render().for_call(ToolCall({}, self.unsaved.root))
+            action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.unsaved_graph = action.session.session_graph
+
+        with after.all:
+            self.unsaved.close()
 
         with it("should read no file but the story map's into the session's graph"):
-            saved = SavedGraph.from_graph(self.graph.graph)
+            saved = SavedGraph.from_graph(self.unsaved_graph.graph)
             expect({node.file for practice in saved.practices.values() for node in practice.nodes}).not_to(contain("shop/cart.py"))
 
         with it("should read the story file the story is headed in"):
-            stories = self.graph.graph.practices.named("stories").reading
+            stories = self.unsaved_graph.graph.practices.named("stories").reading
             story = next(iter(stories.in_graph.nodes("Story")))
             expect([(place.file, place.line) for place in stories.headings_of(story)]).to(equal([(".context/orders/browse_product_catalog_story.test.md", 1)]))
 
         with it("should start no build of the whole graph, which saves it"):
-            expect(self.graph.saved_file.exists()).to(equal(False))
+            expect(self.unsaved_graph.saved_file.exists()).to(equal(False))
 
         with it("should still link the story to its own file"):
-            expect((self.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+            drawing = self.unsaved.root / ".context" / "story-map.drawio"
+            expect(drawing.read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
 
     # Exploratory testing, r3-gizmo-03: a mockup rendered to claude_design answered {} and saved nothing, and a canvas
     # could not be read back. The person's answer (2026-11-23): a mockup render to claude_design works and renders back.
