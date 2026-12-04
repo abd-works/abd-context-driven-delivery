@@ -23,7 +23,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import MeasuringTool
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import MEASURES_CHOSEN, example_asset_paths, practice_from_files
-from harness.graph.explorer import ExplorerEntry
+from harness.installation.data_class import data_of
 from harness.graph.rule_fixture import RuleFixture, RulePair
 
 # Seed: the shop project's cart file, and the file a validate names.
@@ -182,12 +182,11 @@ def reports_of(project: RuleFixture, rule: str) -> list[str]:
 
 
 def metrics_under(project: RuleFixture, kind: str, name: str) -> list[str]:
-    """The entries of the metrics group the explorer tree shows under the node; none when it has no such group."""
+    """Each metric the node's entry in the explorer tree sends, as the tree says it; none when it has none."""
     graph = project.practice.reading.graph
     graph.practices.rebuild_trees()
     node = node_of(project, kind, name)
-    groups = [child for child in graph.explorer_branch(node.node_id).children if isinstance(child, ExplorerEntry) and child.node.name == "metrics"]
-    return [leaf.node.name for group in groups for leaf in graph.explorer_branch(group.node.node_id).children]
+    return [metric["said"] for metric in data_of(graph.explorer_branch(node.node_id))["metrics"]]
 
 
 def example_pair(rule: str, tools: dict) -> RulePair:

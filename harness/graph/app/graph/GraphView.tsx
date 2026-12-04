@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../labels/kind-mark';
-import type { ExplorerEntryData, GraphRuleData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, GraphRuleData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf } from './explorer-trees';
 import { ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
@@ -60,7 +60,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
   useEffect(() => {
     if (open && leftOut > 0) void onOpenBranch(shown.node_id);
   }, [open, leftOut, shown.node_id]);
-  const opens = entry.children.length > 0 || entry.rules.length > 0 || leftOut > 0;
+  const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.rules.length > 0 || leftOut > 0;
   const violating = trees.isViolating(entry);
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={shown.node_id === selectedId ? 'is-selected' : undefined}>
@@ -80,7 +80,39 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
           {entry.children.map((child) => (
             <TreeNode key={child.node.node_id || child.node.name} node={child} {...row} />
           ))}
+          {entry.metrics.length > 0 ? <MetricsNode metrics={entry.metrics} /> : null}
           {entry.rules.length > 0 ? <RulesNode ownerId={shown.node_id} rules={entry.rules} {...row} /> : null}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+// A node's metrics, one row a person opens to see each metric as the graph says it, with its value and its limit.
+function MetricsNode({ metrics }: { metrics: NodeMetricData[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li data-kind="metrics">
+      <div className="tree-row">
+        <TreeTwist opens open={open} label="metrics" testId="tree-expand-metrics" onToggle={() => setOpen((value) => !value)} />
+        <button type="button" onClick={() => setOpen((value) => !value)}>
+          <KindMark label="Metrics" />
+          <span className="node-name">metrics</span>
+        </button>
+      </div>
+      {open ? (
+        <ul>
+          {metrics.map((metric) => (
+            <li key={metric.name} data-kind="Metric">
+              <div className="tree-row">
+                <span className="tree-twist-spacer" />
+                <span className={metric.is_past_limit ? 'tree-violating' : undefined}>
+                  <KindMark label="Metric" />
+                  <span className="node-name">{metric.said}</span>
+                </span>
+              </div>
+            </li>
+          ))}
         </ul>
       ) : null}
     </li>

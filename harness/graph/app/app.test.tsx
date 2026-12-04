@@ -1190,6 +1190,17 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
   expect(document.querySelector('[data-node-id="class-account"]')).toBeTruthy();
 });
 
+// A node's metrics are its own facts, sent with its entry: the tree shows them in one metrics row a person opens.
+it("should show a node's metrics, each as the graph says it, under a metrics row", async () => {
+  const user = userEvent.setup();
+  const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
+  const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
+  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} />);
+  await user.click(screen.getByRole('button', { name: 'Expand total' }));
+  await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
+  expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();
+});
+
 it('should show each load step while the graph is loading', async () => {
   let polled = 0;
   let release: (value: unknown) => void = () => undefined;
@@ -1420,7 +1431,7 @@ const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
 function sent(entry: Entry): unknown {
   const { type, name, node_id, children, rules, children_left_out } = entry;
   const sentRules = (rules ?? []).map((rule) => ({ body: '', scope: 'paths', requires_judge: false, violations: [], ...rule }));
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), rules: sentRules, children_left_out: children_left_out ?? 0 };
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map(sent), rules: sentRules, metrics: [], children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.

@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type MouseEvent } from 'react'
 
-import type { GraphRuleData } from '@cdd/harness/graph/graph'
+import type { GraphRuleData, NodeMetricData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { NodeFilterLists } from '@graph-app/filter/FilterView'
 import { labelOf } from '@graph-app/graph/explorer-trees'
@@ -46,15 +46,51 @@ function GraphEntryView({ page, entry }: { page: FilesPage; entry: ExplorerEntry
   useFilesState(page)
   const below = page.graph.childrenOf(entry)
   const rules = page.graph.rulesOf(entry)
+  const metrics = entry.metrics
   const isOpen = page.graph.isOpen(entry)
   return (
     <li className="graph-entry" data-kind={entry.node.type}>
-      <GraphRowView page={page} entry={entry} hasBelow={below.length > 0 || rules.length > 0 || entry.children_left_out > 0} />
-      {isOpen && (below.length || rules.length) ? (
+      <GraphRowView page={page} entry={entry} hasBelow={below.length > 0 || metrics.length > 0 || rules.length > 0 || entry.children_left_out > 0} />
+      {isOpen && (below.length || metrics.length || rules.length) ? (
         <ul>
+          {metrics.length ? <MetricsView metrics={metrics} /> : null}
           {rules.length ? <RulesView page={page} entry={entry} rules={rules} /> : null}
           {below.map(child => (
             <GraphEntryView key={child.node.node_id} page={page} entry={child} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  )
+}
+
+// A node's metrics, under it as the Graph app shows them: one closed metrics group, then each metric as the graph says
+// it, with its value and its limit, marked when it is past the limit.
+function MetricsView({ metrics }: { metrics: NodeMetricData[] }) {
+  const [isOpen, setOpen] = useState(false)
+  return (
+    <li className="graph-entry" data-kind="Metrics">
+      <div className="tree-row">
+        <button className="tree-twist" aria-expanded={isOpen} aria-label={`${isOpen ? 'Close' : 'Open'} metrics`} onClick={() => setOpen(!isOpen)}>
+          {isOpen ? '▼' : '▶'}
+        </button>
+        <span className="graph-node">
+          <KindMark label="Metrics" />
+          <span className="node-name">metrics</span>
+        </span>
+      </div>
+      {isOpen ? (
+        <ul>
+          {metrics.map(metric => (
+            <li key={metric.name} className="graph-entry" data-kind="Metric">
+              <div className="tree-row">
+                <span className="tree-twist-spacer" />
+                <span className={['graph-node', metric.is_past_limit ? 'tree-violating' : ''].filter(Boolean).join(' ')}>
+                  <KindMark label="Metric" />
+                  <span className="node-name">{metric.said}</span>
+                </span>
+              </div>
+            </li>
           ))}
         </ul>
       ) : null}

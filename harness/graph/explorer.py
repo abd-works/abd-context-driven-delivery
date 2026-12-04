@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.graph_rules_collection import GraphRule
 from harness.graph.lines_reached import LinesReached, ReachedOn
+from harness.graph.node_metric import NodeMetric
 from harness.installation.data_class import data_field
 from harness.markdown.markdown import link_words
 
@@ -102,12 +103,13 @@ class ExplorerEntry(NodeAnswer):
     place lists its children and rules, and a node already on the path to this place lists none, so the place is not
     the node."""
 
-    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None) -> None:
+    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None) -> None:
         super().__init__(node)
         self._children = list(children or [])
         self._children_left_out = children_left_out
         self._label = label or node.name
         self._rules = list(rules or [])
+        self._metrics = list(metrics or [])
 
     @property
     @data_field
@@ -132,6 +134,13 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def metrics(self) -> list[NodeMetric]:
+        """Its node's metrics, the facts a limit rule of its practice reads on it, each with its value and its limit;
+        none at a place that is not the node's home."""
+        return list(self._metrics)
+
+    @property
+    @data_field
     def children_left_out(self) -> int:
         """How many entries below this one an answer left out; ``graph.explorer_branch`` answers them."""
         return self._children_left_out
@@ -139,11 +148,12 @@ class ExplorerEntry(NodeAnswer):
     def opened(self) -> ExplorerEntry:
         """This entry with the entries below it, each closed. A whole repository's tree runs to hundreds of megabytes,
         so an answer sends one level and a person opens the next."""
-        return ExplorerEntry(self._node, [child.closed() for child in self._children], label=self._label, rules=self._rules)
+        return ExplorerEntry(self._node, [child.closed() for child in self._children], label=self._label, rules=self._rules, metrics=self._metrics)
 
     def closed(self) -> ExplorerEntry:
-        """This entry with its rules, which mark it and show when it is picked, and the entries below it left out."""
-        return ExplorerEntry(self._node, children_left_out=len(self._children), label=self._label, rules=self._rules)
+        """This entry with its rules, which mark it and show when it is picked, its metrics, and the entries below it
+        left out."""
+        return ExplorerEntry(self._node, children_left_out=len(self._children), label=self._label, rules=self._rules, metrics=self._metrics)
 
     def kept_by(self, wanted: Filter) -> ExplorerEntry | None:
         """This entry with only what the filter keeps below it: a node the filter matches keeps its rules, a practice's
@@ -151,7 +161,7 @@ class ExplorerEntry(NodeAnswer):
         entries = [kept for child in self._children if (kept := child.kept_by(wanted)) is not None]
         if self._node.type == "Practice" or wanted.matches(self._node):
             rules = self._node.rules.kept_by(wanted).shown if self._rules else []
-            return ExplorerEntry(self._node, entries, label=self._label, rules=rules)
+            return ExplorerEntry(self._node, entries, label=self._label, rules=rules, metrics=self._metrics)
         return ExplorerEntry(self._node, entries, label=self._label) if entries else None
 
 

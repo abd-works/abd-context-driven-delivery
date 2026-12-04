@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { GraphRuleData, ViolationData } from '@cdd/harness/graph/graph'
+import type { GraphRuleData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
 
 import { NodeFilterLists } from '@graph-app/filter/FilterView'
@@ -44,7 +44,7 @@ const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465
 // Seed: checkout-flow's nodes, each in its file at its lines, under its practice's root.
 // A node shown under a connector, such as the operation a step invokes, is its own node shown there: shows names it.
 // A label is what the graph shows for a node that another beside it shares a name with; any other shows its name.
-type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; label?: string; rules?: GraphRuleData[] }
+type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; label?: string; rules?: GraphRuleData[]; metrics?: NodeMetricData[] }
 
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
 const ruleOf = (name: string, status: string, violations: ViolationData[] = []): GraphRuleData => ({ slug: name, body: '', status, violations, scope: 'paths', requires_judge: false })
@@ -53,6 +53,8 @@ const ruleOf = (name: string, status: string, violations: ViolationData[] = []):
 const ACTIVATE_TOO_LONG: ViolationData = { rule: 'keep-operations-small-focused', practice: 'clean_engineering', node_id: 'ticket-activate', subject: 'activate', location: TICKET_CODE, line: 460, end_line: 465, message: 'activate runs 24 statements', severity: 'error', source: [], scope: 'paths' }
 // Seed: a rule that requires a judge listing lines 462 to 463 of Ticket.activate as a candidate for a reading.
 const ACTIVATE_CANDIDATE = ruleOf('use-intention-revealing-names', 'candidate', [{ ...ACTIVATE_TOO_LONG, rule: 'use-intention-revealing-names', line: 462, end_line: 463, message: 'activate may not say why it exists', severity: 'candidate' }])
+// Seed: Ticket.activate's one metric, past its limit, as the graph answers it with the node's entry.
+const ACTIVATE_LINES: NodeMetricData = { name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }
 const ACTIVATE_RULES = [ruleOf('keep-operations-small-focused', 'violating', [ACTIVATE_TOO_LONG]), ruleOf('use-intention-revealing-names', 'passing'), ruleOf('hide-inner-details', 'prompt')]
 const CHECKOUT_FLOW_NODES: SeedNode[] = [
   { id: 'stories', name: 'Stories', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
@@ -63,7 +65,7 @@ const CHECKOUT_FLOW_NODES: SeedNode[] = [
   { id: 'delete-ticket-when-invokes-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'delete-ticket-when-invokes', shows: 'ticket-close' },
   { id: 'clean_engineering', name: 'Clean Engineering', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
   { id: 'ticket', name: 'Ticket', type: 'OoadClass', typeLabel: 'Class', file: TICKET_CODE, start: 106, end: 670, parent: 'clean_engineering', label: 'Ticket (ticket.py)' },
-  { id: 'ticket-activate', name: 'activate', type: 'Operation', file: TICKET_CODE, start: 460, end: 465, parent: 'ticket', rules: ACTIVATE_RULES },
+  { id: 'ticket-activate', name: 'activate', type: 'Operation', file: TICKET_CODE, start: 460, end: 465, parent: 'ticket', rules: ACTIVATE_RULES, metrics: [ACTIVATE_LINES] },
   { id: 'ticket-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'ticket' },
   { id: 'board', name: 'Board', type: 'OoadClass', typeLabel: 'Class', file: BOARD_CODE, start: 104, end: 397, parent: 'clean_engineering' },
   { id: 'board-reread', name: 'reread', type: 'Operation', file: BOARD_CODE, start: 286, end: 289, parent: 'board' },
@@ -180,10 +182,11 @@ class FakeFilesServer implements CddApi {
     const node_id = node.shows ?? node.id
     // Every entry keeps its node's rules, open or closed.
     const rules = node.rules ?? []
+    const metrics = node.metrics ?? []
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, identity: '', practice: '', source: null }
-    if (!isOpened) return { node: sent, label, children: [], rules, children_left_out: below.length } as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, children_left_out: 0 } as ExplorerEntryData
+    if (!isOpened) return { node: sent, label, children: [], rules, metrics, children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, metrics, children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {
@@ -775,6 +778,16 @@ describe('See Rules Under Node', () => {
       fireEvent.click(view.getByRole('button', { name: 'Open rules' }))
       const shown = view.getAllByTitle(/^Rule /).map(rule => [rule.querySelector('.node-name')?.textContent, rule.className.includes('violating') ? 'violating' : rule.className.includes('passing') ? 'passing' : 'prompt'])
       expect(shown).toEqual([['keep-operations-small-focused', 'violating'], ['use-intention-revealing-names', 'passing'], ['hide-inner-details', 'prompt']])
+      view.unmount()
+    })
+
+    // A node's metrics are its own facts: the view shows them in one metrics row beside its rules.
+    it('should list the metrics of activate, each as the graph says it, once the Person opens them', async () => {
+      const { page } = await ticketOpen()
+      const view = rulesView(page)
+      fireEvent.click(view.getByRole('button', { name: 'Open activate' }))
+      fireEvent.click(view.getByRole('button', { name: 'Open metrics' }))
+      expect(view.getByText('lines in a function: 62, limit 50, past the limit')).not.toBeNull()
       view.unmount()
     })
 

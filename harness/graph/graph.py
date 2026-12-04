@@ -25,7 +25,6 @@ from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_reads import GraphReads
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.violation_correction import ViolationCorrections
-from harness.graph.node_metric import METRIC_TYPE, METRICS_GROUP
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
@@ -590,7 +589,7 @@ class NodeTree:
         if not first_home:
             return ExplorerEntry(node, [], label=label)
         seen.add(node.node_id)
-        return ExplorerEntry(node, self._written_at_home(seen, stack | {node.node_id}), label=label, rules=self._shown_rules())
+        return ExplorerEntry(node, self._written_at_home(seen, stack | {node.node_id}), label=label, rules=self._shown_rules(), metrics=node.practice.reading.metrics_of(node))
 
     def _placed_under(self, parent: Node | None) -> bool:
         """Join parent's children, taking parent as the node's own unless it has a better one; whether the node's own
@@ -625,22 +624,6 @@ class NodeTree:
                 for part in written:
                     yield part.child, self._node
                 written = []
-        self._place_metrics()
-
-    def _place_metrics(self) -> None:
-        """Put the node's metrics, the facts a limit rule of its practice reads on it, under one child of the node
-        named for them, each as an entry that says its plain name, its value and its limit. They come after the
-        node's relationship kinds; a node with no metric gets no such child."""
-        node = self._node
-        metrics = node.practice.reading.metrics_of(node)
-        if not metrics:
-            return
-        holder = self._holder_for(METRICS_GROUP)
-        for metric in metrics:
-            shown = Node(node.practice, NodeIdentity(type=METRIC_TYPE, node_id=f"{holder.node_id}:{metric.name}", name=metric.said), node.source)
-            shown.parent = holder
-            holder.children.append(shown)
-            node.practice.reading.in_graph.hold_group(shown)
 
     def _gathered_parts(self, types: list[EdgeType]) -> set[int]:
         """The ``id`` of each of the node's parts another of its parts gathers, such as a member a class's concept groups:
@@ -708,9 +691,9 @@ class NodeTree:
         return [child.tree.serialize(seen, node, path, labels[child.node_id]) for child in node.children]
 
     def _shown_rules(self) -> list[GraphRule]:
-        """The rules of the node the filter shows at its home place; none for a practice's root, a group or a metric."""
+        """The rules of the node the filter shows at its home place; none for a practice's root or a group."""
         node = self._node
-        if node.type == node.name or node.type in ("Practice", METRIC_TYPE):
+        if node.type == node.name or node.type == "Practice":
             return []
         return node.rules.shown
 

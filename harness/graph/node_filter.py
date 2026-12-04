@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Iterable, TypedDict
 
 from harness.graph.explorer import FilteredNode
-from harness.graph.node_metric import METRIC_TYPE, METRICS_GROUP
+from harness.graph.node_metric import METRICS_GROUP
 from harness.installation.data_class import data_field
 from harness.markdown.format import Format
 
@@ -157,9 +157,6 @@ class Filter:
         violations are wanted, sits on a chosen relationship, and lies under a chosen path."""
         if node.type == "Practice" or node.type == node.name:
             return False
-        if node.type == METRIC_TYPE:
-            # A metric is shown wherever the node it measures is: it sits under that node's metrics group.
-            return self.matches(node.parent.parent)
         if self.name and node.name != self.name:
             return False
         if self.node_types and node.type not in self.node_types:
