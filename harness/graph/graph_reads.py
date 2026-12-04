@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
-from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles
+from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles, answers_a_chat
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
+from harness.graph.put_off_reads import PutOffReads
 from harness.graph.saved_graph import SavedGraphUnusable
 
 if TYPE_CHECKING:
@@ -68,6 +69,8 @@ class GraphReads:
         self._stale_because: GraphRebuilt | None = None
         self._joining = threading.Lock()
         self._waiting: dict[bool, JoinedRefresh] = {}
+        # The files calls asked the graph to read after answering (``read_later``).
+        self.put_off = PutOffReads(self)
 
     @property
     def stale_because(self) -> GraphRebuilt | None:
@@ -260,6 +263,17 @@ class GraphReads:
         """Read again exactly the files at paths into the graph held in memory."""
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart))
+
+    def read_later(self, paths: list[str]) -> None:
+        """Read exactly the files at paths into the graph, as a refresh does, for a call that found the graph had not
+        read them, such as a file listing. A chat's call, which the cdd server answers, answers from what the graph
+        holds now and the files are read after it, in a worker process (``put_off``), so the server never holds a chat
+        waiting on the read. A call answered in this process for no chat, such as a spec's or a command's, reads them
+        now: no other chat waits on it, and its next read finds them read rather than half read."""
+        if answers_a_chat():
+            self.put_off.add(paths)
+            return
+        self.refresh(paths, apart=False)
 
     def hold_whole(self, apart: bool = False) -> None:
         """Make sure the graph holds the whole working copy across every practice it holds, reading it, or the saved

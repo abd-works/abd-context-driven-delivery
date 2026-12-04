@@ -33,6 +33,7 @@ from harness.graph.violation import Violation  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
+from harness.graph.put_off_reads import PutOffReads  # noqa: E402
 from harness.graph.saved_graph import SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from space.kanban.ticket import NoReportToAcceptInError, Ticket  # noqa: E402
@@ -1022,7 +1023,7 @@ with description("the board tools") as self:
         # fidelity asked the file system for each code file's real path, and for its project's, again for each file.
         with context("with a few thousand files under its root"):
             with before.all:
-                def timed_root_files(project: ProjectTools) -> tuple[int, float]:
+                def timed_root_files(project: ProjectTools) -> tuple[int, float, float, int]:
                     sign_up(project)
                     for module in range(ROOT_FILES_MODULES):
                         folder = project.root / "src" / f"module_{module}"
@@ -1031,15 +1032,30 @@ with description("the board tools") as self:
                         for number in range(ROOT_FILES_PER_MODULE):
                             (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
                             (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
-                    project.call("ticket.root_files", ticket="sign-up")
-                    started = time.perf_counter()
-                    entries = project.call("ticket.root_files", ticket="sign-up")
-                    return len(entries), time.perf_counter() - started
+                    # Listed as a chat's call, which the cdd server answers. The read the graph puts off, in a worker
+                    # process, is stood in for, so the spec times only the listings and starts no process.
+                    with patch.object(PutOffReads, "_start", lambda reads: None):
+                        started = time.perf_counter()
+                        project.call_from_chat("ticket.root_files", ticket="sign-up")
+                        first = time.perf_counter() - started
+                        started = time.perf_counter()
+                        entries = project.call_from_chat("ticket.root_files", ticket="sign-up")
+                        again = time.perf_counter() - started
+                        put_off = len(project.put_off_reads("sign-up").waiting)
+                    return len(entries), first, again, put_off
 
-                self.listed, self.seconds = ProjectTools.answer_of(timed_root_files)
+                self.listed, self.first_seconds, self.seconds, self.put_off = ProjectTools.answer_of(timed_root_files)
 
             with it("should list every file"):
                 expect(self.listed).to(be_above_or_equal(ROOT_FILES_MODULES * (2 * ROOT_FILES_PER_MODULE + 1)))
+
+            # Reported 2026-12-03 (card 153e13a46102): a chat's first listing read every code file the graph had not
+            # read into it before answering, holding the chat's call for half a minute.
+            with it("should answer the first listing within its time budget, never waiting on a read of the graph"):
+                expect(self.first_seconds).to(be_below(ROOT_FILES_BUDGET_SECONDS))
+
+            with it("should put off reading the code the graph has not read, to decide after answering which is a domain's"):
+                expect(self.put_off).to(be_above_or_equal(ROOT_FILES_MODULES * ROOT_FILES_PER_MODULE))
 
             # The chat bar asks again on every change of the selection, so it is the answer asked again that is timed.
             with it("should answer again within its time budget, so other chats' calls on the server do not wait behind it"):

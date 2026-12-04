@@ -183,13 +183,20 @@ class BuildingBlock(Node):
 _OWN_BLOCK_FACTS = (*BuildingBlock.graph_facts, READ_AT_FIDELITY, EXEMPT_FACT)
 
 
-def _read_with(file: Path) -> list[Path]:
-    """file and what DDD's reading decides it by: the files in its folder written in its language, where a class
-    carrying a DDD stereotype makes the folder an aggregate, and the bounded-context document of each folder above it
-    (``BOUNDED_CONTEXT_MARKER``)."""
-    beside = [path for path in file.parent.iterdir() if path.is_file() and path.suffix == file.suffix]
-    contexts = [folder / BOUNDED_CONTEXT_MARKER for folder in file.parents if (folder / BOUNDED_CONTEXT_MARKER).is_file()]
-    return [file, *beside, *contexts]
+def _read_with(files: list[Path]) -> set[Path]:
+    """files and what DDD's reading decides them by: the files in each one's folder written in its language, where a
+    class carrying a DDD stereotype makes the folder an aggregate, and the bounded-context document of each folder above
+    it (``BOUNDED_CONTEXT_MARKER``). Each folder is looked at once, however many of files it holds, so a listing of
+    thousands of files asks the disk about each file once."""
+    suffixes: dict[Path, set[str]] = {}
+    for file in files:
+        suffixes.setdefault(file.parent, set()).add(file.suffix)
+    read_with = set(files)
+    for folder, wanted in suffixes.items():
+        read_with.update(path for path in folder.iterdir() if path.suffix in wanted and path.is_file())
+    above = {parent for folder in suffixes for parent in (folder, *folder.parents)}
+    read_with.update(marker for marker in (folder / BOUNDED_CONTEXT_MARKER for folder in above) if marker.is_file())
+    return read_with
 
 
 def _files_of_nodes(reading: PracticeReading) -> set[Path]:
@@ -227,9 +234,9 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     _read: tuple[set[Path], set[Path]] | None = None
     # The files the graph placed at a DDD fidelity in the last read, worked out when first asked.
     _placed: set[Path] | None = None
-    # Each file this reading read into the graph to decide whether it is DDD's, with its modification time then, so a
-    # file that holds no node is not read again until it changes.
-    _read_in: dict[Path, int] | None = None
+    # Each file this reading asked the graph to read, to decide whether it is DDD's, with its modification time then,
+    # so a file that holds no node is not asked for again until it changes.
+    _asked: dict[Path, int] | None = None
 
     @property
     def root(self) -> Path:
@@ -271,9 +278,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     def claims_among(self, files: list[Path]) -> list[Path]:
         """The files among files that are DDD's, as the knowledge graph reads them: a file DDD read a node from, such
         as a domain model or code declaring a building block, or one the graph placed at a DDD fidelity, such as the
-        drawing beside a domain model. The files the graph has not read yet, before its first read or changed on the
-        session's branch since, are read into the graph first, all in one refresh, and decided the same way; nothing is
-        decided from a file's text, so a page filtering on DDD and the roots a ticket proposes say what the graph says."""
+        drawing beside a domain model. Nothing is decided from a file's text, so a page filtering on DDD and the roots a
+        ticket proposes say what the graph says. The files the graph has not read yet, before its first read or changed
+        on the session's branch since, are read into it, all in one refresh (``_read_into_graph``), and decided the same
+        way: for a chat's call, after this answer, which leaves them out, so a listing of thousands of files never holds
+        the cdd server; for a call answered in this process, before it."""
         resolved = [Path(file).resolve() for file in files]
         unread = [path for path in resolved if not self._has_read(path)]
         if unread:
@@ -293,23 +302,22 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         return False
 
     def _read_into_graph(self, files: list[Path]) -> None:
-        """Refresh the graph with files, in one refresh, as an after-edit check does, so the nodes read from each decide
-        whether it is DDD's. Each is read with what DDD decides it by (``_read_with``): the code beside it in its folder
-        and the bounded contexts above it, since a class named for a building block is a domain's only in a folder that
-        holds one. Only those files, so a page asking about thousands of files reads none of the other practices'
-        documents, such as a story map. A file that is not there, or one already read this way and
-        unchanged since, is left out; nothing on a graph opened on no folder."""
+        """Ask the graph to read files, in one refresh (``GraphReads.read_later``): a chat's call puts it off until it
+        has answered. The nodes read from each decide whether it is DDD's. Each is read with what DDD decides it by (``_read_with``): the code beside
+        it in its folder and the bounded contexts above it, since a class named for a building block is a domain's only
+        in a folder that holds one. Only those files, so a page asking about thousands of files reads none of the other
+        practices' documents, such as a story map. A file that is not there, or one already asked for as it is now, is
+        left out; nothing on a graph opened on no folder."""
         graph = self.graph
         if graph is None or graph.scope.folder is None:
             return
-        if self._read_in is None:
-            self._read_in = {}
-        fresh = [file for file in files if file.is_file() and self._read_in.get(file) != file.stat().st_mtime_ns]
+        if self._asked is None:
+            self._asked = {}
+        fresh = [file for file in files if file.is_file() and self._asked.get(file) != file.stat().st_mtime_ns]
         if not fresh:
             return
-        self._read_in.update({file: file.stat().st_mtime_ns for file in fresh})
-        read_with = sorted({str(path) for file in fresh for path in _read_with(file)})
-        graph.reads.refresh(read_with, apart=False)
+        self._asked.update({file: file.stat().st_mtime_ns for file in fresh})
+        graph.reads.read_later(sorted(str(path) for path in _read_with(fresh)))
         self._read = None
         self._placed = None
 
