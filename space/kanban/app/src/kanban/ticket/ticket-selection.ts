@@ -19,5 +19,6 @@ export class TicketSelection {
     this.select()
     const chat = this.ticket.chat.found ?? this.page.board.mainTicket?.chat.found
     this.page.chat.choose(chat?.id ?? '')
+    void this.ticket.readProgress()
   }
 }

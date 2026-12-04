@@ -222,6 +222,20 @@ with description("a board") as self:
         with it("should show closed sessions in Complete"):
             expect(names(self.board.column("Complete").cards)).to(equal(["browse-pets"]))
 
+        # Complete grows with every ticket ever closed, and sent whole it was most of board.show's answer.
+        with it("should send each ticket in Complete as a summary, without its progress or stage work"):
+            complete = next(column for column in self.sent["columns"] if column["name"] == "Complete")
+            expect([(ticket["is_summary"], ticket["progress"], ticket["stage_work"]) for ticket in complete["tickets"]]).to(
+                equal([(True, [], [])]))
+
+        with it("should send each ticket in a stage whole"):
+            discovery = next(column for column in self.sent["columns"] if column["name"] == "Discovery")
+            expect({ticket["is_summary"] for ticket in discovery["in_progress"] + discovery["done"]}).to(equal({False}))
+
+        with it("should show a ticket in Complete with its progress when a person opens it"):
+            shown = data_of(self.board.placement.ticket("browse-pets").show())
+            expect((shown["is_summary"], len(shown["progress"]) > 0)).to(equal((False, True)))
+
         with it("should name the ticket of the current session as active"):
             expect(self.board.active.name).to(equal("pet-visits"))
 

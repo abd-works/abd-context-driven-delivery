@@ -100,8 +100,10 @@ export class BoardPage {
     await this.reader.refresh()
   }
 
+  // A ticket in Complete comes as a summary without its progress, which it has once a person opened it.
   ticket(json: TicketData): TicketClient {
-    return new TicketClient(json, this)
+    const progress = json.is_summary ? this.store.state.openedProgress[json.name] : undefined
+    return new TicketClient(progress ? { ...json, progress } : json, this)
   }
 
   item(json: BacklogItemData): BacklogItemClient {

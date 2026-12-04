@@ -592,7 +592,9 @@ class Complete(Column):
     @property
     @data_field
     def tickets(self) -> list[Ticket]:
-        return list(self.cards)
+        """Every closed ticket, each as a summary (*TicketSummary*): Complete keeps every ticket ever closed, and sent
+        whole they made up most of the board's answer. Opening one reads its progress through ticket.show."""
+        return [ticket.in_summary() for ticket in self.cards]
 
 
 @language_adapter(language="typescript")

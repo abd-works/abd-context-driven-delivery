@@ -2,6 +2,7 @@ import type { RequiredFidelity } from '../board/column-client'
 import type { BacklogItemData } from '@cdd/space/kanban/backlog-item'
 import type { BoardData, HelpData } from '@cdd/space/kanban/board'
 import type { FormatChoiceData } from '@cdd/space/kanban/ticket'
+import type { FidelityProgressData } from '@cdd/space/kanban/fidelity-progress'
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import type { ChatData, ChatMessageData } from '@cdd/harness/chat/chat'
@@ -78,6 +79,9 @@ export type BoardState = {
   pickedChat: string | null
   // When each ticket's new chat was opened, by ticket name, so a person clicking again does not open a second one.
   startingChats: Record<string, number>
+  // The progress of each ticket in Complete a person has opened, by ticket name: Complete sends its tickets as summaries
+  // without their progress, so opening one reads it once through ticket.show and every later read of the board keeps it.
+  openedProgress: Record<string, FidelityProgressData[]>
   // The latest messages sent to the target chat, newest first, and whether the list of them is open.
   messages: ChatMessageData[]
   isMessagesOpen: boolean
@@ -120,6 +124,7 @@ const initialState = (): BoardState => ({
   targetChat: null,
   pickedChat: null,
   startingChats: {},
+  openedProgress: {},
   messages: [],
   isMessagesOpen: false,
   isNewBuild: false,

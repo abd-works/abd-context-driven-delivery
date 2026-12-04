@@ -1594,7 +1594,7 @@ with description("the board tools") as self:
             names = set(self.project.server.tools)
             expect(names).to(equal({
                 "board.show", "board.overview", "board.help", "board.folders", "board.set_sends_fixes_directly", "board.save_again", "stage.set_wip_limit",
-                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.root_files", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.assign_chat",
+                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.root_files", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
@@ -1698,6 +1698,7 @@ CARD_TOOL_CALLS = {
     "ticket.move_before": [("ticket.move_before", {"ticket": "billing-report", "other": "checkout-flow"})],
     "ticket.close": [("ticket.close", {"ticket": "billing-report", "leaving": []})],
     "ticket.archive": [("ticket.archive", {"ticket": "billing-report"})],
+    "ticket.show": [("ticket.show", {"ticket": "checkout-flow"})],
     "backlog-item.start": [("backlog-item.start", {"backlog_item": "Gift cards"})],
     "backlog-item.start_under": [("backlog-item.start_under", {"backlog_item": "Gift cards", "parent": "checkout-flow"})],
     "backlog-item.create": [("backlog-item.create", {"title": "Loyalty points", "text": LONG_PLAN})],

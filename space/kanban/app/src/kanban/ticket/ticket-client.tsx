@@ -62,6 +62,14 @@ export class TicketClient extends TicketClientGenerated {
   // Choosing it on the page, which opens it in the details and puts its chat at the top of the board.
   readonly selection: TicketSelection
 
+  // A ticket in Complete comes as a summary without its progress (isSummary); a person opening it reads its progress
+  // through ticket.show, once, and the page keeps it for every later read of the board.
+  async readProgress(): Promise<void> {
+    if (!this.isSummary || this.page.store.state.openedProgress[this.name]) return
+    const shown = await this.show()
+    if (shown) this.page.store.change(state => ({ openedProgress: { ...state.openedProgress, [shown.name]: shown.progress } }))
+  }
+
   // Its children as tickets of the page: stacked inside its card, or pulled out and kept as dashed rows.
   get childTickets(): TicketClient[] {
     return this.children.map(child => this.page.ticket(child))

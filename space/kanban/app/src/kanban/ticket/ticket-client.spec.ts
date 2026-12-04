@@ -2,6 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { BoardOnProject, ticketOn } from 'test-utils/board-page-support'
 
+import type { BoardPage } from '../board/board-page'
+import type { TicketClient } from './ticket-client'
+
 // checkout-flow is the active ticket, held by a violation on its story map; billing-report has nothing recorded yet.
 const ACTIVE = 'checkout-flow'
 const OTHER = 'billing-report'
@@ -557,6 +560,23 @@ describe('Open Ticket Chat', () => {
       const { page } = await board.page()
       await page.board.tickets.find(ticket => ticket.name === 'shipped-work')!.chatOpening.open()
       expect(board.openedChats()).toEqual([])
+    })
+  })
+
+  // Complete holds every ticket ever closed, so the board sends each as a summary without its progress.
+  describe('with a ticket in Complete, sent as a summary', () => {
+    const shipped = (page: BoardPage): TicketClient => page.board.columnNamed('Complete')!.tickets.find(ticket => ticket.name === 'shipped-work')!
+
+    it('should come without its progress', async () => {
+      const { page } = await board.page()
+      expect([shipped(page).isSummary, shipped(page).progress]).toEqual([true, []])
+    })
+
+    it('should read its progress once a person opens it, and keep it on every later read of the board', async () => {
+      const { page } = await board.page()
+      await shipped(page).readProgress()
+      await page.reader.refresh()
+      expect(shipped(page).progress.length).toBeGreaterThan(0)
     })
   })
 })

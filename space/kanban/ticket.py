@@ -595,6 +595,13 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
 
     @property
     @data_field
+    def is_summary(self) -> bool:
+        """Whether it is sent as Complete sends it, without its progress and stage work, which ticket.show answers;
+        false for a ticket sent whole."""
+        return False
+
+    @property
+    @data_field
     def is_active(self) -> bool:
         """Whether its session is the one the board's chat has open, which the agent works in."""
         return self._remember("is_active", lambda: self._board.sessions.opened.name_for(self._board.chat) == self.name)
@@ -769,6 +776,17 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         """Return the rules the latest reports of every fidelity of the ticket find broken in path, a file or a folder named from the project, each with only its violations in that file or in a file in that folder, in the shape of violations; no rule when none is broken there. The Files app's file menu shows it as Display violations."""
         return self.work.violations_of(path)
 
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show(self) -> Ticket:
+        """Return the ticket with its progress on each fidelity, as every card tool answers it. board.show sends each ticket in Complete as a summary without its progress (is_summary), and the board reads a ticket's progress this way when a person opens it."""
+        return self.in_answer()
+
+    def in_summary(self) -> TicketSummary:
+        """This ticket as Complete sends it: without its progress and stage work."""
+        return TicketSummary(self._session, self._board)
+
     def in_overview(self) -> OverviewTicket:
         """This ticket as the board's overview sends it: whole, but for its text, and with its children by name."""
         return OverviewTicket(self._session, self._board)
@@ -816,6 +834,42 @@ class OverviewTicket(Ticket):
     def stage_work(self) -> list[StageWork]:
         """Empty: only the board page's stage heads read it, from `board.show`; the chat bar draws each fidelity from
         `progress`."""
+        return []
+
+
+class TicketSummary(Ticket):
+    """*TicketSummary* is a closed ticket as `board.show` sends it in Complete, which holds every ticket ever closed:
+    the ticket without its progress, its stage work, and the parents it could take, which made up most of the board's
+    answer, so the board read slower with every ticket closed. Its children are summaries too. A person opening one
+    reads its progress through `ticket.show`; a closed ticket is in no stage, so no stage head acts on its stage work."""
+
+    @property
+    @data_field
+    def is_summary(self) -> bool:
+        return True
+
+    @property
+    @data_field
+    def children(self) -> list[Ticket]:
+        """The tickets whose session names this one's as their parent, each as a summary."""
+        return [child.in_summary() for child in self._board.reads.children_of(self)]
+
+    @property
+    @data_field
+    def progress(self) -> list[FidelityProgress]:
+        """Empty: `ticket.show` sends it."""
+        return []
+
+    @property
+    @data_field
+    def parent_choices(self) -> list[str]:
+        """Empty: a closed ticket takes no new parent until it is reopened."""
+        return []
+
+    @property
+    @data_field
+    def stage_work(self) -> list[StageWork]:
+        """Empty: a closed ticket is in no stage, so no stage head acts on it."""
         return []
 
 
