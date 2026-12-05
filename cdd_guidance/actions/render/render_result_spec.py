@@ -56,7 +56,7 @@ with description("a render's result") as self:
         expect([migration.member for migration in saved.migrate]).to(equal(["cart 'Cart', drawn again as cart-2"]))
 
     with it("should answer a whiteboard it saved with its board and the writes that put it there"):
-        result = SavedBoard(Rendered(Format("whiteboard"), "{}"), Path("map.whiteboard"), [], "https://claude.ai/artifact/Board", [[{"doc_id": "meta"}]], "map")
+        result = SavedBoard(Rendered(Format("whiteboard"), "{}"), Path("map.whiteboard"), [], "https://claude.ai/artifact/Board", [[{"op": "set", "path": "board/meta"}]], "map")
         expect(sorted(data_of(result))).to(equal(["batches", "board", "decide", "format", "migrate", "path", "publish", "title", "unlinked"]))
 
     with it("should answer code it saved with each file, and each member waiting to be moved"):

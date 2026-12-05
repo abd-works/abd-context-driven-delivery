@@ -142,16 +142,21 @@ with description("a whiteboard") as self:
             board.draw(CardNode("story.new", (180, 40, 60, 50)))
             self.board = board
             self.entries = board.batches(previous)[0]
-            self.by_key = {f"{entry['collection']}/{entry['doc_id']}": entry for entry in self.entries}
+            self.by_key = {entry["path"]: entry for entry in self.entries}
 
         with it("should set the board meta with the title and order, pinned to the version read"):
             expect(self.entries[0]).to(equal(StoreWrite(
                 "set", "board", "meta", {"v": 1, "title": "Orders", "order": ["story.a1", "story.b2", "arrow.ab", "story.new"]}, 3,
             ).entry))
 
-        with it("should set each element the previous board did not hold as a store batch entry"):
+        with it("should set each element the previous board did not hold as one op of a db_write call, with no version"):
             expect(self.by_key["elements/story.new"]).to(equal({
-                "op": "set", "collection": "elements", "doc_id": "story.new", "data": self.board.element("story.new").record,
+                "op": "set", "path": "elements/story.new", "data": self.board.element("story.new").record,
+            }))
+
+        with it("should pin an op on a record the board holds with ifVersion, as db_write takes it"):
+            expect(self.by_key["elements/story.b2"]).to(equal({
+                "op": "update", "path": "elements/story.b2", "data": {"text": "Pay Order"}, "ifVersion": 7,
             }))
 
         with it("should update only the changed fields of a changed element, pinned to the version read"):
@@ -249,8 +254,8 @@ with description("a whiteboard that keeps the document it was drawn from") as se
             self.parts = _parts_written(batches)
             self.meta = batches[0][0]["data"]
             self.written_again = _parts_written(Whiteboard.from_text(saved).batches(Whiteboard.from_text(saved)))
-            self.taken_away = [entry["doc_id"] for batch in board.batches(longer) for entry in batch
-                               if entry["op"] == "delete" and entry["collection"] == "board"]
+            self.taken_away = [entry["path"].removeprefix("board/") for batch in board.batches(longer) for entry in batch
+                               if entry["op"] == "delete" and entry["path"].startswith("board/")]
             self.longer_parts = len(_parts_written(longer.batches()))
 
         with it("should keep it in several numbered parts"):
@@ -281,8 +286,8 @@ with description("a whiteboard that keeps the document it was drawn from") as se
 
 def _parts_written(batches) -> dict:
     """The document parts batches set on the board, by record id."""
-    return {entry["doc_id"]: entry["data"] for batch in batches for entry in batch
-            if entry["op"] == "set" and entry["collection"] == "board" and entry["doc_id"] != "meta"}
+    return {entry["path"].removeprefix("board/"): entry["data"] for batch in batches for entry in batch
+            if entry["op"] == "set" and entry["path"].startswith("board/") and entry["path"] != "board/meta"}
 
 
 _LARGE_MAP = SourceDocument(Format("markdown"), "".join(f"### (S) Person --> Story {number} with \"quotes\" — and a dash\n\nBuilt.\n\n" for number in range(9000)))

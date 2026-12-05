@@ -115,7 +115,7 @@ with description("a mockup rendered to its diagram through a cdd server") as sel
 
         with it("should answer the writes that put the board in Claude, the control's card among them"):
             writes = [write for batch in json.loads(self.boarded[1])[0]["batches"] for write in batch]
-            expect([write["data"]["text"] for write in writes if write["doc_id"].startswith("control.")]).to(
+            expect([write["data"]["text"] for write in writes if write["path"].startswith("elements/control.")]).to(
                 equal([f"**Quantity**\n*number*\nScenarios: {_SCENARIO_LINK}"])
             )
 

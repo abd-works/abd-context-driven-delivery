@@ -411,6 +411,12 @@ with description("Render publishing a whiteboard file to its board in Claude") a
             text = AgentInstructions.for_callable(Render.publish_board, Render()).expand({}).instructions
             expect(text).to(contain("batches"))
 
+        # A robot has the claude-artifacts tools but not ArtifactData, so every agent sends a board the same way.
+        with it("should tell the agent, robot or chat, to read each document's version with db_get and send each batch with db_write"):
+            text = AgentInstructions.for_callable(Render.publish_board, Render()).expand({}).instructions
+            expect(text).to(contain("db_get", "ifVersion", "db_write", "at most 50"))
+            expect(text).not_to(contain("ArtifactData"))
+
 
 def _card_holding(drawio: str, name: str) -> ET.Element:
     """The cell drawing name in a draw.io story map: the cell itself, or the one inside the link that carries it."""
@@ -431,7 +437,7 @@ def _moved_card(drawio: str, name: str, x: str) -> str:
 
 
 def _written_ids(result: dict) -> list:
-    return [entry["doc_id"] for batch in result.batches for entry in batch]
+    return [entry["path"].split("/", 1)[1] for batch in result.batches for entry in batch]
 
 
 with description("Render saving what it makes beside its source") as self:
@@ -570,6 +576,9 @@ with description("Render saving what it makes beside its source") as self:
         with it("should tell the agent the render ends by creating the board in Claude and recording its address"):
             expect(self.results[0].publish).to(contain("record_board"))
 
+        with it("should tell the agent to send each batch to the new board as one db_write call"):
+            expect(self.results[0].publish).to(contain("one db_write call"))
+
     with context("a story map whose board is kept and a person moved a card on"):
         # Rendered, kept, moved and rendered again once, in a folder of its own; the examples only read what that left.
         with before.all:
@@ -597,6 +606,9 @@ with description("Render saving what it makes beside its source") as self:
 
         with it("should tell the agent to write the batches to that board"):
             expect(self.results[0].publish).to(contain("write each batch to the store of the board"))
+
+        with it("should tell the agent to read each document's version with db_get and send each batch as one db_write call"):
+            expect(self.results[0].publish).to(contain("db_get", "ifVersion", "one db_write call"))
 
         with it("should write none of the elements the render left as they were"):
             expect(_written_ids(self.results[0])).to(equal(["meta"]))

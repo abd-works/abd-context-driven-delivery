@@ -21,7 +21,7 @@ from harness.markdown.identity_mark import IDENTITY_SHAPE
 
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_.~:@+-]{1,40}$")
 BATCH_SIZE = 50
-"""The most writes the artifact store takes in one batch."""
+"""The most writes the artifact store takes in one db_write call."""
 MAX_SIDE = 8000
 """The widest or tallest block a board draws; the Whiteboard page draws a block over it at its default size."""
 STORE_RECORD_BYTES = 262_144
@@ -355,12 +355,13 @@ class StoreWrite:
 
     @property
     def entry(self) -> Dict[str, object]:
-        """The write as one entry of an ArtifactData ``batch``."""
-        written: Dict[str, object] = {"op": self.op, "collection": self.collection, "doc_id": self.doc_id}
+        """The write as one op of a claude-artifacts ``db_write`` call: the record's ``path``, ``collection/id``, and the
+        ``ifVersion`` it was read at, which db_write needs for every op on a record the store already holds."""
+        written: Dict[str, object] = {"op": self.op, "path": f"{self.collection}/{self.doc_id}"}
         if self.data is not None:
             written["data"] = self.data
         if self.if_version is not None:
-            written["if_version"] = self.if_version
+            written["ifVersion"] = self.if_version
         return written
 
 
@@ -603,8 +604,9 @@ class Whiteboard:
         ]
 
     def batches(self, previous: Optional["Whiteboard"] = None) -> List[List[Dict[str, object]]]:
-        """The writes against previous as ArtifactData ``batch`` entries, in order: at most fifty a batch, and no batch
-        over the bytes the store takes in one, since a kept document's parts are each near a record's limit."""
+        """The writes against previous as the ops of ``db_write`` calls, one call to a batch, in order: at most fifty a
+        batch, and no batch over the bytes the store takes in one, since a kept document's parts are each near a
+        record's limit."""
         found: List[List[Dict[str, object]]] = [[]]
         size = 0
         for entry in (write.entry for write in self._writes(previous)):

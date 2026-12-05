@@ -34,20 +34,30 @@ DECIDE_EACH = (
     "naming the file, the leftover and what may have replaced it. Until you have decided an entry, it stays where it is."
 )
 
+# How every agent, a robot as much as the chat, sends a whiteboard render's batches: the claude-artifacts tools reach
+# both, and db_write refuses an op on a document the store holds without the version it was read at.
+SEND_BATCHES = (
+    "Send each batch as one db_write call of the claude-artifacts tools, in order, one call at a time: a batch holds at "
+    "most 50 ops, each already in db_write's shape, op, path and data. Before each call, read the version of every "
+    "document its ops name with db_get, the op's path on the board's slug (get_artifact gives the slug from the "
+    "board's address), or with db_list of the board and elements collections, which gives every version in fewer "
+    "calls; give each op on a document that exists that version as ifVersion, and leave ifVersion out for a document "
+    "that does not exist. A call refused for a changed version writes nothing: read its documents again and resend it."
+)
 # What a whiteboard render whose file was never published tells the agent: the render ends with the board in Claude.
 PUBLISH_NEW_BOARD = (
     "This render is not finished until the whiteboard file is on a board in Claude. Create a Whiteboard artifact "
     "with Claude's Artifact tool, titled exactly title, the file's name without its .whiteboard ending (such as "
     "story-map or ordering-model), so a person can tell boards apart and match each to its file. Write each batch to "
-    "its store in order with ArtifactData batch, then call record_board with this file's path and the board's address, which keeps the address in the file "
-    "so the next render updates the same board and the Files app opens it. A robot or sub-agent that cannot reach the "
-    "Artifact tool reports that the board is unpublished, naming the file, rather than leave it out."
+    f"its store. {SEND_BATCHES} Then call record_board with this file's path and the board's address, which keeps the "
+    "address in the file so the next render updates the same board and the Files app opens it. A robot or sub-agent "
+    "that cannot reach the Artifact tool reports that the board is unpublished, naming the file, rather than leave it out."
 )
 # What a whiteboard render whose file is already on a board in Claude tells the agent.
 PUBLISH_TO_BOARD = (
     "This render is not finished until the board in Claude shows it: write each batch to the store of the board at "
-    "board, in order, with ArtifactData batch. The batches change only what the render changed, so what people moved "
-    "or added on the board stays."
+    f"board. {SEND_BATCHES} The batches change only what the render changed, so what people moved or added on the "
+    "board stays."
 )
 
 
