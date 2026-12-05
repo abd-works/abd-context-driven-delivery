@@ -15,7 +15,8 @@
       "enabled": true
     },
     "clean_engineering": {
-      "enabled": true
+      "enabled": true,
+      "root": "harness/graph"
     },
     "bdd": {
       "enabled": true
