@@ -814,3 +814,20 @@ with description("a story map edited through its tools") as self:
 
         with it("should refuse a format the story map does not write"):
             expect(lambda: _again(self.choosing)).to(raise_error(FormatNotOfferedError, contain("does not write python")))
+
+    # Scout-3 (card c54890a386d5): two edits of one map at once, the Story UI and an agent, each shown before the other
+    # saved. The edit shown first must not write the map it was shown over the other's save, nor answer success.
+    with context("edited by a call shown before another call's edit saved"):
+        with before.all:
+            self.project = StoryMapProject()
+            kanban, trace = self.project.named("Open Kanban Side Panel From Chat Bar"), self.project.named("Trace Story Through Artifacts")
+            stale = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root)).part_with(kanban["identity"])
+            self.project.call("story.edit_description", **trace, description="Traced end to end.")
+            stale.name = "Open Kanban Beside The Chat"
+            self.refused = _failure(lambda: stale.story_map.opened.save())
+
+        with it("should keep the other call's edit in the map's file"):
+            expect(self.project.text(MAP_FILE)).to(contain("Traced end to end."))
+
+        with it("should refuse the edit, saying another edit changed the file since the map was shown"):
+            expect(lambda: _again(self.refused)).to(raise_error(StoryMapEditRefused, contain("another edit changed .context/story-map.md since it was shown")))

@@ -3,6 +3,7 @@ format chosen for the fidelity that declares the file, beside it."""
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -38,6 +39,25 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
+class MapFileEdits:
+    """One lock for each story map file this process edits, so two calls on one file, the Story UI's and an agent's,
+    take turns: a call shows the map, then saves its edit, and no other call reads the file while it is half written or
+    writes it between the two. The lock is reentrant, since a save shows the map again as it ends."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._locks: dict[Path, threading.RLock] = {}
+
+    def of(self, path: Path) -> threading.RLock:
+        """The lock of the file at path, made the first time it is asked for."""
+        with self._guard:
+            return self._locks.setdefault(path, threading.RLock())
+
+
+# The locks of every story map file this process edits, shared by every call that opens one.
+MAP_FILE_EDITS = MapFileEdits()
+
+
 class OpenedStoryMap:
     """*OpenedStoryMap* is where one story map was opened in a session: the file, the session's Stories practice that
     reads and writes it, and the session whose knowledge graph builds the map the Story UI and an agent edit
@@ -61,6 +81,10 @@ class OpenedStoryMap:
         self._story_map: StoryMap | None = None
         # Whether every node of the map shown carried an identity, so the graph names the line each is at.
         self._nodes_identified = False
+        # The file's text as the map was last shown from it: a save finds the file still holding it, or another call
+        # saved an edit in between, which this map does not hold.
+        self._shown_text: str | None = None
+        self._edits = MAP_FILE_EDITS.of(self._path)
 
     @property
     def file(self) -> str:
@@ -128,25 +152,40 @@ class OpenedStoryMap:
     def save(self) -> StoryMap:
         """Write the map last shown, as edited since, to its file and the formats chosen beside it, then answer the map
         as the session's knowledge graph now holds it (``shown``). An edit its file cannot take is refused with
-        StoryMapEditRefused, and its file is left as it was."""
+        StoryMapEditRefused, and its file is left as it was; so is an edit made on a map shown before another call saved
+        its own edit to the file, which the map does not hold. Saves of one file take turns (``MAP_FILE_EDITS``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        self._write_formats()
-        return self.shown()
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            self._write_formats()
+            return self.shown()
+
+    def _refuse_when_changed_since_shown(self) -> None:
+        """Refuse the edit when another call saved an edit to the file since this map was shown from it: the map does not
+        hold that edit, so writing it would undo it."""
+        if self._shown_text is not None and self._text_now() != self._shown_text:
+            raise StoryMapEditRefused(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
+
+    def _text_now(self) -> str:
+        """The file's text now; empty for a file not there."""
+        return self._path.read_text(encoding="utf-8") if self._path.is_file() else ""
 
     def shown(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
         changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows, and what its
-        tools edit and save."""
+        tools edit and save. It is shown while no other call is saving the file (``MAP_FILE_EDITS``)."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
-        self._session.session_graph.current()
-        shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
-        shown.opened = self
-        self._story_map = shown
-        self._nodes_identified = self._identifies_every_node()
-        return shown
+        with self._edits:
+            self._session.session_graph.current()
+            shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
+            shown.opened = self
+            self._story_map = shown
+            self._nodes_identified = self._identifies_every_node()
+            self._shown_text = self._text_now()
+            return shown
 
     @property
     def in_scope(self) -> set[str]:
