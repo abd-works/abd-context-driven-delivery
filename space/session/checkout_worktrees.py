@@ -34,6 +34,12 @@ class CheckoutWorktrees:
         matches = [folder for branch, folder in listed.items() if names_ticket(branch, name)]
         return matches[0] if len(matches) == 1 else None
 
+    def has(self, folder: Path) -> bool:
+        """Whether folder is a linked worktree of this repository, as git lists them now: a folder a session's record
+        names can be another repository's checkout, such as the one a clone's committed session.json names."""
+        resolved = Path(folder).resolve()
+        return any(resolved == listed.resolve() for listed in self._read()[0].values())
+
     def branch_names(self) -> list[str]:
         """Every local branch of the repository, by name."""
         return self._read()[1]

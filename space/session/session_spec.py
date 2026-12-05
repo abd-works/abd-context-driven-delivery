@@ -308,6 +308,29 @@ with description("a session"):
             with it("should keep the session in a folder named by its slug"):
                 expect((self.repo / ".sessions" / "chat-ui" / "session.json").is_file()).to(equal(True))
 
+        # A session.json committed in one checkout names that checkout's worktree, and a clone of the repository, or a
+        # copy moved to a new folder, reads the same record: a folder git does not list among this repository's
+        # worktrees is another repository's checkout, never the ticket's, so the board reads none of its reports
+        # (Ledger-6, card e50b34df6abc).
+        with context("whose record names a worktree that is another repository's checkout"):
+            with before.each:
+                held = MockGit(self.repo.resolve())
+                held.make_clone()
+                Sessions(self.repo).create("beta")
+                self.foreign = Path(tempfile.mkdtemp()).resolve() / "beta"
+                (self.foreign / ".sessions" / "beta").mkdir(parents=True)
+                Sessions(self.repo).named("beta").record.update(lambda fields: setattr(fields, "worktree", str(self.foreign)), "worktree")
+                self.session = Sessions(self.repo).named("beta")
+
+            with after.each:
+                shutil.rmtree(self.foreign.parent, ignore_errors=True)
+
+            with it("should take the repository's own folder as its checkout"):
+                expect(self.session.checkout.root).to(equal(self.repo.resolve()))
+
+            with it("should keep its work in its record folder, not in the other checkout"):
+                expect(self.session.work_folder).to(equal(self.session.record_folder))
+
         # A chat in a ticket's own worktree works on that ticket; every ticket's record stays in the repository's own
         # .sessions, and the ticket's worktree carries only its work.
         with context("from the linked worktree of a ticket"):

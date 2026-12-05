@@ -77,13 +77,15 @@ class SessionCheckout:
 
     @property
     def own_worktree(self) -> Repo | None:
-        """The linked worktree of the session's own: the one recorded while its folder is there, else the one its branch
-        is checked out in; none for main, or a session with no worktree of its own."""
+        """The linked worktree of the session's own: the one recorded while git lists it among this repository's
+        worktrees, else the one its branch is checked out in; none for main, or a session with no worktree of its own.
+        A recorded folder git does not list is another repository's checkout, such as the one a clone's committed
+        session.json names, so the session never reads or writes its work there."""
         if not self._has_own_branch:
             return None
         recorded = str(self._session.record.fields.worktree or "").strip()
         sessions = self._session.sessions
-        folder = Path(recorded).resolve() if recorded and Path(recorded).is_dir() else sessions.worktrees.of_branch(self.branch.name)
+        folder = Path(recorded).resolve() if recorded and sessions.worktrees.has(Path(recorded)) else sessions.worktrees.of_branch(self.branch.name)
         return sessions.repo.worktrees.repository_at(folder) if folder is not None else None
 
     @property
