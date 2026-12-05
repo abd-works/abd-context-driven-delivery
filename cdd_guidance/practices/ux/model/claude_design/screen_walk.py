@@ -380,16 +380,29 @@ def _actions(groups: Sequence[List[str]]) -> List[tuple]:
     return found
 
 
+def _plays(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[tuple]:
+    """Each play of a scenario on its screen, as its (story, scenario, screen, row) and each of its step groups' (index,
+    lines, rendered result). A screen that plays one scenario twice, as when two scenario files both hold it, starts a
+    new play at a step group the play already holds, so each play is checked on its own and none reads the other's."""
+    plays: list[tuple] = []
+    open_plays: dict[tuple, list] = {}
+    for stop, result in zip(stops, rendered):
+        key = (stop.scenario.story, stop.name, stop.scenario.screen, stop.row)
+        shown = open_plays.get(key)
+        if shown is None or any(index == stop.index for index, _, _ in shown):
+            shown = open_plays[key] = []
+            plays.append((key, shown))
+        shown.append((stop.index, stop.lines, result))
+    return plays
+
+
 def _still_actions(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[StillAction]:
     """Each action, of each scenario a screen plays, after which the screen shows the same text as before it. An action
     that ends its step group is shown before on that group and after on the next; one inside a group, followed by its
     outcome, is shown after on that group and before on the one ahead of it. An action with no group on one side has no
     state of its own, so the screen stays as it was too. A screen that did not render is reported by the value check."""
-    played: dict[tuple, list] = {}
-    for stop, result in zip(stops, rendered):
-        played.setdefault((stop.scenario.story, stop.name, stop.scenario.screen, stop.row), []).append((stop.index, stop.lines, result))
     stills: List[StillAction] = []
-    for (story, scenario, screen, _), shown in played.items():
+    for (story, scenario, screen, _), shown in _plays(stops, rendered):
         by_index = {index: result for index, _, result in shown}
         if any("error" in result for result in by_index.values()):
             continue
