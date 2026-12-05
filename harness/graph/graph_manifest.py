@@ -302,6 +302,12 @@ class CodeFingerprint:
         return found
 
 
+def _read_from(root: Path, folders: list[Path]) -> str:
+    """Where a practice is read from, as a graph's key names it: its root, and the folders under it the read keeps to."""
+    named = Path(root).resolve().as_posix()
+    return f"{named} under {', '.join(Path(folder).resolve().as_posix() for folder in folders)}" if folders else named
+
+
 class GraphKey:
     """<<Value Object>> What makes a saved graph the graph this code would make: the shape it was saved in, the
     fingerprint of the code that made it, each practice by key with the folder it was read from, and the overlays
@@ -314,9 +320,11 @@ class GraphKey:
         self.overlays = list(overlays)
 
     @classmethod
-    def now(cls, shape: int, practice_roots: dict[str, Path], overlays: list[str], code: CodeFingerprint) -> GraphKey:
-        """The key of a graph made now in shape, of the practices read from practice_roots, with overlays, by code."""
-        roots = {key: Path(root).resolve().as_posix() for key, root in practice_roots.items()}
+    def now(cls, shape: int, practice_roots: dict[str, Path], overlays: list[str], code: CodeFingerprint, folders_read: dict[str, list[Path]] | None = None) -> GraphKey:
+        """The key of a graph made now in shape, of the practices read from practice_roots, with overlays, by code; a
+        practice of folders_read is read only under its folders there, so a graph read under others is another graph."""
+        under = folders_read or {}
+        roots = {key: _read_from(root, under.get(key, [])) for key, root in practice_roots.items()}
         return cls(shape, code.digest, roots, overlays)
 
     @classmethod

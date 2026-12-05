@@ -141,7 +141,7 @@ class BuildTask:
 class BuildOrderDocument(TypedDict):
     """A build order as the server writes it for the worker: the task, the scope the worker reads (its folder, the files
     it is limited to, and whether it stands on the whole working copy), the folder the graph is kept in, each chosen
-    practice's source root, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
+    practice's source root and the folders a practice that reads only some reads under, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
     modules that register the practices and patterns the graph holds, the keys of the practices it holds, and the
     manifest of what the graph is read from, which the worker saves with it."""
 
@@ -151,6 +151,7 @@ class BuildOrderDocument(TypedDict):
     over_whole: bool
     kept_in: str
     roots: dict[str, str]
+    reads_under: dict[str, list[str]]
     overlays: list[str]
     patterns_project: str
     state: GraphDocument | None
@@ -185,6 +186,7 @@ class BuildOrder:
             "over_whole": scope.over_whole,
             "kept_in": "" if graph.kept_in is None else str(graph.kept_in),
             "roots": {key: str(root) for key, root in graph.practices.roots_by_key.items()},
+            "reads_under": {key: [str(folder) for folder in folders] for key, folders in graph.practices.folders_read_by_key.items()},
             "overlays": list(graph.overlays),
             "patterns_project": "" if graph.patterns_project is None else str(graph.patterns_project),
             "state": before.document if isinstance(before, SavedGraph) else None,
@@ -220,6 +222,12 @@ class BuildOrder:
     def roots(self) -> dict[str, Path]:
         """Each chosen practice's source root, by the practice's key."""
         return {key: Path(root) for key, root in (self._document.get("roots") or {}).items()}
+
+    @property
+    def reads_under(self) -> dict[str, list[Path]]:
+        """The folders each chosen practice that reads only some reads under, by the practice's key: the worker knows
+        no session, so the order names them."""
+        return {key: [Path(folder) for folder in folders] for key, folders in (self._document.get("reads_under") or {}).items()}
 
     @property
     def overlays(self) -> list[str]:
@@ -416,6 +424,8 @@ class GraphBuild:
         graph.kept_in = order.kept_in
         held = graph.practices.held
         graph.practices.choose({held[key]: root for key, root in order.roots.items()})
+        for key, folders in order.reads_under.items():
+            held[key].reading.in_graph.reads_under = folders
         if order.patterns_project is not None:
             graph.use_patterns_of(order.patterns_project)
         graph.overlays = order.overlays

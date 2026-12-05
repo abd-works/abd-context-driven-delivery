@@ -92,6 +92,12 @@ class GraphPractices:
         """Each chosen practice's root by its key, as a saved graph and a build order keep it."""
         return {practice.key: practice.reading.in_graph.source_root_path for practice in self.chosen}
 
+    @property
+    def folders_read_by_key(self) -> dict[str, list[Path]]:
+        """The folders each chosen practice that reads only some reads under, by its key, as a build order and a graph's
+        key keep them."""
+        return {practice.key: folders for practice in self.chosen if (folders := practice.reading.folders_read)}
+
     def open_chosen(self) -> None:
         """Forget every node and open each chosen practice on its root, holding its root node alone."""
         self._close_all()

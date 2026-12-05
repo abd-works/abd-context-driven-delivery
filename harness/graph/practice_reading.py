@@ -94,6 +94,20 @@ class PracticeReading:
         them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
         return []
 
+    reads_session_folders_only = False
+    """Whether a read of this practice takes only the files under the folders its session names for it, so a session
+    holds its own artifacts and not another session's kept in the same project; a practice whose reads must reach past
+    those folders, as code does, reads the whole folder."""
+
+    @property
+    def folders_read(self) -> list[Path]:
+        """The folders a read of this practice takes its files from, each absolute: those a build order names, in a
+        graph worker; else the folders its session names for it when it reads those only. None for the whole folder."""
+        named = self.in_graph.reads_under
+        if named is not None:
+            return named
+        return list(self.practice.session_roots) if self.reads_session_folders_only else []
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
         hash, so a change to any of them, made inside CDD or not, is found. A practice names each document it keeps in a
