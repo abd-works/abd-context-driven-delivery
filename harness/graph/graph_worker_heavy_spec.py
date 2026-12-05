@@ -4,15 +4,17 @@ call says where its build runs; a call made in process builds in its own process
 
 import shutil
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import anyio
-from expects import be_a, contain, equal, expect
+from expects import be_a, be_above, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.graph_build import GraphBuildFailed, WorkerBuild
 from harness.graph.saved_graph import SavedGraph
@@ -174,10 +176,12 @@ with description("a graph built for a chat's call"):
         with it("should write no whole graph for the refresh, which the worker holds in memory"):
             expect(self.apart.build._answer._file.is_file()).to(equal(False))
 
-        # A build that failed left the graph with its rules' findings dropped, which a validate then read as clean.
-        with context("again, by a worker that fails"):
+        # A build that failed left the graph with its rules' findings dropped, which a validate then read as clean. The
+        # file changes again first: a refresh of the files the last refresh read, still as they were, builds nothing.
+        with context("again, after the file changes, by a worker that fails"):
             with before.all:
                 self.before_failure = (_nodes(self.apart), _violations(self.apart))
+                (self.root / "src" / "wallet.ts").write_text(_WALLET.replace("}\n}", "}\n  refund(a) { return a; }\n}"), encoding="utf-8")
                 run = KeptWorkerProcess.run
 
                 def failing(worker, arguments):
@@ -339,11 +343,16 @@ with description("a graph built for a chat's call"):
                 self.chained = Graph()
                 self.chained.reads.open_saved(self.every)
                 with _CountedTakes() as self.counted:
-                    for file in _READ_BY_EACH_PRACTICE:
-                        self.chained.refresh([file], _FROM_A_CHAT)
+                    answers = [self.chained.refresh([file], _FROM_A_CHAT).message for file in _READ_BY_EACH_PRACTICE]
+                # A story test is read again with the story map and every story test beside it, so a refresh of another
+                # of them, still as the refresh before read it, reads nothing (*RefreshedFiles*) and runs no worker.
+                self.read_again = sum(1 for answer in answers if answer.startswith("Refreshed"))
 
-            with it("should take each refresh after the first as the changes its worker answers"):
-                expect(self.counted.takes).to(equal(len(_READ_BY_EACH_PRACTICE) - 1))
+            with it("should take each refresh after the first that reads files again as the changes its worker answers"):
+                expect(self.counted.takes).to(equal(self.read_again - 1))
+
+            with it("should read again with each practice's file, not only the first"):
+                expect(self.read_again).to(be_above(2))
 
             with it("should hold every practice as a fresh build gives it"):
                 expect(graph_state(self.chained)).to(equal(self.fresh))
@@ -416,6 +425,16 @@ with description("a render's call that waits past the budget on the worker proce
         replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds, _others: self.told.append((call.request.tool, seconds)))
         calls = _ToolCalls(render, budget=_RENDER_BUDGET_SECONDS)
         call = ToolCall.sent({"paths": ["src"]}, self.root, ToolRequest(tool="render.render", answers_a_chat=True))
+        # A warm worker can refresh a small graph inside the budget, so the worker waits past it first, as a worker
+        # refreshing a project's graph does; the thread only waits on it, as it waits on the worker's lines.
+        run = KeptWorkerProcess.run
+
+        def slow(worker, arguments):
+            with THREAD_WAITS.waiting():
+                time.sleep(_RENDER_BUDGET_SECONDS * 4)
+            return run(worker, arguments)
+
+        KeptWorkerProcess.run = slow
 
         async def outlive_then_collect():
             self.first = await calls.run(call, _RENDER_BUDGET_SECONDS, None)
@@ -428,6 +447,7 @@ with description("a render's call that waits past the budget on the worker proce
             self.refreshed = anyio.run(outlive_then_collect)
         finally:
             tool_calls.SLOW_CALLS.tell_with(replaced)
+            KeptWorkerProcess.run = run
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
