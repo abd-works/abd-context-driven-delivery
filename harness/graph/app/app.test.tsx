@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { useLayoutEffect, useRef } from 'react';
+import { StrictMode, useLayoutEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ExplorerTrees } from './graph/explorer-trees';
@@ -935,6 +935,19 @@ it('should reload the last folder when the app opens', async () => {
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   expect((screen.getByTestId('chosen-folder') as HTMLInputElement).value).toBe(folder);
   expect(calls.some((call) => call.operation === 'load_working_copy' && call.body.folder === folder)).toBe(true);
+});
+
+// Defect Flick-2 (card 856bbf716d8c): GraphPage renders the app in React.StrictMode, which runs each effect twice as the
+// page opens, and the page read the whole working copy twice.
+it('should load the last folder once when the app opens in StrictMode', async () => {
+  window.localStorage.setItem('cdd-graph-folder', folder);
+  render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+  await screen.findByRole('button', { name: 'Expand clean_engineering' });
+  expect(calls.filter((call) => call.operation === 'load_working_copy').length).toBe(1);
 });
 
 it('should load the session path a link names in place of the last folder', async () => {
