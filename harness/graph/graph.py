@@ -311,6 +311,10 @@ class Node:
     graph_facts: tuple[str, ...] = ()
     """The attributes of a parsed object that save with the graph, so a reloaded graph still answers ``get_fact``."""
 
+    is_group = False
+    """Whether the node is a *RelationshipGroup*, which the explorer tree makes to hold the edges of one kind; never a
+    node a practice read, whatever its name, so a class named OoadClass is a class."""
+
     # Its data, the one shape every view is sent a node in: the fields the node keeps, under their own names. Its facts
     # are not sent with it, since a view of thousands of nodes would carry every fact of each.
     _node_id_data = attribute_data("node_id", str)
@@ -535,6 +539,15 @@ class Node:
         practice's reader found by a nearby line, such as a story's step, moves onto the lines that declare it."""
         self.source = Source.from_root(self.practice.reading.in_graph.source_root, location)
 
+class RelationshipGroup(Node):
+    """The child the explorer tree makes under a node to hold the nodes its grouped and relationship edges of one kind
+    lead to, named and typed for that kind, such as ``invokes``. It is told from a node its practice read by what it is,
+    not by its name matching its type: a practice reads nodes so named too, such as a mockup's UxMap or this
+    repository's class OoadClass."""
+
+    is_group = True
+
+
 class NodeTree:
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
@@ -597,7 +610,7 @@ class NodeTree:
         node = self._node
         if parent is not None:
             parent.children.append(node)
-            if node.parent is None or (self._holder(node.parent) and not self._holder(parent)):
+            if node.parent is None or (node.parent.is_group and not parent.is_group):
                 node.parent = parent
         if self._populated:
             return False
@@ -650,7 +663,7 @@ class NodeTree:
         node = self._node
         holder = self._holder_named(kind)
         if holder is None:
-            holder = Node(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
+            holder = RelationshipGroup(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
             holder.parent = node
             node.children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)
@@ -676,13 +689,10 @@ class NodeTree:
         source = edge.child.source
         return (source.file, source.start_line, edge.child.node_id)
 
-    def _holder(self, node: Node) -> bool:
-        return node.type == node.name
-
     def _holder_named(self, kind: str) -> Node | None:
         """The child holding the edges of kind, never a part that only shares its name, such as a class's property
         named properties, which would otherwise hold its siblings and itself."""
-        return next((child for child in self._node.children if child.name == kind and self._holder(child)), None)
+        return next((child for child in self._node.children if child.name == kind and child.is_group), None)
 
     def _written_at_home(self, seen: set[str], path: set[str]) -> list[ExplorerEntry]:
         """The entries the node writes under it at its home place: each child, and in place of the child named for a
@@ -691,7 +701,7 @@ class NodeTree:
         labels = PlaceLabels(node).by_node_id()
         written: list[ExplorerEntry] = []
         for child in node.children:
-            if not self._holder(child):
+            if not child.is_group:
                 written.append(child.tree.serialize(seen, node, path, labels[child.node_id]))
                 continue
             related = PlaceLabels(child).by_node_id()
@@ -702,7 +712,7 @@ class NodeTree:
     def _shown_rules(self) -> list[GraphRule]:
         """The rules of the node the filter shows at its home place; none for a practice's root or a group."""
         node = self._node
-        if node.type == node.name or node.type == "Practice":
+        if node.is_group or node.type == "Practice":
             return []
         return node.rules.shown
 

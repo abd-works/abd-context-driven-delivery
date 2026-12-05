@@ -12,7 +12,7 @@ from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
 from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
-from harness.graph.graph_manifest import GraphManifest
+from harness.graph.graph_manifest import GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
@@ -50,6 +50,36 @@ class JoinedRefresh:
             raise self.failure
 
 
+class RefreshedFiles:
+    """The files a graph's last refresh read, each as it was when read (its content hash, a folder as a folder, a file
+    gone as gone), and the graph's count of changes once it held what that refresh read (``GraphBuild.revision``). A
+    refresh of the same files, still as they were, with nothing changed in the graph since, would read them into the
+    graph as it already holds them: the after-edit check reads its file before choosing its fidelities, and each
+    fidelity's validate then asks for the same refresh, which on a large graph costs minutes (Ripple-3)."""
+
+    def __init__(self) -> None:
+        self._states: dict[Path, str | None] = {}
+        self._revision: int | None = None
+
+    @staticmethod
+    def states_of(files: list[Path]) -> dict[Path, str | None]:
+        """Each of files as it is now: a file by its content hash, a folder as a folder, a path that is not there as
+        none."""
+        return {path: content_hash(path) if path.is_file() else ("folder" if path.is_dir() else None) for path in files}
+
+    def keep(self, states: dict[Path, str | None], revision: int) -> None:
+        """The graph now holds the files states names, read as states says, and has counted revision changes."""
+        self._states = dict(states)
+        self._revision = revision
+
+    def hold(self, files: list[Path], revision: int) -> bool:
+        """Whether the graph holds files as they are now: the last refresh read exactly them, they are as it read them,
+        and the graph has not changed since."""
+        if revision != self._revision or not files or set(files) != set(self._states):
+            return False
+        return self.states_of(files) == self._states
+
+
 class GraphReads:
     """The reads a call asks of one graph, which the graph makes once and keeps (``graph.reads``): open it on a folder,
     with or without its saved graph; load the practices chosen, from the saved graph when it holds them; read only the
@@ -74,6 +104,7 @@ class GraphReads:
         self._stale_because: GraphRebuilt | None = None
         self._joining = threading.Lock()
         self._waiting: dict[bool, JoinedRefresh] = {}
+        self._refreshed = RefreshedFiles()
         # The files calls asked the graph to read after answering (``read_later``).
         self.put_off = PutOffReads(self)
 
@@ -376,16 +407,25 @@ class GraphReads:
         """Read again the files at paths in the graph's folder, and the files a practice reads together with them; when
         task checks files, write the nodes read from the files it names, whether or not anything was refreshed. The
         graph then holds manifest, when a check made it, else its own with the files read again hashed before the read.
-        A stale graph is read whole again instead, unless the refresh keeps it stale, refreshing just those files."""
+        A stale graph is read whole again instead, unless the refresh keeps it stale, refreshing just those files. Files
+        the graph's last refresh read, still as they were, with nothing changed in the graph since, are not read again
+        (*RefreshedFiles*): the graph already holds them so."""
         graph = self._graph
         scope = graph.scope.refreshing(paths)
         if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
             return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:
+            refreshing = scope.also_naming(self._read_with(scope.named))
+            if self._refreshed.hold(refreshing.named or [], graph.build.revision):
+                if task.checked is not None:
+                    task.checked.write(graph)
+                return GraphLoaded(f"The {len(scope.named)} files are held as they are now, so nothing was refreshed.")
             report_progress(f"Refreshing {len(scope.named)} files")
-            graph.scope = scope.also_naming(self._read_with(scope.named))
+            graph.scope = refreshing
+            states = RefreshedFiles.states_of(refreshing.named or [])
             graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
             self._build_or_mark_stale(task)
+            self._refreshed.keep(states, graph.build.revision)
             return GraphLoaded(f"Refreshed {len(scope.named)} files.")
         if task.checked is not None:
             task.checked.write(graph)

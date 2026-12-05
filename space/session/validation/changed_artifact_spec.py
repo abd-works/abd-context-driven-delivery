@@ -3,10 +3,11 @@
 import threading
 import time
 
-from expects import be_below, be_empty, be_true, equal, expect
+from expects import be_above, be_below, be_empty, be_true, equal, expect, raise_error
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
+from space.session.files.session_files import EmptyPathNamedError
 from space.kanban.changed_artifact_examples import ONE_SUB_EPIC_MAP, README, STORY_MAP, checkout_flow_of, edit, reports_written, seed_checkout_flow
 
 # Seed: the folder the story map sits in, as the Files app's file menu names it.
@@ -86,6 +87,27 @@ class GraphChanging:
         self._thread.join()
 
 
+class BuildHeldOpen:
+    """A session's graph build that runs as long as a worker reading a large working copy does: each build, carried out
+    in this process, starts and then waits until it is let go."""
+
+    def __init__(self, session) -> None:
+        self.started = threading.Event()
+        self._let_go = threading.Event()
+        build = session.graph.build
+        in_process = build.run
+
+        def run(task: BuildTask, state=None) -> None:
+            self.started.set()
+            self._let_go.wait(30.0)
+            in_process(BuildTask(task.step, task.saves, task.checked, apart=False), state)
+
+        build.run = run
+
+    def let_go(self) -> None:
+        self._let_go.set()
+
+
 class ChangingAfterFirstRefresh:
     """Another call that starts changing the session's graph once the check's first refresh is done, as the put-off
     checks' thread did between an after-edit check's two refreshes (defect #135): it takes the graph's changing lock
@@ -146,6 +168,11 @@ def reports_once_checked(project, session, seconds: float = 120.0) -> int:
     while session.put_off_checks.is_busy and time.monotonic() < deadline:
         time.sleep(0.02)
     return len(reports_written(project))
+
+
+def nodes_read_from(session, path: str) -> list:
+    """The nodes the session's graph holds that were read from path, in every practice it holds."""
+    return [node for practice in session.graph.practices.held.values() for node in practice.reading.in_graph.nodes() if node.source.file == path]
 
 
 def story_map_of(session):
@@ -209,9 +236,9 @@ with description("ChangedArtifact") as self:
                 edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP + chr(10))
                 checkout_flow_of(self.project).check_changed_artifact(STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
 
-            # One refresh reads the edit before its fidelities are decided, and the validate refreshes the file again.
+            # One refresh reads the edit before its fidelities are decided; the validate checks what it left (Ripple-3).
             with it("should take the whole working copy the first check read, refreshing only the edited file"):
-                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh", "refresh"]))
+                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh"]))
 
     # Defect #117: the check after each edit held the session's graph over the whole working copy before refreshing the
     # edited file, so on a session rooted at a large checkout every later edit's check queued for minutes behind that load.
@@ -222,6 +249,7 @@ with description("ChangedArtifact") as self:
             self.session = checkout_flow_of(self.project)
             self.whole = WholeHeld(self.session)
             self.refreshes = RefreshesJoining(self.session)
+            self.builds = BuildsAsked(self.session)
             self.checked = self.session.check_changed_artifact(STORY_MAP)
 
         with after.all:
@@ -232,6 +260,11 @@ with description("ChangedArtifact") as self:
 
         with it("should never read the whole working copy, refreshing only the edited file"):
             expect(self.whole.times).to(equal(0))
+
+        # Ripple-3 (card 4879c4ec5400): the validate refreshed the file the check had just read again, a second build
+        # that costs as much as the first and grows with the graph.
+        with it("should read the edited file into the graph once, its validate checking what that read left"):
+            expect(self.builds.steps).to(equal(["refresh"]))
 
         # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
         # The refresh that reads the edit before its fidelities are decided joins as well as the validate's.
@@ -289,6 +322,37 @@ with description("ChangedArtifact") as self:
         with it("should check the file once the graph is changed, saving its report"):
             expect(self.reports_after).to(equal(1))
 
+    # Issue #138: on the stable lane one after-edit check held the graph while its build ran in the worker, and three
+    # more checks waited on the graph's lock (GraphReads.hold_whole), each holding a server thread; board.overview
+    # stalled 60 s beside them.
+    with context("that arrives while another after-edit check's build is running"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            session = checkout_flow_of(self.project)
+            build = BuildHeldOpen(session)
+            first = threading.Thread(target=session.check_changed_artifact, args=(STORY_MAP,), daemon=True)
+            first.start()
+            build.started.wait(10.0)
+            started = time.monotonic()
+            self.checked = session.check_changed_artifact(STORY_MAP)
+            self.seconds = time.monotonic() - started
+            build.let_go()
+            first.join(30.0)
+            self.reports_after = reports_once_checked(self.project, session)
+
+        with after.all:
+            self.project.close()
+
+        with it("should answer within its budget, never waiting on the running build"):
+            expect(self.seconds).to(be_below(0.1))
+
+        with it("should say the file is checked once the graph is changed"):
+            expect(self.checked.put_off).to(equal("the session's graph is being changed by another call; the file is checked once that change ends"))
+
+        with it("should check the file once the running build ends, both checks saving their reports"):
+            expect(self.reports_after).to(equal(2))
+
     # Defect #135: an after-edit check passed the put-off gate, then waited over ten minutes on the graph's lock, which
     # the put-off checks' thread took between the check's first refresh and its validate's refresh.
     with context("whose session's graph another call starts changing after the check's first refresh"):
@@ -326,10 +390,74 @@ with description("ChangedArtifact") as self:
             self.project.close()
 
         with it("should refresh only the edited file, never reading the whole working copy"):
-            expect(self.builds.steps).to(equal(["refresh", "refresh"]))
+            expect(self.builds.steps).to(equal(["refresh"]))
 
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
 
         with it("should keep the graph stale, so the next whole read reads it again"):
             expect(self.session.graph.reads.stale_because is not None).to(be_true)
+
+    # Ripple-4 (card 0cd461d3ecf9): the check of a file deleted since the graph read it answered at once, never
+    # refreshing the graph, so the deleted file's nodes and every edge to them stayed, and the next check of a
+    # neighbour reported violations at the deleted file's lines.
+    with context("that names a file deleted since the session's graph read it"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.session.check_changed_artifact(STORY_MAP)
+            self.read_before = len(nodes_read_from(self.session, STORY_MAP))
+            (self.project.root / STORY_MAP).unlink()
+            self.checked = self.session.check_changed_artifact(STORY_MAP)
+
+        with after.all:
+            self.project.close()
+
+        with it("should have read the file's nodes before it was deleted"):
+            expect(self.read_before).to(be_above(0))
+
+        with it("should check it with none"):
+            expect(self.checked.checked).to(equal([]))
+
+        with it("should drop the deleted file's nodes from the session's graph"):
+            expect(nodes_read_from(self.session, STORY_MAP)).to(be_empty)
+
+    with context("that follows the Files app's delete of a file the session's graph read"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.session.check_changed_artifact(STORY_MAP)
+            self.session.delete_file(STORY_MAP)
+
+        with after.all:
+            self.project.close()
+
+        with it("should drop the deleted file's nodes from the session's graph"):
+            expect(nodes_read_from(self.session, STORY_MAP)).to(be_empty)
+
+    # Ripple-5 (card 7b5dc712c94f): while another call changed the session's graph, the check promised to check later a
+    # path outside the roots, a path not there and an empty path; none was ever checked, and the empty one failed later
+    # into session.err.
+    with context("that arrives while another call is changing the session's graph, naming a path no check needs the graph for"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.changing = GraphChanging(self.session)
+            self.outside = self.session.check_changed_artifact("../notes.md")
+
+        with after.all:
+            self.changing.let_go()
+            self.project.close()
+
+        with it("should answer a path outside the session's roots at once, checked by none and put off for nothing"):
+            expect((self.outside.checked, self.outside.put_off)).to(equal(([], "")))
+
+        with it("should refuse an empty path at once"):
+            expect(lambda: self.session.check_changed_artifact("")).to(raise_error(EmptyPathNamedError))
+
+        with it("should say a path not there is dropped from the graph once the change ends, not checked"):
+            gone = self.session.check_changed_artifact("no/such/file.md")
+            expect(gone.put_off).to(equal("the session's graph is being changed by another call; the path is not there, so the graph drops what it read from it once that change ends"))

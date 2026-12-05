@@ -267,6 +267,11 @@ class SessionFiles:
         path = self.existing(named)
         if not self.in_root(path):
             raise NamedPathNotFoundError(str(named), self._session.checkout.root, self._session.work_root)
+        return self.written_from_root(path)
+
+    def written_from_root(self, path: Path) -> str:
+        """path, resolved, written from the session's root as the session's graph names its files, whether or not
+        anything is there now: a file just deleted is still named so, for the graph to drop what it read from it."""
         return Path(os.path.relpath(path, self._session.work_root)).as_posix()
 
     def in_root(self, path: Path) -> bool:

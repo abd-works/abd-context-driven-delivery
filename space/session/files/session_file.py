@@ -315,13 +315,17 @@ class SessionFile:
     def reaches(self) -> list[ReachedOn]:
         """What the lines of this file open in place, as the session's knowledge graph links the classes, operations and
         properties written in it (*LinesReached*): each member they call and each class they reach, on the line of the
-        file the edge keeps, in line order; none while the viewer asks for no folds and no rules."""
+        file the edge keeps, in line order; none while the viewer asks for no folds and no rules. With rules and no
+        cross_file, the file is read on its own, as its rules are, so only what the file itself declares opens and the
+        session's whole graph is never read for it; otherwise the session's graph is made current first."""
         if not self._reads_graph:
             return []
+        last_line = self.text.count("\n") + 1
+        if self._reads_rules and not self._cross_file:
+            return self._session.session_graph.alone.reached_in(self._alone_folder, self._located, last_line)
         self._session.session_graph.current()
         held = [node for node in self._session.graph.member_nodes() if node.source is not None and self._holds(node.source)]
         reached = LinesReached(held)
-        last_line = self.text.count("\n") + 1
         return [reach for named in dict.fromkeys(node.source.file for node in held) for reach in reached.within(named, 1, last_line)]
 
     def _step_callouts(self, graph: Graph, node: Node) -> list[StepCallout]:

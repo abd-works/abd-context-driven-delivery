@@ -144,3 +144,57 @@ with description("a graph's after-edit refreshes") as self:
         with it("should write each refresh's file with the nodes of its own file"):
             written = {path: files_checked(self.checked / "apart" / f"{Path(path).stem}.json") for path in WAITING}
             expect(written).to(equal({path: {path} for path in WAITING}))
+
+
+def counted(graph: Graph) -> HeldBuild:
+    """The graph's builds counted, none held."""
+    build = HeldBuild(graph)
+    build.let_go()
+    return build
+
+
+# Ripple-3 (card 4879c4ec5400): the after-edit check refreshed its file, then each fidelity's validate refreshed the
+# same file again, a second build as long as the first, which on a whole repository's graph took minutes.
+with description("a graph's refresh of a file its last refresh read") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refreshed-again-"))
+        self.checked = Path(tempfile.mkdtemp(prefix="cdd-refreshed-checked-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.checked, ignore_errors=True)
+
+    with context("that is still as that refresh read it"):
+        with before.all:
+            graph = shop(self.folder / "same")
+            self.build = counted(graph)
+            graph.reads.refreshed([FIRST], self.checked / "first.json")
+            graph.reads.refreshed([FIRST], self.checked / "again.json")
+
+        with it("should build once"):
+            expect(self.build.runs).to(equal(1))
+
+        with it("should still write the nodes of the file at the second check's file"):
+            expect(files_checked(self.checked / "again.json")).to(equal({FIRST}))
+
+    with context("that was changed since"):
+        with before.all:
+            graph = shop(self.folder / "changed")
+            self.build = counted(graph)
+            graph.reads.refreshed([FIRST], self.checked / "changed-first.json")
+            (self.folder / "changed" / FIRST).write_text("class Cart:\n    def paid(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph.reads.refreshed([FIRST], self.checked / "changed-again.json")
+
+        with it("should read it again"):
+            expect(self.build.runs).to(equal(2))
+
+    with context("whose graph changed since in another file"):
+        with before.all:
+            graph = shop(self.folder / "other")
+            self.build = counted(graph)
+            graph.reads.refreshed([FIRST], self.checked / "other-first.json")
+            graph.reads.refreshed([WAITING[0]], self.checked / "other-between.json")
+            graph.reads.refreshed([FIRST], self.checked / "other-again.json")
+
+        with it("should read it again"):
+            expect(self.build.runs).to(equal(3))

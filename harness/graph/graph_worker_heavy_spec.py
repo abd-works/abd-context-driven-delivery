@@ -52,9 +52,9 @@ class _CountingReads(Graph):
         self.working_copy_reads = 0
         read = self.build._read_working_copy
 
-        def counted(practices, reach=None) -> None:
+        def counted(reach=None, read_again=None) -> None:
             self.working_copy_reads += 1
-            read(practices, reach)
+            read(reach, read_again)
 
         self.build._read_working_copy = counted
 

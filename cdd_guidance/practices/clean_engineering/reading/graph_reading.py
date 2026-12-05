@@ -18,7 +18,7 @@ from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
 from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
-from harness.installation.context_config import ContextConfig
+from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.schema_conformance import EXEMPT_FACT
@@ -36,6 +36,7 @@ from cdd_guidance.practices.clean_engineering.reading.statement_links import Sta
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
 from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, CodeRead
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
@@ -44,7 +45,6 @@ from cdd_guidance.practices.clean_engineering.reading.node_evidence import CodeN
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 
 # The documents in a `.context` Clean Engineering reads besides class model documents: a module's card, whose words are
 # facts of its module, and a bounded context's document, whose presence is one.
@@ -145,13 +145,25 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         }
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds, told by each file's name and place without
+        listing its candidate files: a folder; a code file in a language it reads; a model document, or a drawing kept
+        beside one; a module card or a bounded context, whose words are facts of their folder's module; or the project's
+        config, which chooses its tools, limits and test code. Any other file, such as a story map or a drawio in a
+        ``.context``, it reads none of (#127)."""
+        return any(self._may_read_file(Path(file)) for file in files)
+
+    def _may_read_file(self, file: Path) -> bool:
+        if file.is_dir() or (file.suffix.lower() in self.practice.formats.suffixes and not is_drawing(file)) or self.keeps_drawing(file):
+            return True
+        return file.parent.name == ".context" and (file.name.endswith(MODEL_DOCUMENT_ENDING) or file.name in _CONTEXT_DOCUMENTS_READ or file.name == CONFIG_NAME)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every code file under root in a language the practice reads, the documents in a ``.context`` under it that it
         reads (the class model documents, each module card, whose words are facts of its module, and each bounded
         context's document, whose presence is one), and the project's config, which chooses the tools and limits of its
-        code measures and names its test code. No other document in a ``.context``, such as a story map, is named: a
-        refresh of a file reads again each practice that names it, and Clean Engineering's read links all its code again
-        (defect #127)."""
+        code measures and names its test code. No other document in a ``.context``, such as a story map, is named, since
+        the practice reads none of it."""
         config = ContextConfig(root).path
         documents = (path for path in context_documents(root) if path.name in _CONTEXT_DOCUMENTS_READ or path.name.endswith(MODEL_DOCUMENT_ENDING))
         found = {*files_read_under(root, self.practice.formats.suffixes), *documents}

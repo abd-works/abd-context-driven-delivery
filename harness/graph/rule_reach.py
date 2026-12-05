@@ -34,7 +34,9 @@ class RuleReach:
         # Each open practice's nodes as they were.
         self._held_before = {practice: practice.reading.in_graph.nodes() for practice in graph.practices.opened.values()}
         self._records_before = {id(node): self._record(node) for nodes in self._held_before.values() for node in nodes}
-        self._edges_before = self._edges()
+        # Each open practice's edges as they were.
+        self._edges_before_of = {practice: practice.reading.in_graph.edge_index.of() for practice in graph.practices.opened.values()}
+        self._edges_before = [edge for edges in self._edges_before_of.values() for edge in edges]
         # The edges as they were: their nodes stay alive, so no node read now takes the id of one dropped.
         self._keys_before = {self._key(edge) for edge in self._edges_before}
         # What changed in each practice a check over the whole of it asked about.
@@ -49,6 +51,20 @@ class RuleReach:
         reached |= moved.keys()
         reached |= {id(edge.parent if id(edge.child) in moved else edge.child) for edge in edges if id(edge.parent) in moved or id(edge.child) in moved}
         return reached | self._inheriting(moved, edges)
+
+    def changes(self, practice: PracticeGuidance) -> bool:
+        """Whether the change reached what practice holds: a node of it came, went, or holds another place or other
+        facts, or an edge it keeps came, went or changed its facts. A practice it did not reach holds what it held, so
+        its explorer tree, placed from its nodes and edges, stays as it was."""
+        now = practice.reading.in_graph.nodes()
+        if {id(node) for node in now} != {id(node) for node in self._held_before.get(practice, [])}:
+            return True
+        moved = self._moved
+        if any(id(node) in moved for node in now):
+            return True
+        changed = self._changed_keys
+        edges = [*self._edges_before_of.get(practice, []), *practice.reading.in_graph.edge_index.of()]
+        return any(self._key(edge) in changed for edge in edges)
 
     def reaches(self, check: PracticeGraphRule, practice: PracticeGuidance) -> bool:
         """Whether the change reaches what check reads over the whole of practice: always for a check that declares no

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import Graph
+from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
@@ -48,12 +49,27 @@ class DocumentGraph:
     def read(self, folder: Path, path: Path) -> SavedGraph:
         """The file at path read on its own as it is now, its nodes named from folder, with only its own rules run: no
         other file is read or linked to it."""
-        modified = path.stat().st_mtime if path.is_file() else -1.0
         with self._lock:
-            if self._read != (path, modified):
-                self._graph.load_files(str(folder), self._keys, [str(path)])
-                self._read = (path, modified)
+            self._read_now(folder, path)
             return SavedGraph.from_graph(self._graph)
+
+    def reached_in(self, folder: Path, path: Path, last_line: int) -> list[ReachedOn]:
+        """What lines 1 to last_line of the file at path open in place, read on its own as it is now, its nodes named
+        from folder (*LinesReached*): each member its code calls and each class it reaches that the file itself
+        declares. No other file is read, so a call into another file opens only once the session's whole graph is
+        read, as a read with cross_file reads it."""
+        named = Path(os.path.relpath(path, folder)).as_posix()
+        with self._lock:
+            self._read_now(folder, path)
+            held = [node for node in self._graph.member_nodes() if node.source is not None and node.source.file == named]
+            return LinesReached(held).within(named, 1, last_line)
+
+    def _read_now(self, folder: Path, path: Path) -> None:
+        """Read the file at path into the graph on its own, unless it holds the file as it is now already."""
+        modified = path.stat().st_mtime if path.is_file() else -1.0
+        if self._read != (path, modified):
+            self._graph.load_files(str(folder), self._keys, [str(path)])
+            self._read = (path, modified)
 
     def read_text(self, practice: PracticeGuidance, text: str, placed_at: str) -> SavedPractice:
         """What practice reads from text, a document placed at placed_at, its path from the project: written into the

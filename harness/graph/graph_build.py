@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, TypedDict
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import KeptWorkerProcess
-from harness.graph.document_links import DocumentLinks
+from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.load_scope import LoadScope
@@ -33,7 +33,7 @@ from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Graph
+    from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import PracticeGuidance
 
 # The module a worker process runs, which carries out one order.
@@ -306,6 +306,11 @@ class HeldAnswer:
         """Count a change to what the graph holds."""
         self._revision += 1
 
+    @property
+    def revision(self) -> int:
+        """The changes counted so far."""
+        return self._revision
+
     def next_file(self) -> Path:
         """A file of this graph's for the next worker's answer."""
         if self._folder is None:
@@ -404,6 +409,11 @@ class GraphBuild:
         self._answer.changed()
         self.graph.documents.forget()
 
+    @property
+    def revision(self) -> int:
+        """How many changes to what the graph holds were counted so far: the same count later says nothing changed."""
+        return self._answer.revision
+
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a
         worker process carries out a task that runs apart, and every task while a chat's call is being answered on this
@@ -470,70 +480,70 @@ class GraphBuild:
 
     def _carry_out(self, step: BuildStep) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
-        a refresh first drops the nodes read from the files in scope, then reads again only the practices those files
-        reach (``_reached_by``), checks the node rules again only on the nodes its change reaches (*RuleReach*), and
-        a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can change
-        its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the
-        ones its practices read; its parsed objects never add schema edges of their own. A check only runs the rules on
-        what the graph holds."""
+        a refresh first drops the nodes read from the files in scope, reads again only the practices those files can
+        change, or every practice for a file that is gone (``_read_again``), then checks the node rules again only on the nodes its change reaches (*RuleReach*),
+        and a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can
+        change its finding on a node no file in scope holds. A read rebuilds each practice's tree, a refresh only the
+        trees of the practices its change reached. A working copy's edges are the ones its practices read; its parsed
+        objects never add schema edges of their own. A check only runs the rules on what the graph holds."""
         self.changed()
         if step is BuildStep.CHECK:
             self._check()
             return
         self.graph.schema_edges.syncs = False
         reach = None
-        practices = self._in_reading_order()
+        read = None
         if step is BuildStep.REFRESH:
             reach = RuleReach(self.graph)
-            named = self.graph.scope.named or []
-            practices = self._reached_by(named, self._forget(named))
-        self._read_working_copy(practices, reach)
-        self.graph.practices.rebuild_trees()
+            files = self.graph.scope.named or []
+            read = self._read_again(files, self._forget(files))
+        self._read_working_copy(reach, read)
+        opened = self.graph.practices.opened.values()
+        self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
 
     def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
         reads those files again from nothing; each node kept at the other end of such an edge is noted on its practice,
-        whose links from it are worked out again. Answer the practices that held a node read from them or kept one at
-        the other end of such an edge, which a refresh reads again."""
+        whose links from it are worked out again. Answer the practices whose reading made what was dropped: each that
+        dropped a node, and each whose own edges, other than the links between files (*DocumentLinks*, which links every
+        practice again), lost one."""
         opened = self.graph.practices.opened.values()
         dropped: set[int] = set()
-        held: set[PracticeGuidance] = set()
+        changed: set[PracticeGuidance] = set()
         for practice in opened:
             forgotten = practice.reading.in_graph.loading.forget_files(files)
             if forgotten:
-                held.add(practice)
+                changed.add(practice)
             dropped |= forgotten
-        lost = [
-            end
-            for practice in opened
-            for edge in practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-            for end in (edge.parent, edge.child)
-            if id(end) not in dropped and end.practice is not None
-        ]
+        lost: list[Node] = []
+        for practice in opened:
+            edges = practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+            if any(edge.kind != LINKS for edge in edges):
+                changed.add(practice)
+            lost.extend(end for edge in edges for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None)
         for end in lost:
             holder = self.graph.practices.opened.get(end.practice.key)
             if holder is not None:
                 holder.reading.in_graph.loading.lost_edge(end)
-                held.add(holder)
-        return held
+        return changed
 
-    def _reached_by(self, files: list[Path], held: set[PracticeGuidance]) -> list[PracticeGuidance]:
-        """The open practices a refresh of files reads again, in reading order: each that held a node read from them
-        (held), or reads one of them, and each that reads after a practice read again, since its links to that
-        practice's nodes went with them. Every other practice keeps its nodes and edges as they are: nothing it reads
-        changed, and reading it again would only link its unchanged files again, which for Clean Engineering is every
-        call and statement of the working copy's code (defect #127). A file that is gone reaches every practice: no
-        practice names it among the files it reads any more, yet one may have read it into the facts of a node of
+    def _read_again(self, files: list[Path], changed: set[PracticeGuidance]) -> list[PracticeGuidance]:
+        """The open practices a refresh of files reads again, in reading order: each whose reading made what the refresh
+        dropped (changed), each that may read one of files (``PracticeReading.may_read``), and each that reads after one
+        of those, whose links to it are worked out again. Every other practice keeps what it holds, since its read would
+        give it again: a refresh of a story map runs none of Clean Engineering's passes over every class (Ripple-3), and
+        a render of a drawio file never links all its code again (#127). A file that is gone reaches every practice: no
+        practice can tell by its name that it read none of it, and one may have read it into the facts of a node of
         another file, as a module's facts name the files in its folder."""
         ordered = self._in_reading_order()
-        if any(not path.exists() for path in files):
+        if any(not Path(path).exists() for path in files):
             return ordered
-        again: list[PracticeGuidance] = []
+        read: list[PracticeGuidance] = []
         for practice in ordered:
             earlier = (self.graph.practices.loaded(kind) for kind in practice.reading.reads_after)
-            if practice in held or any(read in again for read in earlier) or practice.reading.reads_any(files):
-                again.append(practice)
-        return again
+            if practice in changed or practice.reading.may_read(files) or any(found in read for found in earlier if found is not None):
+                read.append(practice)
+        return read
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -564,18 +574,18 @@ class GraphBuild:
         for practice in opened:
             practice.reading.in_graph.rule_run.check(reach)
 
-    def _read_working_copy(self, read: list[PracticeGuidance], reach: RuleReach | None = None) -> None:
-        """Read each practice of read from the loaded folder, in reading order, each after the practices it reads while
-        it reads its own; link the markdown files every open practice read to the files those link to (*DocumentLinks*);
-        put every open practice's nodes in source order, so an overlay that records a fact from the first of several
-        nodes, such as a spec's subject, records the one a fresh build and a refresh both hold first; add the applied
-        overlays' nodes; then run every practice's rules."""
+    def _read_working_copy(self, reach: RuleReach | None = None, read: list[PracticeGuidance] | None = None) -> None:
+        """Read every open practice from the loaded folder, each after the practices it reads while it reads its own,
+        or only those of read, as a refresh names them; link them once all are read, and the markdown files they read
+        to the files those link to (*DocumentLinks*); put every practice's nodes in source order, so an overlay that
+        records a fact from the first of several nodes, such as a spec's subject, records the one a fresh build and a
+        refresh both hold first; add the applied overlays' nodes; then run every practice's rules."""
         graph = self.graph
         if graph.scope.folder is None:
             return
-        for practice in read:
-            practice.reading.read()
         practices = self._in_reading_order()
+        for practice in practices if read is None else read:
+            practice.reading.read()
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()

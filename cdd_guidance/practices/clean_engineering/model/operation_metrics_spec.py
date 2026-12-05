@@ -9,12 +9,13 @@ if str(_REPO) not in sys.path:
 
 import ast
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import PythonFunctionBody
 from cdd_guidance.practices.source_code import SourceText
+from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel
 
 
@@ -94,3 +95,36 @@ with description("descriptive comments in a span"):
     with it("should not read a // inside a string literal as a comment"):
         line = '"  // A view carries the state an operation returned; the implementation unsubscribes.",'
         expect(SourceText(line).has_prose_comment()).to(equal(False))
+
+
+def _syntax_nodes_visited(methods: int) -> int:
+    """How many syntax tree nodes a read of one Python class of methods four-line methods visits, as the Python parser
+    reads a file: each counted as the walks of the tree ask for its children."""
+    lines = ["class Big:"]
+    for index in range(methods):
+        lines += [f"    def m{index}(self, board) -> None:", f"        x = {index}", "        board.reread()", "        return None", ""]
+    text = "\n".join(lines) + "\n"
+    children = ast.iter_child_nodes
+    visited = [0]
+
+    def counted(node):
+        visited[0] += 1
+        return children(node)
+
+    ast.iter_child_nodes = counted
+    try:
+        PythonCleanEngineeringModel().parse(text, "big.py")
+    finally:
+        ast.iter_child_nodes = children
+    return visited[0]
+
+
+# Flick-2 (card d754163ce4e3): each method of a class walked the whole class again to learn its private members, so a
+# file of one class with 3,000 methods took minutes to read, nine times as long for three times the methods.
+with description("a Python class read with many methods"):
+    with before.all:
+        self.small = _syntax_nodes_visited(50)
+        self.large = _syntax_nodes_visited(200)
+
+    with it("should visit its syntax tree in proportion to its methods, not to their square"):
+        expect(self.large).to(be_below(self.small * 6))

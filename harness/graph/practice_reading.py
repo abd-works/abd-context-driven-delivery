@@ -158,6 +158,20 @@ class PracticeReading:
             return named
         return list(self.practice.session_roots) if self.reads_session_folders_only else []
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files, each an absolute path, as a refresh names them, may give this practice a node or a
+        fact it does not hold: one of its candidate files is among them, or lies under one of them that is a folder. A
+        refresh reads again only the practices that may, and those that read after them, so a refresh of one file costs
+        what that file changes, not every practice's whole read: a practice that reads none of them, such as Clean
+        Engineering for a story map or a drawio (#127), keeps its nodes and edges as they are. A practice that can tell
+        by a file's name and place answers without listing its candidate files; a file whose nodes the practice held is
+        read again whatever this says."""
+        root = self.in_graph.source_root_path or (self.graph.scope.folder if self.graph is not None else None)
+        if root is None or not files:
+            return False
+        named = {Path(file) for file in files}
+        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.candidate_files(root)))
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
         hash, so a change to any of them, made inside CDD or not, is found. A practice names each document it keeps in a
@@ -165,17 +179,6 @@ class PracticeReading:
         a hash; leaving one out leaves its change unseen, so a practice names every file it may read. A practice that
         reads no files from the working copy names none."""
         return []
-
-    def reads_any(self, files: list[Path]) -> bool:
-        """Whether a read of this practice reads one of files, each an absolute path: one of its candidate files is among
-        them, or lies under one of them that is a folder. A refresh reads again only the practices that read a file it
-        names, so a practice that reads none of them, such as Clean Engineering for a drawio, keeps its nodes and
-        edges as they are instead of linking all its code again."""
-        root = self.in_graph.source_root_path or (self.graph.scope.folder if self.graph is not None else None)
-        if root is None or not files:
-            return False
-        named = set(files)
-        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.candidate_files(root)))
 
     metric_node_types: tuple[str, ...] = ()
     """Node types whose nodes can hold a metric, a fact one of the practice's limit rules reads; none for a practice
