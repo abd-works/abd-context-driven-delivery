@@ -12,7 +12,7 @@
       "enabled": false
     },
     "ux": {
-      "enabled": true,
+      "enabled": false,
       "root": "cdd_guidance/practices/ux/model/claude_design",
       "fidelities": {
         "ia": {
@@ -111,6 +111,6 @@
     }
   },
   "guidance": {
-    "version": 4
+    "version": 5
   }
 }
