@@ -7,13 +7,16 @@ its root's card, and the **Invariants** a card lists."""
 
 from __future__ import annotations
 
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, REPOSITORY_IN_ROOT, ClassCard
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
 from harness.markdown.identity_mark import IdentityMark
 
 CARD = "#### "
 # A building block's card writes no constructor line: its members start at the properties.
 _MEMBERS = ClassCard([], writes_constructor=False)
+# The same card for a block with no operations whose document writes no ``----`` above them, as the template writes a
+# value object.
+_MEMBERS_UNDIVIDED = ClassCard([], writes_constructor=False, divides_no_operations=False)
 
 
 class CardSection:
@@ -47,8 +50,10 @@ class CardSection:
         """Read the card's lines in the class-card notation: its members, then the invariants its **Invariants**
         lists."""
         ClassCard(body, writes_constructor=False).read_into(self._card)
+        self._card.divides_no_operations = any(line.strip() == OPERATIONS for line in body)
 
     def lines(self) -> list[str]:
         card = self._card
         heading = f"**{card.name}** «Repository»" if card.written_in_root else f"{CARD}{IdentityMark(card.heading).on(card.identity)}"
-        return [heading, "", *_MEMBERS.lines_of(card, card.plain_properties), ""]
+        members = _MEMBERS if card.divides_no_operations else _MEMBERS_UNDIVIDED
+        return [heading, "", *members.lines_of(card, card.plain_properties), ""]

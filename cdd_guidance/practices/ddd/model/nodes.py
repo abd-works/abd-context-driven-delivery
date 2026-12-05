@@ -660,6 +660,9 @@ class BoundedContextMap(MintedIdentities, FormatAdapter):
         # and the first bounded context, which say what the map is of.
         self.opening: list[str] = []
         self.description: list[str] = []
+        # Whether the document writes a ``---`` rule between its contexts, as a person may write one above each
+        # context after the first; a drawing holds no such rule.
+        self.rules_between_contexts = False
 
     def append_context(self, context: BoundedContext) -> None:
         self.contexts.append(context)

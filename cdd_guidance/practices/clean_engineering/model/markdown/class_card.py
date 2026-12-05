@@ -80,11 +80,13 @@ class ClassCard:
     """The members of one class card in the class-card notation: its intent and constructor above ``------``, its
     properties between ``------`` and ``----``, its operations below, each with the calls and notes written under it,
     the dependencies it names, and, under **Invariants**, the invariants no single member governs. A card that writes no constructor line (``writes_constructor``), as a DDD building
-    block's, starts at ``------``."""
+    block's, starts at ``------``. A card that divides only operations it has (``divides_no_operations`` false), as a
+    DDD building block's, writes no ``----`` under the properties of a class with none, as a value object is written."""
 
-    def __init__(self, body_lines: List[str], writes_constructor: bool = True) -> None:
+    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True) -> None:
         self._lines = list(body_lines)
         self._writes_constructor = writes_constructor
+        self._divides_no_operations = divides_no_operations
 
     ## reading
 
@@ -209,8 +211,10 @@ class ClassCard:
             lines.extend(self.section_lines(oclass, properties))
         else:
             lines.extend(self.property_lines(properties))
-            lines.append(OPERATIONS)
-            lines.extend(self.operation_lines(oclass))
+            operations = self.operation_lines(oclass)
+            if operations or self._divides_no_operations:
+                lines.append(OPERATIONS)
+            lines.extend(operations)
         lines.extend(line for item in oclass.dependencies for line in item.lines())
         if oclass.invariants:
             lines.extend(["", INVARIANTS_LIST, ""])

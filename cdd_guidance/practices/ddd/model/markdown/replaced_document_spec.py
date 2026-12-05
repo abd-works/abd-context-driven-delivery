@@ -70,3 +70,49 @@ with description("a domain model rendered from a drawing back onto its markdown 
         with it("should keep the sentence only the file wrote under it, as before"):
             model = _drawn_back(_model("Ordering", "Cart", described=False), _model("Ordering", "Cart"))
             expect(model).to(contain(f"### Cart <!-- id:{_CART} -->\n\nA cart holds one line per book."))
+
+
+# A domain model as a person writes it after the template: a `---` rule between its contexts, and a value object with
+# properties and no operations, written with no `----` below them (Prism-5).
+_SEPARATED = """# Domain Model — Bookshop
+
+## Ordering | custom
+
+### Cart
+
+#### Cart <<Aggregate Root>> <<Entity>>
+
+------
++ cartId: CartId
+----
++ total(): Money
+
+---
+
+## Fulfilment | ShipFast
+
+### Shipment
+
+#### Shipment <<Aggregate Root>> <<Entity>>
+
+------
++ shipmentId: ShipmentId
++ << composition >> parcel: Parcel
+----
++ dispatch(): TrackingCode
+
+#### Parcel <<Value Object>>
+
+------
++ weight: Weight
+"""
+
+
+with description("a domain model whose contexts a rule separates, with a value object that has no operations") as self:
+    with context("read and written again"):
+        with it("should write the file as it was"):
+            expect(MarkdownBoundedContextMap().parse(_SEPARATED).save()).to(equal(_SEPARATED))
+
+    with context("drawn in draw.io and rendered back onto its file"):
+        with it("should write the file as it was"):
+            expect(_drawn_back(_SEPARATED, _SEPARATED)).to(equal(_SEPARATED))
