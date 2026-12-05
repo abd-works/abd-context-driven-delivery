@@ -85,8 +85,8 @@
   "guidance": {
     "version": 2
   },
-  "stage": "Implementation",
-  "stage_mark": "done",
+  "stage": "Hardening",
+  "stage_mark": "in-progress",
   "parent": "comment-on-violations-and-tickets-from-the-board",
   "pulled_out": true
 }
