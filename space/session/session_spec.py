@@ -166,6 +166,9 @@ with description("a session"):
     with context("that a chat switches to it with a handoff written"):
         with before.all:
             self.repo = Path(tempfile.mkdtemp())
+            # The chat's queue goes in a folder of the spec's own, never the person's ~/.claude/cdd-chats.
+            self.chats_folder = os.environ.get("CDD_CHATS_FOLDER")
+            os.environ["CDD_CHATS_FOLDER"] = str(self.repo / "chats")
             work = self.repo / "work"
             work.mkdir()
             Sessions(self.repo).switch("alpha", work, create=True)
@@ -183,6 +186,12 @@ with description("a session"):
         with it("should queue them once, however often the chat switches to it again"):
             Sessions(self.repo).switch("alpha", call=self.call, create=True)
             expect(len(PromptQueue.of_chat(self.chat).prompts)).to(equal(2))
+
+        with after.all:
+            if self.chats_folder is None:
+                os.environ.pop("CDD_CHATS_FOLDER", None)
+            else:
+                os.environ["CDD_CHATS_FOLDER"] = self.chats_folder
 
     # (E) Open Named Session
     # (S) Session --> Open New Session
