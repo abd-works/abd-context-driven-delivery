@@ -72,7 +72,7 @@
       }
     },
     "bdd": {
-      "enabled": true,
+      "enabled": false,
       "root": "harness/graph",
       "fidelities": {
         "behavior": {
@@ -111,6 +111,6 @@
     }
   },
   "guidance": {
-    "version": 3
+    "version": 4
   }
 }
