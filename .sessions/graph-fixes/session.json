@@ -13,7 +13,27 @@
     },
     "ux": {
       "enabled": true,
-      "root": "cdd_guidance/practices/ux/model/claude_design"
+      "root": "cdd_guidance/practices/ux/model/claude_design",
+      "fidelities": {
+        "ia": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "cdd_guidance/practices/stories/app"
+          ]
+        },
+        "mockup": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "cdd_guidance/practices/stories/app"
+          ]
+        },
+        "front_end_code": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "cdd_guidance/practices/stories/app"
+          ]
+        }
+      }
     },
     "clean_engineering": {
       "enabled": true,
