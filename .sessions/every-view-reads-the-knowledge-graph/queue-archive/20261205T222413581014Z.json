@@ -1,0 +1,95 @@
+{
+  "chat": "0c576fc2-6a0c-40eb-b501-45e167071054",
+  "taken_off": "2026-12-05T22:24:13.581014+00:00",
+  "prompts": [
+    {
+      "id": "16954ff0f043",
+      "text": "Defect fixes (priority over exploratory work), from the graph-fixes chat, seen in a py-spy dump of the dev lane (pid 42176) on graph-fixes 577b2b3cd: (1) render.render of a file no practice's graph reads (.context/increments/complete-graph-first-architecture.md, answered \"Drawn without links\") still waits on a whole graph refresh in a worker build: Render._render_files -> RenderRequest.from_files -> PracticeFormats.graph_drawn (guidance/practice_formats.py:511) -> Graph.refresh -> GraphReads._refresh -> KeptWorkerProcess.run, so a whiteboard render of an increment takes minutes. When the graph holds no node of the paths, skip the refresh (same shape as #140 for write_grill_answer). (2) session.all_files resolves a path for every node of a practice that is switched off: SessionFiles.every_one_by -> WrittenFiles.held_among (practice_session_output.py:591) -> Ddd.claims_among -> DddReading._read_files -> _files_of_nodes (reading/graph_reading.py:209) -> Path.resolve, active with the interpreter while DDD is off in the session. Skip practices that are off, and resolve each file once, not once per node. Failing spec first for each, unit tier, push, repin dev, tell graph-fixes.",
+      "steps": [
+        {
+          "text": "Find #140's skip-refresh shape: #140 is still open, not fixed; no existing check, so write one (GraphReads.holds_none_of)",
+          "state": "done"
+        },
+        {
+          "text": "Defect 1: failing render_spec example, then graph_drawn skips refresh when the whole graph holds no node of the paths and read them as they are (or no practice reads them)",
+          "state": "done"
+        },
+        {
+          "text": "Defect 2: failing spec, then held_among skips switched-off practices and resolves each file once",
+          "state": "done"
+        },
+        {
+          "text": "Run unit specs of touched modules",
+          "state": "done"
+        },
+        {
+          "text": "Commit naming card and Scout; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    },
+    {
+      "id": "ea7bb0597480",
+      "text": "One-way dependencies are checked only between modules: two files inside one module that import each other are no longer reported (drop the same-folder file import cycle check)",
+      "steps": [
+        {
+          "text": "Failing rule example: two files of one module that import each other are not reported; examples that used a file cycle moved to a cycle between two modules",
+          "state": "done"
+        },
+        {
+          "text": "Removed the file_import_cycles check and what only it used (sibling_imports fact in code_read.py, FolderImportCycles._file_cycles)",
+          "state": "done"
+        },
+        {
+          "text": "Rule text in every format: clean_engineering.md, practice_wide_rules.py docstring, ooad-model.md and .drawio, module-context.md",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the touched modules in the foreground: 832 + 356 examples, 0 failures",
+          "state": "done"
+        },
+        {
+          "text": "Commit 858fee22f naming card ea7bb0597480 and Dash; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "8fe653f69a4f",
+      "text": "From graph-fixes: thanks. 1e6742cd4 is pulled into the graph-fixes worktree and the dev lane is repinned to it. The heavy specs you named (render_refresh, graph_incremental, session_files) are still to run at the end of your queue. #140 stays open on your queue.",
+      "is_done": true
+    },
+    {
+      "id": "d774c781981d",
+      "text": "#140: write_grill_answer no longer waits on a whole graph refresh when the graph holds none of the file it wrote (reuse GraphReads.holds_none_of from card 16954ff0f043)",
+      "steps": [
+        {
+          "text": "Read #140 and ActionFiles.wrote's callers (grill, render, sketch): skip goes in ActionFiles.wrote; holds_none_of alone did not skip grill-answers.md, since Stories, DDD and UX's may_read took every .md in a .context",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: write_grill_answer on a whole graph refreshes nothing (was refreshed); a render's saved whiteboard of a file no practice reads is not refreshed",
+          "state": "done"
+        },
+        {
+          "text": "Fix: ActionFiles.wrote asks GraphReads.holds_none_of; Stories, DDD and UX tell by name/text what they may read (as Clean Engineering and BDD already do)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the touched modules in the foreground: 6,000+ examples, 0 failures; fixed generate_spec's minutes-long run (a code root at the repository's top searched from the drive's top), failing on origin/main too",
+          "state": "done"
+        },
+        {
+          "text": "Commit 28dfe1297 naming card d774c781981d and Scout; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    }
+  ]
+}

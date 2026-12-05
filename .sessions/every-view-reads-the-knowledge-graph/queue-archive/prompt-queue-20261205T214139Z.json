@@ -1,0 +1,449 @@
+{
+  "prompts": [
+    {
+      "id": "ca0dc84023aa",
+      "text": "pml-web's canvas render problems (from the pml-web chat): the walk lists 198 values left out or actions that leave the screen unchanged (version-7 accepted 8), mostly the discount screens not showing the time-limited and affiliate lines yet; Apply Voucher's outlines are read with rows named after the examples module's exports (enteredVoucher, dollarsIn, draftCart, seedPlanCatalog); and Install Esim has no shared story, so its fixture does not load",
+      "steps": [
+        {
+          "text": "Apply Voucher outline rows: only a scenario's non-string examples are outline rows (40e4510a2)",
+          "state": "done"
+        },
+        {
+          "text": "Install Esim: pml-web's render on v1.2.1 loads its fixture with no warning; walk finds SM-DP+ and activation code",
+          "state": "done"
+        },
+        {
+          "text": "Walk findings sorted by pml-web (version-7 walk.md): 37 screen gaps are pml-web's; 9 rows are steps whose screen was already showing",
+          "state": "done"
+        },
+        {
+          "text": "Decided by the person: a scenario's first When is checked against the previous screen (the one its Givens leave showing), so an action that opens the walked screen counts as a change",
+          "state": "done"
+        },
+        {
+          "text": "Failing screen_walk spec, fix the walk (not in screen_walk.py yet, checked at 3f7021678); push; repin stable without asking; tell pml-web",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "b604cd34ce34",
+      "text": "When the every-view-reads-the-knowledge-graph chat asks, repin the stable lane with its graph-build fix (slow whole read, build progress, graph published in chunks). #127's 291e8cb2e and f0046615c are already on stable (c49c122a5). Check the lane's commit is contained first.",
+      "steps": [
+        {
+          "text": "Checked: the stable lane is pinned at 3f7021678, this branch's head, which holds the graph-build fixes (be7c7f3f1, ae7ed543c, 3492cec8e); dev lane 834b670f4 is contained too",
+          "state": "done"
+        },
+        {
+          "text": "Close the card unless the person names a later graph-build commit to ship",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "8b53a8aa7b03",
+      "text": "A graph refresh drops folders that are gone: after pml-web renamed its overlay, .sessions/main/graph.json still lists the deleted guidelines/pml_lern_domain_driven among the folders it held",
+      "steps": [
+        {
+          "text": "Reproduce: pml-web's .sessions/main/graph.json lists guidelines/pml_lern_domain_driven after the rename; find where the saved graph keeps the folders it held (1208be862 already drops a deleted path's nodes on the after-edit check: start from it)",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: a refresh after a held folder is deleted no longer lists it (and drops its nodes)",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the refresh to drop folders that are gone",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gauge"
+    },
+    {
+      "id": "39986ba9bb4b",
+      "text": "The UX practice's render_story_canvas is reachable on MCP (from pml-web): answer_board_comment and ux.instructions tell the agent to call it, but it is only an @agent_tool (cdd_guidance/practices/ux/ux.py:210) with no MCP tool, so a robot stopped and fell back to pml-web's own ux/design-canvas/render.py. Its docstring's run path says C:/dev/pml-web; the project is C:/dev/paradise-mobile/pml-web. The every-view chat's 4a0382dbede3 (1a4b82826, dev lane) says it made ux.render_story_canvas render any project's canvas through MCP: check whether that reached main and stable first.",
+      "steps": [
+        {
+          "text": "Checked: 1a4b82826 is on main and stable (3f7021678), but render_story_canvas is still only an @agent_tool (ux.py:230) and no MCP tool is published for it; read why",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing spec: the installed MCP catalogue holds the UX practice's render_story_canvas, and answer_board_comment names it as that tool",
+          "state": "pending"
+        },
+        {
+          "text": "Expose it on MCP; fix the docstring's run path (no project-specific path)",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web it can drop its own render.py",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "f8def0079831",
+      "text": "The design canvas render never drops a UX map link silently (from pml-web, after its commit 2491965 reworded scenario steps): rewriting ux/ux.json dropped 15 showsSteps links whose step ids changed, so Create Order Ticket never reached its done state (PROMO30 vanished) and 17 actions stopped changing their screen. A step whose id changed is re-linked by identity or story/scenario/position, or kept and reported stale with its old id; a link to a deleted story may go but is named in the result. The 'story Install Esim not loaded' warning appears in the render's result, not only its log.",
+      "steps": [
+        {
+          "text": "Reproduce on pml-web before its hand fix (2491965's parent): find where the canvas render rewrites ux.json's showsSteps and why a changed step id drops the link",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: a reworded step keeps its showsSteps link (by step identity, else story/scenario/position); one that cannot be matched is kept and reported stale with its old id",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the re-link; a link to a deleted story is dropped and named in the render's result",
+          "state": "pending"
+        },
+        {
+          "text": "The render's result carries its warnings (story not loaded, links re-linked, stale or dropped), not only its log",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web (the 3 Create Customer links it left out)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "a715f35b5b97",
+      "text": "The design canvas walk waits for a mounted view's canvas-route requests before reading the screen, and lists as missing every example value a step names that it did not find (from pml-web: Install Esim's last step on OrderResultScreen, walk.md line 779 in ux/design-canvas/version-7, found only 4415550108 and reported nothing missing, though the SM-DP+ address and activation code arrive later from POST /api/sim/esim-install-details)",
+      "steps": [
+        {
+          "text": "Reproduce on pml-web: a step whose example value the walk did not find (Install Esim's last step, walk.md line 779) reports nothing missing",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: every example value a step names is either found or listed as missing; no silent pass",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the walk's report of missing values",
+          "state": "pending"
+        },
+        {
+          "text": "Push; ask the person before repinning stable; tell pml-web",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e81c248cbb12",
+      "text": "Clean engineering code rules misfire on pml-web (from pml-web, Bolt's judged report .sessions/main/validation-reports/clean-engineering-code-20261204T091418.md, card 396bcd87b916): class-level in-memory stores, test controls and pml-mern's static configured/saved/_wireMidTier are flagged; duplicates whose only copies are under ux/ (Leo's prototype, the canvas's domain bundle) count; stub transformers called only by specs are flagged; the Sim aggregate's mid-tier/ import cycle that pml-mern's layout makes is flagged; two \"untyped parameter\" hits are words from doc comments",
+      "steps": [
+        {
+          "text": "Read Bolt's judged report and find the rule behind each of the five misfires",
+          "state": "pending"
+        },
+        {
+          "text": "Failing rule examples, one per misfire (static state, ux/ copies, spec-only callers, pattern-made cycle, doc-comment words)",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each rule or let the pml_mern overlay declare what its layout makes",
+          "state": "pending"
+        },
+        {
+          "text": "Validate pml-web's clean-engineering-code again; push; ask before repinning stable; tell pml-web",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] ContactDetails.preferredNameIsSingleWord reported unused, though the design canvas's Edit Profile prototype (ux/design-canvas/pml-my-onboarding-prototype/story-flow/Main.dc.html) reads it through the canvas's domain bundle ds/paradise/paradise.js (pml-web report clean-engineering-code-20261204T122610.md)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] prefer-instance-operations flags the statics the pml_mern overlay allows (SubscriptionNode._wireMidTier, each aggregate's _reset, mid-tier clients' configured); the graph applies the plain rule, not the overlay's exception (pml-web report clean-engineering-code-20261204T122757.md)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] TypeScript reader turns doc-comment text into an operation: packages/my-paradise/my-paradise-node.ts:74 \"for it (the cart has none):\" read as operation `it`, then reported unused and untyped",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] customerProfileFeed (src/customer/customer-profile/mid-tier) reported unused though specs call it",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] \"No test reaches this operation\" candidates miss operations a heavy spec reaches over HTTP (tests/my-paradise/my-paradise-server.heavy.spec.ts reaching packages/my-paradise routes)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] [interruption] Decided by the person: a member read only by design canvas pages does not count as used; no canvas reader (preferredNameIsSingleWord stays reported)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "438947df9ae3",
+      "text": "The prompt queue's \"sub-agent has stopped, and its card is not done\" notice stays quiet for a card that waits on the person or on another chat (from pml-web chat 762101da): it fired about ten times in a row, alternating between Sparky's 438521a4a6e2 (waiting for this chat's draw.io fixes to reach stable) and Bolt's aadfe89e8c2a (waiting for the person's yes to a Playwright run), with nothing changed between notices. The notice only allows done, waiting on another robot's card, or resume. A card can be marked waiting on the person or on a named chat, which silences the notice until the wait is cleared.",
+      "steps": [
+        {
+          "text": "Find why the board and file viewer hang",
+          "state": "done"
+        },
+        {
+          "text": "Fix it and run its specs",
+          "state": "done"
+        },
+        {
+          "text": "Push the branch and main",
+          "state": "done"
+        },
+        {
+          "text": "Pull main checkout and repin stable",
+          "state": "done"
+        },
+        {
+          "text": "Tell pml-web",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Wrench"
+    },
+    {
+      "id": "38020363b799",
+      "text": "A session's knowledge graph reads only its own practice roots (from the person): pml-web's session whose stories root is tests/ showed Place Order from systems/.context/story-map.md, which is another session's root. Only stories under the session's own roots are read; epics merge by name only when the session's own roots hold both maps.",
+      "steps": [
+        {
+          "text": "Cause: a whole read chose every practice on the project folder, so Stories read every story map in pml-web; the graph worker knew no session roots",
+          "state": "done"
+        },
+        {
+          "text": "Failing session_story_roots_spec: own stories only, no systems epic or file, refresh of systems map ignored, build order carries the folders",
+          "state": "done"
+        },
+        {
+          "text": "Stories reads only its session folders (and story_tests beside a .context); orders and graph key carry them; pml-web copy: 7 epics, all from tests/; pushed edbf2ee63",
+          "state": "done"
+        },
+        {
+          "text": "edbf2ee63 is on the stable lane (3f7021678); tell pml-web",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Every practice, not only Stories, reads just what its session names for it: the default folder, or the files and/or folders the session names (Gauge checks with a spec per practice)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gauge"
+    },
+    {
+      "id": "993c3c9e0a4c",
+      "text": "Drawio renders of bounded-context maps and domain models keep the drawing already there (from pml-web, Sparky's card 438521a4a6e2, on 0102ac9a5; check against d39298e78): src/.context/bounded-context-map.drawio moved each aggregate into its context box keeping its old absolute position as a relative one, shrank the boxes, and replaced Subscription with Revenue; systems/.context/bounded-context-map.drawio folded the hand-made \"System Wide\" page into the Modules Context page; systems/.context/domain-model.drawio went from 4 pages to 17, renamed cards, and dropped inventory and mid-tier cards without listing them. Before/after copies: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\7473be23eb6d9194\\762101da-1f3d-4615-b612-13923fec9b3a\\scratchpad\\before\\ and ...\\failed-render\\",
+      "steps": [
+        {
+          "text": "Re-render each of the three on copies with d39298e78 (on stable at 3f7021678); note which defects remain",
+          "state": "pending"
+        },
+        {
+          "text": "Aggregate cards keep their place inside a context box (absolute to relative); Revenue vs Subscription is from the source or a bug",
+          "state": "pending"
+        },
+        {
+          "text": "A hand-made page such as System Wide stays its own page",
+          "state": "pending"
+        },
+        {
+          "text": "Systems domain model: pages and card names follow the source; every dropped cell listed",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Before fixing, check the every-view-reads-the-knowledge-graph chat's branch is not already fixing the same render code (kept_document, drawio renders)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "f2cfdba0ee64",
+      "text": "A whiteboard render writes its board itself from the saved batch file (from pml-web): render to whiteboard tells the agent to send its batches with an ArtifactData tool a sub-agent lacks; db_write needs every document's stored version and takes 50 operations a call, and src-model.whiteboard's batches hold 185 operations including a 189 KB copy of src-model.md. Batch file: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\7473be23eb6d9194\\762101da-1f3d-4615-b612-13923fec9b3a\\scratchpad\\board-batches\\src-model.whiteboard.render.json; board https://claude.ai/artifact/Kkb1tsVZtqrgueXYcoUn3M",
+      "steps": [
+        {
+          "text": "Read how render to whiteboard hands over its batches and what publish_board does today",
+          "state": "pending"
+        },
+        {
+          "text": "Decide the path: the render or a publish_board tool sends the saved batches to the board itself",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec, then the fix",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "aa732a1b70ec",
+      "text": "The board overview answers fast: placing a Backlog card in its column no longer reads every ticket's validate reports and quotes source lines around each violation just to count them (from graph-fixes: board.overview runs for minutes on 47801 and on f9eedaf53; py-spy: Column.cards -> Ticket._read_column -> TicketWork.progress -> FidelityProgress.from_log -> _violation_count -> ReportFile._graph_hits -> Violation.quoted_from -> FileLines._read, space/kanban/report.py:548-589)",
+      "steps": [
+        {
+          "text": "Reproduce on a repository board with many tickets: time board.overview and confirm the quoting path in ReportFile._graph_hits (space/kanban/report.py)",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: counting a report's violations reads no source lines; a quote is read only when a report is shown",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: placing a Backlog card in its column computes no fidelity progress",
+          "state": "pending"
+        },
+        {
+          "text": "Fix both; board.overview answers within its budget",
+          "state": "pending"
+        },
+        {
+          "text": "Merge, push, repin stable, tell graph-fixes",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] [interruption] Highest priority: pml-main-desktop's board and file viewer hang. Fix, test, push to main, pull the main checkout, repin stable, push the fix to the graph-fixes branch too, then tell pml-web and the graph-fixes chat.",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    },
+    {
+      "id": "fe4856e513da",
+      "text": "Defect fix (priority over exploratory work), forwarded from the graph-fixes chat: https://github.com/abd-works/abd-context-driven-delivery/issues/143. The chat bar's thread-hold alert (\"X has held one of its threads for over 60 seconds ... py-spy dump --pid N\") blamed render.render on the stable lane's pid 32792. That call was only forwarding to the dev lane and waiting for its answer; the work, and the restart, were on the dev lane. Report: C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\debug-20261205T204300.md. Fix: when a call is forwarded to the other lane, the alert should say it is waiting on that lane and name that lane's pid, not count it as running Python on the forwarding server. Find where the alert measures a thread's held time and where calls are forwarded between lanes (harness/mcp, LaneRestarted). Write a failing spec first, then the fix and the unit tier. Push, link the commit on the issue, write \"Status: resolved\", and close the issue.",
+      "steps": [
+        {
+          "text": "Find the alert's held-time measure and the lane forwarding",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec for a forwarded call",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the alert's pid and wording",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, push, comment and close #143",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "993ba8b5cfd8",
+      "text": "Decision needed from the person (left from Dash's e81c248cbb12): how the one-way-deps check treats the Sim aggregate's mid-tier/ folder cycle in pml-mern's layout. No file imports form a loop; the cycle is only between the aggregate folder and the mid-tier/ folder inside it. Options: (a) pml_mern's pattern replaces one-way-deps with an aggregate/mid-tier exception, so the check runs judged (a pml-web change); (b) a new overlay declaration in CDD for folders a pattern's layout nests; (c) never report a cycle between a folder and a folder inside it, for every project.",
+      "steps": [
+        {
+          "text": "Person's decision: packages only organize a module; no dependency or cycle between packages inside one module is reported; one-way-deps applies only between modules",
+          "state": "done"
+        },
+        {
+          "text": "Failing rule examples: a cycle between a module and its package is not reported; a cycle between two modules through a package still is",
+          "state": "done"
+        },
+        {
+          "text": "Fix one-way-deps (ModuleOwners in folder_facts.py) and its text in clean_engineering.md, ooad-model.md/.drawio, module-context.md",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit specs of the touched modules; fix practice_rules_spec increase-reuse-per-story on Module",
+          "state": "done"
+        },
+        {
+          "text": "Commit c832c297a naming card 993ba8b5cfd8 and Dash; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "0b80276b4fd3",
+      "text": "Decision needed from the person (left from Quill's f2cfdba0ee64, design note .sessions/every-view-reads-the-knowledge-graph/whiteboard-publish-design-note.md, commit 1441684d1): who sends a whiteboard render's saved writes to the board. (A) the robot hands the saved batches to a live chat that has the board's artifact tools, at most 50 operations a call, after reading the stored versions; buildable now. (B) the cdd server sends them itself, which waits for an artifact-store API it may call.",
+      "steps": [
+        {
+          "text": "Decided by the person: the robot sends a whiteboard render's saved changes to the board itself, as long as that is not complicated",
+          "state": "done"
+        },
+        {
+          "text": "Check a robot can call the claude-artifacts connector's db_get and db_write (load them with ToolSearch); write what it found",
+          "state": "pending"
+        },
+        {
+          "text": "Render to whiteboard's guidance tells the agent to send its saved batches with db_write, 50 operations a call, after reading the stored versions",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec on the guidance or the batch file's split into calls of at most 50, then the fix",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs; commit; report (if db_write is out of a robot's reach, stop and report instead)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "16954ff0f043",
+      "text": "Defect fixes (priority over exploratory work), from the graph-fixes chat, seen in a py-spy dump of the dev lane (pid 42176) on graph-fixes 577b2b3cd: (1) render.render of a file no practice's graph reads (.context/increments/complete-graph-first-architecture.md, answered \"Drawn without links\") still waits on a whole graph refresh in a worker build: Render._render_files -> RenderRequest.from_files -> PracticeFormats.graph_drawn (guidance/practice_formats.py:511) -> Graph.refresh -> GraphReads._refresh -> KeptWorkerProcess.run, so a whiteboard render of an increment takes minutes. When the graph holds no node of the paths, skip the refresh (same shape as #140 for write_grill_answer). (2) session.all_files resolves a path for every node of a practice that is switched off: SessionFiles.every_one_by -> WrittenFiles.held_among (practice_session_output.py:591) -> Ddd.claims_among -> DddReading._read_files -> _files_of_nodes (reading/graph_reading.py:209) -> Path.resolve, active with the interpreter while DDD is off in the session. Skip practices that are off, and resolve each file once, not once per node. Failing spec first for each, unit tier, push, repin dev, tell graph-fixes.",
+      "steps": [
+        {
+          "text": "Find #140's skip-refresh shape: #140 is still open, not fixed; no existing check, so write one (GraphReads.holds_none_of)",
+          "state": "done"
+        },
+        {
+          "text": "Defect 1: failing render_spec example, then graph_drawn skips refresh when the whole graph holds no node of the paths and read them as they are (or no practice reads them)",
+          "state": "done"
+        },
+        {
+          "text": "Defect 2: failing spec, then held_among skips switched-off practices and resolves each file once",
+          "state": "in_progress"
+        },
+        {
+          "text": "Run unit specs of touched modules",
+          "state": "pending"
+        },
+        {
+          "text": "Commit naming card and Scout; report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Scout"
+    }
+  ],
+  "handoffs": [
+    "handoff-20261130T232750.md"
+  ],
+  "is_on": true
+}

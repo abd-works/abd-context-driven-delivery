@@ -1,0 +1,83 @@
+{
+  "prompts": [
+    {
+      "id": "d3ac904a60b6",
+      "text": "Defect (from graph-fixes chat, dev lane 1e6742cd4): render.render called through MCP with its declared `session` parameter fails on the dev lane with `LaneCallFailed: render.render failed on the dev lane: TypeError: Render.render() got an unexpected keyword argument 'session'`. The tool schema advertises `session` (the session.json to work in), but the call forwarded from stable to dev passes it as a keyword to Render.render, which does not take it. A `session=` inside the guidance string works. Please fix so the declared `session` argument is honoured on a forwarded call (check other forwarded tools that declare `session` too), with a failing spec first.",
+      "steps": [
+        {
+          "text": "Found: not lane-specific. Every path (direct and forwarded) ends in AgentTool.answer, which hands every argument, the toolset's call_parameters (session) included, to the callable",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a guidance action's tool answers a call naming session, direct and as handed over by the other lane (ToolCall.from_sent)",
+          "state": "done"
+        },
+        {
+          "text": "Fix in AgentTool.answer: leave the toolset's call_parameters the callable does not take out of its arguments, for every tool",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the touched modules; commit naming card and Wrench",
+          "state": "done"
+        },
+        {
+          "text": "Lead: push, repin, tell graph-fixes",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Wrench"
+    },
+    {
+      "id": "c61654a37af8",
+      "text": "Run the heavy specs today's fixes touch and fix what they find (the person said yes): graph, render, session files, Clean Engineering, DDD, Stories/UX refresh, the board",
+      "steps": [
+        {
+          "text": "Run render, graph and mcp heavy specs one at a time (throwaway CDD_HOME, disk check each)",
+          "state": "done"
+        },
+        {
+          "text": "Run session files, guidance selection, UX, DDD, Clean Engineering, kanban heavy specs",
+          "state": "done"
+        },
+        {
+          "text": "Fix each failure, rerun the file and the changed modules' unit specs",
+          "state": "done"
+        },
+        {
+          "text": "pml-web check: copy src/ to temp, FolderImportCycles on Sim module, delete copy",
+          "state": "done"
+        },
+        {
+          "text": "Commit fixes (card c61654a37af8, Gauge) and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gauge"
+    },
+    {
+      "id": "893ae5a81204",
+      "text": "[decision required] Look for more disk space to free on C: (4.4 GB free after removing merged robot worktrees)? Recommendation: yes. List the biggest folders under C:\\dev and the user temp folder, then propose what can go, such as leftover heavy/e2e test worktrees and old CDD homes. Nothing gets deleted without your yes on the list.",
+      "steps": [
+        {
+          "text": "The person says yes or leave it",
+          "state": "pending"
+        },
+        {
+          "text": "List the biggest folders and what each is",
+          "state": "pending"
+        },
+        {
+          "text": "Delete only what the person approves",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    }
+  ],
+  "handoffs": [
+    "handoff-20261130T232750.md"
+  ],
+  "is_on": true
+}

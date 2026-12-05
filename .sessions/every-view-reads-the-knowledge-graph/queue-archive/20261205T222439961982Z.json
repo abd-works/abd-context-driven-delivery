@@ -1,0 +1,24 @@
+{
+  "chat": "0c576fc2-6a0c-40eb-b501-45e167071054",
+  "taken_off": "2026-12-05T22:24:39.961982+00:00",
+  "prompts": [
+    {
+      "id": "32a14fe8d914",
+      "text": "[decision required] Run the heavy specs today's fixes touch now? They cover the graph (graph_build, graph_incremental, graph_worker), render (render_refresh, render_saves_beside_source, ux_render), session files, Clean Engineering, DDD and the board (ticket_work, kanban_tools_git). Recommendation: yes, run only these, one file at a time in the background, then fix what they find; also run a clean-engineering-code validate on pml-web to confirm the Sim mid-tier cycle is gone.",
+      "steps": [
+        {
+          "text": "The person says yes or not now",
+          "state": "pending"
+        },
+        {
+          "text": "Run the impacted heavy specs one at a time in the background",
+          "state": "pending"
+        },
+        {
+          "text": "Fix what fails, push, repin stable",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}
