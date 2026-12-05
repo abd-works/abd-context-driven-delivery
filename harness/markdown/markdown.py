@@ -556,6 +556,13 @@ class AssetLocation:
             return self.based_on.extract()
         return own
 
+    @property
+    def is_read_from_built_on(self) -> bool:
+        """Whether the section is read from the document of the practice its owner builds on, its own document writing
+        none, as Agent BDD reads each fidelity's rules from BDD's: that practice publishes the section itself, so the
+        owner publishing it again would hand an agent the same words twice."""
+        return self.kind == "section" and self.based_on is not None and not self._extract_own_section()
+
     def _extract_own_section(self) -> str:
         if self.section_file is None:
             return ""
@@ -825,6 +832,9 @@ class MarkdownCollection(Generic[Owner, Entry]):
     ) -> None:
         self.parent = parent
         self._markdown = ""
+        # Whether the collection was read from the document of the practice its owner builds on
+        # (``AssetLocation.is_read_from_built_on``), which publishes it itself.
+        self.is_read_from_built_on = False
         self._adopt(entries if entries is not None else {})
 
     def _adopt(self, entries: dict[str, Entry] | list[Entry]) -> None:
@@ -1039,6 +1049,8 @@ def _section_collection(operation: _F, label: str) -> property:
             return kept
         section = Markdown.held_by(owner, label)
         result = section.read_for(operation, MarkdownCollection, MarkdownCollection.from_section)
+        if isinstance(result, MarkdownCollection):
+            result.is_read_from_built_on = section.location.is_read_from_built_on
         attach = getattr(result, "attach", None)
         if callable(attach):
             attach(owner, operation.__name__)

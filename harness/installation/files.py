@@ -353,6 +353,14 @@ class RulesInstallation(FileInstallation):
             return Path("rules") / folder.with_suffix(suffix)
         return Path("rules") / folder / f"{name.stem}{suffix}"
 
+    def write(self, tool: AgentTool) -> None:
+        """Write the rules file of tool, unless its rules are read from the document of the practice its practice builds
+        on, which installs that file itself under its own name and scope: written again, the same rules would load twice
+        for every file they apply to."""
+        if getattr(self._published_rules(tool), "is_read_from_built_on", False):
+            return
+        super().write(tool)
+
     def front_matter(self, tool: AgentTool, relative: Path, parts: list[str], text: str) -> str:
         return self._rules_front_matter(text, self._published_rules(tool))
 
