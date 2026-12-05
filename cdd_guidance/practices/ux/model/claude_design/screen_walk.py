@@ -5,8 +5,9 @@ For each scenario the explorer lists with a prototype screen, the screen's artbo
 the explorer lists for that scenario, with the ``story``, ``scenario``, ``step``, ``stepIndex`` and ``stepKind`` props the explorer
 hands it when the reader picks that group. A scenario with one action has two groups, its Givens and When, then its
 Thens; a scenario with two actions has three, so the outcome between them is walked too. The values each step names (*StepValues*: quoted text,
-dollar amounts, codes written in capitals with digits, phone numbers, and numbers of four or more digits) are looked
-for in the text the screen shows at that render (*ShownText*). The report (*ScreenWalkReport*) says per step what was
+dollar amounts, codes written in capitals with digits, phone numbers, numbers of four or more digits, and each example
+value an outline's row fills into it) are looked for in the text the screen shows at that render (*ShownText*), read
+once the screen has settled and every canvas-route request its mounted views made is answered. The report (*ScreenWalkReport*) says per step what was
 found and what is missing, and names each miss as ``Story › Scenario › value``, which is what
 ``CanvasVersion.publish_at`` refuses to publish over unless the person accepts it.
 
@@ -27,7 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
-from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer, ExplorerScenario
+from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer, ExplorerScenario, PlayedScenario
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, StoryMap
@@ -78,17 +79,22 @@ def _digits(text: str) -> str:
 
 
 class StepValues:
-    """The values a step's text names, in the order it names them."""
+    """The values a step's text names, in the order it names them: those it writes in a shape a value has, and each
+    example value its Examples row fills into it (*examples*), whatever its shape, such as an address or an activation
+    code, so every value the row names is looked for. A value inside a quoted one is taken once, as the quoted one; a
+    value inside an example value, as the example."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, examples: Sequence[str] = ()) -> None:
         plain = _MARKUP[1].sub(r"\1", _MARKUP[0].sub("", text))
-        self.values = self._taken(plain)
+        self.values = self._taken(plain, examples)
 
     @staticmethod
-    def _taken(text: str) -> List[StepValue]:
+    def _taken(text: str, examples: Sequence[str]) -> List[StepValue]:
         found: list[tuple[int, StepValue]] = []
         open_text = text
-        for kind, pattern in _KINDS:
+        named = sorted({example.strip() for example in examples if example.strip()}, key=len, reverse=True)
+        kinds = [*_KINDS[:1], *([("example", re.compile("|".join(map(re.escape, named))))] if named else []), *_KINDS[1:]]
+        for kind, pattern in kinds:
             for match in pattern.finditer(open_text):
                 written = match.group(0).strip()
                 if kind == "phone" and len(_digits(written)) < _PHONE_DIGITS:
@@ -221,20 +227,31 @@ class ScreenWalkReport:
 
 @dataclass(frozen=True)
 class _Stop:
-    """One render of a scenario's screen: the step group the explorer hands it, at its position in the scenario, and the
-    steps whose values it shows. *played* is the scenario as the screen loads it, an outline's example row by its own
-    name; *row* is that play's place among the scenario's plays, which tells two rows apart when they share a name."""
+    """One render of a scenario's screen: the step group at index of the scenario as the screen loads it (*play*, an
+    outline's example row by its own name, with that row's values), whose steps' values it shows. *row* is that play's
+    place among the scenario's plays, which tells two rows apart when they share a name."""
 
-    scenario: ExplorerScenario
+    play: PlayedScenario
     artboard: Optional[Path]
-    lines: List[str]
     index: int
-    played: str = ""
     row: int = 0
 
     @property
+    def scenario(self) -> ExplorerScenario:
+        return self.play.listed
+
+    @property
     def name(self) -> str:
-        return self.played or self.scenario.name
+        return self.play.name
+
+    @property
+    def lines(self) -> List[str]:
+        return self.play.groups[self.index].split("\n")
+
+    def values_of(self) -> List["StepValues"]:
+        """The values each line of the step group names: what it writes, and the example values its row fills in."""
+        examples = self.play.examples_in(self.index)
+        return [StepValues(line, examples[place] if place < len(examples) else ()) for place, line in enumerate(self.lines)]
 
     @property
     def props(self) -> dict:
@@ -265,7 +282,7 @@ class StoryCanvasWalk:
             if self._scenario_in(stories, scenario) is None:
                 unmatched.append(WalkedStep(scenario.story, scenario.name, scenario.screen, "", error="the story map holds no scenario of this name under this story"))
                 continue
-            stops.extend(_Stop(scenario, artboard, group.split("\n"), index, played.name, row)
+            stops.extend(_Stop(played, artboard, index, row)
                          for row, played in enumerate(scenario.played()) for index, group in enumerate(played.groups) if group)
         rendered = self._rendered(stops)
         steps = [step for stop, text in zip(stops, rendered) for step in _checked(stop, text)]
@@ -331,11 +348,10 @@ def _checked(stop: _Stop, rendered: dict) -> List[WalkedStep]:
         return [WalkedStep(scenario.story, stop.name, scenario.screen, stop.lines[-1].strip(), error=rendered["error"])]
     shown = ShownText(rendered["text"])
     steps = []
-    for line in stop.lines:
-        values = StepValues(line).values
+    for line, named in zip(stop.lines, stop.values_of()):
         steps.append(WalkedStep(scenario.story, stop.name, scenario.screen, line.strip(),
-                                [value.written for value in values if shown.shows(value)],
-                                [value.written for value in values if not shown.shows(value)]))
+                                [value.written for value in named.values if shown.shows(value)],
+                                [value.written for value in named.values if not shown.shows(value)]))
     return steps
 
 

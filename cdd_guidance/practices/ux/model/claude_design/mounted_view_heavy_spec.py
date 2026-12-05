@@ -52,8 +52,28 @@ body { margin: 0; }
 @font-face { font-family: Shop; src: url("fonts/missing.woff2"); }
 """
 
+# A view that draws its details only once the request it makes after it mounts is answered, and one whose request is
+# never answered.
+DETAILS_VIEW = """
+import { useEffect, useState } from 'react';
+
+export function OrderDetailsView({ plan }: { plan: string }) {
+  const [details, setDetails] = useState<{ code: string } | null>(null);
+  useEffect(() => {
+    void fetch('/api/order/details', { method: 'POST', body: JSON.stringify({ plan }) }).then((answer) => answer.json()).then(setDetails);
+  }, [plan]);
+  return <main><p>Plan {plan}</p>{details ? <p>Activation code {details.code}</p> : <p>Loading the details</p>}</main>;
+}
+
+export function StalledView() {
+  useEffect(() => { void fetch('/api/stalled'); }, []);
+  return <p>Stalled</p>;
+}
+"""
+
 CANVAS_VIEWS = """
 import { OrderView } from '@src/order/order-view';
+import { OrderDetailsView, StalledView } from '@src/order/order-details-view';
 
 type Bound = { order?: { plan: string } };
 
@@ -61,9 +81,20 @@ export function OrderScreen({ bound }: { bound: Bound }) {
   return <OrderView order={bound.order ?? { plan: 'none' }} />;
 }
 
+export function OrderDetailsScreen({ bound }: { bound: Bound }) {
+  return <OrderDetailsView plan={bound.order?.plan ?? 'none'} />;
+}
+
+export function StalledScreen() {
+  return <StalledView />;
+}
+
 export const canvasRoutes = {
   'GET /api/order': ({ bound }: { bound: Bound }) => ({ plan: bound.order?.plan }),
   'POST /api/order/cancel': () => { throw Object.assign(new Error('The order is placed.'), { status: 400 }); },
+  'POST /api/order/details': ({ body }: { body: { plan: string } }) =>
+    new Promise((resolve) => setTimeout(() => resolve({ code: `ACT-${body.plan}` }), 30)),
+  'GET /api/stalled': () => new Promise(() => {}),
 };
 
 export const canvasNavigation = { '/sign-up/': 'Create Credentials' };
@@ -118,6 +149,15 @@ def write(root: Path, path: str, text: str) -> None:
     (root / path).write_text(text, encoding="utf-8")
 
 
+def walked(project: Path, slug: str) -> dict:
+    """What the walk's renderer reads from the screen at slug, at the scenario's first step group."""
+    job = {"jobs": [{"artboard": str(project / "screens" / f"{slug}.dc.html"),
+                     "props": {"story": "Order Plan", "scenario": "Order the Ace plan", "stepIndex": 0, "step": ""}}]}
+    answer = subprocess.run([shutil.which("node") or "node", str(_HERE / "screen_render.cjs")], input=json.dumps(job),
+                            capture_output=True, text=True, check=True, encoding="utf-8")
+    return json.loads(answer.stdout)[0]
+
+
 def node(code: str, cwd: Path) -> str:
     return subprocess.run([shutil.which("node") or "node", "-e", code], cwd=cwd, capture_output=True, text=True, check=True,
                           encoding="utf-8").stdout
@@ -131,6 +171,7 @@ with description("a production view mounted on the canvas, for real") as self:
         write(root, "tsconfig.json", json.dumps({"compilerOptions": {"jsx": "react-jsx", "baseUrl": ".", "paths": {"@src/*": ["src/*"]}}}))
         write(root, "src/order/order-view.tsx", ORDER_VIEW)
         write(root, "src/order/order.css", ORDER_CSS)
+        write(root, "src/order/order-details-view.tsx", DETAILS_VIEW)
         write(root, "packages/shop/canvas-views.tsx", CANVAS_VIEWS)
         self.project = root / "canvas" / "project"
         self.bundle = MountedViewBundle(project_root=root, entry="packages/shop/canvas-views.tsx", folder="shop", namespace="Paradise")
@@ -138,6 +179,9 @@ with description("a production view mounted on the canvas, for real") as self:
                              positions={"Order the Ace plan": [{}]})
         self.files = screen.markup.copy_files(self.project)
         write(self.project, "screens/order-plan.dc.html", screen.html)
+        for slug, view in (("order-details", "OrderDetailsScreen"), ("stalled", "StalledScreen")):
+            write(self.project, f"screens/{slug}.dc.html", StoryScreen(title="Order Plan", story="Order Plan", markup=MountedViewMarkup(view, self.bundle),
+                                                                       positions={"Order the Ace plan": [{}]}).html)
         write(self.project, "fixtures/canvas-fixtures.js", FIXTURES)
         self.script = (self.project / "ds" / "shop" / "shop.js").read_text(encoding="utf-8")
         # The stylesheet as esbuild writes it, its spacing taken out, so the checks read the rules alone.
@@ -207,8 +251,11 @@ with description("a production view mounted on the canvas, for real") as self:
 
     with context("walked at the scenario's step group"):
         with it("should draw the mounted view with what the scenario bound"):
-            job = {"jobs": [{"artboard": str(self.project / "screens" / "order-plan.dc.html"),
-                             "props": {"story": "Order Plan", "scenario": "Order the Ace plan", "stepIndex": 0, "step": ""}}]}
-            walked = subprocess.run([shutil.which("node") or "node", str(_HERE / "screen_render.cjs")], input=json.dumps(job),
-                                    capture_output=True, text=True, check=True, encoding="utf-8")
-            expect(json.loads(walked.stdout)[0].get("text", "")).to(contain("Plan Ace"))
+            expect(walked(self.project, "order-plan").get("text", "")).to(contain("Plan Ace"))
+
+        with it("should read the screen only once the canvas route has answered the request the view made after it mounted"):
+            expect(walked(self.project, "order-details").get("text", "")).to(equal("Plan Ace\nActivation code ACT-Ace"))
+
+        with it("should name a canvas route that never answers as a warning, and read the screen without it"):
+            expect(walked(self.project, "stalled")).to(equal({"text": "Stalled", "warnings": [
+                "Design canvas walk: the canvas route for GET /api/stalled did not answer within 5 s; the screen was read without it"]}))
