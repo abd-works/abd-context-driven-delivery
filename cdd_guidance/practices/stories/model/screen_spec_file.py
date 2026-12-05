@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from functools import cached_property
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.source_code import BracketStructure
@@ -37,6 +38,13 @@ _SEED = re.compile(r"\b(?:write|seed|reset)\w*\s*\(")
 _KEYWORDS = {StepType.GIVEN: "Given", StepType.WHEN: "When", StepType.THEN: "Then"}
 # A step the test names: `step(page, 'When the Customer pays', async () => {`, up to the `{` opening its callback's body.
 _NAMED_STEP = re.compile(r"\bstep\(\s*\w+\s*,\s*(['\"`])(?P<words>.+?)\1\s*,.*?=>\s*\{", re.S)
+# A name the test imports from a module beside it: `import { invalidCode } from './examples/choose_lines.examples'`.
+_RELATIVE_IMPORT = re.compile(r"import\s*\{(?P<names>[^}]+)\}\s*from\s*['\"](?P<module>\.[^'\"]+)['\"]")
+# A string a module exports under a name: `export const invalidCode = 'Invalid code. Please try again.';`.
+_EXPORTED_TEXT = re.compile(r"export\s+const\s+(?P<name>\w+)\s*(?::\s*string\s*)?=\s*(?P<q>['\"])(?P<text>(?:\\.|(?!(?P=q)).)*)(?P=q)\s*;")
+# A name a template literal's words show the value of: `${invalidCode}`; never an outline's `${row.example}`.
+_NAMED_VALUE = re.compile(r"\$\{\s*(?P<name>\w+)\s*\}")
+_SCRIPT_SUFFIXES = (".ts", ".js")
 _PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
 # A named step that goes on from the one before it, in that step's phase.
 _CONTINUING = ("and", "but")
@@ -97,12 +105,36 @@ class ScreenSpecFile(StoryFile):
         phase = StepType.GIVEN
         braces = BracketStructure(body)
         for order, named in enumerate(_NAMED_STEP.finditer(body), start=1):
-            keyword, _, text = named.group("words").strip().partition(" ")
+            keyword, _, text = self._shown(named.group("words")).strip().partition(" ")
             phase = phase if keyword.casefold() in _CONTINUING else _PHASES.get(keyword.casefold(), phase)
             made = scenario.step_class(text.strip(), phase, order)
             made.keyword = keyword
             made.body = CodeBody(braces.braced(named.end() - 1) or "", self.model.language)
             scenario.steps.append(made)
+
+    def _shown(self, words: str) -> str:
+        """A step's words as the page shows them: each ``${name}`` naming a string the test imports from a module
+        beside it, such as a message its examples module exports, read as that string. An outline's ``${row.example}``,
+        and a name no such module exports as a string, stay as written."""
+        texts = self._imported_texts
+        return _NAMED_VALUE.sub(lambda shown: texts.get(shown.group("name"), shown.group(0)), words)
+
+    @cached_property
+    def _imported_texts(self) -> dict[str, str]:
+        """Each string the test imports by name from a module beside it, by that name; none for a module not there."""
+        texts: dict[str, str] = {}
+        for imported in _RELATIVE_IMPORT.finditer(self.text):
+            names = {part.strip().split(" as ")[-1].strip() for part in imported.group("names").split(",")}
+            exported = {found.group("name"): found.group("text") for found in _EXPORTED_TEXT.finditer(self._module_text(imported.group("module")))}
+            texts.update({name: text for name, text in exported.items() if name in names})
+        return texts
+
+    def _module_text(self, module: str) -> str:
+        """The text of the module the test imports as module, found beside the test; empty when it is not there."""
+        test = Path(self.path) if Path(self.path).is_absolute() or self.project is None else Path(self.project) / self.path
+        base = test.parent / module
+        found = next((path for path in (base, *(base.with_name(base.name + suffix) for suffix in _SCRIPT_SUFFIXES)) if path.is_file()), None)
+        return found.read_text(encoding="utf-8") if found is not None else ""
 
     def _steps_in(self, body: str) -> list[StepLines]:
         """The test's statements grouped into steps: each run of statements of one phase is one step. A statement starts

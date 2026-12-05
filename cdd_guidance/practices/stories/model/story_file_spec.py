@@ -1,7 +1,10 @@
 """Specs for a story file in code, read once by the kind its language's model picks: block by block, or from its text
 alone when its blocks cannot be read."""
+import tempfile
+from pathlib import Path
+
 from expects import be_a, be_none, equal, expect
-from mamba import description, it
+from mamba import after, before, description, it
 
 from cdd_guidance.practices.stories.model.brace_story_file import BraceStoryFile
 from cdd_guidance.practices.stories.model.python.python_story_map import PythonStoryMap
@@ -91,3 +94,41 @@ with description("a screen spec whose tests name their steps"):
     with it("should give each step the code inside its call as its body"):
         scenario = TypeScriptStoryMap().story_file("verify.story.ui.spec.ts", _SCREEN_WITH_STEPS).stories[0].scenarios[0]
         expect("continueWithSim" in scenario.steps[1].body.text).to(equal(True))
+
+
+# A step's words can be a template literal naming a message its examples module exports, as pml-web's choose-lines
+# browser test does: `Then the Customer is told "${invalidCode}"`. The step reads the message, not the name.
+_SCREEN_TOLD = """import { invalidCode } from './examples/choose_lines.examples';
+
+test.describe('Redeem Voucher', () => {
+  test('Redeem an invalid code', async ({ page }) => {
+    await step(page, `Then the Customer is told "${invalidCode}"`, async () => {
+      await expect(page.getByTestId('redeem-voucher-view')).toContainText(invalidCode);
+    });
+    await step(page, `And the ${row.example} stays`, async () => {});
+  });
+});
+"""
+
+
+def _told_steps(project) -> list:
+    examples = project / "tests" / "choose-lines" / "examples"
+    examples.mkdir(parents=True)
+    (examples / "choose_lines.examples.ts").write_text("export const invalidCode = 'Invalid code. Please try again.';\n", encoding="utf-8")
+    story_file = TypeScriptStoryMap().story_file("tests/choose-lines/choose_lines.story.ui.spec.ts", _SCREEN_TOLD, project)
+    return [step.text for step in story_file.stories[0].scenarios[0].steps]
+
+
+with description("a screen spec whose step words name a message its examples module exports"):
+    with before.each:
+        self.folder = tempfile.TemporaryDirectory()
+        self.steps = _told_steps(Path(self.folder.name))
+
+    with after.each:
+        self.folder.cleanup()
+
+    with it("should read the message in the step's words"):
+        expect(self.steps[0]).to(equal('the Customer is told "Invalid code. Please try again."'))
+
+    with it("should keep an outline row's placeholder for the row to fill"):
+        expect(self.steps[1]).to(equal("the ${row.example} stays"))
