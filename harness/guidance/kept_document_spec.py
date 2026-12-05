@@ -2,6 +2,7 @@
 Render action that calls it is in render_spec.py; the same rule for code is in reshaped_code_spec.py."""
 import json
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -54,6 +55,31 @@ def _card(cell_id: str, words: str, x: int) -> str:
 
 def _element(words: str, x: int) -> dict:
     return {"type": "shape", "text": words, "x": x, "y": 40, "w": 120, "h": 60}
+
+
+def _box(cell_id: str, words: str, x: int, y: int, width: int, height: int, parent: str = "1") -> str:
+    return (f'<mxCell id="{cell_id}" value="{words}" vertex="1" parent="{parent}">'
+            f'<mxGeometry x="{x}" y="{y}" width="{width}" height="{height}" as="geometry" /></mxCell>')
+
+
+def _pages(*pages: tuple[str, str, str]) -> str:
+    """A drawing of the pages given, each its name, its id, and its cells."""
+    drawn = "".join(f'<diagram name="{name}" id="{page_id}"><mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />{cells}</root></mxGraphModel></diagram>' for name, page_id, cells in pages)
+    return f"<mxfile>{drawn}</mxfile>"
+
+
+def _geometry_of(drawing: str, cell_id: str, page: str = "") -> dict:
+    """The mxGeometry fields of the cell called cell_id, on the page called page or the first."""
+    document = ET.fromstring(drawing)
+    diagram = next(found for found in document.iter("diagram") if not page or found.get("name") == page)
+    return next(cell for cell in diagram.iter("mxCell") if cell.get("id") == cell_id).find("mxGeometry").attrib
+
+
+# pml-web's bounded-context map: a person placed every aggregate on the page itself, and the render now draws each one
+# inside its bounded context's container, where its geometry is measured from the container's corner.
+PLACED_CART = _box("cart", "Cart", 500, 300, 120, 60)
+PLACED_ORDERING = _box("ordering", "Ordering", 100, 100, 1000, 600)
+RENDERED_ORDERING = _box("ordering", "Ordering", 40, 40, 400, 200) + _box("cart", "Cart", 30, 60, 120, 60, parent="ordering")
 
 with description("a document rendered onto one that is already there") as self:
     with context("in markdown, whose file holds a line and a section the render does not write"):
@@ -148,14 +174,69 @@ with description("a document rendered onto one that is already there") as self:
         with it("should not draw a second time the cards the render drew under other names"):
             expect((self.kept.text.count('value="Cart"'), self.kept.text.count('value="Order"'))).to(equal((1, 1)))
 
+        # pml-web's systems domain model lost its inventory and mid-tier cards this way, and the result named none.
+        with it("should name each card it left out, with the cell that says the same words"):
+            expect(self.kept.dropped).to(equal(["cart 'Cart', drawn again as cart-2", "order 'Order', drawn again as order-2"]))
+
     with context("as a draw.io drawing whose file holds an arrow with no words on it, which the render does not draw"):
         with it("should keep the arrow when the render drew the file's other cells under the names the file gives them"):
             kept = KeptDocument(Format("drawio")).onto(_drawing("20", ARROW_CELL), _drawing("20", ORDER_CELL))
             expect(kept.kept).to(equal(["person-arrow ''"]))
 
-        with it("should leave the arrow out when the render named every cell anew, since it is then the format's own earlier arrow"):
-            rendered = _drawing("20").replace('id="cart"', 'id="cart-2"')
-            expect(KeptDocument(Format("drawio")).onto(_drawing("20", ARROW_CELL), rendered).kept).to(equal([]))
+        with context("when the render named every cell anew, since the arrow is then the format's own earlier arrow"):
+            with before.each:
+                rendered = _drawing("20").replace('id="cart"', 'id="cart-2"')
+                self.kept = KeptDocument(Format("drawio")).onto(_drawing("20", ARROW_CELL), rendered)
+
+            with it("should leave the arrow out"):
+                expect(self.kept.kept).to(equal([]))
+
+            with it("should name the arrow it left out"):
+                expect(self.kept.dropped).to(contain("person-arrow '', with no words, on a page whose cells the render named anew"))
+
+    with context("as a draw.io drawing whose cards a person placed on the page, which the render now draws inside their bounded context's container"):
+        with before.each:
+            self.kept = KeptDocument(Format("drawio")).onto(_drawing_of(PLACED_ORDERING, PLACED_CART), _drawing_of(RENDERED_ORDERING))
+
+        with it("should keep the card where the person placed it on the page, measured from its container's corner"):
+            expect((_geometry_of(self.kept.text, "cart")["x"], _geometry_of(self.kept.text, "cart")["y"])).to(equal(("400", "200")))
+
+        with it("should keep the container as large as the person drew it"):
+            expect((_geometry_of(self.kept.text, "ordering")["width"], _geometry_of(self.kept.text, "ordering")["height"])).to(equal(("1000", "600")))
+
+    with context("as a draw.io drawing whose cards a person placed on the page, inside a container the file does not hold"):
+        with before.each:
+            self.kept = KeptDocument(Format("drawio")).onto(_drawing_of(PLACED_CART, NOTE_CELL), _drawing_of(RENDERED_ORDERING))
+            self.ordering = _geometry_of(self.kept.text, "ordering")
+
+        with it("should keep the card where the person placed it on the page"):
+            expect((_geometry_of(self.kept.text, "cart")["x"], _geometry_of(self.kept.text, "cart")["y"])).to(equal(("30", "60")))
+
+        with it("should draw the container round the card, with the room the render gives it"):
+            expect((self.ordering["x"], self.ordering["y"], self.ordering["width"], self.ordering["height"])).to(equal(("470", "240", "400", "200")))
+
+        with it("should draw the container behind every other cell of the page"):
+            cells = [cell.get("id") for cell in ET.fromstring(self.kept.text).iter("mxCell")]
+            expect(cells[:3]).to(equal(["0", "1", "ordering"]))
+
+    # pml-web's systems bounded-context map: a person's own "System Wide" page was folded into the page the render draws.
+    with context("as a draw.io drawing with a page of a person's own, which the render does not draw"):
+        with before.each:
+            own = NOTE_CELL + _box("cart", "Cart overview", 10, 10, 300, 80)
+            self.kept = KeptDocument(Format("drawio")).onto(_pages(("Model", "model", _box("cart", "Cart", 20, 40, 120, 60)), ("System Wide", "system-wide", own)), _drawing("20", ORDER_CELL))
+            self.document = ET.fromstring(self.kept.text)
+
+        with it("should keep the page as its own page, after the pages the render draws"):
+            expect([page.get("name") for page in self.document.iter("diagram")]).to(equal(["Model", "System Wide"]))
+
+        with it("should keep every cell of the page on it, where the person placed it"):
+            expect((_geometry_of(self.kept.text, "person-note", "System Wide")["x"], _geometry_of(self.kept.text, "cart", "System Wide")["width"])).to(equal(("900", "300")))
+
+        with it("should keep none of the page's cells on the page the render draws"):
+            expect(ET.tostring(next(self.document.iter("diagram")), encoding="unicode")).not_to(contain("person-note"))
+
+        with it("should name each cell of the page as kept"):
+            expect(self.kept.kept).to(equal([f"person-note '{NOTE}'", "cart 'Cart overview'"]))
 
     # A drawing whose second page holds what a person wrote, as pml-web's domain model drawing kept a page for each
     # bounded context: every page's cells are the file's, not only the first page's.
