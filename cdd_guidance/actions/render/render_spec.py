@@ -34,6 +34,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.recipe import RecipeLineFailed
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.data_class import data_of
 from harness.guidance.practice_formats import UNLINKED
@@ -174,6 +175,16 @@ def _story_map_project() -> ThrowawayProject:
     (project.root / ".context").mkdir()
     (project.root / ".context" / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
     return project
+
+
+def _whiteboard_refreshing(action: Render, path: str) -> tuple[list, list[str]]:
+    """The Stories whiteboard render of path by action, with the name of every file the graph was refreshed with while
+    it ran."""
+    refreshed: list[list[str]] = []
+    original = Graph.refresh
+    with patch.object(Graph, "refresh", lambda graph, paths, call=None: refreshed.append(list(paths)) or original(graph, paths, call)):
+        rendered = action.render("stories-story-map", format="whiteboard", paths=[path], source="markdown")
+    return rendered, [Path(file).name for paths in refreshed for file in paths]
 
 
 def _render_story_map(project: ThrowawayProject) -> list:
@@ -744,6 +755,36 @@ with description("Render asked for a path, in a session") as self:
         with it("should still link the story to its own file"):
             drawing = self.unsaved.root / ".context" / "story-map.drawio"
             expect(drawing.read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+
+    # Card 16954ff0f043: a whiteboard render of an increment, a file no practice's graph reads, waited minutes on a
+    # refresh of it in a worker build, only to answer "Drawn without links". A graph that holds the whole working copy
+    # and no node of the file has nothing a refresh of it would draw.
+    with context("that is a file no practice reads, in a session whose graph holds the whole working copy"):
+        with before.all:
+            self.whole = ThrowawayProject()
+            folder = self.whole.root / ".context"
+            (folder / "increments").mkdir(parents=True)
+            (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+            self.increment = folder / "increments" / "complete-graph-first-architecture.md"
+            self.increment.write_text("# Complete graph-first architecture\n\nNotes on the increment.\n", encoding="utf-8")
+            self.whole_action = Render().for_call(ToolCall({}, self.whole.root))
+            self.whole_action.session.graph.current()
+            self.whole_rendered, self.refreshed = _whiteboard_refreshing(self.whole_action, ".context/increments/complete-graph-first-architecture.md")
+
+        with after.all:
+            self.whole.close()
+
+        with it("should not refresh the graph with the file before drawing it"):
+            expect(self.refreshed).not_to(contain("complete-graph-first-architecture.md"))
+
+        with it("should still say the render drew it without links"):
+            expect(self.whole_rendered[0].unlinked).to(contain("Drawn without links"))
+
+        with it("should still refresh the graph with a story map written since the graph read the working copy"):
+            later = self.whole.root / ".context" / "later" / "story-map.md"
+            later.parent.mkdir()
+            later.write_text(_OTHER_STORY_MAP, encoding="utf-8")
+            expect(_whiteboard_refreshing(self.whole_action, ".context/later/story-map.md")[1]).to(contain("story-map.md"))
 
     # Exploratory testing, r3-gizmo-03: a mockup rendered to claude_design answered {} and saved nothing, and a canvas
     # could not be read back. The person's answer (2026-11-23): a mockup render to claude_design works and renders back.

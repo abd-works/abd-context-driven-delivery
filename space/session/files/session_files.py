@@ -184,8 +184,10 @@ class SessionFiles:
     def _held_by_fidelity(self, files: list[Path]) -> dict[str, set[Path]]:
         """The files among files each fidelity of the session's practices holds, by its slug, each fidelity asked once
         about all of them: what it reads to decide, such as its roots' real paths, is worked out once, not again for each
-        of some 6,000 files. None of a fidelity whose practice works in no session."""
-        fidelities = [fidelity for practice in self._session.own_practices.values() for fidelity in practice.fidelities]
+        of some 6,000 files. None of a fidelity whose practice works in no session, nor of a practice switched off in the
+        session, which a page hides the fidelities of and which would otherwise read the graph for nothing, as DDD's
+        claims do (card 16954ff0f043)."""
+        fidelities = [fidelity for practice in self._session.own_practices.values() if practice.enabled for fidelity in practice.fidelities]
         return {fidelity.slug: set(fidelity.session_output.written.held_among(files)) for fidelity in fidelities if fidelity.session_output is not None}
 
     def _files_at(self, root: Path) -> list[Path]:
