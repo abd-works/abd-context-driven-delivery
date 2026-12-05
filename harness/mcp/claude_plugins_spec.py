@@ -6,7 +6,11 @@ found no published cdd plugin there and stopped on the junction it could not mak
 import tempfile
 from pathlib import Path
 
-from expects import be_false, be_true, equal, expect
+import json
+import os
+import shutil
+
+from expects import be_false, be_true, contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
@@ -42,3 +46,42 @@ with description("the plugins a cdd home has Claude Code load") as self:
 
         with it("should lead the fixed folder to the published plugin"):
             expect((self.home.folder / CHAT_PLUGINS / "cdd" / ".claude-plugin" / "plugin.json").is_file()).to(be_true)
+
+
+def _watched(claude_folder: Path) -> list[str]:
+    settings = json.loads((claude_folder / "settings.json").read_text(encoding="utf-8"))
+    return [entry for entry in settings["env"][ClaudePlugins.WATCHED_FOLDERS].split(os.pathsep) if entry]
+
+
+with description("the plugins a cdd home has Claude Code load, once the code it serves stops publishing a mod") as self:
+    with before.each:
+        self.home = CddHome(Path(tempfile.mkdtemp()))
+        self.claude_folder = Path(tempfile.mkdtemp())
+        self.plugins = ClaudePlugins(self.home, self.claude_folder)
+        self.home.marketplace.cdd_plugin.write_manifest({"name": "cdd", "version": "1.0.0"})
+        queue = self.home.marketplace.plugin("prompt-queue")
+        queue.write_manifest({"name": "prompt-queue", "version": "0.1.0"})
+        self.plugins.install(self.home.marketplace.cdd_plugin)
+        self.plugins.install(queue)
+        # Another home's folder, such as a throwaway one a spec run named, which this home leaves alone.
+        self.foreign = str(Path(tempfile.mkdtemp()) / CHAT_PLUGINS / "board-of-another-home")
+        settings = json.loads((self.claude_folder / "settings.json").read_text(encoding="utf-8"))
+        settings["env"][ClaudePlugins.WATCHED_FOLDERS] += os.pathsep + self.foreign
+        (self.claude_folder / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+        shutil.rmtree(queue.folder)
+        self.lines = self.plugins.withdraw_all_but([self.home.marketplace.cdd_plugin])
+
+    with it("should say the mod is withdrawn"):
+        expect(self.lines).to(equal(["prompt-queue: withdrawn, the code served no longer publishes it"]))
+
+    with it("should take the mod's fixed folder away"):
+        expect(os.path.lexists(self.home.folder / CHAT_PLUGINS / "prompt-queue")).to(be_false)
+
+    with it("should have Claude Code stop watching it"):
+        expect(_watched(self.claude_folder)).not_to(contain(str(self.home.folder / CHAT_PLUGINS / "prompt-queue")))
+
+    with it("should keep watching the plugins the home still publishes"):
+        expect(_watched(self.claude_folder)).to(contain(str(self.home.folder / CHAT_PLUGINS / "cdd")))
+
+    with it("should leave another home's folders as they are"):
+        expect(_watched(self.claude_folder)).to(contain(self.foreign))

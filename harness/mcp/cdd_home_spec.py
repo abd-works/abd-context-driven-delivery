@@ -111,6 +111,24 @@ with description("a cdd home's Claude Code plugins") as self:
             with it("should give it a new version"):
                 expect(_board_version(self.home)).not_to(equal(self.first_version))
 
+        # A commit can drop a mod's manifest, or the mod; chats must not keep loading the copy an older commit published.
+        with context("whose prompt queue mod has since lost its manifest"):
+            with before.each:
+                (self.checkout / QUEUE_MOD / ".claude-plugin" / "plugin.json").unlink()
+                self.home.serve_from(self.checkout)
+
+            with it("should take the prompt queue out of the listing"):
+                expect(_plugin_names(self.home)).to(equal(["cdd", "cdd-board"]))
+
+            with it("should take away the copy an earlier commit published"):
+                expect((self.home.marketplace.folder / "prompt-queue").exists()).to(equal(False))
+
+            with it("should name the mod the served code declares but does not publish, and why"):
+                expect(self.home.marketplace.not_published).to(equal([f"prompt-queue: not published by the code served, {self.checkout.resolve() / QUEUE_MOD} has no .claude-plugin/plugin.json"]))
+
+        with it("should name no mod as not published while every declared mod has its manifest"):
+            expect(self.home.marketplace.not_published).to(equal([]))
+
         # A person working on CDD itself chose to serve the checkout, so an update from the board keeps serving it.
         with context("that is brought up to date"):
             with before.each:

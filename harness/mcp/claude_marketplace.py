@@ -59,6 +59,11 @@ class PublishedMod:
         """The file in the mod its Run install reads the install command from; empty for a mod that runs no install."""
         return str(self._declared.get("install_command") or "")
 
+    @property
+    def is_publishable(self) -> bool:
+        """Whether the mod has the manifest Claude Code loads it by; a mod declared without one cannot be published."""
+        return (self.folder / ".claude-plugin" / "plugin.json").is_file()
+
 
 class PublishedMods:
     """The mods the code at code declares, each a *PublishedMod*, found by their ``cdd-mod.json``."""
@@ -68,9 +73,18 @@ class PublishedMods:
 
     @property
     def every(self) -> list[PublishedMod]:
+        """Each declared mod that can be published, having its manifest."""
+        return [mod for mod in self.declared if mod.is_publishable]
+
+    @property
+    def unpublishable(self) -> list[PublishedMod]:
+        """Each mod the code declares without the manifest Claude Code loads it by, so it cannot be published."""
+        return [mod for mod in self.declared if not mod.is_publishable]
+
+    @property
+    def declared(self) -> list[PublishedMod]:
         found = [declaration for depth in _MOD_DEPTHS for declaration in self.code.glob(f"{depth}/{MOD_DECLARATION}")]
-        mods = [PublishedMod(declaration, self.code) for declaration in sorted(found)]
-        return [mod for mod in mods if (mod.folder / ".claude-plugin" / "plugin.json").is_file()]
+        return [PublishedMod(declaration, self.code) for declaration in sorted(found)]
 
 
 class PublishedPlugin:
@@ -169,6 +183,17 @@ class ClaudeMarketplace:
         """The plugins of the mods the code the server runs declares."""
         return [self.plugin(mod.name) for mod in PublishedMods(self._home.source).every] if self._home.is_installed else []
 
+    @property
+    def not_published(self) -> list[str]:
+        """One line for each mod the code the server runs declares but cannot publish, naming the manifest it lacks, so
+        an install says so rather than report the mod as loaded."""
+        if not self._home.is_installed:
+            return []
+        return [
+            f"{mod.name}: not published by the code served, {mod.folder} has no .claude-plugin/plugin.json"
+            for mod in PublishedMods(self._home.source).unpublishable
+        ]
+
     def mod_folder(self, plugin: PublishedPlugin) -> Path:
         """The folder Claude Code loads plugin from when it watches it: a served checkout's own mod folder, so an edit
         there reloads in every chat with no install, else the copy published here."""
@@ -209,12 +234,23 @@ class ClaudeMarketplace:
         runs, read from its own folder since it runs while the server is broken; a checkout served from disk gets the
         file in its own mod folder too."""
         with self._publishing.held():
-            for mod in PublishedMods(code).every:
+            mods = PublishedMods(code).every
+            for mod in mods:
                 plugin = self.plugin(mod.name)
                 plugin.publish_from(mod)
                 if mod.install_command_file:
                     self._write_install_command(plugin, mod, code)
+            self._withdraw_all_but({CLAUDE_PLUGIN, *(mod.name for mod in mods)})
             self._write_listing()
+
+    def _withdraw_all_but(self, kept: set[str]) -> None:
+        """Take away each plugin here that the code no longer publishes, a copy an earlier commit published, so the
+        listing stops naming it and no chat loads it."""
+        if not self.folder.is_dir():
+            return
+        for folder in self.folder.iterdir():
+            if folder.is_dir() and folder.name not in kept and self.plugin(folder.name).is_published:
+                shutil.rmtree(folder, ignore_errors=True)
 
     def _write_install_command(self, plugin: PublishedPlugin, mod: PublishedMod, code: Path) -> None:
         """Give a mod that runs an install the command it runs, in its published folder, and in its own mod folder too
