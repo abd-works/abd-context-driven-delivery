@@ -1081,14 +1081,16 @@ class TicketWork:
     @property
     def stage_worked_since_latest_move(self) -> Stage | None:
         """The stage of the fidelity the latest generate or validate line names, when that line came after the ticket's
-        latest move; none when no such work followed it."""
+        latest move; none when no such work followed it. Read from the log and the fidelities the session works on
+        alone, never their progress, so placing a card in its column reads no validation report."""
         entries = self.entries
         moves = [index for index, entry in enumerate(entries) if entry.verb == MOVED_INTO]
         since = entries[moves[-1] + 1:] if moves else entries
+        worked = [required for required in self._required if required.is_enabled]
         for entry in reversed(since):
             if entry.verb not in (_generate(), _validate()):
                 continue
-            stage = next((progress.stage for progress in self.enabled if entry.names(progress.fidelity)), None)
+            stage = next((required.stage for required in worked if entry.names(required.fidelity)), None)
             if stage is not None:
                 return stage
         return None
@@ -1334,9 +1336,8 @@ class FidelityProgress(Work):
     @property
     @data_field
     def is_enabled(self) -> bool:
-        """Whether the ticket's session works on this fidelity's practice, as the fidelity, which works in that session,
-        answers it."""
-        return self._required.fidelity.session_output.is_enabled
+        """Whether the ticket's session works on this fidelity's practice."""
+        return self._required.is_enabled
 
     @property
     def _practice(self) -> PracticeGuidance:

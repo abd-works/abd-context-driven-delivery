@@ -756,6 +756,12 @@ class RequiredFidelity:
         self.stage = stage
         self.fidelity = fidelity
 
+    @property
+    def is_enabled(self) -> bool:
+        """Whether the ticket's session works on this fidelity's practice, as the fidelity, which works in that session,
+        answers it."""
+        return self.fidelity.session_output.is_enabled
+
 
 class Help:
     """Help on a practice or one of its fidelities: the guidance itself, which sends its own overview, guidance, and

@@ -105,7 +105,10 @@ class Violation:
         self._found_by = found_by
         self._message = (message or "").strip()
         self._location = location
-        self._source: list[SourceLine] = []
+        # The node's Source the lines around it are quoted from, read the first time a view asks for them; none until
+        # quoted_from names it.
+        self._quoted_from: Source | None = None
+        self._source: list[SourceLine] | None = None
 
     @classmethod
     def from_data(cls, sent: ViolationData) -> Violation:
@@ -191,7 +194,10 @@ class Violation:
     @property
     @data_field
     def source(self) -> list[SourceLine]:
-        """The lines around the violation, once it has been read from its file with ``in_file``."""
+        """The lines around the violation in the file ``quoted_from`` named, read from it the first time a view asks, so
+        counting a report's violations reads no file; none for a violation never quoted."""
+        if self._source is None:
+            self._source = self._lines_around(self._quoted_from) if self._quoted_from is not None else []
         return list(self._source)
 
     @staticmethod
@@ -214,12 +220,14 @@ class Violation:
         return any(location == folder or location.startswith(f"{folder}/") for folder in folders)
 
     def quoted_from(self, location: str, source: Source) -> Violation:
-        """This violation named from location, with the lines around it quoted from the file source names: for a hit on
-        a node, the node's own Source, its file under the folder its practice read it from; for a judged finding, which
-        names no node, the file its judge named. A violation found on a node still holds that node's rule."""
+        """This violation named from location, with the lines around it to be quoted from the file source names when a
+        view asks for them (``source``): for a hit on a node, the node's own Source, its file under the folder its
+        practice read it from; for a judged finding, which names no node, the file its judge named. A violation found on
+        a node still holds that node's rule."""
         moved = copy.copy(self)
         moved._location = self._location.moved_to(location)
-        moved._source = self._lines_around(source)
+        moved._quoted_from = source
+        moved._source = None
         return moved
 
     def _lines_around(self, source: Source) -> list[SourceLine]:
