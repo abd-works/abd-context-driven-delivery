@@ -85,6 +85,11 @@ Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-st
 ### (S:system) CDD Server --> [Serve Dev Lane Apps On Their Own Ports](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-dev-lane-apps-on-their-own-ports/serve_dev_lane_apps_on_their_own_ports_story.test.py) <!-- id:st-oo5zf4 -->
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py) <!-- id:st-b5poiw -->
 
+# (E) Build Practice From Graph Definition <!-- id:ep-lrucxl -->
+## (E) Declare Practice Structure <!-- id:ep-nwpbx6 -->
+## (E) Check Practice Is Complete <!-- id:ep-hvudp5 -->
+## (E) Create Practice Pattern Or Overlay <!-- id:ep-dbwa5z -->
+
 # (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
 
 A practice is a lens on the work (Stories, DDD, UX, Clean Engineering, BDD), a fidelity is how deep that lens goes, and an action is what you do with it. A person composes the three into one command; the agent loads that practice's guidance at that fidelity and uses it to turn source material into context, shape the solution, produce the formal artifacts, and check them against the same rules. Sources: `catalog/workflow.md`, `cdd_guidance/actions/.context/module-context.md`, `.context/cdd-approach.md`.
@@ -246,6 +251,14 @@ Observed: a mockup goes to a Claude Design canvas and back, a canvas missing a s
 #### (S) Agent --> [Take View Code To Another Language And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-view-code-to-another-language-and-back) <!-- id:st-r4fovi -->
 
 Observed: the front-end code fidelity starts in a format it writes, a view renders between TypeScript and JavaScript both ways onto the file a person wrote into, losing nothing, and a render that cannot hold the view, or between a view and a UX map, is refused. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
+
+### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
+
+### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
+
+### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
 
 ## (E) Check Artifacts Against Rules <!-- id:ep-xujzey -->
 
@@ -1111,7 +1124,6 @@ Observed: `Generate` and `Session.fidelity_outputs` take the outputs the fidelit
 
 Observed: pressing the button on validate, render, iterate, sketch or document puts `/actions-<action> <guidance>` in the prompt box for the person to send (`fidelity-client.ts` `runAction`).
 
-
 #### (S) Person --> [Apply Chosen Overlays To Fidelity Action](../story_tests/move-work-forward-from-chat-bar/generate-fidelity-outputs-in-chat-bar/generate_fidelity_outputs_in_chat_bar_story.test.md#story-apply-chosen-overlays-to-fidelity-action) <!-- id:st-r4a2ap -->
 
 Requested (2026-11-11, "doesnt result in LERN being passed in as a param? shouldnt it?"): the command the action button puts in the prompt names the session's chosen overlays in an `overlays=` word beside `format=` (`overlay-choices-client.ts` `overlayArgumentOf`); an action run with that word chooses those overlays on the session first (`WorkList.take`), and Generate adds each overlay's shared rules on top of the practices' rules (`Generate._overlay_rules`).
@@ -1485,7 +1497,6 @@ Requested (2026-11-26): Add to practice ▸ lists the session's practices; choos
 
 What the file list shows follows the session's guidance selection and the chat bar's dots, so the same filter holds wherever the session is worked.
 
-
 ### (S) Person --> [Resize File Bar](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-resize-file-bar) <!-- id:st-af425p -->
 
 Built (2026-11-15): a line between the file bar and the open file drags the bar between 160 and 900 pixels wide, and this browser remembers the width (`file-bar.ts` `resize`).
@@ -1580,6 +1591,10 @@ Requested (2026-11-16, "too aggressive on the shading and double shading ... on 
 #### (S) Person --> [Mark Lines A Broken Rule Names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-lines-a-broken-rule-names) <!-- id:st-821nrl -->
 
 Built: the rules the session's saved graph found broken in the file mark their lines with a rule chip (`session.file` violations). Was the graph's Open Violation In Source.
+
+### (S) User --> See Edge Callouts Beside Node Content <!-- id:st-chkxcw -->
+
+### (S) User --> See Stories And Classes Beside Content <!-- id:st-o5ur50 -->
 
 ## (E) Review Files With Comments <!-- id:ep-ln2foq -->
 
@@ -1724,6 +1739,10 @@ Built (2026-11-15), not walked: once the graph view read the trees, the page rea
 ### (S) Person --> Expand A Class's Concepts In Files App <!-- id:st-gchpu1 -->
 
 Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the graph view's tree opens a class to its Concept nodes, each to the properties and operations that serve it, with members under no concept first; the Graph app shows the same, since both read the tree from `harness/graph/explorer.py`. Today every member sits straight under its class.
+
+### (S) Person --> Filter And Fold Graph In File Viewer <!-- id:st-qpxavh -->
+
+### (S) User --> List Nodes By Folder <!-- id:st-wkxwtf -->
 
 ## (E) Review Graph Violations In Files App <!-- id:ep-yworcu -->
 
@@ -2006,6 +2025,8 @@ Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); B
 ### (S) Person --> [Read A Class's Model In One Section For Each Concept](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-read-a-classs-model-in-one-section-for-each-concept) <!-- id:st-uz3x9i -->
 
 Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29, commits 99ed0c724, 3b39cb08c, 38f71fe72): a class card gathers its members under a `// Lines` line for each concept, its properties then its operations, with a blank line before each; a class serving one concept writes no heading. Every format keeps the concepts (`class_card.py`, `concepts.py`), and the box shows one section per concept (`ClassCard.sections`). Requested change (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the box reads the class's Concept nodes from the graph rather than each member's `concept` fact.
+
+### (S:system) Story Explorer --> Read Class Box Links From Graph Edges <!-- id:st-tpumzo -->
 
 ## (E) Play Stories In The Explorer <!-- id:ep-xwj8z2 -->
 
@@ -2317,11 +2338,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 3): a `claude_design` format
 
 Intended (draw-linked-models-on-the-canvas.md slice 4): context → domain model → module class model through `<a href>` kept by `LINK_KEY`; arriving selects the target node.
 
-### (S) Person --> See The Classes A Scenario Touches <!-- id:st-tdher4 -->
-
 Intended (draw-linked-models-on-the-canvas.md slice 5): from a scenario in the explorer, the classes it reaches through `specifiedBy` and `invokes`, exported from the graph without the whole 19.7 MB.
-
-### (S) Person --> See The Stories That Exercise A Class <!-- id:st-xdm2lm -->
 
 Intended (draw-linked-models-on-the-canvas.md slice 5): from a class, the stories whose scenarios reach it.
 
@@ -2368,6 +2385,26 @@ Observed: `graph.save_json` writes the serialized graph to the loaded folder's `
 ### (S) Knowledge Graph --> Keep Other Practices When Saving <!-- id:st-uv6wm4 -->
 
 Observed: saving merges into the existing `graph.json`, so practices already saved that this load did not include stay in the file (`graph.py` `_merged_graph_document`, `graph_json_spec.py` "should keep other practices when saving a different load").
+
+## (E) Change Nodes Through Graph Tools <!-- id:ep-hgqaeb -->
+
+### (S) User --> Create Node Through Graph Tools <!-- id:st-dcrhse -->
+
+### (S) User --> Edit Node Live Through Graph Tools <!-- id:st-ft8yuc -->
+
+## (E) Record Graph Changes <!-- id:ep-0kna5g -->
+
+### (S:system) Knowledge Graph --> Compute Delta Of Graph Change <!-- id:st-6g2ctj -->
+
+### (S) Person --> Review Proposed Graph Change <!-- id:st-bctosj -->
+
+### (S:system) Knowledge Graph --> Record Applied Graph Change <!-- id:st-4jqo1t -->
+
+### (S:system) Knowledge Graph --> Save Change Into Split Saved Graph <!-- id:st-yde3eo -->
+
+### (S) Person --> Scan Graph Changes Over Commits <!-- id:st-6cauno -->
+
+### (S:system) Knowledge Graph --> Report Often-Changed Modules Many Import <!-- id:st-ah6fv9 -->
 
 ## (E) Build Practice Trees From Source <!-- id:ep-n1hh3t -->
 
@@ -2511,6 +2548,10 @@ Observed: a failed call shows the server's diagnosis and traceback instead of lo
 ### (S) Person --> Switch Display Theme <!-- id:st-zkcu8j -->
 
 Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
+
+### (S) User --> See Node Edges And Facts <!-- id:st-43mvq3 -->
+
+### (S:system) Graph App --> Render Node With Its Kind Component <!-- id:st-c87x6n -->
 
 ## (E) Filter Graph In Graph App <!-- id:ep-wmgfh3 -->
 
@@ -3006,30 +3047,6 @@ Intended (ticket, "Report"): each run also writes a page without images and a `s
 ### (S) Chat Bar --> Show The Latest E2E Review In Server Health <!-- id:st-16bkdd -->
 
 Observed (`ServerHealth.e2e_review` in `harness/diagnostics/server_health.py`, tested by `server_health_spec.py`; `E2eRunReview` in `harness/e2e_review/e2e_review.py`; `server-health-client.ts`): the server health report shows the latest scheduled e2e run's screen review: the run, its changed, unjudged and missed steps, and a link to the story map page; it shows none before a scheduled run has captured its screens.
-
-# (E) Build Practice From Graph Definition <!-- id:ep-lrucxl -->
-## (E) Declare Practice Structure <!-- id:ep-nwpbx6 -->
-## (E) Check Practice Is Complete <!-- id:ep-hvudp5 -->
-## (E) Create Practice Pattern Or Overlay <!-- id:ep-dbwa5z -->
-
-# (E) View Practice Through App <!-- id:ep-q4a453 -->
-## (E) Render Nodes Using Components <!-- id:ep-4u3536 -->
-## (E) Show Node Kind In Its Own Component <!-- id:ep-m515p4 -->
-## (E) List Nodes By Folder <!-- id:ep-oefdhj -->
-## (E) Show Node Edges And Facts <!-- id:ep-nmq7yr -->
-## (E) Show Node Content With Edge Callouts <!-- id:ep-783ahk -->
-## (E) Show Stories And Classes Beside Content <!-- id:ep-ci26zo -->
-
-# (E) Change Nodes Through Graph Tools <!-- id:ep-hgqaeb -->
-## (E) Create Nodes Through Graph Tools <!-- id:ep-obyl93 -->
-## (E) Edit Nodes Live Through Graph Tools <!-- id:ep-v9v4d6 -->
-## (E) Record Graph Changes <!-- id:ep-0kna5g -->
-
-# (E) Generate Formats From Nodes <!-- id:ep-fsxg6r -->
-## (E) Fill Scaffolds With AI <!-- id:ep-rolwak -->
-## (E) Generate Code From Nodes <!-- id:ep-1z5up6 -->
-## (E) Generate Documents From Nodes <!-- id:ep-m5ox04 -->
-## (E) Generate Typescript Components From Nodes <!-- id:ep-8lwvbv -->
 
 ---
 

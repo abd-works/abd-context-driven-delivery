@@ -59,6 +59,14 @@ class DrawIOIncrement(DiagramIncrement):
         "fontColor=#000000;fontSize=8;"
     )
 
+    # A story a later increment retires stands out in its lane, so the stories a change replaces show on the spine.
+    retired_fill = "#f8cecc"
+    retired_story_style = (
+        "increment-story;whiteSpace=wrap;html=1;overflow=hidden;"
+        f"fillColor={retired_fill};strokeColor=#b85450;"
+        "fontColor=#000000;fontSize=8;"
+    )
+
     # The first lane starts this far below the lowest epic or sub-epic header drawn above it.
     header_gap = 10
     # The gap between story cards in a thin slice's lane, and around them.
@@ -656,6 +664,7 @@ class _ThinSliceDrawing(ThinSliceSurface):
         self.places = _ThinSlicePlaces(self.layout, kept, lane_top)
         self.width = DrawIOIncrement.label_width + self.places.right - DiagramEpic.left_margin
         self._lanes_drawn = 0
+        self._retired = {story.name for increment in story_map.increments for story in increment.retires}
 
     def _draw(self, vertex: "DrawIOStoryMap.Vertex") -> None:
         vertex.draw_on(self.page)
@@ -682,4 +691,5 @@ class _ThinSliceDrawing(ThinSliceSurface):
         self._draw(DrawIOStoryMap.Vertex.make(f"inc-lane/{increment.slug}/bg", "", box.x, box.y, max(box.w, self.width), box.h, DrawIOIncrement.lane_style))
         self._draw(DrawIOStoryMap.Vertex.make(f"inc-lane/{increment.slug}", increment.name, box.x, box.y, DrawIOIncrement.label_width - _HEADER_INSET, box.h, DrawIOIncrement.label_style))
         for cell_id, story, card in self.places.cards[index]:
-            self._draw(DrawIOStoryMap.Vertex.make(cell_id, story.name, card.x, card.y, card.w, card.h, DrawIOIncrement.story_style))
+            style = DrawIOIncrement.retired_story_style if story.name in self._retired else DrawIOIncrement.story_style
+            self._draw(DrawIOStoryMap.Vertex.make(cell_id, story.name, card.x, card.y, card.w, card.h, style))

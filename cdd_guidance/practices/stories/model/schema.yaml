@@ -45,9 +45,11 @@ subEpic:
 increment:
   fidelity: story_map
   stories?: [story]
+  retires?: [story]
   where:
     - stories are the stories this increment delivers, in the order its thin slice lists them; each stays under its own epic
     - a story is delivered by one increment at most
+    - retires are the stories an earlier increment delivered that this increment's new stories replace; each stays on the map, under its own epic, as the spine this increment changes
   rules:
     - formats-share-identity
 

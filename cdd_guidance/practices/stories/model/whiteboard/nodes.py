@@ -107,10 +107,15 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
                                kind="rect", color="white", size="small", text=f"[{name}]({link})"))
         return cards
 
-    def lane_card(self, lane: ElementId, left: float, top: float) -> BoardElement:
-        """This story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes beside the map."""
+    RETIRED_COLOR = "red"
+    """A story a later increment retires stands out in its lane, so the stories a change replaces show on the spine."""
+
+    def lane_card(self, lane: ElementId, left: float, top: float, retired: bool = False) -> BoardElement:
+        """This story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes beside the map,
+        and in the retired colour when a later increment retires it."""
         card = ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
-        return Shape(card, box=Box(left, top, self.card_width, self.size), kind="rounded", color="yellow", size="small", text=self.card_text)
+        color = self.RETIRED_COLOR if retired else "yellow"
+        return Shape(card, box=Box(left, top, self.card_width, self.size), kind="rounded", color=color, size="small", text=self.card_text)
 
 
 class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
@@ -226,6 +231,7 @@ class _ThinSliceBoard(ThinSliceSurface):
         self.left = WhiteboardEpic.first_x + self.LABEL_WIDTH + self.LANE_GAP
         self.layout = ThinSliceLayout(story_map, WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left)
         self._top = DiagramEpic.nested_row_y + DiagramEpic.bar_height + self.LANE_GAP
+        self._retired = {story.name for increment in story_map.increments for story in increment.retires}
 
     def board(self) -> Whiteboard:
         self.layout.draw_on(self)
@@ -251,7 +257,7 @@ class _ThinSliceBoard(ThinSliceSurface):
             column_left = layout.columns[column].x + WhiteboardStory.column_pad
             for place, story in enumerate(self._map_story(story) for story in stories):
                 if isinstance(story, WhiteboardStory):
-                    board.add(story.lane_card(lane_id, column_left + place * WhiteboardStory.pitch, top + self.LANE_INSET))
+                    board.add(story.lane_card(lane_id, column_left + place * WhiteboardStory.pitch, top + self.LANE_INSET, story.name in self._retired))
         self._top = top + height + self.LANE_GAP
 
     def _map_story(self, story: Story) -> Story:

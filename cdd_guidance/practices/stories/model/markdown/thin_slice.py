@@ -1,5 +1,6 @@
 """The thin slice a markdown story map keeps its increments in (`thin-slice.md` beside it): `### Increment 1: Name`
-headings in order, each carrying the increment's identity mark (``IdentityMark``), each with its outcome and slicing notes, then the stories it delivers as `- *Story*` bullets.
+headings in order, each carrying the increment's identity mark (``IdentityMark``), each with its outcome and slicing notes, then the stories it delivers as `- *Story*` bullets, and, for an increment that changes existing behaviour,
+the stories it retires as bullets under **Stories this increment retires:**.
 
 A thin slice is written back as it was read: every line an edit does not touch stays as written, so one laid out by hand
 can be edited through the story map."""
@@ -20,6 +21,7 @@ _INCREMENT_H3 = re.compile(r"^###\s+Increment\s+(\d+)\s*:\s*(.+?)\s*$", re.IGNOR
 _KV_OUTCOME = re.compile(r"^\*\*Outcome\s*:\*\*\s*(.+)$", re.IGNORECASE)
 _KV_SLICING = re.compile(r"^\*\*Slicing\s+notes\s*:\*\*\s*(.+)$", re.IGNORECASE)
 _KV_STORIES = re.compile(r"^\*\*Stories(?:\s+in\s+this\s+increment)?\s*:?\*\*", re.IGNORECASE)
+_KV_RETIRES = re.compile(r"^\*\*Stories\s+this\s+increment\s+retires\s*:?\*\*", re.IGNORECASE)
 _KV_DECISION = re.compile(r"^\*\*Decision\s+prompt\s*:\*\*\s*(.+)$", re.IGNORECASE)
 _BULLET = re.compile(r"^\s*[-*]\s+(.+)$")
 # A bullet that names its story in emphasis and says more after it: `*Submit Order* (partly built: ...)`.
@@ -138,6 +140,7 @@ class _ThinSliceReading:
         self.first_number = 1
         self.increments: List[MarkdownIncrement] = []
         self.in_stories = False
+        self.in_retires = False
         # The map's stories by name, taken once: reading a thin slice adds increments, never stories.
         self._stories_by_name: Optional[Dict[str, "Story"]] = None
 
@@ -165,6 +168,7 @@ class _ThinSliceReading:
         increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments), increment.identity)
         self.increments.append(increment)
         self.in_stories = False
+        self.in_retires = False
 
     def _close(self) -> None:
         """Give the increment read last the description its lines hold."""
@@ -179,6 +183,7 @@ class _ThinSliceReading:
         elif lines.bullets:
             self.in_stories = False
             lines.below.append(raw)
+            self._read_retired(raw, increment)
         elif self.in_stories and not raw.strip():
             lines.above.append(raw)
         else:
@@ -187,12 +192,30 @@ class _ThinSliceReading:
 
     def _read_bullet(self, raw: str, named: str, increment: MarkdownIncrement) -> None:
         """A story bullet: the increment delivers the map's story of that name; a name the map lacks is kept as written."""
-        if self._stories_by_name is None:
-            self._stories_by_name = self.story_map.descendants.stories_by_name()
-        story = self._stories_by_name.get(self._story_name(named))
+        story = self._story_named(named)
         found = [story] if story is not None else []
         increment.lines.bullets.append((raw, found[0] if found else None, found[0].name if found else ""))
         increment.stories.extend(found)
+
+    def _read_retired(self, raw: str, increment: MarkdownIncrement) -> None:
+        """A line after the stories it delivers: the label above the stories it retires, or one of their bullets, which
+        retires the map's story of that name. The line itself stays as written below its stories."""
+        if _KV_RETIRES.match(raw.strip()):
+            self.in_retires = True
+            return
+        bullet = _BULLET.match(raw) if self.in_retires else None
+        if bullet is None:
+            self.in_retires = self.in_retires and not raw.strip().startswith("**")
+            return
+        story = self._story_named(bullet.group(1))
+        if story is not None:
+            increment.retires.append(story)
+
+    def _story_named(self, named: str) -> Optional["Story"]:
+        """The map's story a bullet names, if the map holds one."""
+        if self._stories_by_name is None:
+            self._stories_by_name = self.story_map.descendants.stories_by_name()
+        return self._stories_by_name.get(self._story_name(named))
 
     def _story_name(self, named: str) -> str:
         """The story a bullet names: its emphasized words when it says more after them, else the whole bullet."""

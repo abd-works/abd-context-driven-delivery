@@ -58,6 +58,7 @@ Ask these before writing anything at this fidelity, then say back in plain Engli
 - Ask whose point of view the map is told from: the person, a system, or both, since the vantage point decides which stories are user stories and which are system stories.
 - Ask what is new and what already exists on the story map, so existing epics and stories are extended rather than written twice.
 - Ask which areas of the map the work changes or depends on, so those areas are read before anything is written.
+- Read the existing map and the code before asking, and propose the answers you can see there (what exists, which areas the work changes, which stories it would retire) for the person to confirm, so the questions are about what only the person knows.
 
 #### Sketch
 
@@ -75,11 +76,13 @@ Ask who is trying to reach this outcome, what they need in front of them before 
 
 **Treat a system hop as a boundary interaction.** A hop is an observable request and response across a named system boundary, not every internal function call. Keep internal fan-out within the boundary Story unless another system exposes its own observable interaction. Give an intermediary its own Story when it validates, decides, or translates; keep simple forwarding or display as an outcome on the caller's Story.
 
+**Change an existing system on its own spine.** When the work changes a system the map already describes, keep the existing epics, sub-epics, and stories as the spine and write the change into it, because the person reads a change against what is there today. Put each new story under the existing sub-epic whose behaviour it changes, and add a new epic or sub-epic only for an outcome no existing one holds. Write the change as its own increment in the thin slice, listing the new stories under **Stories in this increment:**. When the change replaces existing behaviour, or refactors a large part of it, retire the old story rather than keeping it beside its replacement: name it under **Stories this increment retires:** in the same increment, and read the code to decide which stories go, since the code shows which behaviours the new ones replace. Every drawn thin slice puts the increment's lane directly under the stories it changes and colours the retired stories, so the change shows on the spine without anyone asking. Render the thin slice to the board the person already looks at after every change.
+
 **Play the map in Claude Design.** For a stakeholder session, render the map as the UX practice's Claude Design story canvas: one story-map artboard laid out like the drawio, one screen thumbnail per story, and a story explorer that runs each story's screen on its scenarios' fixtures. The canvas shows the stories on their screens, so the UX practice draws it; follow `practices/ux/model/claude_design/story_canvas.md`.
 
 #### Scaffold
 
-**When scaffolding only** (`/partition` or a names only first cut), follow this subsection. Write only verb-noun Epic, Sub-Epic, and Story names. Carry the actor on every Story — `{Actor} --> {Verb Noun}` — because the actor is part of the Story's name at every depth. Read the source material in full, split distinct mechanics, and apply `verb-noun-format`, `branch-on-mechanical-uniqueness`, and `do-not-invent-requirements`. Do not write Scenarios, increments, or explanatory prose. Do not read or apply the Rules below. **Stop reading this skill when scaffolding.**
+**When scaffolding only** (`/partition` or a names only first cut), follow this subsection. Write only verb-noun Epic, Sub-Epic, and Story names. Carry the actor on every Story — `{Actor} --> {Verb Noun}` — because the actor is part of the Story's name at every depth. Read the source material in full, split distinct mechanics, and apply `verb-noun-format`, `branch-on-mechanical-uniqueness`, and `do-not-invent-requirements`. When the work changes an existing map, scaffold its stories under the existing sub-epics they change, as **Change an existing system on its own spine** says, never as a separate tree beside the map. Do not write Scenarios, increments, or explanatory prose. Do not read or apply the Rules below. **Stop reading this skill when scaffolding.**
 
 #### Rules
 

@@ -556,3 +556,37 @@ section: body
 - *See The Classes A Scenario Touches*
 - *See The Stories That Exercise A Class*
 - *Mark Model Nodes That Fail Rules*
+
+### Increment 10: Complete Graph-First Architecture
+
+**Outcome:** a practice is built from one graph definition, every app shows its nodes through the node kind's own component, every change to a node goes through the graph tools and is recorded, and code, documents and TypeScript components are generated from the nodes.
+
+**Slicing notes:** the graph-fixes ticket; its plan is `.sessions/graph-fixes/complete-graph-first-architecture-plan.md`. The existing stories stay on the map as its spine; each new story sits under the sub-epic whose existing stories it changes. The node kind's components replace the generic tree both the Graph App and the Files app draw (`explorer-trees` `labelOf` and `rowsBelow`), so the relationship and filter stories that tree serves are retired below.
+
+**Stories in this increment:**
+
+- *Fill Scaffold Nodes With AI*
+- *Generate Code From Nodes*
+- *Generate Documents From Nodes*
+- *Generate Typescript Components From Nodes*
+- *See Edge Callouts Beside Node Content*
+- *See Stories And Classes Beside Content*
+- *Filter And Fold Graph In File Viewer*
+- *List Nodes By Folder*
+- *Read Class Box Links From Graph Edges*
+- *Create Node Through Graph Tools*
+- *Edit Node Live Through Graph Tools*
+- *Compute Delta Of Graph Change*
+- *Review Proposed Graph Change*
+- *Record Applied Graph Change*
+- *Save Change Into Split Saved Graph*
+- *Scan Graph Changes Over Commits*
+- *Report Often-Changed Modules Many Import*
+- *See Node Edges And Facts*
+- *Render Node With Its Kind Component*
+
+**Stories this increment retires:**
+
+- *Follow Relationships Under Node*
+- *Follow Relationships Under Node In Files App*
+- *Filter Graph By Node Type And Connector In Files App*

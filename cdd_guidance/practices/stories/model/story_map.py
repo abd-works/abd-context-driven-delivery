@@ -510,7 +510,9 @@ class Examples(dict):
 @agent_toolset
 class Increment(StoryNode):
     """A thin slice of the story map: the stories one release delivers. The increment refers to the map's own Story
-    objects, which stay under their epics; a story is delivered by one increment at most."""
+    objects, which stay under their epics; a story is delivered by one increment at most. An increment that changes
+    existing behaviour also names the stories it retires (``retires``): stories an earlier increment delivered, which
+    stay on the map as its spine until this increment replaces them."""
 
     _semantic_type_name = "Increment"
 
@@ -523,17 +525,19 @@ class Increment(StoryNode):
         self.source: Optional["Source"] = None
         self._stories = ModelReferences(self, "stories")
         self.stories = stories or []
+        self.retires: List["Story"] = []
 
     def _copy_fields(self, original: "Increment", copy_part: CopyPart) -> None:
         """Its fields, delivering the same stories; a map that copies its stories as well hands the copy those."""
         self.sequential_order, self.description_text, self.source = original.sequential_order, original.description_text, original.source
         self.outcome, self.slicing_notes, self.decision_prompt = original.outcome, original.slicing_notes, original.decision_prompt
         self.stories = list(original.stories)
+        self.retires = list(original.retires)
 
     def record(self, recording: StoryRecording, parent: "Node") -> None:
         """Add this increment under parent, the practice's root, at the line of its thin slice that heads it, related to
-        each story it delivers (``stories``), which stays under its own epic; a story the map recorded no node for is
-        left out."""
+        each story it delivers (``stories``) and each it retires (``retires``), which stay under their own epics; a
+        story the map recorded no node for is left out."""
         file = file_of(self)
         node = recording.add(self, f"stories:Increment:{file}:{self.name}", recording.span_of(self, file))
         recording.graph.edges.link("increments", parent, node)
@@ -541,6 +545,10 @@ class Increment(StoryNode):
             delivered = recording.node_of(story)
             if delivered is not None:
                 recording.graph.edges.relate("stories", node, delivered)
+        for story in self.retires:
+            retired = recording.node_of(story)
+            if retired is not None:
+                recording.graph.edges.relate("retires", node, retired)
 
     @property
     @data_field(reference=True)
