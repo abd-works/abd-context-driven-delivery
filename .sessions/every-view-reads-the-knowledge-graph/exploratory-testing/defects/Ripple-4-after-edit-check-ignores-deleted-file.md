@@ -42,3 +42,11 @@ After restoring `shop/cart.py` and checking it: `mv shop/order.py shop/orders.py
 
 ## The Files app's own delete (session.delete_file) leaves the graph stale too
 With the graph clean (`graph.refresh` of the old paths), `session.delete_file {"session":"small-graph","path":"shop/cart.py"}` answers `shop/cart.py` and removes the file, but `graph.save_json` (at once and 8 s later) still holds 6 nodes from `shop/cart.py` and the four edges from Order to Cart. So neither the delete tool nor the check after it drops the file from the session's graph.
+
+## Triage (Gauge, card 0cd461d3ecf9)
+
+- **Status:** confirmed. **Severity:** wrong result (stale graph, violations at a deleted file's lines).
+- **Reproduced** on the seeded checkout-flow project (`space/kanban/changed_artifact_examples.py`): after a check read `.context/story-map.md`, the file was deleted and checked again; the session's graph still held its seven nodes (epics and stories). `session.delete_file` of the same file left the same seven nodes.
+- **Cause:** `ChangedArtifact._declaring` answered `[]` for a gone path before `_read_as_edited`, and named the path for the refresh through `SessionFiles.from_root`, which refuses a path that is not there. `Session.delete_file` never touched the graph.
+- **Fix:** a path under the session's roots is always read again first, gone or not (`SessionFiles.written_from_root` names it from the root without asking that it exist); a gone one is then checked by no fidelity. `Session.delete_file` runs the after-edit check on the path it deleted, so the graph drops it the same way (put off while another call changes the graph). A rename is the old path's check plus the new one's.
+- **Test that holds it:** unit, `space/session/validation/changed_artifact_spec.py` "that names a file deleted since the session's graph read it" and "that follows the Files app's delete of a file the session's graph read". Heavy, left for the end: `harness/graph/graph_incremental_heavy_spec.py` should delete and rename through `session.check_changed_artifact`, not only through `graph.refresh`, on the worker build.

@@ -30,3 +30,11 @@ Both edits are in story-map.md (and the drawio), or the second is refused with a
 ## Tier that should catch it
 
 Heavy: `story_map_edits_spec.py` drives a real server in process; an example that fires two edits from two threads and checks both land (or one is refused with a "changed under you" reason). Every example today runs one call at a time.
+
+## Triage (Dash, card c54890a386d5)
+
+- **Confirmed.** Reproduced from the report alone, with the calls interleaved deterministically: a map is shown for one edit, another call saves an `edit_description`, then the first edit saves. The first save answered success and wrote over the other call's description.
+- **Severity:** wrong result, data loss (an edit reported saved is not in the file).
+- **Cause:** `OpenedStoryMap` read, edited and wrote the file with no lock and no check that the file still held the text the map was shown from. A show running while another call wrote read a half-written map, which gave the torn map and the false "markdown does not read it back" refusal.
+- **Fix:** one lock for each map file (`MAP_FILE_EDITS`), held across `shown()` and `save()`, so shows and saves of one file take turns. `shown()` keeps the file's text, and `save()` refuses with "another edit changed <file> since it was shown: show the map again and repeat the edit" when the file no longer holds it.
+- **Test:** `cdd_guidance/practices/stories/model/story_map_edits_spec.py`, context "edited by a call shown before another call's edit saved" (unit tier). The two concurrent-threads example the report asks for at the heavy tier was not written, since this round runs the unit tier only. The deterministic interleaving covers the lost edit.

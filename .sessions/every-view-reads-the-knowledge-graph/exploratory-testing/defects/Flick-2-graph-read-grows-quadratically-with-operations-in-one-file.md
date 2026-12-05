@@ -32,3 +32,28 @@ Three times the methods takes about nine times as long. In the browser the Graph
 
 ## Tier that should catch it
 Heavy: a graph build spec over a generated file of a few thousand operations with a time budget. Unit fixtures hold a handful of operations, where a quadratic pass costs nothing.
+
+## Triage (Gauge, card d754163ce4e3)
+
+- **Status:** confirmed; the read is fixed, two parts are left. **Severity:** blocks work.
+- **Reproduced** in process, Clean Engineering alone, on the defect's generated `big.py`: a forced load took 0.38 s at 100 methods, 4.4 s at 400 and 77 s at 800.
+- **Cause (two quadratic passes):**
+  1. `OwnObjects` (`cdd_guidance/practices/clean_engineering/model/operation_metrics.py`), made for each method to tell the class's own objects from others, walked the whole class's syntax tree twice per method (`members`, `_fields_holding_class`): 40 s of the 77 s.
+  2. `CodeUse._owner_is_used` (`rules/code_use.py`) worked out whether the class is used again for each of its operations, each time looking at every member.
+- **Fix:**
+  1. `OwnClass` reads a class's name, private members and the fields that hold its own objects once. The parser makes one per class and gives it to every method.
+  2. `CodeUse._used_classes` works out which classes are in use once.
+- **Result:** after the fix the same load takes 0.18 s at 100 methods, 1.2 s at 800, 1.8 s at 1,000 and 5.8 s at 3,000. It now grows in step with the methods.
+- **Tests that hold it:** both are unit tests.
+  - `cdd_guidance/practices/clean_engineering/model/operation_metrics_spec.py`, "a Python class read with many methods": the count of syntax nodes visited at 200 methods must stay under six times the count at 50. Before the fix it was 14.9 times.
+  - `cdd_guidance/practices/clean_engineering/rules/code_use_spec.py`, "the use of a class of many operations": a class's use must be worked out as many times at 80 operations as at 20. Before the fix it was 83 times against 23.
+- **Left, not fixed:**
+  - The branch answer is 71 MB, about 23 KB for each method, because each Operation's explorer entry carries its 31 rules with their full text. That is the explorer tree's serialisation (`harness/graph`); it needs rules sent once and named per node, and is a separate change.
+  - The Graph app sends `load-working-copy` twice under React StrictMode. That is Sparky's (the TypeScript apps).
+- **Heavy spec to add:** `graph_build_heavy_spec`, a load of a generated file of 3,000 operations within a time budget, for example 30 s.
+
+## Follow-up: the branch answer's size (card 5f9abc840931, Bolt)
+
+The explorer now sends each rule's text once for each answer, in `rule_texts` (slug to text) on the entry the tool answers with. Each entry names its rules by slug, with only their status and violations (`RuleOnNode`, generated as `RuleOnNodeData`). A class with 200 operations dropped from 4.6 MB to 664 KB, so 3,000 operations come to about 10 MB instead of about 69 MB. What is left is the slug, status and violations of each rule on each node.
+
+Known limit: `rule_texts` is keyed by slug alone. If two practices ever give one slug different texts, one text would be lost from the answer. No such case exists today; the coordinator accepted leaving it.

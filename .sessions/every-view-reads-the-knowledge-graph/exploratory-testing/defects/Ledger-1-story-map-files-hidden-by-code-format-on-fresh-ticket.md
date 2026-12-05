@@ -36,3 +36,18 @@ Unit: `space/session/practices/file_listing_spec.py` builds its selection with o
 ## Also seen by
 
 - Ledger (second route, ticket `ledger-shop` with workpath `pets`, where every story map file was listed at first): `ticket.choose_formats {"ticket":"ledger-shop","fidelities":["stories-story-map"],"label":"markdown","is_chosen":false}` answers diagram `is_chosen: true`, markdown false. Then `ticket.fidelity_files` for stories-story-map hides **every** file, the drawio and whiteboard too, with `hidden_by_formats: ["code"]`, although the diagram chip is still chosen and the generate command reads `format=drawio,whiteboard`. Turning one chip off for one fidelity removes the whole Discovery markdown group from the filter and leaves "code" as the only format listed.
+
+## Triage (Sparky, card b3baca601096)
+
+**Status:** confirmed, both routes. **Severity:** wrong result. On every new ticket in Discovery the Files app hides the story map's files, which the person reviews first, while its chips say they are chosen. No data is lost.
+
+Reproduced in a throwaway session with only the Discovery stage selected. The story map chose markdown, but `.context/story-map.md` answered `is_listed: false, hidden_by_formats: ["code"]`. With markdown and the diagram chosen for the story map and markdown then left out, its draw.io file stayed hidden "by code" too.
+
+**Cause:** *FileListing* filtered every file by the format groups chosen across the whole stage (`GuidanceSelection.format_groups_with`). A group counts as chosen there only while every fidelity offering it chose it, so UX IA's choice decided what the story map listed.
+
+**Fix:** a file is listed in the formats its own fidelity chose, as that fidelity's chips show them. `GuidanceSelection.format_groups_of(slug)` replaces `format_groups_with`. `FileListing.of_fidelity` and `of_root` read the groups chosen by the file's own listed fidelities, and `hidden_by_formats` names those groups. The chat bar's stage-wide chips are unchanged.
+
+**Tests:**
+- Unit, `space/session/practices/fidelity_file_lists_spec.py`, "the story map files a Discovery session lists while its other fidelities chose other formats": a real session, both routes. It was red with `hidden_by_formats: ["code"]` before the fix.
+- Unit, `space/session/practices/file_listing_spec.py`: the story map chose markdown and the diagram, and another fidelity of the stage chose only code.
+- `space/kanban/kanban_tools_spec.py` asserted the defect itself ("leave out the story map, in a format the session did not choose"). It now says the story map is listed in the format the story map chose.

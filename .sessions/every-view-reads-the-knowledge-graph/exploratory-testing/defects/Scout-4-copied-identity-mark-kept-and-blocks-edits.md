@@ -29,3 +29,11 @@ Show (which gives identities before answering) or give_identities mints a new id
 ## Tier that should catch it
 
 Unit: the story map's identity spec (`story_links_by_identity_spec.py` / `story_map_spec.py`) can parse a map with a repeated mark and check show/give_identities re-mints it. No example writes the same mark twice.
+
+## Triage (Dash, card ebd534c908de)
+
+- **Confirmed.** Reproduced from the report in `story_map_edits_spec.py` with the Pay By Card heading copied, mark and all, as Pay By Card Copy: show and give_identities kept both on one identity, and an edit of either was refused as "markdown does not read it back". **Severity: blocks work, with a misleading message**, as reported.
+- **Fix (hardening/story-map-and-install):** both expected outcomes.
+  - `story-map.show` and `story-map.give_identities` give a part carrying the identity of a part above it an identity of its own (`StoryMap.copied_identities`); the part above (the original) keeps its identity, and the save changes the identity mark alone. The copy can then be renamed by its own identity, and every format carries one cell per identity from the next save.
+  - An edit made on a map that still holds a copied identity (no show in between) is refused with the real cause: "<identity> is on two parts of <file>, <first> and <copy>: show the map, which gives the copy an identity of its own, and repeat the edit" (`StoryMap.refuse_copied_identities`, called by `OpenedStoryMap.save`).
+- Examples: "holding a story heading copied with its identity mark, shown / given identities / edited before it is shown".

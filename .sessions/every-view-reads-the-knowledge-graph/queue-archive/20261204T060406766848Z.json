@@ -1,0 +1,826 @@
+{
+  "chat": "c02a64d3-e05b-4eb1-831b-3fa764ac3137",
+  "taken_off": "2026-12-04T06:04:06.766848+00:00",
+  "prompts": [
+    {
+      "id": "3058ce6a5566",
+      "text": "Refreshes use the cached graph: a refresh of a few files relinks only those files' members and their callers (#124), and never hands a worker the whole graph (#129 follow-up)",
+      "steps": [
+        {
+          "text": "Read the cached-graph plan (CDR 0005) and how a refresh reaches the worker",
+          "state": "done"
+        },
+        {
+          "text": "Clean Engineering relinks only refreshed files and the files naming them; #124 closed (differential spec 17/17)",
+          "state": "done"
+        },
+        {
+          "text": "Kept worker verified in the heavy tier (differential spec, concurrent refreshes)",
+          "state": "done"
+        },
+        {
+          "text": "CDR 0005 step 6: relink only reached code, specs and fields; support counts only when its calls change (5ee92b552); differential 17/17; measured in CDR 0005",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, repin once the dev lane's commit is in this branch (dev lane serves 5373920ff)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] graph_build_heavy_spec's \"several chats validate\" context: inner exception now unwrapped with the server's log; rerun green (16 passed, 1 pending)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Reads that are not after-edit checks never wait minutes behind a refresh (5b758b50a)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "9661029b0912",
+      "text": "Deviations phase 1: every node carries one identity across formats, and the graph holds what views need",
+      "steps": [
+        {
+          "text": "Node identity saved; story map, scenarios, steps, example rows and story-test scenarios carry it, through copies and renames",
+          "state": "done"
+        },
+        {
+          "text": "CE class headings and DDD context/aggregate headings carry identity (UX markdown holds no nodes)",
+          "state": "done"
+        },
+        {
+          "text": "drawio, whiteboard, story-graph.json, ux.json, BDD describe blocks and code classes carry identity",
+          "state": "done"
+        },
+        {
+          "text": "Minting on write (stories) + story-map.give_identities migration; alignment and validate compare by identity; formats-share-identity rule in every practice",
+          "state": "done"
+        },
+        {
+          "text": "Graph gaps: scenario/story invokes, story notes, identity into graph views done (rest already there); doc->doc links edge left (needs a File node per markdown file); unit + heavy run, dev lane repinned",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "222191704cd1",
+      "text": "Deviations phase 1, what is left: Clean Engineering and DDD markdown mint identities for new nodes; give every story map in this repository its identities once; BDD sketch format carries identity; the doc-to-doc links edge, after a File node for each markdown file",
+      "steps": [
+        {
+          "text": "Clean Engineering and DDD markdown mint identities for new nodes (MintedIdentities)",
+          "state": "done"
+        },
+        {
+          "text": "BDD sketch format carries identity",
+          "state": "done"
+        },
+        {
+          "text": "Give the story maps their identities once: root map, drawio, whiteboard and 3 scenario files done; 75 scenario files left for a faster graph refresh",
+          "state": "done"
+        },
+        {
+          "text": "File node for each markdown file, holding its nodes by a holds edge (links pass is Sparky's a700fd4515f8)",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, heavy tier, repin dev lane, final report",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "f8d2afb1682c",
+      "text": "Deviations phase 2: render and the Story UI read the model through the graph, and the second parser is retired",
+      "steps": [
+        {
+          "text": "Render takes the model from the graph's readings for every format: CE model documents (69dc3ec02) and DDD domain models (17b1de026) done, readings re-read a document written since; Stories already for its map formats; code still read itself",
+          "state": "done"
+        },
+        {
+          "text": "Story UI saves through the graph at each node's own lines (NodeLineEdits, 1342a3076); edits still made on the map read from the file",
+          "state": "done"
+        },
+        {
+          "text": "One shared 'read again when written' helper for the CE and DDD readings: DocumentsRead (63d938011)",
+          "state": "done"
+        },
+        {
+          "text": "Retire the second parser: _code_of glob retired, a practice rendered from its own code takes the graph's model (a99c5c883); PracticeFormats.read/parse still serve text content, sketches, UX, BDD and the Story UI's edit model (see report)",
+          "state": "in_progress"
+        },
+        {
+          "text": "Unit tier each pass (all examples pass; budget overruns under load), heavy for touched modules, repinned a99c5c883, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "3205d50d09df",
+      "text": "The Story UI edits the story map the graph built, carrying the hand-kept document lines onto it, so StoryMap.load and _reads_back no longer parse the file",
+      "steps": [
+        {
+          "text": "Read OpenedStoryMap, StoryMap.load and GraphStoryMap: graph map renders story-map.md identically and holds the same steps, examples, backgrounds and notes as a scenario file's read; it lacks the read lines (scenario document, outline, thin-slice lines)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: StoryMap.load answers the map the graph built; an edit on it saves the same file the parsed map saved, hand-kept lines included",
+          "state": "done"
+        },
+        {
+          "text": "Save carries the graph map's state onto the lines its file was read with (StoryMapAsRead: identity, name, place), so the read lines and thin slice are kept",
+          "state": "done"
+        },
+        {
+          "text": "StoryMap.load reads no file; _reads_back reads back through the graph after writing and puts the file back when it does not hold the edit; new_increment asks opened.keeps_increments",
+          "state": "done"
+        },
+        {
+          "text": "Stories+kanban unit specs 1698 green; unit tier 567/572 (2 pass alone, 3 budget-only under load); story_ui_page and stories_render_saves heavy green; 2d8baac58 pushed, dev lane repinned",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "7f8b9ec61c8f",
+      "text": "Deviations phase 3: every view's data is a straight port of the model",
+      "steps": [
+        {
+          "text": "Step 1: views read data straight from the model",
+          "state": "done"
+        },
+        {
+          "text": "Step 2: rules as node.rules, metric and relationship groups as edges",
+          "state": "done"
+        },
+        {
+          "text": "Step 3: format chip, fidelity titles, practice progress",
+          "state": "done"
+        },
+        {
+          "text": "Step 4: kanban StageWork.reported, ReportedViolation",
+          "state": "done"
+        },
+        {
+          "text": "Step 5: board views ported; heavy and e2e run on card 2e38a22a22a1",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e74e14da7739",
+      "text": "Deviations phase 4: which files belong to a fidelity comes from the graph's nodes, not folder globs",
+      "steps": [
+        {
+          "text": "Read how fidelity files are found today; list the glob callers; Flow B (known area)",
+          "state": "done"
+        },
+        {
+          "text": "Graph answers a practice and fidelity's files from its nodes (FidelityFiles, fidelities_shown; spec first)",
+          "state": "done"
+        },
+        {
+          "text": "WrittenFiles lists and holds by the graph's placement (render every_file, generate, alignment, board, chat bar); validate written_folders, render whiteboard lookups and changed_artifact still by pattern, listed as their own cards",
+          "state": "done"
+        },
+        {
+          "text": "Judged findings saved as node violations; reports read from the graph: not done, its own card",
+          "state": "pending"
+        },
+        {
+          "text": "Unit on HEAD+own files green, commit 0ce320769, push, ancestry check, repin dev; heavy for touched modules",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "bd4e8e490e96",
+      "text": "Deviations phase 5: rendering one format onto another, and merges, match by identity",
+      "steps": [
+        {
+          "text": "KeptDocument and the drawing's kept markdown merge by identity",
+          "state": "done"
+        },
+        {
+          "text": "Render merges onto existing files match by identity (UX, BDD, whiteboard)",
+          "state": "done"
+        },
+        {
+          "text": "Links (story file, class heading, story test) by identity, not name",
+          "state": "done"
+        },
+        {
+          "text": "Merge parallel models (DDD block vs CE class, module-context parsers)",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier and own specs, commit by path, push, ancestry check, repin dev, report with heavy/e2e specs touched",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "7c138d1bbdb9",
+      "text": "Deviations phase 6: one graph Filter behind every view, answered from the cached graph",
+      "steps": [
+        {
+          "text": "Listed: Story UI's ticket scope is node filtering (TS EpicOnPage.within decided which epics keep a story); board (practice hide, format chips, accepted violations) and chat bar (stages, practice dots, format chips) show the guidance selection, no node filter; canvas narrows UX nodes by file; Files and Graph apps already use Filter via SessionGraph.viewed. Flow B for each",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: Filter keeps nodes by identity (graph_spec); the Story UI's scope is each linked story and every epic above it as the Filter keeps them (story_map_edits_spec, red 3/3); the page draws only what scope names (story-map-client.spec.tsx)",
+          "state": "done"
+        },
+        {
+          "text": "Filter 'identities'; OpenedStoryMap.in_scope by Filter, StoryMap.scope sends epics and stories in map order; TS within keeps only what scope names; canvas narrows UX nodes by the Filter's file test",
+          "state": "done"
+        },
+        {
+          "text": "Scope answered from the graph as the map was shown, never made current again (spec red, then green)",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier green (every example passes; two budget overruns fixed); 2ea168717 pushed; ancestry checked; dev lane repinned to 2ea168717",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7cb57f365cd4",
+      "text": "Fix CDD defect https://github.com/abd-works/abd-context-driven-delivery/issues/131 on this ticket's branch (handed over from the group-members-by-concept chat). A session whose workpath is the whole repository makes the chat bar's board.overview and ticket.fidelity_files walk every file of the repository on a server thread (FileManager._files_under via WrittenFiles._found_by_pattern -> SessionFiles.find_each -> FileManager.find), holding the interpreter for over a minute and keeping repins waiting. The issue holds the stack and the suggested fix: list the working copy's files once (git ls-files --cached --others --exclude-standard, as the graph's sources do) and match every fidelity's patterns against that list, kept until a write or refresh says files changed, or walk in a worker process. Failing spec first, then the fix, then the unit tier; push, repin the dev lane after checking its commit is contained, comment the commit on #131 and close it once served.",
+      "steps": [
+        {
+          "text": "Read #131, FileManager.find, SessionFiles.find_each, WrittenFiles and the graph sources' git ls-files listing; name Flow A/B per boundary",
+          "state": "done"
+        },
+        {
+          "text": "Failing unit spec (fake file listing) plus heavy spec for whole-repo workpath",
+          "state": "done"
+        },
+        {
+          "text": "Fix: match fidelity patterns against the working copy's one file listing, kept until a write or refresh",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs and the unit tier; fix every failure met",
+          "state": "done"
+        },
+        {
+          "text": "Commit own files, push, check dev lane ancestry, repin, comment and close #131",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "085b4d8e4068",
+      "text": "Fix CDD defect https://github.com/abd-works/abd-context-driven-delivery/issues/121 on this ticket's branch (handed over from the group-members-by-concept chat): each file edit's session.check_changed_artifact runs a validate whose CheckedGraph calls GraphReads.hold_whole, so with no usable saved graph the first edit's check builds the whole graph in a worker and every later edit's check waits on the graph's changing lock, each holding a server thread for ten minutes and more; any render, validate or board read of that session's graph waits behind them. Check first what your #129 change (after-edit checks join one refresh) already covers, and fix what is left: an edit's check reads only the edited file and never queues behind another build for minutes (answer at once that it will be checked after the build, or say why it was not checked). Failing spec first, then the fix, the unit tier, push, repin the dev lane after checking its commit is contained, comment the commit on #121 and close it once served.",
+      "steps": [
+        {
+          "text": "Read how an after-edit check reaches the graph (ChangedArtifact -> Validate -> CheckedGraph -> GraphReads.refreshed) and what #129's join covers",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: an after-edit check while a refresh holds the graph answers at once that it is put off, never waits on the lock",
+          "state": "done"
+        },
+        {
+          "text": "Fix: check put off answers at once and runs after the refresh in the background (PutOffChecks); Files app says validated later",
+          "state": "done"
+        },
+        {
+          "text": "Commit 455789536, push, repin dev lane after ancestry check",
+          "state": "done"
+        },
+        {
+          "text": "Report resolved, comment commit on #121, close it",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7769289a1746",
+      "text": "Fix what is left of CDD defect https://github.com/abd-works/abd-context-driven-delivery/issues/119 on this ticket's branch (handed over from the group-members-by-concept chat): a pending server restart (a repin or install) waits for every running call, so a call whose work is a minutes-long graph build in a worker process holds the restart, and since 0d953300b on main every other chat's call is refused with ServerStopping meanwhile; the board shows \"The board did not answer: ServerStopping\" for as long as the build runs. Your branch's d8b0fad9e caps the wait at 30 seconds; check that covers it once it reaches main, and that a call cut off by the restart answers that it was cut off and can be called again, its worker process stopped. Failing spec first where anything is left, then the unit tier, push, repin the dev lane after checking its commit is contained, comment on #119 and close it once served.",
+      "steps": [
+        {
+          "text": "Check the 30-second restart cap (d8b0fad9e) covers a long graph build, and whether it is on main",
+          "state": "done"
+        },
+        {
+          "text": "Check a call cut off by the restart answers that it was cut off and can be called again (failing spec first if not)",
+          "state": "done"
+        },
+        {
+          "text": "Check a cut-off call's worker process and kept graph workers stop with the server (failing spec first if not)",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier and the mcp heavy specs; fix every failure",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, repin the dev lane after the ancestry check, comment on and close #119",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "a700fd4515f8",
+      "text": "Doc-to-doc links edge: one File node links to another for each markdown link between files the graph reads, kept right through incremental refreshes",
+      "steps": [
+        {
+          "text": "Read Bolt's File nodes and holds edges (file_node.py) and how markdown links and Map: headers are written",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a links edge from one File node to another for each markdown link between read files, across practices",
+          "state": "done"
+        },
+        {
+          "text": "Linking pass (DocumentLinks) in graph_build once every practice has read",
+          "state": "done"
+        },
+        {
+          "text": "Incremental refresh: kept files relink to a refreshed or added target; spec contexts compared with a fresh read; differential heavy spec green",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, push, repin the dev lane after the ancestry check",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "9154d0ac894d",
+      "text": "Give the 75 remaining scenario files under story_tests their identities once, reusing the story map's identities for epics, stories and sub-epics (story-map.give_identities), so every story map in this repository carries identity",
+      "steps": [
+        {
+          "text": "List the scenario files under story_tests without identities (74 of 78; demo, sandbox and cdd_guidance fixtures left out); check the dev lane serves Bolt's and Sparky's fixes; time one give_identities call",
+          "state": "done"
+        },
+        {
+          "text": "Give each remaining scenario file its identities with story-map.give_identities, checking each reuses the story map's epic, sub-epic and story identities",
+          "state": "done"
+        },
+        {
+          "text": "Check the files still read the same: story tests that read them (Python and .story.ui) and the graph's alignment, fixing any failure",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier; commit only the scenario files, push",
+          "state": "pending"
+        },
+        {
+          "text": "Report with the four guardrail answers",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "87ad1a743657",
+      "text": "Code edits land at code nodes' line ranges from the Clean Engineering language readers, and the regex CodeOutline in reshaped_code is retired",
+      "steps": [
+        {
+          "text": "Read reshaped_code.CodeOutline, its callers (ReshapedCode only, via RenderedCode) and the readers' line ranges; Flow B (known area, render heavy specs cross it)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: Python docstring holding a def-like line, TypeScript string holding a brace (both misread by the regex outline)",
+          "state": "done"
+        },
+        {
+          "text": "CodeOutline built from the Clean Engineering readers (classes, operations, properties with their lines), rendered text included; JavaScript reader reads plain fields (customer_id;) as the JS render writes them, spec first",
+          "state": "done"
+        },
+        {
+          "text": "Regexes deleted; render heavy specs once (83 examples green); unit tier 567-568/570 with only budget overruns, the near-budget examples fixed to read once",
+          "state": "done"
+        },
+        {
+          "text": "Committed b909a7f23, pushed, dev lane repinned to b909a7f23 after ancestry check",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "aefe8bb580b7",
+      "text": "UX documents get a graph model: markdown, drawio and whiteboard renders take the UX model from the graph's reading instead of parsing the file they write over",
+      "steps": [
+        {
+          "text": "Read how UX markdown, drawio and whiteboard are parsed and rendered, and what the UX graph reading holds today; name Flow A/B (Flow B: ux_render_heavy_spec and the render worker heavy spec cross render -> session graph -> worker)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a UX map file draws from the graph (source side), and a render onto a file the graph holds takes that map instead of parsing it (target side), writing what the parse wrote",
+          "state": "done"
+        },
+        {
+          "text": "UX graph reading keeps each map it read (screens, interactions, context, identities), read again once written since (DocumentsRead)",
+          "state": "done"
+        },
+        {
+          "text": "Render request carries the graph's map of the file written over (Written.held, through the worker order too); markdown, drawio and whiteboard use it, no parse of their own",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, UX and render heavy specs, commit, push, repin after ancestry check, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "fe0b438d4c6c",
+      "text": "From the main chat, with pml-web's slow graph read: the Clean Engineering code reader takes time with the square of a big file's size. _names_a_type (code_file.py:1809) copies all the code before each bare name, and MemberAnswers._module_value (719) strips the whole file again (CodeSpan.code_of) for every module variable looked up. Together they were 80% of a 5-minute pml-web rebuild on a 5.7 MB canvas script. Main's c49c122a5 (on stable) already leaves design-canvas folders out of the scan; this card is for any other big file.",
+      "steps": [
+        {
+          "text": "Profiled: 0.24/0.48/0.97 MB generated Python 4.3/14.5/53.3 s; _names_a_type (\\bas$ regex over all code before each name, copies) and _module_value (strip + regex per name) square-of-size; also ClassModel.declares per module function",
+          "state": "done"
+        },
+        {
+          "text": "Failing unit spec: twice the names / module variables, about twice the time (red: 3.8x and 4.7x)",
+          "state": "done"
+        },
+        {
+          "text": "_names_a_type looks back without copying (openings read in one pass); module values from one stripped copy kept, assignments indexed once",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier + change's own specs (heavy/e2e deferred to card 2e38a22a22a1)",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, ancestry check, repin dev, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gear"
+    },
+    {
+      "id": "4a0382dbede3",
+      "text": "The story canvas is built by the UX practice iterating over the session's knowledge graph, with the Stories practice's nodes, and needs no project script (from the main chat, 2026-12-03; your view-inventory \u00a76). Today ProjectStoryCanvas parses the story map and ux.json itself, and each project writes a Python script that loads its own graph (pml-web's ux/design-canvas/render.py: load_working_copy force=True, run outside MCP). The script exists because ux.render_story_canvas cannot take which stories mount which production view (MOUNTED, MountedViewBundle), the ported prototype screen (its files and head), or the theme.",
+      "steps": [
+        {
+          "text": "The UX map holds the canvas's configuration as facts: theme, prototype_screen and production_views on the map, view on a screen; read and written by the json format, the slice and the map's copy (failing spec first)",
+          "state": "done"
+        },
+        {
+          "text": "ProjectStoryCanvas takes its UX map from the UX reading / the slice's graph nodes (no json.loads or JsonUxMap.parse of ux.json) and, with none handed, its screens from the map's facts",
+          "state": "done"
+        },
+        {
+          "text": "Class cards, example tables and realizations already come from names/invokes/observes edges and class nodes; the member text still read from files moves to card da62fd0aa788",
+          "state": "done"
+        },
+        {
+          "text": "ux.render_story_canvas renders any project's canvas through MCP with those facts; the template is a UX map (mockup.json), not a script; pml-web told the facts so its render.py can go",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs, commit 1a4b82826, push, ancestry check, repin dev lane, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "280246a17d86",
+      "text": "Phase 4, what is left: judged findings are saved as node violations, and the last fidelity file pattern searches give way to the graph",
+      "steps": [
+        {
+          "text": "Judged findings: a report's judgment is saved into the graph saved beside it, each finding a violation on the node at its file and line (failing spec first); the board's report and the violation history read them from there (db0295fd7)",
+          "state": "done"
+        },
+        {
+          "text": "Validate's written_folders asks the graph's placement (WrittenFiles.placed + every_file(format)); declared folders only before the graph reads the fidelity (5f997196d)",
+          "state": "done"
+        },
+        {
+          "text": "changed_artifact's _declaring and render's whiteboard lookups: left by pattern, own cards (the edit's refresh runs inside each validate, so the placement is stale when _declaring decides; whiteboards are read by no reading)",
+          "state": "done"
+        },
+        {
+          "text": "Readings place what falls back to pattern: DDD bounded-context-map.md placed (5f690d7fe); DDD claims kept (drawio/whiteboard maps unread); Stories drawio/whiteboard/thin slice/realization md (Bolt's model), CE drawio/whiteboard/nested docs, BDD realization left as own cards",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier on a clean checkout of 5f690d7fe, push, ancestry check, repin, report with the heavy and e2e specs still owed and the guardrail answers",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Violations in a file or folder from the graph: waits on Bolt's phase 3 explorer.py (NodeAnswer.node_id becomes .node), own card",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "c277e8abcfa6",
+      "text": "The UX reading places mockup html files and UX drawio and whiteboard files at their fidelity (ia or mockup), so no UX file is found by pattern",
+      "steps": [
+        {
+          "text": "Read FidelityFiles/fidelities_shown (0ce320769): every UX map file the graph read is already placed by its nodes (controls -> mockup, else ia); what fell back to pattern: a placed file the fidelity's declared paths do not name (browse-books.drawio at ia listed nowhere), and drawings/boards of other practices listed as mockups. Flow B (fidelity_file_lists_spec crosses session -> graph -> WrittenFiles)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec ux_fidelity_file_lists_spec (red 3/3): once the graph read them, ia and mockup list and hold each UX file at the fidelity its map shows, and no drawing or board that draws no UX screen",
+          "state": "done"
+        },
+        {
+          "text": "PracticeReading.places_files_by_content and holds_none_of_its_model; UX answers them (UxMapsRead keeps a file holding no map); GraphPlacement.by_content/holds_none_of; WrittenFiles lists and holds placed UX files by format, not by declared name",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of touched modules green (Quill's session_protocols red is his rename in progress); unit tier failures are load overruns and other robots' red specs; 2326745d7 pushed, dev lane repinned after ancestry check",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "4d7f40a13e27",
+      "text": "Calls shown in source come from the graph's invokes edges with a call-site line, and CallCatalog is retired (Graph app and Files app)",
+      "steps": [
+        {
+          "text": "Confirm invokes, observes and dependsOn edges carry the call-site line (named_on, StepLines) and their specs pass; Flow B per boundary named",
+          "state": "done"
+        },
+        {
+          "text": "Graph answers what a node's lines open (LinesReached: its own and every node written on its lines, a class once, no definition opening itself, in line order) for NodeSource and for the Files app's SessionFile; spec in lines_reached_spec.py, waiting on Bolt's explorer.py",
+          "state": "in_progress"
+        },
+        {
+          "text": "Graph app SourceView and Files app file-view draw those answers; CallCatalog (call-expansion.ts) deleted with every caller and spec",
+          "state": "pending"
+        },
+        {
+          "text": "Source.text keeps no regex call markers: Call, _calls_on_line, _insert_calls and every /* call: */ strip (call_links, code_file, withoutCallMarkers) deleted",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier and the change's own specs only (no heavy or e2e until the queue is finished), commit own files, pull --rebase, push, repin dev after ancestry check, report the heavy and e2e specs still owed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    },
+    {
+      "id": "59bc0c70dc70",
+      "text": "The Files and Graph apps take folds, heading anchors and link callouts from the graph's nodes and edges, not their own regexes",
+      "steps": [
+        {
+          "text": "Folds open from the session's folds, not a decorator regex (Graph and Files apps)",
+          "state": "done"
+        },
+        {
+          "text": "Markdown links read by one reader, MarkdownText.links",
+          "state": "done"
+        },
+        {
+          "text": "links edges with words, anchor and missing facts",
+          "state": "done"
+        },
+        {
+          "text": "every file a view opens a File node (graph.documents); callouts and heading folds read only nodes and edges; regexes retired",
+          "state": "done"
+        },
+        {
+          "text": "unit tier, commit by path, push, repin dev lane, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pike"
+    },
+    {
+      "id": "c1328fab93b4",
+      "text": "Links and source lines come from each node's Source instead of file walks: StoryMapLinks, ClassModelLinks, the canvas comment's file and line, NodeSpans._heading_above and a violation's source lines",
+      "steps": [
+        {
+          "text": "Find every file walk behind StoryMapLinks, ClassModelLinks, the canvas comment's file and line, NodeSpans._heading_above and a violation's source lines, and what each node's Source already holds",
+          "state": "done"
+        },
+        {
+          "text": "Flow B per boundary: failing spec first for each reader, then read the node's Source instead of walking the file",
+          "state": "done"
+        },
+        {
+          "text": "Remove the walks and every old name; fix every failing spec met",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier and the change's own specs; commit with paths, push",
+          "state": "done"
+        },
+        {
+          "text": "Ancestry check, repin the dev lane, report with heavy/e2e specs touched",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "34df4f0329df",
+      "text": "The Story UI's scope comes from the graph: a story's tests from places, a ticket's stories and an increment's stories as edges, and the default file from the file the graph read",
+      "steps": [
+        {
+          "text": "Story -> acceptance-test files from the story node's places: already so (GraphStoryMap via StoryTree.story_tests, specced in graph_story_map_spec and story_map_edits_spec); checked",
+          "state": "done"
+        },
+        {
+          "text": "Increments: increment nodes and their 'stories' edges are in the Stories reading and GraphStoryMap reads them (specced); the thin slice names stories by name only, as its format writes them",
+          "state": "done"
+        },
+        {
+          "text": "Ticket -> stories in scope by identity: idea-file Story: headings carry the story's identity mark, linked on show from the graph; StoryMap.scope and validate's CheckedGraph scope by identity; unplaced scenario-file stories keep their heading identity; existing idea files linked",
+          "state": "done"
+        },
+        {
+          "text": "Default file: open_in_session opens the story map file the graph read the epics from (StoryTree.story_map_files); OpenedStoryMap.fidelity takes the graph's placement",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, commit own files, push, repin after ancestry check, report (heavy/e2e deferred to card 2e38a22a22a1)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "da62fd0aa788",
+      "text": "Class cards' definition text and concept groups, and screen images, are facts on the graph's nodes",
+      "steps": [
+        {
+          "text": "Class description fact from the Clean Engineering and DDD readings: already a fact (description in CE graph_facts, DDD reading); class_cards reads it; verified by class_cards_spec",
+          "state": "done"
+        },
+        {
+          "text": "Member concept groups: already concept nodes and groups edges from both readings, read by class_cards; verified",
+          "state": "done"
+        },
+        {
+          "text": "Member's card line and the lines set in under it as facts (Property/Operation card_line, card_notes; failing spec first); class_cards' file reading (_member, _file_lines) deleted",
+          "state": "done"
+        },
+        {
+          "text": "Screen image a graph fact (Screen.graph_facts), kept through the slice for the canvas's thumbnails (failing spec first)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs (all spec files, 82 story tests) green but Gear's in-progress timing example; a19997795 pushed; ancestry check; dev lane repinned",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "b724fbb875ae",
+      "text": "Test runs are in the knowledge graph, and the e2e walk report (harness/e2e_review/report/report.ts) is drawn from them (from the main chat, 2026-12-03; add the walk report to view-inventory.md). The model, as the user gave it: a Test Run holds Test Results. Each result belongs to the epic, story, scenario and step it tested, by identity, and carries its screen and the rest of its result data. A run also has an explicit report. A screenshot is never put on a story or step node, so runs can be compared with the last accepted one. Test runs are not loaded with the graph, even a whole read: a node type marked on demand (a flag, false by default) is loaded only when asked for. Today the report splits each step's text key 'story \u203a scenario \u203a step' and uses run folder names, so a renamed step loses its baseline and an untested story never shows.",
+      "steps": [
+        {
+          "text": "Read the graph's node types and loading; add the walk report to view-inventory.md; name Flow A/B per boundary",
+          "state": "done"
+        },
+        {
+          "text": "Graph: a node type marked on demand (flag, false by default) is left out of every load, a whole read too, and loaded only when asked for",
+          "state": "done"
+        },
+        {
+          "text": "Test Run and Test Result nodes read from the e2e results: each result linked by identity to its epic, story, scenario and step, carrying its screen and result data; each run has its report; no screenshot on a story or step node",
+          "state": "done"
+        },
+        {
+          "text": "Walk report and story map page drawn from the test runs the graph holds (pairing by identity, untested stories shown); keyParts/groupScenarios/subEpicOf deleted with every caller",
+          "state": "done"
+        },
+        {
+          "text": "Change's specs + unit tier; pull, commit with paths (imports committed), push, ancestry check, repin; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "f5ef5e0875c4",
+      "text": "The last fidelity file pattern lookups give way to the graph: an edited file's fidelity is decided after its refresh, whiteboards and drawings are read and placed by their practice, and DDD claims are retired",
+      "steps": [
+        {
+          "text": "changed_artifact decides an edited file's fidelity after the edit's refresh, from the graph's placement (4e3b79377)",
+          "state": "done"
+        },
+        {
+          "text": "Render's _fidelity_drawing and _file_published_to find drawings and whiteboards by the graph (a3857228f)",
+          "state": "done"
+        },
+        {
+          "text": "Readings place drawio/whiteboard drawings and the thin slice (477921ab2, 1027bf3c8, d17de1a4a, bf4e004c2), BDD realizations and scenario realizations (c2b7b0956)",
+          "state": "done"
+        },
+        {
+          "text": "DDD claims retired: decided by the graph, unread files read in one refresh first (bf4e004c2, 026d86a84)",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier (every example passes; overruns pre-existing or noise), pushed, ancestry checked, dev lane repinned to 026d86a84, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "153e13a46102",
+      "text": "A session's first fidelity file listing never holds the server: the read of unread files into the graph that DDD's claims now need runs in a worker process or behind the put-off check, so board.overview and ticket.fidelity_files answer at once (kanban_tools_spec went from 15.9 s to 34.6 s after 026d86a84)",
+      "steps": [
+        {
+          "text": "Measure where a first listing's read of unread files runs and how long board.overview waits on it",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a first listing answers at once and never holds the server's thread for the read",
+          "state": "done"
+        },
+        {
+          "text": "Fix: the read goes to the graph worker or is put off, answering from what the graph already placed",
+          "state": "done"
+        },
+        {
+          "text": "Change's specs and unit tier; kanban_tools_spec back near 15.9 s",
+          "state": "done"
+        },
+        {
+          "text": "Commit by path, push, ancestry check, repin dev, report with heavy specs touched",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7da9f016ddd9",
+      "text": "Retire PracticeFormats.read for Clean Engineering and DDD code: render from code files takes its model from the graph's class model (the graph keeps more than outlines: members, signatures, relationships), and drawings read back for CE/DDD take theirs from the graph's readings (split from 4fd065b32671 step 3)",
+      "steps": [
+        {
+          "text": "Compare the graph's class model of code with the parse a render read: the graph lacked class intent, member descriptions, static flags and callees; the parse lacked fields as properties",
+          "state": "done"
+        },
+        {
+          "text": "Specs first: graph class model carries intent, descriptions, static, callees; CE/DDD formats hold the whole model of code; a render of Python code to markdown never reads the code",
+          "state": "done"
+        },
+        {
+          "text": "Render from CE/DDD code takes its model from the graph (graph_holds_code; PracticeFormats.read returns the drawn model for code)",
+          "state": "done"
+        },
+        {
+          "text": "Drawings read back for CE/DDD: split to card 1fc1dff1838a (the CE and DDD readings read no drawing; waits on Dash's drawing identities, cfc6cfb56e46)",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier green on a clean checkout (tool_calls_spec load flake fixed; overruns only under 8-way load); a478d59c5 pushed; ancestry checked; dev lane repinned to a478d59c5",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

@@ -38,3 +38,11 @@ Step 5: the cell is rewritten as `id="manage-orders/place-orders/watch-order" cd
 ## Tier that should catch it
 
 Unit: `drawio_round_trip_spec.py` / `drawio_identity_spec.py` can render a map, move a cell in the text, rename the node, and render with `previous`. No example renames a node between two renders with a kept layout, so the lookup by slug id was never exercised against a changed name.
+
+## Triage (Quill, card c91a3eabd081)
+
+- **Status:** confirmed. Reproduced at the unit tier from this file alone: a map with identities drawn, the card of `st-aaaa05` and its actor moved by hand, then the story (or its sub-epic `ep-aaaa02`) renamed and drawn again over that drawing; the card came back at the computed layout.
+- **Severity:** wrong result, silent loss of hand layout (major).
+- **Cause:** `_KeptPlaces` looked kept places up only by cell id, a path of names, which a rename or a move to another epic changes.
+- **Fix:** `_KeptPlaces.follow` learns, by the identity (`cdd_id`) each drawn node carries, which cell of the old drawing each renamed or moved node was; `place` looks a cell up under that old id, and a cell drawn under a renamed node (its stories, actor, estimate, screens) under the old path with the same tail.
+- **Test that holds it:** `cdd_guidance/practices/stories/model/drawio/drawio_identity_spec.py`, "a story map drawn again after a node was renamed" (story renamed: card and actor kept; sub-epic renamed: card kept).

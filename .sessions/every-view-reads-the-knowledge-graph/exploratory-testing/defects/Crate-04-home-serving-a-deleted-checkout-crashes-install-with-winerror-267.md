@@ -41,3 +41,12 @@ No server starts, `diagnostics.json` gets no entry for the run, and running the 
 ## Tier that should catch it
 
 Heavy: an install with a CDD_HOME whose `runtime.json` names a checkout-mode source that does not exist. Unit: *ServedCheckout.keep_pinned_current* (or *ensure*) with a fake home whose source is missing. No spec gives the home a missing source.
+
+## Triage (Wrench, card 040b4f812c35)
+
+- **Status** - confirmed (by cause; the exact WinError 267 needs the stable lane, which a linked worktree does not install into). From a worktree the install goes to the dev lane, so I gave the dev lane's home a checkout-mode `runtime.json` naming a missing folder; at 834b670f4 nothing checks it before the install writes every file and starts the server from that `source`.
+- **Severity** - blocks work, as reported.
+- **Fix** (in my area, `scripts/install.py`): a full install first asks whether the home serves a checkout on disk that no longer exists (*_served_checkout_gone*), and if so stops before writing anything, exit 2 (the refused exit), with `not installed: the cdd home <home> serves the checkout <gone>, which no longer exists; serve a checkout that exists by running python scripts/install.py --pin-runtime or --serve-from-checkout from it, then install again`. `--pin-runtime` and `--serve-from-checkout` themselves are not stopped, so the repair the message names works.
+- **Verified for real** - the dev-lane home pointing at `gone-checkout`: exit 2, that one line, the project folder left empty. Then `--serve-from-checkout` from the worktree: exit 0, the home serving the worktree, server running (stopped afterwards).
+- **Not fixed here** - *ServedCheckout.ensure* / *ServerDaemon* (harness/mcp, harness/process, outside my area) still start a server with a missing `cwd` when reached another way, such as a chat's `cdd_restart`; a check there belongs to whoever owns harness/mcp.
+- **Test** - `scripts/install_spec.py`, "an install whose cdd home serves a checkout that no longer exists".

@@ -28,3 +28,9 @@ Step 6 rewrites story-map.drawio with `label="Cancel Order"`; "Abort Order" is g
 ## Tier that should catch it
 
 Heavy (`story_map_edits_spec.py` runs a real cdd server): an example that edits the drawing by hand, saves from markdown, and checks the drawing's edit is either kept or reported. None edits the drawing between saves.
+
+## Triage (Quill, card da5f776ccd61)
+
+- **Status:** confirmed (wrong result, major: a person's edit in the drawing is overwritten without a word).
+- **Cause:** one file is read for each story map, its markdown before its drawio (`preferred_maps`, `story_map_files.py`), so the graph never reads a drawing that sits beside its markdown; the model the graph gives for `story-map.drawio` is the markdown's (step 3). A save from markdown then draws the drawing again from the markdown's names (`OpenedStoryMap._write_beside`), over the person's rename. Same cause as Prism-3 (card fff549acdb7c).
+- **Fix in hand:** waiting on the lead, since `opened_story_map.py` is on the markdown save path (Dash's area): a save refuses to draw over a drawing whose cells name an identity otherwise than the map as read before the edit, names those cells, and says to render the drawing back to markdown first (which Prism-3's fix makes take the drawing's edits).

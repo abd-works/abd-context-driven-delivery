@@ -30,3 +30,15 @@ None of these appear in `migrate`, so the agent is not told the person's links w
 ## Tier that should catch it
 
 Unit: `story_map_links_spec.py` and `markdown_story_map_round_trip_spec.py` check links drawn from a graph, but not a trip over a file whose links the person wrote with anchors to single-story files, or to a file other than the one the graph picks.
+
+## Triage (Quill, card ca31a9e44653)
+
+Reproduced in an in-process session render (story map with a link anchored at a story file that holds one story, and a story linked by hand to a `.py` spec): the trip back to markdown dropped the anchor, as reported. The cause is Prism-3's (card fff549acdb7c): the render back drew the map from the graph's model of `story-map.md`, whose links the graph works out itself, instead of reading the drawing and keeping the lines of the markdown it writes over. Commit 686352217 fixes both: the drawing is read itself, and each heading whose words are unchanged comes back as the person wrote it, link included (`ReplacedOutline`).
+
+- **10 `#story-` anchors dropped:** confirmed, minor (a person's line rewritten silently). Fixed by 686352217. The graph linking a single-story file without an anchor (`GraphStoryLinks`) is by design for links it writes; it no longer writes over the person's.
+- **Push Work From Chat Bar pointed from `session_to_main_spec.py` to its story test:** confirmed, same cause, fixed: the person's link is kept on a trip.
+- **View Fidelity Files pointed at the chat bar's story test:** the trip keeps the person's link now. Which file the graph picks is works as intended given the data: two story files carry `## Story: View Fidelity Files <!-- id:st-4chx4j -->`, one identity in two files, which is the copied-identity case of Scout-4 (Dash, card ebd534c908de), not a render defect.
+- **6 stories gaining a link:** works as intended as a question of links, but a trip that only reads the drawing back no longer adds them; the story map's tools add them when they save.
+- **Nothing in `migrate`:** nothing is replaced now, so nothing is listed.
+- **Test that holds it:** `cdd_guidance/practices/stories/story_map_drawing_rendered_back_heavy_spec.py`, "with nothing changed" (anchored single-story link and a hand link to a `.py` file; red before 686352217, green after).
+- **Found on the way (not fixed):** a story map with no front matter comes back from the trip wrapped in the discovery document (front matter, `---` and a stock "Scope boundary" section the person did not write); seen before and after the fix.

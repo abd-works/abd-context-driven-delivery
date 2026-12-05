@@ -33,3 +33,17 @@ The answer names six foreign checkouts (`abd-cdd-cached-knowledge-graph-t`, `abd
 ## Tier that should catch it
 
 Unit (kanban, with *MockGit*): no example has a session whose recorded worktree is not in `git worktree list`. Heavy would show it with a real `git clone`.
+
+## Triage (Sparky, card e50b34df6abc)
+
+**Status:** confirmed. **Severity:** wrong result, and a hazard: a close, move or validate on such a ticket would act on another repository's checkout.
+
+**Cause:** `SessionCheckout.own_worktree` (space/session/session_checkout.py) took the folder `session.json` records as the session's worktree whenever that folder existed on disk. It never asked git whether this repository has that worktree. The session's work folder, and with it the reports folder, the board's report links and the violation counts, then pointed into the other checkout.
+
+Reproduced at unit tier with *MockGit*: a session whose record names an existing folder that git does not list took that folder as its checkout root and work folder.
+
+**Fix:** a recorded worktree is the session's only while git lists it among this repository's worktrees (`CheckoutWorktrees.has`). Otherwise the session finds its worktree by its branch, as before, or has none, and its work stays in its record folder.
+
+**Tests:**
+- Unit, `space/session/session_spec.py`, "whose record names a worktree that is another repository's checkout". It was red before the fix: the checkout root and work folder were the foreign folder.
+- `space/session/files/session_files_spec.py` had made its worktree by recording a folder alone. It now registers the worktree with *MockGit*, as a real ticket's worktree is.

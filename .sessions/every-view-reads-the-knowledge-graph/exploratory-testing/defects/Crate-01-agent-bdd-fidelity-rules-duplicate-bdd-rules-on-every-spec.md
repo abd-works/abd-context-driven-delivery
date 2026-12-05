@@ -29,3 +29,18 @@ Also with `--ide Cursor`: the upgrade writes `rules/practices/agent-bdd/agent-bd
 ## Tier that should catch it
 
 Unit: an installer spec that installs a practice built on another (AgentBdd on Bdd) and checks no two rules files share both body and paths. No test checks that a subclassed practice's inherited fidelities are published with their own scope.
+
+## Triage and fix (Bolt, card 1b0cab750653)
+
+- **Status:** confirmed. **Severity:** wrong result (each BDD fidelity rule loaded twice for every spec file).
+- **Reproduced** at unit tier: installing Agent BDD's and BDD's rules through a real `RulesInstallation` writes `agent-bdd/agent-bdd-{behavior,development,hardening,realization}.md` beside `bdd/bdd-*.md`.
+- **Root cause:** Agent BDD's document writes no fidelity rules, so each fidelity reads its rules section from BDD's document (`AssetLocation._extract_section`, `based_on`), and `RulesInstallation` wrote that section again under Agent BDD's name, with BDD's `paths:`.
+- **Fix:** `harness/markdown/markdown.py`: `AssetLocation.is_read_from_built_on` says a section comes from the document of the practice its owner builds on, its own document writing none; a collection read that way carries it (`MarkdownCollection.is_read_from_built_on`). `harness/installation/files.py`: `RulesInstallation.write` writes no rules file for such a collection, since the practice built on installs it under its own name and scope. Agent BDD's own shared rules (`agent-bdd.md`, scoped to agent specs) are still written. An upgrade removes the four old files, as an install removes everything the last one recorded before it writes.
+- **Test:** `cdd_guidance/practices/agent_bdd/agent_bdd_spec.py`, "with its rules installed beside BDD's" (red before: the four `agent-bdd/agent-bdd-*.md` files).
+- **Not changed:** the four `practices-agent-bdd-agent-bdd-*` fidelity skills and MCP tools stay, with BDD's descriptions. They run Agent BDD's own `generate_output`, so they are not plain copies; saying they are for agent specs means writing Agent BDD's own fidelity overviews in `agent_bdd.md`, a guidance change for whoever owns that practice.
+
+## Follow-up (Bolt, card 95c9434b40a7, commit 6fbb92fd9)
+
+- The agent-bdd fidelity skills and MCP tools now carry Agent BDD's own descriptions: `agent_bdd.md` has a Fidelities block with an Overview of its own for each fidelity (hardening had none at all and was listed as "overview").
+- A fidelity block that gives no settings, in a practice built on another, takes them from the same block of that practice's document (`GuidanceCollection.child`, `PracticeGuidance.built_on_block`), so Agent BDD keeps BDD's stage, formats and outputs, and its guidance, scaffold and rules stay BDD's; no Agent BDD fidelity rules file is installed, as before.
+- Test: `agent_bdd_spec.py` "with a fidelity's skill and tool described" (red before: behavior described as BDD's).

@@ -30,3 +30,15 @@ A lead who pastes a ticket's stage-head validate command into a chat that has an
 ## Tier that should catch it
 
 Unit/story tier for validate-fidelity-outputs-on-board: the specs call validate in a chat whose open session is already the ticket's, so the `session=` argument is never the deciding one. An example where the call's open session differs from the named one would catch it.
+
+## Triage and fix (Bolt, card 5cd3b1359942)
+
+- **Status:** confirmed. **Severity:** wrong result.
+- **Root cause:** `GuidanceAction.for_call` (`harness/guidance_actions/guidance_actions.py`) took the session only from a `session=` inside the guidance text, which is how the board's command passes it. A call that passed the same session.json as an argument of its own, `"session": ".sessions/ledger-shop/session.json"`, fell through to the chat's open session (main). `AgentToolSet.session_for` honours that argument, but GuidanceAction overrides it to return the session the action was made for, so it never applied to guidance actions.
+- **Fix:** `for_call` now works in the session the guidance text names, else the session whose session.json the call names in `session` (`_session_file_argument`), else the chat's open session. A named session that is not there fails the call, as the board command's does.
+- **Test:** `harness/guidance_actions/guidance_actions_spec.py`, "with a ticket's session that a board command names" > "should work in that session when the call names its session.json beside the guidance" (red before: worked in `main`).
+- **Not changed:** the published schema of the guidance actions still lists no `session` property (its `additionalProperties` is false); the server accepts the argument anyway, as this run showed. The board's own command keeps `session=` inside the guidance text, which already worked.
+
+## Follow-up (Bolt, card 95c9434b40a7, commit a9d16a2a6)
+
+- The guidance actions' published schema now lists `session` (not required): a toolset's `call_parameters` join every tool's published schema without being handed to the tool, and `GuidanceAction` declares `session`. Test: `guidance_actions_spec.py` "a guidance action's tool that takes the call it serves" (3 examples).

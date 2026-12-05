@@ -40,3 +40,10 @@ The graph has a parent-to-child chain deeper than Python's recursion limit (the 
 ## Tier that should catch it
 
 Heavy: the graph specs and `report_within_spec.py` use small graphs; nothing runs `return_nodes` with `paths` over a repository-sized graph. A unit example with a 1,500-node child chain would catch the recursion.
+
+## Triage (Gauge, card d81edcc29f06)
+
+- **Status:** confirmed. **Severity:** blocks work.
+- **Reproduced** on a generated fixture rather than the 20-minute whole-repository validate: one class owning 2,000 operations, each invoking the next (`harness/graph/node_filter_spec.py`). `Filter.collect` raised the same `RecursionError` from `_FilterWalk.visit` (line 288, repeated 977 times). The chain is real in this repository's graph: an operation's `invokes` group holds the operation it calls, whose own group holds the next, so the explorer tree runs as deep as the longest call chain. `NodeTree.populate` already walks it with its own stack; the filter's walk did not.
+- **Fix:** `_FilterWalk.visit` walks with its own stack of child iterators and one shared chain of ancestors, in the same depth-first order, each node once.
+- **Test that holds it:** unit, `harness/graph/node_filter_spec.py` (collects the last of 2,000 chained operations by path, and every operation once by type). Heavy at full size, left for the end: `harness/graph/graph_build_heavy_spec.py` should call `return_nodes({"paths": [...]})` on the whole working copy's graph.

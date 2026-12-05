@@ -33,3 +33,9 @@ Heavy: `render_saves_beside_source_heavy_spec.py` renders a small story map whos
 ## Also seen on the way back (Prism, same root)
 
 Rendering `.context/story-map.drawio` back to markdown over `.context/story-map.md` (`render.render {"guidance":"stories-story-map","format":"markdown","paths":".context/story-map.drawio"}`) takes both sub-epics, 134 lines (old lines 358-491), out of their place under Move Work Forward On Session Board and puts them at the end of the file under `## Kept from this file, no longer in the model`, and its `migrate` lists every one of those lines as no longer in the model. One trip through draw.io and back moves two live sub-epics out of the story map; the scenario "Keep the words a story map's drawing cannot hold" says the file comes back "as the person wrote it".
+
+## Triage and fix (Bolt, cards 2fda74a151b7 and 6b4bfbcece20)
+
+- **Status:** confirmed. **Severity:** blocks work (live stories listed for deletion, actor cells dropped). Same root and same fix as Scout-10; the full root cause, fix and test are in `Scout-10-show-deletes-two-epics-from-real-story-map.md`, "Triage and fix".
+- In short: the screen spec reader read each nested `test.describe` (a scenario) as a story, and an epic took its place from the first story under it even when only code held that story, so See Work On Session Board and Steer Ticket Sessions were placed in their ui specs and the graph-drawn map of `story-map.md` lacked them. Both are fixed in the Stories reading; the graph-drawn map of this repository now holds every epic the markdown holds.
+- The render back to markdown seen on the way back reads the same graph, so it no longer moves the two sub-epics under "Kept from this file". Not re-run end to end here (unit tier only, per the standing rules); heavy `render_saves_beside_source_heavy_spec.py` with a screen spec beside the map is still worth adding.

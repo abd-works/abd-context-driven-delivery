@@ -32,3 +32,11 @@ No pattern for web domain access / architecture installed; diagnosis green, `too
 ## Tier that should catch it
 
 Unit: a *ProjectGuidelines* spec with a config naming a guideline no class has, expecting it to be reported (`unknown` or similar). Specs only test names that exist.
+
+## Triage (Wrench, card 05d90f80370c)
+
+- **Status** - confirmed. Reproduced in `C:\dev\_hardening\every-view\wrench` with main's config (bed8e8e59) in a project folder: at 834b670f4 *ProjectGuidelines.chosen* skips a listed name that matches no guideline, and nothing reads the list for such names.
+- **Severity** - wrong result, as reported.
+- **Fix** - *ProjectGuidelines.not_found(toolsets)* answers each name the project's own list writes that matches no guideline (shipped or the project's own) and no toolset class's name (a practice such as `ddd`), each a *GuidelineNotFound* whose notice names the config and the name and, for a guideline CDD renamed (`RENAMED_GUIDELINES`: `cdd_web_domain_access` to `cdd_architecture`), the name to write instead; otherwise "correct or remove it". *InstallRun* prints each for a run of every toolset, keeps them in `warnings`, and *InstallDiagnosis* reports them and is at least yellow.
+- **Verified for real** - install into a project holding main's config: exit 0, the line `...\oldcfg\.context\config.json lists the guideline cdd_web_domain_access, which CDD renamed cdd_architecture; write cdd_architecture in its place, or nothing of it is installed` printed, `diagnostics.json` yellow with that line in its report. This repository's own config gives no warning.
+- **Tests** - `harness/installation/project_guidelines_spec.py` ("that lists a guideline CDD renamed and one CDD never had", "that lists no guidelines of its own"), `harness/installation/install_diagnostics_spec.py` ("with a warning the install gave"), `harness/installation/installer_spec.py` ("the installer of a project whose config lists a guideline CDD renamed").

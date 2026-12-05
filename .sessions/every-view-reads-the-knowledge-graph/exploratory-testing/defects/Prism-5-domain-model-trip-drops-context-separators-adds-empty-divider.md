@@ -39,3 +39,12 @@ The markdown comes back as written (front matter, sources, invariants, notes, ca
 ## Tier that should catch it
 
 Unit: `domain_model_layout_spec.py` / `format_trip_spec.py` trip a domain model, but the fixture they compare has no `---` between contexts and no class without operations, or compares models rather than text.
+
+## Triage and fix (Bolt, card 370c7440843f)
+
+- **Status:** confirmed. **Severity:** cosmetic.
+- **Reproduced** in process: the DDD markdown adapter loses both on a plain read and write of the file (`MarkdownBoundedContextMap().parse(text).save()`), with no drawing involved; the draw.io trip only inherited it. Clean Engineering's own render of the same file kept it.
+- **Root cause:** (1) the map read a `---` above a context heading as nothing and wrote contexts with no rule between them; (2) DDD's card writer (`ClassCard.lines_of`) always wrote `----` under the properties, whether or not the card had operations or its document wrote one.
+- **Fix:** `cdd_guidance/practices/ddd/model/markdown/nodes.py`: the map records whether its document writes a `---` rule above each context after the first (`BoundedContextMap.rules_between_contexts`) and writes it back; `ReplacedDocument.give_its_words` hands it to a map read from a drawing. `class_cards.py` / `building_blocks.py`: each card records whether its document wrote `----` with no operations below it (`DomainClass.divides_no_operations`), kept through a drawing by `take_words_from`; `ClassCard` takes `divides_no_operations` (default true, so Clean Engineering's cards are unchanged). A card the file never held follows the template: no `----` under a value object with no operations.
+- **Test:** `cdd_guidance/practices/ddd/model/markdown/replaced_document_spec.py`, "a domain model whose contexts a rule separates, with a value object that has no operations": read and written again, and drawn in draw.io and rendered back onto its file, both give the file as it was (red before). The existing `format_round_trip_spec.py` example whose fixture writes `----` under a value object with no operations still passes.
+- **Checked:** the bookshop domain model of the steps above and `ddd/model/_examples/trip/domain-model.md` both come back identical through draw.io, with the file there and with it deleted first. DDD and Clean Engineering model specs, format_trip_spec, render specs: 1178 green.

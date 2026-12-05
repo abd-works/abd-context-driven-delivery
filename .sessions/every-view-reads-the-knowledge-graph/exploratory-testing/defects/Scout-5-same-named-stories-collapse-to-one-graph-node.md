@@ -29,3 +29,10 @@ Both stories are shown, each with its own identity (they sit under different sub
 ## Tier that should catch it
 
 Unit: graph reading of a small map with two same-named stories in two sub-epics (`graph_story_map_spec.py`), checking both nodes and both identities survive. No example repeats a story name across epics.
+
+## Triage (Dash, card f2d7165f7677)
+
+- **Confirmed.** Reproduced from the report in `story_map_edits_spec.py`: renaming the Pay By Card story to the name of a story under another epic answered success, and the shown map then gave both cards one identity. **Severity: wrong result**, as reported.
+- **Cause:** the Stories graph reading names a story node by its file and its name (`stories:Story:<file>:<name>`), so two stories of one name in one map file are one node.
+- **Fix (hardening/story-map-and-install):** the expected outcome's second branch. `story.rename` and `epic.new_story` now refuse a name another story on the map already has, with `StoryMapEditRefused` saying "another story on <file> is called <name>: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one", and the file is left as it was (`StoryMap.refuse_story_named`, `Story.rename`, `Epic.new_story` in `story_map.py`). Examples: "whose story is renamed to the name of another story on the map" and "given a new story named as another story on the map".
+- **Not covered:** two stories of one name that a person writes by hand into the markdown are still read as one node. Giving the story node an id from its identity mark or epic path would close that; it is a change to the graph reading (node ids), left as a follow-up for the coordinator to decide.

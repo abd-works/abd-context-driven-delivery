@@ -18,3 +18,11 @@ Each answers in 0.15-0.3 s with `"checked": [], "put_off": "the session's graph 
 
 ## Tier that should catch it
 Unit: a `changed_artifact` spec with the graph held by another call and a path outside the roots / empty path.
+
+## Triage (Gauge, card 7b5dc712c94f)
+
+- **Status:** confirmed. **Severity:** misleading message (and a silent failure into session.err).
+- **Reproduced** on the seeded checkout-flow project with another call holding the graph's changing lock (`GraphChanging` in the spec): `../notes.md` answered the put-off message, `""` answered it too and failed later in the put-off thread.
+- **Cause:** `ChangedArtifact.check` took or put off the graph before it looked at the path.
+- **Fix:** `check` first works out the path (`_in_roots`): an empty path is refused at once with `EmptyPathNamedError`, as with the graph free; a path outside the roots is answered at once, checked by none, put off for nothing. A path under the roots that is not there is still put off, since after Ripple-4 the graph must drop what it read from it, and the message now says so ("the path is not there, so the graph drops what it read from it once that change ends") instead of promising a check.
+- **Test that holds it:** unit, `space/session/validation/changed_artifact_spec.py` "that arrives while another call is changing the session's graph, naming a path no check needs the graph for". No heavy spec is needed: nothing here grows with the graph.

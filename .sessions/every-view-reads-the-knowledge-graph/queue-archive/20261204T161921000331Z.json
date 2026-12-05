@@ -1,0 +1,298 @@
+{
+  "chat": "c02a64d3-e05b-4eb1-831b-3fa764ac3137",
+  "taken_off": "2026-12-04T16:19:21.000331+00:00",
+  "prompts": [
+    {
+      "id": "4fd065b32671",
+      "text": "Retire PracticeFormats.read and parse: BDD, sketches, thin slices, scenario files, the render worker's drawn_from_order and text content handed to render all take their model from the graph",
+      "steps": [
+        {
+          "text": "List every remaining caller of PracticeFormats.read and parse (6ccb64bc7)",
+          "state": "done"
+        },
+        {
+          "text": "BDD formats answer drawn_in from the graph's BDD reading (fb6819259)",
+          "state": "done"
+        },
+        {
+          "text": "Render from files takes its model from the graph for every practice: Stories 509007b2f, 033d83771, 047c61978; CE/DDD code a478d59c5; CE/DDD drawings 46ee2a54d",
+          "state": "done"
+        },
+        {
+          "text": "PracticeFormats.read kept as file-text conversion (hidden documents, sketches, Stories boards, UX canvas pages, CE own-code check, worker order); listed as exceptions on 2e38a22a22a1",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier green (594/596, budget-only), pushed; no repin (dev lane is pml-web's)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "4db0ea1b4caa",
+      "text": "Delete the old model parsers: every parser outside the graph's own readings (MarkdownStoryMap().read_folder used by views, JsonUxMap().parse outside the UX reading, DomainTermLinks, StoryMapLinks, ClassModelLinks, CallCatalog, heading and link regexes, any adapter parse a view or render calls) is deleted with every caller, so views and renders can only take their model from the graph",
+      "steps": [
+        {
+          "text": "Survey each named parser: CallCatalog gone (Nova); StoryMapLinks and ClassModelLinks only write the graph's NodeLinks/node_place; read_folder used only by the Stories reading (stays) and spec fixtures; JsonUxMap().parse only in canvas spec fixtures; what is left: Story UI save parse, DomainTermLinks in the markdown writer, PracticeFormats.read file text, example and fixture parses",
+          "state": "done"
+        },
+        {
+          "text": "Story UI save takes the map as read from the Stories reading (kept per file, read again once written since); ProjectStoryFiles.opened deleted with every caller (spec first)",
+          "state": "done"
+        },
+        {
+          "text": "DomainTermLinks folded into the Stories reading (each story's term targets a fact the graph gives the part); deleted from the markdown writer with every caller (spec first)",
+          "state": "done"
+        },
+        {
+          "text": "PracticeFormats.read file text: fold or delete each use (kept document, sketches, Stories boards, UX pages beside, CE own-code check, worker order); examples and fixtures (graph_view_examples, pack_orders, story_channel) take maps from the graph; stale docs fixed; what must stay listed with its reason",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, commit by path, pull --rebase, push; report heavy/e2e specs touched; no repin unless the lane check allows",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "2e38a22a22a1",
+      "text": "Prove the ticket done: a spec checks that no view or render module calls a model parser of its own, with every exception listed and justified as format conversion",
+      "steps": [
+        {
+          "text": "After Bolt [4db0ea1b4caa] deleted the old parsers: confirm none is left (search), and list in one place any file-text read still kept, each with its reason",
+          "state": "done"
+        },
+        {
+          "text": "Every view-inventory.md (ii) entry marked done with its card and commit",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier",
+          "state": "done"
+        },
+        {
+          "text": "Heavy and e2e specs the robots named (see the interruption steps below), once; fix what breaks",
+          "state": "done"
+        },
+        {
+          "text": "Describe on-demand node types in harness/graph/.context/module-context.md; add TestRun/TestResult to the Stories CE model and graph schema docs; fix the stories module-context.md line about paths a read gives",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] From Bolt [4db0ea1b4caa]: run switch-files-app-between-files-and-graph and explore-graph-in-files-app story.ui e2e specs, and heavy/e2e specs saving through the Story UI (OpenedStoryMap) or rendering scenarios files",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] From Sparky [2e47a285c1f7]: run pattern overlay and graph build heavy specs, validate, catalog generator, installer, templates_and_rules, plugin install and agent_bdd heavy specs, kanban_app_install e2e; reinstall on the lane pml is not on so the installed skills become patterns-cdd-architecture",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "d221d526716e",
+      "text": "Retire PracticeFormats.read for Stories: render from files takes story tests on their map, thin slice lanes and scenarios on their map from GraphStoryMap, not StoriesFormats.read's three readers (split from 4fd065b32671 step 3)",
+      "steps": [
+        {
+          "text": "Failing specs: renders from story tests, scenarios files and a thin slice draw the graph's story map (stories_formats_spec, red 6/8)",
+          "state": "done"
+        },
+        {
+          "text": "GraphStoryMap.on_their_map; StoriesFormats.drawn_for and draws_from_graph",
+          "state": "done"
+        },
+        {
+          "text": "Thin slice lanes from GraphStoryMap's increments; read_with; worker key",
+          "state": "done"
+        },
+        {
+          "text": "StoriesFormats.read and its three readers deleted with every caller",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier green; 509007b2f, 033d83771 and plugin-install fix 8f67b97bb pushed; no repin (dev lane is pml-web's, per the person)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "cfc6cfb56e46",
+      "text": "DDD drawings carry context and aggregate identity: ContextCell and AggregateCell write and read identity (DrawIOModule.from_cell reads IDENTITY_FIELD), AggregateViewPage.enclose passes identity= to page.add, and whiteboard module element ids end in the identity, so a DDD drawing merges and links by identity like every other format (left from bd4e8e490e96 step 4)",
+      "steps": [
+        {
+          "text": "Failing spec: a drawio bounded-context map round-trips each context's and aggregate's identity (Flow B)",
+          "state": "done"
+        },
+        {
+          "text": "ContextCell/AggregateCell take identity when drawing; DrawIOModule.from_cell reads IDENTITY_FIELD; cells read identity into the map (also fixed: context cells were read as title text, kind=boundedContext; ends in text;)",
+          "state": "done"
+        },
+        {
+          "text": "AggregateViewPage.enclose passes identity= to page.add for context and aggregate containers; read back from them",
+          "state": "done"
+        },
+        {
+          "text": "Whiteboard module element ids end in the identity; whiteboard map reads it back",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier: ddd_spec put-off claim race fixed (9/12 parallel runs red, now 12/12 green); 13 files over budget only, varying per run under load; commit by path, pull --rebase, push, repin dev lane",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "1fc1dff1838a",
+      "text": "Drawings read back for Clean Engineering and DDD take their model from the graph's readings (split from 7da9f016ddd9 step 4): today the CE and DDD readings read no drawio or whiteboard drawing (the graph reads a drawing from the document beside it), so a render of a drawing back to markdown or code parses the drawing text. Give each reading a keeper of the model each drawing holds, read again once written since (DocumentsRead, as UxMapsRead does), its classes, contexts and aggregates linked to their nodes by the identity drawings now carry (Dash's cfc6cfb56e46); set graph_reads_drawings and graph_holds_whole_model for the drawings kept; GraphClassModel and GraphDomainMap draw them; DddFormats.drawn_order/drawn_from_order must hand a worker a drawing's map without parsing the drawing as markdown. Wait for cfc6cfb56e46 to land first.",
+      "steps": [
+        {
+          "text": "Read DocumentsRead/UxMapsRead and how CE and DDD readings place drawings; Flow B",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: CE and DDD drawn_from_graph_spec (6+6)",
+          "state": "done"
+        },
+        {
+          "text": "DrawingsRead keeps each drawing's model, read again once written since, linked by identity; graph_reads_drawings and graph_holds_whole_model set",
+          "state": "done"
+        },
+        {
+          "text": "GraphClassModel/GraphDomainMap draw kept drawings; drawn_order/drawn_from_order hand places by identity (IdentityPlaces, read_from_drawing); heading anchor ignores identity mark",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier 594/597 (3 budget-only); 46ee2a54d pushed; no repin (dev lane is pml-web's)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "892cefaa3c73",
+      "text": "Fix CDD defect https://github.com/abd-works/abd-context-driven-delivery/issues/135: an after-edit check (session.check_changed_artifact) passes the put-off gate once, then waits 10+ minutes on the graph's lock behind a put-off check doing a whole read of a stale graph. Report: .sessions/every-view-reads-the-knowledge-graph/debug/debug-20261204T055849.md",
+      "steps": [
+        {
+          "text": "Read the report, ChangedArtifact.check/check_now/_read_as_edited, PutOffChecks and GraphReads._refresh/_rebuild_stale; name Flow A/B",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: a check whose lock is taken between its two refreshes answers put off and never blocks; with the graph stale, an after-edit check reads only the edited files (red 3/3, then green)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: check holds the graph's lock for the whole check, taken without waiting (WaitedLock.take_if_free); stale graph refresh reads only its own files (keeps_stale)",
+          "state": "done"
+        },
+        {
+          "text": "Change's specs (53) and unit tier green on a clean checkout",
+          "state": "done"
+        },
+        {
+          "text": "PAUSED: committed locally fd3f21e63 (rebased c1376124c, unpushed); left: reset onto c1376124c keeping Dash's practice_formats edit, push, ancestry check, repin, comment and close #135",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "9220a17e3d48",
+      "text": "Define the CDD architecture pattern: the components of a CDD practice and how they relate (practice guidance class and its markdown, YAML header and schema, model code with format renders, transformers and typed generators, knowledge graph reading, web and MCP access), and the rules that keep them consistent (one way to load, save and render, one way to reach the model from the web)",
+      "steps": [
+        {
+          "text": "Read what exists: patterns/cdd_web_domain_access (overlay, access facts, DDD rules and schema), lern overlay, Pattern/GraphOverlay, builders/create_practice_guidance (md rules, templates, car_chronicle), and every caller of both",
+          "state": "done"
+        },
+        {
+          "text": "Components of a CDD practice and how they relate: node types and edges (practice class, document, fidelity header, node schema, rules, formats and adapters, reading and its keepers, graph model, typed generator, MCP toolset, view)",
+          "state": "done"
+        },
+        {
+          "text": "Consistency rules, based on this ticket's fixes: one way to load (the reading), save (render / node lines), render (PracticeFormats from the graph), reach the model from the web (MCP tool, generated adapter, session graph); which are checked and which judged",
+          "state": "done"
+        },
+        {
+          "text": "Fold plan for card 2e47a285c1f7: new patterns/cdd_architecture, what moves from the builder and the old pattern, every caller to update, nothing kept under the old names",
+          "state": "done"
+        },
+        {
+          "text": "Report the design to the coordinator for the person, before building",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "2e47a285c1f7",
+      "text": "Build the CDD architecture pattern overlay: fold patterns/cdd_web_domain_access and builders/create_practice_guidance into one pattern with graph nodes, edges and checked rules for the CDD architecture, deleting the old builder and pattern names",
+      "steps": [
+        {
+          "text": "Failing specs: CddArchitecture registers as pattern cdd_architecture (Python format), its overlay adds the architecture nodes and edges on Clean Engineering, and each checked rule fails its failing example and passes its repaired one",
+          "state": "done"
+        },
+        {
+          "text": "patterns/cdd_architecture: md (components, edges, rules, guidance from the builder and the web access pattern), draw.io diagram, overlay, facts, schema/rules yaml, rules; builder templates and car_chronicle moved in",
+          "state": "done"
+        },
+        {
+          "text": "Delete builders/create_practice_guidance and patterns/cdd_web_domain_access with every caller, spec, config and doc; no old names left",
+          "state": "done"
+        },
+        {
+          "text": "Validate the repository against the new rules and list what it finds; reinstall only on the lane pml is not on",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, commit by path, pull --rebase, push, report heavy/e2e specs touched",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Validate only the guidance code (cdd_guidance practices, patterns, actions; harness/guidance, guidance_actions; views and renders reaching practice models), not the whole repository",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "6a7e919ad0a4",
+      "text": "Agent BDD takes its fidelities from BDD: declare it in the code, and have practice-has-its-document accept a practice whose fidelities come from the practice it builds on",
+      "steps": [
+        {
+          "text": "Specs first, seen red: AgentBdd subclasses Bdd; a graph holding Bdd and AgentBdd makes one reading per reading class, so AgentBdd shares BDD's reading and formats; practices.of(Bdd) is the BDD practice itself; the catalogue lists AgentBdd under its own name and slug; the architecture rules spec takes 'builds on' from a subclass (class AgentWidget(Widget)), with the three Fidelities cases",
+          "state": "done"
+        },
+        {
+          "text": "Mechanism: AgentBdd(Bdd) with the session-Bdd property deleted and every caller changed; the graph makes a practice reading once per reading class and a subclass shares its parent's reading and formats; a practice reads a section its own document lacks from its parent practice's document; the catalogue card is the class's own",
+          "state": "done"
+        },
+        {
+          "text": "cdd_architecture overlay: a practice class that subclasses another practice gets a buildsOn edge and its parent's document sections; practice-has-its-document reads Fidelities from the parent; schema, md and docs updated",
+          "state": "done"
+        },
+        {
+          "text": "Scoped validate over the guidance code: the agent_bdd finding is gone",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier on a clean worktree, commit by path, rebase, push, report (card 6a7e919ad0a4, Sparky)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}
