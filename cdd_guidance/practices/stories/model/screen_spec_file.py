@@ -1,11 +1,15 @@
 """ScreenSpecFile. A screen spec in TypeScript or JavaScript (``*.story.ui.spec.ts``, ``*.story.ui.spec.js``) read as
 the code of its stories' scenarios.
 
-A screen spec does what a person does on a page: each ``test.describe('Story', ...)`` is one story, and each
-``test('Scenario', async ({ page }) => { ... })`` inside it one of its scenarios, written as code with no step words. Its
-steps are read from the test's statements: those that only seed the fixture before anything happens are its Givens,
-those that check what the page shows (``expect(...)``) its Thens, and the rest its Whens. Each step's text is the first
-line of its first statement, and its body the statements it is made of, so it is linked to what they call.
+A screen spec does what a person does on a page: each ``test.describe('Story', ...)`` at the top of the file is one
+story. Inside it, each ``test('Scenario', async ({ page }) => { ... })`` is one of its scenarios, written as code with no
+step words: its steps are read from the test's statements, those that only seed the fixture before anything happens
+its Givens, those that check what the page shows (``expect(...)``) its Thens, and the rest its Whens, each step's text
+the first line of its first statement and its body the statements it is made of, so it is linked to what they call.
+A ``test.describe('Scenario', ...)`` nested in the story's is one of its scenarios too, written a step to a test: each
+``test('Then the page says so', ...)`` is one step, its keyword the test name's first word and its text the rest, as the
+board's screen specs write them. A nested describe is never a story of its own, so a scenario's name never stands on
+the map as a story under the sub-epic whose folder holds the spec.
 """
 
 from __future__ import annotations
@@ -32,6 +36,9 @@ _TEST = re.compile(r"\btest\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
 _CHECK = re.compile(r"\bexpect\s*\(")
 _SEED = re.compile(r"\b(?:write|seed|reset)\w*\s*\(")
 _KEYWORDS = {StepType.GIVEN: "Given", StepType.WHEN: "When", StepType.THEN: "Then"}
+# The step words a test of a nested describe opens its name with, and the phase each starts.
+_PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
+_STEP_WORDS = {*_PHASES, "and", "but"}
 
 
 @dataclass
@@ -55,16 +62,51 @@ class ScreenSpecFile(StoryFile):
         return BracketStructure(self.text)
 
     def _stories(self) -> list:
-        """The stories the file describes, each with a scenario for each of its tests."""
+        """The stories the file describes at its top, each with a scenario for each of its tests and each describe
+        nested in it."""
         story_class = self.model.story_class
         stories: dict[str, object] = {}
-        for describe in _DESCRIBE.finditer(self.text):
+        for describe, _ in self._outermost(_DESCRIBE, self.text, 0):
             story = stories.setdefault(describe.group("name"), story_class(describe.group("name"), len(stories) + 1))
-            for test in _TEST.finditer(self._brackets.braced(describe.end() - 1) or ""):
-                scenario = self._scenario(story, test)
-                scenario.source = self._lines_of(describe.end() + test.start())
+            body = self._brackets.braced(describe.end() - 1) or ""
+            nested = list(self._outermost(_DESCRIBE, body, describe.end()))
+            calls = [(match.start(), self._described_scenario, match) for match, _ in nested]
+            calls += [
+                (match.start(), self._scenario, match)
+                for match in _TEST.finditer(body)
+                if not any(inner.end() <= match.start() < end for inner, end in nested)
+            ]
+            for start, read, match in sorted(calls, key=lambda call: call[0]):
+                scenario = read(story, match)
+                scenario.source = self._lines_of(describe.end() + start)
                 story.scenarios.append(scenario)
         return list(stories.values())
+
+    def _outermost(self, pattern: re.Pattern, text: str, offset: int):
+        """Each call of pattern in text that no earlier one of them holds in its callback, with where in text its callback
+        closes; text starts at offset of the file."""
+        end = -1
+        for match in pattern.finditer(text):
+            if match.start() < end:
+                continue
+            close = self._brackets.closing_bracket(offset + match.end() - 1)
+            end = (close - offset) if close is not None else len(text)
+            yield match, end
+
+    def _described_scenario(self, story: "Story", describe: re.Match) -> "Scenario":
+        """The scenario a describe nested in story's names, a step for each of its tests: the test name's first word
+        is the step's keyword, a chained And taking the one before it, and the rest its text."""
+        scenario = story.scenario_class(name=describe.group("name"), sequential_order=len(story.scenarios) + 1)
+        body = BracketStructure(describe.string).braced(describe.end() - 1) or ""
+        phase = StepType.GIVEN
+        for order, test in enumerate(_TEST.finditer(body), start=1):
+            keyword, _, text = test.group("name").partition(" ")
+            phase = _PHASES.get(keyword.casefold(), phase)
+            made = scenario.step_class(text if keyword.casefold() in _STEP_WORDS else test.group("name"), phase, order)
+            made.keyword = keyword if keyword.casefold() in _STEP_WORDS else _KEYWORDS[phase]
+            made.body = CodeBody(BracketStructure(body).braced(test.end() - 1) or "", self.model.language)
+            scenario.steps.append(made)
+        return scenario
 
     def _lines_of(self, at: int):
         """Where the test call that starts at the offset at of the file is written: its line, counted from 1."""
