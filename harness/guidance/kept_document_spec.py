@@ -11,7 +11,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
-from cdd_guidance.actions.render.kept_document import ExistingFileUnreadable, KeptDocument
+from harness.guidance.kept_document import ExistingFileUnreadable, KeptDocument
 from harness.markdown.format import Format
 
 NOTE = "Ask Dana before changing this"

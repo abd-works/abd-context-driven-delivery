@@ -14,7 +14,7 @@ from harness.graph.same_nodes import SameNodes
 from harness.markdown.identity_mark import IdentityMark
 
 
-from cdd_guidance.practices.stories.model.markdown.links import unlink
+from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
 from cdd_guidance.practices.stories.model.markdown.markup import strip_backticks
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN
 from cdd_guidance.practices.stories.model.story_map_files import source_at
@@ -35,8 +35,9 @@ _DOC_TITLE_PREFIXES = ("story map", "thin slic", "acceptance criteria", "specifi
 _NON_STORY_SECTIONS = {"context gaps", "validation results"}
 # The spaces an outline line written before `#` marks were used is indented by for each level.
 _OUTLINE_INDENT = 4
-# A markdown heading that is no epic or story, such as the "## Scope boundary" a story map's document closes with.
-_SECTION_HEADING = re.compile(r"^#{1,6}\s+(?!\(E\)|\(S)")
+# A line that closes the outline and opens the document's own sections after it: a rule, or a heading of the first two
+# levels that heads no epic or story, such as a discovery document's `## Scope boundary`.
+_DOCUMENT_SECTION = re.compile(r"^(?:-{3,}|#{1,2}\s+(?!\(E\)|\(S[:)]).+)\s*$")
 
 
 def is_outline(lines: List[str]) -> bool:
@@ -235,6 +236,19 @@ class OutlineLines:
         self.heading = heading
         self.lines: List[str] = []
         self.description = ""
+        # The story map's own lines after its last epic or story, such as a rule and a scope section: the document's,
+        # not the description of the node read last, so they stay when that node is removed or moved.
+        self.after: List[str] = []
+
+    def take_after(self, last: "OutlineLines") -> None:
+        """Take the lines of last, the node read last, from the first that opens a section of the document, with the
+        blank lines above it, as the lines after the map's last node."""
+        start = next((index for index, line in enumerate(last.lines) if _DOCUMENT_SECTION.match(line)), None)
+        if start is None:
+            return
+        while start > 0 and not last.lines[start - 1].strip():
+            start -= 1
+        self.after, last.lines = last.lines[start:], last.lines[:start]
 
     def read_from(self, node: "StoryNode") -> None:
         """Give node the description its lines hold, and keep that description as read."""
@@ -250,7 +264,21 @@ class OutlineLines:
             return under
         if unlink(IdentityMark(self.heading).words).strip() == heading:
             return [self.heading if not node.identity else IdentityMark(self.heading).on(node.identity), *under]
-        return [IdentityMark(heading).on(node.identity), *under]
+        return [IdentityMark(self._linked(heading)).on(node.identity), *under]
+
+    def _linked(self, heading: str) -> str:
+        """heading with the link the heading read carried around its name, when it carried one and heading says the
+        same words around it: a renamed story keeps its link to its scenarios file."""
+        read = IdentityMark(self.heading).words.strip()
+        links = list(LINK.finditer(read))
+        if len(links) != 1:
+            return heading
+        link = links[0]
+        before, after = unlink(read[:link.start()]), unlink(read[link.end():])
+        if not heading.startswith(before) or not heading.endswith(after) or len(heading) <= len(before) + len(after):
+            return heading
+        name = heading[len(before):len(heading) - len(after)]
+        return f"{read[:link.start()]}[{name}]({link.group(2)}){read[link.end():]}"
 
 
 class ReplacedOutline:
@@ -259,37 +287,18 @@ class ReplacedOutline:
     map's node it writes again was read with: the epic or story carrying the same identity, whatever the drawing names
     it, else the one of the same kind and name (``SameNodes``), so a description, a story's link to its scenarios file
     and the lines after the last story come back as the person wrote them. The sections after the map, such as a scope
-    boundary, are read under the node read last; they are taken off it and kept for the end of the map (``closing``),
-    so a card a person drags after that node in the drawing is written above them, not below."""
+    boundary, are the replaced map's own lines (``OutlineLines.after``), not the node read last's, so a card a person
+    drags after that node in the drawing is written above them, not below."""
 
     def __init__(self, replaced: "MarkdownStoryMap") -> None:
         self._map = replaced
         self._epics = SameNodes(replaced.descendants.epics())
         self._stories = SameNodes(replaced.descendants.stories())
-        self.closing = self._closing_of(replaced)
-
-    def _closing_of(self, replaced: "MarkdownStoryMap") -> List[str]:
-        """The lines after the map's last epic or story from the first heading among them, which is no epic or story:
-        the sections that follow the map. They are taken off the node read last, whose description is the lines before
-        them."""
-        read = [node for node in [*replaced.descendants.epics(), *replaced.descendants.stories()] if node.outline is not None and node.source is not None]
-        if not read:
-            return []
-        last = max(read, key=lambda node: node.source.start_line)
-        lines = last.outline.lines
-        start = next((number for number, line in enumerate(lines) if _SECTION_HEADING.match(line)), None)
-        if start is None:
-            return []
-        last.outline.lines = lines[:start]
-        last.outline.description = "\n".join(last.outline.lines).strip()
-        return lines[start:]
 
     def lend_to(self, story_map: "MarkdownStoryMap") -> None:
         """Give story_map, and each of its epics and stories read with no lines of its own, the lines of the replaced
         map's node it writes again, each replaced node lending once, in map order. A map read with no lines of its own,
-        as from a drawing, also closes with the sections the replaced map closes with."""
-        if story_map.outline is None:
-            story_map.closing = list(self.closing)
+        as from a drawing, takes the replaced map's lines, the sections after its last node among them."""
         self._lend(self._map, story_map)
         for held, nodes in ((self._epics, story_map.descendants.epics()), (self._stories, story_map.descendants.stories())):
             for node in nodes:
@@ -326,6 +335,8 @@ class OutlineMapReading(MapReading):
         for number, line in enumerate(lines, start=1):
             self._take(number, line)
             self._read_line()
+        if self.described is not self.story_map:
+            self.story_map.outline.take_after(self.described.outline)
         for node in [self.story_map, *self.story_map.descendants.epics(), *self.story_map.descendants.stories()]:
             node.outline.read_from(node)
         return self.story_map

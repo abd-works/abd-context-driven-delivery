@@ -17,13 +17,14 @@ from harness.guidance.link_target import LinkTarget
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Story, StoryNode
 
-_LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]*)\)")
+# A markdown link, `[label](target)`.
+LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]*)\)")
 
 
 
 def unlink(text: str) -> str:
     """Markdown text with every ``[label](target)`` link reduced to its label."""
-    return _LINK.sub(lambda match: match.group(1), text)
+    return LINK.sub(lambda match: match.group(1), text)
 
 
 # The prefix the draw.io editor of VS Code and Cursor gives the data it links a cell to a file with.

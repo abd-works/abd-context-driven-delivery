@@ -124,16 +124,6 @@ class ThinSlice:
             body.extend(increment.thin_slice_lines(self.first_number + index))
         return "\n".join([*self.above, *body]).rstrip("\n") + "\n"
 
-    def write(self, increments: List[MarkdownIncrement]) -> List[Path]:
-        """Write the thin slice when increments change what it holds; answer the file written, none when unchanged or
-        when there is no thin slice yet and nothing to keep in one."""
-        text = self.text(increments)
-        if text == self.text_as_read or not (increments or self.path.is_file()):
-            return []
-        self.path.write_text(text, encoding="utf-8")
-        self.text_as_read = text
-        return [self.path]
-
 
 
 
