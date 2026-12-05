@@ -20,7 +20,8 @@ section: body
 ## (E) Create Nodes Through Graph Tools <!-- id:ep-obyl93 -->
 ## (E) Fill Scaffolds With AI <!-- id:ep-rolwak -->
 ## (E) Edit Nodes Live Through Graph Tools <!-- id:ep-v9v4d6 -->
-## (E) Record Graph Changes <!-- id:ep-0kna5g --> `? assumed: the earlier graph-fixes change record belongs here`
+## (E) Record Graph Changes <!-- id:ep-0kna5g -->
+`? assumed: the earlier graph-fixes change record belongs here`
 
 # (E) Show Graph Nodes In Shared Components <!-- id:ep-q4a453 -->
 ## (E) Show Node In Its View <!-- id:ep-4u3536 -->
