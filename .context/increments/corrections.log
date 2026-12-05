@@ -10,3 +10,7 @@
 2026-12-05 — iterate round 2 (complete-graph-first-architecture.md)
 Mistake: put refactor and mechanism items on the story map as sub-epics (Remove Practice Workarounds, Subtype Or Decorate Node Kinds, Join Models From Structure Definitions), and named sub-epics the person had not described as behaviour, without asking.
 Correction: a story map holds future system behaviour only; refactors and analysis go in a Planned tasks list beside it. Name only sub-epics that trace to the person's words, and ask before adding more.
+
+2026-12-05 — iterate round 2 (complete-graph-first-architecture.md)
+Mistake: the increment's story map did not follow the markdown story map template (templates/md/story-map.md): it had prose under epics, an Outcome / Point of view / Slicing notes block, a Planned tasks section, an "Existing areas" heading with map links, and no Scope boundary.
+Correction: the file holds the template's title, Sources line, epic / sub-epic / story headings and Scope boundary only; planning notes and planned tasks live in the session's increment plan.
