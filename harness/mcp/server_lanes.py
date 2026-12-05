@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
@@ -86,7 +87,7 @@ class ServerLane:
     def tools_for(self, project: Path) -> list[dict[str, Any]]:
         """The tools this lane's server serves, as data, listed for a chat working on project, starting the server first
         when none answers."""
-        self.daemon.ensure()
+        self._started()
         listing = ToolCall(project=project, request=ToolRequest(tool=BUILTIN_LIST_TOOLS))
         reply = self._sent(listing)
         if reply.failure:
@@ -95,16 +96,25 @@ class ServerLane:
 
     def answer(self, call: ToolCall) -> object:
         """Have this lane's server answer call, starting it first when none answers."""
-        self.daemon.ensure()
+        self._started()
         reply = self._sent(call)
         if reply.failure:
             raise LaneCallFailed(self.name, call.request.tool, reply.failure)
         return reply.answer
 
+    def _started(self) -> None:
+        """Start this lane's server when none answers. The thread waits for the server's start lock, held while another
+        call starts it, and for the server to answer, so the time counts as waiting (*ThreadWaits*), not as running
+        Python."""
+        with THREAD_WAITS.waiting():
+            self.daemon.ensure()
+
     def _sent(self, call: ToolCall) -> LaneReply:
-        """The reply of this lane's server to call; a server that restarts while answering raises *LaneRestarted*."""
+        """The reply of this lane's server to call; a server that restarts while answering raises *LaneRestarted*. The
+        thread only waits for the other server's answer, so the time counts as waiting (*ThreadWaits*)."""
         try:
-            return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS)
+            with THREAD_WAITS.waiting():
+                return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS)
         except LaneConnectionReset as reset:
             raise LaneRestarted(self.name, call.request.tool, reset) from reset
 

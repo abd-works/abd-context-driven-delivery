@@ -12,6 +12,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Callable, ClassVar, Literal
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field
@@ -366,11 +367,12 @@ class GuidanceSelection:
 
     def wait_past(self, version: int) -> None:
         """Return once the version is past version: at once when it already is, else as soon as a change raises it, else
-        after GUIDANCE_WAIT_SECONDS with it unchanged."""
+        after GUIDANCE_WAIT_SECONDS with it unchanged. The thread holds no interpreter while it waits, so the time
+        counts as waiting (*ThreadWaits*), not as running Python."""
         deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
         while self._on_disk() <= version and time.monotonic() < deadline:
             # Woken at once by a change this server makes; a change another process writes is seen within a check.
-            with _GUIDANCE_CHANGED:
+            with THREAD_WAITS.waiting(), _GUIDANCE_CHANGED:
                 _GUIDANCE_CHANGED.wait(min(GUIDANCE_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
         self._session.record.read_again()
 
