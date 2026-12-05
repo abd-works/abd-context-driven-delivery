@@ -157,7 +157,7 @@ class Filter:
     def matches(self, node: Node) -> bool:
         """True when the node is of a chosen practice and type, has the chosen name, carries a chosen identity, fails a chosen rule when only
         violations are wanted, sits on a chosen relationship, and lies under a chosen path."""
-        if node.type == "Practice" or node.type == node.name:
+        if node.type == "Practice" or node.is_group:
             return False
         if self.name and node.name != self.name:
             return False

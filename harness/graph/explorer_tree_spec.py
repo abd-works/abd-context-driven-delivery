@@ -8,6 +8,7 @@ from mamba import before, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.location import Location
+from harness.graph.node_filter import Filter
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 
 # Deeper than the call stack a node placing its children by calling itself could reach.
@@ -118,3 +119,22 @@ with description("a practice's explorer tree"):
 
         with it("should keep the step's name as its text holds it"):
             expect(self.entry.node.name).to(equal("given the Customer has [Cart](../../.context/domain-model.md#cart) cart with Tiny Tales"))
+
+    with description("with a class named for its own type, as this repository's class OoadClass is (Flick-1, card c47c13bbf6e4)"):
+        with before.all:
+            graph = Graph()
+            self.part = graph.practices.named("clean_engineering").reading.in_graph
+            self.named = self.part.add_file("OoadClass", "harness/graph/ooad.py", "OoadClass")
+            graph.edges.link("owns", self.part.root, self.named)
+            self.operation = self.part.add_file("Operation", "harness/graph/ooad_operations.py", "fields")
+            graph.edges.link("owns", self.named, self.operation)
+            self.part.root.tree.rebuild()
+            self.graph = graph
+
+        with it("should write the class with its operation under it"):
+            entry = self.part.root.tree.serialize().children[0]
+            expect([child.node.name for child in entry.children]).to(equal(["fields"]))
+
+        with it("should let a filter keep the class"):
+            kept = Filter(self.graph, {"types": ["OoadClass"]}).collect([self.part.root])
+            expect([found.node for found in kept]).to(equal([self.named]))
