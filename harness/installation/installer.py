@@ -177,6 +177,14 @@ class InstallRun:
         leaves the adapters' folder holding nothing else."""
         installer = self._installer
         self._install_all(items)
+        for toolset in (installer, *self.channels.toolsets):
+            self._install_toolset(toolset)
+        self.channels.language_adapters.write_all(whole=self._replace and self._toolsets is None)
+        self._install_agents()
+        self._install_standing_rules()
+        for channel in self.channels.registered:
+            channel.write_once_recorded()
+
     def stand_up(self) -> None:
         """Stand up each channel's server over what was installed, to check it loads, then start the servers. A run
         inside one of those servers, as an install through MCP runs inside the cdd server, starts none: they are already

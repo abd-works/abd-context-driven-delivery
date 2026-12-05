@@ -8,7 +8,7 @@ from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import AgentInstructions, ToolsetReference
 from harness.installation.install_record import InstallRecord
-from harness.installation.installer import Installer, ServerChannels, ServersNotRegistered, ToolsetInstallFailed
+from harness.installation.installer import Installer, InstallRun, ServerChannels, ServersNotRegistered, ToolsetInstallFailed
 from harness.installation.repository_toolsets import ToolsetUnloadable
 from harness.mcp.cdd_home import RuntimeRecordUnreadable
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the cdd server does
@@ -95,3 +95,12 @@ with description("an install in place of the last one, into a folder holding the
         with it("should leave the last install's files in the folder"):
             expect(self.install).to(raise_error(RuntimeRecordUnreadable))
             expect(self.skill.is_file()).to(equal(True))
+
+
+with description("an install's publish of no toolsets of the repository's own"):
+    with before.each:
+        _folder_with_a_last_install(self)
+        InstallRun(self.installer, [], replace=True).publish([])
+
+    with it("should still write the agents, so every install gives the IDE the repository's agents"):
+        expect(any((self.folder / "agents").glob("*.md"))).to(equal(True))
