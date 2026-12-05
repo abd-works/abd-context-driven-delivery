@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Iterable, TypedDict
+from typing import TYPE_CHECKING, Iterable, Iterator, TypedDict
 
 from harness.graph.explorer import FilteredNode
 from harness.graph.node_metric import METRICS_GROUP
@@ -276,13 +276,27 @@ class _FilterWalk:
         self._seen: set[int] = set()
 
     def visit(self, node: Node, ancestors: list[Node]) -> None:
-        """Collect node, when the filter matches it, and then each node under it."""
-        if id(node) in self._seen:
-            return
-        self._seen.add(id(node))
+        """Collect node, when the filter matches it, and then each node under it, depth first in the order the tree
+        holds them. The walk keeps its own stack: a chain of relationship edges, such as operations each invoking the
+        next, runs deeper in a whole repository's graph than Python's call stack would let a visit call itself."""
+        chain = list(ancestors)
+        pending: list[Iterator[Node]] = [iter([node])]
+        while pending:
+            step = next(pending[-1], None)
+            if step is None:
+                pending.pop()
+                if pending:
+                    chain.pop()
+                continue
+            if id(step) in self._seen:
+                continue
+            self._seen.add(id(step))
+            self._collect(step, chain)
+            chain.append(step)
+            pending.append(iter(step.children))
+
+    def _collect(self, node: Node, ancestors: list[Node]) -> None:
+        """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
             self.found.append(FilteredNode(node, ancestors, node.rules.chosen(wanted.violations, list(wanted.rules))))
-        chain = [*ancestors, node]
-        for child in node.children:
-            self.visit(child, chain)
