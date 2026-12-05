@@ -3,7 +3,7 @@
 import threading
 import time
 
-from expects import be_below, be_empty, be_true, equal, expect
+from expects import be_above, be_below, be_empty, be_true, equal, expect
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
@@ -146,6 +146,11 @@ def reports_once_checked(project, session, seconds: float = 120.0) -> int:
     while session.put_off_checks.is_busy and time.monotonic() < deadline:
         time.sleep(0.02)
     return len(reports_written(project))
+
+
+def nodes_read_from(session, path: str) -> list:
+    """The nodes the session's graph holds that were read from path, in every practice it holds."""
+    return [node for practice in session.graph.practices.held.values() for node in practice.reading.in_graph.nodes() if node.source.file == path]
 
 
 def story_map_of(session):
@@ -333,3 +338,42 @@ with description("ChangedArtifact") as self:
 
         with it("should keep the graph stale, so the next whole read reads it again"):
             expect(self.session.graph.reads.stale_because is not None).to(be_true)
+
+    # Ripple-4 (card 0cd461d3ecf9): the check of a file deleted since the graph read it answered at once, never
+    # refreshing the graph, so the deleted file's nodes and every edge to them stayed, and the next check of a
+    # neighbour reported violations at the deleted file's lines.
+    with context("that names a file deleted since the session's graph read it"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.session.check_changed_artifact(STORY_MAP)
+            self.read_before = len(nodes_read_from(self.session, STORY_MAP))
+            (self.project.root / STORY_MAP).unlink()
+            self.checked = self.session.check_changed_artifact(STORY_MAP)
+
+        with after.all:
+            self.project.close()
+
+        with it("should have read the file's nodes before it was deleted"):
+            expect(self.read_before).to(be_above(0))
+
+        with it("should check it with none"):
+            expect(self.checked.checked).to(equal([]))
+
+        with it("should drop the deleted file's nodes from the session's graph"):
+            expect(nodes_read_from(self.session, STORY_MAP)).to(be_empty)
+
+    with context("that follows the Files app's delete of a file the session's graph read"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.session.check_changed_artifact(STORY_MAP)
+            self.session.delete_file(STORY_MAP)
+
+        with after.all:
+            self.project.close()
+
+        with it("should drop the deleted file's nodes from the session's graph"):
+            expect(nodes_read_from(self.session, STORY_MAP)).to(be_empty)

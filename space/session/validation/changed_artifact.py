@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.installation.data_class import data_field
+from space.session.files.session_files import EmptyPathNamedError
 
 # What a check answers when another call is changing the session's graph, so it runs once that change ends.
 PUT_OFF = "the session's graph is being changed by another call; the file is checked once that change ends"
@@ -89,22 +90,28 @@ class ChangedArtifact:
 
     def _declaring(self) -> list[FidelityGuidance]:
         """Each fidelity the session shows, of a practice it works on, that declares the file, or for a folder any file
-        in it; none for a path that is gone or lies outside the session's roots, which Validate would refuse."""
+        in it; none for a path outside the session's roots, or one that is gone, which Validate would refuse. A path
+        gone from under the roots, deleted or renamed, is still read again first, so the session's graph drops what it
+        read from it, and every edge to it, as a fresh read would."""
+        if not self._path.strip():
+            raise EmptyPathNamedError(self._path)
         path = self._session.paths.path_named(self._path)
-        if not path.exists() or not self._session.session_files.in_root(path):
+        if not self._session.session_files.in_root(path):
             return []
-        self._read_as_edited()
+        self._read_as_edited(path)
+        if not path.exists():
+            return []
         files = self._files_at(path)
         shown = self._session.guidance.covered
         return [fidelity for fidelity in shown if fidelity.session_output.is_enabled and any(fidelity.session_output.written.checks_after_edit(file) for file in files)]
 
-    def _read_as_edited(self) -> None:
+    def _read_as_edited(self, path: Path) -> None:
         """Refresh the session's graph with the edited path before deciding which fidelities check it, so the fidelity
         the graph places it at is the one the edit made, not the one it was read at before: a spec whose examples
         gained bodies moves from behavior to development. The refresh joins those of the other after-edit checks
         waiting for the graph, as each check's validate does, so a burst of edits still costs one build each round."""
         apart = self._call is not None and self._call.request.answers_a_chat
-        named = self._session.session_files.from_root(self._path)
+        named = self._session.session_files.written_from_root(path)
         self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
         self._session.session_graph.place_again()
 
