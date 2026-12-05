@@ -36,7 +36,8 @@ from harness.graph.edge import Edge  # noqa: E402
 from harness.graph.put_off_reads import PutOffReads  # noqa: E402
 from harness.graph.saved_graph import SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
-from space.kanban.ticket import NoReportToAcceptInError, Ticket  # noqa: E402
+from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticket  # noqa: E402
+from harness.graph.graph import Source  # noqa: E402
 from space.session.session import MainStaysOpenError  # noqa: E402
 from space.session.practices.practice_session_output import LastFormatLeftOut  # noqa: E402
 from space.kanban.board import FolderOutsideRepositoryError, NotAStageError  # noqa: E402
@@ -178,6 +179,43 @@ def a_dozen_tickets_overview(project: ProjectTools) -> dict:
     # The chat bar of ticket-0's own chat, which works on ticket-0.
     project.call("sessions.switch", name="ticket-0", create=True)
     return project.call("board.overview")
+
+
+def quoting_into(quoted: list[str]):
+    """A patch that adds to quoted the file of every quote a violation reads from its node's source."""
+    original = Source.numbered_lines
+
+    def recorded(source: Source, first: int, last: int) -> list[tuple[int, str]]:
+        quoted.append(source.file)
+        return original(source, first, last)
+
+    return patch.object(Source, "numbered_lines", recorded)
+
+
+def progress_read_into(read: list[str]):
+    """A patch that adds to read the name of the ticket each fidelity's progress is worked out on."""
+    original = FidelityProgress.from_log.__func__
+
+    def recorded(cls, required, ticket: Ticket) -> FidelityProgress:
+        read.append(ticket.name)
+        return original(cls, required, ticket)
+
+    return patch.object(FidelityProgress, "from_log", classmethod(recorded))
+
+
+def story_map_counted_then_shown(project: ProjectTools) -> tuple[dict, list[str], dict]:
+    """sign-up with violations in a story map of twenty lines: its ticket as board.show sends it, the files quoted while
+    the board was read, and its report shown after."""
+    sign_up(project, *STORY_MAP_VIOLATED)
+    (project.root / "docs").mkdir(exist_ok=True)
+    (project.root / "docs" / "map.md").write_text("".join(f"map line {number}\n" for number in range(1, 21)), encoding="utf-8")
+    project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
+    quoted: list[str] = []
+    with quoting_into(quoted):
+        board = project.call("board.show")
+        while_counted = list(quoted)
+        report = project.call("fidelity-progress.report", ticket="sign-up", fidelity="stories-story-map")
+    return ticket_of(board, "sign-up"), while_counted, report
 
 
 def moves(project: ProjectTools, *directions: str) -> list[dict]:
@@ -1350,6 +1388,22 @@ with description("the board tools") as self:
             with it("should count the violations of the fidelity on its ticket"):
                 expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
 
+        # Quoting the lines around every violation of every ticket's report to count them kept board.overview running
+        # for minutes on a big board (card aa732a1b70ec): a count reads no file its violations name, and the lines
+        # around each are read once a person opens the report.
+        with context("with that fidelity's report counted on the board, then shown"):
+            with before.all:
+                self.ticket, self.quoted_while_counted, self.report = ProjectTools.answer_of(story_map_counted_then_shown)
+
+            with it("should count the violations"):
+                expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
+
+            with it("should read no line of the files they name to count them"):
+                expect(self.quoted_while_counted).to(equal([]))
+
+            with it("should quote the lines around each violation once the report is shown"):
+                expect(self.report["rules"][0]["violations"][0]["violation"]["source"][0]["text"]).to(equal("map line 10"))
+
         # A violation in a file deleted since the report points at nothing: a Fix would send an agent to change a file
         # that is not there, so the board counts it no longer and the report says how many it leaves out for that
         # (Ledger-7, card 8db5b8b9d36f).
@@ -1531,6 +1585,29 @@ with description("the board tools") as self:
 
         with it("should stay well inside an MCP answer with a dozen tickets"):
             expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
+
+        # Placing each card in its column worked out every ticket's fidelity progress, reading each latest validate
+        # report, so the overview ran for minutes on a big board (card aa732a1b70ec). A column is picked from the session
+        # log alone; only the active ticket, sent whole, has its progress worked out.
+        with context("with another ticket whose latest validate left violations"):
+            with before.all:
+                def placed(project: ProjectTools) -> tuple[dict, list[str]]:
+                    a_dozen_tickets_overview(project)
+                    sign_up(project, *STORY_MAP_VIOLATED)
+                    project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
+                    read: list[str] = []
+                    with progress_read_into(read):
+                        overview = project.call("board.overview")
+                    return overview, read
+
+                self.overview, self.progress_read = ProjectTools.answer_of(placed)
+
+            with it("should place it in the stage of its latest validate"):
+                discovery = next(column for column in self.overview["columns"] if column["name"] == "Discovery")
+                expect([ticket["name"] for ticket in discovery["tickets"]]).to(contain("sign-up"))
+
+            with it("should work out the progress of the active ticket alone"):
+                expect(set(self.progress_read)).to(equal({"ticket-0"}))
 
         # Each child sent whole carries its own progress and its own children, so a ticket two levels of children deep
         # tripled the answer past the chat bar's size limit.

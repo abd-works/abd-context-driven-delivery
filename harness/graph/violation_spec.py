@@ -62,7 +62,23 @@ with description("a violation quoted from its node's source"):
                 FileLines(path).lines
                 path.write_text("changed\n" * 10, encoding="utf-8")
                 quoted = self.violation.quoted_from("src/order.py", Source.from_root(str(self.folder), Location("src/order.py", 5, 5)))
-            expect([(line.number, line.text) for line in quoted.source]).to(equal([(number, f"line {number}") for number in range(3, 10)]))
+                lines = quoted.source
+            expect([(line.number, line.text) for line in lines]).to(equal([(number, f"line {number}") for number in range(3, 10)]))
+
+    # A board counts every ticket's violations on each read; quoting them all read each file they name, so the lines
+    # are read only once a view asks for them, as a report shown to a person does (card aa732a1b70ec).
+    with context("whose lines no view has asked for yet"):
+        with it("should read no line of its file"):
+            quoted = self.violation.quoted_from("src/order.py", Source.from_root(str(self.folder), Location("src/order.py", 5, 5)))
+            _order_file(self.folder, "written after the quote")
+            expect([line.text for line in quoted.source][:1]).to(equal(["line 3"]))
+
+        with it("should keep the lines it read the first time a view asked"):
+            path = _order_file(self.folder, "line 1")
+            quoted = self.violation.quoted_from("src/order.py", Source.from_root(str(self.folder), Location("src/order.py", 5, 5)))
+            quoted.source
+            path.write_text("changed\n" * 10, encoding="utf-8")
+            expect([line.text for line in quoted.source][:1]).to(equal(["line 3"]))
 
     with context("in a file not there"):
         with it("should quote no lines"):
