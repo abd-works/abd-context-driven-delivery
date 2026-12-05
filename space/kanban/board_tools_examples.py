@@ -108,6 +108,20 @@ Graph rule: the story at line 12 opens with a noun.
 Everything else.
 """
 
+# The files JUDGED_REPORT's judgment reads, which a project holding that report holds: a finding in a file deleted since
+# is no longer counted.
+JUDGED_FILES = ("docs/map.md", "docs/map.drawio")
+
+
+def write_judged_files(root: Path) -> None:
+    """Each of JUDGED_FILES under root that is not there yet, twenty lines long, so every finding's line is in it."""
+    for name in JUDGED_FILES:
+        judged = root / name
+        if not judged.exists():
+            judged.parent.mkdir(parents=True, exist_ok=True)
+            judged.write_text("".join(f"line {number}\n" for number in range(1, 21)), encoding="utf-8")
+
+
 # One hit each on a story map rule and a scenarios rule.
 WHOLE_STORIES_GRAPH = saved_graph(saved_practice("stories", "node-1", "docs/map.md", 12, ("verb-noun-format", "Name the story with a verb"), ("plain-english-gwt-steps", "Write the step in plain English")))
 
@@ -175,11 +189,25 @@ class ProjectTools:
         return folder
 
     def report(self, ticket: str, name: str, graph: dict | None = None) -> None:
+        """A validation report of ticket called name, with graph saved beside it, and each file the graph's violations
+        name written under the project, as a validate finds them: a report's violations in a file deleted since are no
+        longer counted."""
         reports = self.sessions / ticket / "validation-reports"
         reports.mkdir(exist_ok=True)
         (reports / f"{name}.md").write_text("# Graph rule validation\n", encoding="utf-8")
         if graph:
-            (reports / f"{name}.json").write_text(json.dumps(graph), encoding="utf-8")
+            self.save_graph(reports / f"{name}.json", graph)
+
+    def save_graph(self, path: Path, graph: dict) -> None:
+        """graph saved at path, beside its report, with each file its violations name written under the project when it
+        is not there yet, as a validate finds them: a report's violations in a file deleted since are no longer counted."""
+        path.write_text(json.dumps(graph), encoding="utf-8")
+        for practice in graph.get("practices", {}).values():
+            for violation in practice.get("violations", []):
+                named = self.root / violation["location"]
+                if not named.exists():
+                    named.parent.mkdir(parents=True, exist_ok=True)
+                    named.write_text("# Named by a validation report\n", encoding="utf-8")
 
     def backlog_item(self, file_name: str, heading: str) -> None:
         folder = self.sessions / "_backlog"

@@ -43,7 +43,7 @@ def markdown_chosen(stack: FilesStack) -> None:
 
 
 def all_files(page) -> None:
-    """Every file in the session's folders that the stages, practices and formats selected show."""
+    """Every file in the session's folders, whatever stages, practices and formats are selected."""
     page.get_by_role("button", name="All files", exact=True).click()
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
 

@@ -317,6 +317,29 @@ with description("a session"):
             with it("should keep the session in a folder named by its slug"):
                 expect((self.repo / ".sessions" / "chat-ui" / "session.json").is_file()).to(equal(True))
 
+        # A session.json committed in one checkout names that checkout's worktree, and a clone of the repository, or a
+        # copy moved to a new folder, reads the same record: a folder git does not list among this repository's
+        # worktrees is another repository's checkout, never the ticket's, so the board reads none of its reports
+        # (Ledger-6, card e50b34df6abc).
+        with context("whose record names a worktree that is another repository's checkout"):
+            with before.each:
+                held = MockGit(self.repo.resolve())
+                held.make_clone()
+                Sessions(self.repo).create("beta")
+                self.foreign = Path(tempfile.mkdtemp()).resolve() / "beta"
+                (self.foreign / ".sessions" / "beta").mkdir(parents=True)
+                Sessions(self.repo).named("beta").record.update(lambda fields: setattr(fields, "worktree", str(self.foreign)), "worktree")
+                self.session = Sessions(self.repo).named("beta")
+
+            with after.each:
+                shutil.rmtree(self.foreign.parent, ignore_errors=True)
+
+            with it("should take the repository's own folder as its checkout"):
+                expect(self.session.checkout.root).to(equal(self.repo.resolve()))
+
+            with it("should keep its work in its record folder, not in the other checkout"):
+                expect(self.session.work_folder).to(equal(self.session.record_folder))
+
         # A chat in a ticket's own worktree works on that ticket; every ticket's record stays in the repository's own
         # .sessions, and the ticket's worktree carries only its work.
         with context("from the linked worktree of a ticket"):
@@ -1442,8 +1465,10 @@ with description("a session working on the whole repository, whose story map is 
             expect([entry.path for entry in self.story_map.session_output.written.files()["markdown"]]).to(equal(["harness/.context/stories/story-map.md"]))
 
 
-# A fidelity that declares a folder per module, as Clean Engineering's code does with ``{module}/``, lists the code the
-# session's branch changed; git is the boundary, so the branch's changes are given, not read.
+# A fidelity that declares a folder per module, as Clean Engineering's code does with ``{module}/``, lists all the
+# production code under its roots, each file saying whether the session's branch changed it: Session files is every
+# file of a fidelity, and only Changed narrows to the branch's changes (the person, 2026-12-05). Git is the boundary, so
+# the branch's changes are given, not read.
 with description("a session whose branch changed code in the folder it works in") as self:
     with before.each:
         self.home = ExampleHome()
@@ -1458,7 +1483,7 @@ with description("a session whose branch changed code in the folder it works in"
             self.work / "orders" / "order-view.spec.tsx",
             self.repo / "elsewhere.py",
         ]
-        for file in changed:
+        for file in [*changed, self.work / "billing" / "invoice.py"]:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text("x\n", encoding="utf-8")
         Sessions(self.repo).switch("alpha", self.work, create=True)
@@ -1470,8 +1495,15 @@ with description("a session whose branch changed code in the folder it works in"
         shutil.rmtree(self.repo, ignore_errors=True)
         self.home.close()
 
-    with it("should list the changed Python under its folder as the code's Python"):
-        expect([entry.path for entry in self.code.session_output.written.files()["python"]]).to(equal(["work/orders/order.py"]))
+    with it("should list the Python under its folder as the code's Python, the unchanged included"):
+        expect([entry.path for entry in self.code.session_output.written.files()["python"]]).to(equal(["work/billing/invoice.py", "work/orders/order.py"]))
+
+    with it("should say which of the code's files the branch changed"):
+        expect({entry.path: entry.is_changed for entry in self.code.session_output.written.files()["python"]}).to(equal({"work/billing/invoice.py": False, "work/orders/order.py": True}))
+
+    with it("should leave the Python outside its folder out of the code"):
+        listed = [entry.path for entries in self.code.session_output.written.files().values() for entry in entries]
+        expect(listed).not_to(contain("elsewhere.py"))
 
     with it("should list the changed TypeScript, components included, as the code's TypeScript"):
         expect([entry.path for entry in self.code.session_output.written.files()["typescript"]]).to(equal(["work/orders/order_view.tsx"]))
@@ -1482,7 +1514,7 @@ with description("a session whose branch changed code in the folder it works in"
         expect(listed).not_to(contain("work/orders/order_spec.py"))
 
     # The file the fidelity declares in that folder, ``{module}/{module}.py``, is where a render writes a module's
-    # classes: it is listed with the code the branch changed, never searched for across the folder.
+    # classes: it is listed once among the code under the folder.
     with context("that holds a module's own file the branch changed and another's it did not"):
         with before.each:
             for module in ("orders", "billing"):
@@ -1492,8 +1524,8 @@ with description("a session whose branch changed code in the folder it works in"
             session.session_files.branch_changes.files = lambda: {(self.work / "orders" / "orders.py").resolve()}
             self.code = session.practice("clean_engineering").fidelities["code"]
 
-        with it("should list the changed module file once and leave the unchanged one out"):
-            expect([entry.path for entry in self.code.session_output.written.files()["python"]]).to(equal(["work/orders/orders.py"]))
+        with it("should list each module file once, the unchanged one included"):
+            expect([entry.path for entry in self.code.session_output.written.files()["python"]]).to(equal(["work/billing/billing.py", "work/billing/invoice.py", "work/orders/order.py", "work/orders/orders.py"]))
 
         with it("should not count the unchanged module file as output the fidelity already has"):
             (self.work / "orders" / "orders.py").unlink()

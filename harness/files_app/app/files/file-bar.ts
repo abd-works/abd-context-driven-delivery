@@ -117,7 +117,7 @@ export class FileBar {
 
   // The files the bar lists: in This session, the session's own work and a design canvas, which opens at its link; in
   // All session files, every one the selection lists.
-  // In All files, every file in the session's folders the session says the selection shows.
+  // In All files, every file in the session's folders, as the session lists them whatever is selected.
   get entries(): FileEntryData[] {
     const { entries, scope, everyFile } = this.store.state
     if (scope === 'everything') return (everyFile ?? []).filter(entry => entry.is_listed)

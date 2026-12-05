@@ -21,11 +21,13 @@ PROGRESS_CACHE_FILE = "progress-cache.json"
 HAS_OUTPUT = "has_output"
 VIOLATION_COUNT = "violation_count"
 ACCEPTED_COUNT = "accepted_count"
+# The files its latest report's violations name, so a file deleted since is seen without opening the saved graph.
+NAMED_FILES = "named_files"
 # How long after its first new answer the file is written: one board read works out many answers, and they go into one
 # write rather than one each, which Windows refuses when it comes too fast.
 SAVE_SECONDS = 1.0
 
-Kept = TypeVar("Kept", bool, int)
+Kept = TypeVar("Kept", bool, int, list)
 KeptAnswers = dict[str, dict[str, dict[str, object]]]
 """The answers kept, by fidelity, then by question: each the key it was worked out under and its value."""
 

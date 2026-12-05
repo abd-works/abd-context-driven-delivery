@@ -47,7 +47,7 @@ from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
 from space.session.session import NotAPatternError, UnknownPracticeError  # noqa: E402
 
-from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, session_file_of, ticket_names_in, ticket_of, violation_counts_of  # noqa: E402
+from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, session_file_of, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 
@@ -73,7 +73,7 @@ def pet_visits_reports(project: ProjectTools) -> None:
     reports.mkdir()
     (reports / "clean-engineering-modules-20261030T173000.md").write_text("earlier\n", encoding="utf-8")
     (reports / "clean-engineering-modules-20261031T041200.md").write_text("# Graph rule validation\n", encoding="utf-8")
-    (reports / "clean-engineering-modules-20261031T041200.json").write_text(json.dumps(CHECKED_GRAPH), encoding="utf-8")
+    project.save_graph(reports / "clean-engineering-modules-20261031T041200.json", CHECKED_GRAPH)
 
 
 def modules_report(project: ProjectTools) -> dict:
@@ -121,7 +121,7 @@ def modules_report_on(graph: dict) -> dict:
         pet_visits_reports(project)
         reports = project.sessions / "pet-visits" / "validation-reports"
         (reports / "clean-engineering-modules-20261031T041200.md").write_text(SAVED_MODULES_REPORT, encoding="utf-8")
-        (reports / "clean-engineering-modules-20261031T041200.json").write_text(json.dumps(graph), encoding="utf-8")
+        project.save_graph(reports / "clean-engineering-modules-20261031T041200.json", graph)
         return modules_report(project)
     return ProjectTools.answer_of(read)
 
@@ -149,6 +149,7 @@ def story_map_written(project: ProjectTools) -> None:
 def judged(project: ProjectTools) -> None:
     project.report("sign-up", "stories-story-map-20261031T041200")
     (project.sessions / "sign-up" / "validation-reports" / "stories-story-map-20261031T041200.md").write_text(JUDGED_REPORT, encoding="utf-8")
+    write_judged_files(project.root)
 
 
 # A session folder of a few thousand files: modules of code, each part with its spec, and a module card.
@@ -313,7 +314,7 @@ with description("the board tools") as self:
                         session.write_text(json.dumps({**json.loads(session.read_text(encoding="utf-8")), "workpath": str(root)}), encoding="utf-8")
                         (root / "docs").mkdir(parents=True)
                         (root / "docs" / "map.md").write_text("".join(f"pets line {number}\n" for number in range(1, 21)), encoding="utf-8")
-                        (project.root / "docs").mkdir()
+                        (project.root / "docs").mkdir(exist_ok=True)
                         (project.root / "docs" / "map.md").write_text("".join(f"project line {number}\n" for number in range(1, 21)), encoding="utf-8")
                         return modules_report(project)
 
@@ -336,12 +337,12 @@ with description("the board tools") as self:
                         practice_root = project.root / ".context"
                         (practice_root / "docs").mkdir(parents=True)
                         (practice_root / "docs" / "map.md").write_text("".join(f"practice line {number}\n" for number in range(1, 21)), encoding="utf-8")
-                        (project.root / "docs").mkdir()
+                        (project.root / "docs").mkdir(exist_ok=True)
                         (project.root / "docs" / "map.md").write_text("".join(f"project line {number}\n" for number in range(1, 21)), encoding="utf-8")
                         practice = saved_practice("clean_engineering", "node-1", "docs/map.md", 12, ("domain-nouns-only", "Name the story with a verb"))
                         practice.source_root = str(practice_root)
                         reports = project.sessions / "pet-visits" / "validation-reports"
-                        (reports / "clean-engineering-modules-20261031T041200.json").write_text(json.dumps(saved_graph(practice)), encoding="utf-8")
+                        project.save_graph(reports / "clean-engineering-modules-20261031T041200.json", saved_graph(practice))
                         return modules_report(project)
 
                     self.report = ProjectTools.answer_of(below)
@@ -396,8 +397,9 @@ with description("the board tools") as self:
             # The agent that ran validate adds its judgment to the report, and the report panel must agree with it.
             with context("with the judgment of the agent that validated it"):
                 with before.each:
-                    (self.project.root / "docs").mkdir()
+                    (self.project.root / "docs").mkdir(exist_ok=True)
                     (self.project.root / "docs" / "map.md").write_text("".join(f"line {number}\n" for number in range(1, 21)), encoding="utf-8")
+                    write_judged_files(self.project.root)
                     report = self.project.sessions / "pet-visits" / "validation-reports" / "stories-story-map-20261031T041200.md"
                     report.write_text(JUDGED_REPORT, encoding="utf-8")
 
@@ -502,7 +504,7 @@ with description("the board tools") as self:
             # The judge has then read the candidates, so its findings are the rule's violations.
             with context("that the judgment fails on the same rule"):
                 with before.each:
-                    (self.project.root / "docs").mkdir()
+                    (self.project.root / "docs").mkdir(exist_ok=True)
                     (self.project.root / "docs" / "map.md").write_text("".join(f"line {number}\n" for number in range(1, 21)), encoding="utf-8")
                     report = self.project.sessions / "pet-visits" / "validation-reports" / "stories-story-map-20261031T041200.md"
                     report.write_text("# Graph rule validation\n\n## Judgment — `docs/map.md`\n\n### `verb-noun-format` — Fail\n- map.md:12 `Press The Mark`: names the gesture, not what the person means to do.\n", encoding="utf-8")
@@ -981,10 +983,11 @@ with description("the board tools") as self:
             with it("should name no fidelity for a file none declares"):
                 expect(self.root_files["notes/plain.txt"]["fidelities"]).to(equal([]))
 
-            # The Files app lists what Python says it lists: the page restates no rule of the selection. This session
-            # chose code alone among the format groups, and its link names the story map.
-            with it("should leave out the story map, in a format the session did not choose"):
-                expect([self.root_files[path]["is_listed"] for path in self.root_files if self.root_files[path]["fidelities"] == ["stories-story-map"]]).to(equal([False]))
+            # The Files app lists what Python says it lists: the page restates no rule of the selection. The story map
+            # chose markdown, its default, and its link names it; the stage's other fidelities choosing other formats
+            # leaves it listed (Ledger-1, card b3baca601096).
+            with it("should list the story map, in the format the story map chose"):
+                expect([self.root_files[path]["is_listed"] for path in self.root_files if self.root_files[path]["fidelities"] == ["stories-story-map"]]).to(equal([True]))
 
             with it("should leave out a file of no fidelity while the session works on practices"):
                 expect(self.root_files["notes/plain.txt"]["is_listed"]).to(equal(False))
@@ -1347,6 +1350,30 @@ with description("the board tools") as self:
             with it("should count the violations of the fidelity on its ticket"):
                 expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
 
+        # A violation in a file deleted since the report points at nothing: a Fix would send an agent to change a file
+        # that is not there, so the board counts it no longer and the report says how many it leaves out for that
+        # (Ledger-7, card 8db5b8b9d36f).
+        with context("with the file its report names deleted since"):
+            with before.all:
+                def answers(project: ProjectTools) -> tuple[dict, dict]:
+                    sign_up(project, *STORY_MAP_VIOLATED)
+                    project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
+                    project.call("board.show")
+                    (project.root / "docs" / "map.md").unlink()
+                    return project.call("board.show"), project.call("fidelity-progress.report", ticket="sign-up", fidelity="stories-story-map")
+
+                board, self.report = ProjectTools.answer_of(answers)
+                self.ticket = ticket_of(board, "sign-up")
+
+            with it("should leave its violations out of the fidelity's count"):
+                expect(violation_counts_of(self.ticket)).to(equal({}))
+
+            with it("should list none of them to fix"):
+                expect(self.report["rules"]).to(equal([]))
+
+            with it("should say how many violations it leaves out because their file is gone"):
+                expect(self.report["gone_count"]).to(equal(2))
+
         with context("with that fidelity's report saved without its graph"):
             with before.all:
                 self.ticket = ticket_of(sign_up_board(*STORY_MAP_VIOLATED, then=lambda project: project.report("sign-up", "stories-story-map-20261031T041200")), "sign-up")
@@ -1366,7 +1393,7 @@ with description("the board tools") as self:
             self.project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
             reports = self.project.sessions / "sign-up" / "validation-reports"
             (reports / "clean-engineering-modules-20261031T041200.md").write_text("# Graph rule validation\n", encoding="utf-8")
-            (reports / "clean-engineering-modules-20261031T041200.json").write_text(json.dumps(CHECKED_GRAPH), encoding="utf-8")
+            self.project.save_graph(reports / "clean-engineering-modules-20261031T041200.json", CHECKED_GRAPH)
 
         with it("should list the rules of every fidelity with violations"):
             rules = self.project.call("ticket.violations", ticket="sign-up")["rules"]
@@ -1409,7 +1436,7 @@ with description("the board tools") as self:
             self.project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
             reports = self.project.sessions / "sign-up" / "validation-reports"
             (reports / "stories-scenarios-20261031T050000.md").write_text("# Graph rule validation\n", encoding="utf-8")
-            (reports / "stories-scenarios-20261031T050000.json").write_text(json.dumps(WHOLE_STORIES_GRAPH), encoding="utf-8")
+            self.project.save_graph(reports / "stories-scenarios-20261031T050000.json", WHOLE_STORIES_GRAPH)
 
         with it("should list only the rules of the fidelities in the ticket's stage"):
             rules = self.project.call("ticket.violations", ticket="sign-up")["rules"]
@@ -1427,7 +1454,7 @@ with description("the board tools") as self:
             self.project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
             reports = self.project.sessions / "sign-up" / "validation-reports"
             (reports / "stories-scenarios-20261031T041200.md").write_text("# Graph rule validation\n", encoding="utf-8")
-            (reports / "stories-scenarios-20261031T041200.json").write_text(json.dumps(STORY_MAP_GRAPH), encoding="utf-8")
+            self.project.save_graph(reports / "stories-scenarios-20261031T041200.json", STORY_MAP_GRAPH)
 
         with it("should list a rule two fidelities share once"):
             rules = self.project.call("ticket.violations", ticket="sign-up")["rules"]

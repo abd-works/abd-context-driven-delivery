@@ -222,8 +222,9 @@ class Report:
     saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it. A report
     whose validate never finished says so, and lists no rules, since it has no result to list them from."""
 
-    def __init__(self, source: ReportSource | None = None, rules: list[ReportRule] | None = None, standing: SavedGraphStanding | None = None, is_finished: bool = True) -> None:
+    def __init__(self, source: ReportSource | None = None, rules: list[ReportRule] | None = None, standing: SavedGraphStanding | None = None, is_finished: bool = True, gone_count: int = 0) -> None:
         source = source or ReportSource()
+        self._gone_count = gone_count
         standing = standing or SavedGraphStanding()
         self._is_finished = is_finished
         self._path = source.path
@@ -240,12 +241,14 @@ class Report:
         accepted = {rule.identity: rule for report in reversed(reports) for rule in report.accepted}
         standing = SavedGraphStanding(all(report.has_saved_graph for report in reports), any(report.is_out_of_date for report in reports))
         is_finished = all(report.is_finished for report in reports)
-        return cls(ReportSource(folder), list(reversed(rules.values())), standing, is_finished).leaving_out(list(reversed(accepted.values())))
+        gone = sum(report.gone_count for report in reports)
+        return cls(ReportSource(folder), list(reversed(rules.values())), standing, is_finished, gone).leaving_out(list(reversed(accepted.values())))
 
     def within(self, path: str, nodes: set[str]) -> Report:
         """This report holding only the violations in path, a file or a folder named from the project: each on one of
         nodes, the nodes the knowledge graph places in path in any format they are written in, or whose location names a
-        file there, as a judged finding on no node does; a rule with none there is left out, and so is an acceptance."""
+        file there, as a judged finding on no node does; a rule with none there is left out, and so is an acceptance, and
+        so are the violations of files deleted since, which lie in no path asked for."""
         place = PurePosixPath(path.replace(chr(92), "/").strip("/"))
         rules = [rule.within(place, nodes) for rule in self._rules]
         standing = SavedGraphStanding(self._has_saved_graph, self._is_out_of_date)
@@ -325,6 +328,13 @@ class Report:
         """How many violations the report leaves out because a person accepted them."""
         return sum(rule.count for rule in self._accepted)
 
+    @property
+    @data_field
+    def gone_count(self) -> int:
+        """How many violations the report leaves out because the file each names was deleted since the validate: they
+        point at nothing, so none is counted or offered to fix, and validating again tells what the files now break."""
+        return self._gone_count
+
 
 class ReportFile:
     """A validation report of one fidelity as the board reads it: the rules it finds broken, with the violations of the
@@ -396,7 +406,8 @@ class ReportFile:
         not hit, each without the violations a person accepted, which the report lists apart. The candidates of a rule
         that requires a judge give way to the judgment's findings on that rule, since the judge has then read them. A
         saved graph in a shape the graph no longer writes gives no rules, and the report says it is out of date. A report
-        whose validate never finished gives no rules, and says it is not finished."""
+        whose validate never finished gives no rules, and says it is not finished. A violation in a file deleted since
+        the validate points at nothing, so it is left out and counted apart (``gone_count``)."""
         if not self.is_finished:
             return Report(self._source, [], is_finished=False)
         has_graph = self._graph.is_file()
@@ -407,10 +418,40 @@ class ReportFile:
             graph_hits, is_out_of_date = {}, True
         findings = self._judged()
         graph_hits = {rule: hits for rule, hits in graph_hits.items() if rule not in findings or not all(hit.found.is_candidate for hit in hits)}
+        graph_hits, gone_hits = self._still_there(graph_hits)
+        findings, gone_findings = self._still_there(findings)
         graph_rules, accepted_hits = self._open_and_accepted(graph_hits)
         hit = {rule.rule.slug for rule in graph_rules}
         judged, accepted_findings = self._open_and_accepted({rule: listed for rule, listed in findings.items() if rule not in hit})
-        return Report(self._source, graph_rules + judged, SavedGraphStanding(has_graph, is_out_of_date)).leaving_out(accepted_hits + accepted_findings)
+        standing = SavedGraphStanding(has_graph, is_out_of_date)
+        return Report(self._source, graph_rules + judged, standing, gone_count=gone_hits + gone_findings).leaving_out(accepted_hits + accepted_findings)
+
+    def named_files(self) -> list[str]:
+        """The files this report's violations name, graph hits and judged findings, each once as a path from the project:
+        what a deletion since the validate can take a violation away from."""
+        if not self.is_finished:
+            return []
+        try:
+            graph_hits = self._graph_hits() if self._graph.is_file() else {}
+        except SavedGraphOutdated:
+            graph_hits = {}
+        listed = [each for by_rule in (graph_hits, self._judged()) for violations in by_rule.values() for each in violations]
+        return sorted({each.shown.location for each in listed if each.shown.location})
+
+    def _still_there(self, by_rule: dict[str, list[ListedViolation]]) -> tuple[dict[str, list[ListedViolation]], int]:
+        """by_rule without the violations whose file was deleted since the validate, and how many those were."""
+        kept: dict[str, list[ListedViolation]] = {}
+        gone = 0
+        for rule, listed in by_rule.items():
+            there = [each for each in listed if self._is_there(each.shown)]
+            gone += len(listed) - len(there)
+            if there:
+                kept[rule] = there
+        return kept, gone
+
+    def _is_there(self, shown: Violation) -> bool:
+        """Whether the file shown names, a path from the project, is there; a violation that names no file is."""
+        return not shown.location or (self._repo.root / shown.location).exists()
 
     @property
     def _source(self) -> ReportSource:

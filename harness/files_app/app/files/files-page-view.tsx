@@ -116,7 +116,8 @@ function PublishedFileView({ page, entry, published }: { page: FilesPage; entry:
 function FileListView({ page }: { page: FilesPage }) {
   const state = useFilesState(page)
   if (state.isListing) return <p className="files-note">Reading the files…</p>
-  if (state.filtering) return <p className="files-note files-filtering" role="status">Filtering by {state.filtering}…</p>
+  // The graph view shows its own read, its step and any failure, so a list still being filtered never stands in its place.
+  if (state.filtering && state.fileBar.view !== 'graph') return <p className="files-note files-filtering" role="status">Filtering by {state.filtering}…</p>
   // All files lists the session's folders whatever the selection lists, so a selection of no file hides none of them.
   if (state.scope !== 'everything' && !state.entries.length) return <p className="files-note">{page.emptyReason}</p>
   if (state.fileBar.view === 'graph') return <FilesGraphView page={page} />
@@ -548,7 +549,7 @@ function ScopeTogglesView({ page }: { page: FilesPage }) {
   const { scope } = useFilesState(page)
   return (
     <div className="scope-toggles" role="group" aria-label="Files listed">
-      <button type="button" className={`scope-toggle ${scope === 'everything' ? 'is-shown' : ''}`} aria-pressed={scope === 'everything'} aria-label="All files" title="All files: every file and folder in the session's folders that the stages, practices and formats selected show" onClick={() => page.showScope('everything')}>
+      <button type="button" className={`scope-toggle ${scope === 'everything' ? 'is-shown' : ''}`} aria-pressed={scope === 'everything'} aria-label="All files" title="All files: every file and folder in the session's folders, whatever stages, practices and formats are selected" onClick={() => page.showScope('everything')}>
         All files
       </button>
       <button type="button" className={`scope-toggle ${scope === 'all' ? 'is-shown' : ''}`} aria-pressed={scope === 'all'} aria-label="All session files" title="All session files: every file of the stages, practices and formats selected, older work included" onClick={() => page.showScope('all')}>

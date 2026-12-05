@@ -550,10 +550,7 @@ class WrittenFiles:
         changed = cache(self._session.session_files.branch_changes.files)
         output_paths = self._listed_paths()
         found = self._found_by_pattern(self._listed(path) for paths in output_paths.values() for path in paths)
-        return {
-            label: [entry for path in paths for entry in self._declared_files(label, path, changed, found)]
-            for label, paths in output_paths.items()
-        }
+        return {label: _once_each(entry for path in paths for entry in self._declared_files(label, path, changed, found)) for label, paths in output_paths.items()}
 
     def _found_by_pattern(self, declared: Iterable[DeclaredFile]) -> dict[str, list[Path]]:
         """The files each pattern among declared finds in the session's checkout, by its glob, all searched in one go; a
@@ -700,7 +697,7 @@ class WrittenFiles:
         itself, so a page still shows where it goes."""
         repo = self._session.repo
         if path.endswith("/") and Format(label).is_code:
-            return self._worked_on_code(label, changed)
+            return self._code_under_roots(label, changed)
         listed, declared = self._listed(path), self._declared(path)
         found = [] if listed.names_one_path else self._found(label, listed, searched)
         if found:
@@ -713,17 +710,19 @@ class WrittenFiles:
             return [FileEntry(path, named.exists(), named.exists() and named.resolve() in changed()).linked(publication_of(named))]
         return []
 
-    def _worked_on_code(self, label: str, changed: Callable[[], set[Path]]) -> list[FileEntry]:
-        """The code a fidelity that declares a folder per module writes, such as Clean Engineering's ``{module}/``: the
-        files in that format under its root that the session's branch changed, the code the ticket worked on, not every
-        file of that language in the repository. Specs, tests, and what only they use are the acceptance tests' and the
-        development specs' files, not production code, so they are left out."""
+    def _code_under_roots(self, label: str, changed: Callable[[], set[Path]]) -> list[FileEntry]:
+        """The code a fidelity that declares a folder per module writes, such as Clean Engineering's ``{module}/``: every
+        file in that format under its roots, each marked when the session's branch changed it. A fidelity's files are
+        all of them, and only the Changed filter narrows a page to the branch's changes. Specs, tests, and what only
+        they use are the acceptance tests' and the development specs' files, not production code, so they are left out."""
+        repo = self._session.repo
         roots = [root.resolve() for root in self._output.roots]
         extensions = code_extensions(label)
-        worked_on = sorted(
-            file for file in changed() if file.suffix in extensions and any(file == root or root in file.parents for root in roots) and self._is_production_code(file.as_posix())
-        )
-        return [FileEntry(self._session.repo.path_from_top(file), file.exists(), True) for file in worked_on]
+        patterns = [f"{repo.path_from_top(root)}/**/*{extension}" for root in roots if root.is_dir() for extension in extensions]
+        found = {file.resolve() for files in self._session.session_files.find_each(patterns).values() for file in files}
+        found |= {root for root in roots if root.is_file() and root.suffix in extensions}
+        code = sorted(file for file in found if self._is_production_code(file.as_posix()))
+        return [FileEntry(repo.path_from_top(file), True, file in changed()) for file in code]
 
     def _found(self, label: str, declared: DeclaredFile, searched: dict[str, list[Path]]) -> list[Path]:
         """The files a declared pattern names: each file the session's knowledge graph placed at this fidelity from the
@@ -838,6 +837,15 @@ def publication_of(file: Path) -> Publication:
     version = file.parent.parent
     versions = CanvasVersions(version.parent)
     return Publication(versions.published.of(version.name) or "", DESIGN_CANVAS_KIND, versions.version_named(version.name).title)
+
+
+def _once_each(entries: Iterable[FileEntry]) -> list[FileEntry]:
+    """entries with each file once, where it is first listed: two patterns a fidelity declares for one format, such as a
+    story test below a sub-epic and below an epic, can both find one file, and a page shows each file as one tab."""
+    kept: dict[str, FileEntry] = {}
+    for entry in entries:
+        kept.setdefault(entry.path, entry)
+    return list(kept.values())
 
 
 class FidelityFormats:

@@ -219,7 +219,7 @@ describe('List This Session Or All Session Files', () => {
     })
   })
 
-  // The person (2026-12-02): "all files should respect practice filters". session.all_files says which it shows.
+  // The page draws what session.all_files decides, which lists every file whatever is selected (the person, 2026-12-05).
   it('should list in All files only the files the session says it shows', () => {
     const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
     page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))

@@ -110,7 +110,12 @@ export function useGraphLoad(filter: ExplorerFilter, overlays: Overlays, status:
     filter,
     overlays,
   );
+  // The page loads its folder once as it opens: React.StrictMode runs this effect twice on the same component, and a
+  // second load reads the whole working copy again.
+  const isOpened = useRef(false);
   useEffect(() => {
+    if (isOpened.current) return;
+    isOpened.current = true;
     const saved = openedFolder().trim();
     if (saved) void loader.load(saved);
   }, []);

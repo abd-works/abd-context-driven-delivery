@@ -114,9 +114,9 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def all_files(self) -> list[FileEntry]:
-        """List every file in this session's folders, the folder it works in and each file or folder a person added to its practices as a root, each once with its path from the project, its format and the fidelities whose files it is: what the Files app's All files button lists. Each says whether the page shows it (is_listed) for the stages, practices and formats selected, by the rule ticket.root_files follows: shown while in a format selected, or none is, and of a fidelity of the practices selected in the stages selected; a file no fidelity declares shows only while no practice is selected; the session's sketch always shows. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
+        """List every file in this session's folders, the folder it works in and each file or folder a person added to its practices as a root, each once with its path from the project, its format and the fidelities whose files it is: what the Files app's All files button lists. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.root_files) and Changed, never to All files. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
         files = self.session_files
-        return files.listed_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
+        return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
 
     @mcp
     @agent_tool

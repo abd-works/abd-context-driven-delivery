@@ -16,6 +16,7 @@ import { isFailing, ruleTitleOf } from './files-graph'
 import { FilesGraphView } from './files-graph-view'
 import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
+import { FilesPageView } from './files-page-view'
 
 // Each stage's fidelities by practice, as checkout-flow's practices declare them.
 const FIDELITIES: Record<string, Record<string, string>> = {
@@ -109,6 +110,13 @@ class FakeFilesServer implements CddApi {
     this.release()
   }
 
+  // Holds every root_files answer back from now on, as a listing of a repository-sized root that runs for minutes does.
+  holdRootFiles(): void {
+    this.rootFilesHeld = new Promise(() => {})
+  }
+
+  private rootFilesHeld: Promise<void> | null = null
+
   // Holds graph_node_ranges for the node with nodeId back until the answer it returns is called, as a slow call does.
   holdRanges(nodeId: string): () => void {
     let release: () => void = () => {}
@@ -127,6 +135,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
     if (path.endsWith('/fidelity-files')) return {} as Result
+    if (path.endsWith('/root-files')) await this.rootFilesHeld
     if (path.endsWith('/root-files')) return this.rootFiles() as Result
     if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
     if (path.endsWith('/graph-filter-choices') && this.isChoicesAnswered) return this.choicesAnswer as Result
@@ -601,6 +610,40 @@ describe('Show Graph Load Steps', () => {
       await settled()
       stop()
       expect([reading, page.state.graph.isReading]).toEqual([{ isReading: true, log: ['load: 1/2 stories'] }, false])
+    })
+  })
+
+  // Defect Flick-1 (card 856bbf716d8c): on a repository-sized root the file list was still being filtered minutes later,
+  // and the note "Filtering by the new selection…" stood in place of the graph view, so the graph's own read showed no
+  // step and, had it failed, no failure in its place.
+  describe('with the file list still being filtered for a new selection', () => {
+    const shownWhileFiltering = async (server: FakeFilesServer): Promise<{ filtering: string; shown: string; stop: () => void }> => {
+      const { page, stop } = await opened(server)
+      server.holdRootFiles()
+      void page.showSelected()
+      page.fileBar.show('graph')
+      await settled()
+      await settled()
+      const view = render(createElement(FilesPageView, { page }))
+      const shown = view.container.textContent ?? ''
+      view.unmount()
+      return { filtering: page.state.filtering, shown, stop }
+    }
+
+    it('should show the step the graph read is on', async () => {
+      const server = new FakeFilesServer()
+      server.holdTrees()
+      server.progress = ['load: 1/2 stories']
+      const { filtering, shown, stop } = await shownWhileFiltering(server)
+      server.releaseTrees()
+      stop()
+      expect([filtering, shown]).toEqual(['the new selection', expect.stringContaining('load: 1/2 stories')])
+    })
+
+    it('should show the trees once they are read', async () => {
+      const { filtering, shown, stop } = await shownWhileFiltering(new FakeFilesServer())
+      stop()
+      expect([filtering, shown]).toEqual(['the new selection', expect.stringContaining('Clean Engineering')])
     })
   })
 })

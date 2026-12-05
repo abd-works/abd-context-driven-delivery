@@ -39,7 +39,7 @@ from space.kanban.ticket_checkout import LeaveChoices, Leaving, TicketCheckout
 from space.kanban.ticket_tree import NotAChildError, ParentLoopError, TicketTree
 from space.repo.repo import Branch
 from space.session import Session
-from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, PROGRESS_CACHES, VIOLATION_COUNT
+from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
@@ -1452,11 +1452,19 @@ class FidelityProgress(Work):
 
     def _counted(self, question: str, count: Callable[[], int]) -> int:
         """What count answers about its latest report, kept in its session's progress cache until the report can read
-        otherwise; none while it has no violations."""
+        otherwise, such as once a file it names is deleted; none while it has no violations."""
         latest = self.latest_report
         if not self._logged.has_violations or latest is None:
             return 0
-        return PROGRESS_CACHES.of(self._ticket.session).of(self._required.fidelity.slug).answer(question, latest.version, count)
+        answers = PROGRESS_CACHES.of(self._ticket.session).of(self._required.fidelity.slug)
+        return answers.answer(question, f"{latest.version}:{self._gone_named_files(answers, latest)}", count)
+
+    def _gone_named_files(self, answers: FidelityAnswers, latest: ReportFile) -> str:
+        """The files latest's violations name that are no longer there, joined: the names are kept with the report's
+        version, since reading them opens the saved graph, and only whether each is still there is asked on each read."""
+        named = answers.answer(NAMED_FILES, latest.version, latest.named_files)
+        root = self._ticket.session.repo.root
+        return "|".join(path for path in named if not (root / path).exists())
 
     @cached_property
     def _latest_read(self) -> Report:
