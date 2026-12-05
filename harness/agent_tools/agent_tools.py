@@ -1050,10 +1050,17 @@ class AgentTool(AgentToolDestination):
 
     def answer(self, call: ToolCall) -> Any:
         """Answer call on its toolset made for it: log the call in the session it works in, then call the tool with each
-        argument in the type its parameter declares."""
+        argument in the type its parameter declares. A parameter the toolset reads from the call itself
+        (``call_parameters``), such as a guidance action's ``session``, is not handed to a tool that does not take it,
+        whichever lane's server the call was sent to."""
         tool = self._on(self.toolset.for_call(call))
         tool.log_session_invocation(call)
-        return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+        return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+
+    def _tool_arguments(self, call: ToolCall) -> dict[str, Any]:
+        """The arguments of call the tool itself takes: each but the toolset's call parameters it does not declare."""
+        taken = self.parameter_schema.names
+        return {name: value for name, value in call.arguments.items() if name not in self.toolset.call_parameters or name in taken}
 
     def _on(self, toolset: AgentToolSet) -> AgentTool:
         """This tool on toolset, a toolset of the same class made for one call; the tool as it is when toolset is its

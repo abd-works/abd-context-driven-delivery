@@ -623,6 +623,18 @@ with description("a guidance action's tool that takes the call it serves"):
     with it("should not pass the session to the tool's own callable"):
         expect(self.tool.parameter_schema.names).not_to(contain("session"))
 
+    with it("should answer a call that names its session, without handing the session to the tool"):
+        from harness.agent_tools.tool_call import ToolCall
+
+        call = ToolCall({"guidance": "stories-story-map", "session": ".sessions/alpha/session.json"}, self.project)
+        expect(self.tool.answer(call)).to(equal(str(self.project)))
+
+    with it("should answer a call naming its session that the other lane's server handed over, as it answers one sent here"):
+        from harness.agent_tools.tool_call import ToolCall
+
+        sent = ToolCall({"guidance": "stories-story-map", "session": ".sessions/alpha/session.json"}, self.project).as_sent()
+        expect(self.tool.answer(ToolCall.from_sent(sent, None))).to(equal(str(self.project)))
+
 
 # The session's graph is built once from the files the action wrote, and every example only reads it.
 with description("a guidance action that wrote files"):
