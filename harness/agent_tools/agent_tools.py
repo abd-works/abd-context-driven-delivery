@@ -140,6 +140,11 @@ class AgentToolSetOrigin:
     """What an agent reads about a parameter, by its name, after the description of every tool on this toolset that
     takes it; a guidance action explains its ``guidance`` parameter this way."""
 
+    call_parameters: ClassVar[dict[str, dict[str, Any]]] = {}
+    """The parameters every tool on this toolset is published with beside its own, each by its name with its JSON
+    Schema: the toolset reads them from the call itself rather than handing them to the tool, as a guidance action reads
+    the ``session`` a board command names. None is required, so a call without one works as before."""
+
     instructions_note: ClassVar[str] = ""
     """What an agent reads after the description of every tool and instructions on this toolset, such as how a guidance
     action is queued; empty for a toolset that adds nothing."""
@@ -1032,8 +1037,11 @@ class AgentTool(AgentToolDestination):
 
     @property
     def input_schema(self) -> dict[str, Any]:
-        """The JSON Schema of the arguments a caller passes, read from the callable's type hints."""
-        return self.parameter_schema.json_schema
+        """The JSON Schema of the arguments a caller passes, read from the callable's type hints, with the parameters
+        its toolset reads from the call (``call_parameters``) the callable does not take itself."""
+        schema = self.parameter_schema.json_schema
+        added = {name: part for name, part in self.toolset.call_parameters.items() if name not in schema["properties"]}
+        return {**schema, "properties": {**schema["properties"], **added}} if added else schema
 
     def invoke(self, arguments: dict[str, Any] | None = None, *, project: Path | str | None = None) -> Any:
         """Run the tool with arguments as a caller sent them, on the checkout of project, the project the calling chat
