@@ -34,7 +34,7 @@ class StoryMapAsRead:
             read.description_text = edited.description_text
         read.epics = self._parts(read.epics, edited.epics, lambda part: read.epic_class.copy_of(part), self._epic)
         read.increments = self._parts(read.increments, edited.increments, lambda part: read.increment_class.copy_of(part), self._increment)
-        self._examples(read.examples, edited.examples)
+        self._declared_examples(read.examples, edited.examples)
         return read
 
     def _parts(self, held: Sequence[StoryNode], edited: Sequence[StoryNode], copied: Callable, taken: Callable) -> List[StoryNode]:
@@ -77,7 +77,7 @@ class StoryMapAsRead:
         read.estimate = edited.estimate
         read.epics = self._parts(read.epics, edited.epics, lambda part: type(read).copy_of(part), self._epic)
         read.stories = self._parts(read.stories, edited.stories, lambda part: type(read).story_class.copy_of(part), self._story)
-        self._examples(read.examples, edited.examples)
+        self._declared_examples(read.examples, edited.examples)
 
     def _story(self, read: Story, edited: Story) -> None:
         self._node(read, edited)
@@ -112,6 +112,14 @@ class StoryMapAsRead:
 
     def _node(self, read: StoryNode, edited: StoryNode) -> None:
         read.name, read.identity, read.description_text = edited.name, edited.identity, edited.description_text
+
+    def _declared_examples(self, read: Examples, edited: Examples) -> None:
+        """read, the example rows a map or an epic declares, such as a scenarios file's ``## Examples`` tables, holding
+        those edited holds; kept as read when edited holds none. The knowledge graph keeps such a row under each
+        scenario that uses it, not under the map or epic that declares it, so the map shown from the graph holds none of
+        them, and taking that as every row removed would drop the file's tables."""
+        if len(edited):
+            self._examples(read, edited)
 
     def _examples(self, read: Examples, edited: Examples) -> None:
         """read holding the examples edited holds: each matched one renamed and given the cells edited gives it, each

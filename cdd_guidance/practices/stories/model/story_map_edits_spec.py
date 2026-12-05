@@ -33,6 +33,7 @@ from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -299,6 +300,29 @@ def _identity_on(text: str, words: str) -> str:
     """The identity the heading that ends in words carries in text; empty when no heading does or it carries none."""
     found = [re.search(r"<!-- id:(\S+) -->", line) for line in text.splitlines() if line.startswith("#") and re.sub(r" <!-- id:\S+ -->", "", line).endswith(words)]
     return found[0].group(1) if found and found[0] else ""
+
+
+# The checkout-flow story map with a second epic, Pay For Orders, after it.
+PAYING_MAP = HAND_WRITTEN_MAP + """# (E) Pay For Orders
+## (E) Take Payment
+### (S) Person --> Pay By Card
+"""
+_GRAPH_STORY_MAP = GraphStoryMap.story_map
+
+
+def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
+    """The map the knowledge graph holds, missing the Pay For Orders epic its file writes: a graph that did not read a
+    heading of the file, as one that placed a sub-epic in another file did."""
+    shown = _GRAPH_STORY_MAP(graph_map)
+    shown.epics = [epic for epic in shown.epics if epic.name != "Pay For Orders"]
+    return shown
+
+
+def _identified(text: str) -> str:
+    """text, a story map with no identity, as the tools write it once they have given its parts identities."""
+    project = StoryMapProject(_laid_out(text))
+    project.call("story-map.show", file=MAP_FILE)
+    return project.text(MAP_FILE)
 
 
 def _failure(call) -> Exception | None:
@@ -831,3 +855,38 @@ with description("a story map edited through its tools") as self:
 
         with it("should refuse the edit, saying another edit changed the file since the map was shown"):
             expect(lambda: _again(self.refused)).to(raise_error(StoryMapEditRefused, contain("another edit changed .context/story-map.md since it was shown")))
+
+    # Scout-10 (card 6b4bfbcece20): a story map file holding headings the knowledge graph did not read, as the graph did
+    # that placed two sub-epics in the board's story ui spec files. Showing the map, or editing it, must not drop them.
+    with context("holding an epic the knowledge graph did not read, whose parts carry no identity yet"):
+        with before.all:
+            self.project = StoryMapProject(_laid_out(PAYING_MAP))
+            self.written = self.project.text(MAP_FILE)
+            with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
+                self.project.call("story-map.show", file=MAP_FILE)
+
+        with it("should write nothing to the file when it is shown"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("holding an epic the knowledge graph did not read, edited"):
+        with before.all:
+            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.written = self.project.text(MAP_FILE)
+            with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
+                trace = self.project.named("Trace Story Through Artifacts")
+                self.renaming = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
+
+        with it("should refuse the edit, saying it would drop headings the knowledge graph did not read"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would drop 3 epic and story headings")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("whose scenario file declares named example tables, shown for the first time"):
+        with before.all:
+            self.project = StoryMapProject()
+            self.written = self.project.copy(STORIES / CHAT_BAR_FOLDER / "integrate_practice_content_editor_apps_in_chat_bar_story.test.md", SCENARIO_FILE)
+            self.project.call("story-map.show", file=SCENARIO_FILE)
+
+        with it("should change no line of the file but by its identity marks, every example row kept"):
+            expect(_changed(self.written, self.project.text(SCENARIO_FILE))).to(equal(([], [])))
