@@ -157,8 +157,14 @@ with description("a story map drawing read back in a session") as self:
         self.request = RenderRequest.from_files(self.fidelity, "markdown", [".context/story-map.drawio"], "drawio")
         self.markdown = self.request.render().content
 
-    with it("should draw the story map the graph read from the drawing"):
-        expect(_paths(self.request.drawn)).to(equal([["Fill Cart", "Add Books", "Add Book To Cart"], ["Fill Cart", "Add Books", "Change Cart Line Quantity"], ["Check Out", "Place Order", "Submit Order"]]))
+    # Exploratory testing, Prism-3 (card fff549acdb7c): the graph reads a map from its markdown when its drawing sits
+    # beside it, so a drawing drawn from the graph lost every card a person renamed or dragged in it.
+    with it("should read the drawing itself, which the graph reads from the markdown beside it"):
+        expect(self.request.drawn).to(equal(None))
+
+    with it("should write back every story the drawing holds"):
+        for story in ("Add Book To Cart", "Change Cart Line Quantity", "Submit Order"):
+            expect(self.markdown).to(contain(story))
 
     with it("should write the map back as the markdown the drawing keeps"):
         expect(self.markdown).to(contain("# Story Map — Bookshop"))

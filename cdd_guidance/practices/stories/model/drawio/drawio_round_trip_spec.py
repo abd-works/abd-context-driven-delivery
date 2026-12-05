@@ -2,7 +2,7 @@
 
 A draw.io story map holds epics, stories, their kind, and their actors; scenarios live in the story files."""
 
-from expects import be_a, equal, expect
+from expects import be_a, contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
@@ -108,3 +108,58 @@ with description("a story map in markdown drawn again after it grew") as self:
 
         with it("should read the story under the sub-epic it was dragged to"):
             expect(self.ship_stories).to(equal(["Pack Order", "Cancel Order"]))
+
+
+_PERSONS_MAP = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+
+## (E) Take Orders <!-- id:ep-bbbbbb -->
+
+### (S) Customer --> Place Order <!-- id:st-cccccc -->
+
+### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+
+## (E) Ship Orders <!-- id:ep-eeeeee -->
+
+### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+
+## Scope boundary
+
+Nothing about refunds.
+"""
+
+
+def _read_back_over(markdown: str, edited=lambda drawing, cells: drawing) -> str:
+    """markdown drawn, the drawing edited as edited says, and read back to markdown over markdown."""
+    drawing = DrawIOStoryMap().render(MarkdownStoryMap().parse(markdown))
+    cells = {cell.cell_id: cell for cell in DrawIOStoryMap()._placed_cells(drawing)}
+    return MarkdownStoryMap().render(DrawIOStoryMap().parse(edited(drawing, cells)), Written(markdown))
+
+
+def _moved(drawing: str, cell, x: float, y: float) -> str:
+    return drawing.replace(f'x="{int(cell.x)}" y="{int(cell.y)}"', f'x="{int(x)}" y="{int(y)}"')
+
+
+def _cancel_dragged_beside_pack(drawing: str, cells) -> str:
+    """Cancel Order's card, without its actor, dragged beside Pack Order, the map's last story."""
+    pack = cells["sell-books/ship-orders/pack-order"]
+    return _moved(drawing, cells["sell-books/take-orders/cancel-order"], pack.x + 5, pack.y)
+
+
+# Exploratory testing, Quill-1 (card 61ed82c4af64), found fixing Prism-3.
+with description("a story map's drawing read back over the markdown it was drawn from") as self:
+    with context("with nothing changed, the markdown having no title or front matter"):
+        with it("should write the markdown back as the person wrote it, in no new document"):
+            expect(_read_back_over(_PERSONS_MAP)).to(equal(_PERSONS_MAP))
+
+    with context("with a card dragged, without its actor, after the map's last story"):
+        with before.each:
+            self.written = _read_back_over(_PERSONS_MAP, _cancel_dragged_beside_pack)
+
+        with it("should write the story above the sections that follow the map"):
+            expect(self.written.index("Cancel Order") < self.written.index("## Scope boundary")).to(equal(True))
+
+        with it("should keep the story's actor, which its actor cell names it by"):
+            expect(self.written).to(contain("### (S) Customer --> Cancel Order <!-- id:st-dddddd -->"))
+
+        with it("should keep the sections that follow the map as the person wrote them"):
+            expect(self.written.endswith("## Scope boundary\n\nNothing about refunds.\n")).to(equal(True))

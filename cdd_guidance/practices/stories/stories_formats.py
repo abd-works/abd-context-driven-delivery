@@ -14,7 +14,7 @@ from harness.markdown.format import Format
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramStoryMap
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, preferred_maps
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 
 # The key a render order hands a worker process a thin slice under, its story map in Stories' JSON format.
@@ -59,8 +59,21 @@ class StoriesFormats(PracticeFormats):
 
     def draws_from_graph(self, format: Format, files: list[Path]) -> bool:
         """Whether a render of files into format takes the story map the graph holds of them: into a format that draws
-        links; of story tests in code, or of scenarios files to code, on their map; and of a thin slice to a diagram."""
+        links; of story tests in code, or of scenarios files to code, on their map; and of a thin slice to a diagram.
+        A drawing of a story map whose markdown sits beside it is read from the drawing itself: the graph reads that map
+        from its markdown (``preferred_maps``), so it holds nothing a person changed in the drawing, such as a card
+        renamed or dragged under another sub-epic."""
+        if self._drawn_beside_its_markdown(files):
+            return False
         return super().draws_from_graph(format, files) or self._on_their_map(format, files) or self._draws_thin_slice(format, files)
+
+    def _drawn_beside_its_markdown(self, files: list[Path]) -> bool:
+        """Whether files are story maps in a format other than markdown, each with the markdown of the same map beside
+        it, which the graph reads that map from instead."""
+        return bool(files) and all(
+            is_story_map_file(file) and file.with_suffix(".md").is_file() and file not in preferred_maps([file, file.with_suffix(".md")])
+            for file in map(Path, files)
+        )
 
     def drawn_in(self, graph: Any, files: list[Path]) -> StoryMap | None:
         """The story map graph's Stories nodes hold of files, each epic and story carrying the links its node gives it
