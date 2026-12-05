@@ -88,5 +88,5 @@
   "stage": "Implementation",
   "stage_mark": "done",
   "parent": "comment-on-violations-and-tickets-from-the-board",
-  "pulled_out": false
+  "pulled_out": true
 }
