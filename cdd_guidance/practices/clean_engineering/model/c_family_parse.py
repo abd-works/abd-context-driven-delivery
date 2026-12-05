@@ -88,6 +88,13 @@ def _code_only(text: str) -> str:
     """text with each comment and string blanked, every line and offset kept where it is, so only its code is read."""
     return _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
 
+
+def _without_comments(text: str) -> str:
+    """text with each comment blanked and its strings kept, so the doc comments of a parameter list, whose words can
+    hold a comma, are not read as parameters, while a string a type or a default writes (`provider: Operator | ''`)
+    stays as it is."""
+    return _COMMENT_OR_STRING_RE.sub(lambda found: found.group(0) if found.group(0)[0] in "'\"`" else re.sub(r"[^\n]", " ", found.group(0)), text)
+
 # A declared field, `name: Type;` or `name: Type = value;`, with its modifiers. Like `_BODILESS_RE`, its start stays on
 # its own line.
 _FIELD_RE = re.compile(
@@ -342,6 +349,9 @@ class CFamilyParse:
         # check reads the character before the name, since a match can open on the full stop ending a comment above.
         if (name_start > 0 and self._class_body[name_start - 1] == ".") or match.group(1) in _NOT_METHOD_NAMES:
             return None, -1
+        # A name in a comment or a string, such as `for it (the cart has none):` in a doc comment, declares nothing.
+        if self._code_of(self._class_body)[name_start] == " ":
+            return None, -1
         return self._brace_body(self._class_body, opening)
 
     def _method(self, match: re.Match, method_body: str, return_type: str, opening: int) -> Operation:
@@ -442,7 +452,7 @@ class CFamilyParse:
     def _split_params(self, raw: str) -> list[str]:
         if not raw.strip():
             return []
-        return [parameter for parameter in (self._parameter(part) for part in split_top_level(raw)) if parameter]
+        return [parameter for parameter in (self._parameter(part) for part in split_top_level(_without_comments(raw))) if parameter]
 
     def _parameter(self, part: str) -> str | None:
         """One parameter as a model line writes it, `name: Type`, without its default or access modifier; None for a
@@ -484,7 +494,7 @@ class CFamilyParse:
         numbered after the ``declared`` fields the body already declares."""
         fields: list[Property] = []
         for ctor in _CTOR_RE.finditer(self._class_body):
-            for part in split_top_level(ctor.group(1)):
+            for part in split_top_level(_without_comments(ctor.group(1))):
                 match = _PARAMETER_PROPERTY_RE.match(part)
                 if match:
                     fields.append(self._parameter_property(match, ctor.start(1), declared + len(fields) + 1))
