@@ -201,12 +201,25 @@ def _read_with(files: list[Path]) -> set[Path]:
     return read_with
 
 
-def _files_of_nodes(reading: PracticeReading) -> set[Path]:
-    """Every file reading's practice read a node from, as a whole path; none before it is read from a folder."""
-    root = reading.in_graph.source_root if reading.in_graph is not None else ""
-    if not root:
-        return set()
-    return {(Path(root) / node.source.file).resolve() for node in reading.in_graph.nodes() if node.source is not None and node.source.file}
+def _files_of_nodes(readings: list[PracticeReading | None]) -> list[set[Path]]:
+    """For each of readings, every file its practice read a node from, as a whole path; none for a reading not given or
+    not read from a folder yet. Each file's whole path is found once for all of them, however many nodes were read from
+    it: a large graph holds thousands of nodes, many to a file, and finding a path asks the file system."""
+    whole: dict[Path, Path] = {}
+
+    def whole_path(path: Path) -> Path:
+        if path not in whole:
+            whole[path] = path.resolve()
+        return whole[path]
+
+    def files_of(reading: PracticeReading | None) -> set[Path]:
+        root = reading.in_graph.source_root if reading is not None and reading.in_graph is not None else ""
+        if not root:
+            return set()
+        named = {node.source.file for node in reading.in_graph.nodes() if node.source is not None and node.source.file}
+        return {whole_path(Path(root) / file) for file in named}
+
+    return [files_of(reading) for reading in readings]
 
 
 class DddNodeTypes(PracticeNodeTypes):
@@ -355,8 +368,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if self._read is not None:
             return self._read
         clean = self.graph.practices.loaded(CleanEngineering) if self.graph is not None else None
-        code = _files_of_nodes(clean.reading) if clean is not None else set()
-        read = (code, _files_of_nodes(self))
+        code, own = _files_of_nodes([clean.reading if clean is not None else None, self])
+        read = (code, own)
         if self._settled:
             self._read = read
         return read

@@ -499,7 +499,9 @@ class PracticeFormats:
         drawings itself (``graph_reads_drawings``), or when the graph holds nothing of the files. The graph is refreshed
         with exactly those files and the target, and the files its practices read together with them, such as a story
         map's story files, as they are now: a drawing of one file never makes the whole graph current, which with no
-        saved graph to use reads every practice over the whole working copy (defect #118)."""
+        saved graph to use reads every practice over the whole working copy (defect #118); nor is it refreshed when a
+        refresh would give it nothing (``GraphReads.holds_none_of``), as for a file no practice reads, which a refresh
+        would make a chat wait on a worker build for (card 16954ff0f043)."""
         session = self._practice.session
         if session is None or request.format not in self:
             return request
@@ -508,7 +510,9 @@ class PracticeFormats:
         kept = target if target and self.graph_holds_whole_model(target) else []
         if not drawn and not kept:
             return request
-        session.graph.refresh([str(file) for file in [*drawn, *kept]], CALLS_BEING_ANSWERED.current)
+        read = [*drawn, *kept]
+        if not session.graph.reads.holds_none_of(read):
+            session.graph.refresh([str(file) for file in read], CALLS_BEING_ANSWERED.current)
         return replace(request, drawn=self.drawn_for(request.format, session.graph, drawn) if drawn else None, held=self.drawn_in(session.graph, kept) if kept else None)
 
     def _drawn_files(self, files: list[Path], request: RenderRequest) -> list[Path]:

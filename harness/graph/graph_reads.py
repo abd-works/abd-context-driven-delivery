@@ -22,6 +22,7 @@ from harness.graph.saved_graph import SavedGraphUnusable
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
     from harness.graph.graph_manifest import GraphKey, ManifestCheck
+    from harness.guidance.guidance import PracticeGuidance
     from harness.graph.saved_graph import SavedGraph
 
 
@@ -299,6 +300,28 @@ class GraphReads:
         """Read again exactly the files at paths into the graph held in memory."""
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart))
+
+    def holds_none_of(self, files: list[Path]) -> bool:
+        """Whether a refresh of files, each absolute, would give the graph nothing, so a caller that only reads what the
+        graph holds of them need not wait on one, which for a chat's call is a build in a worker (card 16954ff0f043):
+        the graph holds the whole working copy, is not stale, holds no node read from any of them, and has read each as
+        it is now, or no practice reads it. A file a practice may read that the graph's manifest does not keep as it is
+        now, such as one written since outside CDD or one put off to read later, may give a node, so then it says no."""
+        graph = self._graph
+        if not files or graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
+            return False
+        resolved = [Path(file).resolve() for file in files]
+        opened = list(graph.practices.opened.values())
+        if any(practice.reading.in_graph.loading.holds_any_of(resolved) for practice in opened):
+            return False
+        return all(self._read_as_is(file, opened) for file in resolved)
+
+    def _read_as_is(self, file: Path, opened: list[PracticeGuidance]) -> bool:
+        """Whether the graph read file as it is now, or no practice of opened reads it."""
+        manifest = self._graph.manifest
+        if manifest is not None and manifest.file_key.keeps_as_is(file):
+            return True
+        return not any(practice.reading.may_read([file]) for practice in opened)
 
     def read_later(self, paths: list[str]) -> None:
         """Read exactly the files at paths into the graph, as a refresh does, for a call that found the graph had not
