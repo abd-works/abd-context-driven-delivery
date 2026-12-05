@@ -70,13 +70,13 @@ class ModuleOwners:
 
 
 class FolderImportCycles:
-    """Each unit's imports that close a cycle of units (``import_cycles``: the unit imported and the cycle's size), and
-    each folder's imports between its own files that close a cycle of them (``file_import_cycles``: importer, imported,
-    and the cycle's size), each in name order; every folder keeps both, empty when it closes none.
+    """Each unit's imports that close a cycle of units (``import_cycles``: the unit imported and the cycle's size), in
+    name order; every folder keeps it, empty when it closes none.
 
-    A unit is a module, with every package inside it (``ModuleOwners``): packages only organize the inside of a module,
-    so the imports between a module and its packages, or between two of its packages, are never a cycle the one-way
-    dependency rule reports; an import from any of them into another module is the module's."""
+    A unit is a module, with every file and package inside it (``ModuleOwners``): packages only organize the inside of a
+    module, and the module changes and is tested as one unit, so the imports between its files, between it and its
+    packages, or between two of its packages, are never a cycle the one-way dependency rule reports; an import from any
+    of them into another module is the module's."""
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._folders = folders_of(in_graph)
@@ -95,14 +95,6 @@ class FolderImportCycles:
             cycles[importer].append([names[imported], size])
         for folder in self._folders:
             folder.set_fact("import_cycles", cycles[folder.node_id])
-            folder.set_fact("file_import_cycles", self._file_cycles(folder))
-
-    def _file_cycles(self, folder: "Node") -> list[list]:
-        """The imports between the folder's own files that close a cycle, from what its files import of one another."""
-        if not folder.has_fact("sibling_imports"):
-            return []
-        imports = {file: set(imported) for file, imported in (folder.get_fact("sibling_imports") or {}).items()}
-        return [[importer, imported, size] for importer, imported, size in ImportCycles(imports).imports_in_cycles()]
 
 
 class ModuleImports:

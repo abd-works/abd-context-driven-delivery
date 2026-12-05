@@ -21,27 +21,23 @@ _MIN_MEASURED_METHODS = 10
 
 
 class OneWayDeps(PracticeGraphRule):
-    """Reports every import between two modules of the same cycle, so the whole cycle shows, not one pair of it; then
-    every import between two files of one folder that import each other in a cycle.
+    """Reports every import between two modules of the same cycle, so the whole cycle shows, not one pair of it.
 
-    Packages only organize the inside of a module, so what a module's packages import is the module's own, and an
-    import between a module and its packages, or between two of its packages, is never reported, cycles included. A
-    package with no module above it stands as its own unit. A cycle between files in different modules is also a cycle
-    between those modules, so the module report already names it. The imports read are production code's, wherever a file makes them: at the top, inside a function, or
-    through ``importlib``. An import under ``if TYPE_CHECKING:`` never runs, so it is no dependency. Specs are not
-    judged: a spec may import the module above the one it tests, so its imports are left out. The cycles are found when
-    the graph is built and kept on each folder (``import_cycles``, ``file_import_cycles``).
+    The rule judges only imports between modules. A module changes and is tested as one unit, and its packages only
+    organize its inside, so what any file or package of a module imports is the module's own, and an import between
+    two of its files, between it and its packages, or between two of its packages is never reported, cycles included.
+    A package with no module above it stands as its own unit. The imports read are production code's, wherever a file
+    makes them: at the top, inside a function, or through ``importlib``. An import under ``if TYPE_CHECKING:`` never
+    runs, so it is no dependency. Specs are not judged: a spec may import the module above the one it tests, so its
+    imports are left out. The cycles are found when the graph is built and kept on each folder (``import_cycles``).
     """
 
     slug = "one-way-deps"
     node_types = FOLDER_TYPES
-    reads_facts = frozenset({"import_cycles", "file_import_cycles"})
+    reads_facts = frozenset({"import_cycles"})
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
-        folders = self._folders(context)
-        return [hit for folder in folders for hit in self._folder_cycles(folder)] + [
-            hit for folder in folders for hit in self._file_cycles(folder)
-        ]
+        return [hit for folder in self._folders(context) for hit in self._folder_cycles(folder)]
 
     def _folder_cycles(self, folder: "Node") -> list[Finding]:
         return [
@@ -51,17 +47,6 @@ class OneWayDeps(PracticeGraphRule):
                 f"'{folder.name}' through a cycle of {size} modules; dependencies must flow one way.",
             )
             for imported, size in folder.get_fact("import_cycles") or []
-        ]
-
-    def _file_cycles(self, folder: "Node") -> list[Finding]:
-        return [
-            Finding(
-                folder,
-                f"Circular import in '{folder.name}': '{importer}' imports '{imported}', which imports "
-                f"back into '{importer}' through a cycle of {size} files; move the shared code "
-                "to the file that owns it so dependencies flow one way.",
-            )
-            for importer, imported, size in folder.get_fact("file_import_cycles") or []
         ]
 
     def _folders(self, context: "RuleCheckContext") -> list["Node"]:

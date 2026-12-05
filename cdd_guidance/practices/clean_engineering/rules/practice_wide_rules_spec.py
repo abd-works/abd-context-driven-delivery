@@ -77,9 +77,13 @@ with description("modules across the graph"):
             )
             self.function_import = practice_from_files(
                 {
-                    "orders/order.py": "from orders.line import Line\n",
-                    "orders/line.py": "def total():\n    from orders.order import Order\n    return Order\n",
+                    "orders/order.py": "import billing.invoice\n",
+                    "billing/invoice.py": "def total():\n    from orders.order import Order\n    return Order\n",
                 }
+            )
+            # Two files of one module that import each other: the module changes as one unit, so no cycle is reported.
+            self.file_cycle = practice_from_files(
+                _module("orders", {"order.py": "from orders.line import Line\n", "line.py": "from orders.order import Order\n"})
             )
             self.importlib_string = practice_from_files(
                 {
@@ -119,17 +123,11 @@ with description("modules across the graph"):
         with it("should not read the imports of an _examples folder"):
             expect(_hits("one-way-deps", self.examples_import)).to(equal([]))
 
-        with it("should report a cycle between two files of one folder that an import inside a function closes"):
-            expect(_hits("one-way-deps", self.function_import)).to(
-                equal(
-                    [
-                        "Circular import in 'orders': 'line.py' imports 'order.py', which imports back into 'line.py' "
-                        "through a cycle of 2 files; move the shared code to the file that owns it so dependencies flow one way.",
-                        "Circular import in 'orders': 'order.py' imports 'line.py', which imports back into 'order.py' "
-                        "through a cycle of 2 files; move the shared code to the file that owns it so dependencies flow one way.",
-                    ]
-                )
-            )
+        with it("should report a cycle between two modules that an import inside a function closes"):
+            expect(len(_hits("one-way-deps", self.function_import))).to(equal(2))
+
+        with it("should not report two files of one module that import each other"):
+            expect(_hits("one-way-deps", self.file_cycle)).to(equal([]))
 
         with it("should report a cycle that an importlib string closes"):
             expect(len(_hits("one-way-deps", self.importlib_string))).to(equal(2))
