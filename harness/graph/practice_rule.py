@@ -68,6 +68,14 @@ class PracticeGraphRule:
     def applies_to(self, node_type: str) -> bool:
         return node_type in self.node_types
 
+    def judged(self) -> PracticeGraphRule:
+        """A copy of this check that requires a judge: what it finds is a candidate to read, never a violation. A
+        pattern that replaces the rule with text of its own, such as one that lets its stores' test controls stay static,
+        runs the practice's check this way, so the judge reads each place against the pattern's rule."""
+        judged = copy.copy(self)
+        judged.requires_judge = True
+        return judged
+
 
 class SharedPracticeGraphRule(PracticeGraphRule):
     """One rule an overlay checks on several practices' nodes, such as TDD's one-outcome-per-test on BDD observations

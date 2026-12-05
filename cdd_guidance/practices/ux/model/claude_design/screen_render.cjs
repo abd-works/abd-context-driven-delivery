@@ -5,8 +5,10 @@
 //
 // Each job runs in a fresh browser-like context: the scripts the artboard and the components it dc-imports load
 // (resolved beside each file; the canvas's own support.js and a local React are left to the canvas), a small React
-// that renders function and class components once, with hooks answering their first value, and the artboard's
-// DCLogic built with the props given, mounted, and given time to settle on a fake clock before it is drawn. The x-dc
+// whose function components keep their state and run their effects from one drawing to the next, and the artboard's
+// DCLogic built with the props given, mounted, and given time to settle on a fake clock before it is drawn. A
+// production view mounted on the screen asks the canvas routes for its data after it mounts; the screen is read once
+// every such request is answered, and a request still open after a few seconds is named as a warning. The x-dc
 // template is drawn with sc-if, sc-for, x-import (a component from the global scope), and dc-import (another artboard
 // beside it). What the screen shows is its text, the values of its fields, and its aria-labels; an element marked
 // data-canvas-control, such as a fixture screen's bar with its list of scenarios, is the canvas's own control and is
@@ -26,6 +28,8 @@ const CANVAS_CONTROL = 'data-canvas-control';
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 // How long, on the fake clock, a screen may take to settle after it mounts.
 const SETTLE_MS = 15000;
+// The most rounds a screen is drawn in while its components mount, run their effects and draw what those brought.
+const DRAWING_ROUNDS = 8;
 
 // ---- the fake clock: timers run in order of when they fall due, without waiting --------------------------------
 class Clock {
@@ -51,14 +55,117 @@ class Clock {
   }
 }
 
-// ---- a small React: elements, hooks at their first value, context, portals drawn in place ---------------------
+// ---- hooks: each function component's state, refs, memos and effects, kept from one drawing to the next --------
+// A component is known by its place in the drawing. Its state setters mark the screen changed, and its effects run
+// after the drawing that asked for them, as React runs them after a commit. A hook called outside a component answers
+// its first value.
+function sameDeps(before, after) {
+  return Array.isArray(before) && Array.isArray(after) && before.length === after.length && before.every((dep, at) => Object.is(dep, after[at]));
+}
+
+class Hooks {
+  constructor() { this.components = new Map(); this.drawing = null; this.effects = []; }
+
+  // The component drawn at place, with the hooks it kept there.
+  call(place, component, props) {
+    if (!this.components.has(place)) this.components.set(place, []);
+    const outer = this.drawing;
+    this.drawing = { kept: this.components.get(place), next: 0 };
+    try { return component(props); } finally { this.drawing = outer; }
+  }
+
+  kept(make) {
+    if (!this.drawing) return make();
+    const at = this.drawing.next++;
+    if (!(at in this.drawing.kept)) this.drawing.kept[at] = make();
+    return this.drawing.kept[at];
+  }
+
+  state(initial) {
+    const held = this.kept(() => ({ value: typeof initial === 'function' ? initial() : initial }));
+    held.set = held.set || ((next) => { held.value = typeof next === 'function' ? next(held.value) : next; });
+    return [held.value, held.set];
+  }
+
+  reducer(reducer, initial, init) {
+    const [value, set] = this.state(() => (init ? init(initial) : initial));
+    return [value, (action) => set((before) => reducer(before, action))];
+  }
+
+  memo(make, deps) {
+    const held = this.kept(() => ({}));
+    if (!('value' in held) || !deps || !sameDeps(held.deps, deps)) { held.value = make(); held.deps = deps; }
+    return held.value;
+  }
+
+  effect(effect, deps) {
+    if (!this.drawing) return;
+    const held = this.kept(() => ({ ran: false }));
+    if (held.ran && deps && sameDeps(held.deps, deps)) return;
+    held.ran = true;
+    held.deps = deps;
+    this.effects.push(() => {
+      if (typeof held.cleanup === 'function') held.cleanup();
+      held.cleanup = effect();
+    });
+  }
+
+  // Run the effects the last drawing asked for.
+  runEffects() {
+    const due = this.effects;
+    this.effects = [];
+    for (const effect of due) effect();
+  }
+}
+
+// ---- the requests a mounted view makes through the canvas routes (mounted_view/canvas-runtime.js) --------------
+// A view asks the canvas routes for its data after it mounts, as it asks its server, and draws the answer when it
+// comes. The walk reads the screen only once every request is answered, so a value that arrives that way is looked
+// for in what the view draws with it; a request still open after REQUEST_WAIT_MS of real time is named as a warning.
+const REQUEST_WAIT_MS = 5000;
+const REQUEST_POLL_MS = 50;
+
+class Requests {
+  constructor(warnings) { this.warnings = warnings; this.open = new Map(); }
+
+  // Follow each request made through the canvas routes of the bundle the screen loaded, when it loaded one.
+  follow(context) {
+    const ask = context.__canvasFetch;
+    if (typeof ask !== 'function') return;
+    context.__canvasFetch = (input, init) => {
+      const asked = Promise.resolve(ask(input, init));
+      this.open.set(asked, `${String((init && init.method) || 'GET').toUpperCase()} ${typeof input === 'string' ? input : (input && input.url) || input}`);
+      const answered = () => this.open.delete(asked);
+      asked.then(answered, answered);
+      return asked;
+    };
+  }
+
+  // Wait, in real time, until one open request is answered or ms pass.
+  async next(ms) {
+    let timer;
+    const passed = new Promise((resolve) => { timer = setTimeout(resolve, ms); });
+    await Promise.race([passed, ...[...this.open.keys()].map((asked) => asked.then(() => {}, () => {}))]);
+    clearTimeout(timer);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  warnUnanswered() {
+    for (const request of this.open.values()) {
+      const line = `Design canvas walk: the canvas route for ${request} did not answer within ${REQUEST_WAIT_MS / 1000} s; the screen was read without it`;
+      if (!this.warnings.includes(line)) this.warnings.push(line);
+    }
+  }
+}
+
+// ---- a small React: elements, hooks kept from one drawing to the next, context, portals drawn in place ---------
 function flatten(children, into = []) {
   if (Array.isArray(children)) children.forEach((child) => flatten(child, into));
   else if (children !== undefined && children !== null && children !== false && children !== true) into.push(children);
   return into;
 }
 
-function makeReact() {
+function makeReact(hooks) {
   let ids = 0;
   function createElement(type, config, ...children) {
     const props = Object.assign({}, config || {});
@@ -81,11 +188,13 @@ function makeReact() {
     isValidElement: (thing) => Boolean(thing) && thing.$$typeof === ELEMENT,
     cloneElement: (element, extra, ...children) => createElement(element.type, Object.assign({ key: element.key }, element.props, extra || {}), ...children),
     createRef: () => ({ current: null }),
-    useState: (initial) => [typeof initial === 'function' ? initial() : initial, noop],
-    useReducer: (reducer, initial, init) => [init ? init(initial) : initial, noop],
-    useRef: (initial) => ({ current: initial === undefined ? null : initial }),
-    useEffect: noop, useLayoutEffect: noop, useInsertionEffect: noop, useImperativeHandle: noop, useDebugValue: noop,
-    useMemo: (make) => make(), useCallback: (callback) => callback, useId: () => `:w${(ids += 1)}:`,
+    useState: (initial) => hooks.state(initial),
+    useReducer: (reducer, initial, init) => hooks.reducer(reducer, initial, init),
+    useRef: (initial) => hooks.kept(() => ({ current: initial === undefined ? null : initial })),
+    useEffect: (effect, deps) => hooks.effect(effect, deps), useLayoutEffect: (effect, deps) => hooks.effect(effect, deps),
+    useInsertionEffect: noop, useImperativeHandle: noop, useDebugValue: noop,
+    useMemo: (make, deps) => hooks.memo(make, deps), useCallback: (callback, deps) => hooks.memo(() => callback, deps),
+    useId: () => hooks.memo(() => `:w${(ids += 1)}:`, []),
     useContext: (context) => context._value, useTransition: () => [false, (run) => run()], useDeferredValue: (value) => value,
     useSyncExternalStore: (subscribe, snapshot) => snapshot(),
     createContext: (value) => { const context = { _value: value }; context.Provider = { $$provider: context }; context.Consumer = { $$consumer: context }; return context; },
@@ -104,35 +213,38 @@ class TextOut {
   }
 }
 
-function draw(node, out) {
+// Draw node into out. place is where node sits in the drawing, by the position or key of each element on the way to
+// it, so a function component keeps its hooks from one drawing to the next.
+function draw(node, out, hooks, place = 'r') {
   if (node === null || node === undefined || node === false || node === true) return;
   if (typeof node === 'string' || typeof node === 'number') { out.add(node); return; }
-  if (Array.isArray(node)) { node.forEach((child) => draw(child, out)); return; }
+  if (Array.isArray(node)) { node.forEach((child, at) => draw(child, out, hooks, `${place}.${child && child.key != null ? `k${child.key}` : at}`)); return; }
   if (typeof node !== 'object' || node.$$typeof !== ELEMENT) return;
   const { type, props } = node;
-  if (type === FRAGMENT) { draw(props.children, out); return; }
-  if (typeof type === 'string') { drawHost(type.toLowerCase(), props, out); return; }
+  if (type === FRAGMENT) { draw(props.children, out, hooks, place); return; }
+  if (typeof type === 'string') { drawHost(type.toLowerCase(), props, out, hooks, place); return; }
+  const inner = `${place}/${(type && (type.displayName || type.name)) || 'c'}${node.key != null ? `#${node.key}` : ''}`;
   if (type && type.$$provider) {
     const context = type.$$provider, before = context._value;
     context._value = props.value;
-    try { draw(props.children, out); } finally { context._value = before; }
+    try { draw(props.children, out, hooks, inner); } finally { context._value = before; }
     return;
   }
-  if (type && type.$$consumer) { draw(props.children(type.$$consumer._value), out); return; }
-  if (type && type.$$forward) { draw(type.$$forward(props, null), out); return; }
+  if (type && type.$$consumer) { draw(props.children(type.$$consumer._value), out, hooks, inner); return; }
+  if (type && type.$$forward) { draw(hooks.call(inner, (given) => type.$$forward(given, null), props), out, hooks, inner); return; }
   if (typeof type === 'function' && type.prototype && type.prototype.isReactComponent) {
     const instance = new type(props);
     instance.props = props;
     if (instance.state === undefined || instance.state === null) instance.state = {};
     if (type.getDerivedStateFromProps) Object.assign(instance.state, type.getDerivedStateFromProps(props, instance.state));
-    draw(instance.render(), out);
+    draw(instance.render(), out, hooks, inner);
     return;
   }
-  if (typeof type === 'function') { draw(type(props), out); return; }
+  if (typeof type === 'function') { draw(hooks.call(inner, type, props), out, hooks, inner); return; }
   throw new Error(`cannot draw a component of type ${String(type)}`);
 }
 
-function drawHost(tag, props, out) {
+function drawHost(tag, props, out, hooks, place) {
   if (SILENT.has(tag) || props[CANVAS_CONTROL] !== undefined) return;
   // A block element starts a line; an inline one is kept apart from its neighbours by a space, so two prices drawn
   // side by side read as two prices.
@@ -144,7 +256,7 @@ function drawHost(tag, props, out) {
     if (value !== undefined && value !== null && value !== '') { out.add(` ${value} `); out.line(); }
   }
   if (props.dangerouslySetInnerHTML && props.dangerouslySetInnerHTML.__html) out.add(String(props.dangerouslySetInnerHTML.__html).replace(/<[^>]+>/g, ' '));
-  draw(props.children, out);
+  draw(props.children, out, hooks, `${place}/${tag}`);
   if (block) out.line(); else out.add(' ');
 }
 
@@ -250,7 +362,7 @@ function warned(part) {
   return typeof part === 'string' ? part : (() => { try { return JSON.stringify(part); } catch (problem) { return String(part); } })();
 }
 
-function makeContext(clock, warnings) {
+function makeContext(clock, warnings, hooks) {
   const noop = () => {};
   const keep = (...parts) => { const line = parts.map(warned).join(' '); if (!warnings.includes(line)) warnings.push(line); };
   const storage = { getItem: () => null, setItem: noop, removeItem: noop, clear: noop, key: () => null, length: 0 };
@@ -279,7 +391,7 @@ function makeContext(clock, warnings) {
     performance: { now: () => clock.now },
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.top = sandbox; sandbox.parent = sandbox;
-  sandbox.React = makeReact();
+  sandbox.React = makeReact(hooks);
   sandbox.ReactDOM = { createPortal: (children) => children, createRoot: () => ({ render: noop, unmount: noop }), render: noop, flushSync: (run) => run && run() };
   vm.createContext(sandbox);
   vm.runInContext(`class DCLogic {
@@ -303,8 +415,11 @@ function loadScripts(context, file, loaded) {
 }
 
 class Screen {
-  constructor(context, file) {
+  constructor(context, file, clock, hooks, requests) {
     this.context = context;
+    this.clock = clock;
+    this.hooks = hooks;
+    this.requests = requests;
     this.instances = [];
     this.classes = new Map();
     this.created = [];
@@ -346,19 +461,30 @@ class Screen {
     return this.build(artboard.tree, Object.assign({}, vals), file, 'r');
   }
 
-  // The text the screen shows once every DCLogic it builds has mounted and settled: each pass builds the screen,
-  // mounts the DCLogic made on it, and lets the clock run, until a pass makes none.
-  async render(props, clock) {
-    for (let pass = 0; pass < 4; pass += 1) {
+  // The text the screen shows once it has settled: each round builds and draws the screen, mounts the DCLogic made
+  // on it, runs the effects its components asked for, and lets the clock run until the canvas-route requests those
+  // made are answered, until a round mounts nothing and asks for no effect; that round's drawing is what it shows.
+  async render(props) {
+    for (let round = 0; ; round += 1) {
       this.created = [];
-      this.element(this.file, props);
-      if (!this.created.length) break;
+      const out = new TextOut();
+      draw(this.element(this.file, props), out, this.hooks);
+      if ((!this.created.length && !this.hooks.effects.length) || round === DRAWING_ROUNDS) return out.text();
       for (const logic of this.created) if (typeof logic.componentDidMount === 'function') logic.componentDidMount();
-      await clock.settle();
+      this.hooks.runEffects();
+      await this.settled();
     }
-    const out = new TextOut();
-    draw(this.element(this.file, props), out);
-    return out.text();
+  }
+
+  // Let the clock run, and wait for every open canvas-route request to be answered, at most REQUEST_WAIT_MS.
+  async settled() {
+    const deadline = Date.now() + REQUEST_WAIT_MS;
+    for (;;) {
+      await this.clock.settle();
+      if (!this.requests.open.size) return;
+      if (Date.now() >= deadline) { this.requests.warnUnanswered(); return; }
+      await this.requests.next(Math.min(REQUEST_POLL_MS, deadline - Date.now()));
+    }
   }
 
   value(scope, written) {
@@ -441,11 +567,14 @@ function lookup(scope, expression) {
 async function run(job) {
   const clock = new Clock();
   const warnings = [];
-  const context = makeContext(clock, warnings);
+  const hooks = new Hooks();
+  const requests = new Requests(warnings);
+  const context = makeContext(clock, warnings, hooks);
   loadScripts(context, job.artboard, new Set());
-  const screen = new Screen(context, job.artboard);
+  requests.follow(context);
+  const screen = new Screen(context, job.artboard, clock, hooks, requests);
   const props = Object.assign({}, job.props, { go: () => {} });
-  const text = await screen.render(props, clock);
+  const text = await screen.render(props);
   if (clock.errors.length) throw clock.errors[0];
   return warnings.length ? { text, warnings } : { text };
 }

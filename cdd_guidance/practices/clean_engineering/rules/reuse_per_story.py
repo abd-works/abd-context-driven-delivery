@@ -1,0 +1,75 @@
+"""Clean Engineering: the code grows more slowly than the stories it delivers, because each new story reuses what is
+already there. Two facts measure it, read from the whole graph: the stories the story map holds for every thousand lines
+of production code, and the stories for every module. Both should rise as stories are added; a change that lowers
+either added code or modules that existing ones could have carried."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from harness.graph.practice_rule import SCOPE_ALL, PracticeGraphRule
+from harness.graph.violation import Finding
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+    from harness.graph.rule_context import RuleCheckContext
+
+LINES_PER_MEASURE = 1000
+
+
+@dataclass(frozen=True)
+class ReusePerStory:
+    """How much code and how many modules the stories cost: the reuse facts a change should raise, never lower."""
+
+    stories: int
+    code_lines: int
+    modules: int
+
+    @property
+    def stories_per_thousand_lines(self) -> float:
+        return round(self.stories * LINES_PER_MEASURE / self.code_lines, 2) if self.code_lines else 0.0
+
+    @property
+    def stories_per_module(self) -> float:
+        return round(self.stories / self.modules, 2) if self.modules else 0.0
+
+    def said(self) -> str:
+        return (
+            f"{self.stories} stories over {self.code_lines} lines of production code and {self.modules} modules: "
+            f"{self.stories_per_thousand_lines:g} stories per thousand lines, {self.stories_per_module:g} stories per module."
+        )
+
+
+class IncreaseReusePerStory(PracticeGraphRule):
+    """Lists the reuse facts once, on the first module, as a candidate: whether a change lowered them takes a
+    comparison with the same facts before the change, which a judge reads from the graph of the branch's base."""
+
+    slug = "increase-reuse-per-story"
+    node_types = ("Module",)
+    requires_judge = True
+    # Stated at the code fidelity alone, as the module measures are: it counts the lines bodies hold.
+    code_fidelity_only = True
+    scope = SCOPE_ALL
+
+    def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
+        modules = sorted(context.nodes("Module"), key=lambda module: module.source.file or module.name)
+        stories = self._stories(context)
+        if not modules or not stories:
+            return []
+        measured = ReusePerStory(stories, self._code_lines(context), len(modules))
+        said = (
+            f"{measured.said()} Compare both with the same facts before this change. If either went down, look for the "
+            "reuse it missed: an existing class, module, tool or library that could carry the new story, an abstraction "
+            "two stories now share, and code the new code replaces that can be removed."
+        )
+        return [Finding(modules[0], said, candidate=True)]
+
+    def _stories(self, context: "RuleCheckContext") -> int:
+        practices = context.graph.practices.opened.values()
+        return sum(len(practice.reading.in_graph.nodes("Story")) for practice in practices)
+
+    def _code_lines(self, context: "RuleCheckContext") -> int:
+        operations: list["Node"] = context.nodes("Operation")
+        production = [operation for operation in operations if context.practice.is_production_code(operation.source.file or "")]
+        return sum(operation.get_fact("line_count", 0) or 0 for operation in production)

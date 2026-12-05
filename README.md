@@ -5,7 +5,7 @@ Agentic tools that bring the best of agile product, delivery, and engineering pr
 ## Install
 
 1. Clone this repository into the project workspace, or as a sibling checkout the agent can see.
-2. In chat, run `/install`, or from the repo root: `python scripts/install.py`. That writes commands, skills, rules, MCP, and hooks into the IDE path (`.cursor` for Cursor).
+2. In chat, run `/install`, or from the repo root: `python scripts/install.py`. That writes commands, skills, rules, MCP, and hooks into the IDE path; harness is a param eg cursor vs claude vs vscode
 
 Open `[cdd_guidance/catalog/index.html](cdd_guidance/catalog/index.html)` for the board of practices, stages, and actions.
 
@@ -69,6 +69,7 @@ Tools that refine context in stages, according to a particular perspective.
   *Use [ia](https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md#ia), [mockup](https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md#mockup), [front-end-code](https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md#front_end_code).*
 
 ## Actions
+itertate over cdd_guidance/actions/ for latest list...
 
 - `[/partition](actions/partition/partition.md)` — split context into an index and verbatim segments for each practice.
 - `[/document](actions/document/document.md)` — document current state, without adding best practices or correcting it.

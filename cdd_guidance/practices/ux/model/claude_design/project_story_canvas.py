@@ -44,6 +44,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import Sto
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
+from cdd_guidance.practices.ux.model.slice_links import SliceLinks
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.versions import CanvasVersion, CanvasVersions
 from harness.graph.graph import Graph, Node
@@ -133,13 +134,22 @@ class WalkReport(Protocol):
 @dataclass(frozen=True)
 class RenderedStoryCanvas:
     """What one render left: the canvas version it rendered into, the files it wrote there, the walk of its
-    screens, saved at ``walk_file``, and the UX map it drew the screens from."""
+    screens, saved at ``walk_file``, the UX map it drew the screens from, and what reading that map did with each link
+    whose step the graph no longer held (*SliceLinks*)."""
 
     version: CanvasVersion
     files: list
     walk: WalkReport
     walk_file: Path
     ux_map: UxMap
+    links: SliceLinks
+
+    @property
+    def warnings(self) -> List[str]:
+        """Every warning of the render, so whoever called it reads them from its result and not only from a log: each
+        the screens gave as the walk rendered them, such as a story the fixtures bundle did not load, then each link of
+        the UX map re-linked, kept stale or dropped."""
+        return [*self.walk.warnings, *self.links.warnings]
 
     @property
     def changed(self) -> List[str]:
@@ -161,6 +171,10 @@ class RenderedStoryCanvas:
             lines.append(f"The screens gave {len(self.walk.warnings)} warning(s) while the walk rendered them, which often name why a screen "
                          "draws no data, such as a story the fixtures bundle could not load because it has no shared story:")
             lines += [f"  - {warning}" for warning in self.walk.warnings]
+        if self.links.warnings:
+            lines.append(f"Reading the UX map ({self.links.file}) settled {len(self.links.warnings)} link(s) whose step the graph no longer "
+                         "held: re-linked to the step now at its place, kept under its old id as stale, or dropped with its deleted story:")
+            lines += [f"  - {warning}" for warning in self.links.warnings]
         if self.walk.differences:
             lines.append(f"Production views beside their prototypes: {len(self.walk.differences)} step(s) where the text differs (see {self.walk_file}).")
             lines += [f"  - {difference.line}" for difference in self.walk.differences]
@@ -229,7 +243,7 @@ class ProjectStoryCanvas:
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
-        return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map)
+        return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph))
 
     def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
         """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that

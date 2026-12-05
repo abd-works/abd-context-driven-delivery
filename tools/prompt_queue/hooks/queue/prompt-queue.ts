@@ -579,8 +579,10 @@ async function scheduleRobotCheck($: EngineInterface, agentId: string, ms: numbe
   $.clock.after(ms, () => void checkOnRobot($, agentId, check))
 }
 
-/** The check falls due: a robot still stopped with its card not done has this chat asked to look at it. While the main
- * chat is in a turn the check waits for the next one, so it never breaks into the agent's work. */
+/** The check falls due: a robot still stopped with a card it can work, one not done that waits on neither the person nor
+ * another chat, has this chat asked to look at it. A robot whose cards not done all wait is checked again later but
+ * nobody is asked, so clearing a card's wait brings the check back. While the main chat is in a turn the check waits
+ * for the next one, so it never breaks into the agent's work. */
 async function checkOnRobot($: EngineInterface, agentId: string, check: number): Promise<void> {
   if (check !== ((await read($, robotChecks))[agentId] ?? 0)) {
     return
@@ -590,16 +592,17 @@ async function checkOnRobot($: EngineInterface, agentId: string, check: number):
     return
   }
   await scheduleRobotCheck($, agentId, ROBOT_CHECK_MS)
-  if (await read($, isTurnRunning)) {
+  const card = stopped.cards.find(prompt => prompt.is_waiting)
+  if (!card || (await read($, isTurnRunning))) {
     return
   }
-  $.prompt.submit({ text: checkOnRobotOf(stopped.robot, stopped.card, agentId, await $.session.id()), asUser: true }).catch(thrown =>
-    showFailure($, `Not sent: ${reasonOf(thrown)}`, `Checking on ${stopped.robot}, whose sub-agent stopped with card [${stopped.card.id}] not done`))
+  $.prompt.submit({ text: checkOnRobotOf(stopped.robot, card, agentId, await $.session.id()), asUser: true }).catch(thrown =>
+    showFailure($, `Not sent: ${reasonOf(thrown)}`, `Checking on ${stopped.robot}, whose sub-agent stopped with card [${card.id}] not done`))
 }
 
-/** The robot a stopped sub-agent works for and its first card not done; none when the sub-agent works again, is no
+/** The robot a stopped sub-agent works for and its cards not done, in order; none when the sub-agent works again, is no
  * robot's, or its robot has finished every card. */
-async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ robot: string; card: QueuedPrompt } | undefined> {
+async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ robot: string; cards: QueuedPrompt[] } | undefined> {
   if (!(await read($, isSubAgentMode)) || !(await isQueueOn($)) || (await read($, workingAgents)).includes(agentId)) {
     return undefined
   }
@@ -608,8 +611,8 @@ async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ ro
     return undefined
   }
   await refreshQueue($)
-  const card = (await read($, queue)).prompts.find(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
-  return card ? { robot, card } : undefined
+  const cards = (await read($, queue)).prompts.filter(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
+  return cards.length > 0 ? { robot, cards } : undefined
 }
 
 /** What this chat is asked about a robot that stopped with its card not done. */
@@ -617,7 +620,8 @@ function checkOnRobotOf(robot: string, card: QueuedPrompt, agentId: string, chat
   return [
     `${robot}'s sub-agent ${agentId} has stopped, and its card [${card.id}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running.`,
     `Read its last report. If it says the card is finished, check the result and mark it done with prompt-queue.done(chat="${chat}", prompt="${card.id}").`,
-    `If it waits on another robot's card that is not done, leave it and say so. Otherwise resume it with SendMessage to ${agentId}, telling it to finish card [${card.id}] in its own turn and report.`,
+    `If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with prompt-queue.wait_on_person(chat="${chat}", prompt="${card.id}") and ask the person; if it waits on another chat's work, mark it with prompt-queue.wait_on_chat(chat="${chat}", prompt="${card.id}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until prompt-queue.stop_waiting clears the wait.`,
+    `Otherwise resume it with SendMessage to ${agentId}, telling it to finish card [${card.id}] in its own turn and report.`,
   ].join(' ')
 }
 

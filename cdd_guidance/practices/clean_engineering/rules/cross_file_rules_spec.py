@@ -115,6 +115,9 @@ with description("a rule that reads the whole code at once") as self:
         with it("should not list one-line operations that read alike"):
             expect([said for said in self.listed if "number" in said or "label" in said]).to(equal([]))
 
+        with it("should report no copy kept in a prototype, which tries a screen and is no second place a production fix goes"):
+            expect(_listed(_COPIES, examples.COPIED_INTO_A_PROTOTYPE)).to(equal([]))
+
         with it("should report a body copied word for word as a violation the graph decides, and list no group beside it"):
             expect([(violation.message, violation.is_candidate) for violation in _violations(self.copied, _COPIES)]).to(
                 equal([("Operation 'total' duplicates the body of 'total'.", False)])

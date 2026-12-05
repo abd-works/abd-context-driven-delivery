@@ -416,6 +416,68 @@ with describe(PromptQueue):
             self.queue.done(self.queue.next.id)
             expect(self.queue.next).to(equal(None))
 
+    with context("whose card is marked waiting"):
+        with before.each:
+            self.prior_chats = os.environ.get("CDD_CHATS_FOLDER")
+            os.environ["CDD_CHATS_FOLDER"] = str(self.folder / "chats")
+            (CHATS_FOLDER.path / "chat-2").mkdir(parents=True)
+            self.first = self.queue.prompts[0].id
+
+        with after.each:
+            if self.prior_chats is None:
+                os.environ.pop("CDD_CHATS_FOLDER", None)
+            else:
+                os.environ["CDD_CHATS_FOLDER"] = self.prior_chats
+
+        with it("marks a card waiting on the person as asking a decision, so the pointer passes over it"):
+            self.queue.wait_on_person(self.first)
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["[decision required] Write the scenarios", False]))
+
+        with it("marks a card waiting on the person only once"):
+            self.queue.wait_on_person(self.first)
+            self.queue.wait_on_person(self.first)
+            expect(self.queue.prompts[0].text).to(equal("[decision required] Write the scenarios"))
+
+        with it("keeps the chat a card waits on, so the pointer passes over it"):
+            self.queue.wait_on_chat(self.first, on_chat="chat-2")
+            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_waiting, self.queue.next.text]).to(equal(["chat-2", False, "Run the unit tier"]))
+
+        with it("refuses to wait on a chat no chat folder is kept for, naming it"):
+            expect(lambda: self.queue.wait_on_chat(self.first, on_chat="chat-9")).to(raise_error(ChatNotKnown, contain("no chat 'chat-9' is known")))
+
+        with it("refuses to wait on a chat id that is a path"):
+            expect(lambda: self.queue.wait_on_chat(self.first, "..\\escape-chat")).to(raise_error(ChatIdNotAnId))
+
+        with it("waits on one thing at a time: waiting on a chat ends its wait on the person"):
+            self.queue.wait_on_person(self.first)
+            self.queue.wait_on_chat(self.first, on_chat="chat-2")
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].waits_on_chat]).to(equal(["Write the scenarios", "chat-2"]))
+
+        with it("waits on one thing at a time: waiting on the person ends its wait on a chat"):
+            self.queue.wait_on_chat(self.first, on_chat="chat-2")
+            self.queue.wait_on_person(self.first)
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].waits_on_chat]).to(equal(["[decision required] Write the scenarios", ""]))
+
+        with it("waits to be done again once its wait on the person is cleared"):
+            self.queue.wait_on_person(self.first)
+            self.queue.stop_waiting(self.first)
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+
+        with it("waits to be done again once its wait on a chat is cleared"):
+            self.queue.wait_on_chat(self.first, on_chat="chat-2")
+            self.queue.stop_waiting(self.first)
+            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_waiting]).to(equal(["", True]))
+
+        with it("writes the chat it waits on in the queue's file only while it waits"):
+            self.queue.wait_on_chat(self.first, on_chat="chat-2")
+            self.queue.stop_waiting(self.first)
+            held = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))["prompts"][0]
+            expect(sorted(held)).to(equal(["id", "text"]))
+
+        with it("says in a handoff which chat the card waits on"):
+            self.queue.wait_on_chat(self.first, on_chat="chat-2")
+            expect(self.queue.hand_off()).to(contain("waits on chat: chat-2", "stands at: [waiting on chat chat-2]"))
+
     # The stable and dev lanes' servers read one queue file, so a prompt is written in the keys both read.
     with it("writes a prompt in the keys the queue's file has always held, an optional one only when it has it"):
         self.queue.assign(self.queue.prompts[0].id, "Bolt")

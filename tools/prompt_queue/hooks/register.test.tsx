@@ -41,14 +41,14 @@ const CHATS = [
 ]
 
 type Step = { text: string; state: 'pending' | 'in_progress' | 'done' }
-type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string }
+type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
-/** A prompt as the cdd server answers it: with whether it waits (neither done nor asking a decision) and where its
- * steps' pointer stands, as tools/prompt_queue's QueuedPrompt sends them. */
+/** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, nor waiting
+ * on another chat) and where its steps' pointer stands, as tools/prompt_queue's QueuedPrompt sends them. */
 function answered(prompt: Prompt) {
   const steps = prompt.steps ?? []
   const pointer = steps.findIndex(step => step.state !== 'done')
-  return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]'), step_pointer: pointer === -1 ? steps.length : pointer }
+  return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]') && !prompt.waits_on_chat, step_pointer: pointer === -1 ? steps.length : pointer }
 }
 
 /** The cdd server's prompt-queue tools for one chat, in memory: the same operations as tools/prompt_queue's
@@ -2478,7 +2478,7 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
   await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId } as never)
   await $.turn.complete({ ...FINISHED_TURN, agentId } as never)
   await unawaitedWorkSettled()
-  return { asked, waits }
+  return { asked, waits, seeded }
 }
 
 test('a robot whose sub-agent stops with its card not done is checked on a minute later', async ($, on) => {
@@ -2512,6 +2512,68 @@ test('a robot whose card was marked done before the check is not checked on', as
   await unawaitedWorkSettled()
 
   expect(asked).toEqual([])
+})
+
+test("checking on a stopped robot offers to mark its card waiting on the person or on another chat", async ($, on) => {
+  const { asked, waits } = await robotStopped($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(['prompt-queue.wait_on_person', 'prompt-queue.wait_on_chat'].map(tool => asked[0]?.includes(tool))).toEqual([true, true])
+})
+
+// Asked 2026-12-05: in a pml-web chat the notice fired about ten times in a row for two robots, one waiting on another
+// chat's fixes to reach stable and one waiting on the person's yes, with nothing changed between notices.
+const SPARKY_WAITING_ON_CHAT = ROBOT_CARDS.map(card => (card.robot === 'Sparky' ? { ...card, waits_on_chat: 'chat-2' } : card))
+
+test("a robot whose card waits on another chat is not checked on", async ($, on) => {
+  const { asked, waits } = await robotStopped($, on, SPARKY_WAITING_ON_CHAT)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test("a robot whose card waits on the person's answer is not checked on", async ($, on) => {
+  const { asked, waits } = await robotStopped($, on, ROBOT_CARDS.map(card => (card.robot === 'Sparky' ? { ...card, text: `[decision required] ${card.text}` } : card)))
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test("a robot whose card waits is still checked on every ten minutes, in case the wait is cleared", async ($, on) => {
+  const { waits } = await robotStopped($, on, SPARKY_WAITING_ON_CHAT)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(waits.map(wait => wait.ms)).toEqual([60_000, 600_000])
+})
+
+test("a robot whose card's wait is cleared is checked on again at its next check", async ($, on) => {
+  const { asked, waits, seeded } = await robotStopped($, on, SPARKY_WAITING_ON_CHAT)
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  // The wait cleared on the cdd server, as prompt-queue.stop_waiting does.
+  delete seeded.prompts.find(prompt => prompt.id === 'a')!.waits_on_chat
+  waits[1]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.length, asked[0]?.includes('[a]')]).toEqual([1, true])
+})
+
+test("a robot with one card waiting and another to do is checked on about the card it can do", async ($, on) => {
+  const { asked, waits } = await robotStopped($, on, ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, waits_on_chat: 'chat-2' } : card)))
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.length, asked[0]?.includes('[c]')]).toEqual([1, true])
 })
 
 test('a robot whose sub-agent started again before the check is not checked on', async ($, on) => {

@@ -41,6 +41,7 @@ class GraphOverlay:
         self.pattern = pattern
         """The pattern's guidance, which owns this overlay; its rules give each of the overlay's graph rules its prose."""
         self._rules: dict[str, GraphChecks] = {}
+        self._replaced: dict[str, GraphChecks] = {}
 
     @property
     def name(self) -> str:
@@ -93,6 +94,17 @@ class GraphOverlay:
             own = rules_in(f"{package}.practices.{practice.key}.rules")
             self._rules[practice.key] = {**own, **self._shared_rules_for(practice, package)}
         return self._rules[practice.key]
+
+    def replaced_in_text(self, practice: PracticeGuidance) -> GraphChecks:
+        """The practice's graph checks of the rules this pattern replaces with a shared rule of the same name and no
+        graph rule of its own, each run judged, read once: the practice's check still lists the places, and the judge
+        reads each against the pattern's rule, since the practice's text of it is left out of what is judged."""
+        if practice.key not in self._replaced:
+            own = self.rules_for(practice)
+            named = {rule.slug for rule in (self.pattern.rules or ())}
+            checks = practice.reading.graph_checks
+            self._replaced[practice.key] = {slug: check.judged() for slug, check in checks.items() if slug in named and slug not in own}
+        return self._replaced[practice.key]
 
     def _shared_rules_for(self, practice: PracticeGuidance, package: str) -> GraphChecks:
         """The rules in its own ``rules`` package it shares across practices, each bound to practice's node types; none
@@ -193,12 +205,14 @@ class PatternOverlays:
 
     def checks_of(self, practice: PracticeGuidance, overlays: list[str] | None = None) -> GraphChecks:
         """The graph rules practice checks with these overlays applied, or with the overlays named, such as those a
-        saved graph was saved with, by slug: the framework's own, which every practice checks, its own, then those each
-        pattern adds to it, then those each supplement the practice holds adds, whatever overlays were chosen. Each
-        pattern is the one this object made, so asking again makes none."""
+        saved graph was saved with, by slug: the framework's own, which every practice checks, its own, each judged
+        where a pattern replaces its rule in text alone, then those each pattern adds to it, then those each supplement
+        the practice holds adds, whatever overlays were chosen. Each pattern is the one this object made, so asking
+        again makes none."""
         patterns = self.patterns if overlays is None else self._patterns_at(self._paths_of(overlays))
         merged = {**FRAMEWORK_RULES, **practice.reading.graph_checks}
         for pattern in patterns:
+            merged.update(pattern.graph_overlay.replaced_in_text(practice))
             merged.update(pattern.graph_overlay.rules_for(practice))
         for overlay in self.supplement_overlays_of([practice]):
             merged.update(overlay.rules_for(practice))

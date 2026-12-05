@@ -13,7 +13,7 @@ section: body
 
 **Slicing intent:** Increment 0, Built, is everything the code does today. The increments after it are still to build.
 
-**Spine vs optional:** the increments still to build run in the order of their items in the board's Backlog (2026-11-23); Finish File Manager and Repair Guidance From Mistakes have no backlog item and come after them; Defect Fixing holds the small tickets and comes last.
+**Spine vs optional:** the increments still to build run in the order of their items in the board's Backlog (2026-11-23); Finish File Manager and Repair Guidance From Mistakes have no backlog item and come after them; Defect Fixing holds the small tickets and comes after those; Draw Linked Models On The Canvas was moved to the bottom on 2026-12-05, at the person's request, while the graph-fixes ticket plans a new increment for it.
 
 ## Increments
 
@@ -460,23 +460,7 @@ section: body
 - *Choose Testing Strategy*
 - *Toggle Sub Agents*
 
-### Increment 4: Draw Linked Models On The Canvas
-
-**Outcome:** from any story a person reaches its screen, its classes and its bounded context by clicking, and back, and every diagram matches its drawio layout.
-
-**Slicing notes:** `.sessions/_backlog/draw-linked-models-on-the-canvas.md`; depends on nothing, so it can run beside Sync Design Canvas With Production and Integrate Stories With The Canvas Explorer. The bounded context map is the first slice.
-
-**Stories in this increment:**
-
-- *Draw Arrows From Drawio Waypoints*
-- *Draw Bounded Context Map As An Artboard*
-- *Draw Domain Model As An Artboard*
-- *Draw Module Class Models As Artboards*
-- *Follow Links From A Context To Its Models*
-- *See The Classes A Scenario Touches*
-- *See The Stories That Exercise A Class*
-- *Mark Model Nodes That Fail Rules*
-### Increment 5: Enter Commands Faster
+### Increment 4: Enter Commands Faster
 
 **Outcome:** a person types a CDD command with the actions, practices, fidelities and formats offered as they go, and the chat proposes the next command and captures handoffs, corrections and decisions.
 
@@ -495,7 +479,7 @@ section: body
 - *Offer Correction Log Entry*
 - *Offer Decision Record*
 
-### Increment 6: Author Story Maps
+### Increment 5: Author Story Maps
 
 **Outcome:** the Story UI editor gets its own remaining stories: dashboard, nested lanes, the node inspector, save history, real-time sessions and AI story changes.
 
@@ -514,7 +498,7 @@ section: body
 - *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
 - *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
 
-### Increment 7: Finish File Manager
+### Increment 6: Finish File Manager
 
 **Outcome:** the Files app shows a session's generated work: files and folders or the graph, filtered like the files, opening and comparing several files, with comments sent to the chat.
 
@@ -529,7 +513,7 @@ section: body
 - *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
 - *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
 
-### Increment 8: Repair Guidance From Mistakes
+### Increment 7: Repair Guidance From Mistakes
 
 **Outcome:** a violation is traced back to the guidance that let it happen and that guidance is fixed, a mistake and its correction are captured as a regression example, and a failed example becomes a new named rule, so each error makes every later run better.
 
@@ -541,7 +525,7 @@ section: body
 - *Improve Guidance From Mistake*
 - *Add Rule From Failed Example*
 
-### Increment 9: Defect Fixing
+### Increment 8: Defect Fixing
 
 **Outcome:** the small fixes made on the release-1-2-fixes branch reach the 1.2 release: a whiteboard render ends with its board in Claude, each lane keeps its own mods, every chat loads the plugins of the approved lane, and the prompt queue holds only work, with its robots matching the chat's own background tasks.
 
@@ -555,3 +539,20 @@ section: body
 - *Queue keeps only work*: a question, an answer or a comment is answered in the chat and never queued; a message the person sends creates no card unless it is work, filed under its goal or kept as a card with a clean title
 - *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
 - *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
+
+### Increment 9: Draw Linked Models On The Canvas
+
+**Outcome:** from any story a person reaches its screen, its classes and its bounded context by clicking, and back, and every diagram matches its drawio layout.
+
+**Slicing notes:** `.sessions/_backlog/draw-linked-models-on-the-canvas.md`; depends on nothing, so it can run beside Sync Design Canvas With Production and Integrate Stories With The Canvas Explorer. The bounded context map is the first slice.
+
+**Stories in this increment:**
+
+- *Draw Arrows From Drawio Waypoints*
+- *Draw Bounded Context Map As An Artboard*
+- *Draw Domain Model As An Artboard*
+- *Draw Module Class Models As Artboards*
+- *Follow Links From A Context To Its Models*
+- *See The Classes A Scenario Touches*
+- *See The Stories That Exercise A Class*
+- *Mark Model Nodes That Fail Rules*

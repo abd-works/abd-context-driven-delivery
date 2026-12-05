@@ -63,3 +63,11 @@ with description("the test code of a project") as self:
     with context("whose config names no test code"):
         with it("should read the spec support as production code, as its name says"):
             expect(ProjectTestCode.from_project(_project(None)).is_test_code(_SUPPORT)).to(equal(False))
+
+    with context("with a stub a test wires in and the transformer that feeds it"):
+        with before.all:
+            self.test_code = ProjectTestCode.from_project(_project(None))
+
+        with it("should read the stub and its transformer as test doubles, whose calls are no use, though production rules judge them"):
+            files = ("sim/mid-tier/sim-mid-tier-stub.ts", "sim/mid-tier/sim-stub-transformer.ts")
+            expect([(self.test_code.is_example_code(file), self.test_code.is_test_code(file)) for file in files]).to(equal([(True, False), (True, False)]))

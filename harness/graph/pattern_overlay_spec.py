@@ -13,7 +13,8 @@ from mamba import before, context, description, it
 from harness.graph.edge import EdgeType
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.saved_graph import NodeIdentity
-from harness.graph.pattern_overlays import PatternOverlays
+from harness.graph.pattern_overlays import GraphOverlay, PatternOverlays
+from harness.graph.practice_rule import PracticeGraphRule
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
 
@@ -91,3 +92,49 @@ with description("pattern overlays recording what content is generated with") as
     with it("should give each pattern's roles from its layer table"):
         overlay = PatternOverlays(["cdd_architecture"]).patterns[0].graph_overlay
         expect(overlay.roles).to(equal(["Domain", "Tool", "Contract", "Annotation", "Language adapter", "Connection"]))
+
+
+class _StaticCheck(PracticeGraphRule):
+    """A practice's check of a rule a pattern replaces with its own text: it finds every static operation."""
+
+    slug = "prefer-instance-operations"
+    node_types = ("Operation",)
+
+
+class _Rule:
+    def __init__(self, slug: str) -> None:
+        self.slug = slug
+
+
+class _Pattern:
+    """A pattern whose shared rules replace prefer-instance-operations in text alone, with no graph rule of its own."""
+
+    rules = [_Rule("prefer-instance-operations"), _Rule("root-owns-its-lifecycle")]
+
+    def __init__(self) -> None:
+        self.graph_overlay = GraphOverlay(self)
+
+
+class _Reading:
+    graph_checks = {"prefer-instance-operations": _StaticCheck(), "keep-operations-small-focused": PracticeGraphRule()}
+
+
+class _Practice:
+    key = "clean_engineering"
+    reading = _Reading()
+
+    class working_set:
+        supplements = ()
+
+
+with description("pattern overlays replacing a practice's rule in text") as self:
+    with before.all:
+        overlays = PatternOverlays()
+        overlays.patterns = [_Pattern()]
+        self.checks = overlays.checks_of(_Practice())
+
+    with it("should run the practice's check of a rule the pattern replaces in text as judged, so what it finds is read against the pattern's rule"):
+        expect((self.checks["prefer-instance-operations"].requires_judge, _Reading.graph_checks["prefer-instance-operations"].requires_judge)).to(equal((True, False)))
+
+    with it("should keep the practice's checks of rules the pattern does not replace as they are"):
+        expect(self.checks["keep-operations-small-focused"]).to(equal(_Reading.graph_checks["keep-operations-small-focused"]))

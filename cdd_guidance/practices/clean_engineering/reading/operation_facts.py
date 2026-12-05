@@ -30,12 +30,13 @@ def qualified_name(operation: "Node") -> str:
 
 
 def code_operations(in_graph: "PracticeNodes") -> list["Node"]:
-    """The operations of the production code the graph read: neither a spec's or test support's, nor one a model
-    document describes, which has no body to compare."""
+    """The operations of the production code the graph read: neither a spec's or test support's, nor example code's,
+    a test double's or a prototype's, whose copy of production code is kept to show or try it and is no second place
+    a production fix goes, nor one a model document describes, which has no body to compare."""
     suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
     return [
         node for node in in_graph.nodes("Operation")
-        if not in_graph.practice.reading.test_code.is_test_code(node.source.file) and PurePosixPath(node.source.file or "").suffix in suffixes
+        if not in_graph.practice.reading.test_code.is_example_code(node.source.file) and PurePosixPath(node.source.file or "").suffix in suffixes
     ]
 
 

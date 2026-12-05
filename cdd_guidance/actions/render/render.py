@@ -213,7 +213,7 @@ class Render(GuidanceAction):
     @skill
     @agent_instructions
     def answer_board_comment(self, board: str, anchor: str = "") -> str:
-        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the label of the story explorer row (a step as its keyword and words, a scenario, story or epic by its name, an outline row by its example's name, cut short with … as the row shows it) and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example the anchor names, the file that holds it and the screens and interactions that show it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
+        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the label of the story explorer row (a step as its keyword and words, a scenario, story or epic by its name, an outline row by its example's name, cut short with … as the row shows it) and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example the anchor names, the file that holds it and the screens and interactions that show it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
         drawn_from = self._drawn_from(board, anchor)
         instructions(drawn_from)
         rules = self.rules_to_follow
@@ -254,7 +254,8 @@ class Render(GuidanceAction):
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
             self._work_on(fidelity.slug)
-        return answer
+        render_again = self._ux_practice().guidance.story_canvas_render.invoke_line.text
+        return "\n".join((answer, "Once the file is changed, render the canvas again:", render_again))
 
     def _answered(self, comment: CanvasComment) -> tuple[CanvasComment, str]:
         """comment with its answer, worked out while the graph is read."""
@@ -263,9 +264,13 @@ class Render(GuidanceAction):
     def _practice_output(self, key: str):
         return next((output for output in self.session.practices.values() if getattr(output.guidance, "key", "") == key), None)
 
+    def _ux_practice(self):
+        """The session's UX practice, which keeps the design canvas and renders it; none when the session works on no UX."""
+        return self._practice_output("ux")
+
     def _ux_roots(self) -> list[Path]:
         """The folders the session's UX practice writes under, where it keeps its design canvas."""
-        ux = self._practice_output("ux")
+        ux = self._ux_practice()
         return [Path(ux.folder)] if ux is not None else []
 
     def _stories_fidelity(self, name: str):

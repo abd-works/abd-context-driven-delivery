@@ -7,7 +7,7 @@ import os
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from harness.agent_tools.agent_tools import agent_tool, agent_toolset
+from harness.agent_tools.agent_tools import AgentTool, agent_tool, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
 from harness.design_canvas.versions import DESIGN_CANVAS_FOLDER
 from harness.guidance.guidance import PracticeGuidance
@@ -15,6 +15,7 @@ from harness.guidance.guidance import SketchLens
 from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderContent, RenderRequest, TextOrData
 from harness.guidance.worked_session import NamedPaths
 from harness.markdown.format import Format
+from harness.mcp.mcp_annotations import long_call, mcp
 
 from cdd_guidance.practices.ux.model.graph_reading import UxReading
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -226,6 +227,8 @@ class Ux(PracticeGuidance):
         object model from Clean Engineering. content: the practice's text in source_format. Returns {format: javascript, content: ...}."""
         return self._javascript_practice(practice).render("javascript", content, source=source_format)
 
+    @long_call
+    @mcp
     @agent_tool
     def render_story_canvas(self, call: ToolCall | None = None) -> str:
         """Render the project's story canvas in the claude_design format: the story map of the session's knowledge graph,
@@ -246,6 +249,12 @@ class Ux(PracticeGuidance):
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures)
         return canvas.render().summary()
+
+    @property
+    def story_canvas_render(self) -> AgentTool:
+        """The MCP operation render_story_canvas is published as, which an answer to a comment on the design canvas names
+        as the tool that renders the canvas again."""
+        return self.operations[self.render_story_canvas.__name__]
 
     def _canvas_fixtures(self, workspace: Path) -> object:
         """The fixtures builder of the first pattern the session overlays that builds canvas fixtures, else one that
