@@ -348,3 +348,24 @@ with description("a session's graph"):
 
         with it("should answer the operation each line calls, on the line the graph's invokes edge keeps"):
             expect(self.reaches).to(equal([(3, "close", "call")]))
+
+    # Ripple-2 (card ea30747ac67b): a file read with its own rules made the session's whole graph current for what its
+    # lines open, reading the whole working copy (twelve minutes on this repository) though the rules it breaks are read
+    # on its own, under a second.
+    with context("asked, as the viewer asks, for the rules a code file breaks read on its own"):
+        with before.all:
+            def read(session):
+                (Path(session.work_root) / DESK_FILE.removeprefix("work/")).write_text(DESK_TEXT, encoding="utf-8")
+                made_current = []
+                current = session.session_graph.current
+                session.session_graph.current = lambda call=None: made_current.append(call) or current(call)
+                reaches = [(reach.line, reach.node.name, reach.kind) for reach in session.file(DESK_FILE, rules=True, folds=True).reaches]
+                return reaches, len(made_current)
+
+            self.reaches, self.times_made_current = _read_once(read)
+
+        with it("should answer the operation each line calls in the file"):
+            expect(self.reaches).to(equal([(3, "close", "call")]))
+
+        with it("should never make the session's whole graph current"):
+            expect(self.times_made_current).to(equal(0))
