@@ -3,5 +3,114 @@
   "title": "Graph FIxes",
   "scope": "feature",
   "branch": "graph-fixes",
-  "worktree": "C:\\dev\\abd-cdd-graph-fixes"
+  "worktree": "C:\\dev\\abd-cdd-graph-fixes",
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": false
+    },
+    "ux": {
+      "enabled": true,
+      "root": "cdd_guidance/practices/ux/model/claude_design",
+      "fidelities": {
+        "ia": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "cdd_guidance/practices/stories/app",
+            "harness/files_app",
+            "harness/graph"
+          ]
+        },
+        "mockup": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "cdd_guidance/practices/stories/app",
+            "harness/files_app",
+            "harness/graph"
+          ]
+        },
+        "front_end_code": {
+          "roots": [
+            "cdd_guidance/practices/ux/model/claude_design",
+            "cdd_guidance/practices/stories/app",
+            "harness/files_app",
+            "harness/graph"
+          ]
+        }
+      }
+    },
+    "clean_engineering": {
+      "enabled": true,
+      "root": "harness/graph",
+      "fidelities": {
+        "modules": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        },
+        "model": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        },
+        "code": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "enabled": true,
+      "root": "harness/graph",
+      "fidelities": {
+        "behavior": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        },
+        "realization": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        },
+        "development": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        },
+        "hardening": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
+          ]
+        }
+      }
+    }
+  },
+  "guidance": {
+    "version": 3
+  }
 }
