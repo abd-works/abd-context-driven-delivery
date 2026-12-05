@@ -185,6 +185,7 @@ operation:
     - put-logic-on-the-owning-resource
     - use-property-not-accessor
     - eliminate-duplication
+    - increase-reuse-per-story
     - hold-state-on-the-object-not-in-parameters
     - use-consistent-naming
     - limit-paths-through-a-function

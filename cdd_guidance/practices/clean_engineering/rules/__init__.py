@@ -27,6 +27,7 @@ from cdd_guidance.practices.clean_engineering.rules.module_graph_rules import (
 from cdd_guidance.practices.clean_engineering.rules.module_naming_rules import DomainNounsOnly, NoModulePerClass
 from cdd_guidance.practices.clean_engineering.rules.no_prototype_swapping import NoPrototypeSwapping
 from cdd_guidance.practices.clean_engineering.rules.refuse_unreadable_input import RefuseUnreadableInput
+from cdd_guidance.practices.clean_engineering.rules.reuse_per_story import IncreaseReusePerStory
 from cdd_guidance.practices.clean_engineering.rules.write_interactions import WriteInteractions
 from cdd_guidance.practices.clean_engineering.rules.practice_wide_rules import (
     DeepModule,
@@ -63,6 +64,7 @@ RULES: tuple = (
     GatherMembersByConcept(),
     NoPrototypeSwapping(),
     RefuseUnreadableInput(),
+    IncreaseReusePerStory(),
     DependTowardStability(),
 ) + CODE_RULES + MEASURE_LIMIT_RULES + CODE_USE_RULES + CROSS_FILE_RULES
 
