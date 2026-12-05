@@ -46,7 +46,8 @@
       }
     },
     "bdd": {
-      "enabled": true
+      "enabled": true,
+      "root": "harness/graph"
     }
   },
   "guidance": {
