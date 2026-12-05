@@ -3,5 +3,25 @@
   "title": "Graph FIxes",
   "scope": "feature",
   "branch": "graph-fixes",
-  "worktree": "C:\\dev\\abd-cdd-graph-fixes"
+  "worktree": "C:\\dev\\abd-cdd-graph-fixes",
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": true
+    },
+    "ux": {
+      "enabled": true
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": false
+    }
+  },
+  "guidance": {
+    "version": 1
+  }
 }
