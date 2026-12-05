@@ -6,3 +6,7 @@
   Mistake: wrote a Scaffold shell (a generic Change Work Through The Graph epic, a module shell) and asked theme and design questions, without first finding out what the work is trying to accomplish. The person said the questions showed no idea of the purpose.
   Correction: ask scoping questions first, context-oriented and per practice: stories (scope, flow, point of view, new against existing, areas touched), modules (what is touched most, new against existing, what is the same thing). Say back in plain English what was understood and wait for a yes before any shell.
   Fixed where it comes from: every fidelity with a Sketch section, and BDD behavior, now has a Scope section; Sketch (and so Iterate) asks it first and confirms in plain English (cdd_guidance/actions/sketch/sketch.py, harness/guidance/guidance.py FidelityGuidance.scope).
+
+2026-12-05 — iterate round 2 (complete-graph-first-architecture.md)
+Mistake: put refactor and mechanism items on the story map as sub-epics (Remove Practice Workarounds, Subtype Or Decorate Node Kinds, Join Models From Structure Definitions), and named sub-epics the person had not described as behaviour, without asking.
+Correction: a story map holds future system behaviour only; refactors and analysis go in a Planned tasks list beside it. Name only sub-epics that trace to the person's words, and ask before adding more.
