@@ -3,6 +3,7 @@ the one definition of which node types are steps and epics, how a node is keyed,
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Sequence
@@ -28,6 +29,37 @@ LINKED_TYPES = {"Story": ("Story",), "Scenario": ("Scenario", "Background"), "St
 STORY_MAP_TYPES = frozenset({*EPIC_TYPES, "Story", "Scenario", "Background", EXAMPLE_TYPE, *STEP_TYPES})
 """Every node type of the story map itself, as opposed to the test files a pattern reads into the practice."""
 _ANCHOR_MARK = "#"
+
+
+@dataclass(frozen=True)
+class StepId:
+    """A step's graph id, ``stories:{phase}:{file}:{scenario}:{checksum}``, then ``:{n}`` for the nth step of its
+    scenario written with its words, from the second on. Stories gives each step this id (*Step*) and a UX map refers to a
+    step by it, so a link whose step is gone, such as one reworded since, still names the file and the scenario the step
+    was written in."""
+
+    phase: str
+    file: str
+    scenario: str
+    checksum: int
+    written_before: int = 0
+    """How many steps of its scenario before it are written with its words."""
+
+    @property
+    def text(self) -> str:
+        return f"stories:{self.phase}:{self.file}:{self.scenario}:{self.checksum}" + (f":{self.written_before + 1}" if self.written_before else "")
+
+    @classmethod
+    def parse(cls, text: str) -> Optional["StepId"]:
+        """The step id text spells; none for the id of any other node."""
+        practice, phase, rest = (text.split(":", 2) + ["", ""])[:3]
+        file, _, named = rest.partition(":")
+        parts = named.split(":")
+        if practice != "stories" or phase not in STEP_TYPES or len(parts) < 2 or not parts[-1].isdigit():
+            return None
+        if len(parts) > 2 and parts[-2].isdigit():
+            return cls(phase, file, ":".join(parts[:-2]), int(parts[-2]), int(parts[-1]) - 1)
+        return cls(phase, file, ":".join(parts[:-1]), int(parts[-1]))
 
 
 class StoryTree:
@@ -87,6 +119,23 @@ class StoryTree:
     def steps(self, scenario: Node) -> list[Node]:
         """The scenario's own steps, without the steps chained onto them, in order."""
         return [edge.child for edge in self._edges.from_parent("steps", scenario)]
+
+    def step_lines(self, scenario: Node) -> list[Node]:
+        """The scenario's steps and every step chained onto each, in the order they are written."""
+        return [line for step in self.steps(scenario) for line in (step, *self._chained(step))]
+
+    def _chained(self, step: Node) -> list[Node]:
+        return [line for edge in self._edges.from_parent("ands", step) for line in (edge.child, *self._chained(edge.child))]
+
+    def scenario_written(self, file: str, name: str) -> Optional[Node]:
+        """The scenario or background called name that the graph read from file, named from the practice's root; none
+        when file holds none of that name now."""
+        return next((node for node in self.stories.in_graph.nodes() if node.type in LINKED_TYPES["Scenario"] and node.name == name
+                     and node.source is not None and node.source.file == file), None)
+
+    def holds_file(self, file: str) -> bool:
+        """Whether the graph holds a node Stories read from file, named from the practice's root."""
+        return any(node.source is not None and node.source.file == file for node in self.stories.in_graph.nodes())
 
     def every_step(self) -> list[Node]:
         """Every step the Stories graph holds, a Given, When, Then, or plain Step, with the steps chained onto them."""

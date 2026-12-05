@@ -37,6 +37,7 @@ from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStory
 from .story_copies import StoryCopies
 from .story_map_files import source_at
 from .story_recording import StoryRecording, StorySources, file_of
+from .story_tree import StepId
 from harness.guidance.practice_formats import FormatAdapter
 
 if TYPE_CHECKING:
@@ -766,8 +767,7 @@ class Step(CodeHeld):
         """Its graph id: its kind, file, the scenario it sits in, and a checksum of its name, with its count among the
         scenario's steps of the same name when it is not the first, so it keeps the same id in every process and while
         lines are added above it; a UX map refers to a step by this id."""
-        count = self._same_named_before()
-        return f"stories:{self.recorded_type}:{lines.file}:{self._scenario_name}:{self._name_checksum}" + (f":{count + 1}" if count else "")
+        return StepId(self.recorded_type, lines.file, self._scenario_name, self._name_checksum, self._same_named_before()).text
 
     @property
     def _scenario_name(self) -> str:

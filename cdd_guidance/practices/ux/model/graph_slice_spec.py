@@ -1,0 +1,121 @@
+"""A UX map kept as the knowledge graph's slice, read again after the scenarios it links were changed: a reworded step
+keeps its showsSteps link, matched by the step's identity, else by its scenario and its place there; a link nothing
+matches is kept and reported stale under its old id; a link to a story whose file is deleted is dropped and named. No
+link leaves ux.json without the reading saying so."""
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[4]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from expects import contain, equal, expect  # noqa: E402
+from mamba import after, before, description, it  # noqa: E402
+
+import cdd_guidance.practices  # noqa: E402, F401
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
+from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
+from harness.graph.graph import Graph  # noqa: E402
+
+_STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
+_STORY_FILE = "story_tests/sell-books/browse-book-list/browse_book_list_story.test.md"
+_GONE_FILE = "story_tests/sell-books/gone/gone_story.test.md"
+_SCENARIOS = (
+    "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
+    "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed <!-- id:th-k2p9x4 -->\n"
+)
+# The When reworded in its place; a When written after it, which moves the Then down a place; the Then reworded, keeping
+# its identity.
+_REWORDED = (
+    "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
+    "*Given* a Customer\n*When* the Customer opens the shelf\n*When* the Customer sorts the books by title\n"
+    "*Then* all the books are listed <!-- id:th-k2p9x4 -->\n"
+)
+_KEY = "Browse Book List › List every book › "
+_UX_MAP = {"name": "Shelf", "screens": [{
+    "name": "Book Shelf", "story_keys": ["Browse Book List"], "state": {"page": "shelf"},
+    "step_keys": [_KEY + "the Customer opens the book list", _KEY + "every book is listed"],
+    "step_states": [{"step": _KEY + "the Customer opens the book list", "state": {"page": "list"}}],
+    "regions": [],
+}]}
+
+
+def _graph_of(root: Path) -> Graph:
+    graph = Graph()
+    graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
+    return graph
+
+
+def _write(root: Path, relative: str, text: str) -> None:
+    (root / relative).parent.mkdir(parents=True, exist_ok=True)
+    (root / relative).write_text(text, encoding="utf-8")
+
+
+def _step(graph: Graph, words: str):
+    return next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == words)
+
+
+def _shows_steps(slice_: dict) -> list[dict]:
+    return [edge for edge in slice_["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
+
+
+with description("a UX map kept as the graph's slice, read again after the steps it shows were reworded") as self:
+    with before.all:
+        self._folder = tempfile.TemporaryDirectory()
+        root = Path(self._folder.name).resolve()
+        _write(root, ".context/story-map.md", _STORY_MAP)
+        _write(root, _STORY_FILE, _SCENARIOS)
+        _write(root, "ux/ux.json", json.dumps(_UX_MAP, indent=2) + "\n")
+        before_graph = _graph_of(root)
+        self.old_when = _step(before_graph, "when the Customer opens the book list").node_id
+        self.old_then = _step(before_graph, "then every book is listed").node_id
+        written = UxGraphSlice(before_graph).of_file("ux.json")
+        when_edge = next(edge for edge in _shows_steps(written) if edge["child"] == self.old_when)
+        # A link to a step of a story whose file is deleted since, and one to a step of a scenario no file holds now.
+        self.gone = self.old_when.replace(_STORY_FILE, _GONE_FILE)
+        self.stale = self.old_when.replace(":List every book:", ":List no book:")
+        written["practices"]["ux"]["edges"] += [dict(when_edge, child=self.gone), dict(when_edge, child=self.stale)]
+        _write(root, "ux/ux.json", json.dumps(written, indent=2) + "\n")
+        _write(root, _STORY_FILE, _REWORDED)
+        self.graph = _graph_of(root)
+        self.screen = next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes("Screen"))
+        self.when = _step(self.graph, "when the Customer opens the shelf")
+        self.then = _step(self.graph, "then all the books are listed")
+        self.again = UxGraphSlice(self.graph).of_file("ux.json")
+        self.links = UxGraphSlice(self.graph).links_of("ux.json")
+
+    with after.all:
+        self._folder.cleanup()
+
+    with it("should keep the reworded step's link, matched by its scenario and its place there, with its state"):
+        expect(ShownPlaces(self.graph).state_at(self.when, self.screen)).to(equal({"page": "list"}))
+
+    with it("should keep the link of a step that moved, matched by the identity it carries"):
+        expect([edge.child for edge in self.graph.edges.from_parent("showsSteps", self.screen)]).to(contain(self.then))
+
+    with it("should write each re-linked step under its new id, and neither old id"):
+        children = [edge["child"] for edge in _shows_steps(self.again)]
+        expect((self.when.node_id in children, self.then.node_id in children, self.old_when in children, self.old_then in children)).to(
+            equal((True, True, False, False)))
+
+    with it("should keep a link nothing matches, under its old id and with its state"):
+        kept = [edge for edge in _shows_steps(self.again) if edge["child"] == self.stale]
+        expect([json.loads(edge["facts"]["state"][0]) for edge in kept]).to(equal([{"page": "list"}]))
+
+    with it("should drop the link to a step of a deleted story"):
+        expect([edge["child"] for edge in _shows_steps(self.again)]).not_to(contain(self.gone))
+
+    with it("should report each re-linked step from its old id to its new one"):
+        expect(sorted(self.links.relinked)).to(equal(sorted([(self.old_when, self.when.node_id), (self.old_then, self.then.node_id)])))
+
+    with it("should report the link nothing matches as stale, by its old id"):
+        expect(self.links.stale).to(equal([self.stale]))
+
+    with it("should name the dropped link"):
+        expect(self.links.dropped).to(equal([self.gone]))
+
+    with it("should say each in a warning a person reads"):
+        expect(" ".join(self.links.warnings)).to(contain(self.old_when, self.when.node_id, self.stale, self.gone))
