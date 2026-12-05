@@ -373,6 +373,13 @@ with description("a guidance action"):
             action = GuidanceAction().for_call(_call("stories-story-map session=.sessions/sign-up/session.json", self.project))
             expect(action.session.name).to(equal("sign-up"))
 
+        with it("should work in that session when the call names its session.json beside the guidance, as the board's command can be passed"):
+            from harness.agent_tools.tool_call import ToolCall
+            from harness.guidance_actions import GuidanceAction
+
+            action = GuidanceAction().for_call(ToolCall({"guidance": "stories-story-map", "session": ".sessions/sign-up/session.json"}, self.project))
+            expect(action.session.name).to(equal("sign-up"))
+
         with it("should list the guidance as that session's own practice"):
             from harness.guidance_actions import GuidanceAction
 
