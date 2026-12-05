@@ -1250,6 +1250,14 @@ class Story(CodeHeld):
         keys = [{background.code_key for background in backgrounds} for backgrounds in held]
         return [background for background in held[0] if background.steps and all(background.code_key in each for each in keys)]
 
+    @mcp
+    @agent_tool
+    def rename(self, name: str) -> "StoryMap":
+        """Rename this story, save its story map and return it. A name another story on the map has is refused with
+        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        self.story_map.refuse_story_named(name, self, "rename")
+        return super().rename(name)
+
 
 @language_adapter(language="typescript")
 @agent_toolset
@@ -1314,7 +1322,9 @@ class Epic(CodeHeld):
     @mcp
     @agent_tool
     def new_story(self, name: str) -> "StoryMap":
-        """Add a story called name after this epic's stories; save its story map and return it."""
+        """Add a story called name after this epic's stories; save its story map and return it. A name another story on
+        the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        self.story_map.refuse_story_named(name, self, "new_story")
         self.stories.append(self.story_map.story_class(name, len(self.stories) + 1))
         return self.story_map.opened.save()
 
@@ -1600,6 +1610,13 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
                 held = [*part.steps, *part.examples.values()]
             pending[:0] = held
         return found
+
+    def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
+        """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
+        the knowledge graph names a story by its file and its name, so two stories of one name in one file would be
+        read as one, the second shown with the first's identity and no longer reachable by its own."""
+        if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
+            raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
 
     def part_with(self, identity: str) -> StoryNode:
         """The part of this map carrying identity, the map itself when it carries it; StoryNodeNotFound when none

@@ -890,3 +890,27 @@ with description("a story map edited through its tools") as self:
 
         with it("should change no line of the file but by its identity marks, every example row kept"):
             expect(_changed(self.written, self.project.text(SCENARIO_FILE))).to(equal(([], [])))
+
+    # Scout-5 (card f2d7165f7677): the knowledge graph names a story by its file and its name, so two stories of one
+    # name on one map would be read as one, the second shown with the first's identity and no longer editable.
+    with context("whose story is renamed to the name of another story on the map"):
+        with before.all:
+            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.written = self.project.text(MAP_FILE)
+            card = self.project.named("Pay By Card")
+            self.renaming = _failure(lambda: self.project.call("story.rename", **card, name="Trace Story Through Artifacts"))
+
+        with it("should refuse the rename, saying another story on the map has that name"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("given a new story named as another story on the map"):
+        with before.all:
+            self.project = StoryMapProject(_identified(PAYING_MAP))
+            payment = self.project.named("Take Payment")
+            self.adding = _failure(lambda: self.project.call("epic.new_story", **payment, name="Trace Story Through Artifacts"))
+
+        with it("should refuse the new story, saying another story on the map has that name"):
+            expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))
