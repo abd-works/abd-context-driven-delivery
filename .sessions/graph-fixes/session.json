@@ -73,7 +73,37 @@
     },
     "bdd": {
       "enabled": true,
-      "root": "harness/graph"
+      "root": "harness/graph",
+      "fidelities": {
+        "behavior": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app"
+          ]
+        },
+        "realization": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app"
+          ]
+        },
+        "development": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app"
+          ]
+        },
+        "hardening": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app"
+          ]
+        }
+      }
     }
   },
   "guidance": {
