@@ -15,20 +15,21 @@ CODE = "clean-engineering-code"
 SESSION = "checkout-flow"
 
 
-def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None):
-    """A guidance selection as the listing reads it: the fidelities it covers, the format groups selected, whether stages
-    were chosen, whether each practice is selected, the fidelities of the practices selected in every stage (those it
-    covers when none are given), and the format groups selected that a fidelity it does not cover offers, by slug. Each
-    group is labelled by its first format."""
-    groups = [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in formats or []]
-    offered_groups = {slug: [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in each] for slug, each in (offered or {}).items()}
+def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, is_stage_chosen: bool = True, practices: tuple[bool, ...] = (True,), of_practices: list[str] | None = None, offered: dict[str, list[list[str]]] | None = None, chosen_by: dict[str, list[list[str]]] | None = None):
+    """A guidance selection as the listing reads it: the fidelities it covers, the format groups each of them chose,
+    whether stages were chosen, whether each practice is selected, the fidelities of the practices selected in every
+    stage (those it covers when none are given), the format groups a fidelity it does not cover chose, and the format
+    groups one fidelity chose apart from the others, by slug. Each group is labelled by its first format."""
+    def chosen(each: list[list[str]]) -> list[SimpleNamespace]:
+        return [SimpleNamespace(label=group[0], formats=group, is_chosen=True) for group in each]
+
+    of_fidelity = {**{slug: chosen(each) for slug, each in (offered or {}).items()}, **{slug: chosen(each) for slug, each in (chosen_by or {}).items()}}
     return SimpleNamespace(
         fidelities=fidelities,
-        formats=groups,
         is_stage_chosen=is_stage_chosen,
         practices=[SimpleNamespace(is_selected=on) for on in practices],
         fidelities_of_practices=fidelities if of_practices is None else of_practices,
-        format_groups_with=lambda slugs: [*groups, *(group for slug in slugs for group in offered_groups.get(slug, []))],
+        format_groups_of=lambda slug: of_fidelity.get(slug, chosen(formats or []) if slug in fidelities else []),
     )
 
 
@@ -92,6 +93,20 @@ with description("a listing of a session's files") as self:
         with it("should say the markdown format chosen leaves out the draw.io file under the root"):
             held = FileEntry(".context/story-map.drawio", True).belonging_to([STORY_MAP])
             expect(self.listing.of_root(held).hidden_by_formats).to(equal(["markdown"]))
+
+    # A fidelity's files are listed in the formats that fidelity chose, whatever another fidelity of the stage chose:
+    # in Discovery, UX IA chooses neither markdown nor a diagram, and its choice hid the story map's files (Ledger-1,
+    # card b3baca601096).
+    with context("with the story map choosing markdown and the diagram, and another fidelity of the stage only code"):
+        with before.each:
+            self.listing = listing_of(selection([STORY_MAP, "ux-ia"], chosen_by={STORY_MAP: [["markdown"], ["drawio", "whiteboard"]], "ux-ia": [["typescript"]]}), is_repository=True)
+
+        with it("should list the story map's markdown and draw.io files"):
+            shown = [self.listing.of_fidelity(STORY_MAP, format, FileEntry(f".context/story-map.{format}", True)).is_listed for format in ("markdown", "drawio")]
+            expect(shown).to(equal([True, True]))
+
+        with it("should say only the story map's own formats leave out its code file"):
+            expect(self.listing.of_fidelity(STORY_MAP, "python", FileEntry("src/story_map.py", True)).hidden_by_formats).to(equal(["markdown", "drawio"]))
 
     with context("before anyone chose stages"):
         with it("should list the fidelities the link names that the selection covers"):

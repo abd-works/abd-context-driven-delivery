@@ -248,12 +248,11 @@ class GuidanceSelection:
         chose stages, when only a practice turned off narrows what it names."""
         return [fidelity.slug for fidelity in self._of_practices_in([stage.name for stage in STAGES])]
 
-    def format_groups_with(self, slugs: list[str]) -> list[FormatGroup]:
-        """The groups of formats offered by the fidelities the selection covers and by those called slugs, such as the
-        ones a page's link names, each chosen or not for them in the session."""
-        covered = self.covered
-        named = [fidelity for fidelity in self._of_practices_in([stage.name for stage in STAGES]) if fidelity.slug in slugs and fidelity not in covered]
-        return FormatGroup.every([*covered, *named])
+    def format_groups_of(self, slug: str) -> list[FormatGroup]:
+        """The groups of formats the fidelity called slug offers, of a practice selected in any stage, each chosen or not
+        for that fidelity alone in the session: what a page lists its files in, as its own chips show, whatever the
+        stage's other fidelities chose. None for a fidelity of no practice selected."""
+        return FormatGroup.every([fidelity for fidelity in self._of_practices_in([stage.name for stage in STAGES]) if fidelity.slug == slug])
 
     def _of_practices_in(self, stages: list[str]) -> list[FidelityGuidance]:
         """The fidelities of the practices selected (every practice while none is) in stages, in stage order."""

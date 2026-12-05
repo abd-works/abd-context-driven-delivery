@@ -981,10 +981,11 @@ with description("the board tools") as self:
             with it("should name no fidelity for a file none declares"):
                 expect(self.root_files["notes/plain.txt"]["fidelities"]).to(equal([]))
 
-            # The Files app lists what Python says it lists: the page restates no rule of the selection. This session
-            # chose code alone among the format groups, and its link names the story map.
-            with it("should leave out the story map, in a format the session did not choose"):
-                expect([self.root_files[path]["is_listed"] for path in self.root_files if self.root_files[path]["fidelities"] == ["stories-story-map"]]).to(equal([False]))
+            # The Files app lists what Python says it lists: the page restates no rule of the selection. The story map
+            # chose markdown, its default, and its link names it; the stage's other fidelities choosing other formats
+            # leaves it listed (Ledger-1, card b3baca601096).
+            with it("should list the story map, in the format the story map chose"):
+                expect([self.root_files[path]["is_listed"] for path in self.root_files if self.root_files[path]["fidelities"] == ["stories-story-map"]]).to(equal([True]))
 
             with it("should leave out a file of no fidelity while the session works on practices"):
                 expect(self.root_files["notes/plain.txt"]["is_listed"]).to(equal(False))

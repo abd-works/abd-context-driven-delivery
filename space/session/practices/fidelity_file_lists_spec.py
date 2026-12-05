@@ -13,6 +13,8 @@ from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 from space.session import Sessions
+from space.session.files.file_manager import FileEntry
+from space.session.practices.guidance_selection import FormatGroup
 from space.session.spec_support.throwaway_project import ExampleHome
 
 _SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
@@ -115,3 +117,43 @@ with description("the story tests the Stories scenarios fidelity lists in a sess
     with context("with a story test that two of its declared markdown patterns find"):
         with it("should list the story test once"):
             expect(self.markdown).to(equal(["work/story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"]))
+
+
+# A fidelity's files are listed in the formats that fidelity chose, as its chips show them, whatever the other
+# fidelities of the stage chose: a group counts as chosen on the chat bar only while every fidelity offering it chose
+# it, and UX IA in Discovery chooses neither markdown nor a diagram (Ledger-1, card b3baca601096).
+with description("the story map files a Discovery session lists while its other fidelities chose other formats") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-formats-")).resolve()
+        (self.repo / ".git").mkdir()
+        work = self.repo / "work"
+        work.mkdir()
+        Sessions(self.repo).switch("alpha", work, create=True)
+        session = Sessions(self.repo).current()
+        session.guidance.toggle("stage", "discovery")
+        story_map = session.practice("stories").fidelities["story_map"]
+        for group in FormatGroup.every([story_map]):
+            if group.label == "diagram":
+                group.choose(True)
+
+        def listed() -> dict[str, tuple[bool, list[str]]]:
+            listing = session.guidance.listing(["stories-story-map"])
+            entries = {format: listing.of_fidelity("stories-story-map", format, FileEntry(f".context/story-map.{format}", True)) for format in ("markdown", "drawio")}
+            return {format: (entry.is_listed, entry.hidden_by_formats) for format, entry in entries.items()}
+
+        self.chosen = listed()
+        story_map.session_output.choose_formats(["markdown"], False)
+        self.markdown_left_out = listed()
+
+    with after.all:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with context("with markdown and the diagram chosen for the story map"):
+        with it("should list the story map's markdown and its draw.io file"):
+            expect(self.chosen).to(equal({"markdown": (True, []), "drawio": (True, [])}))
+
+    with context("with markdown then left out for the story map alone"):
+        with it("should list its draw.io file still and say the diagram chosen leaves out its markdown"):
+            expect(self.markdown_left_out).to(equal({"markdown": (False, ["diagram"]), "drawio": (True, [])}))
