@@ -87,6 +87,27 @@ class GraphChanging:
         self._thread.join()
 
 
+class BuildHeldOpen:
+    """A session's graph build that runs as long as a worker reading a large working copy does: each build, carried out
+    in this process, starts and then waits until it is let go."""
+
+    def __init__(self, session) -> None:
+        self.started = threading.Event()
+        self._let_go = threading.Event()
+        build = session.graph.build
+        in_process = build.run
+
+        def run(task: BuildTask, state=None) -> None:
+            self.started.set()
+            self._let_go.wait(30.0)
+            in_process(BuildTask(task.step, task.saves, task.checked, apart=False), state)
+
+        build.run = run
+
+    def let_go(self) -> None:
+        self._let_go.set()
+
+
 class ChangingAfterFirstRefresh:
     """Another call that starts changing the session's graph once the check's first refresh is done, as the put-off
     checks' thread did between an after-edit check's two refreshes (defect #135): it takes the graph's changing lock
@@ -300,6 +321,37 @@ with description("ChangedArtifact") as self:
 
         with it("should check the file once the graph is changed, saving its report"):
             expect(self.reports_after).to(equal(1))
+
+    # Issue #138: on the stable lane one after-edit check held the graph while its build ran in the worker, and three
+    # more checks waited on the graph's lock (GraphReads.hold_whole), each holding a server thread; board.overview
+    # stalled 60 s beside them.
+    with context("that arrives while another after-edit check's build is running"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            session = checkout_flow_of(self.project)
+            build = BuildHeldOpen(session)
+            first = threading.Thread(target=session.check_changed_artifact, args=(STORY_MAP,), daemon=True)
+            first.start()
+            build.started.wait(10.0)
+            started = time.monotonic()
+            self.checked = session.check_changed_artifact(STORY_MAP)
+            self.seconds = time.monotonic() - started
+            build.let_go()
+            first.join(30.0)
+            self.reports_after = reports_once_checked(self.project, session)
+
+        with after.all:
+            self.project.close()
+
+        with it("should answer within its budget, never waiting on the running build"):
+            expect(self.seconds).to(be_below(0.1))
+
+        with it("should say the file is checked once the graph is changed"):
+            expect(self.checked.put_off).to(equal("the session's graph is being changed by another call; the file is checked once that change ends"))
+
+        with it("should check the file once the running build ends, both checks saving their reports"):
+            expect(self.reports_after).to(equal(2))
 
     # Defect #135: an after-edit check passed the put-off gate, then waited over ten minutes on the graph's lock, which
     # the put-off checks' thread took between the check's first refresh and its validate's refresh.
