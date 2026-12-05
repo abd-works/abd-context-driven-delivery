@@ -215,9 +215,9 @@ with description("ChangedArtifact") as self:
                 edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP + chr(10))
                 checkout_flow_of(self.project).check_changed_artifact(STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
 
-            # One refresh reads the edit before its fidelities are decided, and the validate refreshes the file again.
+            # One refresh reads the edit before its fidelities are decided; the validate checks what it left (Ripple-3).
             with it("should take the whole working copy the first check read, refreshing only the edited file"):
-                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh", "refresh"]))
+                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh"]))
 
     # Defect #117: the check after each edit held the session's graph over the whole working copy before refreshing the
     # edited file, so on a session rooted at a large checkout every later edit's check queued for minutes behind that load.
@@ -228,6 +228,7 @@ with description("ChangedArtifact") as self:
             self.session = checkout_flow_of(self.project)
             self.whole = WholeHeld(self.session)
             self.refreshes = RefreshesJoining(self.session)
+            self.builds = BuildsAsked(self.session)
             self.checked = self.session.check_changed_artifact(STORY_MAP)
 
         with after.all:
@@ -238,6 +239,11 @@ with description("ChangedArtifact") as self:
 
         with it("should never read the whole working copy, refreshing only the edited file"):
             expect(self.whole.times).to(equal(0))
+
+        # Ripple-3 (card 4879c4ec5400): the validate refreshed the file the check had just read again, a second build
+        # that costs as much as the first and grows with the graph.
+        with it("should read the edited file into the graph once, its validate checking what that read left"):
+            expect(self.builds.steps).to(equal(["refresh"]))
 
         # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
         # The refresh that reads the edit before its fidelities are decided joins as well as the validate's.
@@ -332,7 +338,7 @@ with description("ChangedArtifact") as self:
             self.project.close()
 
         with it("should refresh only the edited file, never reading the whole working copy"):
-            expect(self.builds.steps).to(equal(["refresh", "refresh"]))
+            expect(self.builds.steps).to(equal(["refresh"]))
 
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))

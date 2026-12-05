@@ -51,11 +51,15 @@ class _RecordingBuild:
         self._graph = graph
         self.runs: list[_BuildRun] = []
         self.fails = False
+        # The changes counted, each step run counted as one, as a real build changes what the graph holds.
+        self.revision = 0
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
+        self.revision += 1
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
+        self.revision += 1
         self.runs.append(_BuildRun(self._graph, task, state))
         if self.fails:
             raise GraphBuildFailed(1, _WORKER_ERRORS)

@@ -297,6 +297,11 @@ class HeldAnswer:
         """Count a change to what the graph holds."""
         self._revision += 1
 
+    @property
+    def revision(self) -> int:
+        """The changes counted so far."""
+        return self._revision
+
     def next_file(self) -> Path:
         """A file of this graph's for the next worker's answer."""
         if self._folder is None:
@@ -394,6 +399,11 @@ class GraphBuild:
         nodes of files no practice reads, whose links may reach what changed, are read again."""
         self._answer.changed()
         self.graph.documents.forget()
+
+    @property
+    def revision(self) -> int:
+        """How many changes to what the graph holds were counted so far: the same count later says nothing changed."""
+        return self._answer.revision
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a

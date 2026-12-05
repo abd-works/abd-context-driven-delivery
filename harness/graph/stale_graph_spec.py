@@ -26,11 +26,15 @@ class _FailingRefresh:
     def __init__(self) -> None:
         self.steps: list[BuildStep] = []
         self.refresh_fails = True
+        # The changes counted, each step run counted as one, as a real build changes what the graph holds.
+        self.revision = 0
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
+        self.revision += 1
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
+        self.revision += 1
         self.steps.append(task.step)
         if task.step == BuildStep.REFRESH and self.refresh_fails:
             raise GraphBuildFailed(1, "Traceback (most recent call last):\nValueError: the heading cannot be read\n")
