@@ -1,0 +1,270 @@
+{
+ "v": 1,
+ "title": "complete-graph-first-architecture-modules",
+ "order": [
+  "nest.5f509055663d",
+  "nest.50490b97f350",
+  "nest.675077707909",
+  "nest.ed00e0adf7f8",
+  "nest.bf26e2fc2326",
+  "nest.0a4ca4ce7e49",
+  "nest.0803df4ff165",
+  "nest.a52b499e1988",
+  "title",
+  "subtitle",
+  "about.5f509055663d",
+  "about.50490b97f350",
+  "about.675077707909",
+  "module.09ef3a5b7953",
+  "about.ed00e0adf7f8",
+  "about.bf26e2fc2326",
+  "module.e75bdcc7ca4c",
+  "about.0a4ca4ce7e49",
+  "module.6e32ba6a2bfd",
+  "module.9980e9aff808",
+  "about.0803df4ff165",
+  "about.a52b499e1988",
+  "module.18f6baaf6145",
+  "needs.a60906afc529",
+  "needs.0967150fbb34",
+  "needs.28aa5a3b7658",
+  "needs.a60e485718fa"
+ ],
+ "document": {
+  "format": "markdown",
+  "text": "---\nformat: markdown\nfidelity: modules\n---\n\n# harness/graph\n*Graph Change*, *Graph Changes*, *Practice Changes*, *Saved Graph*\n\n- **Purpose:** propose, apply and save one change to the knowledge graph\n- **Seam (terms):** Graph Change, Graph Changes, Practice Changes, Saved Graph\n- **Dependencies (one-way):** harness/guidance\n\n# space/session/validation\n*Graph Change History*, *Violation History*\n\n- **Purpose:** keep each applied graph change, tagged with its session, commit and action\n- **Seam (terms):** Graph Change History, Violation History\n- **Dependencies (one-way):** harness/graph\n\n# cdd_guidance/practices/stories/app\n*Story Explorer*, *Class Box*\n\n- **Purpose:** show stories and the classes they reach, from graph edges\n- **Seam (terms):** Story Explorer, Class Box\n- **Dependencies (one-way):** harness/graph\n\n# harness/files_app\n*File Viewer*\n\n- **Purpose:** show files and the graph nodes they hold, from graph edges\n- **Seam (terms):** File Viewer\n- **Dependencies (one-way):** harness/graph\n\n# cdd_guidance/practices/ux/model/claude_design\n*Design Canvas*\n\n- **Purpose:** draw screens and linked models, from graph edges\n- **Seam (terms):** Design Canvas\n- **Dependencies (one-way):** harness/graph\n"
+ },
+ "elements": {
+  "nest.5f509055663d": {
+   "type": "container",
+   "color": "blue",
+   "text": "cdd_guidance",
+   "x": 40.0,
+   "y": 100.0,
+   "w": 1052.0,
+   "h": 495.0
+  },
+  "nest.50490b97f350": {
+   "type": "container",
+   "color": "#dae8fc",
+   "text": "cdd_guidance/practices",
+   "x": 56.0,
+   "y": 201.0,
+   "w": 1020.0,
+   "h": 382.0
+  },
+  "nest.675077707909": {
+   "type": "container",
+   "color": "#dae8fc",
+   "text": "cdd_guidance/practices/stories",
+   "x": 72.0,
+   "y": 302.0,
+   "w": 512.0,
+   "h": 177.0
+  },
+  "nest.ed00e0adf7f8": {
+   "type": "container",
+   "color": "#dae8fc",
+   "text": "cdd_guidance/practices/ux",
+   "x": 596.0,
+   "y": 302.0,
+   "w": 464.0,
+   "h": 269.0
+  },
+  "nest.bf26e2fc2326": {
+   "type": "container",
+   "color": "#dae8fc",
+   "text": "cdd_guidance/practices/ux/model",
+   "x": 612.0,
+   "y": 403.0,
+   "w": 432.0,
+   "h": 156.0
+  },
+  "nest.0a4ca4ce7e49": {
+   "type": "container",
+   "color": "blue",
+   "text": "harness",
+   "x": 40.0,
+   "y": 671.0,
+   "w": 1004.0,
+   "h": 219.0
+  },
+  "nest.0803df4ff165": {
+   "type": "container",
+   "color": "blue",
+   "text": "space",
+   "x": 40.0,
+   "y": 966.0,
+   "w": 664.0,
+   "h": 290.0
+  },
+  "nest.a52b499e1988": {
+   "type": "container",
+   "color": "#dae8fc",
+   "text": "space/session",
+   "x": 56.0,
+   "y": 1067.0,
+   "w": 632.0,
+   "h": 177.0
+  },
+  "title": {
+   "type": "text",
+   "x": 40,
+   "y": -36,
+   "text": "System - Modules Context",
+   "size": "large"
+  },
+  "subtitle": {
+   "type": "text",
+   "x": 40,
+   "y": 20,
+   "text": "Independent modules with one-way dependencies. Arrows point toward the depended-on module (build before). Path nesting = containment; shared base terms live on the parent.",
+   "size": "small",
+   "wrap": 600
+  },
+  "about.5f509055663d": {
+   "type": "text",
+   "x": 56.0,
+   "y": 112.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 1020.0
+  },
+  "about.50490b97f350": {
+   "type": "text",
+   "x": 72.0,
+   "y": 213.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 988.0
+  },
+  "about.675077707909": {
+   "type": "text",
+   "x": 88.0,
+   "y": 314.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 480.0
+  },
+  "module.09ef3a5b7953": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**cdd_guidance/practices/stories/app**\n*show stories and the classes they reach, from graph edges*\n- Story Explorer\n- Class Box",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 88.0,
+   "y": 359.0,
+   "w": 480.0,
+   "h": 108.0
+  },
+  "about.ed00e0adf7f8": {
+   "type": "text",
+   "x": 612.0,
+   "y": 314.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 432.0
+  },
+  "about.bf26e2fc2326": {
+   "type": "text",
+   "x": 628.0,
+   "y": 415.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 400.0
+  },
+  "module.e75bdcc7ca4c": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**cdd_guidance/practices/ux/model/claude_design**\n*draw screens and linked models, from graph edges*\n- Design Canvas",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 628.0,
+   "y": 460.0,
+   "w": 400.0,
+   "h": 87.0
+  },
+  "about.0a4ca4ce7e49": {
+   "type": "text",
+   "x": 56.0,
+   "y": 683.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 972.0
+  },
+  "module.6e32ba6a2bfd": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**harness/graph**\n*propose, apply and save one change to the knowledge graph*\n- Graph Change\n- Graph Changes\n- Practice Changes\n- Saved Graph",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 56.0,
+   "y": 728.0,
+   "w": 480.0,
+   "h": 150.0
+  },
+  "module.9980e9aff808": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**harness/files_app**\n*show files and the graph nodes they hold, from graph edges*\n- File Viewer",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 548.0,
+   "y": 728.0,
+   "w": 480.0,
+   "h": 87.0
+  },
+  "about.0803df4ff165": {
+   "type": "text",
+   "x": 56.0,
+   "y": 978.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 632.0
+  },
+  "about.a52b499e1988": {
+   "type": "text",
+   "x": 72.0,
+   "y": 1079.0,
+   "text": "*nested modules*",
+   "size": "small",
+   "wrap": 600.0
+  },
+  "module.18f6baaf6145": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**space/session/validation**\n*keep each applied graph change, tagged with its session, commit and action*\n- Graph Change History\n- Violation History",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 72.0,
+   "y": 1124.0,
+   "w": 600.0,
+   "h": 108.0
+  },
+  "needs.a60906afc529": {
+   "type": "arrow",
+   "from": "module.18f6baaf6145",
+   "to": "module.6e32ba6a2bfd"
+  },
+  "needs.0967150fbb34": {
+   "type": "arrow",
+   "from": "module.09ef3a5b7953",
+   "to": "module.6e32ba6a2bfd"
+  },
+  "needs.28aa5a3b7658": {
+   "type": "arrow",
+   "from": "module.9980e9aff808",
+   "to": "module.6e32ba6a2bfd"
+  },
+  "needs.a60e485718fa": {
+   "type": "arrow",
+   "from": "module.e75bdcc7ca4c",
+   "to": "module.6e32ba6a2bfd"
+  }
+ }
+}
