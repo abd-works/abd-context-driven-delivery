@@ -81,6 +81,44 @@ class ClaudePlugins:
             return PluginInstall(PluginInstall.CACHED)
         return PluginInstall(PluginInstall.NEWLY_WATCHED if newly_watched else PluginInstall.WATCHED)
 
+    def withdraw_all_but(self, plugins: list[PublishedPlugin]) -> list[str]:
+        """Have Claude Code stop loading each plugin of this home that is not one of plugins, such as a mod the code
+        served no longer publishes: its fixed folder is taken away, and the settings stop naming it or any folder of it
+        this home published. Folders of other homes are left alone. One line for each plugin withdrawn."""
+        kept = {plugin.name for plugin in plugins}
+        fixed = self._home.folder / CHAT_PLUGINS
+        withdrawn = set()
+        for link in list(fixed.iterdir()) if fixed.is_dir() else []:
+            if link.name not in kept:
+                self._remove_fixed_folder(link)
+                withdrawn.add(link.name)
+        withdrawn |= self._unwatch_all_but(kept, (fixed, self._home.marketplace.folder))
+        return [f"{name}: withdrawn, the code served no longer publishes it" for name in sorted(withdrawn)]
+
+    def _remove_fixed_folder(self, link: Path) -> None:
+        if link.is_symlink():
+            os.unlink(link)
+        elif link.is_junction():
+            os.rmdir(link)
+        else:
+            shutil.rmtree(link, ignore_errors=True)
+
+    def _unwatch_all_but(self, kept: set[str], folders: tuple[Path, ...]) -> set[str]:
+        """Drop from ``CLAUDE_CODE_PLUGIN_DIRS`` each entry in one of folders whose plugin is not kept; answer their names."""
+        settings = JsonFile(self._claude_folder / "settings.json")
+        try:
+            named = settings.read()
+        except JsonFileUnreadable:
+            return set()
+        env = named.get("env", {})
+        current = [entry.strip() for entry in str(env.get(self.WATCHED_FOLDERS, "")).split(os.pathsep) if entry.strip()]
+        dropped = [entry for entry in current if Path(entry).parent in folders and Path(entry).name not in kept]
+        if not dropped:
+            return set()
+        env[self.WATCHED_FOLDERS] = os.pathsep.join(entry for entry in current if entry not in dropped)
+        (self._claude_folder / "settings.json").write_text(json.dumps(named, indent=2), encoding="utf-8")
+        return {Path(entry).name for entry in dropped}
+
     @property
     def installed(self) -> dict[str, str]:
         """Each plugin Claude Code has a copy of in its cache, with its version, from its own record of them."""

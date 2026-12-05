@@ -316,12 +316,18 @@ class McpChannelServer(ChannelServer):
         lane, such as the board and the prompt queue. The fixed folders are machine-wide and a mod calls the server the
         cdd plugin names, so a lane is loaded whole: a mod from the dev lane would give every chat a button the stable
         server cannot serve (issue 106). A project's dev-lane choice is carried by its ``.mcp.json`` and the stable
-        server's routing of its calls, never by the mods. An install for any IDE but Claude Code installs none."""
+        server's routing of its calls, never by the mods. A mod the lane's code declares without a manifest is named, and
+        a plugin that code no longer publishes is withdrawn, so no chat keeps loading an older commit's copy. An install
+        for any IDE but Claude Code installs none."""
         if self._claude_plugins is None:
             return []
         marketplace = self._daemon.home.marketplace
         lines = [f"cdd plugin: {self._claude_plugins.install(marketplace.cdd_plugin)}"]
-        return lines + [f"{plugin.name}: {self._claude_plugins.install(plugin)}" for plugin in marketplace.mods]
+        mods = marketplace.mods
+        lines += [f"{plugin.name}: {self._claude_plugins.install(plugin)}" for plugin in mods]
+        if not self._daemon.home.is_installed:
+            return lines
+        return lines + marketplace.not_published + self._claude_plugins.withdraw_all_but([marketplace.cdd_plugin, *mods])
 
 
 class McpInstallation(RegisteredChannel):

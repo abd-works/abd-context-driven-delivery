@@ -1,8 +1,11 @@
 """InstallRecord - the file an IDE folder keeps of what the install into it wrote, so the next install or a clean can
-remove it; and LastInstall, the folder a checkout last installed into."""
+remove it; SetAside, the last install's files an install in place of it holds until it succeeds; and LastInstall, the
+folder a checkout last installed into."""
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -81,19 +84,26 @@ class InstallRecord:
     def remove_installed(self) -> list[str]:
         """Remove every file the saved record lists, and the folders that leaves empty; answer what was removed. A
         folder nothing was installed into has no record, and nothing is removed or written."""
+        set_aside = self.set_aside()
+        set_aside.discard()
+        return set_aside.files
+
+    def set_aside(self) -> SetAside:
+        """Move every file the saved record lists out of the folder, into a holding folder of its own, and empty the
+        record; answer what was set aside, so an install in place of the last one can put it back when it fails and let
+        it go once it succeeded. A folder nothing was installed into has no record, and nothing is moved or written."""
         saved = self.saved
-        removed: list[str] = []
+        set_aside = SetAside(self)
         for relative in saved.get(_INSTALLED_FILES, []):
             target = self.folder / relative
             if Path(relative).name in _KEPT_FILES or not target.is_file():
                 continue
-            target.unlink()
-            removed.append(relative)
+            set_aside.take(relative)
             self.prune_empty_parents(target)
         self.installed_files = []
         if saved:
             self.save()
-        return removed
+        return set_aside
 
     def prune_empty_parents(self, removed: Path) -> None:
         """Remove the folders above removed that it left empty, up to its channel folder."""
@@ -124,6 +134,52 @@ class InstallRecord:
             folder.rmdir()
         except PermissionError:
             return
+
+
+class SetAside:
+    """The files of the last install that an install in place of it moved out of the IDE folder before writing its own:
+    put back when that install fails, so a failure never takes a working install away, and let go once it succeeded."""
+
+    def __init__(self, record: InstallRecord) -> None:
+        self._record = record
+        self._holding: Path | None = None
+        self.files: list[str] = []
+        """Each file set aside, relative to the folder, in the order the record listed it."""
+
+    def take(self, relative: str) -> None:
+        """Move relative, a file the record lists, out of the folder into the holding folder."""
+        if self._holding is None:
+            self._holding = Path(tempfile.mkdtemp(prefix="cdd-install-set-aside-"))
+        held = self._holding / relative
+        held.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(self._record.folder / relative), str(held))
+        self.files.append(relative)
+
+    def put_back(self) -> None:
+        """Put every file set aside back where it was, over any the failed install wrote there, and list them in the
+        record again beside what that install recorded, so the next install still removes them."""
+        record = self._record
+        for relative in self.files:
+            target = record.folder / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.unlink(missing_ok=True)
+            shutil.move(str(self._held(relative)), str(target))
+        record.installed_files = [*self.files, *(relative for relative in record.installed_files if relative not in self.files)]
+        record.save()
+        self._let_go_of_holding()
+
+    def discard(self) -> None:
+        """Delete the files set aside, for good."""
+        self._let_go_of_holding()
+
+    def _held(self, relative: str) -> Path:
+        assert self._holding is not None
+        return self._holding / relative
+
+    def _let_go_of_holding(self) -> None:
+        if self._holding is not None:
+            shutil.rmtree(self._holding, ignore_errors=True)
+            self._holding = None
 
 
 class LastInstall:

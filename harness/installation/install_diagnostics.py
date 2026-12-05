@@ -107,14 +107,21 @@ class InstallDiagnosis:
     channel reports, such as whether the cdd server runs. Its colour is a field, and its report is written from the
     fields, never read back."""
 
-    def __init__(self, deployed: Deployed, changes: DeployedChanges, server_status: list[str]) -> None:
+    def __init__(
+        self, deployed: Deployed, changes: DeployedChanges, server_status: list[str], warnings: list[str] | None = None
+    ) -> None:
+        """warnings are what the install found wrong without stopping, such as a guideline a project's config lists
+        that CDD does not have."""
         self.deployed = deployed
         self.changes = changes
         self.server_status = server_status
+        self.warnings = list(warnings or [])
 
     @property
     def colour(self) -> str:
-        return self.changes.colour
+        """How much changed since the last install; at least yellow when the install gave a warning."""
+        colour = self.changes.colour
+        return "yellow" if self.warnings and colour == "green" else colour
 
     @property
     def is_red(self) -> bool:
@@ -122,8 +129,8 @@ class InstallDiagnosis:
 
     @property
     def report(self) -> str:
-        """The colour, what changed on each channel, and each registered channel's status."""
-        return "\n".join([self.colour, self.changes.report, *self.server_status])
+        """The colour, what changed on each channel, each registered channel's status, and each warning."""
+        return "\n".join([self.colour, self.changes.report, *self.server_status, *self.warnings])
 
 
 class InstallDiagnostics:

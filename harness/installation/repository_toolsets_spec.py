@@ -100,6 +100,26 @@ with description("a repository's toolsets") as self:
         with it("should serve the rest without it"):
             expect(self.loaded).to(equal([]))
 
+    with context("with toolsets whose modules read a file a person keeps that cannot be read"):
+        with before.each:
+            (self.root / "unreadable_tills").mkdir()
+            for name in ("first_till", "second_till"):
+                (self.root / "unreadable_tills" / f"{name}.py").write_text(
+                    "from pathlib import Path\n\nfrom harness.installation.json_file import JsonFileUnreadable\n"
+                    "from harness.mcp.mcp_annotations import mcp\n\n"
+                    "raise JsonFileUnreadable(Path('runtime.json'), ValueError('Expecting property name'))\n\n\n"
+                    f"class {name.title().replace('_', '')}:\n    @mcp\n    def open(self) -> None:\n        pass\n",
+                    encoding="utf-8",
+                )
+            self.toolsets = RepositoryToolsets(self.root)
+            self.toolsets.ensure_import_path()
+            self.loaded = self.toolsets.classes()
+
+        with it("should stop at the first, since every import after it fails behind the same file"):
+            expect([str(unloadable.reference) for unloadable in self.toolsets.unloadable]).to(
+                equal(["unreadable_tills.first_till:FirstTill"])
+            )
+
     with context("with a class no annotation names"):
         with before.each:
             (self.root / "shop" / "plain.py").write_text("class Plain:\n    def run(self) -> None:\n        pass\n", encoding="utf-8")

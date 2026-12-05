@@ -2,7 +2,11 @@
 
 import argparse
 import importlib.util
+import io
+import json
+import sys
 import tempfile
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -10,6 +14,8 @@ from mamba import before, description, it
 
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the script does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
+from harness.installation.json_file import JsonFileUnreadable
+from harness.mcp.cdd_home import CddHome
 from harness.process.claude_chat_process import claude_config_folder
 
 _SCRIPT = Path(__file__).resolve().parent / "install.py"
@@ -133,6 +139,113 @@ with description("an install told where to go by something that is no IDE or no 
             missing = _SCRIPT.parent / "does" / "not" / "exist" / ".github"
             expect(install._install(_chat_install(None, path=str(missing), ide="VS Code"))).to(equal(install.REFUSED_EXIT))
 
+
+with description("an install stopped by a file a person keeps that cannot be read"):
+    with before.each:
+        unreadable = JsonFileUnreadable(Path("C:/home/.cdd/runtime.json"), ValueError("Expecting property name"))
+
+        def install_in_full(*_args: object) -> int:
+            raise unreadable
+
+        installed_in_full = install._install_in_full
+        install._install_in_full = install_in_full
+        self.errors = io.StringIO()
+        try:
+            with redirect_stderr(self.errors):
+                folder = str(Path(tempfile.mkdtemp(prefix="install-unreadable-")) / ".claude")
+                self.exit = install._install(install._parser().parse_args(["--ide", "Claude", "--path", folder]))
+        finally:
+            install._install_in_full = installed_in_full
+
+    with it("should exit with the unreadable exit, not a traceback"):
+        expect(self.exit).to(equal(install.UNREADABLE_EXIT))
+
+    with it("should name the file and how to repair it, and say the last install was left as it was"):
+        expect(self.errors.getvalue()).to(contain("not installed: C:"))
+        expect(self.errors.getvalue()).to(contain("runtime.json"))
+        expect(self.errors.getvalue()).to(contain("the last install was left as it was"))
+
+class _InstallingInstaller:
+    """An installer that records each install asked of it, writing nothing."""
+
+    def __init__(self) -> None:
+        self.installs = 0
+
+    def install(self, replace: bool = True) -> None:
+        self.installs += 1
+
+
+with description("an install whose cdd home serves a checkout that no longer exists"):
+    with before.each:
+        folder = Path(tempfile.mkdtemp(prefix="install-gone-checkout-"))
+        self.gone = folder / "gone-checkout"
+        (folder / "runtime.json").write_text(
+            json.dumps({"source": str(self.gone), "mode": CddHome.CHECKOUT, "python": sys.executable}), encoding="utf-8"
+        )
+        self.server = FakeServer()
+        self.server.served.home = CddHome(folder)
+        self.installer = _InstallingInstaller()
+        self.errors = io.StringIO()
+        with redirect_stderr(self.errors):
+            self.exit = install._install_in_full(install._parser().parse_args([]), self.installer, self.server)
+
+    with it("should refuse with the refused exit, before anything is written"):
+        expect(self.exit).to(equal(install.REFUSED_EXIT))
+        expect(self.installer.installs).to(equal(0))
+
+    with it("should name the home and the missing checkout, and say how to serve one that exists"):
+        expect(self.errors.getvalue()).to(contain(str(self.gone)))
+        expect(self.errors.getvalue()).to(contain("--pin-runtime"))
+        expect(self.errors.getvalue()).to(contain("--serve-from-checkout"))
+
+class _RepinningServed:
+    """The code a lane serves, pinned to an older commit than the checkout's, so a plain install repins it."""
+
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+        self.home = type("Home", (), {"mode": "checkout", "PINNED": "pinned"})()
+
+    def keep_pinned_current(self) -> str:
+        self._calls.append("repin")
+        return "running (pid 8, pinned C:/home/runtime)"
+
+
+class _PluginInstallingServer:
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+
+    def install_plugins(self) -> list[str]:
+        self._calls.append("install plugins")
+        return ["cdd plugin: watched", "cdd-board: watched"]
+
+
+class _RepinnedMcpInstallation:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.served = _RepinningServed(self.calls)
+        self.server = _PluginInstallingServer(self.calls)
+
+
+class _RecordingInstaller:
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+
+    def install(self, replace: bool = True) -> None:
+        self._calls.append("install")
+
+
+with description("a plain install that moves the server onto the checkout's commit"):
+    with before.each:
+        self.server = _RepinnedMcpInstallation()
+        self.output = io.StringIO()
+        with redirect_stdout(self.output):
+            install._install_toolsets(install._parser().parse_args([]), _RecordingInstaller(self.server.calls), self.server)
+
+    with it("should install the plugins again after the move, so a mod the new commit adds is watched"):
+        expect(self.server.calls).to(equal(["install", "repin", "install plugins"]))
+
+    with it("should report the plugins as the code it now serves publishes them"):
+        expect(self.output.getvalue()).to(contain("cdd server: running (pid 8", "cdd plugin: watched, cdd-board: watched"))
 
 with description("the install command"):
     with description("asked for the dev lane"):

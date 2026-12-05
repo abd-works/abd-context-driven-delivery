@@ -169,6 +169,8 @@ def _install_from_chat_checkout(args: argparse.Namespace, chat_checkout: Path) -
 
 # The exit of an install refused for an IDE name that is no IDE, or a path that is empty, a file, or in a missing folder.
 REFUSED_EXIT = 2
+# The exit of an install stopped by a file a person keeps that cannot be read, such as the cdd home's runtime.json.
+UNREADABLE_EXIT = 4
 
 
 def _install(args: argparse.Namespace) -> int:
@@ -177,6 +179,7 @@ def _install(args: argparse.Namespace) -> int:
     from harness.installation.ide_layout import UnknownIde
     from harness.installation.install_target import NotAnInstallFolder
     from harness.installation.installer import Installer
+    from harness.installation.json_file import JsonFileUnreadable
     from harness.mcp.mcp_server import McpInstallation
 
     try:
@@ -184,14 +187,23 @@ def _install(args: argparse.Namespace) -> int:
     except (UnknownIde, NotAnInstallFolder) as refusal:
         print(f"not installed: {refusal}", file=sys.stderr)
         return REFUSED_EXIT
-    server = McpInstallation.create(installer.target, installer.record, installer.toolsets)
-    # Switching the code the server runs takes seconds; a full install takes a minute, so the switch runs alone.
-    if args.pin_runtime or args.update or args.serve_from_checkout:
-        return _switch_server_only(args, installer, server)
-    return _install_in_full(args, installer, server)
+    try:
+        server = McpInstallation.create(installer.target, installer.record, installer.toolsets)
+        # Switching the code the server runs takes seconds; a full install takes a minute, so the switch runs alone.
+        if args.pin_runtime or args.update or args.serve_from_checkout:
+            return _switch_server_only(args, installer, server)
+        return _install_in_full(args, installer, server)
+    except JsonFileUnreadable as unreadable:
+        # The file names itself and says how to repair it; a traceback would hide that line among thirty others.
+        print(f"not installed: {unreadable}; the last install was left as it was", file=sys.stderr)
+        return UNREADABLE_EXIT
 
 
 def _install_in_full(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:
+    refusal = _served_checkout_gone(server)
+    if refusal:
+        print(f"not installed: {refusal}", file=sys.stderr)
+        return REFUSED_EXIT
     if not args.restart_everything:
         _install_toolsets(args, installer, server)
         return 0
@@ -200,6 +212,19 @@ def _install_in_full(args: argparse.Namespace, installer: Installer, server: Mcp
     _install_toolsets(args, installer, server)
     _step_done(4, _started_again(stopped))
     return _ping_server(server)
+
+
+def _served_checkout_gone(server: McpInstallation) -> str:
+    """Why an install cannot start the cdd server, when its home serves a checkout on disk that no longer exists, as a
+    home left by ``--serve-from-checkout`` for a worktree since removed does; empty otherwise. The install stops before
+    writing anything, since the server it would start has no folder to run in."""
+    home = server.served.home
+    if not home.is_installed or home.mode != home.CHECKOUT or home.source.is_dir():
+        return ""
+    return (
+        f"the cdd home {home.folder} serves the checkout {home.source}, which no longer exists; serve a checkout that "
+        "exists by running `python scripts/install.py --pin-runtime` or `--serve-from-checkout` from it, then install again"
+    )
 
 
 def _started_again(stopped: StoppedAppServers) -> str:
@@ -233,6 +258,11 @@ def _install_toolsets(args: argparse.Namespace, installer: Installer, server: Mc
     restarted = server.served.keep_pinned_current()
     if restarted:
         print(f"cdd server: {restarted}")
+        # The install's plugin lines were worked out from the code served before the move; the move publishes the new
+        # commit's mods, so they are installed again from it, and a mod it adds is watched from now on.
+        plugins = server.server.install_plugins()
+        if plugins:
+            print(", ".join(plugins))
     _write_runtime_adapters(installer, server)
 
 

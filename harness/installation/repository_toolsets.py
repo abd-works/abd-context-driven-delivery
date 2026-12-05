@@ -12,6 +12,7 @@ from typing import Iterable
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.annotations.annotation import annotation_kinds, hosted_only
 from harness.annotations.name import Name
+from harness.installation.json_file import JsonFileUnreadable
 
 # The decorator that makes a class a toolset whatever its members are annotated with.
 _TOOLSET_DECORATOR = "agent_toolset"
@@ -130,7 +131,7 @@ class RepositoryToolsets:
     def classes(self) -> list[type]:
         """The class of every toolset the repository defines, each module imported, in folder order. A toolset that
         cannot be loaded is left out and kept in ``unloadable`` with its cause, so each reader decides whether it stops
-        or serves the rest. A module that keeps something the framework declares a seam for, such as the sessions a
+        or serves the rest; one that cannot be loaded because a file a person keeps cannot be read ends the loading. A module that keeps something the framework declares a seam for, such as the sessions a
         tool call opens, registers it when it is imported, so a process that loads these classes has every
         registration the repository makes."""
         self.unloadable = []
@@ -140,8 +141,13 @@ class RepositoryToolsets:
                 found.append(reference.toolset_class)
             # A toolset's module is the repository's own code; any failure importing it is that toolset's failure.
             except Exception as error:  # noqa: BLE001
-                logger.exception("could not load toolset %s", reference)
                 self.unloadable.append(ToolsetUnloadable(reference, error))
+                if isinstance(error, JsonFileUnreadable):
+                    # A file a person keeps names itself and how to repair it, and every import after this one fails
+                    # behind it, half-imported, so loading stops here rather than report each of those as its own.
+                    logger.error("could not load toolset %s: %s", reference, error)
+                    break
+                logger.exception("could not load toolset %s", reference)
         return found
 
     def references(self) -> list[ToolsetReference]:
