@@ -45,6 +45,9 @@ _HELPER_LAST_WORDS = frozenset({"helper", "helpers", "support", "utils"})
 _EXAMPLE_FOLDERS = frozenset({"examples"})
 # The first word of a test double's name: `mock_repo.py`, `fake_clock.py`.
 _DOUBLE_FIRST_WORDS = frozenset({"mock", "fake"})
+# A word anywhere in a name that makes the file a stub a test wires in, or what feeds one: `cart-mid-tier-stub.ts`,
+# `cart-stub-transformer.ts`.
+_STUB_WORDS = frozenset({"stub", "stubs"})
 _WORD = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 
 
@@ -96,8 +99,12 @@ class TestFileName:
     @property
     def is_example(self) -> bool:
         """Code kept to show or stand in, not to run: a file in an examples folder (`catalog/examples/ddd/tactics.ts`),
-        or a test double (`mock_repo.py`). Production rules still judge it; it is no part of a module's seam."""
-        return bool(_EXAMPLE_FOLDERS.intersection(self.folders)) or bool(self.words and self.words[0] in _DOUBLE_FIRST_WORDS)
+        or a test double (`mock_repo.py`), such as a stub a test wires in and what feeds it (`cart-mid-tier-stub.ts`,
+        `cart-stub-transformer.ts`). Production rules still judge it; it is no part of a module's seam, and a call from
+        it is no use unless production imports it."""
+        if _EXAMPLE_FOLDERS.intersection(self.folders) or _STUB_WORDS.intersection(self.words):
+            return True
+        return bool(self.words and self.words[0] in _DOUBLE_FIRST_WORDS)
 
 
 class ProjectTestCode:
