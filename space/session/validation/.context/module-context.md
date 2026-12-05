@@ -9,6 +9,8 @@ What Validate leaves in a session: its reports, the judgment an agent writes int
 - **Seam (terms):** ValidationReports (`listed`, `new`), ValidationReport (`made_at`, `is_newer_than`, `saved_graph`, `has_result`, `judgment`, `listed_hits`), Judgment, ReportJudgment (`fails`, `noise`), ViolationHistory (`record`, `rebuild`, `lines`), HistoryLine, RunLine, FoundLine, FixedLine, JudgedLine, RunStamp, HistoryHit, AcceptedViolations (`accept`, `reopen`, `open_among`, `accepted_among`), Acceptance, AcceptedViolationsUnreadable.
 - **Dependencies (one-way):** `harness/graph` (*Violation*, *Location*), `harness/installation` (*JsonFile*), `harness/process` (*LogTimestamp* and `REPORT_DATE_FORMAT`, the one time format every log and report name uses). It names a fidelity's *FidelitySessionOutput* and the session's *Repo* only for typing.
 
+Proposed (2026-12-05, Discovery, graph-fixes, `.context/increments/complete-graph-first-architecture.md`): the session's history widens from validate runs to every change to the graph: each change an action applies is appended as one line holding the *GraphChanges* harness/graph answers, tagged with the practice, the fidelity, the action, the paths, the git commit and the session, beside the lines *ViolationHistory* appends today, so the work's provenance, its effect on violations and its trend over commits are read from the history alone.
+
 ## Constraint
 
 Append to the violation history and never rewrite a line, since its readers count across runs. Never write over an accepted-violations file that does not read: raise *AcceptedViolationsUnreadable*, naming it.
