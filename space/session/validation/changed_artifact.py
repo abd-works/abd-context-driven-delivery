@@ -12,6 +12,8 @@ from space.session.files.session_files import EmptyPathNamedError
 
 # What a check answers when another call is changing the session's graph, so it runs once that change ends.
 PUT_OFF = "the session's graph is being changed by another call; the file is checked once that change ends"
+# What a check answers for a path not there, deleted or renamed, while another call is changing the session's graph.
+PUT_OFF_GONE = "the session's graph is being changed by another call; the path is not there, so the graph drops what it read from it once that change ends"
 # Where the nodes read from an edited file, refreshed before its check decides its fidelities, are written.
 EDITED_GRAPH_FILE = "edited-graph.json"
 
@@ -67,11 +69,15 @@ class ChangedArtifact:
         check never waits for it: it answers at once that it is put off, and runs once that change ends, apart from the
         call (*PutOffChecks*), so a burst of edits holds no server thread behind one refresh (defect #121). A check
         that finds the graph free takes it once for the whole check, its first refresh and each validate's, so no other
-        call takes it between them and leaves the check waiting (defect #135)."""
+        call takes it between them and leaves the check waiting (defect #135). What needs no graph is answered at once,
+        busy or not: an empty path is refused, and a path outside the session's roots is checked by none."""
+        path = self._in_roots()
+        if path is None:
+            return self
         changing = self._session.graph.reads.changing
         if not changing.take_if_free():
             self._session.put_off_checks.add(self._path, self._call)
-            self._put_off = PUT_OFF
+            self._put_off = PUT_OFF if path.exists() else PUT_OFF_GONE
             return self
         try:
             return self.check_now()
@@ -93,10 +99,8 @@ class ChangedArtifact:
         in it; none for a path outside the session's roots, or one that is gone, which Validate would refuse. A path
         gone from under the roots, deleted or renamed, is still read again first, so the session's graph drops what it
         read from it, and every edge to it, as a fresh read would."""
-        if not self._path.strip():
-            raise EmptyPathNamedError(self._path)
-        path = self._session.paths.path_named(self._path)
-        if not self._session.session_files.in_root(path):
+        path = self._in_roots()
+        if path is None:
             return []
         self._read_as_edited(path)
         if not path.exists():
@@ -104,6 +108,14 @@ class ChangedArtifact:
         files = self._files_at(path)
         shown = self._session.guidance.covered
         return [fidelity for fidelity in shown if fidelity.session_output.is_enabled and any(fidelity.session_output.written.checks_after_edit(file) for file in files)]
+
+    def _in_roots(self) -> Path | None:
+        """The path checked, resolved, when it lies under the session's roots, there or gone; none outside them. An
+        empty path is refused (*EmptyPathNamedError*): it names no file, though it would resolve to the project's root."""
+        if not self._path.strip():
+            raise EmptyPathNamedError(self._path)
+        path = self._session.paths.path_named(self._path)
+        return path if self._session.session_files.in_root(path) else None
 
     def _read_as_edited(self, path: Path) -> None:
         """Refresh the session's graph with the edited path before deciding which fidelities check it, so the fidelity

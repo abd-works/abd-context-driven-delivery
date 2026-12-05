@@ -3,10 +3,11 @@
 import threading
 import time
 
-from expects import be_above, be_below, be_empty, be_true, equal, expect
+from expects import be_above, be_below, be_empty, be_true, equal, expect, raise_error
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
+from space.session.files.session_files import EmptyPathNamedError
 from space.kanban.changed_artifact_examples import ONE_SUB_EPIC_MAP, README, STORY_MAP, checkout_flow_of, edit, reports_written, seed_checkout_flow
 
 # Seed: the folder the story map sits in, as the Files app's file menu names it.
@@ -377,3 +378,28 @@ with description("ChangedArtifact") as self:
 
         with it("should drop the deleted file's nodes from the session's graph"):
             expect(nodes_read_from(self.session, STORY_MAP)).to(be_empty)
+
+    # Ripple-5 (card 7b5dc712c94f): while another call changed the session's graph, the check promised to check later a
+    # path outside the roots, a path not there and an empty path; none was ever checked, and the empty one failed later
+    # into session.err.
+    with context("that arrives while another call is changing the session's graph, naming a path no check needs the graph for"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            self.changing = GraphChanging(self.session)
+            self.outside = self.session.check_changed_artifact("../notes.md")
+
+        with after.all:
+            self.changing.let_go()
+            self.project.close()
+
+        with it("should answer a path outside the session's roots at once, checked by none and put off for nothing"):
+            expect((self.outside.checked, self.outside.put_off)).to(equal(([], "")))
+
+        with it("should refuse an empty path at once"):
+            expect(lambda: self.session.check_changed_artifact("")).to(raise_error(EmptyPathNamedError))
+
+        with it("should say a path not there is dropped from the graph once the change ends, not checked"):
+            gone = self.session.check_changed_artifact("no/such/file.md")
+            expect(gone.put_off).to(equal("the session's graph is being changed by another call; the path is not there, so the graph drops what it read from it once that change ends"))
