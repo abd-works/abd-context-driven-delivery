@@ -95,3 +95,42 @@ with description("a session that names the folder ours for DDD, Clean Engineerin
         expect({kind: [file for file in _files_read(practice) if file.startswith("theirs")] for kind, practice in self.practices.items()}).to(
             equal({Ddd: [], CleanEngineering: [], Ux: [], Bdd: []})
         )
+
+
+_TACTICS_CODE = '''from __future__ import annotations
+
+
+@aggregate_root
+@entity
+class Order:
+    """Module: Ordering | custom · Order"""
+
+    orderId: OrderId
+
+    def __init__(self, orderId: OrderId) -> None:
+        self.orderId = orderId
+'''
+
+
+with description("a session that names src for Clean Engineering and ordering for DDD, whose tactics code is there") as self:
+    with before.all:
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = Path(self.folder.name).resolve()
+        for relative, text in (("src/shop.py", _CODE.format(name="Shop")), ("ordering/order/order.py", _TACTICS_CODE)):
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8")
+        self.graph = Graph()
+        self.ddd = self.graph.practices.of(Ddd)
+        self.clean = self.graph.practices.of(CleanEngineering)
+        self.clean.work_in(SessionFolders(self.root / "src"))
+        self.ddd.work_in(SessionFolders(self.root / "ordering"))
+        self.graph.load_working_copy(str(self.root), {practice.key: str(self.root) for practice in (self.ddd, self.clean)}, force=True)
+
+    with after.all:
+        self.folder.cleanup()
+
+    with it("should read DDD's aggregate root from the tactics code in DDD's folder, whose classes Clean Engineering reads for it"):
+        expect([node.node_id for node in self.ddd.reading.in_graph.nodes("EntityRoot")]).to(contain("ddd:EntityRoot:ordering/order/order.py:Order"))
+
+    with it("should read Clean Engineering's code from its own folder still"):
+        expect(_files_read(self.clean)).to(contain("src/shop.py"))

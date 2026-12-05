@@ -322,8 +322,7 @@ class AllAtOnce:
         server's log it came with."""
         if name in self.failures:
             failure = self.failures[name]
-            print(*getattr(failure, "__notes__", []), sep="
-")
+            print(*getattr(failure, "__notes__", []), sep="\n")
             while isinstance(failure, BaseExceptionGroup) and failure.exceptions:
                 failure = failure.exceptions[0]
             raise failure
