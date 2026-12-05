@@ -13,7 +13,7 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
+from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServingProcess
 from harness.mcp.mcp_daemon_doubles import BusyAddress, PortStub, RecordingProcess, SilentAddress
 
@@ -63,9 +63,12 @@ with description("the cdd server restarted") as self:
         McpDaemon(self.home, self.address, PortStub(PORT, None)).restart()
 
     with context("that answers calls"):
-        with it("should first wait for its calls to end, up to the long calls' own limit"):
+        with it("should wait no longer than thirty seconds, since a restart held up longer means something is stuck"):
+            expect(RESTART_WAIT_SECONDS).to(equal(30))
+
+        with it("should first wait for its calls to end, for thirty seconds at most"):
             self.restarted_with(0)
-            expect(self.address.waits_asked).to(equal([LONG_CALL_SECONDS]))
+            expect(self.address.waits_asked).to(equal([RESTART_WAIT_SECONDS]))
 
         with it("should log nothing more about calls that all ended"):
             self.restarted_with(0)
@@ -74,13 +77,13 @@ with description("the cdd server restarted") as self:
     with context("with calls still running after the wait"):
         with it("should say in its log how many it restarted on"):
             self.restarted_with(2)
-            expect([line for line in _lines_logged(self.home) if "calls still running" in line]).to(equal([f"restarting the cdd server at {self.address.url}, pid 0, with 2 calls still running after {LONG_CALL_SECONDS} seconds"]))
+            expect([line for line in _lines_logged(self.home) if "calls still running" in line]).to(equal([f"restarting the cdd server at {self.address.url}, pid 0, with 2 calls still running after {RESTART_WAIT_SECONDS} seconds"]))
 
     # A server from before it could be asked to wait answers the question with no count.
     with context("that cannot be asked to wait for its calls"):
         with it("should restart as before"):
             self.restarted_with(None)
-            expect(self.address.waits_asked).to(equal([LONG_CALL_SECONDS]))
+            expect(self.address.waits_asked).to(equal([RESTART_WAIT_SECONDS]))
 
 
 with description("the cdd server process") as self:

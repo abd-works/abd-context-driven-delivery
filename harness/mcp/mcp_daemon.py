@@ -10,7 +10,7 @@ from pathlib import Path
 
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
+from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon
@@ -57,8 +57,9 @@ class McpDaemon(ServerDaemon):
 
     def restart(self) -> RunningServer:
         """Restart the server, as a repin or an install does, once the calls it is answering end: it takes no new ones
-        meanwhile, and the restart waits for them up to the long calls' own limit, so a long call such as a validate
-        is not cut off half way. A server restarting itself, from one of its own calls, does not wait for that call."""
+        meanwhile, and the restart waits for them up to ``RESTART_WAIT_SECONDS``, then stops it with any still running,
+        since every chat waits on the closed server meanwhile. A server restarting itself, from one of its own calls,
+        does not wait for that call."""
         self._let_running_calls_end()
         return super().restart()
 
@@ -66,9 +67,9 @@ class McpDaemon(ServerDaemon):
         running = self.running()
         if running is None or running.pid == os.getpid():
             return
-        left = self.address.calls_left_after_waiting(LONG_CALL_SECONDS)
+        left = self.address.calls_left_after_waiting(RESTART_WAIT_SECONDS)
         if left:
-            self.log.write_line(f"restarting {self}, pid {running.pid}, with {left} calls still running after {LONG_CALL_SECONDS:g} seconds")
+            self.log.write_line(f"restarting {self}, pid {running.pid}, with {left} calls still running after {RESTART_WAIT_SECONDS:g} seconds")
 
     def status(self, running: RunningServer) -> str:
         """How the server runs, as an install reports it: its process, and the code it serves, pinned or on disk."""
