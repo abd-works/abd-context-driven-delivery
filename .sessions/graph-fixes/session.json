@@ -79,28 +79,32 @@
           "roots": [
             "harness/graph",
             "harness/files_app",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         },
         "realization": {
           "roots": [
             "harness/graph",
             "harness/files_app",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         },
         "development": {
           "roots": [
             "harness/graph",
             "harness/files_app",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         },
         "hardening": {
           "roots": [
             "harness/graph",
             "harness/files_app",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         }
       }
