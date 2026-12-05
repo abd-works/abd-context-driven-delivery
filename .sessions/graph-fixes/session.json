@@ -12,7 +12,8 @@
       "enabled": false
     },
     "ux": {
-      "enabled": true
+      "enabled": true,
+      "root": "cdd_guidance/practices/ux/model/claude_design"
     },
     "clean_engineering": {
       "enabled": true,
