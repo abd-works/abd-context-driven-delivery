@@ -409,9 +409,10 @@ class GraphReads:
         graph then holds manifest, when a check made it, else its own with the files read again hashed before the read.
         A stale graph is read whole again instead, unless the refresh keeps it stale, refreshing just those files. Files
         the graph's last refresh read, still as they were, with nothing changed in the graph since, are not read again
-        (*RefreshedFiles*): the graph already holds them so."""
+        (*RefreshedFiles*): the graph already holds them so. An overlay whose folder is gone, as a project's renamed
+        pattern folder leaves it, is no longer applied, and its folder is read again with paths, so its nodes drop."""
         graph = self._graph
-        scope = graph.scope.refreshing(paths)
+        scope = graph.scope.refreshing([*paths, *graph.applied_patterns.drop_gone()])
         if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
             return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:

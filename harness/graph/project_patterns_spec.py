@@ -119,6 +119,34 @@ with description("the patterns a graph overlays for a project"):
         with it("should name the pattern it did not apply and the patterns the project can use"):
             expect(self.message).to(contain("Not applied: mern_domain_driven. The patterns this project can use: acme_domain_driven."))
 
+    with context("with a graph that applied the project's own pattern, whose folder is then deleted, as a rename leaves it"):
+        with before.all:
+            self.renamed = self.folder / "renamed"
+            shutil.copytree(_ACME, self.renamed)
+            (self.renamed / "src").mkdir()
+            (self.renamed / "src" / "cart.py").write_text("class Cart:\n    def add(self):\n        pass\n", encoding="utf-8")
+            self.pattern_folder = self.renamed / "guidelines" / "acme_domain_driven"
+            practices = [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key == "clean_engineering"]
+            self.graph = Graph(practices)
+            self.graph.use_patterns_of(self.renamed)
+            self.graph.load_working_copy(str(self.renamed), {"clean_engineering": "."}, overlays=["acme_domain_driven"])
+            shutil.rmtree(self.pattern_folder)
+            self.graph.refresh([str(self.renamed / "src" / "cart.py")])
+
+        with it("should no longer list the deleted folder among the overlays the refreshed graph holds"):
+            expect(self.graph.overlays).to(equal([]))
+
+        with it("should no longer save the deleted folder among its overlays"):
+            expect(SavedGraph.from_graph(self.graph).overlays).to(equal([]))
+
+        with it("should drop the nodes read from the deleted folder"):
+            held = {node.source.file for practice in self.graph.practices.opened.values() for node in practice.reading.in_graph.nodes()}
+            expect(sorted(file for file in held if file.startswith("guidelines/"))).to(equal([]))
+
+        with it("should keep the nodes of the files still there"):
+            held = {node.source.file for practice in self.graph.practices.opened.values() for node in practice.reading.in_graph.nodes()}
+            expect("src/cart.py" in held).to(equal(True))
+
     with context("with a graph that chooses its patterns among a project's"):
         with before.all:
             self.graph = Graph([_ddd()])
