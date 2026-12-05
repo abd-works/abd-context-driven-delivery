@@ -14,3 +14,7 @@ Correction: a story map holds future system behaviour only; refactors and analys
 2026-12-05 — iterate round 2 (complete-graph-first-architecture.md)
 Mistake: the increment's story map did not follow the markdown story map template (templates/md/story-map.md): it had prose under epics, an Outcome / Point of view / Slicing notes block, a Planned tasks section, an "Existing areas" heading with map links, and no Scope boundary.
 Correction: the file holds the template's title, Sources line, epic / sub-epic / story headings and Scope boundary only; planning notes and planned tasks live in the session's increment plan.
+
+2026-12-05 — Iterate scaffold not shown on the whole story map's board
+Mistake: the iterate shell was written to an increment file and its own board, and the grill questions began before the person saw it on the Story Map board they were viewing.
+Correction: the iterate is of the entire story map; the shell goes into .context/story-map.md and is published to its board (RBc7) before any grill question. Iterate guidance (cdd_guidance/actions/iterate/iterate.py) now says so.

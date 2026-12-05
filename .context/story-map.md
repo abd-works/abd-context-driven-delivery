@@ -3007,6 +3007,30 @@ Intended (ticket, "Report"): each run also writes a page without images and a `s
 
 Observed (`ServerHealth.e2e_review` in `harness/diagnostics/server_health.py`, tested by `server_health_spec.py`; `E2eRunReview` in `harness/e2e_review/e2e_review.py`; `server-health-client.ts`): the server health report shows the latest scheduled e2e run's screen review: the run, its changed, unjudged and missed steps, and a link to the story map page; it shows none before a scheduled run has captured its screens.
 
+# (E) Build Practice From Graph Definition <!-- id:ep-lrucxl -->
+## (E) Declare Practice Structure <!-- id:ep-nwpbx6 -->
+## (E) Check Practice Is Complete <!-- id:ep-hvudp5 -->
+## (E) Create Practice Pattern Or Overlay <!-- id:ep-dbwa5z -->
+
+# (E) View Practice Through App <!-- id:ep-q4a453 -->
+## (E) Render Nodes Using Components <!-- id:ep-4u3536 -->
+## (E) Show Node Kind In Its Own Component <!-- id:ep-m515p4 -->
+## (E) List Nodes By Folder <!-- id:ep-oefdhj -->
+## (E) Show Node Edges And Facts <!-- id:ep-nmq7yr -->
+## (E) Show Node Content With Edge Callouts <!-- id:ep-783ahk -->
+## (E) Show Stories And Classes Beside Content <!-- id:ep-ci26zo -->
+
+# (E) Change Nodes Through Graph Tools <!-- id:ep-hgqaeb -->
+## (E) Create Nodes Through Graph Tools <!-- id:ep-obyl93 -->
+## (E) Edit Nodes Live Through Graph Tools <!-- id:ep-v9v4d6 -->
+## (E) Record Graph Changes <!-- id:ep-0kna5g -->
+
+# (E) Generate Formats From Nodes <!-- id:ep-fsxg6r -->
+## (E) Fill Scaffolds With AI <!-- id:ep-rolwak -->
+## (E) Generate Code From Nodes <!-- id:ep-1z5up6 -->
+## (E) Generate Documents From Nodes <!-- id:ep-m5ox04 -->
+## (E) Generate Typescript Components From Nodes <!-- id:ep-8lwvbv -->
+
 ---
 
 ## Scope boundary
