@@ -8,7 +8,7 @@ Confirmed by the person on 2026-12-04: run all six themes of `coverage-themes.md
 - **Interpreter:** `C:\dev\abd-context-driven-delivery\.venv\Scripts\python.exe`, run with the working folder set to the build checkout and `PYTHONPATH` set to it, so the code that runs is 834b670f4 and not main.
 - **Environment for every command:** `CDD_HOME=<your cdd-home>`, `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, and `CLAUDE_CODE_SESSION_ID` unset. Without them the product reads and writes the person's real sessions and queue.
 - **A cdd server of your own:** `python -m harness.mcp --port <your server port>` from the build checkout, with your `CDD_HOME`. Never call the person's servers on ports 47800 (stable lane, used by the pml-web chats) or 47801 (dev lane, this chat). Never touch `C:\dev\paradise-mobile\pml-web`.
-- **Sandboxes:** `C:\dev\_hardening\every-view\<theme>\`, each holding `project\` (your test data, its own git repository), `cdd-home\` (your throwaway CDD_HOME) and `notes.md`. Make the project with `git clone --local C:\dev\abd-cdd-every-view-reads-the-kno <sandbox>\project` and `git -C <sandbox>\project checkout 834b670f4` unless your profile says otherwise. That clone is yours to commit in; the real repository is not.
+- **Sandboxes:** `C:\dev\_hardening\every-view\<theme>\`, each holding `project\` (your test data, its own git repository), `cdd-home\` (your throwaway CDD_HOME) and `notes.md`. Make the project with `git clone --local C:\dev\abd-cdd-every-view-reads-the-kno <sandbox>\project` and `git -C <sandbox>\project checkout 834b670f4` unless your profile says otherwise. That clone is yours to commit in; the real repository is not. Right after cloning, point the clone's `origin` at a bare repository in your sandbox (`git init --bare <sandbox>\origin.git`, `git -C <sandbox>\project remote set-url origin <sandbox>\origin.git`, then push the checked-out branch there): session saves commit, merge origin and push, and with the clone's default origin they push to the real repository (Ripple-1).
 - **Defect area:** `C:\dev\abd-cdd-every-view-reads-the-kno\.sessions\every-view-reads-the-knowledge-graph\exploratory-testing\defects\`. One file per defect, as the tester agent definition says, then a `[defect]` card on chat `c02a64d3-e05b-4eb1-831b-3fa764ac3137`.
 - **Out of bounds for all:** the person's real sessions and board, the stable lane, pml-web, pushing anything, and fixing anything.
 
@@ -29,7 +29,12 @@ Each fixing robot owns one area of the code and works in its own worktree under 
 |---|---|---|---|
 | Bolt | `harness/graph` (Python), `harness/guidance`, `cdd_guidance` except `practices/stories` | `...-hardening\graph-and-renders`, `hardening/graph-and-renders` | 2, 3 |
 | Sparky | the TypeScript apps (`harness/graph/app`, the Files and Graph apps, `harness/chat/app`) and `space/kanban` | `...-hardening\apps-and-board`, `hardening/apps-and-board` | 4, 5 |
-| Dash | `cdd_guidance/practices/stories`, `space/session`, `harness/installation`, `scripts/` | `...-hardening\story-map-and-install`, `hardening/story-map-and-install` | 1, 6 |
+| Dash | the story map's markdown save path and scenarios files in `cdd_guidance/practices/stories` (not its draw.io model), and `space/session` | `...-hardening\story-map-and-install`, `hardening/story-map-and-install` | 1 |
+| Quill | the story map's draw.io read, render and layout in `cdd_guidance/practices/stories` (its drawio model and the round trip back to markdown) | `...-hardening\story-map-drawio`, `hardening/story-map-drawio` | 1, 2 |
+| Wrench | `harness/installation`, `scripts/`, `harness/diagnostics` | `...-hardening\install`, `hardening/install` | 6 |
+| Gauge | the session graph at repository scale and under file changes: reads, refresh, the after-edit check, `harness/graph/node_filter.py`, the explorer trees (not `PracticeNodes.add`, which Bolt is changing) | `...-hardening\graph-at-scale`, `hardening/graph-at-scale` | 3, 4 |
+
+Bolt owns Prism-1 and Scout-10 together: both show the graph reading two of the story map's sub-epics from the board's `*.story.ui.spec.ts` files.
 
 ## 1. Story map edits (Scout)
 
