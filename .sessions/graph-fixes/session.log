@@ -29,3 +29,8 @@
 2026-12-05T20:22:03Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-999
 2026-12-05T20:22:40Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1032
 2026-12-05T20:22:46Z tool validate.validate .context\increments\complete-graph-first-architecture.md ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1037
+2026-12-05T20:24:31Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1152
+2026-12-05T20:25:23Z tool prompt-queue.add ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1206
+2026-12-05T20:25:36Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1226
+2026-12-05T20:26:49Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1291
+2026-12-05T20:26:56Z tool prompt-queue.add ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-1297
