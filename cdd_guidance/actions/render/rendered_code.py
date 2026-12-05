@@ -39,6 +39,7 @@ import re
 from pathlib import Path
 
 from harness.annotations.name import Name
+from cdd_guidance.actions.render.kept_line_ending import write_keeping_line_ending
 from cdd_guidance.actions.render.reshaped_code import Reshape, ReshapedCode
 from harness.guidance.declared_outputs import RenderPlacement
 from cdd_guidance.actions.render.render_result import KeptMember, Migration, SavedCode, SignatureDiffers
@@ -97,20 +98,12 @@ class RenderedCode:
         losing nothing. Every piece is placed, and every file's new text made, before any is written, so a render that
         cannot be placed whole, or that would lose a line a file holds, saves nothing."""
         written = {file: self._written_onto(file, text) for file, text in self._placed(rendered.content).items()}
-        endings = {file: self._line_ending_of(file) for file in written}
         for file, reshaped in written.items():
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(reshaped.text, encoding="utf-8", newline=endings[file])
+            write_keeping_line_ending(file, reshaped.text)
         migrate: list[Migration] = [self._migration(file, kept, reshaped) for file, reshaped in written.items() for kept in reshaped.left_to_move]
         migrate += [SignatureDiffers(file, member, line) for file, reshaped in written.items() for member, line in reshaped.changed.items()]
         return SavedCode(rendered, list(written), migrate)
-
-    def _line_ending_of(self, file: Path) -> str | None:
-        """The line ending a file already there is written with, CRLF or LF, so a render onto it keeps it and a diff
-        shows only what the render changed; none for a file not there yet, which takes the machine's own."""
-        if not file.is_file():
-            return None
-        return "\r\n" if b"\r\n" in file.read_bytes() else "\n"
 
     def _written_onto(self, file: Path, text: str) -> Reshaped:
         """What file holds once text is rendered to it: text itself for a file not there yet, else the file in text's

@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.actions.render.kept_line_ending import write_keeping_line_ending
 from cdd_guidance.actions.render.render_result import SavedFiles
 from harness.design_canvas.versions import CanvasVersion, CanvasVersions
 from harness.guidance.practice_formats import FormatAdapter, Rendered
@@ -51,7 +52,7 @@ class RenderedCanvas:
             self._refuse_writing_over(file, text)
         for file, text in files.items():
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(text, encoding="utf-8")
+            write_keeping_line_ending(file, text)
         return SavedFiles(rendered, list(files), [])
 
     def _version(self) -> CanvasVersion:
