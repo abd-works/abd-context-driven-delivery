@@ -27,6 +27,7 @@ from space.session.sessions import Sessions
 from harness.drawio import DrawioFile
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format, SourceDocument
+from harness.mcp.mcp_annotations import LongCall, Mcp
 
 # A story map small enough to render in an example: one epic holding one story.
 _STORY_MAP = "# Story Map\n\n## Epic: Sign Up\n\n- Story: Enter Email\n"
@@ -272,6 +273,20 @@ with description("Ux ensure_javascript tool"):
                 self.session.session_graph.current = lambda call=None: made_current.append(call)
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt))
                 expect(made_current).to(equal([]))
+
+
+with description("the UX practice's render_story_canvas on MCP"):
+    with before.each:
+        self.published = {tool.mcp_name: tool for tool in Ux(fidelity="mockup").tools_published_to(Mcp)}
+
+    with it("should be in the MCP catalogue as ux.render_story_canvas"):
+        expect(list(self.published)).to(contain("ux.render_story_canvas"))
+
+    with it("should be a long call, since it builds the fixtures and makes the graph current"):
+        expect(LongCall.annotates(self.published["ux.render_story_canvas"].callable)).to(be_true)
+
+    with it("should name no project's own folder in what it tells the agent"):
+        expect(Ux.render_story_canvas.__doc__).not_to(contain("C:/dev"))
 
 
 with description("Ux contexts instruction"):

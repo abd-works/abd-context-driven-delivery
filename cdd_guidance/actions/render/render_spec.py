@@ -1408,6 +1408,9 @@ with description("A comment a person left on a published design canvas") as self
         with it("should hand over the rules of the scenarios fidelity, which writes the step"):
             expect(self.text).to(contain("plain-english-gwt-steps"))
 
+        with it("should name the UX practice's render_story_canvas as the MCP tool that renders the canvas again"):
+            expect(self.text).to(contain("Use MCP tool: `ux.render_story_canvas"))
+
     with context("anchored to a scenario's name"):
         with it("should name the scenario and the line of its heading"):
             expect(self.answer("List every book")).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
