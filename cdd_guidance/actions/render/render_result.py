@@ -26,7 +26,10 @@ DECIDE_EACH = (
     "and take the leftover out; it was merged into something else, so fold it in and take the leftover out; it is no "
     "longer needed, so remove it; or it is still wanted and the source is behind, so put it back in the source and "
     "render again. An entry that names signature_differs is decided the same way: whether the file's line or the "
-    "source's model_has is right, and bring the other up to date. Decide each by reading both: who added it or who "
+    "source's model_has is right, and bring the other up to date. An entry that names dropped is a cell of the drawing "
+    "already there that the render left out, since it drew the same words under another name, or the cell has no words "
+    "on a page whose cells the render named anew: open the drawing, check that the render drew what the cell showed, and "
+    "draw back by hand anything it did not. Decide each by reading both: who added it or who "
     "removed it plays no part, and no rule decides it for you. Where reading both does not tell you, ask the person, "
     "naming the file, the leftover and what may have replaced it. Until you have decided an entry, it stays where it is."
 )
@@ -88,6 +91,25 @@ class KeptMember(Migration):
     @property
     def member(self) -> str:
         return self._kept
+
+
+class DroppedCell(Migration):
+    """A cell of the drawing already there that the render left out, so as not to draw it twice: the render drew the
+    same words under another name, or the cell has no words on a page whose cells the render named anew. Named, so
+    nothing the file held leaves it unseen."""
+
+    def __init__(self, file: Path, dropped: str) -> None:
+        super().__init__(file)
+        self._dropped = dropped
+
+    @property
+    @data_field
+    def dropped(self) -> str:
+        return self._dropped
+
+    @property
+    def member(self) -> str:
+        return self._dropped
 
 
 class SignatureDiffers(Migration):

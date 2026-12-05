@@ -229,6 +229,9 @@ class Reshaped:
     changed: dict[str, str] = field(default_factory=dict)
     # The lines kept below the text under one line saying they are no longer in the model.
     set_apart: int = 0
+    # Each cell of a drawing already there that the render left out, since it drew the same words under another name,
+    # with why: nothing the file held leaves it unnamed.
+    dropped: list[str] = field(default_factory=list)
 
     @property
     def left_to_move(self) -> list[str]:

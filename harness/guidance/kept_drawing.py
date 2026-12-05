@@ -1,0 +1,241 @@
+"""A draw.io drawing rendered onto one that is already there, page by page: what only the file held stays in it.
+
+Each page of the file is matched with the page of the render that draws it: the page with the same id, else the page
+that draws more than half of its cards (its vertices, not its arrows) under the names, or the identities, the file
+gives them. Any other page is a page of a person's own, such as a "System Wide" overview drawn by hand: it stays its
+own page, after the render's, with every cell on it.
+
+On a matched page, each cell both draw keeps the place the file gave it on the page, since people lay a drawing out by
+hand, and the size the person gave it when that is larger than the render's. The place is kept on the page, not as the
+numbers the file wrote: a card the file drew on the page that the render draws inside a container, such as an aggregate
+inside its bounded context, is measured from the container's corner, so it stays where the person put it. A container
+the file does not hold, round cards the person placed, is drawn round them with the room the render gives it, behind
+every other cell. A cell only the file holds is put back on the page; one whose words the render drew under another
+name, or one with no words on a page whose cells the render named anew, is left out, so it is not drawn twice, and
+named as dropped. Unless the render placed the file's cells itself (``layout_kept``), when each stays where it put it.
+"""
+
+from __future__ import annotations
+
+import copy
+import xml.etree.ElementTree as ET
+from typing import Dict, List, Optional, Tuple
+
+from harness.drawio.drawio import IDENTITY_FIELD
+from harness.guidance.practice_formats import Reshaped
+
+# The two cells every draw.io page holds, which no one draws.
+_PAGE_CELLS = frozenset({"0", "1"})
+_LAYER = "1"
+_SIDES = ("x", "y")
+_SIZES = ("width", "height")
+
+
+def _words_of(cell: ET.Element) -> str:
+    return cell.get("value") or cell.get("label") or ""
+
+
+def _number(value: float) -> str:
+    """value as draw.io writes a measure: a whole number without its point."""
+    return str(int(value)) if float(value).is_integer() else str(round(value, 4))
+
+
+class _Page:
+    """One page of a drawing: its cells by id, as the page held them when read, and where each stands on the page."""
+
+    def __init__(self, diagram: ET.Element) -> None:
+        self.diagram = diagram
+        self.root = diagram.find(".//root")
+        children = list(self.root) if self.root is not None else []
+        self.cells: Dict[str, ET.Element] = {cell.get("id"): cell for cell in children if cell.get("id") and cell.get("id") not in _PAGE_CELLS}
+
+    @property
+    def id(self) -> str:
+        return self.diagram.get("id") or ""
+
+    @property
+    def name(self) -> str:
+        return self.diagram.get("name") or ""
+
+    def geometry(self, cell_id: str) -> Optional[ET.Element]:
+        """The mxGeometry of the cell called cell_id, when it places a vertex on the page; none for an edge's, or a label's
+        measured along its edge."""
+        cell = self.cells.get(cell_id)
+        held = cell if cell is None or cell.tag == "mxCell" else cell.find("mxCell")
+        geometry = held.find("mxGeometry") if held is not None else None
+        return None if geometry is None or geometry.get("relative") == "1" else geometry
+
+    def parent_of(self, cell_id: str) -> str:
+        cell = self.cells.get(cell_id)
+        held = cell if cell is None or cell.tag == "mxCell" else cell.find("mxCell")
+        return (held.get("parent") if held is not None else None) or _LAYER
+
+    def corner(self, cell_id: str) -> Tuple[float, float]:
+        """Where the cell's top-left corner stands on the page: its geometry measured from its container's corner."""
+        if cell_id not in self.cells:
+            return (0.0, 0.0)
+        geometry = self.geometry(cell_id)
+        left, top = self.corner(self.parent_of(cell_id))
+        if geometry is None:
+            return (left, top)
+        return (left + float(geometry.get("x") or 0), top + float(geometry.get("y") or 0))
+
+    def size(self, cell_id: str) -> Tuple[float, float]:
+        geometry = self.geometry(cell_id)
+        return (0.0, 0.0) if geometry is None else (float(geometry.get("width") or 0), float(geometry.get("height") or 0))
+
+    def depth(self, cell_id: str) -> int:
+        return 0 if cell_id not in self.cells else 1 + self.depth(self.parent_of(cell_id))
+
+    def name_in(self, drawn: "_Page", changed: frozenset[str]) -> Dict[str, ET.Element]:
+        """Each cell of this page by the name drawn gives it: the id of the cell drawing the same node (``cdd_id``),
+        else its own id. A cell of a node the source changed on purpose is left out, since it is written anew."""
+        by_identity = {cell.get(IDENTITY_FIELD): name for name, cell in drawn.cells.items() if cell.get(IDENTITY_FIELD)}
+        return {by_identity.get(cell.get(IDENTITY_FIELD) or "", name): cell for name, cell in self.cells.items() if cell.get(IDENTITY_FIELD) not in changed}
+
+    def mostly_drawn_by(self, drawn: "_Page", changed: frozenset[str]) -> bool:
+        """Whether drawn draws more than half of this page's cards, the vertices with or without words, under the names
+        this page gives them: a page of the render's, not of a person's own. Arrows are not counted, since a person
+        draws many of them between the render's cards."""
+        named = self.name_in(drawn, changed)
+        cards = [name for name, cell in named.items() if self._is_vertex(cell)]
+        return 2 * sum(1 for name in cards if name in drawn.cells) > len(cards)
+
+    def _is_vertex(self, cell: ET.Element) -> bool:
+        held = cell if cell.tag == "mxCell" else cell.find("mxCell")
+        return held is not None and held.get("vertex") == "1"
+
+    def place(self, cell_id: str, corner: Tuple[float, float], size: Tuple[float, float]) -> bool:
+        """Stand the cell with its corner at corner on the page, in size; true when that moved or resized it."""
+        geometry = self.geometry(cell_id)
+        left, top = self.corner(self.parent_of(cell_id))
+        wanted = {"x": corner[0] - left, "y": corner[1] - top, "width": size[0], "height": size[1]}
+        moved = {side: value for side, value in wanted.items() if abs(float(geometry.get(side) or 0) - value) > 1e-6}
+        for side, value in moved.items():
+            geometry.set(side, _number(value))
+        return bool(moved)
+
+    def to_back(self, cell_id: str) -> None:
+        """Draw the cell behind every other cell of the page."""
+        cell = self.cells[cell_id]
+        self.root.remove(cell)
+        layer = next((index for index, each in enumerate(self.root) if each.get("id") == _LAYER), -1)
+        self.root.insert(layer + 1, cell)
+
+
+class _PageKept:
+    """One page of the file kept on the page of the render that draws it."""
+
+    def __init__(self, held: _Page, drawn: _Page, changed: frozenset[str], layout_kept: bool) -> None:
+        self._held = held
+        self._drawn = drawn
+        self._layout_kept = layout_kept
+        self._by_name = held.name_in(drawn, changed)
+        self._said = {_words_of(cell): name for name, cell in drawn.cells.items() if _words_of(cell)}
+        self._keeps_names = held.mostly_drawn_by(drawn, changed)
+        self.kept: List[str] = []
+        self.dropped: List[str] = []
+        self.moved = False
+
+    def keep(self) -> None:
+        """Put back each cell only the file holds, name each left out, and keep the place of each both draw."""
+        for name, cell in self._by_name.items():
+            if name in self._drawn.cells:
+                continue
+            words = _words_of(cell)
+            if words and words in self._said:
+                self.dropped.append(f"{cell.get('id')} '{words}', drawn again as {self._said[words]}")
+            elif not words and not self._keeps_names:
+                self.dropped.append(f"{cell.get('id')} '', with no words, on a page whose cells the render named anew")
+            else:
+                self._drawn.root.append(copy.deepcopy(cell))
+                self.kept.append(f"{cell.get('id')} '{words}'")
+        if not self._layout_kept:
+            self._keep_places()
+
+    def _keep_places(self) -> None:
+        """Every cell both draw back where the file had it on the page; a new container round the cards it holds that
+        the file placed. Containers go first, so each card is measured from where its container now stands."""
+        placed = {name: self._held_box(name) for name in self._by_name if name in self._drawn.cells and self._drawn.geometry(name) is not None and self._held.geometry(self._by_name[name].get("id")) is not None}
+        for name in sorted(self._drawn.cells, key=self._drawn.depth):
+            if name in placed:
+                self.moved |= self._drawn.place(name, *placed[name])
+            elif self._drawn.geometry(name) is not None and (round_box := self._round(name, placed)) is not None:
+                self.moved |= self._drawn.place(name, *round_box)
+                self._drawn.to_back(name)
+
+    def _held_box(self, name: str) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+        """Where the file placed the cell the render calls name, on the page, and its size: the person's when larger."""
+        held_id = self._by_name[name].get("id")
+        size = tuple(max(had, drew) for had, drew in zip(self._held.size(held_id), self._drawn.size(name)))
+        return self._held.corner(held_id), size
+
+    def _round(self, name: str, placed: Dict[str, tuple]) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
+        """The box of a container the file does not hold, round the cards in it the file placed, with the room the
+        render leaves between its edges and its cards; none for a cell that holds no card the file placed."""
+        inside = [child for child in placed if self._drawn.parent_of(child) == name]
+        if not inside:
+            return None
+        drawn = [(self._drawn.geometry(child), self._drawn.size(child)) for child in inside]
+        width, height = self._drawn.size(name)
+        before = (min(float(geometry.get("x") or 0) for geometry, _size in drawn), min(float(geometry.get("y") or 0) for geometry, _size in drawn))
+        after = (width - max(float(geometry.get("x") or 0) + size[0] for geometry, size in drawn), height - max(float(geometry.get("y") or 0) + size[1] for geometry, size in drawn))
+        left = min(placed[child][0][0] for child in inside)
+        top = min(placed[child][0][1] for child in inside)
+        right = max(placed[child][0][0] + placed[child][1][0] for child in inside)
+        bottom = max(placed[child][0][1] + placed[child][1][1] for child in inside)
+        return (left - before[0], top - before[1]), (right - left + before[0] + after[0], bottom - top + before[1] + after[1])
+
+
+class KeptDrawing:
+    """A draw.io drawing rendered onto the drawing a file already holds, with what only the file held put back, page by
+    page, and what it left out named."""
+
+    def __init__(self, existing: str, rendered: str, layout_kept: bool = False, changed: frozenset[str] = frozenset()) -> None:
+        self._rendered = rendered
+        self._before = ET.fromstring(existing)
+        self._after = ET.fromstring(rendered)
+        self._layout_kept = layout_kept
+        self._changed = changed
+
+    def reshaped(self) -> Reshaped:
+        drawn = [_Page(diagram) for diagram in self._after.iter("diagram")]
+        held = [_Page(diagram) for diagram in self._held_pages()]
+        kept: List[str] = []
+        dropped: List[str] = []
+        moved = False
+        for page in held:
+            onto = self._drawing_of(page, drawn)
+            if onto is None:
+                self._after.append(copy.deepcopy(page.diagram))
+                kept += [f"{name} '{_words_of(cell)}'" for name, cell in page.cells.items()]
+                continue
+            keeping = _PageKept(page, onto, self._changed, self._layout_kept)
+            keeping.keep()
+            kept += keeping.kept
+            dropped += keeping.dropped
+            moved |= keeping.moved
+        if not kept and not dropped and not moved:
+            return Reshaped(self._rendered, [], [])
+        added = self._drawn_new(held, drawn) if kept else []
+        return Reshaped(ET.tostring(self._after, encoding="unicode"), kept, added, dropped=dropped)
+
+    def _held_pages(self) -> List[ET.Element]:
+        """The file's pages; a bare graph model read as one page."""
+        if self._before.tag != "mxGraphModel":
+            return self._before.findall("diagram")
+        page = ET.Element("diagram", attrib={"name": "Page-1", "id": "page-1"})
+        page.append(self._before)
+        return [page]
+
+    def _drawing_of(self, page: _Page, drawn: List[_Page]) -> Optional[_Page]:
+        """The page of the render that draws page: the one with its id, else the one that draws more than half of its
+        cards under the names the file gives them; none for a page of a person's own."""
+        same = next((each for each in drawn if page.id and each.id == page.id), None)
+        return same or next((each for each in drawn if page.mostly_drawn_by(each, self._changed)), None)
+
+    def _drawn_new(self, held: List[_Page], drawn: List[_Page]) -> List[str]:
+        """Each cell the render drew whose words no cell of the file says, by its id and words: what may have replaced
+        a cell kept."""
+        before = {_words_of(cell) for page in held for cell in page.cells.values()}
+        return [f"{name} '{_words_of(cell)}'" for page in drawn for name, cell in page.cells.items() if _words_of(cell) and _words_of(cell) not in before]
