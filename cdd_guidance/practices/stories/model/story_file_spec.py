@@ -48,3 +48,46 @@ with description("a story file in code"):
     with description("with no story block"):
         with it("should be one story read from its text"):
             expect(len(PythonStoryMap().story_file("pay_story.test.py", "x = 1\n").stories)).to(equal(1))
+
+
+# A browser story test can name each step itself: `await step(page, "When ...", async () => {...})`. Its steps are those
+# calls, never the code around them, such as the line that makes the page's visitor (from pml-web).
+_SCREEN_WITH_STEPS = """test.describe('Verify Id With Persona', () => {
+  test("Open Persona's ID check", async ({ page }) => {
+    const visitor = new MyParadiseVisitor(page);
+    await step(page, "Given the Customer's line on Ace has a new number", async () => {
+      await visitor.reachPickNumber();
+    });
+    let personaAsked = Promise.resolve(null);
+    await step(page, 'When the Customer goes on to verify their ID', async () => {
+      personaAsked = page.waitForRequest(asked => asked.url().startsWith(PERSONA_INQUIRY));
+      await visitor.continueWithSim();
+    });
+    await step(page, `Then the Persona inquiry opens`, async () => {
+      await expect(page.getByTestId('verify-id-view')).toBeAttached();
+    });
+    await step(page, 'And the Verify ID step shows', async () => {
+      await expect(page.getByText('Verify ID')).toBeVisible();
+    });
+  });
+});
+"""
+
+
+def _steps_of(text: str) -> list:
+    scenario = TypeScriptStoryMap().story_file("verify.story.ui.spec.ts", text).stories[0].scenarios[0]
+    return [(step.keyword, step.text) for step in scenario.steps]
+
+
+with description("a screen spec whose tests name their steps"):
+    with it("should take each named step, with its keyword and words, and no code line as a step"):
+        expect(_steps_of(_SCREEN_WITH_STEPS)).to(equal([
+            ("Given", "the Customer's line on Ace has a new number"),
+            ("When", "the Customer goes on to verify their ID"),
+            ("Then", "the Persona inquiry opens"),
+            ("And", "the Verify ID step shows"),
+        ]))
+
+    with it("should give each step the code inside its call as its body"):
+        scenario = TypeScriptStoryMap().story_file("verify.story.ui.spec.ts", _SCREEN_WITH_STEPS).stories[0].scenarios[0]
+        expect("continueWithSim" in scenario.steps[1].body.text).to(equal(True))

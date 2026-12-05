@@ -2,10 +2,13 @@
 the code of its stories' scenarios.
 
 A screen spec does what a person does on a page: each ``test.describe('Story', ...)`` is one story, and each
-``test('Scenario', async ({ page }) => { ... })`` inside it one of its scenarios, written as code with no step words. Its
-steps are read from the test's statements: those that only seed the fixture before anything happens are its Givens,
-those that check what the page shows (``expect(...)``) its Thens, and the rest its Whens. Each step's text is the first
-line of its first statement, and its body the statements it is made of, so it is linked to what they call.
+``test('Scenario', async ({ page }) => { ... })`` inside it one of its scenarios. A test that names its steps, each a
+call such as ``await step(page, 'When the Customer pays', async () => { ... })``, has those steps, each with its keyword,
+its words, and the code inside its call as its body; the code between the calls, such as the line that makes the page's
+visitor, belongs to no step. A test written as code with no step words has its steps read from its statements: those
+that only seed the fixture before anything happens are its Givens, those that check what the page shows
+(``expect(...)``) its Thens, and the rest its Whens. Each such step's text is the first line of its first statement, and
+its body the statements it is made of, so it is linked to what they call.
 """
 
 from __future__ import annotations
@@ -32,6 +35,11 @@ _TEST = re.compile(r"\btest\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
 _CHECK = re.compile(r"\bexpect\s*\(")
 _SEED = re.compile(r"\b(?:write|seed|reset)\w*\s*\(")
 _KEYWORDS = {StepType.GIVEN: "Given", StepType.WHEN: "When", StepType.THEN: "Then"}
+# A step the test names: `step(page, 'When the Customer pays', async () => {`, up to the `{` opening its callback's body.
+_NAMED_STEP = re.compile(r"\bstep\(\s*\w+\s*,\s*(['\"`])(?P<words>.+?)\1\s*,.*?=>\s*\{", re.S)
+_PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
+# A named step that goes on from the one before it, in that step's phase.
+_CONTINUING = ("and", "but")
 
 
 @dataclass
@@ -73,12 +81,28 @@ class ScreenSpecFile(StoryFile):
     def _scenario(self, story: "Story", test: re.Match) -> "Scenario":
         scenario = story.scenario_class(name=test.group("name"), sequential_order=len(story.scenarios) + 1)
         body = BracketStructure(test.string).braced(test.end() - 1) or ""
+        if _NAMED_STEP.search(body):
+            self._add_named_steps(scenario, body)
+            return scenario
         for order, step in enumerate(self._steps_in(body), start=1):
             made = scenario.step_class(step.lines[0].strip(), step.phase, order)
             made.keyword = _KEYWORDS[step.phase]
             made.body = CodeBody("\n".join(step.lines), self.model.language)
             scenario.steps.append(made)
         return scenario
+
+    def _add_named_steps(self, scenario: "Scenario", body: str) -> None:
+        """Add a step for each step call in the test's body, in order: its keyword is the first word of its words, and an
+        And or But takes the phase of the step before it."""
+        phase = StepType.GIVEN
+        braces = BracketStructure(body)
+        for order, named in enumerate(_NAMED_STEP.finditer(body), start=1):
+            keyword, _, text = named.group("words").strip().partition(" ")
+            phase = phase if keyword.casefold() in _CONTINUING else _PHASES.get(keyword.casefold(), phase)
+            made = scenario.step_class(text.strip(), phase, order)
+            made.keyword = keyword
+            made.body = CodeBody(braces.braced(named.end() - 1) or "", self.model.language)
+            scenario.steps.append(made)
 
     def _steps_in(self, body: str) -> list[StepLines]:
         """The test's statements grouped into steps: each run of statements of one phase is one step. A statement starts
