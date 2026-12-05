@@ -258,6 +258,11 @@ def _install_toolsets(args: argparse.Namespace, installer: Installer, server: Mc
     restarted = server.served.keep_pinned_current()
     if restarted:
         print(f"cdd server: {restarted}")
+        # The install's plugin lines were worked out from the code served before the move; the move publishes the new
+        # commit's mods, so they are installed again from it, and a mod it adds is watched from now on.
+        plugins = server.server.install_plugins()
+        if plugins:
+            print(", ".join(plugins))
     _write_runtime_adapters(installer, server)
 
 

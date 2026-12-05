@@ -6,7 +6,7 @@ import io
 import json
 import sys
 import tempfile
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -197,6 +197,55 @@ with description("an install whose cdd home serves a checkout that no longer exi
         expect(self.errors.getvalue()).to(contain(str(self.gone)))
         expect(self.errors.getvalue()).to(contain("--pin-runtime"))
         expect(self.errors.getvalue()).to(contain("--serve-from-checkout"))
+
+class _RepinningServed:
+    """The code a lane serves, pinned to an older commit than the checkout's, so a plain install repins it."""
+
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+        self.home = type("Home", (), {"mode": "checkout", "PINNED": "pinned"})()
+
+    def keep_pinned_current(self) -> str:
+        self._calls.append("repin")
+        return "running (pid 8, pinned C:/home/runtime)"
+
+
+class _PluginInstallingServer:
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+
+    def install_plugins(self) -> list[str]:
+        self._calls.append("install plugins")
+        return ["cdd plugin: watched", "cdd-board: watched"]
+
+
+class _RepinnedMcpInstallation:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.served = _RepinningServed(self.calls)
+        self.server = _PluginInstallingServer(self.calls)
+
+
+class _RecordingInstaller:
+    def __init__(self, calls: list[str]) -> None:
+        self._calls = calls
+
+    def install(self, replace: bool = True) -> None:
+        self._calls.append("install")
+
+
+with description("a plain install that moves the server onto the checkout's commit"):
+    with before.each:
+        self.server = _RepinnedMcpInstallation()
+        self.output = io.StringIO()
+        with redirect_stdout(self.output):
+            install._install_toolsets(install._parser().parse_args([]), _RecordingInstaller(self.server.calls), self.server)
+
+    with it("should install the plugins again after the move, so a mod the new commit adds is watched"):
+        expect(self.server.calls).to(equal(["install", "repin", "install plugins"]))
+
+    with it("should report the plugins as the code it now serves publishes them"):
+        expect(self.output.getvalue()).to(contain("cdd server: running (pid 8", "cdd plugin: watched, cdd-board: watched"))
 
 with description("the install command"):
     with description("asked for the dev lane"):
