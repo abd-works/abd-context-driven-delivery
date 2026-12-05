@@ -24,8 +24,10 @@ class OneWayDeps(PracticeGraphRule):
     """Reports every import between two modules of the same cycle, so the whole cycle shows, not one pair of it; then
     every import between two files of one folder that import each other in a cycle.
 
-    A cycle between files in different folders is also a cycle between those folders, so the folder report already
-    names it. The imports read are production code's, wherever a file makes them: at the top, inside a function, or
+    Packages only organize the inside of a module, so what a module's packages import is the module's own, and an
+    import between a module and its packages, or between two of its packages, is never reported, cycles included. A
+    package with no module above it stands as its own unit. A cycle between files in different modules is also a cycle
+    between those modules, so the module report already names it. The imports read are production code's, wherever a file makes them: at the top, inside a function, or
     through ``importlib``. An import under ``if TYPE_CHECKING:`` never runs, so it is no dependency. Specs are not
     judged: a spec may import the module above the one it tests, so its imports are left out. The cycles are found when
     the graph is built and kept on each folder (``import_cycles``, ``file_import_cycles``).
