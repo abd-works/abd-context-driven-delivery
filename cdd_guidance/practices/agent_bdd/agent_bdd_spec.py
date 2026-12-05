@@ -89,6 +89,20 @@ with description("the Agent BDD practice"):
         with it("should list it under its own slug"):
             expect(self.listed[AgentBdd].label).to(equal("agent-bdd"))
 
+    with context("with a fidelity's skill and tool described"):
+        with it("should describe each fidelity in its own words, which name the agent it drives, not in BDD's"):
+            for fidelity in Bdd(fidelity=None).fidelities.entries:
+                own = AgentBdd(fidelity=fidelity).fidelities.current.tools["instructions"].listed_description
+                bdds = Bdd(fidelity=fidelity).fidelities.current.tools["instructions"].listed_description
+                expect((fidelity, own == bdds, "agent" in own.lower())).to(equal((fidelity, False, True)))
+
+        with it("should still give each fidelity BDD's guidance and rules in its instructions"):
+            for fidelity in Bdd(fidelity=None).fidelities.entries:
+                bdd = Bdd(fidelity=fidelity).fidelities.current
+                instructions = AgentBdd(fidelity=fidelity).fidelities.current.instructions
+                for part in (bdd.guidance, bdd.rules.markdown):
+                    expect(instructions).to(contain((part or "").strip()))
+
     with context("with its rules installed beside BDD's"):
         with before.all:
             self.ide = Path(tempfile.mkdtemp(prefix="cdd-agent-bdd-rules-"))

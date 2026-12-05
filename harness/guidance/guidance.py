@@ -248,7 +248,10 @@ class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Gui
 
     def child(self, name: str, body: str = "") -> FidelityGuidance:
         """The fidelity a ``### name`` block of the practice document declares, with the settings its ```yaml block
-        gives it."""
+        gives it; a block that gives none, in a practice built on another, as Agent BDD's blocks give only their own
+        overviews, takes the settings of the same block of that practice's document."""
+        if not MarkdownText(body).yaml_fields and isinstance(self.parent, PracticeGuidance):
+            body = self.parent.built_on_block(FIDELITIES_HEADING, name) or body
         return FidelityGuidance.from_block(name, body)
 
     def called(self, name: str) -> FidelityGuidance | None:
@@ -471,6 +474,15 @@ class PracticeGuidance(Guidance):
         if scope.based_on is None:
             return ""
         return Markdown.from_label(self, label, scope.read_in(scope.based_on)).extract()
+
+    def built_on_block(self, *headings: str) -> str:
+        """The block under headings, such as ``("Fidelities", "behavior")``, of the document of the practice this one
+        builds on; empty for a practice that builds on none, or a document with no such block."""
+        scope = self.markdown_scope.based_on
+        if scope is None:
+            return ""
+        path = scope.folder / f"{scope.slug}.md"
+        return MarkdownText(path.read_text(encoding="utf-8")).block_under(*headings) if path.is_file() else ""
 
     def shares_reading_of(self, practice: PracticeGuidance) -> None:
         """Take part in the knowledge graph through practice's reading, and read and write files through its formats, as
