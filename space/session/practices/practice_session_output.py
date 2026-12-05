@@ -718,7 +718,9 @@ class WrittenFiles:
         repo = self._session.repo
         roots = [root.resolve() for root in self._output.roots]
         extensions = code_extensions(label)
-        patterns = [f"{repo.path_from_top(root)}/**/*{extension}" for root in roots if root.is_dir() for extension in extensions]
+        # A root that is the top of the repository is named "" from it, so its pattern starts at "**", never at "/",
+        # which a search reads as the top of the drive.
+        patterns = [PurePosixPath(repo.path_from_top(root), "**", f"*{extension}").as_posix() for root in roots if root.is_dir() for extension in extensions]
         found = {file.resolve() for files in self._session.session_files.find_each(patterns).values() for file in files}
         found |= {root for root in roots if root.is_file() and root.suffix in extensions}
         code = sorted(file for file in found if self._is_production_code(file.as_posix()))
