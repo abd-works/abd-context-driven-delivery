@@ -375,6 +375,9 @@ class MarkdownStoryMap(StoryMap):
         self.scenario_document: Optional[ReadScenarioDocument] = None
         # The lines before its first epic, when it was read from an outline story map; None for a map read otherwise.
         self.outline: Optional[OutlineLines] = None
+        # The sections after its last epic or story that the story map it is written over closes with, such as a scope
+        # boundary (``ReplacedOutline``); none for a map written over no story map.
+        self.closing: List[str] = []
 
     def opened_from(self, path: "Path", project: "Path") -> "MarkdownStoryMap":
         """The story map the markdown file at path holds by itself, each node naming the file from project, and, for a
@@ -511,20 +514,26 @@ class MarkdownStoryMap(StoryMap):
         previous = written.previous or None
         links = StoryMapLinks(written.folder) if written.folder is not None else None
         replaced = self._replaced_outline(previous)
+        # A map read with no lines of its own, as from a drawing, written over a story map, takes that map's layout.
+        over_map = replaced is not None and story_map.outline is None
         if replaced is not None:
             replaced.lend_to(story_map)
-        return self._map_text(story_map, links, previous)
+        return self._map_text(story_map, links, previous, over_map)
 
-    def _map_text(self, story_map: "MarkdownStoryMap", links: Optional[StoryMapLinks], previous: Optional[str]) -> str:
-        """story_map as headings and bullets, or as an outline: with the lines it was read with above its first epic,
-        else, at discovery, inside the story map document."""
+    def _map_text(self, story_map: "MarkdownStoryMap", links: Optional[StoryMapLinks], previous: Optional[str], over_map: bool = False) -> str:
+        """story_map as headings and bullets, or as an outline: with the lines it was read with above its first epic
+        and the sections it closes with, as the story map it is written over (over_map) laid them out; else, at
+        discovery, inside the story map document. A map written over a story map is never wrapped in a new document,
+        which would add a title and a scope boundary the person did not write."""
         if not self._should_render_outline(story_map, previous) and not self._is_discovery_story_map(story_map):
             return "\n".join(line for epic in story_map.epics for line in epic.heading_lines(1, links))
         body = "\n".join(line for epic in story_map.epics for line in epic.outline_lines(1, links))
         if story_map.outline is not None and story_map.outline.lines:
             # A map read with lines above its first epic is written back with them, as it was laid out; a map read from
             # a format that holds no title, such as a drawing, has the lines of the file it replaces.
-            return "\n".join([*_outlined(story_map, None), body]) + "\n"
+            return "\n".join([*_outlined(story_map, None), body, *story_map.closing]) + "\n"
+        if over_map:
+            return "\n".join([body, *story_map.closing]) + "\n"
         if self._is_discovery_story_map(story_map):
             return self._wrap_story_map_document(body, previous)
         return body
@@ -534,7 +543,8 @@ class MarkdownStoryMap(StoryMap):
         back; none when it replaces no file, a sketch, or a map in another notation."""
         if not previous or _SKETCH_SECTION in previous.lower() or not is_outline(previous.splitlines()):
             return None
-        return ReplacedOutline(MarkdownStoryMap().parse(previous))
+        # Read as a file, so each node names the line it was read on, which finds the node read last.
+        return ReplacedOutline(MarkdownStoryMap().parse(previous, "story-map.md"))
 
     def _should_render_outline(self, story_map: "MarkdownStoryMap", previous: Optional[str]) -> bool:
         """Outline notation is for documents already written that way, or that carry estimates,

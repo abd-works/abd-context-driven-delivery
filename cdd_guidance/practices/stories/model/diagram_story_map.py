@@ -267,8 +267,7 @@ class DiagramStoryMap(StoryMap):
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
         stories = sorted((c for c in cells if c.role == "story"), key=lambda c: (c.x, c.y))
-        actors = {id(story): actor for actor in cells if actor.role == "actor"
-                  for story in [actor.story_below(stories)] if story is not None}
+        actors = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"])
         for cell in stories:
             owner = cell.owner_among(owners)
             if owner is None:
@@ -279,6 +278,25 @@ class DiagramStoryMap(StoryMap):
             if actor:
                 story.actors = [actor]
             owner.node.stories.append(story)
+
+    def _actors_of(self, stories: List[DiagramStoryCell], actors: List[DiagramStoryCell]) -> Dict[int, DiagramStoryCell]:
+        """The actor cell of each story cell, by the story cell's id: the actor drawn for the story, whose id is the
+        story's id and ``/actor``, while it sits above no other story or above its own, so a card dragged without its
+        actor, or onto another card's actor, keeps its own; any other actor is the one just above the story."""
+        found: Dict[int, DiagramStoryCell] = {}
+        by_id = {story.cell_id: story for story in stories if story.cell_id}
+        placed = []
+        for actor in actors:
+            own = by_id.get(actor.cell_id.removesuffix("/actor")) if actor.cell_id.endswith("/actor") else None
+            below = actor.story_below(stories)
+            if own is not None and (below is None or below is own or own.spans(actor.center)):
+                found[id(own)] = actor
+            else:
+                placed.append((actor, below))
+        for actor, below in placed:
+            if below is not None:
+                found.setdefault(id(below), actor)
+        return found
 
     # Whether its thin slice places the cells of the file it is drawn over itself, so the save leaves each where it
     # put it (``Rendered.layout_kept``); a format that draws it afresh leaves their places to the save.

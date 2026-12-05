@@ -35,6 +35,8 @@ _DOC_TITLE_PREFIXES = ("story map", "thin slic", "acceptance criteria", "specifi
 _NON_STORY_SECTIONS = {"context gaps", "validation results"}
 # The spaces an outline line written before `#` marks were used is indented by for each level.
 _OUTLINE_INDENT = 4
+# A markdown heading that is no epic or story, such as the "## Scope boundary" a story map's document closes with.
+_SECTION_HEADING = re.compile(r"^#{1,6}\s+(?!\(E\)|\(S)")
 
 
 def is_outline(lines: List[str]) -> bool:
@@ -256,16 +258,38 @@ class ReplacedOutline:
     a heading, such as a drawing, hands back a map without them; each node of that map takes the lines the replaced
     map's node it writes again was read with: the epic or story carrying the same identity, whatever the drawing names
     it, else the one of the same kind and name (``SameNodes``), so a description, a story's link to its scenarios file
-    and the lines after the last story come back as the person wrote them."""
+    and the lines after the last story come back as the person wrote them. The sections after the map, such as a scope
+    boundary, are read under the node read last; they are taken off it and kept for the end of the map (``closing``),
+    so a card a person drags after that node in the drawing is written above them, not below."""
 
     def __init__(self, replaced: "MarkdownStoryMap") -> None:
         self._map = replaced
         self._epics = SameNodes(replaced.descendants.epics())
         self._stories = SameNodes(replaced.descendants.stories())
+        self.closing = self._closing_of(replaced)
+
+    def _closing_of(self, replaced: "MarkdownStoryMap") -> List[str]:
+        """The lines after the map's last epic or story from the first heading among them, which is no epic or story:
+        the sections that follow the map. They are taken off the node read last, whose description is the lines before
+        them."""
+        read = [node for node in [*replaced.descendants.epics(), *replaced.descendants.stories()] if node.outline is not None and node.source is not None]
+        if not read:
+            return []
+        last = max(read, key=lambda node: node.source.start_line)
+        lines = last.outline.lines
+        start = next((number for number, line in enumerate(lines) if _SECTION_HEADING.match(line)), None)
+        if start is None:
+            return []
+        last.outline.lines = lines[:start]
+        last.outline.description = "\n".join(last.outline.lines).strip()
+        return lines[start:]
 
     def lend_to(self, story_map: "MarkdownStoryMap") -> None:
         """Give story_map, and each of its epics and stories read with no lines of its own, the lines of the replaced
-        map's node it writes again, each replaced node lending once, in map order."""
+        map's node it writes again, each replaced node lending once, in map order. A map read with no lines of its own,
+        as from a drawing, also closes with the sections the replaced map closes with."""
+        if story_map.outline is None:
+            story_map.closing = list(self.closing)
         self._lend(self._map, story_map)
         for held, nodes in ((self._epics, story_map.descendants.epics()), (self._stories, story_map.descendants.stories())):
             for node in nodes:
