@@ -28,7 +28,7 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUC
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleContext
-from cdd_guidance.practices.source_code import ScriptImports, imported_files
+from cdd_guidance.practices.source_code import ScriptImports
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -46,10 +46,8 @@ _README = "readme"
 # The module card a Module is read from, by its path from the source root: the node sits at its folder, and the card
 # is the file whose text its facts and its rules come from.
 CARD_FACT = "described_in"
-# What a folder's production files import, kept on its node by each file: the classes, by the file's path from the source
-# root, and the files of the folder itself, by the file's name.
+# The classes a folder's production files import, kept on its node by each file's path from the source root.
 IMPORTED_CLASSES_BY_FILE = "imported_classes_by_file"
-SIBLING_IMPORTS = "sibling_imports"
 # The fidelities a class is read at, by name: model while none of its operations has a body, code once one has.
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
 _CLASS_NAMES = re.compile(r"\bclass\s+(\w+)")
@@ -70,7 +68,7 @@ class CodeRead:
         self._root = Path(reading.in_graph.source_root)
         report_progress("clean_engineering · folders")
         self._folders = CodeFolders(reading)
-        self._files = reading.graph.scope.source_files(self._root, reading.practice.formats.suffixes)
+        self._files = reading.scope.source_files(self._root, reading.practice.formats.suffixes)
         # The module of each file this read tried, by its resolved path; none for a file that does not parse.
         self._tried: dict[Path, Module | None] = {}
         self._modules: dict[Path, Module] = {}
@@ -165,7 +163,7 @@ class OutsideScope:
     """
 
     def __init__(self, reading: "GraphReading", parsed: list[Path]) -> None:
-        self._graph = reading.graph
+        self._scope = reading.scope
         self._in_graph = reading.in_graph
         self._test_code = reading.test_code
         self._root = Path(reading.in_graph.source_root)
@@ -197,12 +195,13 @@ class OutsideScope:
         return names
 
     def _files(self) -> list[Path]:
-        if self._graph.scope.edited_files is None:
+        if self._scope.edited_files is None:
             return []
         held = {node.source.file for node in folders_of(self._in_graph)}
         return [
             path
-            for path in scanned_files(self._root, self._suffixes)
+            for top in self._scope.roots(self._root)
+            for path in scanned_files(top, self._suffixes)
             if path not in self._parsed and path.parent.relative_to(self._root).as_posix() not in held
         ]
 
@@ -516,7 +515,8 @@ class CodeFolders:
         self._test_code = reading.test_code
         self._root = Path(self._in_graph.source_root)
         self._suffixes = reading.practice.formats.suffixes
-        self._modules: dict[str, Module] = self._found(self._graph.scope.folders)
+        self._scope = reading.scope
+        self._modules: dict[str, Module] = self._found(self._scope.folders)
         self._nodes: "dict[str, Node]" = {}
         self._imports: dict[str, list[str]] = {relative: [] for relative in self._modules}
 
@@ -550,15 +550,13 @@ class CodeFolders:
         for key, fact in module.facts.items():
             node.keep_fact(key, fact)
         node.forget_fact(EXEMPT_FACT)
-        folder = self._root / relative
-        in_folder = lambda name: (folder / name).is_file()
-        self._keep_files_still_there(node, IMPORTED_CLASSES_BY_FILE, lambda file: (self._root / file).is_file())
-        self._keep_files_still_there(node, SIBLING_IMPORTS, in_folder, lambda imported: [name for name in imported if in_folder(name)])
+        self._keep_files_still_there(node, IMPORTED_CLASSES_BY_FILE)
 
-    def _keep_files_still_there(self, node: "Node", key: str, still_there, kept_of=lambda held: held) -> None:
-        """Keep the fact at key only for the files still there, each with what it holds that is still there; a sibling a
-        file imported and that was deleted or moved away is no longer imported, as a read anew finds it."""
-        kept = {file: kept_of(held) for file, held in (node.get_fact(key) if node.has_fact(key) else {}).items() if still_there(file)}
+    def _keep_files_still_there(self, node: "Node", key: str) -> None:
+        """Keep the fact at key only for the files still there; a file deleted or moved away imports nothing, as a read
+        anew finds it."""
+        held = node.get_fact(key) if node.has_fact(key) else {}
+        kept = {file: imported for file, imported in held.items() if (self._root / file).is_file()}
         if kept:
             node.set_fact(key, kept)
         else:
@@ -574,7 +572,6 @@ class CodeFolders:
         if not self._test_code.is_test_code(relative):
             self._imports[owner].extend(module.dependencies)
             self._record_imported_classes(self._nodes[owner], relative, module.imported_classes)
-            self._record_sibling_imports(self._nodes[owner], relative, module.dependencies)
         return self._nodes[owner]
 
     def keep_unreadable(self, relative: str, reason: str) -> None:
@@ -607,20 +604,6 @@ class CodeFolders:
         kept = folder.get_fact(IMPORTED_CLASSES_BY_FILE) if folder.has_fact(IMPORTED_CLASSES_BY_FILE) else {}
         folder.set_fact(IMPORTED_CLASSES_BY_FILE, {**kept, relative: sorted(references)})
 
-    def _record_sibling_imports(self, folder: "Node", relative: str, targets: list[str]) -> None:
-        """The files of its own folder a production file imports, kept on the folder by file name, so the one-way-deps
-        rule sees a cycle between the files of one folder; a refresh keeps the other files' imports."""
-        path = Path(relative)
-        siblings = {found.name for found in (self._sibling_imported(path, target) for target in targets) if found is not None}
-        kept = folder.get_fact(SIBLING_IMPORTS) if folder.has_fact(SIBLING_IMPORTS) else {}
-        folder.set_fact(SIBLING_IMPORTS, {**kept, path.name: sorted(siblings)})
-
-    def _sibling_imported(self, path: Path, target: str) -> Path | None:
-        """The file of path's own folder an import of target names; none for a file of another folder."""
-        candidates = (Path(item) for item in imported_files(target))
-        own = path.parent.as_posix()
-        return next((item for item in candidates if item.parent.as_posix() == own and item != path and (self._root / item).is_file()), None)
-
     def _enclosing(self, relative: str) -> "Node | None":
         parent = str(Path(relative).parent).replace("\\", "/")
         owner = self._nearest(parent, self._modules) if parent != "." else ""
@@ -651,17 +634,19 @@ class CodeFolders:
         return ""
 
     def _found(self, scope: list[Path] | None) -> dict[str, Module]:
-        """Each folder read, by its path from the root: the folders of the scope, or every folder under the root."""
+        """Each folder read, by its path from the root: the folders of the scope, or every folder under the folders the
+        practice takes files from, or under the root."""
         if scope is not None:
             found = {folder.relative_to(self._root).as_posix(): self._folder_module(folder, os.listdir(folder)) for folder in scope}
             return {relative: module for relative, module in found.items() if module is not None}
         folders: dict[str, Module] = {}
-        for dirpath, dirnames, filenames in os.walk(self._root):
-            dirnames[:] = [name for name in dirnames if not skips_folder(name)]
-            folder = Path(dirpath)
-            module = self._folder_module(folder, filenames) if folder != self._root else None
-            if module is not None:
-                folders[folder.relative_to(self._root).as_posix()] = module
+        for top in self._scope.roots(self._root):
+            for dirpath, dirnames, filenames in os.walk(top):
+                dirnames[:] = [name for name in dirnames if not skips_folder(name)]
+                folder = Path(dirpath)
+                module = self._folder_module(folder, filenames) if folder != self._root else None
+                if module is not None:
+                    folders[folder.relative_to(self._root).as_posix()] = module
         return folders
 
     def _folder_module(self, folder: Path, filenames: list[str]) -> Module | None:

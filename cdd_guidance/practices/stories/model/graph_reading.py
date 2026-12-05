@@ -32,7 +32,7 @@ from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -129,37 +129,26 @@ class StoriesReading(PracticeReading):
         Story UI never reads a Stories file itself."""
         return MapsAsRead(self)
 
-    # A session's graph holds the stories under the folders the session names for Stories, never another session's
-    # story map kept in the same project, whose epics would otherwise join this map's by name.
-    reads_session_folders_only = True
-
     @property
     def root(self) -> Path:
         """The folder the practice reads its story tests and story maps from."""
         return Path(self.in_graph.source_root)
 
     @property
-    def _story_folders_read(self) -> list[Path]:
+    def folders_taken_from(self) -> list[Path]:
         """The folders a read takes story files from when the session names folders for Stories: each named folder and,
         for a project's ``.context``, the story_tests beside it. None when the whole root is read."""
         return [folder for named in self.folders_read for folder in StoryMapFiles(named).story_folders()]
 
-    def _is_read(self, path: Path) -> bool:
-        """Whether a read takes the file at path: it lies under a folder the session names for Stories, or the session
-        names none."""
-        folders = self._story_folders_read
-        resolved = path.resolve()
-        return not folders or any(folder == resolved or folder in resolved.parents for folder in folders)
-
     @property
     def _files_to_read(self) -> list[Path] | None:
         """The files a read takes its stories from, as a read of named files takes them: the edited files when the
-        graph's scope names some, those under the session's folders for Stories; else, when the session names such
+        graph's scope names some, those under the folders Stories takes files from; else, when the session names such
         folders, every story file under them; none when every story file under the root is read."""
-        edited = self.graph.scope.edited_files
+        edited = self.scope.edited_files
         if edited is not None:
-            return [path for path in edited if self._is_read(path)]
-        return self.candidate_files(self.root) if self._story_folders_read else None
+            return edited
+        return self.files_read(self.root) if self.folders_taken_from else None
 
     @property
     def object_model(self) -> PracticeReading | None:
@@ -215,6 +204,16 @@ class StoriesReading(PracticeReading):
             return True
         return any(reader.is_story_file(path.as_posix()) for reader in self._story_files().code_readers)
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds, told by each file's name and place without
+        listing its candidate files: a folder; or, under the folders it reads, a story map, a thin slice, a file
+        scenarios are written in, a story test in a code format it reads, or a story map saved as JSON. Any other file,
+        such as a session's grill-answers.md in a ``.context``, it reads none of (#140)."""
+        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file))) for file in files)
+
+    def _may_read_file(self, file: Path) -> bool:
+        return self._is_story_file(file) or may_hold_scenarios(file) or file.name == STORY_GRAPH_FILE
+
     def _story_files(self, on_file=None):
         """The story maps and story tests under the practice's root, each node naming its file from the root."""
         return self.practice.story_files(self.root, on_file)
@@ -223,8 +222,7 @@ class StoriesReading(PracticeReading):
         """Every file in the folders root's story files sit in (root and, for a project's ``.context``, the story_tests
         beside it), in a ``.context`` or not, with an ending a story map, a scenarios file, or a story test in a code
         format the practice reads may have; each story map saved as JSON there; and the nearest story map at or above
-        root, which a map kept above it is read from; only those under the folders the session names for Stories, when it
-        names some."""
+        root, which a map kept above it is read from."""
         files = StoryMapFiles(root)
         readers = self.practice.story_files(root).code_readers
         code = {Path(ending).suffix for reader in readers for ending in reader.story_file_suffixes}
@@ -233,7 +231,7 @@ class StoriesReading(PracticeReading):
         found = {path for folder in files.story_folders() for path in files_read_under(folder, suffixes)}
         found |= {path for folder in files.story_folders() for path in files_read_under(folder, {".json"}) if path.name == STORY_GRAPH_FILE}
         nearest = files.nearest()
-        return sorted(path for path in found | ({nearest} if nearest is not None else set()) if self._is_read(path))
+        return sorted(found | ({nearest} if nearest is not None else set()))
 
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link

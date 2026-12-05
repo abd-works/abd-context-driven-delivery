@@ -77,9 +77,13 @@ with description("modules across the graph"):
             )
             self.function_import = practice_from_files(
                 {
-                    "orders/order.py": "from orders.line import Line\n",
-                    "orders/line.py": "def total():\n    from orders.order import Order\n    return Order\n",
+                    "orders/order.py": "import billing.invoice\n",
+                    "billing/invoice.py": "def total():\n    from orders.order import Order\n    return Order\n",
                 }
+            )
+            # Two files of one module that import each other: the module changes as one unit, so no cycle is reported.
+            self.file_cycle = practice_from_files(
+                _module("orders", {"order.py": "from orders.line import Line\n", "line.py": "from orders.order import Order\n"})
             )
             self.importlib_string = practice_from_files(
                 {
@@ -88,6 +92,22 @@ with description("modules across the graph"):
                         "import importlib\n\n_ORDERS = 'orders'\n\n\n"
                         "def order_module(name):\n    return importlib.import_module(f'{_ORDERS}.{name}')\n"
                     ),
+                }
+            )
+
+            # Sim is one module; mid_tier is a package that only organizes its inside.
+            self.package_cycle = practice_from_files(
+                {
+                    **_module("sim", {"game.py": "from sim.mid_tier.engine import Engine\n\n\nclass Game:\n    pass\n"}),
+                    "sim/mid_tier/engine.py": "from sim.game import Game\n\n\nclass Engine:\n    pass\n",
+                }
+            )
+            # orders and billing are two modules; the cycle between them runs through a package of orders.
+            self.module_cycle_through_package = practice_from_files(
+                {
+                    **_module("orders", {"order.py": "ORDER = 1\n"}),
+                    "orders/pricing/price.py": "import billing.invoice\n",
+                    **_module("billing", {"invoice.py": "import orders.order\n"}),
                 }
             )
 
@@ -103,20 +123,29 @@ with description("modules across the graph"):
         with it("should not read the imports of an _examples folder"):
             expect(_hits("one-way-deps", self.examples_import)).to(equal([]))
 
-        with it("should report a cycle between two files of one folder that an import inside a function closes"):
-            expect(_hits("one-way-deps", self.function_import)).to(
-                equal(
-                    [
-                        "Circular import in 'orders': 'line.py' imports 'order.py', which imports back into 'line.py' "
-                        "through a cycle of 2 files; move the shared code to the file that owns it so dependencies flow one way.",
-                        "Circular import in 'orders': 'order.py' imports 'line.py', which imports back into 'order.py' "
-                        "through a cycle of 2 files; move the shared code to the file that owns it so dependencies flow one way.",
-                    ]
-                )
-            )
+        with it("should report a cycle between two modules that an import inside a function closes"):
+            expect(len(_hits("one-way-deps", self.function_import))).to(equal(2))
+
+        with it("should not report two files of one module that import each other"):
+            expect(_hits("one-way-deps", self.file_cycle)).to(equal([]))
 
         with it("should report a cycle that an importlib string closes"):
             expect(len(_hits("one-way-deps", self.importlib_string))).to(equal(2))
+
+        with it("should not report a cycle between a module and a package inside it"):
+            expect(_hits("one-way-deps", self.package_cycle)).to(equal([]))
+
+        with it("should report a cycle between two modules that runs through a package of one, naming the modules"):
+            expect(_hits("one-way-deps", self.module_cycle_through_package)).to(
+                equal(
+                    [
+                        "Circular import: 'billing' imports 'orders', which imports back into 'billing' through a cycle "
+                        "of 2 modules; dependencies must flow one way.",
+                        "Circular import: 'orders' imports 'billing', which imports back into 'orders' through a cycle "
+                        "of 2 modules; dependencies must flow one way.",
+                    ]
+                )
+            )
 
     with context("deep-module"):
         with before.all:

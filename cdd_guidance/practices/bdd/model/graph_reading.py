@@ -112,7 +112,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         code it drives, when the graph reads Clean Engineering too."""
         root = Path(self.in_graph.source_root)
         self._realizations = None
-        specs = [file for file in self.graph.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file)]
+        specs = [file for file in self.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file)]
         with schema_sync_paused():
             for index, file in enumerate(specs, start=1):
                 relative = file.relative_to(root).as_posix()

@@ -1,11 +1,14 @@
 """What the Render action answers for one guidance, written as the fields an agent reads."""
+import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import context, description, it
 
+from cdd_guidance.actions.render.rendered_file import RenderedFile
 from cdd_guidance.actions.render.render_result import (
     AnsweredContent,
+    DroppedCell,
     KeptMember,
     SavedBoard,
     SavedCode,
@@ -39,8 +42,21 @@ with description("a render's result") as self:
             "decide": DECIDE_EACH,
         }))
 
+    # pml-web's systems domain model lost its inventory and mid-tier cards to a render whose result named none of them.
+    with it("should answer each cell of the drawing already there that the render left out"):
+        result = SavedFile(Rendered(Format("drawio"), "<mxfile/>"), _FILE, [DroppedCell(_FILE, "cart 'Cart', drawn again as cart-2")])
+        expect(data_of(result)["migrate"]).to(equal([{"file": str(_FILE), "dropped": "cart 'Cart', drawn again as cart-2"}]))
+
+    with it("should name each cell the render left out of the drawing it saved onto"):
+        drawing = Path(tempfile.mkdtemp()) / "model.drawio"
+        cell = '<mxCell id="{0}" value="Cart" vertex="1" parent="1"><mxGeometry x="20" y="40" width="120" height="60" as="geometry" /></mxCell>'
+        page = '<mxfile><diagram name="Model" id="model"><mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />{0}</root></mxGraphModel></diagram></mxfile>'
+        drawing.write_text(page.format(cell.format("cart")), encoding="utf-8")
+        saved = RenderedFile(drawing, Format("drawio")).save(Rendered(Format("drawio"), page.format(cell.format("cart-2"))))
+        expect([migration.member for migration in saved.migrate]).to(equal(["cart 'Cart', drawn again as cart-2"]))
+
     with it("should answer a whiteboard it saved with its board and the writes that put it there"):
-        result = SavedBoard(Rendered(Format("whiteboard"), "{}"), Path("map.whiteboard"), [], "https://claude.ai/artifact/Board", [[{"doc_id": "meta"}]], "map")
+        result = SavedBoard(Rendered(Format("whiteboard"), "{}"), Path("map.whiteboard"), [], "https://claude.ai/artifact/Board", [[{"op": "set", "path": "board/meta"}]], "map")
         expect(sorted(data_of(result))).to(equal(["batches", "board", "decide", "format", "migrate", "path", "publish", "title", "unlinked"]))
 
     with it("should answer code it saved with each file, and each member waiting to be moved"):
@@ -82,6 +98,9 @@ with description("a render's result") as self:
 
         with it("should say that who added or removed it plays no part"):
             expect(DECIDE_EACH).to(contain("who added it or who removed it plays no part"))
+
+        with it("should say what to do with a cell the render left out"):
+            expect(DECIDE_EACH).to(contain("An entry that names dropped"))
 
         with it("should say to ask the person where reading cannot tell"):
             expect(DECIDE_EACH).to(contain("ask the person"))

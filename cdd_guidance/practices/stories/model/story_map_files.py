@@ -70,6 +70,26 @@ _STORIES_FOLDER = "stories"
 STORY_GRAPH_FILE = "story-graph.json"
 
 
+def _scenario_file_kind(relative: PurePosixPath) -> Optional[int]:
+    """Which kind of scenario file a markdown path is, by the order they are read in; none for another markdown file."""
+    folders = relative.parts[:-1]
+    kinds = (
+        any(folder in _SCENARIO_FOLDERS[:1] for folder in folders) or relative.name in _SCENARIO_FILES,
+        any(folder in _SCENARIO_FOLDERS[1:] for folder in folders),
+        relative.name.endswith(STORY_FILE_SUFFIXES),
+        relative.name in _STORY_SCENARIO_FILES,
+        _STORIES_FOLDER in folders,
+    )
+    return next((index for index, matches in enumerate(kinds) if matches), None)
+
+
+def may_hold_scenarios(path: Path) -> bool:
+    """Whether path, a whole path, may be a markdown file scenarios are written in, told by its name and every folder
+    above it: a folder's own walk reads only the folders below where it starts, so this says yes to some files no walk
+    takes, never no to one a walk takes."""
+    return Path(path).suffix.lower() == ".md" and _scenario_file_kind(PurePosixPath(Path(path).as_posix())) is not None
+
+
 class StoryMapFiles:
     """The story maps around one folder: the one in it or the nearest folder above it, up to the top folder the search
     stops at (the project the folder belongs to, when one is given), and the ones below it."""
@@ -126,7 +146,7 @@ class StoryMapFiles:
         """Each markdown file scenarios are written in, in this folder and the folders below it: in a `scenarios`, `md`
         or `stories` folder, a `scenarios.md` or `story-scenarios.md`, or a story's own file. Grouped by the kind of
         file in that order, then by path, so a folder's scenarios read in the same order every time."""
-        found = [(kind, path) for walked in self.story_folders() for path in self._markdown_in(walked) for kind in [self._scenario_file_kind(PurePosixPath(path.relative_to(walked).as_posix()))] if kind is not None]
+        found = [(kind, path) for walked in self.story_folders() for path in self._markdown_in(walked) for kind in [_scenario_file_kind(PurePosixPath(path.relative_to(walked).as_posix()))] if kind is not None]
         return [path for _kind, path in sorted(found)]
 
     def story_folders(self) -> List[Path]:
@@ -170,15 +190,3 @@ class StoryMapFiles:
 
     def _is_project(self, folder: Path) -> bool:
         return any((folder / mark).exists() for mark in _PROJECT_MARKS)
-
-    def _scenario_file_kind(self, relative: PurePosixPath) -> Optional[int]:
-        """Which kind of scenario file a path is, by the order they are read in; none for another markdown file."""
-        folders = relative.parts[:-1]
-        kinds = (
-            any(folder in _SCENARIO_FOLDERS[:1] for folder in folders) or relative.name in _SCENARIO_FILES,
-            any(folder in _SCENARIO_FOLDERS[1:] for folder in folders),
-            relative.name.endswith(STORY_FILE_SUFFIXES),
-            relative.name in _STORY_SCENARIO_FILES,
-            _STORIES_FOLDER in folders,
-        )
-        return next((index for index, matches in enumerate(kinds) if matches), None)

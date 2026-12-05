@@ -274,57 +274,45 @@ with description("the Clean Engineering graph rules"):
 
     with context("one-way-deps"):
         with before.all:
+            # Each fixture is two modules, so the import back from the second closes a cycle between modules.
+            repo = "from worktree.worktree import Worktree\n\n\nclass Repo:\n    def open(self) -> Worktree:\n        return Worktree(self)\n"
             self.type_checking = practice_from_files(
-                _module(
-                    "repo",
-                    {
-                        "repo.py": "from repo.worktree import Worktree\n\n\nclass Repo:\n    def open(self) -> Worktree:\n        return Worktree(self)\n",
-                        "worktree.py": (
-                            "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from repo.repo import Repo\n\n\n"
-                            "class Worktree:\n    def __init__(self, repo: 'Repo') -> None:\n        self.repo = repo\n"
-                        ),
-                    },
-                )
+                {
+                    **_module("repo", {"repo.py": repo}),
+                    **_module(
+                        "worktree",
+                        {
+                            "worktree.py": (
+                                "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from repo.repo import Repo\n\n\n"
+                                "class Worktree:\n    def __init__(self, repo: 'Repo') -> None:\n        self.repo = repo\n"
+                            )
+                        },
+                    ),
+                }
             )
             self.else_branch = practice_from_files(
-                _module(
-                    "repo",
-                    {
-                        "repo.py": "from repo.worktree import Worktree\n\n\nclass Repo:\n    pass\n",
-                        "worktree.py": (
-                            "import typing\n\nif typing.TYPE_CHECKING:\n    pass\nelse:\n    from repo.repo import Repo\n\n\n"
-                            "class Worktree:\n    pass\n"
-                        ),
-                    },
-                )
+                {
+                    **_module("repo", {"repo.py": repo}),
+                    **_module(
+                        "worktree",
+                        {
+                            "worktree.py": (
+                                "import typing\n\nif typing.TYPE_CHECKING:\n    pass\nelse:\n    from repo.repo import Repo\n\n\n"
+                                "class Worktree:\n    pass\n"
+                            )
+                        },
+                    ),
+                }
             )
-            board_page = "import { BoardStore } from './board-store';\n\nexport class BoardPage {\n  store = new BoardStore();\n}\n"
+            page = _module("page", {"board-page.ts": "import { BoardStore } from '../store/board-store';\n\nexport class BoardPage {\n  store = new BoardStore();\n}\n"})
             self.import_type = practice_from_files(
-                _module(
-                    "board",
-                    {
-                        "board-page.ts": board_page,
-                        "board-store.ts": "import type { BoardPage } from './board-page';\n\nexport class BoardStore {\n  page?: BoardPage;\n}\n",
-                    },
-                )
+                {**page, **_module("store", {"board-store.ts": "import type { BoardPage } from '../page/board-page';\n\nexport class BoardStore {\n  page?: BoardPage;\n}\n"})}
             )
             self.every_name_type = practice_from_files(
-                _module(
-                    "board",
-                    {
-                        "board-page.ts": board_page,
-                        "board-store.ts": "import { type BoardPage, type PageId } from './board-page';\n\nexport class BoardStore {\n  page?: BoardPage;\n}\n",
-                    },
-                )
+                {**page, **_module("store", {"board-store.ts": "import { type BoardPage, type PageId } from '../page/board-page';\n\nexport class BoardStore {\n  page?: BoardPage;\n}\n"})}
             )
             self.value_beside_type = practice_from_files(
-                _module(
-                    "board",
-                    {
-                        "board-page.ts": board_page,
-                        "board-store.ts": "import { type PageId, BoardPage } from './board-page';\n\nexport class BoardStore {\n  page = new BoardPage();\n}\n",
-                    },
-                )
+                {**page, **_module("store", {"board-store.ts": "import { type PageId, BoardPage } from '../page/board-page';\n\nexport class BoardStore {\n  page = new BoardPage();\n}\n"})}
             )
             self.example_pair = module_example_pair("one-way-deps")
 
@@ -343,7 +331,7 @@ with description("the Clean Engineering graph rules"):
         with it("should still count a TypeScript import that takes a value beside a type"):
             expect(_hits("one-way-deps", self.value_beside_type)).to(have_len(2))
 
-        with it("should flag two files of one folder that import each other and accept a one-way import"):
+        with it("should flag two modules that import each other and accept a one-way import"):
             self.example_pair.check()
 
     with context("use-explicit-dependencies"):

@@ -109,6 +109,13 @@ class UxReading(PracticeReading):
         screens; another markdown file or board is another practice's."""
         return _UxMapFiles(self).format_of(Path(file)) is not None
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds: a folder; or, under the folders it reads, a file
+        one of its formats reads as a UX map, told by the file's name and text (``reads_map_file``), or a map's graph
+        slice. A file that held a map before is read again whatever this says. Any other file, such as a session's
+        grill-answers.md, it reads none of (#140)."""
+        return any(Path(file).is_dir() or (self.reads(file) and (Path(file).name in _SLICE_FILE_NAMES or self.reads_map_file(Path(file)))) for file in files)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root, in a ``.context`` or not, with an ending one of the practice's map formats reads: each
         is read to see whether it holds a UX map."""
@@ -262,16 +269,19 @@ class _UxMapFiles:
         return _UxMapFile(os.path.relpath(path.resolve(), self._reading.root.resolve()).replace("\\", "/"), format[1], format[0])
 
     def _candidates(self, root: Path) -> list[Path]:
-        """Each file under root with an ending some format reads, in a fixed order."""
+        """Each file under root, or under the folders the reading takes files from, with an ending some format reads,
+        in a fixed order."""
         suffixes = self.suffixes
-        edited = self._reading.graph.scope.edited_files
+        scope = self._reading.scope
+        edited = scope.edited_files
         if edited is not None:
             named = (path.resolve() for path in edited)
             return sorted(path for path in named if path.suffix.lower() in suffixes and root in path.parents)
-        found: list[Path] = []
-        for folder, folders, names in os.walk(root):
-            folders[:] = [name for name in folders if name == _CONTEXT_FOLDER or not skips_folder(name)]
-            found.extend(Path(folder) / name for name in names if Path(name).suffix.lower() in suffixes)
+        found: set[Path] = set()
+        for top in scope.roots(root):
+            for folder, folders, names in os.walk(top):
+                folders[:] = [name for name in folders if name == _CONTEXT_FOLDER or not skips_folder(name)]
+                found.update(Path(folder) / name for name in names if Path(name).suffix.lower() in suffixes)
         return sorted(found)
 
     def format_of(self, path: Path) -> tuple[UxMap, str] | None:

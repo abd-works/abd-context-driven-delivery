@@ -568,9 +568,16 @@ class ActionFiles:
 
     def wrote(self, paths: list[str | Path]) -> None:
         """Refresh the session's graph with exactly the files the action just wrote, so the graph holds them as they are
-        now; nothing watches the files. An action made for no session holds no graph to refresh."""
-        if self._action.works_in is not None:
-            self._action.graph.refresh([str(path) for path in paths], self._action.call)
+        now; nothing watches the files. An action made for no session holds no graph to refresh, and a graph a refresh
+        of them would give nothing (``GraphReads.holds_none_of``), such as one holding the whole working copy when the
+        action wrote grill-answers.md, which no practice reads, is not refreshed: the refresh would wait on every other
+        call's build for nothing (#140)."""
+        if self._action.works_in is None:
+            return
+        graph = self._action.graph
+        written = [str(path) for path in paths]
+        if not graph.reads.holds_none_of(written):
+            graph.refresh(written, self._action.call)
 
 
 # Where a pattern a report holds the work to came from: the folder's patterns file, which generate wrote, or the session's

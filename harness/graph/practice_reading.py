@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.fidelity_files import FidelityFiles
+from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
 from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
@@ -144,19 +145,40 @@ class PracticeReading:
         them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
         return []
 
-    reads_session_folders_only = False
-    """Whether a read of this practice takes only the files under the folders its session names for it, so a session
-    holds its own artifacts and not another session's kept in the same project; a practice whose reads must reach past
-    those folders, as code does, reads the whole folder."""
-
     @property
     def folders_read(self) -> list[Path]:
-        """The folders a read of this practice takes its files from, each absolute: those a build order names, in a
-        graph worker; else the folders its session names for it when it reads those only. None for the whole folder."""
+        """The folders a read of this practice takes its files from, each absolute, so a session holds its own artifacts
+        and not another session's kept in the same project: those a build order names, in a graph worker; else the
+        folders its session names for it (``PracticeGuidance.session_roots``). None for the whole folder, outside a
+        session."""
         named = self.in_graph.reads_under
         if named is not None:
             return named
-        return list(self.practice.session_roots) if self.reads_session_folders_only else []
+        return list(self.practice.session_roots)
+
+    @property
+    def folders_taken_from(self) -> list[Path]:
+        """The folders a read of this practice takes files from: the folders it reads (``folders_read``); a practice
+        that keeps files of its own beside a named folder, as Stories keeps the story tests beside a ``.context``, names
+        those too. None for the whole folder."""
+        return self.folders_read
+
+    @property
+    def scope(self) -> LoadScope:
+        """The graph's scope as this practice reads it: kept to the folders it takes files from."""
+        return self.graph.scope.within(self.folders_taken_from)
+
+    def reads(self, path: Path) -> bool:
+        """Whether a read of this practice takes the file or folder at path: it lies under a folder the practice takes
+        files from, or the practice reads every folder."""
+        return lies_under(Path(path).resolve(), self.folders_taken_from)
+
+    def files_read(self, root: Path) -> list[Path]:
+        """The candidate files of a read from root (``candidate_files``), each absolute, that lie under the folders the
+        practice takes files from: what a graph's manifest keys, and what a refresh asks about."""
+        folders = self.folders_taken_from
+        candidates = self.candidate_files(root)
+        return [path for path in candidates if lies_under(path.resolve(), folders)] if folders else candidates
 
     def may_read(self, files: list[Path]) -> bool:
         """Whether a read of files, each an absolute path, as a refresh names them, may give this practice a node or a
@@ -170,7 +192,7 @@ class PracticeReading:
         if root is None or not files:
             return False
         named = {Path(file) for file in files}
-        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.candidate_files(root)))
+        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.files_read(root)))
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content

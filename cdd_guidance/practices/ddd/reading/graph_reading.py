@@ -20,6 +20,7 @@ from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
+from harness.graph.load_scope import lies_under
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import NodeIdentity
 from harness.graph.saved_graph import FactValue
@@ -398,6 +399,18 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         extended = self.practice.working_set.extended
         return {**super().own_graph_checks(), **(extended.reading.graph_checks if extended is not None else {})}
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds, told by each file's name and place without
+        listing its candidate files: a folder; or, under the folders it reads, a bounded context's document, a domain
+        model or a bounded-context map. Its classes come from Clean Engineering's reading of code, which it reads after,
+        so a code file reaches it through that practice; a drawing beside a document it reads is read when asked for, once
+        written since (``drawings``). Any other document in a ``.context``, such as a story map or a session's
+        grill-answers.md, it reads none of (#140)."""
+        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file))) for file in files)
+
+    def _may_read_file(self, file: Path) -> bool:
+        return file.parts[-2:] == BOUNDED_CONTEXT_MARKER.parts or self.describes_the_domain(file)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every document in a ``.context`` under root: each bounded context's ``bounded-context.md``, the domain models
         and bounded-context maps, and the module cards whose words are facts of each context and aggregate. Its classes
@@ -602,13 +615,14 @@ class _WorkingCopyRead:
 
     def _bounded_contexts(self) -> list[tuple[str, BoundedContext, str]]:
         """Each folder that holds ``.context/bounded-context.md`` is a bounded context, read by the DDD model: the
-        folder, the context, and its file."""
+        folder, the context, and its file. Only the folders the practice takes files from are walked."""
         found = []
-        for dirpath, dirnames, _filenames in os.walk(self._root):
-            dirnames[:] = [name for name in dirnames if not skips_folder(name)]
-            marker = Path(dirpath) / BOUNDED_CONTEXT_MARKER
-            if marker.is_file():
-                found.append(self._bounded_context(Path(dirpath), marker))
+        for top in self._reading.scope.roots(self._root):
+            for dirpath, dirnames, _filenames in os.walk(top):
+                dirnames[:] = [name for name in dirnames if not skips_folder(name)]
+                marker = Path(dirpath) / BOUNDED_CONTEXT_MARKER
+                if marker.is_file():
+                    found.append(self._bounded_context(Path(dirpath), marker))
         return sorted(found, key=lambda item: item[0])
 
     def _bounded_context(self, folder: Path, marker: Path) -> tuple[str, BoundedContext, str]:
@@ -639,9 +653,13 @@ class _WorkingCopyRead:
         always names its kind. Its name names one only in a folder that holds a domain: one a marked bounded context
         covers, or one where a class carries a DDD stereotype; elsewhere a name such as `AgentOperation` or
         `MarkdownRepository` says nothing about the business. A refresh reads only the files it names, and the building
-        blocks of every other class stay as DDD built them before."""
+        blocks of every other class stay as DDD built them before. A class outside the folders the practice takes files
+        from is none of them."""
         members: dict[str, list[tuple[TacticalClass, str]]] = {}
+        taken_from = self._reading.folders_taken_from
         for cls in self._domain.read_now():
+            if not lies_under(self._root / cls.source.file, taken_from):
+                continue
             folder = folder_of(cls.source.file)
             in_domain = self._domain.holds_a_domain(folder) or (marked and self._contexts.around(folder) is not None)
             block = self._domain.block_of(TacticalClass(cls), in_domain)
@@ -684,11 +702,13 @@ class _WorkingCopyRead:
 
     def _documents(self) -> list["_DomainDocument"]:
         """Each document that describes the domain, in a ``.context`` folder under the practice's root: the domain
-        models first, whose aggregates hold classes, then the bounded-context maps."""
+        models first, whose aggregates hold classes, then the bounded-context maps. Only the folders the practice takes
+        files from are walked."""
         found = []
-        for dirpath, dirnames, filenames in os.walk(self._root):
-            dirnames[:] = [name for name in dirnames if not skips_folder(name) or name == _CONTEXT_FOLDER]
-            found.extend(Path(dirpath) / name for name in filenames if self._reading.describes_the_domain(Path(dirpath) / name))
+        for top in self._reading.scope.roots(self._root):
+            for dirpath, dirnames, filenames in os.walk(top):
+                dirnames[:] = [name for name in dirnames if not skips_folder(name) or name == _CONTEXT_FOLDER]
+                found.extend(Path(dirpath) / name for name in filenames if self._reading.describes_the_domain(Path(dirpath) / name))
         models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
         documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
         self._reading.domain_documents.hold(documents)

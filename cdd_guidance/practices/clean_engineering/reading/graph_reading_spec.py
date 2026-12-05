@@ -259,18 +259,6 @@ with description("Clean Engineering reading code into its graph"):
         with it("should keep no import of the file deleted"):
             expect(sorted(self.shop.get_fact("imported_classes_by_file") or {})).to(equal(["shop/cart.py"]))
 
-    # Hardening regression run (graph_incremental_heavy_spec): a refresh after a deleted file kept it among the files of
-    # its folder that another file imports, which a fresh build, reading only files still there, never lists.
-    with context("with a file another file of its folder imports deleted and refreshed"):
-        with before.all:
-            self.fixture = practice_from_files({"shop/till.py": "class Till:\n    pass\n", "shop/counter.py": "from shop.till import Till\n\n\nclass Counter:\n    pass\n"})
-            (self.fixture.root / "shop/till.py").unlink()
-            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/till.py")])
-            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Package") if node.name == "shop")
-
-        with it("should list no sibling the file still there imported from the file deleted"):
-            expect(self.shop.get_fact("sibling_imports")).to(equal({"counter.py": []}))
-
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the
     # group its class's properties sit under, so it was its own parent and a save walking up from it never ended.
     with context("with a class whose property is named as the group its properties sit under"):

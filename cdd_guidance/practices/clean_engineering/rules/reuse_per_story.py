@@ -6,16 +6,20 @@ either added code or modules that existing ones could have carried."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.practice_rule import SCOPE_ALL, PracticeGraphRule
 from harness.graph.violation import Finding
+
+from cdd_guidance.practices.source_code import CODE_LANGUAGES
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
 
 LINES_PER_MEASURE = 1000
+_CODE_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
 
 
 @dataclass(frozen=True)
@@ -70,6 +74,10 @@ class IncreaseReusePerStory(PracticeGraphRule):
         return sum(len(practice.reading.in_graph.nodes("Story")) for practice in practices)
 
     def _code_lines(self, context: "RuleCheckContext") -> int:
+        """The lines of the operations read from production code files, not from a model document or a test."""
         operations: list["Node"] = context.nodes("Operation")
-        production = [operation for operation in operations if context.practice.is_production_code(operation.source.file or "")]
+        production = [operation for operation in operations if self._is_production_code(context, operation.source.file or "")]
         return sum(operation.get_fact("line_count", 0) or 0 for operation in production)
+
+    def _is_production_code(self, context: "RuleCheckContext", file: str) -> bool:
+        return Path(file).suffix in _CODE_SUFFIXES and context.practice.is_production_code(file)

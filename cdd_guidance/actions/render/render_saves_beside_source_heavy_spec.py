@@ -477,7 +477,7 @@ with description("Render saving what it makes beside its source, called through 
         with it("should answer with only the board's meta to write, since nothing changed"):
             batches = json.loads(self.answer)
             batches = batches[0]["batches"] if isinstance(batches, list) else batches["batches"]
-            expect([entry["doc_id"] for batch in batches for entry in batch]).to(equal(["meta"]))
+            expect([entry["path"] for batch in batches for entry in batch]).to(equal(["board/meta"]))
 
 
 with description("A comment a person left on a board in Claude, answered through a cdd server") as self:

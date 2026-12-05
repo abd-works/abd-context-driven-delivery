@@ -160,6 +160,16 @@ class PatternOverlays:
         self.patterns = self._patterns_at(self.paths)
         self.refused = [text for text in named if self._pattern_called(text) is None]
 
+    def drop_gone(self) -> list[str]:
+        """Stop applying each overlay whose folder is gone, as a project's renamed pattern folder leaves it, and answer
+        those folders, so a refresh can drop the nodes read from them; a graph that kept them would save a folder that
+        no longer exists among its overlays."""
+        gone = [path for path in self.paths if not Path(path).is_dir()]
+        if gone:
+            self.paths = [path for path in self.paths if path not in gone]
+            self.patterns = self._patterns_at(self.paths)
+        return gone
+
     def _paths_of(self, overlays: list[str] | tuple[str, ...]) -> list[str]:
         """The folder of each registered pattern named, once each, in order; a name that is no pattern of the registry
         gives none."""

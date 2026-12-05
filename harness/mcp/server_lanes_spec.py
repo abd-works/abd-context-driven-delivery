@@ -3,21 +3,26 @@ dev-lane chat's call to the dev lane, and a repin or an install restarts the dev
 connection. The chat hears at once which lane restarted and that the call can be sent again, never a wait."""
 
 import sys
+import threading
+import time
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, expect, raise_error
+from expects import be_above, be_below, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import LaneConnectionReset, McpAddress
+from harness.mcp.mcp_address import LaneConnectionReset, LaneReply, McpAddress
 from harness.mcp.server_lanes import LaneRestarted, ServerLane
 
 _DEV_PORT = 47901
+# Long enough to measure; short enough to keep each example inside the unit tier's budget.
+_WAIT_SECONDS = 0.01
 
 
 class _ResettingAddress(McpAddress):
@@ -38,6 +43,33 @@ class _AnsweringDaemon:
         pass
 
 
+class _SlowAnsweringAddress(McpAddress):
+    """The dev lane's port, whose server takes a moment to answer every call handed to it."""
+
+    def send_lane_call(self, call, reply_seconds):
+        time.sleep(_WAIT_SECONDS)
+        return LaneReply(answer="answered")
+
+
+class _StartingDaemon:
+    """The dev lane's server, restarting: the lane waits for its start lock before it hands the call over."""
+
+    def __init__(self) -> None:
+        self.address = _SlowAnsweringAddress(_DEV_PORT)
+        self.port = _DEV_PORT
+
+    def ensure(self) -> None:
+        time.sleep(_WAIT_SECONDS)
+
+
+def _waited_while(work) -> float:
+    """The seconds this thread spent waiting while work ran."""
+    thread = threading.get_ident()
+    before_work = THREAD_WAITS.seconds_waited(thread)
+    work()
+    return THREAD_WAITS.seconds_waited(thread) - before_work
+
+
 with description("a tool call handed to the dev lane") as self:
     with before.each:
         self.lane = ServerLane("dev", CddHome(Path("unused-cdd-home") / "dev"), McpAddress(_DEV_PORT))
@@ -52,3 +84,18 @@ with description("a tool call handed to the dev lane") as self:
 
         with it("should say the call can be sent again"):
             expect(lambda: self.lane.answer(self.call)).to(raise_error(LaneRestarted, contain("call session.guidance_selection_after again")))
+
+    with context("that waits for the dev lane's server to start and to answer"):
+        with before.each:
+            self.lane.daemon = _StartingDaemon()
+
+        with it("should answer what the dev lane answered"):
+            expect(self.lane.answer(self.call)).to(equal("answered"))
+
+        with it("should count its wait for the start lock and for the answer as waiting"):
+            expect(_waited_while(lambda: self.lane.answer(self.call))).to(be_above(_WAIT_SECONDS * 1.8))
+
+        with it("should hold its thread running Python for almost none of the call"):
+            began = time.perf_counter()
+            waited = _waited_while(lambda: self.lane.answer(self.call))
+            expect(time.perf_counter() - began - waited).to(be_below(_WAIT_SECONDS))

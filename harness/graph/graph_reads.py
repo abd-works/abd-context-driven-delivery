@@ -301,8 +301,8 @@ class GraphReads:
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart))
 
-    def holds_none_of(self, files: list[Path]) -> bool:
-        """Whether a refresh of files, each absolute, would give the graph nothing, so a caller that only reads what the
+    def holds_none_of(self, files: list[str | Path]) -> bool:
+        """Whether a refresh of files, each absolute or from the graph's folder as a refresh names them, would give the graph nothing, so a caller that only reads what the
         graph holds of them need not wait on one, which for a chat's call is a build in a worker (card 16954ff0f043):
         the graph holds the whole working copy, is not stale, holds no node read from any of them, and has read each as
         it is now, or no practice reads it. A file a practice may read that the graph's manifest does not keep as it is
@@ -310,14 +310,17 @@ class GraphReads:
         graph = self._graph
         if not files or graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             return False
-        resolved = [Path(file).resolve() for file in files]
+        resolved = [(graph.scope.folder / file).resolve() for file in files]
         opened = list(graph.practices.opened.values())
         if any(practice.reading.in_graph.loading.holds_any_of(resolved) for practice in opened):
             return False
         return all(self._read_as_is(file, opened) for file in resolved)
 
     def _read_as_is(self, file: Path, opened: list[PracticeGuidance]) -> bool:
-        """Whether the graph read file as it is now, or no practice of opened reads it."""
+        """Whether the graph read file as it is now, or no practice of opened reads it; never for a file that is gone,
+        which a refresh reads again in every practice."""
+        if not file.exists():
+            return False
         manifest = self._graph.manifest
         if manifest is not None and manifest.file_key.keeps_as_is(file):
             return True
@@ -432,9 +435,10 @@ class GraphReads:
         graph then holds manifest, when a check made it, else its own with the files read again hashed before the read.
         A stale graph is read whole again instead, unless the refresh keeps it stale, refreshing just those files. Files
         the graph's last refresh read, still as they were, with nothing changed in the graph since, are not read again
-        (*RefreshedFiles*): the graph already holds them so."""
+        (*RefreshedFiles*): the graph already holds them so. An overlay whose folder is gone, as a project's renamed
+        pattern folder leaves it, is no longer applied, and its folder is read again with paths, so its nodes drop."""
         graph = self._graph
-        scope = graph.scope.refreshing(paths)
+        scope = graph.scope.refreshing([*paths, *graph.applied_patterns.drop_gone()])
         if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
             return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:
