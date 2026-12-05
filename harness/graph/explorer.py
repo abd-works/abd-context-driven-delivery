@@ -1,7 +1,8 @@
 """What the graph's tools answer with besides the graph's own objects: a node's place in the explorer tree, a node's
 source, and the nodes a filter matches. Each is a NodeAnswer: it holds the node it describes and reads its data from
 it, so an application outside Python reads the same objects the agent does. A node's rules are its own GraphRules, and each rule's
-violations are Violations, so neither has a copy here."""
+violations are Violations, so neither has a copy here. An explorer entry names each rule its node runs by its slug, with its
+status and violations there, and the answer sends each rule's text once, however many nodes run it."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from harness.graph.edge import Edge
 from harness.graph.graph_rules_collection import GraphRule
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_metric import NodeMetric
+from harness.graph.violation import Violation
 from harness.installation.data_class import data_field
 from harness.markdown.markdown import link_words
 
@@ -98,6 +100,33 @@ class NodeAnswer:
         return self._node
 
 
+class RuleOnNode:
+    """One rule as an explorer entry names it on its node: its slug, its status there and its violations there. Its text
+    is the same on every node that runs it, so the answer sends it once, in ``rule_texts``, rather than on each node: a
+    class of three thousand operations each running thirty rules would otherwise send their texts ninety thousand times."""
+
+    def __init__(self, rule: GraphRule) -> None:
+        self._rule = rule
+
+    @property
+    @data_field
+    def slug(self) -> str:
+        """The rule's name, such as hide-inner-details, by which ``rule_texts`` gives its text."""
+        return self._rule.slug
+
+    @property
+    @data_field
+    def status(self) -> str:
+        """``violating``, ``candidate``, ``prompt`` or ``passing`` on this node, as the rule's GraphRule says."""
+        return self._rule.status
+
+    @property
+    @data_field
+    def violations(self) -> list[Violation]:
+        """What the rule found on this node."""
+        return self._rule.violations
+
+
 class ExplorerEntry(NodeAnswer):
     """One node at one place in the explorer tree, with the entries written below it there, the rules its node runs and
     its metrics. A node sits at many places (under its home parent and under every relationship that names it) but only
@@ -105,8 +134,9 @@ class ExplorerEntry(NodeAnswer):
     is not the node. An entry a relationship puts at its place carries that relationship's edge, which a view groups the
     entries beside it by."""
 
-    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None, edge: Edge | None = None) -> None:
+    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None, edge: Edge | None = None, is_answer: bool = False) -> None:
         super().__init__(node)
+        self._is_answer = is_answer
         self._children = list(children or [])
         self._children_left_out = children_left_out
         self._label = label or node.name
@@ -130,10 +160,19 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
-    def rules(self) -> list[GraphRule]:
-        """The rules of its node's ``rules`` the filter shows here, each with its status and violations; none at a place
-        that is not the node's home."""
-        return list(self._rules)
+    def rules(self) -> list[RuleOnNode]:
+        """The rules of its node's ``rules`` the filter shows here, each named by its slug with its status and
+        violations; none at a place that is not the node's home. Their texts are in the answer's ``rule_texts``."""
+        return [RuleOnNode(rule) for rule in self._rules]
+
+    @property
+    @data_field
+    def rule_texts(self) -> dict[str, str]:
+        """Each rule this answer names, on its own entry or an entry below it, by its slug, with what the rule asks for;
+        only the entry a tool answers with holds them, so each text is sent once whatever the number of nodes."""
+        if not self._is_answer:
+            return {}
+        return {rule.slug: rule.body for entry in [self, *self._children] for rule in entry._rules}
 
     @property
     @data_field
@@ -158,7 +197,7 @@ class ExplorerEntry(NodeAnswer):
     def opened(self) -> ExplorerEntry:
         """This entry with the entries below it, each closed. A whole repository's tree runs to hundreds of megabytes,
         so an answer sends one level and a person opens the next."""
-        return ExplorerEntry(self._node, [child.closed() for child in self._children], label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge)
+        return ExplorerEntry(self._node, [child.closed() for child in self._children], label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge, is_answer=True)
 
     def closed(self) -> ExplorerEntry:
         """This entry with its rules, which mark it and show when it is picked, its metrics, and the entries below it

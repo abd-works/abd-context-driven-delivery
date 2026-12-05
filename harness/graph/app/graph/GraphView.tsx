@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../labels/kind-mark';
-import type { ExplorerEntryData, GraphRuleData, NodeMetricData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
 import { ruleHits, selectionForRule, type GraphSelection } from './graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
@@ -147,7 +147,7 @@ function MetricsNode({ metrics }: { metrics: NodeMetricData[] }) {
 }
 
 // The rules a node runs, one row a person opens to see each rule's row.
-function RulesNode({ ownerId, rules, ...row }: TreeRowProps & { ownerId: string; rules: GraphRuleData[] }) {
+function RulesNode({ ownerId, rules, ...row }: TreeRowProps & { ownerId: string; rules: RuleOnNodeData[] }) {
   const [open, setOpen] = useState(false);
   return (
     <li data-kind="rules" data-testid="tree-rules">
@@ -170,7 +170,7 @@ function RulesNode({ ownerId, rules, ...row }: TreeRowProps & { ownerId: string;
 }
 
 // One rule a node runs, marked by its status; choosing it opens the node's source at its first violation.
-function RuleNode({ ownerId, rule, selectedId, activeRule, onSelect }: TreeRowProps & { ownerId: string; rule: GraphRuleData }) {
+function RuleNode({ ownerId, rule, selectedId, activeRule, onSelect }: TreeRowProps & { ownerId: string; rule: RuleOnNodeData }) {
   const hits = ruleHits(rule);
   const isCandidate = rule.status === 'candidate';
   const hitHint = (rule.status === 'violating' || isCandidate) && hits.length > 0 ? hits.map((hit) => hit.message).join('\n') : undefined;

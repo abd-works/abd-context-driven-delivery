@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type MouseEvent } from 'react'
 
-import type { GraphRuleData, NodeMetricData } from '@cdd/harness/graph/graph'
+import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { NodeFilterLists } from '@graph-app/filter/FilterView'
 import { labelOf, rowsBelow } from '@graph-app/graph/explorer-trees'
@@ -132,7 +132,7 @@ function MetricsView({ metrics }: { metrics: NodeMetricData[] }) {
 // passing, broken or left to the agent's judgement. A broken rule's title carries its message, which a hover shows,
 // selecting it opens the lines its violations name, and it offers Fix this one, for the rule on this node, and Fix rule,
 // for the rule on every node the view shows.
-function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEntryData; rules: GraphRuleData[] }) {
+function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEntryData; rules: RuleOnNodeData[] }) {
   const [isOpen, setOpen] = useState(false)
   return (
     <li className="graph-entry" data-kind="Rules">

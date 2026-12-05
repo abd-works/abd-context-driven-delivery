@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { GraphRuleData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
+import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
 
 import { NodeFilterLists } from '@graph-app/filter/FilterView'
@@ -45,10 +45,10 @@ const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465
 // A node a relationship puts under another, such as the operation a step invokes, is its own node shown there: shows names
 // it, and edge the relationship's kind, which its entry carries as the edge that placed it.
 // A label is what the graph shows for a node that another beside it shares a name with; any other shows its name.
-type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; edge?: string; label?: string; rules?: GraphRuleData[]; metrics?: NodeMetricData[] }
+type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; edge?: string; label?: string; rules?: RuleOnNodeData[]; metrics?: NodeMetricData[] }
 
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
-const ruleOf = (name: string, status: string, violations: ViolationData[] = []): GraphRuleData => ({ slug: name, body: '', status, violations, scope: 'paths', requires_judge: false })
+const ruleOf = (name: string, status: string, violations: ViolationData[] = []): RuleOnNodeData => ({ slug: name, status, violations })
 // Seed: Ticket.activate breaks keep-operations-small-focused on lines 460 to 465, passes use-intention-revealing-names,
 // and leaves hide-inner-details to the agent's judgement.
 const ACTIVATE_TOO_LONG: ViolationData = { rule: 'keep-operations-small-focused', practice: 'clean_engineering', node_id: 'ticket-activate', subject: 'activate', location: TICKET_CODE, line: 460, end_line: 465, message: 'activate runs 24 statements', severity: 'error', source: [], scope: 'paths' }
@@ -198,8 +198,8 @@ class FakeFilesServer implements CddApi {
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, identity: '', practice: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
-    if (!isOpened) return { node: sent, label, children: [], rules, metrics, edge, children_left_out: below.length } as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, metrics, edge, children_left_out: 0 } as ExplorerEntryData
+    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, edge, children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, edge, children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ExplorerEntryData, GraphRuleData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 
 import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
 
-const rule = (slug: string, status: string): GraphRuleData => ({ slug, body: '', scope: 'paths', requires_judge: false, status, violations: [] });
-const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, rules: GraphRuleData[] = []): ExplorerEntryData =>
-  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', identity: '', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, metrics: [], edge: null, children_left_out: leftOut }) as unknown as ExplorerEntryData;
+const rule = (slug: string, status: string): RuleOnNodeData => ({ slug, status, violations: [] });
+const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, rules: RuleOnNodeData[] = []): ExplorerEntryData =>
+  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', identity: '', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, rule_texts: {}, metrics: [], edge: null, children_left_out: leftOut }) as unknown as ExplorerEntryData;
 
 // The practice trees the Graph app's explorer shows: each branch read later takes the place of the entry that left it
 // out, and the trees answer the rules a node runs and whether an entry breaks one.
