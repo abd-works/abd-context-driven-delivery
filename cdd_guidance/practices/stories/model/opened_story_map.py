@@ -166,11 +166,14 @@ class OpenedStoryMap:
         """Write the map last shown, as edited since, to its file and the formats chosen beside it, then answer the map
         as the session's knowledge graph now holds it (``shown``). An edit its file cannot take is refused with
         StoryMapEditRefused, and its file is left as it was; so is an edit made on a map shown before another call saved
-        its own edit to the file, which the map does not hold. Saves of one file take turns (``MAP_FILE_EDITS``)."""
+        its own edit to the file, which the map does not hold, and an edit on a map two of whose parts carry one identity
+        (``StoryMap.refuse_copied_identities``). Saves of one file take turns (``MAP_FILE_EDITS``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         with self._edits:
             self._refuse_when_changed_since_shown()
+            if not self._identities_only:
+                self._story_map.refuse_copied_identities("save")
             self._write_formats()
             return self.shown()
 

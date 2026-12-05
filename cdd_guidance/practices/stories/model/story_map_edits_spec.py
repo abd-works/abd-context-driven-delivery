@@ -325,6 +325,19 @@ def _identified(text: str) -> str:
     return project.text(MAP_FILE)
 
 
+def _pay_by_card_copied() -> str:
+    """The paying map with identities, its Pay By Card heading copied below itself with its identity mark and called
+    Pay By Card Copy: a person duplicating a story to split it."""
+    text = _identified(PAYING_MAP)
+    heading = re.search(r"^### \(S\) Person --> Pay By Card <!-- id:[^>]+ -->$", text, re.MULTILINE).group(0)
+    return text.replace(heading, heading + "\n" + heading.replace("Pay By Card", "Pay By Card Copy"))
+
+
+def _identity_of(text: str, name: str) -> str:
+    """The identity mark on the story heading of text called name."""
+    return re.search(rf"^### \(S\) Person --> {re.escape(name)} <!-- id:([^ >]+) -->$", text, re.MULTILINE).group(1)
+
+
 def _failure(call) -> Exception | None:
     """What call raised; none when it raised nothing."""
     try:
@@ -893,6 +906,47 @@ with description("a story map edited through its tools") as self:
 
     # Scout-5 (card f2d7165f7677): the knowledge graph names a story by its file and its name, so two stories of one
     # name on one map would be read as one, the second shown with the first's identity and no longer editable.
+    with context("holding a story heading copied with its identity mark, shown"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
+            self.project.call("story-map.show", file=MAP_FILE)
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should leave the original story its identity"):
+            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
+
+        with it("should give the copy an identity of its own"):
+            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
+
+        with it("should let the copy be renamed by its own identity"):
+            self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
+            expect(self.project.text(MAP_FILE)).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
+
+    with context("holding a story heading copied with its identity mark, given identities"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should give the copy an identity of its own"):
+            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
+
+    with context("holding a story heading copied with its identity mark, edited before it is shown"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.written = self.project.text(MAP_FILE)
+            identity = _identity_of(self.written, "Pay By Card")
+            self.renaming = _failure(lambda: self.project.call("story.rename", file=MAP_FILE, identity=identity, name="Pay By Phone"))
+            self.identity = identity
+
+        with it("should refuse the edit, naming the identity two parts carry"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain(f"{self.identity} is on two parts of .context/story-map.md", "Pay By Card Copy: show the map")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
     with context("whose story is renamed to the name of another story on the map"):
         with before.all:
             self.project = StoryMapProject(_identified(PAYING_MAP))
