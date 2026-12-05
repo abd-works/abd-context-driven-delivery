@@ -34,6 +34,12 @@ with description("a story map saved as story-graph.json") as self:
             delivered = self.story_map.increments[0].stories
             expect(self.payload["increments"][0]["stories"]).to(equal([{"identity": story.identity} for story in delivered]))
 
+        with it("should read back the stories an increment retires as the map's own stories"):
+            story_map = identified_story_map()
+            story_map.increments[0].retires = [story_map.descendants.stories()[-1]]
+            read = JsonStoryMap().parse(JsonStoryMap().render(story_map))
+            expect([story.identity for story in read.increments[0].retires]).to(equal([story_map.descendants.stories()[-1].identity]))
+
         with it("should read back every part with the identity it was written with"):
             expect(identities(JsonStoryMap().parse(self.text))).to(equal(identities(self.story_map)))
 

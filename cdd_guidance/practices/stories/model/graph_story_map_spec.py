@@ -39,6 +39,10 @@ _THIN_SLICE = """# Thin slicing
 **Stories in this increment:**
 
 - *Cancel Order*
+
+**Stories this increment retires:**
+
+- *Place Order*
 """
 
 _SCENARIOS = """# Sub-epic: Take Orders
@@ -166,6 +170,10 @@ with description("a story map shown from the knowledge graph") as self:
         with it("should show the stories each increment delivers as the stories the map holds"):
             stories = _stories(self.shown)
             expect([[story is stories.get(story.name) for story in increment.stories] for increment in self.shown.increments]).to(equal([[True], [True]]))
+
+        with it("should show the stories each increment retires as the stories the map holds"):
+            stories = _stories(self.shown)
+            expect([[story is stories.get(story.name) for story in increment.retires] for increment in self.shown.increments]).to(equal([[], [True]]))
 
         with it("should name the stories each increment delivers"):
             expect([[story.name for story in increment.stories] for increment in self.shown.increments]).to(equal([["Place Order"], ["Cancel Order"]]))
