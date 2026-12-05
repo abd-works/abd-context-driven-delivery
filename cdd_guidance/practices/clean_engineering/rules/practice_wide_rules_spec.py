@@ -91,6 +91,22 @@ with description("modules across the graph"):
                 }
             )
 
+            # Sim is one module; mid_tier is a package that only organizes its inside.
+            self.package_cycle = practice_from_files(
+                {
+                    **_module("sim", {"game.py": "from sim.mid_tier.engine import Engine\n\n\nclass Game:\n    pass\n"}),
+                    "sim/mid_tier/engine.py": "from sim.game import Game\n\n\nclass Engine:\n    pass\n",
+                }
+            )
+            # orders and billing are two modules; the cycle between them runs through a package of orders.
+            self.module_cycle_through_package = practice_from_files(
+                {
+                    **_module("orders", {"order.py": "ORDER = 1\n"}),
+                    "orders/pricing/price.py": "import billing.invoice\n",
+                    **_module("billing", {"invoice.py": "import orders.order\n"}),
+                }
+            )
+
         with it("should report every import of a three-module cycle"):
             expect(len(_hits("one-way-deps", self.three_module_cycle))).to(equal(3))
 
@@ -117,6 +133,21 @@ with description("modules across the graph"):
 
         with it("should report a cycle that an importlib string closes"):
             expect(len(_hits("one-way-deps", self.importlib_string))).to(equal(2))
+
+        with it("should not report a cycle between a module and a package inside it"):
+            expect(_hits("one-way-deps", self.package_cycle)).to(equal([]))
+
+        with it("should report a cycle between two modules that runs through a package of one, naming the modules"):
+            expect(_hits("one-way-deps", self.module_cycle_through_package)).to(
+                equal(
+                    [
+                        "Circular import: 'billing' imports 'orders', which imports back into 'billing' through a cycle "
+                        "of 2 modules; dependencies must flow one way.",
+                        "Circular import: 'orders' imports 'billing', which imports back into 'orders' through a cycle "
+                        "of 2 modules; dependencies must flow one way.",
+                    ]
+                )
+            )
 
     with context("deep-module"):
         with before.all:
