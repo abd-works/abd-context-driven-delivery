@@ -26,7 +26,7 @@ A sentence under the epic.
 
 ## (E) Take Orders <!-- id:ep-bbbbbb -->
 
-### (S) Customer --> [Place Order](orders/take_orders_story.test.md#story-place-order) <!-- id:st-cccccc -->
+### (S) Customer --> [Place Order](../story_tests/sell-books/take-orders/take_orders_story.test.md#story-place-order) <!-- id:st-cccccc -->
 
 A sentence under the story.
 
@@ -34,7 +34,7 @@ A sentence under the story.
 
 ## (E) Ship Orders <!-- id:ep-eeeeee -->
 
-### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+### (S) Clerk --> [Pack Order](../shop/pack_order_spec.py) <!-- id:st-ffffff -->
 
 ## (E) Bill Orders <!-- id:ep-gggggg -->
 
@@ -57,6 +57,12 @@ with description("a story map's drawing a person edited, rendered back over its 
         self.folder.mkdir()
         self.markdown = self.folder / "story-map.md"
         self.markdown.write_text(_STORY_MAP, encoding="utf-8")
+        # The story file Place Order is written in holds no other story, so the graph links it without the anchor.
+        story_tests = self.project.root / "story_tests" / "sell-books" / "take-orders"
+        story_tests.mkdir(parents=True)
+        (story_tests / "take_orders_story.test.md").write_text("## Story: Place Order <!-- id:st-cccccc -->\n", encoding="utf-8")
+        (self.project.root / "shop").mkdir()
+        (self.project.root / "shop" / "pack_order_spec.py").write_text("", encoding="utf-8")
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
         self.drawing = self.folder / "story-map.drawio"
@@ -83,6 +89,8 @@ with description("a story map's drawing a person edited, rendered back over its 
             placed = written.index("Cancel Order <!-- id:st-dddddd -->")
             expect(written.index("## (E) Ship Orders") < placed < written.index("## (E) Bill Orders")).to(equal(True))
 
+    # Exploratory testing, Prism-2 (card ca31a9e44653): a trip through draw.io and back wrote the graph's links over the
+    # person's, dropping the anchor of a link to a file holding one story and pointing a story at another file.
     with context("with nothing changed"):
         with it("should write the markdown back as the person wrote it, links and all"):
             expect(self._rendered_back(self.drawn)).to(equal(_STORY_MAP))
