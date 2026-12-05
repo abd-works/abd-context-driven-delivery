@@ -51,18 +51,23 @@ _PLACE = ("x", "y")
 class KeptDocument:
     """One format's way to keep, in a rendered document or drawing, what only the file already there held."""
 
-    def __init__(self, format: Format, layout_kept: bool = False) -> None:
+    def __init__(self, format: Format, layout_kept: bool = False, changed: frozenset[str] = frozenset()) -> None:
         self._format = format
         # Whether the render placed the file's cells itself (``Rendered.layout_kept``), so each stays where it put it.
         self._layout_kept = layout_kept
+        # The identities of the nodes the source changed on purpose, such as a story an edit renamed, described anew or
+        # took off its map: what the file wrote of them is written anew or no longer in the model, so it is not put back.
+        self._changed = changed
 
     def onto(self, existing: str, rendered: str) -> Reshaped:
         """rendered with what only existing held put back, and what was put back named; rendered itself, untouched,
-        when existing held nothing more, or when existing is empty or cannot be read as the format."""
+        when existing held nothing more, or when existing is empty or cannot be read as the format. What existing
+        wrote of a changed node is not put back: a markdown line carrying its identity mark and the lines under it up
+        to the next heading or marked line, and a drawing's cell carrying its identity."""
         if not existing.strip():
             return Reshaped(rendered, [], [])
         if self._format.name == "markdown":
-            return self._markdown(existing, rendered)
+            return self._markdown(self._without_changed_lines(existing), rendered)
         try:
             return self._drawio(existing, rendered) if self._format.name == "drawio" else self._whiteboard(existing, rendered)
         except (ET.ParseError, json.JSONDecodeError, KeyError, TypeError):
@@ -82,6 +87,20 @@ class KeptDocument:
         written = [line for line in ExistingText(rendered).lines_not_in("\n".join(lines[:marked])) if IdentityMark(line).identity not in held]
         return Reshaped(text, [line.strip() for line in apart], [line.strip() for line in written], set_apart=len(apart))
 
+    def _without_changed_lines(self, existing: str) -> str:
+        """existing without what it wrote of a changed node: each line carrying a changed identity, and the lines under
+        it, such as a story's description, up to the next heading or line carrying an identity."""
+        if not self._changed:
+            return existing
+        kept, removing = [], False
+        for line in existing.splitlines():
+            identity = IdentityMark(line).identity
+            if identity or line.lstrip().startswith("#"):
+                removing = identity in self._changed
+            if not removing:
+                kept.append(line)
+        return "\n".join(kept)
+
     def _identities_in(self, lines: list[str]) -> set[str]:
         """The identities the markdown lines carry as their marks."""
         return {identity for line in lines if (identity := IdentityMark(line).identity)}
@@ -91,7 +110,7 @@ class KeptDocument:
         old_root, new_root = before.find(".//root"), after.find(".//root")
         drawn = {cell.get("id"): cell for cell in new_root if cell.get("id")}
         by_identity = {cell.get(IDENTITY_FIELD): name for name, cell in drawn.items() if cell.get(IDENTITY_FIELD)}
-        held = {by_identity.get(cell.get(IDENTITY_FIELD) or "", cell.get("id")): cell for cell in old_root if cell.get("id") and cell.get("id") not in _PAGE_CELLS}
+        held = {by_identity.get(cell.get(IDENTITY_FIELD) or "", cell.get("id")): cell for cell in old_root if cell.get("id") and cell.get("id") not in _PAGE_CELLS and cell.get(IDENTITY_FIELD) not in self._changed}
         said = {self._words_of(cell) for cell in drawn.values()}
         keeps_names = self._are_mostly_drawn(held, drawn)
         only_in_file = [cell for name, cell in held.items() if name not in drawn and self._is_kept(self._words_of(cell), said, keeps_names)]

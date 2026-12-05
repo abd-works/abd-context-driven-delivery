@@ -170,8 +170,8 @@ class MarkdownStory(Story):
         return "".join(out)
 
     def heading_written(self, read: HeadingLine) -> str:
-        """Its heading as read while it says the same name, else written anew."""
-        return read.text if read.said == self.name else f"{self._story_heading('#')}\n"
+        """Its heading as read while it says the same name, else written anew at the level read."""
+        return read.text if read.said == self.name else f"{self._story_heading(read.text.split(' ', 1)[0])}\n"
 
     def _story_heading(self, marks: str) -> str:
         """`# Story: name` at the heading level marks gives, carrying the story's identity, the one its line on the
@@ -516,15 +516,16 @@ class MarkdownStoryMap(StoryMap):
         return self._map_text(story_map, links, previous)
 
     def _map_text(self, story_map: "MarkdownStoryMap", links: Optional[StoryMapLinks], previous: Optional[str]) -> str:
-        """story_map as headings and bullets, or as an outline: with the lines it was read with above its first epic,
-        else, at discovery, inside the story map document."""
+        """story_map as headings and bullets, or as an outline: with the lines it was read with above its first epic and
+        after its last node, else, at discovery, inside the story map document."""
         if not self._should_render_outline(story_map, previous) and not self._is_discovery_story_map(story_map):
             return "\n".join(line for epic in story_map.epics for line in epic.heading_lines(1, links))
         body = "\n".join(line for epic in story_map.epics for line in epic.outline_lines(1, links))
-        if story_map.outline is not None and story_map.outline.lines:
-            # A map read with lines above its first epic is written back with them, as it was laid out; a map read from
-            # a format that holds no title, such as a drawing, has the lines of the file it replaces.
-            return "\n".join([*_outlined(story_map, None), body]) + "\n"
+        if story_map.outline is not None and (story_map.outline.lines or story_map.outline.after):
+            # A map read with lines above its first epic or after its last node is written back with them, as it was
+            # laid out; a map read from a format that holds no title, such as a drawing, has the lines of the file it
+            # replaces.
+            return "\n".join([*_outlined(story_map, None), body, *story_map.outline.after]) + "\n"
         if self._is_discovery_story_map(story_map):
             return self._wrap_story_map_document(body, previous)
         return body

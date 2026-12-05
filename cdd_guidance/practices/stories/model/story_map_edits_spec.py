@@ -54,6 +54,9 @@ MAP_FILE = ".context/story-map.md"
 MOVED_MAP_FILE = "docs/checkout-story-map.md"
 THIN_SLICE_FILE = ".context/thin-slice.md"
 CHAT_BAR_FOLDER = "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
+# The snapshot of the chat bar's scenarios file, kept under a short name: its path in story_tests, under this folder,
+# is longer than Windows opens a file by.
+CHAT_BAR_SCENARIOS = STORIES / "chat-bar-scenarios.md"
 SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
@@ -256,7 +259,7 @@ def _scenario_project() -> tuple[StoryMapProject, str, dict, dict]:
     """A project holding the chat bar's scenario file: the project, the file as written, the map shown from it, and its
     Refactor Story UI App To Web Domain Access story."""
     project = StoryMapProject()
-    project.copy(STORIES / CHAT_BAR_FOLDER / "integrate_practice_content_editor_apps_in_chat_bar_story.test.md", SCENARIO_FILE)
+    project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
     shown = project.call("story-map.show", file=SCENARIO_FILE)
     return project, project.text(SCENARIO_FILE), shown, project.story_at(shown, "Refactor Story UI App To Web Domain Access")
 
@@ -307,6 +310,12 @@ PAYING_MAP = HAND_WRITTEN_MAP + """# (E) Pay For Orders
 ## (E) Take Payment
 ### (S) Person --> Pay By Card
 """
+# Scout-8 (ab8e96e3bb77): the small orders map kept from the tester's snapshot, with its thin slice and the scenarios
+# file of its Take Orders sub-epic beside it, every part identified.
+ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders <!-- id:ep-aaaa01 -->\n\nOrders epic description.\n\n## (E) Take Orders <!-- id:ep-aaaa02 -->\n\n### (S) Customer --> Submit Order 1 <!-- id:st-aaaa03 -->\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order <!-- id:st-aaaa04 -->\n\n## (E) Pay For Orders <!-- id:ep-aaaa06 -->\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md) <!-- id:st-aaaa07 -->\n\n### (S) Customer --> Refund Card Payment <!-- id:st-aaaa08 -->\n'
+ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton <!-- id:in-a29f0s -->\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later <!-- id:in-j1t13o -->\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish <!-- id:in-vwbpnu -->\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
+ORDERS_SCENARIOS_FILE = "story_tests/manage-orders/take-orders/take_orders_story.test.md"
+ORDERS_SCENARIOS = '# Sub-epic: Take Orders <!-- id:ep-aaaa02 -->\n\nNotes paragraph a person wrote.\n\n## Story: Submit Order 1 <!-- id:st-aaaa03 -->\n\n#### Scenario: A customer submits an order <!-- id:sc-41wnt8 -->\n\n*Given* a cart with two items <!-- id:st-3aqayu -->  \n*When* the customer submits it <!-- id:st-bgd6fl -->  \n*Then* an order is placed <!-- id:st-8vsew1 -->\n\n#### Scenario: An empty cart is refused <!-- id:sc-x89k9h -->\n\n*Given* an empty cart <!-- id:st-ra88q9 -->  \n*When* the customer submits it <!-- id:st-5kyz9i -->  \n*Then* the order is refused <!-- id:st-cmpeyc -->\n\n## Story: Withdraw Order <!-- id:st-aaaa04 -->\n\n#### Scenario: A placed order is withdrawn <!-- id:sc-o49oia -->\n\n*Given* a placed order <!-- id:st-yye4fg -->  \n*When* the customer withdraws it <!-- id:st-t8gtan -->  \n*Then* the order is cancelled <!-- id:st-uusu6y -->\n'
 _GRAPH_STORY_MAP = GraphStoryMap.story_map
 
 
@@ -336,6 +345,25 @@ def _pay_by_card_copied() -> str:
 def _identity_of(text: str, name: str) -> str:
     """The identity mark on the story heading of text called name."""
     return re.search(rf"^### \(S\) Person --> {re.escape(name)} <!-- id:([^ >]+) -->$", text, re.MULTILINE).group(1)
+
+
+def _changed_lines(before: str, after: str) -> int:
+    """How many lines of before are not in after, line for line."""
+    return sum(1 for line in difflib.ndiff(before.splitlines(), after.splitlines()) if line.startswith("- "))
+
+
+def _lines_starting(text: str, start: str) -> int:
+    """How many lines of text start with start."""
+    return sum(1 for line in text.splitlines() if line.startswith(start))
+
+
+def _orders_project() -> StoryMapProject:
+    """A project holding the small orders map, its thin slice and its Take Orders scenarios file."""
+    project = StoryMapProject(ORDERS_MAP)
+    project.write(THIN_SLICE_FILE, ORDERS_THIN_SLICE)
+    project.write(ORDERS_SCENARIOS_FILE, ORDERS_SCENARIOS)
+    project.write("docs/pay.md", "# Pay\n")
+    return project
 
 
 def _failure(call) -> Exception | None:
@@ -898,7 +926,7 @@ with description("a story map edited through its tools") as self:
     with context("whose scenario file declares named example tables, shown for the first time"):
         with before.all:
             self.project = StoryMapProject()
-            self.written = self.project.copy(STORIES / CHAT_BAR_FOLDER / "integrate_practice_content_editor_apps_in_chat_bar_story.test.md", SCENARIO_FILE)
+            self.written = self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
             self.project.call("story-map.show", file=SCENARIO_FILE)
 
         with it("should change no line of the file but by its identity marks, every example row kept"):
@@ -946,6 +974,107 @@ with description("a story map edited through its tools") as self:
 
         with it("should leave the file as it was"):
             expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    # Card e605f0e0bcc3: an edit changes the knowledge graph's nodes, and the save writes every file holding a changed
+    # node. Scout-6 (94024ddb31e4): a story's name across the story map and its scenarios file.
+    with context("whose story is renamed on the map, its scenarios file beside it"):
+        with before.all:
+            self.project, _, _, _ = _scenario_project()
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+            self.scenarios = self.project.text(SCENARIO_FILE)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+
+        with it("should rename the story's heading in its scenarios file, at the level it was written"):
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts <!-- id:")).to(equal(1))
+
+        with it("should leave the scenarios file's other lines as they were"):
+            expect(_changed_lines(self.scenarios, self.project.text(SCENARIO_FILE))).to(equal(1))
+
+        with it("should show the scenarios file with the story's new name and write nothing more on that show"):
+            written = self.project.text(SCENARIO_FILE)
+            expect(_part_named(self.project.call("story-map.show", file=SCENARIO_FILE), "Follow Story Through Artifacts")["name"]).to(equal("Follow Story Through Artifacts"))
+            expect(self.project.text(SCENARIO_FILE)).to(equal(written))
+
+    with context("whose story is renamed from its scenarios file"):
+        with before.all:
+            self.project, _, _, _ = _scenario_project()
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts", SCENARIO_FILE), name="Follow Story Through Artifacts")
+
+        with it("should rename the story's heading in its scenarios file"):
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts <!-- id:")).to(equal(1))
+
+        with it("should rename the story on the story map"):
+            expect(self.project.text(MAP_FILE)).to(contain("--> Follow Story Through Artifacts <!-- id:"))
+
+    with context("whose sub-epic is renamed on the map, its scenarios file beside it"):
+        with before.all:
+            self.project, _, _, _ = _scenario_project()
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+            self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
+
+        with it("should rename the sub-epic's heading in its scenarios file"):
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "# Sub-epic: Integrate Editor Apps In Chat Bar <!-- id:")).to(equal(1))
+
+    # Scout-7 (1a4fb9bcfb5d): a story removed from the map leaves the increment that delivered it.
+    with context("whose story is removed while an increment delivers it"):
+        with before.all:
+            self.project = _sliced_project()
+            self.project.call("story.remove", **self.project.named("Trace Story Through Artifacts"))
+
+        with it("should take the story's line out of thin-slice.md, and the blank line above it, the file's last"):
+            expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((["", "- *Trace Story Through Artifacts*"], [])))
+
+        with it("should keep no line of the story under a heading of lines kept from the file"):
+            expect(self.project.text(MAP_FILE)).not_to(contain("Kept from this file"))
+
+    # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
+    with context("whose story heading is a link, renamed"):
+        with before.all:
+            self.project = StoryMapProject(_identified(HAND_WRITTEN_MAP).replace("--> Trace Story Through Artifacts <!--", "--> [Trace Story Through Artifacts](../docs/trace.md) <!--"))
+            self.project.write("docs/trace.md", "# Trace\n")
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+
+        with it("should rename the story inside its link"):
+            expect(self.project.text(MAP_FILE)).to(contain("--> [Follow Story Through Artifacts](../docs/trace.md) <!-- id:"))
+
+    # Scout-2 (da5f776ccd61): a rename made in the drawing alone is never drawn over by a save from the markdown.
+    with context("whose drawing renamed a story by hand, saved from its markdown"):
+        with before.all:
+            self.project = StoryMapProject()
+            self.project.choose("drawio", True)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
+            self.project.drawio.write_text(self.project.drawio.read_text(encoding="utf-8").replace("Open Kanban Side Panel From Chat Bar", "Open Board Side Panel From Chat Bar"), encoding="utf-8")
+            self.drawn = self.project.drawio.read_text(encoding="utf-8")
+            self.renaming = _failure(lambda: self.project.call("story.rename", **self.project.named("Trace Story Across Artifacts"), name="Trace Story Through Artifacts"))
+
+        with it("should refuse the save, naming the story the drawing names otherwise and saying to render the drawing back first"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("story-map.drawio names Open Kanban Side Panel From Chat Bar as Open Board Side Panel From Chat Bar: render the drawing back to markdown")))
+
+        with it("should leave the drawing as the person left it"):
+            expect(self.project.drawio.read_text(encoding="utf-8")).to(equal(self.drawn))
+
+    # Scout-8 (ab8e96e3bb77): renaming a story on a map with a scenarios file beside it changes only its heading,
+    # every time.
+    with context("whose story is renamed again and again, a scenarios file beside its map"):
+        with before.all:
+            self.project = _orders_project()
+            self.maps = []
+            for name in ("Submit Order", "Submit Order 1", "Submit Order"):
+                self.project.call("story.rename", file=MAP_FILE, identity="st-aaaa03", name=name)
+                self.maps.append(self.project.text(MAP_FILE))
+
+        with it("should change only the story's heading on the first rename"):
+            expect(_changed(ORDERS_MAP, self.maps[0])).to(equal((["### (S) Customer --> Submit Order 1"], ["### (S) Customer --> Submit Order"])))
+
+        with it("should put the map back as it was on the rename back"):
+            expect(self.maps[1]).to(equal(ORDERS_MAP))
+
+        with it("should change only the story's heading on the rename after"):
+            expect(self.maps[2]).to(equal(self.maps[0]))
 
     with context("whose story is renamed to the name of another story on the map"):
         with before.all:

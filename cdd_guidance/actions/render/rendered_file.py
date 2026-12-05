@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cdd_guidance.actions.render.kept_document import KeptDocument
+from harness.guidance.kept_document import KeptDocument
 from cdd_guidance.actions.render.render_result import KeptMember, Migration, SavedBoard, SavedFile, SavedFiles
 from harness.guidance.practice_formats import Rendered
 from cdd_guidance.actions.render.rendered_code import RenderHasNoDeclaredPlace

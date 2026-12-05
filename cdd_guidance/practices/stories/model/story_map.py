@@ -273,7 +273,7 @@ class StoryNode(ModelNode, ABC):
         target = self.story_map.part_with(other.identity)
         if target.semantic_type() != self.semantic_type():
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
-        self._leave()
+        self.leave()
         siblings = target.parent.holding(target)
         siblings.insert(siblings.index(target), self)
         _renumber(siblings)
@@ -284,10 +284,11 @@ class StoryNode(ModelNode, ABC):
     def remove(self) -> "StoryMap":
         """Take this node, and everything under it, off its story map; save the map and return it."""
         story_map = self.story_map
-        self._leave()
+        self.leave()
         return story_map.opened.save()
 
-    def _leave(self) -> None:
+    def leave(self) -> None:
+        """Take this node, and everything under it, off its story map, without saving it."""
         parent = getattr(self, "parent", None)
         if parent is None:
             raise StoryMapEditRefused(self, "move", "the story map itself sits under nothing")
@@ -444,7 +445,8 @@ class Example(StoryNode):
         """Whether its row names it by field: `example` always does, `name` while it says its name."""
         return field == "example" or (field in self.naming_columns and self.row.get(field) == self.name)
 
-    def _leave(self) -> None:
+    def leave(self) -> None:
+        """Take this node, and everything under it, off its story map, without saving it."""
         """An example leaves the examples of its scope; nothing holds its place."""
         self.scope.examples.drop(self)
         self.parent = None
