@@ -4964,7 +4964,7 @@
   },
   "story.user.aca5684b3a": {
    "type": "shape",
-   "color": "yellow",
+   "color": "red",
    "text": "*Person*\nFollow Relationships Under Node",
    "kind": "rounded",
    "size": "small",
@@ -5910,7 +5910,7 @@
   },
   "story.user.9b8d33c3d8": {
    "type": "shape",
-   "color": "yellow",
+   "color": "red",
    "text": "*Person*\nFollow Relationships Under Node In Files App",
    "kind": "rounded",
    "size": "small",
@@ -5921,7 +5921,7 @@
   },
   "story.user.157a0eb228": {
    "type": "shape",
-   "color": "yellow",
+   "color": "red",
    "text": "*Person*\nFilter Graph By Node Type And Connector In Files App",
    "kind": "rounded",
    "size": "small",
