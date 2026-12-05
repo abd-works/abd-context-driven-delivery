@@ -283,6 +283,11 @@ class _KeptPlaces:
 
     def __init__(self) -> None:
         self._places: Dict[str, Dict[str, str]] = {}
+        # The cell id each identity was drawn under, so a node renamed or moved since, whose cell id is now another
+        # path of names, is still found where it stood.
+        self._cells_of: Dict[str, str] = {}
+        # The cell id each cell drawn now had in the drawing, for a cell of an identified node drawn under a new id.
+        self._renamed: Dict[str, str] = {}
 
     @classmethod
     def from_text(cls, drawio: Optional[str]) -> "_KeptPlaces":
@@ -295,6 +300,7 @@ class _KeptPlaces:
         except UnreadableDrawio:
             return kept
         kept._places = {cell.id: cell.geometry for cell in drawn.cells if cell.id and cell.geometry}
+        kept._cells_of = {cell.identity: cell.id for cell in drawn.cells if cell.id and cell.identity}
         return kept
 
     def box_of(self, cell_id: str) -> Optional[Box]:
@@ -308,11 +314,32 @@ class _KeptPlaces:
         """The box of every story card a thin slice drawing held, in any lane, by its cell id."""
         return {name: self.box_of(name) for name in self._places if _is_thin_slice_card(name)}
 
+    def follow(self, vertices: List["DrawIOStoryMap.Vertex"]) -> None:
+        """Learn which cell of the drawing each of vertices was, by the identity of the node it draws: a node renamed
+        or moved to another epic since is drawn under a new path of names, and the cells drawn under it (its stories,
+        its actor) under paths starting with that one."""
+        for vertex in vertices:
+            identity = vertex.node.identity if vertex.node is not None else ""
+            before = self._cells_of.get(identity) if identity else None
+            if before is not None and before != str(vertex.cell_id):
+                self._renamed[str(vertex.cell_id)] = before
+
+    def _cell_before(self, cell_id: str) -> str:
+        """The id the cell drawn now as cell_id had in the drawing: under the nearest node it is drawn under, itself
+        first, whose identity the drawing held under another id; else the id it has now."""
+        parts = cell_id.split("/")
+        for length in range(len(parts), 0, -1):
+            before = self._renamed.get("/".join(parts[:length]))
+            if before is not None:
+                return "/".join([before, *parts[length:]])
+        return cell_id
+
     def place(self, vertex: "DrawIOStoryMap.Vertex") -> None:
-        """Put vertex where its cell stood before, at the size it had; a cell new to the map stays where it was laid out.
+        """Put vertex where its cell stood before, at the size it had, found by the identity of its node, or of the node
+        it is drawn under, when that node was renamed or moved since; a cell new to the map stays where it was laid out.
         An epic or sub-epic that has grown since is drawn as wide as it is laid out now, so it still covers every story
         it holds."""
-        kept = self._places.get(str(vertex.cell_id))
+        kept = self._places.get(self._cell_before(str(vertex.cell_id)))
         if kept is None:
             return
         vertex.x = kept.get("x", vertex.x)
@@ -426,6 +453,8 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         vertices = [vertex for epic in self.epics for vertex in epic.cells()]
         drawing = DrawioFile()
         page = drawing.add_page("Story Map", "story-map")
+        if self.kept_places is not None:
+            self.kept_places.follow(vertices)
         for vertex in vertices:
             if self.links is not None:
                 vertex.take_links(self.links)
