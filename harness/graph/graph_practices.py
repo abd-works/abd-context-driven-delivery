@@ -142,8 +142,10 @@ class GraphPractices:
             practice.reading.in_graph.restore.links(record)
         self.rebuild_trees()
 
-    def rebuild_trees(self) -> None:
-        for practice in self.opened.values():
+    def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:
+        """Rebuild the explorer tree of each open practice, or of those of changed only, as a refresh names those whose
+        nodes or edges it changed: a tree is placed from its practice's nodes and edges alone."""
+        for practice in self.opened.values() if changed is None else changed:
             practice.reading.in_graph.root.tree.rebuild()
 
     def _opened(self, practice: PracticeGuidance) -> PracticeGuidance:

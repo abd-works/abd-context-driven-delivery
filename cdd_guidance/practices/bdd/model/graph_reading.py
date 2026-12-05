@@ -17,7 +17,7 @@ from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
-from harness.installation.context_config import ContextConfig
+from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -92,6 +92,12 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         """Whether the file at file is a spec this reading reads: in a language its formats read, and named or written
         as the project's test code says a spec is."""
         return file.suffix in self.practice.formats.suffixes and self.test_code.is_spec(file)
+
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds: a folder, a file in a language it reads specs
+        in, a spec or not, since an edit can make a file one, or the project's config, which names its test code. Any
+        other file, such as a story map, it reads none of."""
+        return any(Path(file).is_dir() or Path(file).suffix in self.practice.formats.suffixes or Path(file).name == CONFIG_NAME for file in files)
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language the practice reads specs in, a spec or not, since a file is told for a

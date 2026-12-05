@@ -18,7 +18,7 @@ from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
 from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
-from harness.installation.context_config import ContextConfig
+from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.schema_conformance import EXEMPT_FACT
@@ -36,6 +36,7 @@ from cdd_guidance.practices.clean_engineering.reading.statement_links import Sta
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
 from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, CodeRead
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
@@ -45,6 +46,10 @@ from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestC
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 
+
+# The documents in a folder's ``.context`` whose words are facts the practice reads: its module card, its bounded
+# context, and the project's config, which chooses the code measures' tools and limits and names its test code.
+_FOLDER_DOCUMENTS = frozenset({CARD_NAME, "bounded-context.md", CONFIG_NAME})
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -140,6 +145,34 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             if node.source.file not in documents and any(place[0] in documents for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())
         }
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
+
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds: a folder; a code file in a language it reads; a
+        model document, or a drawing kept beside one; a module card or a bounded context, whose words are facts of their
+        folder's module; the project's config, which chooses its tools, limits and test code; or another file in a
+        ``.context`` of a folder it holds nothing under yet, which may make that folder a module. Any other file, such as
+        a story map in a ``.context`` beside the code it holds, it reads none of."""
+        return any(self._may_read_file(Path(file)) for file in files)
+
+    def _may_read_file(self, file: Path) -> bool:
+        if file.is_dir() or (file.suffix.lower() in self.practice.formats.suffixes and not is_drawing(file)) or self.keeps_drawing(file):
+            return True
+        if file.parent.name != ".context":
+            return False
+        if file.name.endswith(MODEL_DOCUMENT_ENDING) or file.name in _FOLDER_DOCUMENTS:
+            return True
+        return not self._holds_under(file.parent.parent)
+
+    def _holds_under(self, folder: Path) -> bool:
+        """Whether the practice holds a node read from folder, or from a file under it."""
+        root = Path(self.in_graph.source_root).resolve()
+        folder = folder.resolve()
+        if folder != root and root not in folder.parents:
+            return False
+        named = folder.relative_to(root).as_posix()
+        if named == ".":
+            return any(node.source.file for node in self.in_graph.nodes())
+        return any(node.source.file == named or (node.source.file or "").startswith(f"{named}/") for node in self.in_graph.nodes())
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every code file under root in a language the practice reads, every document in a ``.context`` under it (the

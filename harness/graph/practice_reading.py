@@ -144,6 +144,14 @@ class PracticeReading:
         them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
         return []
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files, as a refresh names them, may give this practice a node or a fact it does not hold:
+        a refresh reads again only the practices that may, and those that read after them, so a refresh of one file
+        costs what that file changes, not every practice's whole read. Yes for every file unless the practice can tell
+        by a file's name and place that it reads none of it; a file whose nodes the practice held is read again
+        whatever this says."""
+        return bool(files)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
         hash, so a change to any of them, made inside CDD or not, is found. A practice names each document it keeps in a
