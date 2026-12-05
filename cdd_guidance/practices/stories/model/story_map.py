@@ -1251,6 +1251,14 @@ class Story(CodeHeld):
         keys = [{background.code_key for background in backgrounds} for backgrounds in held]
         return [background for background in held[0] if background.steps and all(background.code_key in each for each in keys)]
 
+    @mcp
+    @agent_tool
+    def rename(self, name: str) -> "StoryMap":
+        """Rename this story, save its story map and return it. A name another story on the map has is refused with
+        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        self.story_map.refuse_story_named(name, self, "rename")
+        return super().rename(name)
+
 
 @language_adapter(language="typescript")
 @agent_toolset
@@ -1315,7 +1323,9 @@ class Epic(CodeHeld):
     @mcp
     @agent_tool
     def new_story(self, name: str) -> "StoryMap":
-        """Add a story called name after this epic's stories; save its story map and return it."""
+        """Add a story called name after this epic's stories; save its story map and return it. A name another story on
+        the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        self.story_map.refuse_story_named(name, self, "new_story")
         self.stories.append(self.story_map.story_class(name, len(self.stories) + 1))
         return self.story_map.opened.save()
 
@@ -1556,7 +1566,7 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
         its file, since every tool names the part it edits by its identity; a file that cannot be saved is shown as it
         is."""
         shown = self.opened.shown()
-        if shown.refusal or all(part.identity for part in shown.written_parts):
+        if shown.refusal or (all(part.identity for part in shown.written_parts) and not shown.copied_identities):
             return shown
         try:
             return shown.give_identities()
@@ -1611,6 +1621,34 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
             pending[:0] = held
         return found
 
+    @property
+    def copied_identities(self) -> List[tuple]:
+        """Each part carrying the identity of a part above it in map order, such as a heading a person copied with its
+        identity mark, with that part above, as (above, copy): the tools name a part by its identity, so only the
+        first is reachable."""
+        first: Dict[str, StoryNode] = {}
+        copies: List[tuple] = []
+        for part in self.written_parts:
+            if not part.identity:
+                continue
+            held = first.setdefault(part.identity, part)
+            if held is not part:
+                copies.append((held, part))
+        return copies
+
+    def refuse_copied_identities(self, operation: str) -> None:
+        """Refuse operation with StoryMapEditRefused when two parts of this map carry one identity, naming it and both
+        parts: an edit would reach only the first, and the graph reads the two as one node."""
+        for held, copy in self.copied_identities[:1]:
+            raise StoryMapEditRefused(self, operation, f"{held.identity} is on two parts of {self.file}, {held.name} and {copy.name}: show the map, which gives the copy an identity of its own, and repeat the edit")
+
+    def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
+        """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
+        the knowledge graph names a story by its file and its name, so two stories of one name in one file would be
+        read as one, the second shown with the first's identity and no longer reachable by its own."""
+        if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
+            raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+
     def part_with(self, identity: str) -> StoryNode:
         """The part of this map carrying identity, the map itself when it carries it; StoryNodeNotFound when none
         does."""
@@ -1626,10 +1664,15 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
         identity one minted for it, once, and save the map, so each format it is rendered to after carries the same
         identities and the graph knows each part read from two formats as one node. An epic or story another file of
         the session already gave an identity, as a scenarios file's sub-epic and story are given theirs on the story
-        map, takes that one, so both files name one node. Return the map."""
+        map, takes that one, so both files name one node. The file changes by its identity marks alone; a save that would
+        change another line is refused (``OpenedStoryMap.save_identities``). A part carrying the identity of a part above
+        it, such as a heading a person copied with its identity mark, is given one of its own; the part above keeps it.
+        Return the map."""
         self.take_identities(self.opened.identities_on_graph)
+        for _, copy in self.copied_identities:
+            copy.identity = ""
         self.mint_identities()
-        return self.opened.save()
+        return self.opened.save_identities()
 
     def take_identities(self, known: Dict[tuple, str]) -> None:
         """Give each part that carries no identity the one known holds for its kind and name, (``Story``, its name)."""

@@ -33,6 +33,7 @@ from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -299,6 +300,42 @@ def _identity_on(text: str, words: str) -> str:
     """The identity the heading that ends in words carries in text; empty when no heading does or it carries none."""
     found = [re.search(r"<!-- id:(\S+) -->", line) for line in text.splitlines() if line.startswith("#") and re.sub(r" <!-- id:\S+ -->", "", line).endswith(words)]
     return found[0].group(1) if found and found[0] else ""
+
+
+# The checkout-flow story map with a second epic, Pay For Orders, after it.
+PAYING_MAP = HAND_WRITTEN_MAP + """# (E) Pay For Orders
+## (E) Take Payment
+### (S) Person --> Pay By Card
+"""
+_GRAPH_STORY_MAP = GraphStoryMap.story_map
+
+
+def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
+    """The map the knowledge graph holds, missing the Pay For Orders epic its file writes: a graph that did not read a
+    heading of the file, as one that placed a sub-epic in another file did."""
+    shown = _GRAPH_STORY_MAP(graph_map)
+    shown.epics = [epic for epic in shown.epics if epic.name != "Pay For Orders"]
+    return shown
+
+
+def _identified(text: str) -> str:
+    """text, a story map with no identity, as the tools write it once they have given its parts identities."""
+    project = StoryMapProject(_laid_out(text))
+    project.call("story-map.show", file=MAP_FILE)
+    return project.text(MAP_FILE)
+
+
+def _pay_by_card_copied() -> str:
+    """The paying map with identities, its Pay By Card heading copied below itself with its identity mark and called
+    Pay By Card Copy: a person duplicating a story to split it."""
+    text = _identified(PAYING_MAP)
+    heading = re.search(r"^### \(S\) Person --> Pay By Card <!-- id:[^>]+ -->$", text, re.MULTILINE).group(0)
+    return text.replace(heading, heading + "\n" + heading.replace("Pay By Card", "Pay By Card Copy"))
+
+
+def _identity_of(text: str, name: str) -> str:
+    """The identity mark on the story heading of text called name."""
+    return re.search(rf"^### \(S\) Person --> {re.escape(name)} <!-- id:([^ >]+) -->$", text, re.MULTILINE).group(1)
 
 
 def _failure(call) -> Exception | None:
@@ -814,3 +851,120 @@ with description("a story map edited through its tools") as self:
 
         with it("should refuse a format the story map does not write"):
             expect(lambda: _again(self.choosing)).to(raise_error(FormatNotOfferedError, contain("does not write python")))
+
+    # Scout-3 (card c54890a386d5): two edits of one map at once, the Story UI and an agent, each shown before the other
+    # saved. The edit shown first must not write the map it was shown over the other's save, nor answer success.
+    with context("edited by a call shown before another call's edit saved"):
+        with before.all:
+            self.project = StoryMapProject()
+            kanban, trace = self.project.named("Open Kanban Side Panel From Chat Bar"), self.project.named("Trace Story Through Artifacts")
+            stale = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root)).part_with(kanban["identity"])
+            self.project.call("story.edit_description", **trace, description="Traced end to end.")
+            stale.name = "Open Kanban Beside The Chat"
+            self.refused = _failure(lambda: stale.story_map.opened.save())
+
+        with it("should keep the other call's edit in the map's file"):
+            expect(self.project.text(MAP_FILE)).to(contain("Traced end to end."))
+
+        with it("should refuse the edit, saying another edit changed the file since the map was shown"):
+            expect(lambda: _again(self.refused)).to(raise_error(StoryMapEditRefused, contain("another edit changed .context/story-map.md since it was shown")))
+
+    # Scout-10 (card 6b4bfbcece20): a story map file holding headings the knowledge graph did not read, as the graph did
+    # that placed two sub-epics in the board's story ui spec files. Showing the map, or editing it, must not drop them.
+    with context("holding an epic the knowledge graph did not read, whose parts carry no identity yet"):
+        with before.all:
+            self.project = StoryMapProject(_laid_out(PAYING_MAP))
+            self.written = self.project.text(MAP_FILE)
+            with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
+                self.project.call("story-map.show", file=MAP_FILE)
+
+        with it("should write nothing to the file when it is shown"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("holding an epic the knowledge graph did not read, edited"):
+        with before.all:
+            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.written = self.project.text(MAP_FILE)
+            with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
+                trace = self.project.named("Trace Story Through Artifacts")
+                self.renaming = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
+
+        with it("should refuse the edit, saying it would drop headings the knowledge graph did not read"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would drop 3 epic and story headings")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("whose scenario file declares named example tables, shown for the first time"):
+        with before.all:
+            self.project = StoryMapProject()
+            self.written = self.project.copy(STORIES / CHAT_BAR_FOLDER / "integrate_practice_content_editor_apps_in_chat_bar_story.test.md", SCENARIO_FILE)
+            self.project.call("story-map.show", file=SCENARIO_FILE)
+
+        with it("should change no line of the file but by its identity marks, every example row kept"):
+            expect(_changed(self.written, self.project.text(SCENARIO_FILE))).to(equal(([], [])))
+
+    # Scout-5 (card f2d7165f7677): the knowledge graph names a story by its file and its name, so two stories of one
+    # name on one map would be read as one, the second shown with the first's identity and no longer editable.
+    with context("holding a story heading copied with its identity mark, shown"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
+            self.project.call("story-map.show", file=MAP_FILE)
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should leave the original story its identity"):
+            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
+
+        with it("should give the copy an identity of its own"):
+            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
+
+        with it("should let the copy be renamed by its own identity"):
+            self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
+            expect(self.project.text(MAP_FILE)).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
+
+    with context("holding a story heading copied with its identity mark, given identities"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should give the copy an identity of its own"):
+            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
+
+    with context("holding a story heading copied with its identity mark, edited before it is shown"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.written = self.project.text(MAP_FILE)
+            identity = _identity_of(self.written, "Pay By Card")
+            self.renaming = _failure(lambda: self.project.call("story.rename", file=MAP_FILE, identity=identity, name="Pay By Phone"))
+            self.identity = identity
+
+        with it("should refuse the edit, naming the identity two parts carry"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain(f"{self.identity} is on two parts of .context/story-map.md", "Pay By Card Copy: show the map")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("whose story is renamed to the name of another story on the map"):
+        with before.all:
+            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.written = self.project.text(MAP_FILE)
+            card = self.project.named("Pay By Card")
+            self.renaming = _failure(lambda: self.project.call("story.rename", **card, name="Trace Story Through Artifacts"))
+
+        with it("should refuse the rename, saying another story on the map has that name"):
+            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+    with context("given a new story named as another story on the map"):
+        with before.all:
+            self.project = StoryMapProject(_identified(PAYING_MAP))
+            payment = self.project.named("Take Payment")
+            self.adding = _failure(lambda: self.project.call("epic.new_story", **payment, name="Trace Story Through Artifacts"))
+
+        with it("should refuse the new story, saying another story on the map has that name"):
+            expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))

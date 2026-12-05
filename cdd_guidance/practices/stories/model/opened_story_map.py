@@ -3,12 +3,15 @@ format chosen for the fidelity that declares the file, beside it."""
 
 from __future__ import annotations
 
+import re
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.node_filter import Filter
 from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
+from harness.markdown.identity_mark import IdentityMark
 
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
@@ -21,6 +24,12 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
 
+
+# A heading of an epic, a sub-epic or a story, as a story map writes it (``# (E) ...``, ``### (S) ...``) and a scenarios
+# file does (``# Sub-epic: ...``, ``## Story: ...``).
+_EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
+# The kinds of node (``semantic_type``) such a heading writes.
+_HEADED_KINDS = ("Epic", "Story")
 
 # The kind of node (``semantic_type``) each type the graph records an epic or a story as is: a sub-epic is an epic nested
 # in another, whichever file reads it nested.
@@ -36,6 +45,25 @@ class StoryMapEditRefused(Exception):
         self.node = node
         self.operation = operation
         self.reason = reason
+
+
+class MapFileEdits:
+    """One lock for each story map file this process edits, so two calls on one file, the Story UI's and an agent's,
+    take turns: a call shows the map, then saves its edit, and no other call reads the file while it is half written or
+    writes it between the two. The lock is reentrant, since a save shows the map again as it ends."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._locks: dict[Path, threading.RLock] = {}
+
+    def of(self, path: Path) -> threading.RLock:
+        """The lock of the file at path, made the first time it is asked for."""
+        with self._guard:
+            return self._locks.setdefault(path, threading.RLock())
+
+
+# The locks of every story map file this process edits, shared by every call that opens one.
+MAP_FILE_EDITS = MapFileEdits()
 
 
 class OpenedStoryMap:
@@ -61,6 +89,15 @@ class OpenedStoryMap:
         self._story_map: StoryMap | None = None
         # Whether every node of the map shown carried an identity, so the graph names the line each is at.
         self._nodes_identified = False
+        # The file's text as the map was last shown from it: a save finds the file still holding it, or another call
+        # saved an edit in between, which this map does not hold.
+        self._shown_text: str | None = None
+        # How many epics and stories the map last shown held, so a save can tell the headings an edit removed from
+        # those the knowledge graph did not read.
+        self._headed_shown = 0
+        # Whether the save under way only gives the map's parts identities, which changes the file by its marks alone.
+        self._identities_only = False
+        self._edits = MAP_FILE_EDITS.of(self._path)
 
     @property
     def file(self) -> str:
@@ -128,25 +165,54 @@ class OpenedStoryMap:
     def save(self) -> StoryMap:
         """Write the map last shown, as edited since, to its file and the formats chosen beside it, then answer the map
         as the session's knowledge graph now holds it (``shown``). An edit its file cannot take is refused with
-        StoryMapEditRefused, and its file is left as it was."""
+        StoryMapEditRefused, and its file is left as it was; so is an edit made on a map shown before another call saved
+        its own edit to the file, which the map does not hold, and an edit on a map two of whose parts carry one identity
+        (``StoryMap.refuse_copied_identities``). Saves of one file take turns (``MAP_FILE_EDITS``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        self._write_formats()
-        return self.shown()
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            if not self._identities_only:
+                self._story_map.refuse_copied_identities("save")
+            self._write_formats()
+            return self.shown()
+
+    def save_identities(self) -> StoryMap:
+        """Save the map last shown once its parts were given identities, writing nothing to its file but their identity
+        marks: a save that would change another line of the file is refused, and the file left as it was, so showing
+        a map, which gives its parts identities, never rewrites a file that is only being read."""
+        self._identities_only = True
+        try:
+            return self.save()
+        finally:
+            self._identities_only = False
+
+    def _refuse_when_changed_since_shown(self) -> None:
+        """Refuse the edit when another call saved an edit to the file since this map was shown from it: the map does not
+        hold that edit, so writing it would undo it."""
+        if self._shown_text is not None and self._text_now() != self._shown_text:
+            raise StoryMapEditRefused(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
+
+    def _text_now(self) -> str:
+        """The file's text now; empty for a file not there."""
+        return self._path.read_text(encoding="utf-8") if self._path.is_file() else ""
 
     def shown(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
         changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows, and what its
-        tools edit and save."""
+        tools edit and save. It is shown while no other call is saving the file (``MAP_FILE_EDITS``)."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
-        self._session.session_graph.current()
-        shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
-        shown.opened = self
-        self._story_map = shown
-        self._nodes_identified = self._identifies_every_node()
-        return shown
+        with self._edits:
+            self._session.session_graph.current()
+            shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
+            shown.opened = self
+            self._story_map = shown
+            self._nodes_identified = self._identifies_every_node()
+            self._shown_text = self._text_now()
+            self._headed_shown = _headed_parts(shown)
+            return shown
 
     @property
     def in_scope(self) -> set[str]:
@@ -210,9 +276,22 @@ class OpenedStoryMap:
         edited = NodeLineEdits(before, own, self._lines_of_nodes()).applied_to(text) if self._nodes_identified else None
         if edited is None and before.strip() != text.strip():
             raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
-        self._path.write_text(edited if edited is not None else own, encoding="utf-8")
+        written = edited if edited is not None else own
+        self._refuse_lost_headings(text, written)
+        if self._identities_only and _unmarked(written) != _unmarked(text):
+            raise StoryMapEditRefused(self._story_map, "save", f"giving the map's parts identities would change {self.file} beyond its identity marks: the file is left as it was")
+        self._path.write_text(written, encoding="utf-8")
         self._reads_back(text)
         return self._path
+
+    def _refuse_lost_headings(self, text: str, written: str) -> None:
+        """Refuse the edit when written, the file as the save would write it, holds fewer epic and story headings than
+        text, the file now, beyond those the edit removed: the knowledge graph did not read the others, so the map it
+        shows does not hold them, and writing it would drop them from the file."""
+        dropped = len(_EPIC_OR_STORY_HEADING.findall(text)) - len(_EPIC_OR_STORY_HEADING.findall(written))
+        unread = dropped - (self._headed_shown - _headed_parts(self._story_map))
+        if unread > 0:
+            raise StoryMapEditRefused(self._story_map, "save", f"saving would drop {unread} epic and story headings {self.file} holds that the knowledge graph did not read: the file is left as it was")
 
     def _reads_back(self, text: str) -> None:
         """Refuse the edit, putting text, the file before it, back, when the session's knowledge graph does not read the
@@ -274,6 +353,21 @@ class OpenedStoryMap:
         return held
 
 
+def _headed_parts(story_map: StoryMap) -> int:
+    """How many epics, sub-epics and stories story_map holds: the parts a heading of its file writes."""
+    count, pending = 0, list(story_map.epics)
+    while pending:
+        node = pending.pop()
+        count += node.semantic_type() in _HEADED_KINDS
+        pending.extend(node.parts)
+    return count
+
+
+def _unmarked(text: str) -> str:
+    """text with no identity mark on any line, and no space at a line's end or the text's."""
+    return "\n".join(IdentityMark(line).words.rstrip() for line in text.splitlines()).strip()
+
+
 class UnopenedStoryMap:
     """Where a story map read any other way than through its tools was opened: nowhere. It names no file, covers no
     session's stories, keeps no increments, is shown as it was read, and refuses every save."""
@@ -298,4 +392,7 @@ class UnopenedStoryMap:
         return {}
 
     def save(self) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_identities(self) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
