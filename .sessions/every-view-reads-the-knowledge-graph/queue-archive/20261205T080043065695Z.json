@@ -1,0 +1,33 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:43.065695+00:00",
+  "prompts": [
+    {
+      "id": "7e4991e7ebce",
+      "text": "A session's knowledge graph reads only its own practice roots (from the person): pml-web's session whose stories root is tests/ showed Place Order from systems/.context/story-map.md, which is another session's root. Only stories under the session's own roots are read; epics merge by name only when the session's own roots hold both maps.",
+      "steps": [
+        {
+          "text": "Cause: a whole read chose every practice on the project folder, so Stories read every story map in pml-web; the graph worker knew no session roots",
+          "state": "done"
+        },
+        {
+          "text": "Failing session_story_roots_spec: own stories only, no systems epic or file, refresh of systems map ignored, build order carries the folders",
+          "state": "done"
+        },
+        {
+          "text": "Stories reads only its session folders (and story_tests beside a .context); orders and graph key carry them; pml-web copy: 7 epics, all from tests/; pushed edbf2ee63",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier in background; ask the person before repinning stable; tell pml-web",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Every practice, not only Stories, reads just what its session names for it: the default folder, or the files and/or folders the session names",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

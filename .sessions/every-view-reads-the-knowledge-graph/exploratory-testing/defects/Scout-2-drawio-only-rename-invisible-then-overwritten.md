@@ -34,3 +34,9 @@ Heavy (`story_map_edits_spec.py` runs a real cdd server): an example that edits 
 - **Status:** confirmed (wrong result, major: a person's edit in the drawing is overwritten without a word).
 - **Cause:** one file is read for each story map, its markdown before its drawio (`preferred_maps`, `story_map_files.py`), so the graph never reads a drawing that sits beside its markdown; the model the graph gives for `story-map.drawio` is the markdown's (step 3). A save from markdown then draws the drawing again from the markdown's names (`OpenedStoryMap._write_beside`), over the person's rename. Same cause as Prism-3 (card fff549acdb7c).
 - **Fix in hand:** waiting on the lead, since `opened_story_map.py` is on the markdown save path (Dash's area): a save refuses to draw over a drawing whose cells name an identity otherwise than the map as read before the edit, names those cells, and says to render the drawing back to markdown first (which Prism-3's fix makes take the drawing's edits).
+
+## Triage and fix (Dash, card e605f0e0bcc3: story map edits go through the knowledge graph)
+
+- **Status:** confirmed, fixed. A save from the markdown drew the map over the drawing, taking a rename made in the drawing alone away.
+- **Fix:** `OpenedStoryMap._refuse_drawn_otherwise` (`cdd_guidance/practices/stories/model/opened_story_map.py`): before a save draws a chosen diagram format, it reads the drawing and compares each epic and story it names, by identity, with the names the map was shown with. A drawing that names one otherwise refuses the save, every file written so far put back: "story-map.drawio names X as Y: render the drawing back to markdown first, which takes its edits, then repeat the edit".
+- **Test:** `story_map_edits_spec.py`, context "whose drawing renamed a story by hand, saved from its markdown" (red before: the drawing was drawn over).

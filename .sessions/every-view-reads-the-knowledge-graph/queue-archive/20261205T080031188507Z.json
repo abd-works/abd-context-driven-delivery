@@ -1,0 +1,28 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:31.188507+00:00",
+  "prompts": [
+    {
+      "id": "b2301252e805",
+      "text": "A graph refresh drops folders that are gone: after pml-web renamed its overlay, .sessions/main/graph.json still lists the deleted guidelines/pml_lern_domain_driven among the folders it held",
+      "steps": [
+        {
+          "text": "Reproduce: pml-web's .sessions/main/graph.json lists guidelines/pml_lern_domain_driven after the rename; find where the saved graph keeps the folders it held",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: a refresh after a held folder is deleted no longer lists it (and drops its nodes)",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the refresh to drop folders that are gone",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:29.597096+00:00",
+  "prompts": [
+    {
+      "id": "90492e15570a",
+      "text": "When the every-view-reads-the-knowledge-graph chat asks, repin the stable lane with its graph-build fix (slow whole read, build progress, graph published in chunks). #127's 291e8cb2e and f0046615c are already on stable (c49c122a5). Check the lane's commit is contained first."
+    }
+  ]
+}

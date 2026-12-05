@@ -1,0 +1,49 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:38.630466+00:00",
+  "prompts": [
+    {
+      "id": "7f1df8e04fd4",
+      "text": "Clean engineering code rules misfire on pml-web (from pml-web, Bolt's judged report .sessions/main/validation-reports/clean-engineering-code-20261204T091418.md, card 396bcd87b916): class-level in-memory stores, test controls and pml-mern's static configured/saved/_wireMidTier are flagged; duplicates whose only copies are under ux/ (Leo's prototype, the canvas's domain bundle) count; stub transformers called only by specs are flagged; the Sim aggregate's mid-tier/ import cycle that pml-mern's layout makes is flagged; two \"untyped parameter\" hits are words from doc comments",
+      "steps": [
+        {
+          "text": "Read Bolt's judged report and find the rule behind each of the five misfires",
+          "state": "pending"
+        },
+        {
+          "text": "Failing rule examples, one per misfire (static state, ux/ copies, spec-only callers, pattern-made cycle, doc-comment words)",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each rule or let the pml_mern overlay declare what its layout makes",
+          "state": "pending"
+        },
+        {
+          "text": "Validate pml-web's clean-engineering-code again; push; ask before repinning stable; tell pml-web",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] ContactDetails.preferredNameIsSingleWord reported unused, though the design canvas's Edit Profile prototype (ux/design-canvas/pml-my-onboarding-prototype/story-flow/Main.dc.html) reads it through the canvas's domain bundle ds/paradise/paradise.js (pml-web report clean-engineering-code-20261204T122610.md)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] prefer-instance-operations flags the statics the pml_mern overlay allows (SubscriptionNode._wireMidTier, each aggregate's _reset, mid-tier clients' configured); the graph applies the plain rule, not the overlay's exception (pml-web report clean-engineering-code-20261204T122757.md)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] TypeScript reader turns doc-comment text into an operation: packages/my-paradise/my-paradise-node.ts:74 \"for it (the cart has none):\" read as operation `it`, then reported unused and untyped",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] customerProfileFeed (src/customer/customer-profile/mid-tier) reported unused though specs call it",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] \"No test reaches this operation\" candidates miss operations a heavy spec reaches over HTTP (tests/my-paradise/my-paradise-server.heavy.spec.ts reaching packages/my-paradise routes)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

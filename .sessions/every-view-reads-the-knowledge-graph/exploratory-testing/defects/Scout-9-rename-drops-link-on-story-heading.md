@@ -32,3 +32,9 @@ The answer does not mention the dropped link. (In project `small`, with the same
 ## Tier that should catch it
 
 Heavy (`story_map_edits_spec.py`): its repository snapshot has linked headings; an example renaming a linked story and checking the link survives. The spec's renames use unlinked headings.
+
+## Triage and fix (Dash, card e605f0e0bcc3: story map edits go through the knowledge graph)
+
+- **Status:** confirmed, fixed. A renamed outline heading was written anew from the story's name, without the link it was read with.
+- **Fix:** `OutlineLines._linked` (`markdown/map_reading.py`): a heading read with one link around the name keeps the link, its label renamed, when the new heading says the same words around it.
+- **Test:** `story_map_edits_spec.py`, context "whose story heading is a link, renamed".

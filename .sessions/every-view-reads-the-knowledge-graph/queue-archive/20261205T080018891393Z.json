@@ -1,0 +1,32 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:18.891393+00:00",
+  "prompts": [
+    {
+      "id": "fd5145fc5929",
+      "text": "pml-web's canvas render problems (from the pml-web chat): the walk lists 198 values left out or actions that leave the screen unchanged (version-7 accepted 8), mostly the discount screens not showing the time-limited and affiliate lines yet; Apply Voucher's outlines are read with rows named after the examples module's exports (enteredVoucher, dollarsIn, draftCart, seedPlanCatalog); and Install Esim has no shared story, so its fixture does not load",
+      "steps": [
+        {
+          "text": "Apply Voucher outline rows: only a scenario's non-string examples are outline rows (40e4510a2)",
+          "state": "done"
+        },
+        {
+          "text": "Install Esim: pml-web's render on v1.2.1 loads its fixture with no warning; walk finds SM-DP+ and activation code",
+          "state": "done"
+        },
+        {
+          "text": "Walk findings sorted by pml-web (version-7 walk.md): 37 screen gaps are pml-web's; 9 rows are steps whose screen was already showing",
+          "state": "done"
+        },
+        {
+          "text": "Decided by the person: a scenario's first When is checked against the previous screen (the one its Givens leave showing), so an action that opens the walked screen counts as a change",
+          "state": "done"
+        },
+        {
+          "text": "Failing screen_walk spec, fix the walk; push; repin stable without asking; tell pml-web",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

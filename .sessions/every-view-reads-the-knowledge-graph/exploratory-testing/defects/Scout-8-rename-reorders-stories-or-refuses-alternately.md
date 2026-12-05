@@ -43,3 +43,8 @@ Not reduced: fresh projects with the same map and a two-story scenarios file (`s
 ## Tier that should catch it
 
 Heavy (`story_map_edits_spec.py`): repeat the same edit after resetting the file and check the diff each time; an edit whose diff touches another node's lines should fail the example. The spec runs each edit once on a clean project.
+
+## Triage and fix (Dash, card e605f0e0bcc3: story map edits go through the knowledge graph)
+
+- **Status:** not reproduced from the snapshot's files (orders map, thin slice and Take Orders scenarios file): three renames back and forth each change only the story's heading. Kept as regression examples, since the save now writes the scenarios file too.
+- **Test:** `story_map_edits_spec.py`, context "whose story is renamed again and again, a scenarios file beside its map".

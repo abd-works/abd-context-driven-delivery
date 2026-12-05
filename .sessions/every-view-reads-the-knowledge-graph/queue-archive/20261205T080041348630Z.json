@@ -1,0 +1,28 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:41.348630+00:00",
+  "prompts": [
+    {
+      "id": "649743dc1c7d",
+      "text": "The prompt queue's \"sub-agent has stopped, and its card is not done\" notice stays quiet for a card that waits on the person or on another chat (from pml-web chat 762101da): it fired about ten times in a row, alternating between Sparky's 438521a4a6e2 (waiting for this chat's draw.io fixes to reach stable) and Bolt's aadfe89e8c2a (waiting for the person's yes to a Playwright run), with nothing changed between notices. The notice only allows done, waiting on another robot's card, or resume. A card can be marked waiting on the person or on a named chat, which silences the notice until the wait is cleared.",
+      "steps": [
+        {
+          "text": "Find where the stopped sub-agent notice is raised and what it checks",
+          "state": "pending"
+        },
+        {
+          "text": "Failing plugin test: a robot's card marked waiting on the person or on a chat raises no notice; clearing the wait brings it back",
+          "state": "pending"
+        },
+        {
+          "text": "A way to mark a card waiting (the person, or a named chat) and clear it; the notice offers it",
+          "state": "pending"
+        },
+        {
+          "text": "Push; ask the person before repinning stable; tell pml-web",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

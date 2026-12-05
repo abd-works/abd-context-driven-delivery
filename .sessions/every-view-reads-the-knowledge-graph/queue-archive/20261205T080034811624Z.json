@@ -1,0 +1,28 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:34.811624+00:00",
+  "prompts": [
+    {
+      "id": "5c45da7d01a0",
+      "text": "The UX practice's render_story_canvas is reachable on MCP (from pml-web): answer_board_comment and ux.instructions tell the agent to call it, but it is only an @agent_tool (cdd_guidance/practices/ux/ux.py:210) with no MCP tool, so a robot stopped and fell back to pml-web's own ux/design-canvas/render.py. Its docstring's run path says C:/dev/pml-web; the project is C:/dev/paradise-mobile/pml-web. The every-view chat's 4a0382dbede3 (1a4b82826, dev lane) says it made ux.render_story_canvas render any project's canvas through MCP: check whether that reached main and stable first.",
+      "steps": [
+        {
+          "text": "Check whether the every-view chat's 1a4b82826 (render_story_canvas through MCP) is on main and stable; read why ux.py:210's @agent_tool gets no MCP tool",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: the installed MCP catalogue holds the UX practice's render_story_canvas, and answer_board_comment names it as that tool",
+          "state": "pending"
+        },
+        {
+          "text": "Expose it on MCP; fix the docstring's run path (no project-specific path)",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web it can drop its own render.py",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

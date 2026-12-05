@@ -34,3 +34,9 @@ Server 48101, build 834b670f4, fresh project `C:\dev\_hardening\every-view\story
 ## Tier that should catch it
 
 Heavy (`story_map_edits_spec.py`, real server): rename a story on the map with a scenarios file beside it, show the scenarios file, and check its text; rename from the scenarios file. The spec's scenarios-file examples never rename a story that the map also holds.
+
+## Triage and fix (Dash, card e605f0e0bcc3: story map edits go through the knowledge graph)
+
+- **Status:** confirmed, fixed. A rename on the map missed the story's scenarios file; a rename from the scenarios file missed the map, drawing and thin slice and rewrote "## Story:" as "# Story:"; an epic rename left the "# Sub-epic:" heading behind.
+- **Fix:** a save finds what the edit changed of the graph's nodes by identity (`NodeChanges`, new `cdd_guidance/practices/stories/model/node_changes.py`), asks the graph which files hold each changed node (its own file, its other places, and the scenarios headings `StoriesReading.headings_of` keeps), opens each in the session, makes the same changes on its map and writes it (`OpenedStoryMap._others_holding`, `_written`). Every file goes through the Render write path (`KeptDocument`, moved to `harness/guidance/kept_document.py` so the Stories practice can use it without importing the actions). A scenarios story heading keeps the level it was read at (`markdown/nodes.py`).
+- **Tests:** `story_map_edits_spec.py`, contexts "whose story is renamed on the map, its scenarios file beside it", "whose story is renamed from its scenarios file", "whose sub-epic is renamed on the map, its scenarios file beside it"; heavy `story_map_edits_through_graph_heavy_spec.py` (real cdd server, repository snapshot, drawing chosen).

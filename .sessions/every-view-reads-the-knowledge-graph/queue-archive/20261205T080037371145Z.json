@@ -1,0 +1,28 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:37.371145+00:00",
+  "prompts": [
+    {
+      "id": "7d9154ee1c6d",
+      "text": "The design canvas walk waits for a mounted view's canvas-route requests before reading the screen, and lists as missing every example value a step names that it did not find (from pml-web: Install Esim's last step on OrderResultScreen, walk.md line 779 in ux/design-canvas/version-7, found only 4415550108 and reported nothing missing, though the SM-DP+ address and activation code arrive later from POST /api/sim/esim-install-details)",
+      "steps": [
+        {
+          "text": "Reproduce on pml-web: a step whose example value the walk did not find (Install Esim's last step, walk.md line 779) reports nothing missing",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: every example value a step names is either found or listed as missing; no silent pass",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the walk's report of missing values",
+          "state": "pending"
+        },
+        {
+          "text": "Push; ask the person before repinning stable; tell pml-web",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

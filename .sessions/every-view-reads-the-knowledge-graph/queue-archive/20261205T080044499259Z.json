@@ -1,0 +1,37 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:44.499259+00:00",
+  "prompts": [
+    {
+      "id": "1744f4fe6500",
+      "text": "Drawio renders of bounded-context maps and domain models keep the drawing already there (from pml-web, Sparky's card 438521a4a6e2, on 0102ac9a5; check against d39298e78): src/.context/bounded-context-map.drawio moved each aggregate into its context box keeping its old absolute position as a relative one, shrank the boxes, and replaced Subscription with Revenue; systems/.context/bounded-context-map.drawio folded the hand-made \"System Wide\" page into the Modules Context page; systems/.context/domain-model.drawio went from 4 pages to 17, renamed cards, and dropped inventory and mid-tier cards without listing them. Before/after copies: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\7473be23eb6d9194\\762101da-1f3d-4615-b612-13923fec9b3a\\scratchpad\\before\\ and ...\\failed-render\\",
+      "steps": [
+        {
+          "text": "Re-render each of the three on copies with d39298e78; note which defects remain",
+          "state": "pending"
+        },
+        {
+          "text": "Aggregate cards keep their place inside a context box (absolute to relative); Revenue vs Subscription is from the source or a bug",
+          "state": "pending"
+        },
+        {
+          "text": "A hand-made page such as System Wide stays its own page",
+          "state": "pending"
+        },
+        {
+          "text": "Systems domain model: pages and card names follow the source; every dropped cell listed",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] [interruption] Before fixing, check the every-view-reads-the-knowledge-graph chat's branch is not already fixing the same render code (kept_document, drawio renders)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:36.110639+00:00",
+  "prompts": [
+    {
+      "id": "7cb9f2c9fbd9",
+      "text": "The design canvas render never drops a UX map link silently (from pml-web, after its commit 2491965 reworded scenario steps): rewriting ux/ux.json dropped 15 showsSteps links whose step ids changed, so Create Order Ticket never reached its done state (PROMO30 vanished) and 17 actions stopped changing their screen. A step whose id changed is re-linked by identity or story/scenario/position, or kept and reported stale with its old id; a link to a deleted story may go but is named in the result. The 'story Install Esim not loaded' warning appears in the render's result, not only its log.",
+      "steps": [
+        {
+          "text": "Reproduce on pml-web before its hand fix (2491965's parent): find where the canvas render rewrites ux.json's showsSteps and why a changed step id drops the link",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: a reworded step keeps its showsSteps link (by step identity, else story/scenario/position); one that cannot be matched is kept and reported stale with its old id",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the re-link; a link to a deleted story is dropped and named in the render's result",
+          "state": "pending"
+        },
+        {
+          "text": "The render's result carries its warnings (story not loaded, links re-linked, stale or dropped), not only its log",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web (the 3 Create Customer links it left out)",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

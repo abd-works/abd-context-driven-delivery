@@ -1,0 +1,28 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-05T08:00:45.783671+00:00",
+  "prompts": [
+    {
+      "id": "de2ae70dd858",
+      "text": "A whiteboard render writes its board itself from the saved batch file (from pml-web): render to whiteboard tells the agent to send its batches with an ArtifactData tool a sub-agent lacks; db_write needs every document's stored version and takes 50 operations a call, and src-model.whiteboard's batches hold 185 operations including a 189 KB copy of src-model.md. Batch file: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\7473be23eb6d9194\\762101da-1f3d-4615-b612-13923fec9b3a\\scratchpad\\board-batches\\src-model.whiteboard.render.json; board https://claude.ai/artifact/Kkb1tsVZtqrgueXYcoUn3M",
+      "steps": [
+        {
+          "text": "Read how render to whiteboard hands over its batches and what publish_board does today",
+          "state": "pending"
+        },
+        {
+          "text": "Decide the path: the render or a publish_board tool sends the saved batches to the board itself",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec, then the fix",
+          "state": "pending"
+        },
+        {
+          "text": "Push, repin stable, tell pml-web",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}
