@@ -45,6 +45,6 @@ class GraphSources:
         folder = graph.scope.folder
         if folder is None:
             return []
-        found = {path for practice in graph.practices.chosen for path in practice.reading.candidate_files(practice.reading.in_graph.source_root_path or folder)}
+        found = {path for practice in graph.practices.chosen for path in practice.reading.files_read(practice.reading.in_graph.source_root_path or folder)}
         found.update(path for overlay in self.overlays for path in overlay.candidate_files(folder))
         return sorted(found)

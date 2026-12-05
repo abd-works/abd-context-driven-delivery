@@ -262,16 +262,19 @@ class _UxMapFiles:
         return _UxMapFile(os.path.relpath(path.resolve(), self._reading.root.resolve()).replace("\\", "/"), format[1], format[0])
 
     def _candidates(self, root: Path) -> list[Path]:
-        """Each file under root with an ending some format reads, in a fixed order."""
+        """Each file under root, or under the folders the reading takes files from, with an ending some format reads,
+        in a fixed order."""
         suffixes = self.suffixes
-        edited = self._reading.graph.scope.edited_files
+        scope = self._reading.scope
+        edited = scope.edited_files
         if edited is not None:
             named = (path.resolve() for path in edited)
             return sorted(path for path in named if path.suffix.lower() in suffixes and root in path.parents)
-        found: list[Path] = []
-        for folder, folders, names in os.walk(root):
-            folders[:] = [name for name in folders if name == _CONTEXT_FOLDER or not skips_folder(name)]
-            found.extend(Path(folder) / name for name in names if Path(name).suffix.lower() in suffixes)
+        found: set[Path] = set()
+        for top in scope.roots(root):
+            for folder, folders, names in os.walk(top):
+                folders[:] = [name for name in folders if name == _CONTEXT_FOLDER or not skips_folder(name)]
+                found.update(Path(folder) / name for name in names if Path(name).suffix.lower() in suffixes)
         return sorted(found)
 
     def format_of(self, path: Path) -> tuple[UxMap, str] | None:

@@ -12,6 +12,12 @@ from harness.graph.skipped_folders import SKIPPED_FOLDERS, scanned_files
 _REFRESH_SKIPPED_FOLDERS = SKIPPED_FOLDERS - {".context"}
 
 
+def lies_under(path: Path, folders: Iterable[Path]) -> bool:
+    """Whether path is one of folders or lies under one; every path does when there are none."""
+    named = list(folders)
+    return not named or any(folder == path or folder in path.parents for folder in named)
+
+
 class LoadScope:
     """The folder one load or refresh reads, and the files it is limited to: every source file under the folder for a
     load of the whole working copy, or only the files a call names, for a load of the files being edited or a refresh.
@@ -20,8 +26,11 @@ class LoadScope:
     holding those. A refresh names a file that is gone so that its nodes drop, and a folder so that the nodes of every
     file no longer under it drop; only the files still there are read."""
 
-    def __init__(self, folder: Path | None, named: Iterable[Path] | None = None, over_whole: bool = False) -> None:
+    def __init__(self, folder: Path | None, named: Iterable[Path] | None = None, over_whole: bool = False, under: Iterable[Path] = ()) -> None:
         self.folder = folder
+        # The folders a whole read scans in place of the folder, for a practice its session names folders for; none
+        # when it scans the whole folder.
+        self.under = list(under)
         # Whether the read stands on a graph of the whole working copy: a load of it, or a refresh of named files in it.
         # A load of named files alone (`graph.load_files`) does not, so links across practices cannot be judged there.
         self.over_whole = named is None or over_whole
@@ -60,11 +69,31 @@ class LoadScope:
         """This scope naming files as well: the files a practice reads together with the ones a refresh names."""
         return LoadScope(self.folder, [*(self.named or []), *files], over_whole=self.over_whole)
 
+    def within(self, folders: list[Path]) -> LoadScope:
+        """This scope as a practice that reads only under folders reads it, each absolute: a whole read scans those
+        folders in place of the whole folder, and a read of named files takes only those under them. This scope itself
+        when folders is empty."""
+        if not folders:
+            return self
+        inside = None if self.named is None else [path for path in self.named if lies_under(path, folders)]
+        return LoadScope(self.folder, inside, over_whole=self.over_whole, under=folders)
+
     def source_files(self, root: Path, suffixes: set[str]) -> list[Path]:
-        """The files with these suffixes under root; only the edited ones when the scope names files."""
+        """The files with these suffixes under root, or under the folders the scope keeps to; only the edited ones when
+        the scope names files."""
         if self.edited_files is None:
-            return scanned_files(root, suffixes)
+            return sorted({path for folder in self.roots(root) for path in scanned_files(folder, suffixes)})
         return [path for path in self.edited_files if path.suffix.lower() in suffixes]
+
+    def roots(self, root: Path) -> list[Path]:
+        """The folders a whole read under root walks: root itself, when the scope keeps to no folder or to root or a
+        folder above it, else each folder the scope keeps to that lies under root, leaving out one inside another, so no
+        file is walked twice."""
+        top = Path(root).resolve()
+        if lies_under(top, self.under):
+            return [root]
+        inside = [folder for folder in self.under if lies_under(folder, [top])]
+        return [folder for folder in inside if not any(other in folder.parents for other in inside)]
 
     @property
     def folders(self) -> list[Path] | None:

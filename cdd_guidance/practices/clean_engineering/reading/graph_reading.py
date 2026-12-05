@@ -228,7 +228,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()
-        self.keep_code_measures(list(self.graph.scope.edited_files or []))
+        self.keep_code_measures(list(self.scope.edited_files or []))
         self._exempt_test_code()
 
     def _exempt_test_code(self) -> None:
@@ -425,8 +425,7 @@ class ModelDocuments:
     def read(self) -> None:
         """Read the documents of the folders in scope. A refresh reads only some documents, so the models the others
         describe stay; a whole load reads them all again."""
-        graph = self._reading.graph
-        if graph.scope.edited_files is None or not self._read:
+        if self._reading.scope.edited_files is None or not self._read:
             self._models = {}
             self._documents_read.forget()
         self._read = True
@@ -492,9 +491,9 @@ class ModelDocuments:
     def _files(self) -> list[Path]:
         """Each scoped folder's and each of its parents' ``.context/*-model.md``, up to the root, as the graph's scope
         names them. ``.context`` is a skipped folder, so the code scan never reaches them."""
-        graph = self._reading.graph
-        edited = graph.scope.edited_files
-        folders = self._every_folder() if edited is None else {self._root, *(graph.scope.folders or [])}
+        scope = self._reading.scope
+        edited = scope.edited_files
+        folders = self._every_folder() if edited is None else {folder for folder in (self._root, *(scope.folders or [])) if self._reading.reads(folder)}
         named = {path for path in (edited or []) if path.name.endswith(MODEL_DOCUMENT_ENDING)}
         found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}")} | named
         return sorted(document for document in found if not self._read_by_another_practice(document))
@@ -506,8 +505,10 @@ class ModelDocuments:
         return any(practice is not own and practice.reading.reads_model_document(document) for practice in held)
 
     def _every_folder(self) -> set[Path]:
+        """Every folder under the folders the practice takes files from, or under the root."""
         folders = set()
-        for dirpath, dirnames, _files in os.walk(self._root):
-            dirnames[:] = [name for name in dirnames if not skips_folder(name)]
-            folders.add(Path(dirpath))
+        for top in self._reading.scope.roots(self._root):
+            for dirpath, dirnames, _files in os.walk(top):
+                dirnames[:] = [name for name in dirnames if not skips_folder(name)]
+                folders.add(Path(dirpath))
         return folders

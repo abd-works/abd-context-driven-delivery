@@ -70,7 +70,7 @@ class CodeRead:
         self._root = Path(reading.in_graph.source_root)
         report_progress("clean_engineering · folders")
         self._folders = CodeFolders(reading)
-        self._files = reading.graph.scope.source_files(self._root, reading.practice.formats.suffixes)
+        self._files = reading.scope.source_files(self._root, reading.practice.formats.suffixes)
         # The module of each file this read tried, by its resolved path; none for a file that does not parse.
         self._tried: dict[Path, Module | None] = {}
         self._modules: dict[Path, Module] = {}
@@ -165,7 +165,7 @@ class OutsideScope:
     """
 
     def __init__(self, reading: "GraphReading", parsed: list[Path]) -> None:
-        self._graph = reading.graph
+        self._scope = reading.scope
         self._in_graph = reading.in_graph
         self._test_code = reading.test_code
         self._root = Path(reading.in_graph.source_root)
@@ -197,12 +197,13 @@ class OutsideScope:
         return names
 
     def _files(self) -> list[Path]:
-        if self._graph.scope.edited_files is None:
+        if self._scope.edited_files is None:
             return []
         held = {node.source.file for node in folders_of(self._in_graph)}
         return [
             path
-            for path in scanned_files(self._root, self._suffixes)
+            for top in self._scope.roots(self._root)
+            for path in scanned_files(top, self._suffixes)
             if path not in self._parsed and path.parent.relative_to(self._root).as_posix() not in held
         ]
 
@@ -516,7 +517,8 @@ class CodeFolders:
         self._test_code = reading.test_code
         self._root = Path(self._in_graph.source_root)
         self._suffixes = reading.practice.formats.suffixes
-        self._modules: dict[str, Module] = self._found(self._graph.scope.folders)
+        self._scope = reading.scope
+        self._modules: dict[str, Module] = self._found(self._scope.folders)
         self._nodes: "dict[str, Node]" = {}
         self._imports: dict[str, list[str]] = {relative: [] for relative in self._modules}
 
@@ -651,17 +653,19 @@ class CodeFolders:
         return ""
 
     def _found(self, scope: list[Path] | None) -> dict[str, Module]:
-        """Each folder read, by its path from the root: the folders of the scope, or every folder under the root."""
+        """Each folder read, by its path from the root: the folders of the scope, or every folder under the folders the
+        practice takes files from, or under the root."""
         if scope is not None:
             found = {folder.relative_to(self._root).as_posix(): self._folder_module(folder, os.listdir(folder)) for folder in scope}
             return {relative: module for relative, module in found.items() if module is not None}
         folders: dict[str, Module] = {}
-        for dirpath, dirnames, filenames in os.walk(self._root):
-            dirnames[:] = [name for name in dirnames if not skips_folder(name)]
-            folder = Path(dirpath)
-            module = self._folder_module(folder, filenames) if folder != self._root else None
-            if module is not None:
-                folders[folder.relative_to(self._root).as_posix()] = module
+        for top in self._scope.roots(self._root):
+            for dirpath, dirnames, filenames in os.walk(top):
+                dirnames[:] = [name for name in dirnames if not skips_folder(name)]
+                folder = Path(dirpath)
+                module = self._folder_module(folder, filenames) if folder != self._root else None
+                if module is not None:
+                    folders[folder.relative_to(self._root).as_posix()] = module
         return folders
 
     def _folder_module(self, folder: Path, filenames: list[str]) -> Module | None:
