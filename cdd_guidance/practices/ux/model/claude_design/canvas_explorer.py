@@ -48,7 +48,7 @@ class ExplorerScenario:
         reading that row's values; any other scenario as itself."""
         if not self.rows:
             return [PlayedScenario(self, self.name, self.groups)]
-        return [PlayedScenario(self, self._row_name(row, values), tuple(filled(group, values) for group in self.groups))
+        return [PlayedScenario(self, self._row_name(row, values), tuple(filled(group, values) for group in self.groups), values)
                 for row, values in self.rows]
 
     def _row_name(self, row: str, values: dict) -> str:
@@ -58,11 +58,17 @@ class ExplorerScenario:
 @dataclass(frozen=True)
 class PlayedScenario:
     """One scenario the explorer plays on a screen: the scenario it lists (*listed*), the name the screen loads it by,
-    and its step groups as the reader sees them."""
+    its step groups as the reader sees them, and the values of the Examples row it plays (*values*, none when it is no
+    outline)."""
 
     listed: ExplorerScenario
     name: str
     groups: tuple
+    values: Optional[dict] = None
+
+    def examples_in(self, index: int) -> List[List[str]]:
+        """For each line of the step group at index, the example values the row fills into its placeholders."""
+        return [_named(line, self.values or {}) for line in self.listed.groups[index].split("\n")] if index < len(self.listed.groups) else []
 
 
 # A placeholder an outline's steps name a column of its Examples table by: {column}, ${column} or <column>.
@@ -74,9 +80,21 @@ def filled(text: str, values: dict) -> str:
     outline's row as ``${row.example}`` or ``${row.iccid.example}``: the row's column, or the example it holds, so
     ``row.`` and a trailing ``.example`` read as the column too."""
     def value(match: re.Match) -> str:
-        column = _column_of(next(part for part in match.groups() if part is not None).strip(), values)
-        return str(values[column]) if column in values else match.group(0)
+        found = _filling(match, values)
+        return match.group(0) if found is None else found
     return _PLACEHOLDER.sub(value, text)
+
+
+def _named(text: str, values: dict) -> List[str]:
+    """The values text's placeholders are filled with, in its order: the example values it names."""
+    found = (_filling(match, values) for match in _PLACEHOLDER.finditer(text))
+    return [value for value in found if value is not None and value.strip()]
+
+
+def _filling(match: re.Match, values: dict) -> Optional[str]:
+    """The value a placeholder is filled with; none when it names no column of values."""
+    column = _column_of(next(part for part in match.groups() if part is not None).strip(), values)
+    return str(values[column]) if column in values else None
 
 
 def _column_of(placeholder: str, values: dict) -> str:
