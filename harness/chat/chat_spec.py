@@ -51,6 +51,15 @@ def _titled(title: str) -> str:
     return json.dumps({"type": "custom-title", "customTitle": title, "sessionId": CHAT})
 
 
+def _running(claude_config: Path, chat: str, pid: int | None = None, padding: str = "") -> None:
+    """Record chat as an open chat, as Claude Code records each chat process while it runs: this process by default,
+    which runs; padding is what Claude Code sometimes leaves after the record."""
+    sessions = claude_config / "sessions"
+    sessions.mkdir(exist_ok=True)
+    pid = pid or os.getpid()
+    (sessions / f"{pid}-{chat}.json").write_text(json.dumps({"pid": pid, "sessionId": chat}) + padding, encoding="utf-8")
+
+
 def _prompt_of(link: str) -> str:
     """The prompt a new chat's link fills in."""
     return parse_qs(urlsplit(link).query)["q"][0]
@@ -66,6 +75,7 @@ with description("a chat") as self:
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.claude_config)
         CLOCK[0] = 1000.0
         Chat.clock = staticmethod(lambda: CLOCK[0])
+        _running(self.claude_config, CHAT)
 
     with after.each:
         Chat.kept_messages = KEPT_MESSAGES
@@ -144,21 +154,19 @@ with description("a chat") as self:
 
         with context("that has checked in again"):
             with before.each:
+                _running(self.claude_config, "damaged-chat")
                 Chat.load("damaged-chat").check_in(is_busy=False, name="repo · second words")
 
             with it("should list the chat again"):
                 expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT, "damaged-chat"]))
 
-    # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, 1,900 on one machine, and every board
-    # reading parsed each one's state to find the few connected.
-    with context("with many chats that checked in long ago, beside one checking in now"):
+    # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, and every board reading parsed each
+    # one's state to find the few open. A chat the person archived or closed has no Claude Code process any more.
+    with context("with many chats archived, beside one open"):
         with before.each:
             Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
-            long_ago = time.time() - 3600
             for number in range(GONE_CHATS):
-                gone = Chat.load(f"gone-{number}")
-                gone.check_in(is_busy=False, name="old words")
-                os.utime(self.chats / f"gone-{number}" / STATE_FILE, (long_ago, long_ago))
+                Chat.load(f"archived-{number}").check_in(is_busy=False, name="old words")
             self.read = []
             self.reading = patch.object(JsonFile, "read", _noting_reads(self.read, JsonFile.read))
             self.reading.start()
@@ -166,12 +174,23 @@ with description("a chat") as self:
         with after.each:
             self.reading.stop()
 
-        with it("should list the one checking in now"):
+        with it("should list the open one"):
             expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
 
         with it("should read the state of that one alone"):
-            Chats.load().list()
+            [chat.name for chat in Chats.load().list()]
             expect(self.read).to(equal([CHAT]))
+
+    # Claude Code can leave a chat's record behind when its process ends without closing, and pad a record after it.
+    with context("with a chat whose record outlived its process, beside an open one whose record is padded"):
+        with before.each:
+            _running(self.claude_config, "padded-chat", padding="\x00\x00   ")
+            _running(self.claude_config, "ended-chat", pid=2**31 - 2)
+            for chat in ["padded-chat", "ended-chat"]:
+                Chat.load(chat).check_in(is_busy=False, name="words")
+
+        with it("should list the open ones alone"):
+            expect([chat.id for chat in Chats.load().list()]).to(equal(["padded-chat"]))
 
     # (S) Chat --> Check In With Board
     with context("that has checked in"):
@@ -214,7 +233,9 @@ with description("a chat") as self:
                 with before.each:
                     transcript = self.projects / "C--dev-repo" / f"{CHAT}.jsonl"
                     transcript.write_text(transcript.read_text(encoding="utf-8") + _titled("Renamed review") + "\n", encoding="utf-8")
-                    os.environ["CLAUDE_CONFIG_DIR"] = tempfile.mkdtemp(prefix="claude-config-moved-")
+                    moved = Path(tempfile.mkdtemp(prefix="claude-config-moved-"))
+                    os.environ["CLAUDE_CONFIG_DIR"] = str(moved)
+                    _running(moved, CHAT)
                     CLOCK[0] += 31
                     Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
 
@@ -234,12 +255,12 @@ with description("a chat") as self:
                 Chat.load(CHAT).send("fill", "Comment on ticket main: send me")
                 expect(_said(Chat.load(CHAT).check_in(is_busy=False))).to(equal([("fill", "Comment on ticket main: send me")]))
 
-        with context("that has gone quiet"):
+        with context("that has gone quiet while it is still open"):
             with before.each:
                 CLOCK[0] += CHAT_GONE_SECONDS
 
-            with it("should not be listed"):
-                expect(Chats.load().list()).to(be_empty)
+            with it("should still be listed"):
+                expect([chat.id for chat in Chats.load().list()]).to(equal([CHAT]))
 
             with it("should refuse a command sent to it"):
                 expect(lambda: Chat.load(CHAT).send("fill", "a comment")).to(raise_error(ChatNotConnectedError))

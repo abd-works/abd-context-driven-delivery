@@ -18,6 +18,7 @@ from harness.installation.data_class import data_field, identity, language_adapt
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
 from harness.mcp.tool_calls import SLOW_CALLS, HeldCall
+from harness.process.claude_chat_process import OpenChats
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
@@ -281,26 +282,14 @@ class Chats:
     @agent_tool
     @noSessionLog
     def list(self) -> list[Chat]:
-        """List the chats whose cdd-board mod has checked in lately: each one's id, the title the app shows for it, and whether a turn is running."""
-        chats = [Chat(folder) for folder in self._checked_in_lately()]
-        return [chat for chat in chats if chat.is_connected]
+        """List the chats open in Claude Code whose cdd-board mod has checked in: each one's id, the title the app shows for it, and whether a turn is running."""
+        return [Chat(folder) for folder in self._open_folders()]
 
-    def _checked_in_lately(self) -> list[Path]:
-        """The folders of the chats whose state file was written within the time a chat may go without checking in.
-        The folder keeps one for every chat that ever checked in, thousands on a machine used for weeks, and a chat
-        checks in by writing its state, so the file's modified time rules out one long gone without reading it (#137)."""
-        if not self._folder.is_dir():
-            return []
-        since = time.time() - CHAT_GONE_SECONDS
-        with os.scandir(self._folder) as entries:
-            folders = sorted(Path(entry.path) for entry in entries if entry.is_dir())
-        return [folder for folder in folders if self._written_since(folder / STATE_FILE, since)]
-
-    def _written_since(self, state: Path, since: float) -> bool:
-        try:
-            return state.stat().st_mtime >= since
-        except FileNotFoundError:
-            return False
+    def _open_folders(self) -> list[Path]:
+        """The folders of the open chats that have checked in. The folder keeps one for every chat that ever checked in,
+        and a chat the person archived or closed has no Claude Code process, so only the open ones are read (#137)."""
+        folders = (self._folder / chat for chat in OpenChats().ids())
+        return sorted(folder for folder in folders if (folder / STATE_FILE).is_file())
 
     @mcp
     @agent_tool
