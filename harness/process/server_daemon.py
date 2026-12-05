@@ -44,6 +44,19 @@ class ServerDidNotStart(Exception):
         self.daemon = daemon
 
 
+class ServerFolderMissing(Exception):
+    """A server's folder to run in is gone, such as a checkout a cdd home still serves after it was deleted, so it
+    cannot be started; Windows would refuse the start with a WinError 267 naming no folder."""
+
+    def __init__(self, daemon: ServerDaemon, folder: Path) -> None:
+        super().__init__(
+            f"{daemon} was not started: the folder it runs in, {folder}, no longer exists; serve a checkout that exists "
+            "by running `python scripts/install.py --pin-runtime` or `--serve-from-checkout` from it"
+        )
+        self.daemon = daemon
+        self.folder = folder
+
+
 class ServerDaemon(ABC):
     """A server that keeps running past the command that started it, on the one port it may hold, with its output in a
     capped log file, such as the hook daemon of a checkout and the one cdd server. `running()` asks it who it is;
@@ -94,11 +107,16 @@ class ServerDaemon(ABC):
 
     def spawn(self) -> RunningProcess:
         """Start the server in the background, past the caller, with its output in its log; a log that reached its size
-        starts again, its earlier output kept in its previous file."""
+        starts again, its earlier output kept in its previous file. A server whose folder to run in is gone is not
+        started (*ServerFolderMissing*)."""
+        folder = self._folder()
+        if not Path(folder).is_dir():
+            self.log.write_line(f"not starting {self}: the folder it runs in, {folder}, no longer exists")
+            raise ServerFolderMissing(self, Path(folder))
         self.log.path.parent.mkdir(parents=True, exist_ok=True)
         self.log.roll_when_full()
         with open(self.log.path, "a", encoding="utf-8") as output:
-            return BackgroundStart(output).run(self._command(), self._folder(), self._environment())
+            return BackgroundStart(output).run(self._command(), folder, self._environment())
 
     @abstractmethod
     def _command(self) -> list[str]:

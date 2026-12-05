@@ -11,7 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import RunningProcess
-from harness.process.server_daemon import RunningServer, ServerDaemon, ServerDidNotStart
+from harness.process.server_daemon import RunningServer, ServerDaemon, ServerDidNotStart, ServerFolderMissing
 
 
 # The process ids the doubles name: the server already running, and the one a start spawns.
@@ -167,3 +167,41 @@ with description("a running server") as self:
 
     with it("should say nothing of a folder when it names none, as a server of an older layout does"):
         expect(RunningServer(RunningProcess(0)).serves).to(be_none)
+
+
+class _DaemonOfAGoneFolder(ServerDaemon):
+    """A server whose folder to run in is gone, such as a checkout a cdd home still serves after it was deleted; its
+    start is the real one, so a start that got as far as running the command would run a real process."""
+
+    def __init__(self, log: CappedLogFile, folder: Path) -> None:
+        super().__init__(_Port(None), log)
+        self._gone = folder
+
+    def __str__(self) -> str:
+        return "the double server"
+
+    def running(self) -> RunningServer | None:
+        return None
+
+    def _command(self) -> list[str]:
+        raise AssertionError("a server whose folder is gone must not be run")
+
+    def _folder(self) -> Path:
+        return self._gone
+
+    def _environment(self) -> dict[str, str]:
+        return dict(os.environ)
+
+
+# Windows refused the start with "NotADirectoryError: [WinError 267]", which names no folder (Crate-04).
+with description("a long-running server whose folder to run in no longer exists") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="server-daemon-"))
+        self.gone = self.folder / "deleted-checkout"
+        self.daemon = _DaemonOfAGoneFolder(CappedLogFile(self.folder / "server.log"), self.gone)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should refuse to start it, naming the folder that is gone"):
+        expect(lambda: self.daemon.ensure()).to(raise_error(ServerFolderMissing, contain(str(self.gone))))
