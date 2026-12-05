@@ -157,3 +157,32 @@ with description("the story map files a Discovery session lists while its other 
     with context("with markdown then left out for the story map alone"):
         with it("should list its draw.io file still and say the diagram chosen leaves out its markdown"):
             expect(self.markdown_left_out).to(equal({"markdown": (False, ["diagram"]), "drawio": (True, [])}))
+
+
+# Found while working card d774c781981d: generate_spec's "two fidelities TDD supplements" ran for minutes. A code fidelity
+# rooted at the repository's top named its root "" from the top, so its search pattern began "/**/", which a search
+# reads as the top of the drive, and walked the whole disk from there.
+with description("the code a fidelity that writes a folder for each module lists in a session working at the repository's top") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-")).resolve()
+        (self.repo / ".git").mkdir()
+        (self.repo / "shop").mkdir()
+        (self.repo / "shop" / "basket.py").write_text("class Basket:\n    pass\n", encoding="utf-8")
+        Sessions(self.repo).switch("alpha", self.repo, create=True)
+        self.session = Sessions(self.repo).current()
+
+    with after.all:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self.home.close()
+
+    with it("should search for it under the repository, never from the top of the drive"):
+        from unittest.mock import patch
+
+        from space.session.files.session_files import SessionFiles
+
+        searched = []
+        original = SessionFiles.find_each
+        with patch.object(SessionFiles, "find_each", lambda files, patterns: searched.extend(patterns := list(patterns)) or original(files, patterns)):
+            self.session.practice("ddd").fidelities["tactics"].session_output.written.files()
+        expect([pattern for pattern in searched if pattern.startswith("/")]).to(equal([]))

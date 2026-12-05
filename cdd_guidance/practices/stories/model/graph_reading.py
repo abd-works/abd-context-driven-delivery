@@ -32,7 +32,7 @@ from cdd_guidance.practices.stories.model.step_lines import StepLines
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -203,6 +203,16 @@ class StoriesReading(PracticeReading):
         if is_story_map_file(path) or path.name.endswith(STORY_FILE_SUFFIXES) or path.name in THIN_SLICING_FILES:
             return True
         return any(reader.is_story_file(path.as_posix()) for reader in self._story_files().code_readers)
+
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds, told by each file's name and place without
+        listing its candidate files: a folder; or, under the folders it reads, a story map, a thin slice, a file
+        scenarios are written in, a story test in a code format it reads, or a story map saved as JSON. Any other file,
+        such as a session's grill-answers.md in a ``.context``, it reads none of (#140)."""
+        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file))) for file in files)
+
+    def _may_read_file(self, file: Path) -> bool:
+        return self._is_story_file(file) or may_hold_scenarios(file) or file.name == STORY_GRAPH_FILE
 
     def _story_files(self, on_file=None):
         """The story maps and story tests under the practice's root, each node naming its file from the root."""

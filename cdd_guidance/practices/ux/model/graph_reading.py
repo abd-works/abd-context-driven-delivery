@@ -109,6 +109,13 @@ class UxReading(PracticeReading):
         screens; another markdown file or board is another practice's."""
         return _UxMapFiles(self).format_of(Path(file)) is not None
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds: a folder; or, under the folders it reads, a file
+        one of its formats reads as a UX map, told by the file's name and text (``reads_map_file``), or a map's graph
+        slice. A file that held a map before is read again whatever this says. Any other file, such as a session's
+        grill-answers.md, it reads none of (#140)."""
+        return any(Path(file).is_dir() or (self.reads(file) and (Path(file).name in _SLICE_FILE_NAMES or self.reads_map_file(Path(file)))) for file in files)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root, in a ``.context`` or not, with an ending one of the practice's map formats reads: each
         is read to see whether it holds a UX map."""

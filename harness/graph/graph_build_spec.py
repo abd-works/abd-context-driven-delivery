@@ -89,6 +89,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         (self.folder / ".context").mkdir()
         (self.folder / ".context" / "bounded-context-map.drawio").write_text('<mxfile><diagram name="Contexts"/></mxfile>\n', encoding="utf-8")
         (self.folder / ".context" / "story-map.md").write_text("# Story Map\n", encoding="utf-8")
+        (self.folder / ".context" / "story-map.drawio").write_text('<mxfile><diagram name="Story Map"/></mxfile>\n', encoding="utf-8")
         (self.folder / "src").mkdir()
         (self.folder / "src" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
         (self.folder / "notes.txt").write_text("nothing a practice reads\n", encoding="utf-8")
@@ -104,14 +105,22 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         self.read.clear()
 
     with context("that names a drawio diagram, as a render writes one"):
-        with it("reads again only the practices that read diagrams and those that read after them, never Clean Engineering's code"):
+        # Issue #140: a bounded-context map's drawing is no story map and no UX board, and DDD reads a drawing beside
+        # its map only when asked for it, once written since, so no practice reads it again.
+        with it("reads again no practice that does not read that diagram, never Clean Engineering's code"):
             self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")], apart=False)
+            expect(self.read).to(equal([]))
+
+    with context("that names a story map drawn as a drawio diagram, as a render writes one"):
+        with it("reads again Stories, which reads it, and those that read after it, never Clean Engineering's code"):
+            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")], apart=False)
             expect(self.read).to(equal(["stories", "ux"]))
 
     with context("that names a story map in a .context, as a render of the map reads it first"):
-        with it("reads again the practices that read the map's documents and those that read after them, never Clean Engineering's code"):
+        # Issue #140: DDD reads no story map, so a refresh of one no longer reads DDD's documents again.
+        with it("reads again the practices that read the map and those that read after them, never Clean Engineering's code or DDD's documents"):
             self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
-            expect(self.read).to(equal(["ddd", "stories", "ux"]))
+            expect(self.read).to(equal(["stories", "ux"]))
 
     with context("that names a code file"):
         with it("reads again Clean Engineering and every practice that reads after it"):

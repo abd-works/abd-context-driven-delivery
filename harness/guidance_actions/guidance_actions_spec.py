@@ -651,11 +651,19 @@ with description("a guidance action that wrote files"):
         expect(GuidanceAction(session=self.session).graph).to(be(self.session.graph))
 
 
+class _ReadsEverything:
+    """The reads of a graph that a refresh of any file would change."""
+
+    def holds_none_of(self, files) -> bool:
+        return False
+
+
 class _RecordingGraph:
     """A session's graph that records the call each refresh was made for, which says where the build runs."""
 
     def __init__(self) -> None:
         self.refreshed_for: list = []
+        self.reads = _ReadsEverything()
 
     def refresh(self, paths, call) -> None:
         self.refreshed_for.append(call)

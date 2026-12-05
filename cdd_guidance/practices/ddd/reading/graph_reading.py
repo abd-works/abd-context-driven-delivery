@@ -399,6 +399,18 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         extended = self.practice.working_set.extended
         return {**super().own_graph_checks(), **(extended.reading.graph_checks if extended is not None else {})}
 
+    def may_read(self, files: list[Path]) -> bool:
+        """Whether a read of files may change what the practice holds, told by each file's name and place without
+        listing its candidate files: a folder; or, under the folders it reads, a bounded context's document, a domain
+        model or a bounded-context map. Its classes come from Clean Engineering's reading of code, which it reads after,
+        so a code file reaches it through that practice; a drawing beside a document it reads is read when asked for, once
+        written since (``drawings``). Any other document in a ``.context``, such as a story map or a session's
+        grill-answers.md, it reads none of (#140)."""
+        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file))) for file in files)
+
+    def _may_read_file(self, file: Path) -> bool:
+        return file.parts[-2:] == BOUNDED_CONTEXT_MARKER.parts or self.describes_the_domain(file)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every document in a ``.context`` under root: each bounded context's ``bounded-context.md``, the domain models
         and bounded-context maps, and the module cards whose words are facts of each context and aggregate. Its classes
