@@ -16,6 +16,9 @@ section: body
 ---
 
 # (E) Map Work Into Knowledge Graph <!-- id:ep-9vn70f -->
+
+On the map: [Map Work Into Knowledge Graph](../story-map.md#e-map-work-into-knowledge-graph)
+
 ## (E) Record Graph Changes <!-- id:ep-0kna5g -->
 
 Requested (record-every-change-to-the-graph.md, 2026-11-22, merged with Review Proposed Map Changes on 2026-11-30): one delta for each change to the graph, seen before it is applied and recorded after.
@@ -45,24 +48,44 @@ Intended (What it makes possible: a quick scan, impact on quality, provenance, t
 Intended (A rule that waits on this, decided 2026-11-22): a module that many others import and that also changes often is reported with both counts, its change count read from the change records.
 
 # (E) Explore Stories In Story UI <!-- id:ep-tx6s91 -->
+
+On the map: [Explore Stories In Story UI](../story-map.md#e-explore-stories-in-story-ui)
+
 ## (E) Read Classes In Class Boxes <!-- id:ep-8id69f -->
+
+On the map: [Read Classes In Class Boxes](../story-map.md#e-read-classes-in-class-boxes)
 
 ### (S:system) Story Explorer --> Read Class Box Links From Graph Edges <!-- id:st-tpumzo -->
 
 Intended (Read Links From The Graph): a story's classes, screens and bounded contexts come from the graph's `specifiedBy`, `invokes` and `shownOn` edges, not from the markdown links of step terms alone (`class_cards.py` today), so a class a scenario's code calls shows even without a linked term, and every view shows the same links. Only the edges needed are exported.
 
 # (E) Build Design Canvas Screens <!-- id:ep-7cnldi -->
+
+On the map: [Build Design Canvas Screens](../story-map.md#e-build-design-canvas-screens)
+
 ## (E) Draw Linked Models On The Canvas <!-- id:ep-x4ct44 -->
 
+On the map: [Draw Linked Models On The Canvas](../story-map.md#e-draw-linked-models-on-the-canvas)
+
 ### (S) Person --> See The Classes A Scenario Touches <!-- id:st-tdher4 -->
+
+On the map: [See The Classes A Scenario Touches](../story-map.md#s-person----see-the-classes-a-scenario-touches)
+
 ### (S) Person --> See The Stories That Exercise A Class <!-- id:st-xdm2lm -->
 
+On the map: [See The Stories That Exercise A Class](../story-map.md#s-person----see-the-stories-that-exercise-a-class)
+
 # (E) Review Generated Work In File Viewer <!-- id:ep-cetvsv -->
+
+On the map: [Review Generated Work In File Viewer](../story-map.md#e-review-generated-work-in-file-viewer)
+
 ## (E) Explore Graph In Files App <!-- id:ep-i33ekp -->
 
-### (S) Person --> Explore Stories And Files The Same Way <!-- id:st-qpxavh -->
+On the map: [Explore Graph In Files App](../story-map.md#e-explore-graph-in-files-app)
 
-Intended (One Component For The Story Explorer And The File Viewer): the story explorer and the Files app's file viewer filter, link and fold classes, members, stories, scenarios and steps the same way, because they are one component. To decide: which of the two becomes it, and whether the design canvas page (`explorer.dc.html`) uses it or keeps its own copy.
+### (S) Person --> Filter And Fold Graph In File Viewer <!-- id:st-qpxavh -->
+
+Intended (One Component For The Story Explorer And The File Viewer): in the Files app's file viewer, a person filters, follows links between and folds classes, members, stories, scenarios and steps, and sees what the story explorer shows for the same nodes. Building one component behind both views is how this gets done, and which of the two becomes it, and whether the design canvas page (`explorer.dc.html`) uses it, is a design choice for that work, not part of the story.
 
 ---
 
