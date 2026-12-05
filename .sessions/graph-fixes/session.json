@@ -18,19 +18,25 @@
         "ia": {
           "roots": [
             "cdd_guidance/practices/ux/model/claude_design",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "harness/files_app",
+            "harness/graph"
           ]
         },
         "mockup": {
           "roots": [
             "cdd_guidance/practices/ux/model/claude_design",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "harness/files_app",
+            "harness/graph"
           ]
         },
         "front_end_code": {
           "roots": [
             "cdd_guidance/practices/ux/model/claude_design",
-            "cdd_guidance/practices/stories/app"
+            "cdd_guidance/practices/stories/app",
+            "harness/files_app",
+            "harness/graph"
           ]
         }
       }
