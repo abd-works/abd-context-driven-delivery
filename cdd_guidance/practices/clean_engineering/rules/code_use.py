@@ -86,11 +86,11 @@ class CodeUse:
 
     def unused_classes(self) -> list[Node]:
         """The classes nothing uses, which use nothing, and which no call the read could not join may use."""
-        return [node for node in self.classes if not self._is_used(node) and not self._may_be_used_unseen(node)]
+        return [node for node in self.classes if id(node) not in self._used_classes and not self._may_be_used_unseen(node)]
 
     def classes_unseen_calls_may_use(self) -> list[Node]:
         """The classes nothing the graph sees uses, which a call the read could not join may use."""
-        return [node for node in self.classes if not self._is_used(node) and self._may_be_used_unseen(node)]
+        return [node for node in self.classes if id(node) not in self._used_classes and self._may_be_used_unseen(node)]
 
     def unused_operations(self) -> list[Node]:
         """The public operations nothing calls, of classes that are used, which no call the read could not join may
@@ -113,7 +113,7 @@ class CodeUse:
         another class beside inheritance, and which no way of the project's reaches, with the classes of its family it
         extends or is extended by. A class a registry, a publishing decorator or another way reaches is held by the
         framework that reaches it, so it stands alone by design."""
-        used = [node for node in self.classes if self._is_used(node)]
+        used = [node for node in self.classes if id(node) in self._used_classes]
         return [(node, self._family(node)) for node in used if not any(self._related(member) or id(member) in self._reached_classes for member in [node, *self._family(node)])]
 
     def one_class_packages(self) -> list[tuple[Node, Node]]:
@@ -170,6 +170,13 @@ class CodeUse:
     @cached_property
     def _class_set(self) -> set[Node]:
         return set(self.classes)
+
+    @cached_property
+    def _used_classes(self) -> set[int]:
+        """The production classes in use (``_is_used``), by their ids, worked out once for each class: every operation of
+        a class asks whether its class is used, and working it out again for each would grow with the square of a
+        class's operations (Flick-2)."""
+        return {id(node) for node in self.classes if self._is_used(node)}
 
     @cached_property
     def _reached_classes(self) -> set[int]:
@@ -270,7 +277,7 @@ class CodeUse:
 
     def _owner_is_used(self, operation: Node) -> bool:
         owner = self._owner(operation)
-        return owner is None or owner.name == MODULE_FUNCTION_HOLDER or owner not in self._class_set or self._is_used(owner)
+        return owner is None or owner.name == MODULE_FUNCTION_HOLDER or owner not in self._class_set or id(owner) in self._used_classes
 
     def _is_called(self, operation: Node) -> bool:
         """Whether a production member calls the operation, or the same operation of its family, which a call through

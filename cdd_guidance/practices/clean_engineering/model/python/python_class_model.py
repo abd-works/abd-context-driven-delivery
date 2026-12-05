@@ -36,7 +36,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeProperty,
 )
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
-from cdd_guidance.practices.clean_engineering.model.operation_metrics import PythonFunctionBody
+from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
 from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_type
 
 _FUTURE_IMPORT = "from __future__ import annotations"
@@ -102,10 +102,10 @@ class PythonOperation(CodeOperation):
     language = PYTHON
 
     @classmethod
-    def from_function(cls, node: Function, lines: list[str], owner: ast.ClassDef | None) -> "PythonOperation":
+    def from_function(cls, node: Function, lines: list[str], owner: OwnClass | None) -> "PythonOperation":
         """The operation a function in a file declares, the file given as its lines: its signature, its body as written,
-        and what the rules measure in it, read from its own syntax tree. A method names the class that declares it; a
-        module function, None."""
+        and what the rules measure in it, read from its own syntax tree. A method names the class that declares it, read
+        once for all its methods (*OwnClass*); a module function, None."""
         function = PythonFunctionBody(node, owner)
         operation = cls(node.name, return_type=ast.unparse(node.returns) if node.returns is not None else "")
         operation.take_parameters(function.parameters())
@@ -392,8 +392,9 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         oclass.stereotypes = list(dict.fromkeys(self._stereotypes_above(node) + documented.stereotypes))
         oclass.end_line = getattr(node, "end_lineno", None) or node.lineno
         oclass.bases = [ast.unparse(base) for base in node.bases]
+        owner = OwnClass(node)
         oclass.operations = [
-            PythonOperation.from_function(child, self._lines, node) for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+            PythonOperation.from_function(child, self._lines, owner) for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
         ]
         fields = [child for child in node.body if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name)]
         oclass.properties = [PythonProperty.from_annotation(child, order) for order, child in enumerate(fields, start=1)]

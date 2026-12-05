@@ -120,7 +120,7 @@ class PythonFunctionBody(MeasuredBody):
     declares it, since what counts as reaching another object's private state depends on that class; a module function
     has none. It holds the objects it builds and reads, read from the tree."""
 
-    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: ast.ClassDef | None) -> None:
+    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None) -> None:
         self._node = node
         self._owner = owner
         # The objects it builds and reads, a part it makes once.
@@ -249,7 +249,7 @@ class FunctionCollaborators:
     builds that a caller cannot hand it, and whether it reads another object's private state. It holds the objects of
     its own class the function reads, since privacy in Python is per class."""
 
-    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: ast.ClassDef | None) -> None:
+    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None) -> None:
         self._node = node
         self._own = OwnObjects(node, owner)
 
@@ -547,6 +547,34 @@ def _name_of(expression: ast.expr) -> str:
     return expression.id if isinstance(expression, ast.Name) else ""
 
 
+class OwnClass:
+    """A Python class, as the operations it declares read it to tell its own objects from others: its name, the ``_``
+    members it declares (its operations, its class fields, and the fields its operations set on ``self``), and the
+    fields it declares as holding objects of the class itself. Read once for the class and shared by each of its
+    operations, since walking the whole class again for each operation makes a read grow with the square of its
+    operations (Flick-2)."""
+
+    def __init__(self, node: ast.ClassDef) -> None:
+        self.name = node.name
+        self._named = re.compile(rf"\b{re.escape(node.name)}\b")
+        walked = list(ast.walk(node))
+        declared = {item.name for item in node.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        declared |= {_name_of(target) for item in node.body for target in _targets(item)}
+        declared |= {_self_field(target) for child in walked for target in _targets(child)}
+        self.members = frozenset(name for name in declared if name.startswith("_"))
+        fields = {
+            _name_of(child.target) or _self_field(child.target)
+            for child in walked
+            if isinstance(child, ast.AnnAssign) and self.names_class(child.annotation)
+        }
+        fields.discard("")
+        self.fields_holding_class = frozenset(fields)
+
+    def names_class(self, annotation: ast.expr | None) -> bool:
+        """True when a type annotation names the class: ``Plan``, ``'Plan'``, ``Plan | None``, ``list['Plan']``."""
+        return annotation is not None and self._named.search(ast.unparse(annotation)) is not None
+
+
 class OwnObjects:
     """The objects of its own class a Python function reads. Privacy in Python is per class, so reading a ``_`` member of
     any of them is reading the class's own state.
@@ -554,11 +582,11 @@ class OwnObjects:
     It holds them by name: a classmethod's first parameter, the class's own name, a parameter typed as the class, the
     other operand of a comparison or arithmetic dunder such as ``__eq__``, a local it builds from the class (``cls()``,
     ``Plan()``, ``cls.read(...)``, ``type(self)()``), and the loop name over a field the class declares as holding
-    objects of the class (``epics: list['Epic']``). And it knows the private members the class declares, so a read of
-    one of them off a local, a loop name, or a copy of itself (``node = self``, ``moved = copy.copy(self)``) is a read
-    of another object of the class. A module function has no class, so none."""
+    objects of the class (``epics: list['Epic']``). And it knows the private members the class declares (*OwnClass*),
+    so a read of one of them off a local, a loop name, or a copy of itself (``node = self``, ``moved = copy.copy(self)``)
+    is a read of another object of the class. A module function has no class, so none."""
 
-    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: ast.ClassDef | None) -> None:
+    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None) -> None:
         self._node = node
         self._owner = owner
 
@@ -571,39 +599,28 @@ class OwnObjects:
         return frozenset(names)
 
     def members(self) -> frozenset[str]:
-        """The ``_`` members the class declares: its operations, its class fields, and the fields its operations set
-        on ``self``."""
-        if self._owner is None:
-            return frozenset()
-        declared = {item.name for item in self._owner.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))}
-        declared |= {_name_of(target) for item in self._owner.body for target in self._targets(item)}
-        declared |= {self._self_field(target) for child in ast.walk(self._owner) for target in self._targets(child)}
-        return frozenset(name for name in declared if name.startswith("_"))
+        """The ``_`` members the class declares."""
+        return self._owner.members if self._owner is not None else frozenset()
 
     def _parameters(self) -> set[str]:
         arguments = self._node.args.posonlyargs + self._node.args.args + self._node.args.kwonlyargs
         if self._node.name in _PEER_OPERAND_DUNDERS:
             return {argument.arg for argument in arguments}
-        typed = {argument.arg for argument in arguments if self._names_class(argument.annotation)}
+        typed = {argument.arg for argument in arguments if self._owner.names_class(argument.annotation)}
         decorators = {decorator.id for decorator in self._node.decorator_list if isinstance(decorator, ast.Name)}
         if "classmethod" in decorators and self._node.args.args:
             typed.add(self._node.args.args[0].arg)
         return typed
 
     def _bound_in_body(self) -> set[str]:
-        own_fields = self._fields_holding_class()
+        own_fields = self._owner.fields_holding_class
         names: set[str] = set()
         for child in ast.walk(self._node):
             if isinstance(child, ast.Assign) and self._builds_class(child.value):
                 names.update(target.id for target in child.targets if isinstance(target, ast.Name))
-            elif isinstance(child, (ast.For, ast.comprehension)) and self._self_field(child.iter) in own_fields:
+            elif isinstance(child, (ast.For, ast.comprehension)) and _self_field(child.iter) in own_fields:
                 names.add(_name_of(child.target))
         return names
-
-    def _names_class(self, annotation: ast.expr | None) -> bool:
-        """True when a type annotation names the class: ``Plan``, ``'Plan'``, ``Plan | None``, ``list['Plan']``."""
-        named = rf"\b{re.escape(self._owner.name)}\b"
-        return annotation is not None and re.search(named, ast.unparse(annotation)) is not None
 
     def _builds_class(self, assigned: ast.expr) -> bool:
         """True when an assigned value is an object the class makes: a call of the class, of ``cls``, of
@@ -617,26 +634,16 @@ class OwnObjects:
             return _name_of(called.func) == "type"
         return _name_of(called) in {self._owner.name, "cls"}
 
-    def _fields_holding_class(self) -> set[str]:
-        """The fields the class declares as holding objects of the class itself, at class level or as ``self.x: T``."""
-        fields = {
-            _name_of(child.target) or self._self_field(child.target)
-            for child in ast.walk(self._owner)
-            if isinstance(child, ast.AnnAssign) and self._names_class(child.annotation)
-        }
-        fields.discard("")
-        return fields
 
-    def _self_field(self, expression: ast.expr) -> str:
-        """The field an expression reads off ``self`` (``self.epics``); empty for anything else."""
-        if isinstance(expression, ast.Attribute) and _name_of(expression.value) == "self":
-            return expression.attr
-        return ""
-
-    def _targets(self, statement: ast.AST) -> list[ast.expr]:
-        """What an assignment statement assigns to; none for any other node."""
-        if isinstance(statement, ast.Assign):
-            return statement.targets
-        return [statement.target] if isinstance(statement, (ast.AnnAssign, ast.AugAssign)) else []
+def _self_field(expression: ast.expr) -> str:
+    """The field an expression reads off ``self`` (``self.epics``); empty for anything else."""
+    if isinstance(expression, ast.Attribute) and _name_of(expression.value) == "self":
+        return expression.attr
+    return ""
 
 
+def _targets(statement: ast.AST) -> list[ast.expr]:
+    """What an assignment statement assigns to; none for any other node."""
+    if isinstance(statement, ast.Assign):
+        return statement.targets
+    return [statement.target] if isinstance(statement, (ast.AnnAssign, ast.AugAssign)) else []
