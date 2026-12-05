@@ -525,3 +525,17 @@ with description("session.all_files") as self:
             with it("should still show the story map"):
                 self.session.guidance.select(None, ["clean_engineering"], None)
                 expect(self.shown()["board/.context/story-map.md"]).to(equal(True))
+
+        # Card 16954ff0f043: All files asked DDD, switched off in the session, which files were its, and DDD resolved a
+        # path for every node it held to answer, holding the interpreter on a large graph.
+        with context("that leaves DDD turned off"):
+            with it("should not ask DDD which files are its"):
+                from unittest.mock import patch
+
+                from cdd_guidance.practices.ddd.ddd import Ddd
+
+                self.session.guidance.select(None, ["stories"], None)
+                asked = []
+                with patch.object(Ddd, "claims_among", lambda practice, files: asked.append(files) or []):
+                    self.session.all_files()
+                expect(asked).to(equal([]))

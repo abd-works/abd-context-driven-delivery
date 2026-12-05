@@ -142,6 +142,11 @@ class FileKey:
         """What the key keeps of the file at path, from the project; none for a file it does not keep."""
         return self._states.get(path)
 
+    def keeps_as_is(self, path: Path) -> bool:
+        """Whether the key keeps the file at path with the content it holds now."""
+        kept = self._states.get(self._name_of(path))
+        return kept is not None and path.is_file() and content_hash(path) == kept.content_hash
+
     def checked(self, files: Iterable[Path], every: bool) -> FileCheck:
         """files, the candidate files as they are listed now, compared with this key: with every, each one is hashed;
         otherwise only those whose size or time changed, or whose time falls within ``RACY_WINDOW_NS`` of the last

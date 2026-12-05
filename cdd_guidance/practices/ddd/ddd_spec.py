@@ -231,6 +231,22 @@ with description("a file the DDD practice claims as its own, so a page filtering
             with it("should leave it to the other practices, its name saying nothing about the business"):
                 expect(self.ddd.claims(self.at("agent_tools/agent_tools.py"))).to(be_false)
 
+    # Card 16954ff0f043: on a large graph, asking DDD about a session's files resolved a path for every node Clean
+    # Engineering and DDD held, many for each file, holding the interpreter.
+    with context("asked once the graph has read every file"):
+        # Once as the file its nodes were read from, by Clean Engineering and DDD both, and once as a file the graph
+        # placed at a DDD fidelity.
+        with it("should resolve the path of a file nodes were read from once for its nodes, however many were read from it"):
+            from collections import Counter
+            from unittest.mock import patch
+
+            fixture = RuleFixture(Ddd, {"shop/cart.py": "@aggregate_root\nclass Cart:\n    def add(self, item: str) -> None:\n        self.item = item\n\n    def remove(self, item: str) -> None:\n        pass\n", "chat_bar.py": "class ChatBarClient:\n    pass\n"})
+            resolved = Counter()
+            original = Path.resolve
+            with patch.object(Path, "resolve", lambda path, strict=False: resolved.update([path]) or original(path, strict)):
+                fixture.practice.claims(fixture.root / "chat_bar.py")
+            expect(resolved[fixture.root / "shop/cart.py"]).to(equal(2))
+
     # A file the graph has not read, written since its read or changed on the session's branch, is read into the graph,
     # then decided by what was read from it.
     with context("that the graph has not read yet"):

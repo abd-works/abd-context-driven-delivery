@@ -1179,6 +1179,11 @@ class PracticeLoading:
         self.unlinked_files = set()
         return self._part.drop({id(node) for node in forgotten})
 
+    def holds_any_of(self, files: Iterable[Path]) -> bool:
+        """Whether the practice holds a node read from one of files, each absolute: a refresh of them would drop it."""
+        read_from = self.from_root(files)
+        return bool(read_from) and any(node.source.file in read_from for node in self._part.nodes())
+
     def lost_edge(self, node: Node) -> None:
         """Keep that node, kept by the refresh, lost an edge to a node the refresh dropped."""
         if node.source.file:
