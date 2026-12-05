@@ -200,6 +200,10 @@ def _install(args: argparse.Namespace) -> int:
 
 
 def _install_in_full(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:
+    refusal = _served_checkout_gone(server)
+    if refusal:
+        print(f"not installed: {refusal}", file=sys.stderr)
+        return REFUSED_EXIT
     if not args.restart_everything:
         _install_toolsets(args, installer, server)
         return 0
@@ -208,6 +212,19 @@ def _install_in_full(args: argparse.Namespace, installer: Installer, server: Mcp
     _install_toolsets(args, installer, server)
     _step_done(4, _started_again(stopped))
     return _ping_server(server)
+
+
+def _served_checkout_gone(server: McpInstallation) -> str:
+    """Why an install cannot start the cdd server, when its home serves a checkout on disk that no longer exists, as a
+    home left by ``--serve-from-checkout`` for a worktree since removed does; empty otherwise. The install stops before
+    writing anything, since the server it would start has no folder to run in."""
+    home = server.served.home
+    if not home.is_installed or home.mode != home.CHECKOUT or home.source.is_dir():
+        return ""
+    return (
+        f"the cdd home {home.folder} serves the checkout {home.source}, which no longer exists; serve a checkout that "
+        "exists by running `python scripts/install.py --pin-runtime` or `--serve-from-checkout` from it, then install again"
+    )
 
 
 def _started_again(stopped: StoppedAppServers) -> str:

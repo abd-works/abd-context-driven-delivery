@@ -3,6 +3,8 @@
 import argparse
 import importlib.util
 import io
+import json
+import sys
 import tempfile
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -13,6 +15,7 @@ from mamba import before, description, it
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the script does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
 from harness.installation.json_file import JsonFileUnreadable
+from harness.mcp.cdd_home import CddHome
 from harness.process.claude_chat_process import claude_config_folder
 
 _SCRIPT = Path(__file__).resolve().parent / "install.py"
@@ -161,6 +164,39 @@ with description("an install stopped by a file a person keeps that cannot be rea
         expect(self.errors.getvalue()).to(contain("not installed: C:"))
         expect(self.errors.getvalue()).to(contain("runtime.json"))
         expect(self.errors.getvalue()).to(contain("the last install was left as it was"))
+
+class _InstallingInstaller:
+    """An installer that records each install asked of it, writing nothing."""
+
+    def __init__(self) -> None:
+        self.installs = 0
+
+    def install(self, replace: bool = True) -> None:
+        self.installs += 1
+
+
+with description("an install whose cdd home serves a checkout that no longer exists"):
+    with before.each:
+        folder = Path(tempfile.mkdtemp(prefix="install-gone-checkout-"))
+        self.gone = folder / "gone-checkout"
+        (folder / "runtime.json").write_text(
+            json.dumps({"source": str(self.gone), "mode": CddHome.CHECKOUT, "python": sys.executable}), encoding="utf-8"
+        )
+        self.server = FakeServer()
+        self.server.served.home = CddHome(folder)
+        self.installer = _InstallingInstaller()
+        self.errors = io.StringIO()
+        with redirect_stderr(self.errors):
+            self.exit = install._install_in_full(install._parser().parse_args([]), self.installer, self.server)
+
+    with it("should refuse with the refused exit, before anything is written"):
+        expect(self.exit).to(equal(install.REFUSED_EXIT))
+        expect(self.installer.installs).to(equal(0))
+
+    with it("should name the home and the missing checkout, and say how to serve one that exists"):
+        expect(self.errors.getvalue()).to(contain(str(self.gone)))
+        expect(self.errors.getvalue()).to(contain("--pin-runtime"))
+        expect(self.errors.getvalue()).to(contain("--serve-from-checkout"))
 
 with description("the install command"):
     with description("asked for the dev lane"):
