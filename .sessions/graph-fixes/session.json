@@ -21,19 +21,25 @@
         "modules": {
           "roots": [
             "harness/graph",
-            "harness/files_app"
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         },
         "model": {
           "roots": [
             "harness/graph",
-            "harness/files_app"
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         },
         "code": {
           "roots": [
             "harness/graph",
-            "harness/files_app"
+            "harness/files_app",
+            "cdd_guidance/practices/stories/app",
+            "cdd_guidance/practices/ux/model/claude_design"
           ]
         }
       }
