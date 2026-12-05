@@ -12,7 +12,7 @@ for _cat in ("tools", "cdd_guidance/practices", "cdd_guidance/actions"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import be_true, contain, equal, expect
+from expects import be_below, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentInstructions
@@ -235,6 +235,32 @@ with description("Sketch toolset") as self:
         with it("says the rules are an AI check on the sketch, not a graph query"):
             expect(self.prose).to(contain("not a graph query"))
 
+    with context("sketch action expanded for a call naming the story map and the module map"):
+        with before.each:
+            from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+            from cdd_guidance.practices.stories.stories import Stories
+
+            self.story_map = PRACTICE_CATALOGUE.create("stories").fidelities["story_map"]
+            self.modules = PRACTICE_CATALOGUE.create("clean_engineering").fidelities["modules"]
+            arguments = {"guidance": [Stories(fidelity="story_map"), CleanEngineering(fidelity="modules")]}
+            sketcher = Sketch().for_call(ToolCall(arguments))
+            self.prose = AgentInstructions.for_callable(Sketch.sketch, sketcher).expand(arguments).instructions
+
+        with it("should ask the scoping questions before writing any shell"):
+            expect(self.prose).to(contain("Ask the scoping questions first"))
+
+        with it("should confirm the context in plain English before any shell"):
+            expect(self.prose).to(contain("say back in plain English"))
+
+        with it("should give the story map's scoping questions"):
+            expect(self.prose).to(contain(self.story_map.scope))
+
+        with it("should give the module map's scoping questions"):
+            expect(self.prose).to(contain(self.modules.scope))
+
+        with it("should give the scoping questions before the scaffold"):
+            expect(self.prose.index(self.story_map.scope)).to(be_below(self.prose.index(self.story_map.scaffold)))
+
     with context("sketch action expanded for a call naming the UX information architecture"):
         with before.each:
             from cdd_guidance.practices.ux.ux import Ux
@@ -245,6 +271,17 @@ with description("Sketch toolset") as self:
 
         with it("should say to draw each screen in the design canvas, not as an ASCII box"):
             expect(self.prose).to(contain("Draw screens in the design canvas, never as ASCII boxes"))
+
+
+with description("a fidelity a sketch works at"):
+    with it("should have a Scope section wherever it has a Sketch section"):
+        missing = [
+            f"{practice}:{fidelity.name}"
+            for practice in ("stories", "clean_engineering", "ux", "ddd", "bdd")
+            for fidelity in PRACTICE_CATALOGUE.create(practice).fidelities
+            if fidelity.section_text("sketch").strip() and not fidelity.scope
+        ]
+        expect(missing).to(equal([]))
 
 
 with description("a sketch action"):

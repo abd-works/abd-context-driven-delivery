@@ -48,6 +48,17 @@ example: "_examples/manage-customer-orders/md/story-map.md"
 Scope the solution using a hierarchy of business goals, user interactions, and system behaviors.  
 *a simple graph is easier to change, compare, and reorganize. Humans catch AI Order-of-Magnitude sizing errors.*
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask what the work is trying to accomplish, and for whom: the outcome in a sentence, so every story can be checked against it.
+- Ask where the scope starts and stops: the part of the product it covers, and what is left out.
+- Ask how the flow runs from the first thing someone does to the outcome, so the epics follow the order people work in.
+- Ask whose point of view the map is told from: the person, a system, or both, since the vantage point decides which stories are user stories and which are system stories.
+- Ask what is new and what already exists on the story map, so existing epics and stories are extended rather than written twice.
+- Ask which areas of the map the work changes or depends on, so those areas are read before anything is written.
+
 #### Sketch
 
 Ask who is trying to reach this outcome, what they need in front of them before they act, what a successful result looks like for them, and what stops them. Ask how that differs for each person who touches the outcome. Write the epic, the people, and the stories from those answers. Do not ask the user to choose one story or a story per system. Decide each epic's shape from those answers: give it sub-epics when its stories fall into separate outcomes, such as placing, tracking, and cancelling an order, and keep it flat when they are one outcome. The sketch fixes the shape generate fills, so a shape decided here by habit is the shape the map keeps.
@@ -121,6 +132,15 @@ example: "_examples/telco-website/onboard-a-customer"
 
 Define system behavior by taking concrete examples through scenarios; include preconditions, triggers, and outcomes.  
 *testable specifications ensure both humans are aligned on exactly what to build and limits AI hallucination*
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which stories the scenarios are for and what each story is meant to prove.
+- Ask what already exists: scenarios, story tests or examples for these stories, so they are extended rather than written again.
+- Ask whose point of view the steps are told from, and which system boundary the story crosses.
+- Ask which other stories or areas share these steps or examples.
 
 #### Sketch
 
@@ -285,6 +305,14 @@ example: "_examples/telco-website/onboard-a-customer"
 
 Make specifications executable by transforming them into automated tests that validate production code.  
 *Context graduates from being merely machine readable to machine executable. AI is allergic to causing tests to fail.*
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which stories and scenarios the tests are for, and which tier each must run at.
+- Ask which tests, fixtures and helpers already exist for them, so they are reused rather than copied.
+- Ask which code the tests reach and which systems they stand in for.
 
 #### Sketch
 

@@ -150,6 +150,14 @@ Define BDD signatures — describe/it names for every observation, no test bodie
 
 Fill the **behavior** (SIGNATURE) section of `templates/bdd.py`, `templates/bdd.ts`, or `templates/bdd.js`.
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask what the work is trying to accomplish, and which subjects its behaviour belongs to.
+- Ask which specs already describe those subjects, so they are extended rather than written again.
+- Ask which modules the behaviour touches most, and which states and events a caller can see.
+
 #### Scaffold
 
 **When scaffolding only** (`/partition` or a names-only first cut, not full generation at this fidelity), follow this subsection. Do not use the Guidance or Rules below.
@@ -204,6 +212,14 @@ leaves_out:
 Expand each agreed `it should` into the domain call graph that executes that observation — sketch fidelity only (signatures and collaborator calls, no bodies). Notation matches `@clean_engineering` **model** interactions (`->` outbound, `<-` return). This fidelity does not restate GWT scenarios; it traces the describe/`that`/`with` tree already fixed at **behavior**.
 
 The BDD realization is not the scenario realization. A scenario realization (`@stories` `#scenarios`, `{scope}-scenario-realization.md`) follows the story map: each Scenario's Given/When/Then. The BDD realization follows the spec files: each `it should` under its `describe`, `that`, and `with`. Keep them in separate files, because both use the same notation and name the same operations, and a reader has to know which one a graph realizes.
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which specs and observations the realization is for.
+- Ask which of their call graphs already exist, so they are extended.
+- Ask which modules and outside systems the calls reach.
 
 #### Sketch
 

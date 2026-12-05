@@ -58,6 +58,16 @@ Partition a problem into independently understandable units — name each unit, 
 
 Each **module** is a named structural boundary that groups closely related classes — and optionally smaller modules — into a single cohesive unit. Modules can be composed of other modules; a highly complex and nested module can be thought of as a sub-system.
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask what the work is trying to accomplish, in a sentence, so each module can be checked against it.
+- Ask which existing modules it affects most, and read their module cards before anything is drawn.
+- Ask what is new and what already exists: which jobs an existing module already does, so the map extends that module rather than adding a second one for the same thing.
+- Ask which modules are really the same thing under two names, because they share behaviour or state.
+- Ask which way the dependencies must run between the modules it touches, and what must not depend on what.
+
 #### Sketch
 
 - Ask what the major subsystems of the solution are, and what a caller is hiring each one to do.
@@ -180,6 +190,14 @@ leaves_out:
 **Other formats:** markdown for a language model and `drawio` through `model/drawio` for a class diagram. The same classes, operations, and relationships must appear in every selected representation.
 
 Design the object model — the classes, what they remember and do, and how they relate.
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which modules and classes the work changes, and which it only reads.
+- Ask what is new and what already exists: classes that already hold this behaviour or state, so it goes on them rather than on a parallel class.
+- Ask which stories and scenarios the model must serve.
 
 #### Sketch
 
@@ -316,6 +334,14 @@ leaves_out:
 #### Overview
 
 Write working production code — real persistence, services, and UI behind the public seams.
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which classes and operations the change touches, and which tests already cover them.
+- Ask what is new and what already exists in the code, so existing operations are changed rather than copied.
+- Ask which other modules call the code being changed.
 
 #### Sketch
 
