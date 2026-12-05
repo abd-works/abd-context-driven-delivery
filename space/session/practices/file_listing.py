@@ -57,6 +57,12 @@ class FileListing:
         belongs = bool(of_listed) if entry.fidelities else self._is_no_practice_selected
         return entry.listed_as(in_format and belongs, self._is_work(entry, is_declared=bool(entry.fidelities)), self._hiding(of_listed, belongs and not in_format))
 
+    def of_any(self, entry: FileEntry) -> FileEntry:
+        """entry, a file under the session's roots as All files lists it: listed whatever stages, practices, fidelities
+        and formats are selected, since those filters apply from Session files onwards; the session's work when it
+        is, by the rule ``of_root`` follows."""
+        return entry.listed_as(True, self._is_work(entry, is_declared=bool(entry.fidelities)))
+
     def of_folder(self, entry: FileEntry) -> FileEntry:
         """entry, a file of a session's own folder or workpath, which a page opened on that folder lists whatever is
         selected, since the folder is no fidelity's output, and which is the folder's work."""

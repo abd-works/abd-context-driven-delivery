@@ -144,6 +144,25 @@ with description("a listing of a session's files") as self:
         with it("should list it while no practice is selected"):
             expect(listing_of(selection([STORY_MAP], practices=(False,)), [], is_repository=True).of_root(FileEntry("notes/plain.txt", True)).is_listed).to(equal(True))
 
+    # The person (2026-12-05): All files is every file under the session's roots; no practice, fidelity or format filter
+    # applies to it.
+    with context("for All files, with only markdown of the story map selected"):
+        with before.each:
+            self.listing = listing_of(selection([STORY_MAP], [["markdown"]]), is_repository=True)
+
+        with it("should list a file no fidelity declares"):
+            expect(self.listing.of_any(FileEntry("notes/plain.txt", True)).is_listed).to(equal(True))
+
+        with it("should list a file of a fidelity not selected"):
+            expect(self.listing.of_any(FileEntry("orders/order.py", True).belonging_to([CODE])).is_listed).to(equal(True))
+
+        with it("should list a file in a format not selected, hidden by no format"):
+            entry = self.listing.of_any(FileEntry(".context/story-map.drawio", True).belonging_to([STORY_MAP]))
+            expect((entry.is_listed, entry.hidden_by_formats)).to(equal((True, [])))
+
+        with it("should say a file the branch changed is the session's work"):
+            expect(self.listing.of_any(FileEntry("orders/order.py", True, True).belonging_to([CODE])).is_session_work).to(equal(True))
+
     # The sketch action writes one file for every practice, which no fidelity declares, and the person reviews it next;
     # reported 2026-11-18 (Nov 18 demo, "bug 1"): the Files app opened from the chat bar without the sketch just written.
     with context("for the session's sketch under the root, while a practice is selected"):

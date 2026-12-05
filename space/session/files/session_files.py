@@ -162,13 +162,24 @@ class SessionFiles:
         return [files[path] for path in sorted(files)]
 
     def listed_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
-        """entries, files of the session's folders, each with the fidelities whose files it is (none for a file no
-        fidelity declares) and the link it is published at, as listing lists them for the selection (``of_root``):
-        the one rule ticket.root_files and All files both answer by."""
+        """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
+        published at, as listing lists them for the selection (``of_root``): Session files, the rule
+        ticket.root_files answers by."""
+        return [listing.of_root(entry) for entry in self._placed(entries)]
+
+    def every_one_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
+        """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
+        published at, every one listed whatever is selected (``of_any``): All files, which no practice, fidelity or
+        format filter narrows."""
+        return [listing.of_any(entry) for entry in self._placed(entries)]
+
+    def _placed(self, entries: list[FileEntry]) -> list[FileEntry]:
+        """entries, each with the fidelities whose files it is (none for a file no fidelity declares) and the link it is
+        published at."""
         repo = self._session.repo.root
         files = [repo / entry.path for entry in entries]
         held = self._held_by_fidelity(files)
-        return [listing.of_root(entry.belonging_to([slug for slug, own in held.items() if file in own]).linked(publication_of(file))) for entry, file in zip(entries, files)]
+        return [entry.belonging_to([slug for slug, own in held.items() if file in own]).linked(publication_of(file)) for entry, file in zip(entries, files)]
 
     def _held_by_fidelity(self, files: list[Path]) -> dict[str, set[Path]]:
         """The files among files each fidelity of the session's practices holds, by its slug, each fidelity asked once

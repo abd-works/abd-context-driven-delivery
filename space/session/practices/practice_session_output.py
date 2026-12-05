@@ -697,7 +697,7 @@ class WrittenFiles:
         itself, so a page still shows where it goes."""
         repo = self._session.repo
         if path.endswith("/") and Format(label).is_code:
-            return self._worked_on_code(label, changed)
+            return self._code_under_roots(label, changed)
         listed, declared = self._listed(path), self._declared(path)
         found = [] if listed.names_one_path else self._found(label, listed, searched)
         if found:
@@ -710,17 +710,19 @@ class WrittenFiles:
             return [FileEntry(path, named.exists(), named.exists() and named.resolve() in changed()).linked(publication_of(named))]
         return []
 
-    def _worked_on_code(self, label: str, changed: Callable[[], set[Path]]) -> list[FileEntry]:
-        """The code a fidelity that declares a folder per module writes, such as Clean Engineering's ``{module}/``: the
-        files in that format under its root that the session's branch changed, the code the ticket worked on, not every
-        file of that language in the repository. Specs, tests, and what only they use are the acceptance tests' and the
-        development specs' files, not production code, so they are left out."""
+    def _code_under_roots(self, label: str, changed: Callable[[], set[Path]]) -> list[FileEntry]:
+        """The code a fidelity that declares a folder per module writes, such as Clean Engineering's ``{module}/``: every
+        file in that format under its roots, each marked when the session's branch changed it. A fidelity's files are
+        all of them, and only the Changed filter narrows a page to the branch's changes. Specs, tests, and what only
+        they use are the acceptance tests' and the development specs' files, not production code, so they are left out."""
+        repo = self._session.repo
         roots = [root.resolve() for root in self._output.roots]
         extensions = code_extensions(label)
-        worked_on = sorted(
-            file for file in changed() if file.suffix in extensions and any(file == root or root in file.parents for root in roots) and self._is_production_code(file.as_posix())
-        )
-        return [FileEntry(self._session.repo.path_from_top(file), file.exists(), True) for file in worked_on]
+        patterns = [f"{repo.path_from_top(root)}/**/*{extension}" for root in roots if root.is_dir() for extension in extensions]
+        found = {file.resolve() for files in self._session.session_files.find_each(patterns).values() for file in files}
+        found |= {root for root in roots if root.is_file() and root.suffix in extensions}
+        code = sorted(file for file in found if self._is_production_code(file.as_posix()))
+        return [FileEntry(repo.path_from_top(file), True, file in changed()) for file in code]
 
     def _found(self, label: str, declared: DeclaredFile, searched: dict[str, list[Path]]) -> list[Path]:
         """The files a declared pattern names: each file the session's knowledge graph placed at this fidelity from the
