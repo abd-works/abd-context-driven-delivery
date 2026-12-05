@@ -11,7 +11,11 @@ So a render onto a file already there never replaces it. It edits the file:
   it. A class only the file holds stays where it is, since a file often holds classes its model does not, such as an
   exception. So does a member whose name starts with an underscore, a constructor, and everything outside a class.
 - A property the source has and the file lacks is **added** to its class, after the properties the class holds, else
-  above its operations.
+  below its docstring and above its operations. A property the class already sets, such as one its constructor
+  assigns (``self.lines = []``), is held, so it is not declared again.
+- A class whose constructor its language writes for it, a Python ``@dataclass``, gets no constructor from the render:
+  the model reads the dataclass's fields as its constructor, and writing that back as an ``__init__`` would replace
+  the one the dataclass makes.
 - A member both hold stays exactly as the file has it, opening line included, so nothing a person wrote is replaced.
   When the render writes that opening line otherwise, such as an operation that now takes a tax, the member is named
   as **changed** with the render's line, for whoever brings the file's line up to date.
@@ -27,6 +31,7 @@ Whichever wrote the text, it is checked: every line of the old file that carried
 
 from __future__ import annotations
 
+import re
 from typing import Callable
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -39,6 +44,8 @@ _PYTHON = "python"
 _LEADING_MARKS = ("#", "@", "//", "/*", "*")
 # The members a model does not name: a constructor, and a helper whose name starts with an underscore or a hash.
 _CONSTRUCTORS = frozenset({"__init__", "constructor"})
+# A decorator that makes a Python class's constructor from its fields.
+_DATACLASS = re.compile(r"@(?:dataclasses\.)?dataclass\b")
 
 Reshape = Callable[[str, str], Reshaped | None]
 """A format's own way to write a rendered shape onto existing text: ``reshape(rendered, existing)``, which answers
@@ -66,6 +73,12 @@ class CodeMember(OutlinedMember):
         # For a class: the first line of its body, and the line each property it declares is written on, by name.
         self.body = start + 1
         self.properties: dict[str, int] = {}
+        # For a class: every property it holds, those its operations set included, and the last line of its opening,
+        # its docstring when it has one, below which a property it lacks is declared.
+        self.held_properties: set[str] = set()
+        self.opening_end = start
+        # For a class: whether its language writes its constructor for it, as Python's @dataclass does.
+        self.makes_its_constructor = False
 
     @property
     def is_named_by_a_model(self) -> bool:
@@ -103,7 +116,21 @@ class CodeOutline:
         inside = {index for operation in owner.operations for index in range(operation.lead, operation.end)}
         lines = {prop.name: prop.line - 1 for prop in read.properties if prop.line}
         owner.properties = {name: line for name, line in lines.items() if owner.body <= line < owner.end and line not in inside}
+        owner.held_properties = set(read.source_facts.held_fields())
+        owner.opening_end = self._docstring_end(owner.body) if self._is_python else owner.body - 1
+        owner.makes_its_constructor = self._is_python and any(_DATACLASS.match(self.lines[index].strip()) for index in range(owner.lead, owner.start))
         return owner
+
+    def _docstring_end(self, body: int) -> int:
+        """The last line of the docstring a Python class's body opens with at body; the line above body when it opens
+        with none."""
+        first = self.lines[body].strip() if body < len(self.lines) else ""
+        quote = next((mark for mark in ('"""', "'''") if first.lstrip("rRuUbB").startswith(mark)), None)
+        if quote is None:
+            return body - 1
+        if first.lstrip("rRuUbB").count(quote) >= 2:
+            return body
+        return next((index for index in range(body + 1, len(self.lines)) if quote in self.lines[index]), body)
 
     def _member(self, name: str, line: int, end_line: int, floor: int) -> CodeMember:
         """The member the reader read from line to end_line, counted from one: it opens on the first of those lines
@@ -185,8 +212,11 @@ class _FileEdit:
         in_shape = {operation.name for operation in shaped.operations}
         in_file = {operation.name for operation in owner.operations}
         apart = [operation for operation in owner.operations if self._is_marked(operation) or (operation.is_named_by_a_model and operation.name not in in_shape)]
-        added = [operation for operation in shaped.operations if operation.name not in in_file]
-        properties = [name for name in shaped.properties if name not in owner.properties]
+        added = [
+            operation for operation in shaped.operations
+            if operation.name not in in_file and not (owner.makes_its_constructor and operation.name in _CONSTRUCTORS)
+        ]
+        properties = [name for name in shaped.properties if name not in owner.properties and name not in owner.held_properties]
         self.kept += [f"{owner.name}.{operation.name}" for operation in apart]
         self.added += [f"{owner.name}.{name}" for name in [*properties, *(operation.name for operation in added)]]
         self._note_changed(owner, shaped)
@@ -194,7 +224,7 @@ class _FileEdit:
             return lines[owner.start:owner.end]
         closing = self._closing_of(owner)
         moved = {index for operation in apart for index in self._lines_moved(owner, operation)}
-        after = max(owner.properties.values(), default=owner.body - 1)
+        after = max(owner.properties.values(), default=owner.opening_end)
         declared = self._declared(owner, shaped, properties)
         staying = self._trimmed([
             written for index in range(owner.start, owner.end - len(closing)) if index not in moved

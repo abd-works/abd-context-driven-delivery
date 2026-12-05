@@ -84,6 +84,21 @@ with description("a render to code that is saved") as self:
             with it("should name total, which the model does not hold, as waiting to be migrated in that file"):
                 expect([(Path(each.file).name, each.kept, each.may_have_replaced_it) for each in self.result.migrate]).to(equal([("cart.py", "Cart.total", [])]))
 
+        with context("that a person wrote a file of with one kind of line ending, rendered again"):
+            with before.each:
+                self.code.save(Rendered("python", MODEL_CODE))
+                self.cart = self.root / "ordering/cart/cart.py"
+
+            with it("should keep a file written with LF endings in LF, whatever the machine writes"):
+                self.cart.write_bytes(b"class Cart:\n    def total(self):\n        return 5\n")
+                self.code.save(Rendered("python", MODEL_CODE))
+                expect(self.cart.read_bytes()).not_to(contain(b"\r\n"))
+
+            with it("should keep a file written with CRLF endings in CRLF"):
+                self.cart.write_bytes(b"class Cart:\r\n    def total(self):\r\n        return 5\r\n")
+                self.code.save(Rendered("python", MODEL_CODE))
+                expect(self.cart.read_bytes().count(b"\n")).to(equal(self.cart.read_bytes().count(b"\r\n")))
+
         with context("that a file of holds a class the section does not, rendered with the class in it"):
             with before.each:
                 self.code.save(Rendered("python", MODEL_CODE))

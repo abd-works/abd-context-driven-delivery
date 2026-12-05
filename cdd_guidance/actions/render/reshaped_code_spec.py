@@ -322,3 +322,90 @@ with description("a render written onto a code file that is already there") as s
                 lossy = lambda rendered, existing: Reshaped(rendered, [], [])
                 onto = lambda: ReshapedCode(Format("python"), lossy).onto(PYTHON_CART, _shape("python", "total"))
                 expect(onto).to(raise_error(RenderWouldLoseContent, contain("return subtotal * (1 + TAX)")))
+
+
+# A Python module a person wrote, and the shape a render of the class model read from it writes back: the dataclass's
+# fields read as its constructor, and the properties Cart's __init__ sets written as the class's own.
+_HAND_WRITTEN_ORDERING = '''\
+"""Ordering: carts and the orders they become."""
+from dataclasses import dataclass
+
+
+@dataclass
+class CartLine:
+    """One book and how many of it."""
+    book_id: str
+    quantity: int
+
+    def subtotal(self, price: float) -> float:
+        return round(price * self.quantity, 2)
+
+
+class Cart:
+    """A customer's cart."""
+
+    def __init__(self, customer_id: str) -> None:
+        self.customer_id = customer_id
+        self.lines: list[CartLine] = []
+
+    def add(self, book_id: str, quantity: int) -> CartLine:
+        line = CartLine(book_id, quantity)
+        self.lines.append(line)
+        return line
+'''
+_ORDERING_MODEL_SHAPE = '''\
+from __future__ import annotations
+
+
+@dataclass
+class CartLine:
+    """One book and how many of it."""
+
+    book_id: str
+    quantity: int
+
+    def __init__(self, book_id: str, quantity: int) -> None:
+        self.book_id = book_id
+        self.quantity = quantity
+
+    def subtotal(self, price: float) -> float:
+        round()
+        raise NotImplementedError
+
+
+class Cart:
+    """A customer's cart."""
+
+    customer_id: str
+    lines: list[CartLine]
+
+    def __init__(self, customer_id: str) -> None:
+        self.customer_id = customer_id
+
+    def add(self, book_id: str, quantity: int) -> CartLine:
+        append()
+        raise NotImplementedError
+'''
+
+
+with description("a hand-written Python module rendered back from the class model read from it") as self:
+    with before.all:
+        self.reshaped = ReshapedCode(Format("python")).onto(_HAND_WRITTEN_ORDERING, _ORDERING_MODEL_SHAPE)
+
+    with it("should give the dataclass no __init__, since the dataclass makes its constructor from its fields"):
+        expect(self.reshaped.text).not_to(contain("def __init__(self, book_id: str, quantity: int)"))
+
+    with it("should keep Cart's docstring as the first statement of its class"):
+        expect(_lines_after(self.reshaped.text, "class Cart:")[1]).to(equal('    """A customer\'s cart."""'))
+
+    with it("should add no property its __init__ already sets"):
+        expect(self.reshaped.text).not_to(contain("    customer_id: str\n", "    lines: list[CartLine]\n"))
+
+    with it("should leave the file as it was, naming nothing added or kept"):
+        expect(self.reshaped).to(equal(Reshaped(_HAND_WRITTEN_ORDERING, [], [])))
+
+    with context("whose model gained a property no line of the class sets"):
+        with it("should declare it below the class's docstring"):
+            shape = _ORDERING_MODEL_SHAPE.replace("    lines: list[CartLine]\n", "    lines: list[CartLine]\n    coupon: str\n")
+            reshaped = ReshapedCode(Format("python")).onto(_HAND_WRITTEN_ORDERING, shape)
+            expect(_lines_after(reshaped.text, "class Cart:")[1:3]).to(equal(['    """A customer\'s cart."""', "    coupon: str"]))
