@@ -45,6 +45,33 @@ def repository_with_two_tickets(project: ProjectTools) -> ProjectTools:
     return project
 
 
+class ChatsOpenInClaudeCode:
+    """Chats open in Claude Code, as the board finds them: each recorded in Claude Code's sessions folder as a process
+    that runs (this one), and checked in to the cdd chats folder. Both folders are throwaway ones of their own."""
+
+    def __init__(self) -> None:
+        self.chats = Path(tempfile.mkdtemp(prefix="kanban-chats-"))
+        self.claude_config = Path(tempfile.mkdtemp(prefix="kanban-claude-config-"))
+        self._prior = {name: os.environ.get(name) for name in ("CDD_CHATS_FOLDER", "CLAUDE_CONFIG_DIR")}
+        os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
+        os.environ["CLAUDE_CONFIG_DIR"] = str(self.claude_config)
+        (self.claude_config / "sessions").mkdir()
+
+    def check_in(self, chat: str, name: str, folder: Path) -> None:
+        record = self.claude_config / "sessions" / f"{os.getpid()}-{chat}.json"
+        record.write_text(json.dumps({"pid": os.getpid(), "sessionId": chat}), encoding="utf-8")
+        Chat.load(chat).check_in(name=name, folder=str(folder))
+
+    def close(self) -> None:
+        for name, value in self._prior.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        shutil.rmtree(self.chats, ignore_errors=True)
+        shutil.rmtree(self.claude_config, ignore_errors=True)
+
+
 with description("the board tools") as self:
     # A context whose examples only read what one action left makes its project once, in a before.all, as
     # shared_project; every other example gets a project of its own.
@@ -139,7 +166,9 @@ with description("the board tools") as self:
                 this waits for it to land, up to SAVE_WAIT_SECONDS, before answering what is left."""
                 deadline = time.monotonic() + SAVE_WAIT_SECONDS
                 while True:
-                    status = subprocess.run(["git", "status", "--porcelain", "--", ".sessions"], cwd=self.project.root, check=True, capture_output=True, text=True)
+                    # Without optional locks: a plain status writes git's index as it reads it, holding index.lock,
+                    # and the save's own git add on the saving thread then fails on that lock.
+                    status = subprocess.run(["git", "--no-optional-locks", "status", "--porcelain", "--", ".sessions"], cwd=self.project.root, check=True, capture_output=True, text=True)
                     unpushed = subprocess.run(["git", "rev-list", "origin/main..main"], cwd=self.project.root, check=True, capture_output=True, text=True)
                     left = {"uncommitted": status.stdout.strip(), "unpushed": unpushed.stdout.strip()}
                     if left == SAVED or time.monotonic() > deadline:
@@ -248,37 +277,35 @@ with description("the board tools") as self:
             # (S) Person --> Open Ticket Chat
             with context("with chats connected"):
                 with before.each:
-                    self.chats = Path(tempfile.mkdtemp(prefix="kanban-chats-"))
-                    os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
+                    self.chats = ChatsOpenInClaudeCode()
 
                 with after.each:
-                    os.environ.pop("CDD_CHATS_FOLDER", None)
-                    shutil.rmtree(self.chats, ignore_errors=True)
+                    self.chats.close()
 
                 with it("should name the chat working in a folder inside the ticket's worktree as its chat"):
-                    Chat.load("elsewhere").check_in(name="other", folder=str(self.project.root))
-                    Chat.load("ticket-chat").check_in(name="first words", folder=str(self.opened / "src"))
+                    self.chats.check_in("elsewhere", "other", self.project.root)
+                    self.chats.check_in("ticket-chat", "first words", self.opened / "src")
                     expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal({"id": "ticket-chat"}))
 
                 # A chat is found by its id and the folder it works in, never by its title: a rename of the chat or the
                 # ticket would lose it, and a chat of another repository can bear the same title (pml-web's main, 2026-12-02).
                 with it("should name no chat that is only titled by the ticket"):
-                    Chat.load("titled").check_in(name="sign-up", folder=str(self.project.root.parent / "another-repository"))
+                    self.chats.check_in("titled", "sign-up", self.project.root.parent / "another-repository")
                     expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal(None))
 
                 with it("should name no chat while none works on the ticket"):
-                    Chat.load("elsewhere").check_in(name="other", folder=str(self.project.root))
+                    self.chats.check_in("elsewhere", "other", self.project.root)
                     expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal(None))
 
                 with it("should name the chat in its worktree, not one titled by the ticket"):
-                    Chat.load("named").check_in(name="sign-up", folder=str(self.project.root))
-                    Chat.load("ticket-chat").check_in(name="first words", folder=str(self.opened / "src"))
+                    self.chats.check_in("named", "sign-up", self.project.root)
+                    self.chats.check_in("ticket-chat", "first words", self.opened / "src")
                     expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal({"id": "ticket-chat"}))
 
                 with context("that a person assigns another chat to"):
                     with before.each:
-                        Chat.load("in-worktree").check_in(name="first words", folder=str(self.opened))
-                        Chat.load("picked").check_in(name="story map from design canvas backlog", folder=str(self.project.root))
+                        self.chats.check_in("in-worktree", "first words", self.opened)
+                        self.chats.check_in("picked", "story map from design canvas backlog", self.project.root)
                         self.project.call("ticket.assign_chat", ticket="sign-up", chat="picked")
 
                     with it("should name the assigned chat as its chat"):
@@ -308,16 +335,14 @@ with description("the board tools") as self:
             # folder, which the cdd server keeps by the chat's id (open-sessions.json).
             with context("with chats in the repository's own folder"):
                 with before.each:
-                    self.chats = Path(tempfile.mkdtemp(prefix="kanban-chats-"))
-                    os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
+                    self.chats = ChatsOpenInClaudeCode()
                     sessions = Sessions(self.project.root)
-                    Chat.load("on-main").check_in(name="main work", folder=str(self.project.root))
-                    Chat.load("on-pet-visits").check_in(name="first words", folder=str(self.project.root))
+                    self.chats.check_in("on-main", "main work", self.project.root)
+                    self.chats.check_in("on-pet-visits", "first words", self.project.root)
                     sessions.opened.open(sessions.named("pet-visits"), "on-pet-visits")
 
                 with after.each:
-                    os.environ.pop("CDD_CHATS_FOLDER", None)
-                    shutil.rmtree(self.chats, ignore_errors=True)
+                    self.chats.close()
 
                 with it("should name the chat that has the ticket's session open as its chat"):
                     expect(self.project.ticket_json("pet-visits")["working_chat"]).to(equal({"id": "on-pet-visits"}))
@@ -328,7 +353,7 @@ with description("the board tools") as self:
                 with it("should name no chat of another repository that has a session of the same name open"):
                     elsewhere = self.project.root.parent / "another-repository"
                     elsewhere.mkdir(exist_ok=True)
-                    Chat.load("elsewhere").check_in(name="main", folder=str(elsewhere))
+                    self.chats.check_in("elsewhere", "main", elsewhere)
                     expect(self.project.ticket_json("main")["working_chat"]).not_to(equal({"id": "elsewhere"}))
 
             with it("should name main as the branch its work is on"):
