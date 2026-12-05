@@ -361,22 +361,36 @@ class StillAction:
 _KEYWORD = re.compile(r"^\s*(Given|When|Then|And|But)\b")
 
 
-def _actions(groups: Sequence[List[str]]) -> List[tuple]:
-    """Each action of a scenario's step groups, as (its first line, the group holding it, whether its group ends on it):
-    a run of When lines, an And or But taking the phase of the line it continues."""
-    found: list[tuple] = []
+@dataclass(frozen=True)
+class _Action:
+    """One action of a scenario's step groups: its first line, the group holding it, whether its group ends on it, and
+    whether it opens the scenario's screen: the scenario's first action, with only Givens before it, which is compared
+    with the screen those Givens leave showing, not with the screen it opens."""
+
+    step: str
+    group: int
+    ends: bool
+    opens: bool
+
+
+def _actions(groups: Sequence[List[str]]) -> List[_Action]:
+    """Each action of a scenario's step groups: a run of When lines, an And or But taking the phase of the line it
+    continues."""
+    found: list[_Action] = []
+    acted = False
     for index, lines in enumerate(groups):
         phase, opened = "", None
-        for place, line in enumerate(lines):
+        for line in lines:
             keyword = (_KEYWORD.match(line) or [None, ""])[1]
             phase = phase if keyword in ("And", "But", "") else keyword.lower()
             if phase == "when" and opened is None:
-                opened = line.strip()
+                opened, opens = line.strip(), not acted
+            acted = acted or phase in ("when", "then")
             if phase != "when" and opened is not None:
-                found.append((opened, index, False))
+                found.append(_Action(opened, index, False, opens))
                 opened = None
         if opened is not None:
-            found.append((opened, index, True))
+            found.append(_Action(opened, index, True, opens))
     return found
 
 
@@ -400,7 +414,9 @@ def _still_actions(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[S
     """Each action, of each scenario a screen plays, after which the screen shows the same text as before it. An action
     that ends its step group is shown before on that group and after on the next; one inside a group, followed by its
     outcome, is shown after on that group and before on the one ahead of it. An action with no group on one side has no
-    state of its own, so the screen stays as it was too. A screen that did not render is reported by the value check."""
+    state of its own, so the screen stays as it was too. The scenario's first action, right after its Givens, is
+    compared with the screen those Givens leave showing, which is another screen than the one the scenario plays, so it
+    changes the screen. A screen that did not render is reported by the value check."""
     stills: List[StillAction] = []
     for (story, scenario, screen, _), shown in _plays(stops, rendered):
         by_index = {index: result for index, _, result in shown}
@@ -408,11 +424,13 @@ def _still_actions(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[S
             continue
         groups = [lines for _, lines, _ in sorted(shown, key=lambda each: each[0])]
         indexes = sorted(by_index)
-        for step, at, ends in _actions(groups):
-            index = indexes[at]
-            before, after = (index, index + 1) if ends else (index - 1, index)
+        for action in _actions(groups):
+            if action.opens:
+                continue
+            index = indexes[action.group]
+            before, after = (index, index + 1) if action.ends else (index - 1, index)
             if before not in by_index or after not in by_index or by_index[before]["text"] == by_index[after]["text"]:
-                stills.append(StillAction(story, scenario, screen, step))
+                stills.append(StillAction(story, scenario, screen, action.step))
     return stills
 
 

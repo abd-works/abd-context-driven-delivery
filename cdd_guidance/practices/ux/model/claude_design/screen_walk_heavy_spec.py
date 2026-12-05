@@ -9,7 +9,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import FixtureScreen, ScenarioSource
-from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
+from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -226,8 +226,13 @@ with description("a walk of a story canvas's screens") as self:
         with it("should name each value of the Then that the screen leaves out"):
             expect(_walk(self.root, _FROZEN).misses[:2]).to(equal(['Add Line To Cart › Add one more line › "Ace"', "Add Line To Cart › Add one more line › $346"]))
 
-        with it("should name the action after which the screen stays as it was, so a reader's press shows nothing happen"):
-            expect(_walk(self.root, _FROZEN).misses[2:]).to(equal(["Add Line To Cart › Add one more line › (screen stays as it was after): When the Customer adds one more line"]))
+        with it("should count the scenario's first action as opening the screen, so its only misses are values"):
+            expect(_walk(self.root, _FROZEN).misses[2:]).to(equal([]))
+
+        with it("should name a later action after which the screen stays as it was, so a reader's press shows nothing happen"):
+            report = _walk(self.root, _FROZEN, _two_actions_map(), _two_actions_ux_map())
+            expect([miss for miss in report.misses if STILL in miss]).to(
+                equal(["Add Line To Cart › Add a line, then remove one › (screen stays as it was after): When the Customer removes a line"]))
 
     with context("whose scenario has two actions, each with its outcome"):
         with it("should find every value, and a change after each action, when the screen shows a state for each step group"):

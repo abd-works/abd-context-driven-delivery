@@ -121,32 +121,42 @@ def _stills(groups: list, texts: list, played: str = "") -> list:
 
 with description("the walk's check that each action changes its screen") as self:
     with it("should pass an action whose outcome the screen shows differently"):
-        expect(_stills(["Given a code was sent\nWhen the Customer enters 123456", "Then the account is verified"], ["Code ______", "Verified"])).to(equal([]))
+        expect(_stills(["Given a code was sent\nWhen the Customer opens the code screen", "Then the code is asked for\nWhen the Customer enters 123456", "Then the account is verified"],
+                       ["Code", "Code ______", "Verified"])).to(equal([]))
 
-    with it("should name an action after which the screen shows what it showed before"):
-        expect(_stills(["Given a code was sent\nWhen the Customer enters 123456", "Then the account is verified"], ["Code", "Code"])).to(
+    with it("should count a scenario's first action, right after its Givens, as a change, since it is compared with the screen its Givens leave showing"):
+        expect(_stills(["Given a code was sent\nWhen the Customer opens the code screen", "Then the code is asked for"], ["Code", "Code"])).to(equal([]))
+
+    with it("should check a first action that follows an outcome against the group before it"):
+        expect(_stills(["Then the code is asked for\nWhen the Customer enters 123456", "Then the account is verified"], ["Code", "Code"])).to(
             equal(["When the Customer enters 123456"]))
 
-    with it("should name an action whose scenario has one state for all its steps"):
-        expect(_stills(["Given a code was sent\nWhen the Customer enters 123456\nThen the account is verified"], ["Verified"])).to(
-            equal(["When the Customer enters 123456"]))
+    with it("should name a later action after which the screen shows what it showed before"):
+        expect(_stills(["Given a code was sent\nWhen the Customer opens the code screen", "Then the code is asked for\nWhen the Customer enters 123456", "Then the account is verified"],
+                       ["Code", "Code", "Code"])).to(equal(["When the Customer enters 123456"]))
+
+    with it("should name a later action whose scenario has one state for all its steps"):
+        expect(_stills(["Given a code was sent\nWhen the Customer opens the code screen\nThen the code is asked for\nWhen the Customer enters 123456\nThen the account is verified"],
+                       ["Verified"])).to(equal(["When the Customer enters 123456"]))
 
     with it("should compare an action inside a step group, followed by its outcome, with the group before it"):
         groups = ["Given a code was sent\nWhen the Customer opens the screen", "Then the code is asked for\nWhen the Customer enters 123456\nThen the account is verified"]
         expect((_stills(groups, ["Empty", "Verified"]), _stills(groups, ["Same", "Same"]))).to(
-            equal(([], ["When the Customer opens the screen", "When the Customer enters 123456"])))
+            equal(([], ["When the Customer enters 123456"])))
 
     with it("should name an outline's row by the name the screen loads it by"):
-        scenario = ExplorerScenario("Enter Validation Code", "Enter a wrong code", False, "enter-code", ("Given a code\nWhen the Customer enters {code}",))
-        stop = _Stop(scenario, None, ["Given a code", "When the Customer enters 999999"], 0, "Enter a wrong code: 999999")
+        scenario = ExplorerScenario("Enter Validation Code", "Enter a wrong code", False, "enter-code",
+                                    ("Given a code\nWhen the Customer opens the code screen\nThen the code is asked for\nWhen the Customer enters {code}",))
+        stop = _Stop(scenario, None, ["Given a code", "When the Customer opens the code screen", "Then the code is asked for", "When the Customer enters 999999"], 0,
+                     "Enter a wrong code: 999999")
         expect([still.miss for still in _still_actions([stop], [{"text": "Code"}])]).to(
             equal(["Enter Validation Code › Enter a wrong code: 999999 › (screen stays as it was after): When the Customer enters 999999"]))
 
     with it("should check each row of an outline on its own when two rows are played by one name"):
-        scenario = ExplorerScenario("Enter Validation Code", "Enter a wrong code", False, "enter-code", ("Given a code\nWhen the Customer enters {code}", "Then it is refused"))
-        stops = [_Stop(scenario, None, lines.split("\n"), index, "Enter a wrong code: ${row.code}", row)
-                 for row in (0, 1) for index, lines in enumerate(("Given a code\nWhen the Customer enters 1", "Then it is refused"))]
-        expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Code", "Refused", "Code", "Code")])]).to(
+        groups = ("Given a code\nWhen the Customer opens the code screen", "Then the code is asked for\nWhen the Customer enters 1", "Then it is refused")
+        scenario = ExplorerScenario("Enter Validation Code", "Enter a wrong code", False, "enter-code", groups)
+        stops = [_Stop(scenario, None, lines.split("\n"), index, "Enter a wrong code: ${row.code}", row) for row in (0, 1) for index, lines in enumerate(groups)]
+        expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Code", "Code", "Refused", "Code", "Code", "Code")])]).to(
             equal(["When the Customer enters 1"]))
 
 
@@ -214,8 +224,8 @@ with description("a production view's text beside its prototype's") as self:
         expect((report.misses, "| View Cart › View the cart | view-cart | When the Customer opens the cart | Cart | Your cart |" in report.markdown())).to(equal(([], True)))
 
     with it("should check each play of a scenario on its own when the screen plays one scenario twice"):
-        scenario = ExplorerScenario("Change Subscription Plan", "Keep current plan from review", False, "review", ("Given a plan\nWhen the Customer keeps it", "Then the plan stays"))
-        stops = [_Stop(scenario, None, lines.split("\n"), index, "Keep current plan from review")
-                 for _ in (0, 1) for index, lines in enumerate(("Given a plan\nWhen the Customer keeps it", "Then the plan stays"))]
-        expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Plan", "Kept", "Plan", "Plan")])]).to(
+        groups = ("Given a plan\nWhen the Customer opens the review", "Then the plan is shown\nWhen the Customer keeps it", "Then the plan stays")
+        scenario = ExplorerScenario("Change Subscription Plan", "Keep current plan from review", False, "review", groups)
+        stops = [_Stop(scenario, None, lines.split("\n"), index, "Keep current plan from review") for _ in (0, 1) for index, lines in enumerate(groups)]
+        expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Plan", "Plan", "Kept", "Plan", "Plan", "Plan")])]).to(
             equal(["When the Customer keeps it"]))
