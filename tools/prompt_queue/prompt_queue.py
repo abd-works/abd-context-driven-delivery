@@ -64,8 +64,8 @@ _HANDOFF_SECTION = (
     "To pick the queue up exactly where it was left:\n"
     "1. Switch your chat's queue on with prompt-queue.switch_on.\n"
     "2. Queue every card below in the order of its number, across all the parts: its whole text with prompt-queue.add, "
-    "its steps each in the state shown with prompt-queue.set_steps, its robot with prompt-queue.assign, and "
-    "prompt-queue.done when it says done: yes. A line starting > goes on from the line above it.\n"
+    "its steps each in the state shown with prompt-queue.set_steps, its robot with prompt-queue.assign, "
+    "prompt-queue.wait_on_chat when it says waits on chat, and prompt-queue.done when it says done: yes. A line starting > goes on from the line above it.\n"
     "3. Give each robot its theme with prompt-queue.set_theme, then check the queue with prompt-queue.show.\n"
     "4. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at: a "
     "background Agent call whose description opens with the robot's name, with its prompt opening \"Card [<card id>]: \" "
@@ -77,7 +77,8 @@ _HANDOFF_SECTION = (
 _SENT_CARDS_NOTE = (
     "**Cards sent from the prompt queue of chat {chat}.** File each card below on this chat's prompt queue, in order, "
     "and do none of their work now: queue its text with prompt-queue.add, give it its steps with prompt-queue.set_steps, "
-    "each in the state shown, and mark it done with prompt-queue.done when it says done: yes. A card that names a robot "
+    "each in the state shown, mark it waiting with prompt-queue.wait_on_chat when it says waits on chat, and mark it done "
+    "with prompt-queue.done when it says done: yes. A card that names a robot "
     "goes to that robot with prompt-queue.assign, and the robot keeps its theme with prompt-queue.set_theme; when this "
     "chat works with no robots, it stays on the main chat's queue. A card that names no robot stays on the main chat's "
     "queue, given to no robot. A line starting > goes on from the line above it: it belongs to that card's text, or that "
@@ -294,6 +295,7 @@ class QueuedPrompt:
         self._attachments: list[str] | None = list(record["attachments"]) if "attachments" in record else None
         self._is_done: bool | None = record.get("is_done") if "is_done" in record else None
         self._robot: str = record.get("robot", "")
+        self._waits_on_chat: str = record.get("waits_on_chat", "")
         self._deleted_attachments: list[str] = list(record.get("deleted_attachments", []))
 
     @classmethod
@@ -342,10 +344,18 @@ class QueuedPrompt:
 
     @property
     @data_field
+    def waits_on_chat(self) -> str:
+        """The id of the other chat whose work it waits on, such as fixes that must reach stable first; empty for none.
+        A card waiting on the person is one asking a decision, whose text starts with [decision required]."""
+        return self._waits_on_chat
+
+    @property
+    @data_field
     def is_waiting(self) -> bool:
-        """Whether it waits to be done: not done, and asking no decision of the person, which a prompt whose text
-        starts with [decision required] does. The queue's pointer stands on the first prompt that waits."""
-        return not self.is_done and not self._text.startswith(DECISION_MARK)
+        """Whether it waits to be done: not done, asking no decision of the person, which a prompt whose text starts
+        with [decision required] does, and waiting on no other chat. The queue's pointer stands on the first prompt
+        that waits, and a robot's stopped sub-agent is checked on only for a card that waits to be done."""
+        return not self.is_done and not self._text.startswith(DECISION_MARK) and not self._waits_on_chat
 
     def edit(self, text: str) -> None:
         """Change its text to text; text that is only spaces changes nothing."""
@@ -359,6 +369,24 @@ class QueuedPrompt:
         """Not done, and each of its steps not started, so it runs again."""
         self._is_done = False
         self.steps.restarted()
+
+    def wait_on_person(self) -> None:
+        """Wait on the person's answer: its text starts with [decision required], once, and it waits on no chat."""
+        self._waits_on_chat = ""
+        if not self._text.startswith(DECISION_MARK):
+            self._text = f"{DECISION_MARK} {self._text}"
+
+    def wait_on_chat(self, chat: str) -> None:
+        """Wait on the work of the chat whose id is chat, and no longer on the person."""
+        self.stop_waiting()
+        self._waits_on_chat = chat
+
+    def stop_waiting(self) -> None:
+        """Wait on nobody: the [decision required] mark comes off its text and the chat it waited on is forgotten, so it
+        waits to be done again."""
+        self._waits_on_chat = ""
+        if self._text.startswith(DECISION_MARK):
+            self._text = self._text[len(DECISION_MARK):].strip()
 
     def assign(self, robot: str) -> None:
         """Give it to robot; an empty robot takes it off its robot."""
@@ -410,6 +438,8 @@ class QueuedPrompt:
         if self._robot:
             lines.append(f"{_CARD_FIELD}robot: {self._robot} - {theme}" if theme else f"{_CARD_FIELD}robot: {self._robot}")
         lines.append(f"{_CARD_FIELD}done: {'yes' if self.is_done else 'no'}")
+        if self._waits_on_chat:
+            lines.append(f"{_CARD_FIELD}waits on chat: {self._waits_on_chat}")
         lines.extend(_carried_on(f"{_CARD_FIELD}- [{step['state']}] {step['text']}", f"{_CARD_FIELD}  ") for step in self.steps.listed)
         if self.attachments:
             lines.append(f"{_CARD_FIELD}attachments: {', '.join(self.attachments)}")
@@ -417,10 +447,12 @@ class QueuedPrompt:
 
     @property
     def handed_off_state(self) -> str:
-        """Where it stands, as a handoff names it: done, waiting on the person's decision, at the step being worked
-        (the first not done) with that step's text, or waiting to start."""
+        """Where it stands, as a handoff names it: done, waiting on another chat, waiting on the person's decision, at
+        the step being worked (the first not done) with that step's text, or waiting to start."""
         if self.is_done:
             return "[done]"
+        if self._waits_on_chat:
+            return f"[waiting on chat {self._waits_on_chat}]"
         if not self.is_waiting:
             return DECISION_MARK
         steps = self.listed_steps
@@ -431,8 +463,8 @@ class QueuedPrompt:
 
     @property
     def record(self) -> dict:
-        """What the queue's file keeps of it: id and text, and steps, attachments, is_done and robot only when it has
-        them, the keys the stable and dev lanes' servers both read; and, once it has left the queue, the files deleted
+        """What the queue's file keeps of it: id and text, and steps, attachments, is_done, robot and waits_on_chat only
+        when it has them, the keys the stable and dev lanes' servers both read; and, once it has left the queue, the files deleted
         with it, which only its copy in the queue archive keeps."""
         kept: dict = {"id": self._id, "text": self._text}
         if self._has_steps:
@@ -443,6 +475,8 @@ class QueuedPrompt:
             kept["is_done"] = self._is_done
         if self._robot:
             kept["robot"] = self._robot
+        if self._waits_on_chat:
+            kept["waits_on_chat"] = self._waits_on_chat
         if self._deleted_attachments:
             kept["deleted_attachments"] = list(self._deleted_attachments)
         return kept
@@ -733,6 +767,26 @@ class PromptQueue:
     def assign(self, prompt: str, robot: str) -> PromptQueue:
         """Give the queued prompt whose id is prompt to the robot named robot, the sub-agent that works it in sub-agent mode: the queue keeps it, so each robot's queue comes back after a reload. An empty robot takes the prompt off its robot. A robot already on the queue is matched with no regard to case or outer spaces and keeps the spelling the queue first held, so bOLT and Bolt are one robot."""
         return self._changing(prompt, lambda found: found.assign(self._robot_as_spelled(robot)))
+
+    @mcp
+    @agent_tool
+    def wait_on_person(self, prompt: str) -> PromptQueue:
+        """Mark the queued prompt whose id is prompt waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a robot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat."""
+        return self._changing(prompt, QueuedPrompt.wait_on_person)
+
+    @mcp
+    @agent_tool
+    def wait_on_chat(self, prompt: str, on_chat: str) -> PromptQueue:
+        """Mark the queued prompt whose id is prompt waiting on the work of the chat whose id is on_chat, one picked from chats.list, such as fixes that must reach stable first: the queue's pointer passes over it and a robot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It no longer waits on the person. A chat the chats folder keeps no folder for is refused."""
+        if not _chat_folder(on_chat).is_dir():
+            raise ChatNotKnown(on_chat, CHATS_FOLDER.path)
+        return self._changing(prompt, lambda found: found.wait_on_chat(on_chat))
+
+    @mcp
+    @agent_tool
+    def stop_waiting(self, prompt: str) -> PromptQueue:
+        """Clear the wait of the queued prompt whose id is prompt, on the person or on another chat: it waits to be done again, so the queue's pointer stands on it in its turn and a robot that stops with it not done is checked on again."""
+        return self._changing(prompt, QueuedPrompt.stop_waiting)
 
     @mcp
     @agent_tool
