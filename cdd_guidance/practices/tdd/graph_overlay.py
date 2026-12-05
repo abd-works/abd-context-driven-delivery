@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.source_code.code_reach import CodeReach
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
@@ -135,6 +136,7 @@ class CodeUnderTest:
     def __init__(self, graph: Graph, clean: CleanEngineering, texts: dict[str, str]) -> None:
         self._graph = graph
         self._clean = clean.reading.in_graph
+        self._code_index = clean.reading.code_index
         self._test_code = clean.reading.test_code
         self._texts = texts
 
@@ -150,11 +152,14 @@ class CodeUnderTest:
                 declared.set_fact("named_by_a_test", declared.name in named)
 
     def _reached(self, operations: list[Node]) -> set[int]:
-        """Every member a test reaches: those an observation or step invokes, those in test code and those the project's
-        ways reach, then every member one of them invokes, followed through Clean Engineering's own invokes links."""
+        """Every member a test reaches: those an observation or step invokes, those in test code, those a test file's
+        own code calls, such as an example's body or its setup starting the app a heavy spec sends requests to, and
+        those the project's ways reach, then every member one of them invokes, followed through Clean Engineering's own
+        invokes links."""
         edges = self._clean.edge_index
         reached = {id(edge.parent): edge.parent for edge in edges.of("invokedBy")}
         reached.update((id(operation), operation) for operation in operations if self._test_code.is_example_code(operation.source.file))
+        reached.update((id(member), member) for member in self._called_by_test_files())
         reached.update((id(operation), operation) for operation in CodeReach.from_graph(self._graph).operations(operations))
         waiting = list(reached.values())
         while waiting:
@@ -163,6 +168,15 @@ class CodeUnderTest:
                     reached[id(edge.child)] = edge.child
                     waiting.append(edge.child)
         return set(reached)
+
+    def _called_by_test_files(self) -> list[Node]:
+        """The members each test file's code calls, as Clean Engineering joins a file's calls through what it imports:
+        the calls a spec makes in its examples and setups, which are written in no operation of its own."""
+        return [
+            member
+            for file, text in self._texts.items() if is_code_file(file)
+            for member in self._code_index.file(file).members_called_in(CodeSpan(CodeSpan.code_of(text)))
+        ]
 
     def _is_asked_a_test(self, operation: Node) -> bool:
         """A public operation of production code that has a body: not a private one, a constructor or another

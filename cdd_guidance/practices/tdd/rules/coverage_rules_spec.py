@@ -113,6 +113,60 @@ with description("a repository"):
 """
 
 
+# Seed: a shop server whose app mounts the shop's routes, each calling the shop's node; and a heavy spec that starts the
+# app and sends it requests from its examples, which call no operation of the node by name. The node's unrouted
+# operation no route calls.
+_SERVED_SHOP = {
+    "shop/shop-node.ts": """
+export class ShopNode {
+  async destination(path: string): Promise<string> {
+    return path === '/' ? '/plans' : path;
+  }
+
+  async unrouted(path: string): Promise<string> {
+    return path.trim();
+  }
+}
+""",
+    "shop/shop-routes.ts": """
+import type { ShopNode } from './shop-node';
+
+export function createShopRoutes(shop: ShopNode): string[] {
+  const routes: string[] = [];
+  routes.push(String(shop.destination('/')));
+  return routes;
+}
+""",
+    "shop/app.ts": """
+import { ShopNode } from './shop-node';
+import { createShopRoutes } from './shop-routes';
+
+export function createApp(): string[] {
+  const shop = new ShopNode();
+  return createShopRoutes(shop);
+}
+""",
+    "tests/shop/shop-server.heavy.spec.ts": """
+import request from 'supertest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../../shop/app';
+
+let app: string[];
+
+beforeAll(() => {
+  app = createApp();
+});
+
+describe('the shop server', () => {
+  it('sends a visitor to the plans', async () => {
+    const { body } = await request(app).get('/api/destination').expect(200);
+    expect(body.path).toBe('/plans');
+  });
+});
+""",
+}
+
+
 def _hits(slug: str, side: int) -> list[str]:
     """What the rule finds in its failing example (side 1) or its repaired one (side 2)."""
     make = EXAMPLES[slug][0]
@@ -165,6 +219,11 @@ with description("a public operation TDD checks for a test in the graph") as sel
         with it("should pass, leaving listed only the helper nothing calls"):
             listed = tested_code_fixture({**EXAMPLES[_OPERATION][1], "overlay.py": _SCANNED, ".context/config.json": _REACHING_CONFIG}).hits(BY_SLUG[_OPERATION])
             expect(sorted(message.split("'")[1] for message in listed)).to(equal(["check_out", "tally"]))
+
+    with context("that a heavy spec reaches by starting the app its example sends requests to"):
+        with it("should pass, since the routes the app mounts call it"):
+            listed = RuleFixture(CleanEngineering, {name: text.strip() + "\n" for name, text in _SERVED_SHOP.items()}).hits(BY_SLUG[_OPERATION])
+            expect(sorted(message.split("'")[1] for message in listed)).to(equal(["unrouted"]))
 
     with it("should require a judge, since the links a load finds miss a call made by a name or through a tool"):
         expect(BY_SLUG[_OPERATION].requires_judge).to(equal(True))

@@ -144,6 +144,37 @@ export class RunningBoard {
             equal([("unreadPage", ["timed"], "{ page: BoardPage }"), ("close", [], "void")])
         )
 
+    with it("should read no method out of the words of a doc comment that hold a parenthesis and a colon"):
+        source = """
+export class MyParadiseNode {
+  /** Signed in to a verified account, yet no customer loads for it (the cart has none): the failed GET. */
+  private _customerLost(account: Credentials, cart: CartNode): boolean {
+    return account.verified && !cart.customerProfile;
+  }
+}
+"""
+        node = _class(TypeScriptCleanEngineeringModel().parse(source), "MyParadiseNode")
+        expect([(op.name, [parameter.name for parameter in op.parameters]) for op in node.operations]).to(
+            equal([("_customerLost", ["account", "cart"])])
+        )
+
+    with it("should read a constructor's parameters without the words of the doc comments between them"):
+        source = """
+export class DonorLine {
+  constructor(
+    /** None until the customer chooses one, on the form. */
+    public readonly provider: DonorOperator | '',
+    /** 441 and seven digits, without the leading 1. */
+    public readonly portNumber: string,
+  ) {}
+}
+"""
+        line = _class(TypeScriptCleanEngineeringModel().parse(source), "DonorLine")
+        constructor = line.operations[0]
+        expect(([(parameter.name, parameter.type_hint) for parameter in constructor.parameters], [prop.name for prop in line.properties])).to(
+            equal(([("provider", "DonorOperator | ''"), ("portNumber", "string")], ["provider", "portNumber"]))
+        )
+
 with description("CFamilyParse fields"):
     with it("should hold a constructor parameter declared with an access modifier as a field, with its type"):
         source = """

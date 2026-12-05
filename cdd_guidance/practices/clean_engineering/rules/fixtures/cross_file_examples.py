@@ -93,6 +93,11 @@ COPIED_IN_TWO_FILES = {
     "billing/invoice.py": _INVOICE,
     "shipping/parcel.py": _INVOICE.replace("class Invoice", "class Parcel").replace("def number", "def label"),
 }
+# The same total, copied word for word into a prototype the UX practice keeps to try the invoice screen.
+COPIED_INTO_A_PROTOTYPE = {
+    "billing/invoice.py": _INVOICE,
+    "ux/prototype/invoice-screen/invoice.py": _INVOICE,
+}
 TOTALLED_IN_ONE_PLACE = {
     "billing/invoice.py": _INVOICE,
     "shipping/parcel.py": (

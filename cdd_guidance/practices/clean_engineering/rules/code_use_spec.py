@@ -44,3 +44,62 @@ with description("the use of a class of many operations"):
 
     with it("should be worked out as often for four times the operations"):
         expect(self.large).to(equal(self.small))
+
+
+# Seed: an aggregate's client for the mid tier, the stub a test wires in its place, and the stub transformer that feeds
+# the stub a story's examples; only a spec calls the transformer, and the client's factory builds the stub.
+_MID_TIER = """
+import { SimMidTierStub } from './sim-mid-tier-stub';
+
+export class SimMidTier {
+  static configured(): SimMidTier {
+    return new SimMidTierStub({ held: [] });
+  }
+
+  async checkIccid(iccid: string): Promise<boolean> {
+    return iccid.length > 0;
+  }
+}
+"""
+_STUB = """
+import { SimMidTier } from './sim-mid-tier';
+
+export class SimMidTierStub extends SimMidTier {
+  constructor(private readonly feed: { held: string[] }) {
+    super();
+  }
+
+  async checkIccid(iccid: string): Promise<boolean> {
+    return this.feed.held.includes(iccid);
+  }
+}
+"""
+_TRANSFORMER = """
+export function simFeed(iccids: string[], extra: string[] = []): { held: string[] } {
+  const held = [...iccids, ...extra];
+  return { held };
+}
+"""
+_SPEC = """
+import { simFeed } from './sim-stub-transformer';
+import { SimMidTierStub } from './sim-mid-tier-stub';
+
+describe('the sim mid tier', () => {
+  it('holds the ICCID it was fed', async () => {
+    expect(await new SimMidTierStub(simFeed(['8901'])).checkIccid('8901')).toBe(true);
+  });
+});
+"""
+
+
+with description("the use of a stub transformer only specs call"):
+    with before.all:
+        self.reported = practice_from_files({
+            "sim/mid-tier/sim-mid-tier.ts": _MID_TIER,
+            "sim/mid-tier/sim-mid-tier-stub.ts": _STUB,
+            "sim/mid-tier/sim-stub-transformer.ts": _TRANSFORMER,
+            "sim/mid-tier/sim-mid-tier.spec.ts": _SPEC,
+        }).hits(BY_SLUG["delete-unused-operations"])
+
+    with it("should not report the transformer unused, since feeding a stub for a test is what it is for"):
+        expect([message for message in self.reported if "simFeed" in message]).to(equal([]))
