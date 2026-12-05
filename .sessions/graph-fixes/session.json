@@ -16,7 +16,27 @@
     },
     "clean_engineering": {
       "enabled": true,
-      "root": "harness/graph"
+      "root": "harness/graph",
+      "fidelities": {
+        "modules": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app"
+          ]
+        },
+        "model": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app"
+          ]
+        },
+        "code": {
+          "roots": [
+            "harness/graph",
+            "harness/files_app"
+          ]
+        }
+      }
     },
     "bdd": {
       "enabled": true
