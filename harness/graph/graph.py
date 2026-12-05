@@ -882,6 +882,7 @@ class PracticeNodes:
         self.graph = graph
         self.practice = practice
         self._source_root: Path | None = None
+        self._reads_under: list[Path] | None = None
         self._root: Node | None = None
         self._by_id: dict[str, Node] = {}
         # The nodes that carry each identity, in the order they were held: one node read from each format it is written
@@ -913,6 +914,16 @@ class PracticeNodes:
     def source_root(self) -> str:
         """The folder the graph reads the practice's source from, as text; empty before a load."""
         return "" if self._source_root is None else str(self._source_root)
+
+    @property
+    def reads_under(self) -> list[Path] | None:
+        """The folders a build order names for the practice to read under, in a graph worker, which knows no session;
+        none where the practice asks its session (``PracticeReading.folders_read``)."""
+        return self._reads_under
+
+    @reads_under.setter
+    def reads_under(self, folders: list[Path] | None) -> None:
+        self._reads_under = None if folders is None else [Path(folder) for folder in folders]
 
     @property
     def root(self) -> Node:

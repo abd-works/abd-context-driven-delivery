@@ -137,3 +137,18 @@ with description("a scenarios file whose story shares a table of examples under 
 
         with it("should write the table under its group with the columns it was written with"):
             expect(self.back).to(contain("#### cart\n\n| cart | example | lines | total |\n| --- | --- | --- | --- |\n| cart | cart with Tiny Tales | 1 x Tiny Tales | 5 |\n"))
+
+
+with description("a code scenario that calls a name its story imports from the examples module") as self:
+    with before.each:
+        from cdd_guidance.practices.stories.model.javascript.nodes import JavaScriptScenario
+
+        self.scenario = JavaScriptScenario("Cart total follows the quantity", 1)
+        self.scenario.read(
+            'given("the Customer has a cart", () => { cart = draftCart(); });\n'
+            '// outline-examples: {"one copy": {"scenario": "one copy", "quantity": "1"}}\n',
+            ["draftCart", "dollarsIn"],
+        )
+
+    with it("should take only its own table's rows as outline rows, not the imported name it calls"):
+        expect([name for name, example in self.scenario.examples.items() if example.outline_row]).to(equal(["one copy"]))

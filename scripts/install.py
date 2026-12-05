@@ -394,6 +394,15 @@ def _write_runtime_adapters(installer: Installer, server: McpInstallation) -> No
         return
     target = server.served.take_language_adapters(Path(installer.path) / "language-adapters", installer.layout.folder_name)
     print(f"runtime language adapters: copied to {target}")
+    _report_missing_packages()
+
+
+def _report_missing_packages() -> None:
+    """Name the packages CDD needs that the cdd server's Python lacks, after every install and repin: a tool that needs
+    one, such as a code measure, otherwise fails only when it is called."""
+    from supported_python import missing_packages_report, server_python
+
+    print(missing_packages_report(_REPO, server_python()))
 
 
 if __name__ == "__main__":

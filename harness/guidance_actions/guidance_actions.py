@@ -600,11 +600,16 @@ class SessionBrief:
         """The names of the practices' rules the patterns the work is held to replace: each shared rule of such a pattern
         named as a practice's rule is, so the practice's own text of it is left out of what the agent follows and is
         judged against, as a pattern's graph rule replaces a practice's of its name."""
+        return frozenset(rule.slug for rule in self.pattern_rules(paths))
+
+    def pattern_rules(self, paths: list[str] | None = None) -> list[Rule]:
+        """The shared rules of each pattern the work is held to, as overlay_rules finds the patterns: what a validate
+        that names one of them checks alone. None for an action made for no session."""
         held = self._patterns_held_to(paths)
         if held is None:
-            return frozenset()
+            return []
         patterns = self._action.graph.applied_patterns
-        return frozenset(rule.slug for name in held[0] for rule in (patterns.pattern_named(name).rules or ()))
+        return [rule for name in held[0] for rule in (patterns.pattern_named(name).rules or ())]
 
     def _patterns_held_to(self, paths: list[str] | None) -> tuple[list[str], str] | None:
         """The names of the patterns the work is held to, among those the session's project works with, and where they

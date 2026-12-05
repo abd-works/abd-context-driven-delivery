@@ -122,11 +122,17 @@ class RunningServer(AppServer):
         self.refusal = refusal
         self.starts = 0
 
+    @property
+    def port(self) -> int | None:
+        return self.ports[0] if self.is_running else None
+
     def stop(self) -> bool:
         was_running, self.is_running = self.is_running, False
         return was_running
 
     def start(self) -> int:
+        if self.is_running:
+            return self.ports[0]
         self.starts += 1
         if self.refusal:
             raise AppServerNotRestarted(self, self.refusal)
@@ -149,8 +155,8 @@ with description("an app installed again") as self:
         package_in(self.folder, {"build": "vite build"})
         (self.folder / "main.tsx").write_text("export {}", encoding="utf-8")
         (self.imported / "adapter.ts").write_text("export {}", encoding="utf-8")
-        server = AppServer(NodeScript(self.folder, "serve.js"), (free_port(),), NothingListening())
-        self.app = App("Throwaway", AppPackage(self.folder, (self.imported,), self.npm), AppPage(server))
+        self.server = RunningServer(free_port())
+        self.app = App("Throwaway", AppPackage(self.folder, (self.imported,), self.npm), AppPage(self.server))
         self.app.install()
         self.npm.calls.clear()
 
@@ -172,6 +178,20 @@ with description("an app installed again") as self:
         with it("should open without running npm"):
             self.app.open()
             expect(self.npm_calls()).to(equal([]))
+
+        with it("should leave its running server running when opened, starting no other"):
+            self.app.open()
+            expect(self.server.starts).to(equal(0))
+
+        # An agent that opens the app through MCP has no chat bar to start its server, so a board an install or a
+        # restart left stopped would stay down.
+        with context("and its server not running"):
+            with before.each:
+                self.server.is_running = False
+
+            with it("should start its server when opened"):
+                self.app.open()
+                expect(self.app.status).to(equal(AppStatus.RUNNING))
 
     with context("whose package file changed"):
         with before.each:

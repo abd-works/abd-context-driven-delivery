@@ -196,7 +196,9 @@ def _round(box: Box) -> Box:
 
 class AggregateViewDiagram(ClassDiagramWriter):
     """The aggregate view drawn in draw.io: every aggregate on one page, so each bounded context's container holds
-    every aggregate it has, however many classes the model holds."""
+    every aggregate it has, however many classes the model holds. The page is named for the domain model it draws."""
+
+    single_page = ("Domain Model", "domain-model")
 
     @property
     def on_one_page(self) -> bool:

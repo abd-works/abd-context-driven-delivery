@@ -8,10 +8,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
-from cdd_guidance.actions.render.kept_document import KeptDocument
+from cdd_guidance.actions.render.kept_document import ExistingFileUnreadable, KeptDocument
 from harness.markdown.format import Format
 
 NOTE = "Ask Dana before changing this"
@@ -156,6 +156,27 @@ with description("a document rendered onto one that is already there") as self:
         with it("should leave the arrow out when the render named every cell anew, since it is then the format's own earlier arrow"):
             rendered = _drawing("20").replace('id="cart"', 'id="cart-2"')
             expect(KeptDocument(Format("drawio")).onto(_drawing("20", ARROW_CELL), rendered).kept).to(equal([]))
+
+    # A drawing whose second page holds what a person wrote, as pml-web's domain model drawing kept a page for each
+    # bounded context: every page's cells are the file's, not only the first page's.
+    with context("as a draw.io drawing of two pages, whose second page holds a note a person wrote"):
+        with before.each:
+            second = f'<diagram name="Inventory" id="inventory"><mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />{NOTE_CELL}</root></mxGraphModel></diagram>'
+            self.kept = KeptDocument(Format("drawio")).onto(_drawing("20").replace("</mxfile>", f"{second}</mxfile>"), _drawing("20", ORDER_CELL))
+
+        with it("should keep the note in the drawing"):
+            expect(self.kept.text).to(contain('id="person-note"'))
+
+        with it("should name the note as kept"):
+            expect(self.kept.kept).to(equal([f"person-note '{NOTE}'"]))
+
+    # A drawing that is not well-formed, such as one whose kept document holds a raw `<module>` in an attribute, cannot be
+    # read for what it holds, so a render onto it would write over every card a person placed and list none of them.
+    with context("as a draw.io drawing that cannot be read"):
+        with it("should refuse, naming the file, and leave it as it was"):
+            broken = _drawing("7777", NOTE_CELL).replace('name="Model"', 'name="<module>"')
+            expect(lambda: KeptDocument(Format("drawio"), path=Path("src/.context/domain-model.drawio")).onto(broken, _drawing("20"))).to(
+                raise_error(ExistingFileUnreadable, contain("src/.context/domain-model.drawio")))
 
     with context("as a whiteboard whose file holds only a note a person wrote, and none of the render's elements"):
         with it("should keep the note"):

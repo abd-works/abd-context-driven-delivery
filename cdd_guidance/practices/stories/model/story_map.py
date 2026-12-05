@@ -437,8 +437,9 @@ class Example(StoryNode):
     @property
     def outline_row(self) -> bool:
         """Whether it is a row of its scenario's own Examples table, an outline's, rather than an example its story, its
-        epic or a background shares."""
-        return isinstance(self.scope, Scenario)
+        epic or a background shares. A scenario that holds an example only by its name, such as a code story test that
+        calls a name it imports from its examples module, refers to it and holds no row of it."""
+        return isinstance(self.scope, Scenario) and not isinstance(self.value, str)
 
     def _names_it(self, field: str) -> bool:
         """Whether its row names it by field: `example` always does, `name` while it says its name."""
@@ -1334,10 +1335,13 @@ class Epic(CodeHeld):
 
     def record(self, recording: StoryRecording, parent: "Node") -> None:
         """Add this epic or sub-epic under parent, the practice's root or its epic's node, then its sub-epics and its
-        stories. An epic sits on the line that names it in the first file any story under it was read from."""
+        stories. An epic sits on its own heading when it was read from the first file any story under it was read from,
+        such as a story map's `# (E)` line; else on the line that names it in that file. Prose above the headings that
+        names an epic never places it there, so the epics keep the order the map writes them in."""
         story_file = self._first_story_file() or file_of(self)
         folder = self._folder_above(story_file)
-        self.source = recording.name_span(story_file, self.name, folder)
+        read_here = file_of(self) == story_file and bool(self.source.start_line)
+        self.source = self.source if read_here else recording.name_span(story_file, self.name, folder)
         self.load_map_facts()
         self.evidence = self._evidence_in(recording, story_file)
         node = recording.add(self, f"stories:{self.recorded_type}:{folder}:{self.name}", self.source)

@@ -7,6 +7,22 @@ import { PendingChanges, type PendingChange } from '../shared/pending-changes'
 
 const POLL_MILLISECONDS = 2000
 
+// Whether the page is in view: a tab in the background, or a window minimized, is hidden. Outside a browser it counts as
+// shown, so a page made without one still reads.
+export function isPageShown(): boolean {
+  return typeof document === 'undefined' || document.visibilityState !== 'hidden'
+}
+
+// Calls read each time the page is shown again; answers how to stop.
+export function whenPageShown(read: () => void): () => void {
+  if (typeof document === 'undefined') return () => undefined
+  const shown = () => {
+    if (isPageShown()) read()
+  }
+  document.addEventListener('visibilitychange', shown)
+  return () => document.removeEventListener('visibilitychange', shown)
+}
+
 // Keeps the page's copy of the board current. The agent changes the board without telling the page, so it reads again.
 export class BoardReader {
   private reads = 0
@@ -82,12 +98,17 @@ export class BoardReader {
   startPolling(): () => void {
     const timer = setInterval(() => void this.poll(), POLL_MILLISECONDS)
     void this.poll()
-    return () => clearInterval(timer)
+    const stopOnShown = whenPageShown(() => void this.poll())
+    return () => {
+      clearInterval(timer)
+      stopOnShown()
+    }
   }
 
-  // A read takes longer than the interval while the cdd server starts, so polls never stack up.
+  // A read takes longer than the interval while the cdd server starts, so polls never stack up. A page nobody is looking
+  // at reads nothing, and reads at once when it is shown again.
   private async poll(): Promise<void> {
-    if (this.isPolling) return
+    if (this.isPolling || !isPageShown()) return
     this.isPolling = true
     await this.refresh().finally(() => {
       this.isPolling = false

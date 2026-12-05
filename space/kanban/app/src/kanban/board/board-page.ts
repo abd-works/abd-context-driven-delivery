@@ -17,7 +17,7 @@ import { BoardApi, sendWithFetch } from './board-api'
 import type { Send } from './board-api'
 import { BoardClient } from './board-client'
 import { BoardLayoutClient } from './board-layout-client'
-import { BoardReader } from './board-reader'
+import { BoardReader, isPageShown, whenPageShown } from './board-reader'
 import { BoardStore } from '../shared/board-store'
 import { BuildClient } from './build-client'
 import { EditorAppClient } from './editor-app-client'
@@ -133,9 +133,11 @@ export class BoardPage {
     const stopBoard = this.reader.startPolling()
     const chatTimer = setInterval(() => void this.pollChats(), CHAT_POLL_MILLISECONDS)
     void this.pollChats()
+    const stopOnShown = whenPageShown(() => void this.pollChats())
     return () => {
       stopBoard()
       clearInterval(chatTimer)
+      stopOnShown()
     }
   }
 
@@ -144,7 +146,7 @@ export class BoardPage {
   private isPollingChats = false
 
   private async pollChats(): Promise<void> {
-    if (this.isPollingChats) return
+    if (this.isPollingChats || !isPageShown()) return
     this.isPollingChats = true
     await Promise.all([this.chat.refresh(), this.build.check()]).finally(() => {
       this.isPollingChats = false

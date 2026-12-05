@@ -32,6 +32,43 @@ describe('Board Page', () => {
     })
   })
 
+  // Every open board page polls, so a page left open in a tab nobody looks at would read the board and the chats every two
+  // seconds for nothing, and several such tabs pile reads on the cdd server.
+  describe('that is open in a tab nobody is looking at', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    function answeringServer() {
+      const asked: string[] = []
+      const send = (path: string) => {
+        asked.push(path)
+        return Promise.resolve(new Response('null', { status: 200 }))
+      }
+      return { asked, send }
+    }
+
+    it('should read nothing until the tab is shown', async () => {
+      vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: () => undefined, removeEventListener: () => undefined })
+      const server = answeringServer()
+      const stop = new BoardPage(server.send).start()
+      await vi.advanceTimersByTimeAsync(20_000)
+      stop()
+      expect(server.asked.filter(path => path.includes('board/show') || path.includes('chats/list'))).toEqual([])
+    })
+
+    it('should read the board at once when the tab is shown again', async () => {
+      const listeners: (() => void)[] = []
+      const page = { visibilityState: 'hidden', shown: () => listeners.forEach(shown => shown()), addEventListener: (_: string, shown: () => void) => void listeners.push(shown), removeEventListener: () => undefined }
+      vi.stubGlobal('document', page)
+      const server = answeringServer()
+      const stop = new BoardPage(server.send).start()
+      page.visibilityState = 'visible'
+      page.shown()
+      await vi.advanceTimersByTimeAsync(0)
+      stop()
+      expect(server.asked.some(path => path.includes('board/show'))).toBe(true)
+    })
+  })
+
   // The views read the board many times in one render, so one read of the board is one tree of clients, made once.
   describe('that has read one board', () => {
     function readPage(): BoardPage {

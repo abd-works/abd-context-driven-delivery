@@ -129,10 +129,37 @@ class StoriesReading(PracticeReading):
         Story UI never reads a Stories file itself."""
         return MapsAsRead(self)
 
+    # A session's graph holds the stories under the folders the session names for Stories, never another session's
+    # story map kept in the same project, whose epics would otherwise join this map's by name.
+    reads_session_folders_only = True
+
     @property
     def root(self) -> Path:
         """The folder the practice reads its story tests and story maps from."""
         return Path(self.in_graph.source_root)
+
+    @property
+    def _story_folders_read(self) -> list[Path]:
+        """The folders a read takes story files from when the session names folders for Stories: each named folder and,
+        for a project's ``.context``, the story_tests beside it. None when the whole root is read."""
+        return [folder for named in self.folders_read for folder in StoryMapFiles(named).story_folders()]
+
+    def _is_read(self, path: Path) -> bool:
+        """Whether a read takes the file at path: it lies under a folder the session names for Stories, or the session
+        names none."""
+        folders = self._story_folders_read
+        resolved = path.resolve()
+        return not folders or any(folder == resolved or folder in resolved.parents for folder in folders)
+
+    @property
+    def _files_to_read(self) -> list[Path] | None:
+        """The files a read takes its stories from, as a read of named files takes them: the edited files when the
+        graph's scope names some, those under the session's folders for Stories; else, when the session names such
+        folders, every story file under them; none when every story file under the root is read."""
+        edited = self.graph.scope.edited_files
+        if edited is not None:
+            return [path for path in edited if self._is_read(path)]
+        return self.candidate_files(self.root) if self._story_folders_read else None
 
     @property
     def object_model(self) -> PracticeReading | None:
@@ -196,7 +223,8 @@ class StoriesReading(PracticeReading):
         """Every file in the folders root's story files sit in (root and, for a project's ``.context``, the story_tests
         beside it), in a ``.context`` or not, with an ending a story map, a scenarios file, or a story test in a code
         format the practice reads may have; each story map saved as JSON there; and the nearest story map at or above
-        root, which a map kept above it is read from."""
+        root, which a map kept above it is read from; only those under the folders the session names for Stories, when it
+        names some."""
         files = StoryMapFiles(root)
         readers = self.practice.story_files(root).code_readers
         code = {Path(ending).suffix for reader in readers for ending in reader.story_file_suffixes}
@@ -205,7 +233,7 @@ class StoriesReading(PracticeReading):
         found = {path for folder in files.story_folders() for path in files_read_under(folder, suffixes)}
         found |= {path for folder in files.story_folders() for path in files_read_under(folder, {".json"}) if path.name == STORY_GRAPH_FILE}
         nearest = files.nearest()
-        return sorted(found | ({nearest} if nearest is not None else set()))
+        return sorted(path for path in found | ({nearest} if nearest is not None else set()) if self._is_read(path))
 
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link
@@ -296,7 +324,7 @@ class StoriesReading(PracticeReading):
         if not self._reads_markdown_scenarios:
             model.test_scenarios.drop()
             self._take_code_scenarios(model)
-        elif self.graph.scope.edited_files is None:
+        elif self._files_to_read is None:
             # A read of named files gave each story its story tests' scenarios already; a read of the whole folder
             # read only the map and its markdown, so the story tests in code are merged in here, or are the map when
             # there is none.
@@ -322,7 +350,7 @@ class StoriesReading(PracticeReading):
 
     def _code_story_files(self) -> list[Path]:
         """The story files in code under the root (``code_story_files_in``); with edited files, only those among them."""
-        edited = self.graph.scope.edited_files
+        edited = self._files_to_read
         return [path for path in self._story_files().code_story_files_in(self.root) if edited is None or path in edited]
 
     def _story_tests(self) -> "StoryMap":
@@ -364,7 +392,7 @@ class StoriesReading(PracticeReading):
     def _story_maps(self):
         """The story maps under the practice's root; with edited files, only the story maps among them."""
         on_file = lambda detail: report_progress(f"stories · markdown · {detail}")  # noqa: E731
-        edited = self.graph.scope.edited_files
+        edited = self._files_to_read
         story_files = self._story_files(on_file)
         return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
 
@@ -377,7 +405,7 @@ class StoriesReading(PracticeReading):
         """The files of reader's language under the root; with edited files, each whole story folder that holds one. A
         story reads its examples and steps from sibling files, so one edited file needs its story's other files."""
         suffixes = set(reader.language.suffixes)
-        edited = self.graph.scope.edited_files
+        edited = self._files_to_read
         if edited is not None and not any(path.suffix.lower() in suffixes for path in edited):
             return []
         found = self._scanned(suffixes)

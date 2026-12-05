@@ -317,12 +317,14 @@ class AllAtOnce:
             thread.join()
 
     def outcome(self, name: str) -> None:
-        """Raise the failure the named run met, so each of its context's examples reports it: the error itself, not the
-        task group that wrapped it, whose message names only how many errors it holds."""
+        """Raise the failure the named run met, so each of its context's examples reports it: the first failure inside
+        a task group's, since the group's own message says only how many there were, with the notes that say which
+        server's log it came with."""
         if name in self.failures:
             failure = self.failures[name]
-            print(*getattr(failure, "__notes__", []), sep="\n")
-            while isinstance(failure, BaseExceptionGroup) and len(failure.exceptions) == 1:
+            print(*getattr(failure, "__notes__", []), sep="
+")
+            while isinstance(failure, BaseExceptionGroup) and failure.exceptions:
                 failure = failure.exceptions[0]
             raise failure
 

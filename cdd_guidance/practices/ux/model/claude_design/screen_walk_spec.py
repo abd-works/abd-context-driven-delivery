@@ -212,3 +212,10 @@ with description("a production view's text beside its prototype's") as self:
     with it("should be listed in walk.md without stopping the publish"):
         report = ScreenWalkReport([], [], [ScreenDifference("View Cart", "View the cart", "view-cart", "When the Customer opens the cart", ("Cart",), ("Your cart",))])
         expect((report.misses, "| View Cart › View the cart | view-cart | When the Customer opens the cart | Cart | Your cart |" in report.markdown())).to(equal(([], True)))
+
+    with it("should check each play of a scenario on its own when the screen plays one scenario twice"):
+        scenario = ExplorerScenario("Change Subscription Plan", "Keep current plan from review", False, "review", ("Given a plan\nWhen the Customer keeps it", "Then the plan stays"))
+        stops = [_Stop(scenario, None, lines.split("\n"), index, "Keep current plan from review")
+                 for _ in (0, 1) for index, lines in enumerate(("Given a plan\nWhen the Customer keeps it", "Then the plan stays"))]
+        expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Plan", "Kept", "Plan", "Plan")])]).to(
+            equal(["When the Customer keeps it"]))

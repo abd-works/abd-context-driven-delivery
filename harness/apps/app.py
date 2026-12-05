@@ -486,7 +486,7 @@ class App:
     """*App* is one CDD web app a person opens beside the chat: the Story UI editor, the Graph app, or the CDD Kanban.
     The module that owns each app makes it once, keeps it, and registers it; *App* keeps the one registry of them."""
 
-    # open answers an app installed, or refuses; the chat that opens it starts its server for as long as it lasts.
+    # open answers an app installed and its server running, or refuses.
     # status is read from the folder and the ports each time it is asked; the app keeps no copy of it.
 
     def __init__(self, label: str, package: AppPackage, page: AppPage) -> None:
@@ -540,11 +540,13 @@ class App:
     @agent_tool
     def open(self) -> App:
         """Ready the app to open beside the chat: install it again when anything its install reads has changed, and
-        restart its server when one runs, so it serves the new code; then answer it with its url and its server, which
-        the chat starts while it is not running and stops when the chat ends. An unchanged app opens with no npm."""
+        restart its server when one runs, so it serves the new code; start its server when none runs, so an app an
+        install or a restart left stopped answers whoever opens it, a chat bar or an agent; then answer it with its url
+        and its server. An unchanged app opens with no npm."""
         if not self.package.is_current:
             self.install()
             self._server.restart()
+        self._server.start()
         return self
 
     @long_call

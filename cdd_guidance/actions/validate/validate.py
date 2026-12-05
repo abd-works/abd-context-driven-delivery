@@ -79,18 +79,19 @@ class Validate(GuidanceAction):
         them as it stands, without reading the whole working copy first, so a rule of scope all compares them only with
         what the graph already holds. judge_all still reads the whole."""
         self._work_on(guidance)
-        self._rule = self._rule_named(rule)
+        self._rule = self._rule_named(rule, paths)
         self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))
         report = self._report(graph_named=bool(graph))
         return self._saved(report)
 
-    def _rule_named(self, name: str | None) -> Rule | None:
-        """The rule name names among the rules the listed guidance checks, each at the fidelity this call works at; none
-        when the call names none. A name none of them has raises *UnknownRule*, before anything is checked or saved."""
+    def _rule_named(self, name: str | None, paths: list[str] | None) -> Rule | None:
+        """The rule name names among the rules the listed guidance checks, each at the fidelity this call works at, and
+        the rules of the patterns the work at paths is held to; none when the call names none. A name none of them has
+        raises *UnknownRule*, before anything is checked or saved."""
         if not name:
             return None
         guidance = [self.work.at_fidelity(item) for item in self.listed() if isinstance(item, Guidance)]
-        rules = [rule for worked in guidance for rule in worked.checked_rules()]
+        rules = [*(rule for worked in guidance for rule in worked.checked_rules()), *self.brief.pattern_rules(paths)]
         found = next((rule for rule in rules if rule.slug == name), None)
         if found is None:
             raise UnknownRule(name, list(dict.fromkeys(rule.slug for rule in rules)))
@@ -145,8 +146,12 @@ class Validate(GuidanceAction):
         return worked.checked_rules_text(self.brief.replaced_rules(self._graph.edited or self._graph.files_built_from))
 
     def _overlay_section(self) -> str:
-        """The rules of the patterns the checked content was generated with; none when it names none."""
-        overlay_rules = self.brief.overlay_rules(self._graph.edited or self._graph.files_built_from)
+        """The rules of the patterns the checked content was generated with; none when it names none. A call that names
+        one rule gets that rule alone, when it is a pattern's, and no other pattern rule."""
+        checked = self._graph.edited or self._graph.files_built_from
+        if self._rule is not None:
+            return self._rule.validate() if self._rule in self.brief.pattern_rules(checked) else ""
+        overlay_rules = self.brief.overlay_rules(checked)
         if not overlay_rules:
             return ""
         return f"Judge the work against these overlaid patterns' rules too, as you judge the practices' rules.\n\n{overlay_rules}"

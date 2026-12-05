@@ -24,8 +24,33 @@ from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KEPT_WORKER_FLA
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildOrder, BuildStep
 from harness.graph.saved_graph import GraphChanges, SavedGraph
-from harness.installation.project_guidelines import PROJECT_GUIDELINES
+from harness.installation.project_guidelines import PACKAGE_PREFIX, PROJECT_GUIDELINES
 from harness.mcp.tool_calls import ThrottledReporter
+
+
+class ProjectOverlayGone(ModuleNotFoundError):
+    """A project overlay the build order names is no longer in the project's guidelines: the cdd server names the
+    overlays it loaded when it started, so one renamed or removed since is found only once the server starts again."""
+
+    def __init__(self, module: str) -> None:
+        overlay = module.rsplit(".", 1)[-1]
+        super().__init__(
+            f"the project's overlay {overlay} was renamed or removed since the cdd server started; restart the cdd server "
+            "(cdd.restart) so it loads the overlays the project has now",
+            name=module,
+        )
+        self.overlay = overlay
+
+
+def import_registering_module(module: str) -> None:
+    """Import module, which registers the practices or patterns a build order names."""
+    try:
+        importlib.import_module(module)
+    except ModuleNotFoundError as missing:
+        unfound = missing.name or ""
+        if module.startswith(PACKAGE_PREFIX) and (module == unfound or module.startswith(f"{unfound}.")):
+            raise ProjectOverlayGone(module) from missing
+        raise
 
 
 def _report_line(message: str) -> None:
@@ -38,7 +63,7 @@ def _registered(order: BuildOrder) -> None:
         # The project's own patterns are imported from its guidelines folder, under a package only this read makes.
         PROJECT_GUIDELINES.of(order.patterns_project).own_classes
     for module in order.modules:
-        importlib.import_module(module)
+        import_registering_module(module)
 
 
 class KeptGraph:

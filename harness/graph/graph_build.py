@@ -44,8 +44,9 @@ _ERROR_TAIL_CHARACTERS = 4000
 _ENDED_FROM_OUTSIDE = 4294967295
 # The part of a worker build the server does itself, writing what its graph holds into the order and reading the
 # worker's answer back into its graph, is CPU-bound Python in the interpreter every chat shares. Builds take turns at
-# it, so the event loop waits for one build's turn at most, never for several builds' at once.
-_SERVER_TURN = threading.Lock()
+# it, so the event loop waits for one build's turn at most, never for several builds' at once. A read that only reads
+# what the graph holds takes it too, so it never reads the graph half way through taking a worker's answer.
+SERVER_TURN = threading.Lock()
 
 
 class BuildStep(str, Enum):
@@ -141,7 +142,7 @@ class BuildTask:
 class BuildOrderDocument(TypedDict):
     """A build order as the server writes it for the worker: the task, the scope the worker reads (its folder, the files
     it is limited to, and whether it stands on the whole working copy), the folder the graph is kept in, each chosen
-    practice's source root, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
+    practice's source root and the folders a practice that reads only some reads under, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
     modules that register the practices and patterns the graph holds, the keys of the practices it holds, and the
     manifest of what the graph is read from, which the worker saves with it."""
 
@@ -151,6 +152,7 @@ class BuildOrderDocument(TypedDict):
     over_whole: bool
     kept_in: str
     roots: dict[str, str]
+    reads_under: dict[str, list[str]]
     overlays: list[str]
     patterns_project: str
     state: GraphDocument | None
@@ -185,6 +187,7 @@ class BuildOrder:
             "over_whole": scope.over_whole,
             "kept_in": "" if graph.kept_in is None else str(graph.kept_in),
             "roots": {key: str(root) for key, root in graph.practices.roots_by_key.items()},
+            "reads_under": {key: [str(folder) for folder in folders] for key, folders in graph.practices.folders_read_by_key.items()},
             "overlays": list(graph.overlays),
             "patterns_project": "" if graph.patterns_project is None else str(graph.patterns_project),
             "state": before.document if isinstance(before, SavedGraph) else None,
@@ -220,6 +223,12 @@ class BuildOrder:
     def roots(self) -> dict[str, Path]:
         """Each chosen practice's source root, by the practice's key."""
         return {key: Path(root) for key, root in (self._document.get("roots") or {}).items()}
+
+    @property
+    def reads_under(self) -> dict[str, list[Path]]:
+        """The folders each chosen practice that reads only some reads under, by the practice's key: the worker knows
+        no session, so the order names them."""
+        return {key: [Path(folder) for folder in folders] for key, folders in (self._document.get("reads_under") or {}).items()}
 
     @property
     def overlays(self) -> list[str]:
@@ -340,14 +349,14 @@ class WorkerBuild:
         the answer each take the server's turn; the worker runs while other builds take theirs."""
         with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            with _SERVER_TURN:
+            with SERVER_TURN:
                 order_file.write_text(ordered().text, encoding="utf-8")
             exit_code = self._worker.run([str(order_file), str(answer), str(changes_file), str(errors_file)])
             if exit_code != 0:
                 answer.unlink(missing_ok=True)
                 said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
                 raise GraphBuildFailed(exit_code, said)
-            with _SERVER_TURN:
+            with SERVER_TURN:
                 self._take_answer(answer, changes_file)
 
     def _take_answer(self, answer: Path, changes_file: Path) -> None:
@@ -424,6 +433,8 @@ class GraphBuild:
         graph.kept_in = order.kept_in
         held = graph.practices.held
         graph.practices.choose({held[key]: root for key, root in order.roots.items()})
+        for key, folders in order.reads_under.items():
+            held[key].reading.in_graph.reads_under = folders
         if order.patterns_project is not None:
             graph.use_patterns_of(order.patterns_project)
         graph.overlays = order.overlays
@@ -459,30 +470,39 @@ class GraphBuild:
 
     def _carry_out(self, step: BuildStep) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
-        a refresh first drops the nodes read from the files in scope, then checks the node rules again only on the nodes
-        its change reaches (*RuleReach*), and a rule over a whole practice everywhere when the change reaches the facts
-        it reads, since such a rule can change its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the ones its practices read; its parsed objects never add schema
-        edges of their own. A check only runs the rules on what the graph holds."""
+        a refresh first drops the nodes read from the files in scope, then reads again only the practices those files
+        reach (``_reached_by``), checks the node rules again only on the nodes its change reaches (*RuleReach*), and
+        a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can change
+        its finding on a node no file in scope holds. Both rebuild each practice's tree. A working copy's edges are the
+        ones its practices read; its parsed objects never add schema edges of their own. A check only runs the rules on
+        what the graph holds."""
         self.changed()
         if step is BuildStep.CHECK:
             self._check()
             return
         self.graph.schema_edges.syncs = False
         reach = None
+        practices = self._in_reading_order()
         if step is BuildStep.REFRESH:
             reach = RuleReach(self.graph)
-            self._forget(self.graph.scope.named or [])
-        self._read_working_copy(reach)
+            named = self.graph.scope.named or []
+            practices = self._reached_by(named, self._forget(named))
+        self._read_working_copy(practices, reach)
         self.graph.practices.rebuild_trees()
 
-    def _forget(self, files: list[Path]) -> None:
+    def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
         reads those files again from nothing; each node kept at the other end of such an edge is noted on its practice,
-        whose links from it are worked out again."""
+        whose links from it are worked out again. Answer the practices that held a node read from them or kept one at
+        the other end of such an edge, which a refresh reads again."""
         opened = self.graph.practices.opened.values()
         dropped: set[int] = set()
+        held: set[PracticeGuidance] = set()
         for practice in opened:
-            dropped |= practice.reading.in_graph.loading.forget_files(files)
+            forgotten = practice.reading.in_graph.loading.forget_files(files)
+            if forgotten:
+                held.add(practice)
+            dropped |= forgotten
         lost = [
             end
             for practice in opened
@@ -494,6 +514,26 @@ class GraphBuild:
             holder = self.graph.practices.opened.get(end.practice.key)
             if holder is not None:
                 holder.reading.in_graph.loading.lost_edge(end)
+                held.add(holder)
+        return held
+
+    def _reached_by(self, files: list[Path], held: set[PracticeGuidance]) -> list[PracticeGuidance]:
+        """The open practices a refresh of files reads again, in reading order: each that held a node read from them
+        (held), or reads one of them, and each that reads after a practice read again, since its links to that
+        practice's nodes went with them. Every other practice keeps its nodes and edges as they are: nothing it reads
+        changed, and reading it again would only link its unchanged files again, which for Clean Engineering is every
+        call and statement of the working copy's code (defect #127). A file that is gone reaches every practice: no
+        practice names it among the files it reads any more, yet one may have read it into the facts of a node of
+        another file, as a module's facts name the files in its folder."""
+        ordered = self._in_reading_order()
+        if any(not path.exists() for path in files):
+            return ordered
+        again: list[PracticeGuidance] = []
+        for practice in ordered:
+            earlier = (self.graph.practices.loaded(kind) for kind in practice.reading.reads_after)
+            if practice in held or any(read in again for read in earlier) or practice.reading.reads_any(files):
+                again.append(practice)
+        return again
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -524,18 +564,18 @@ class GraphBuild:
         for practice in opened:
             practice.reading.in_graph.rule_run.check(reach)
 
-    def _read_working_copy(self, reach: RuleReach | None = None) -> None:
-        """Read every open practice from the loaded folder, each after the practices it reads while it reads its own;
-        link them once all are read, and the markdown files they read to the files those link to (*DocumentLinks*);
-        put every practice's nodes in source order, so an overlay that records a fact from the first of several nodes,
-        such as a spec's subject, records the one a fresh build and a refresh both hold first; add the applied overlays'
-        nodes; then run every practice's rules."""
+    def _read_working_copy(self, read: list[PracticeGuidance], reach: RuleReach | None = None) -> None:
+        """Read each practice of read from the loaded folder, in reading order, each after the practices it reads while
+        it reads its own; link the markdown files every open practice read to the files those link to (*DocumentLinks*);
+        put every open practice's nodes in source order, so an overlay that records a fact from the first of several
+        nodes, such as a spec's subject, records the one a fresh build and a refresh both hold first; add the applied
+        overlays' nodes; then run every practice's rules."""
         graph = self.graph
         if graph.scope.folder is None:
             return
-        practices = self._in_reading_order()
-        for practice in practices:
+        for practice in read:
             practice.reading.read()
+        practices = self._in_reading_order()
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()

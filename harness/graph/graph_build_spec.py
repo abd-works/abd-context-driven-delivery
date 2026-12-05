@@ -64,3 +64,66 @@ with describe("a graph build whose worker process did not finish"):
             from harness.graph.graph_build import GraphBuildFailed
 
             expect(str(GraphBuildFailed(1, "KeyError: 'Story'"))).to(equal("the graph build's worker process exited with 1:\nKeyError: 'Story'"))
+
+
+def _practices_read(graph: Graph) -> list[str]:
+    """The key of each practice whose read of the working copy a build runs, in order, with each read itself stood in
+    for, so the spec reads which practices a refresh reads again without parsing or linking anything."""
+    read: list[str] = []
+    for practice in graph.practices.held.values():
+        practice.reading.read = lambda key=practice.key: read.append(key)
+    return read
+
+
+# Defect #127: in pml-web, a render that wrote one drawio file refreshed the session's graph, and the refresh ran every
+# practice's read again. Clean Engineering reads nothing from a drawio, yet its read linked every call and statement of
+# the whole working copy's code again, for over three minutes in a worker while validate calls waited on the graph.
+with describe("a refresh of the files an action wrote, on a graph that holds the whole working copy"):
+    with before.all:
+        import tempfile
+        from pathlib import Path
+
+        from harness.graph.load_scope import LoadScope
+
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-reads-")).resolve()
+        (self.folder / ".context").mkdir()
+        (self.folder / ".context" / "bounded-context-map.drawio").write_text('<mxfile><diagram name="Contexts"/></mxfile>\n', encoding="utf-8")
+        (self.folder / ".context" / "story-map.md").write_text("# Story Map\n", encoding="utf-8")
+        (self.folder / "src").mkdir()
+        (self.folder / "src" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
+        (self.folder / "notes.txt").write_text("nothing a practice reads\n", encoding="utf-8")
+        self.graph = Graph()
+        self.graph.reads.open(self.folder)
+        # As a load, or the saved graph held, leaves it: standing on the whole working copy.
+        self.graph.scope = LoadScope(self.folder)
+        self.read = _practices_read(self.graph)
+        # The first refresh loads each practice's rules and schema; each example then times only its own refresh.
+        self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
+
+    with before.each:
+        self.read.clear()
+
+    with context("that names a drawio diagram, as a render writes one"):
+        with it("reads again only the practices that read diagrams and those that read after them, never Clean Engineering's code"):
+            self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")], apart=False)
+            expect(self.read).to(equal(["stories", "ux"]))
+
+    with context("that names a story map in a .context, as a render of the map reads it first"):
+        with it("reads again the practices that read the map's documents and those that read after them, never Clean Engineering's code"):
+            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
+            expect(self.read).to(equal(["ddd", "stories", "ux"]))
+
+    with context("that names a code file"):
+        with it("reads again Clean Engineering and every practice that reads after it"):
+            self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+            expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+
+    with context("that names a file that is gone"):
+        with it("reads every practice again, since any of them may have read it, as a module's facts name its files"):
+            self.graph.reads.refresh([str(self.folder / "src" / "basket.py")], apart=False)
+            expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+
+    with context("that names a file no practice reads"):
+        with it("reads no practice again"):
+            self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
+            expect(self.read).to(equal([]))

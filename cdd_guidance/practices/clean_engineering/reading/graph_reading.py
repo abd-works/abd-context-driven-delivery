@@ -44,7 +44,11 @@ from cdd_guidance.practices.clean_engineering.reading.node_evidence import CodeN
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 
+# The documents in a `.context` Clean Engineering reads besides class model documents: a module's card, whose words are
+# facts of its module, and a bounded context's document, whose presence is one.
+_CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -142,11 +146,15 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
 
     def candidate_files(self, root: Path) -> list[Path]:
-        """Every code file under root in a language the practice reads, every document in a ``.context`` under it (the
-        class model documents, and each module card, whose words are facts of its module), and the project's config,
-        which chooses the tools and limits of its code measures and names its test code."""
+        """Every code file under root in a language the practice reads, the documents in a ``.context`` under it that it
+        reads (the class model documents, each module card, whose words are facts of its module, and each bounded
+        context's document, whose presence is one), and the project's config, which chooses the tools and limits of its
+        code measures and names its test code. No other document in a ``.context``, such as a story map, is named: a
+        refresh of a file reads again each practice that names it, and Clean Engineering's read links all its code again
+        (defect #127)."""
         config = ContextConfig(root).path
-        found = {*files_read_under(root, self.practice.formats.suffixes), *context_documents(root)}
+        documents = (path for path in context_documents(root) if path.name in _CONTEXT_DOCUMENTS_READ or path.name.endswith(MODEL_DOCUMENT_ENDING))
+        found = {*files_read_under(root, self.practice.formats.suffixes), *documents}
         return sorted(found | ({config} if config.is_file() else set()))
 
     def fidelities_shown(self, node: Node) -> dict[str, str]:
@@ -408,6 +416,7 @@ class ModelDocuments:
         graph = self._reading.graph
         if graph.scope.edited_files is None or not self._read:
             self._models = {}
+            self._documents_read.forget()
         self._read = True
         self._read_now = []
         for file in self._files():
@@ -441,20 +450,20 @@ class ModelDocuments:
     def model_of(self, relative: str) -> CleanEngineeringModel | None:
         """The class model the document at relative, its path from the source root, describes, as the graph's read
         holds it, each class at its card's lines; none for a file that is no model document the practice reads. A graph
-        read back from a saved file reads the documents under its source root the first time it is asked."""
+        read back from a saved file reads the documents under its source root the first time it is asked, and a
+        document written or changed since it was read is read again as it is now, so its drawing holds every class."""
         if not self._read:
             self.read()
-        self._read_again_when_written(relative)
+        file = self._root / relative
+        if self._is_document(file) and self._documents_read.is_written_since(relative, file):
+            self._read_document(file, relative)
         return self._models.get(relative)
 
-    def _read_again_when_written(self, relative: str) -> None:
-        """Read the document at relative again when it was written since it was read: a refresh read in a worker
-        process hands this process the document's nodes, not the model it read."""
-        if relative not in self._models:
-            return
-        file = self._root / relative
-        if self._documents_read.is_written_since(relative, file):
-            self._read_document(file, relative)
+    def _is_document(self, file: Path) -> bool:
+        """Whether file is a model document of the practice's own, there now: a graph built in a worker process reads
+        its documents there and hands this process their nodes, not the models it read, so the reading in this process
+        reads a document it never read, or one written since it read it, when asked for its model."""
+        return file.name.endswith(MODEL_DOCUMENT_ENDING) and file.is_file() and not self._read_by_another_practice(file)
 
     def described_member(self, owner: str, name: str) -> Operation | Property | None:
         """The operation or property a document describes as owner.name; none when none does. A graph read back from a

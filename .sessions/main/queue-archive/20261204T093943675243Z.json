@@ -1,0 +1,28 @@
+{
+  "chat": "29d759f6-a675-4d74-99a8-6e0b8686c2fd",
+  "taken_off": "2026-12-04T09:39:43.675243+00:00",
+  "prompts": [
+    {
+      "id": "a909ad189489",
+      "text": "Board practice chips (from pml-web's mid-tier session): a practice chip clicked to toggle the practice off does not fade, so it still looks on; and the violations button overlaps the practice chips. Board view not named.",
+      "steps": [
+        {
+          "text": "Read both views: chat bar practice dots (\u25a0 + red count, OFF_SHADE 30) and Kanban card chips / grid labels (is-off, WORK_LIGHT.off) both already draw an off practice faint",
+          "state": "done"
+        },
+        {
+          "text": "Waiting on pml-web: which view, and a screenshot after toggling one off (the mid-tier session is archived)",
+          "state": "pending"
+        },
+        {
+          "text": "Failing UI test: a practice toggled off shows its chip faded; the violations count never overlaps a chip",
+          "state": "pending"
+        },
+        {
+          "text": "Fix; push; ask the person before repinning stable; tell pml-web",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

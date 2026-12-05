@@ -245,17 +245,20 @@ class Render(GuidanceAction):
     def _canvas_drawn_from(self, board: str, canvas: CanvasVersion, anchor: str) -> str:
         """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, read with
         the whole working copy, the file of each, and the screens that show it; worked from now on at the Stories
-        fidelity that writes it."""
+        fidelity that writes it. A graph that already holds the whole working copy is read as it is, so the answer never
+        waits behind another call's validate (#137)."""
         if not anchor.strip():
             raise CanvasCommentNeedsAnchor(board)
-        graph = self.graph
-        graph.reads.hold_whole()
-        comment = CanvasComment(canvas, anchor, graph, self.session.work_root)
-        answer = comment.answer
+        work_root = self.session.work_root
+        comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root)))
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
             self._work_on(fidelity.slug)
         return answer
+
+    def _answered(self, comment: CanvasComment) -> tuple[CanvasComment, str]:
+        """comment with its answer, worked out while the graph is read."""
+        return comment, comment.answer
 
     def _practice_output(self, key: str):
         return next((output for output in self.session.practices.values() if getattr(output.guidance, "key", "") == key), None)

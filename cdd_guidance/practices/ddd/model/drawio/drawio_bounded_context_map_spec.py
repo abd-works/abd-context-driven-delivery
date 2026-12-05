@@ -133,6 +133,9 @@ with description("DrawIOBoundedContextMap"):
             label = self.cells["customer-custom-customer-profile--customerprofile"].get("value")
             expect("&lt;&lt;Aggregate Root&gt;&gt; &lt;&lt;Entity&gt;&gt;" in label).to(be_true)
 
+        with it("should name its one page for the domain model it draws, not for Clean Engineering"):
+            expect(self.xml).to(contain('<diagram name="Domain Model" id="domain-model"'))
+
         with it("should draw the repository written under its own heading inside its root's card"):
             expect("customer-custom-customer-profile--customerprofilerepository" in self.cells).to(equal(False))
 

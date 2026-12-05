@@ -381,11 +381,16 @@ class Told:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, float]] = []
+        self.running_beside: list[list[str]] = []
         self._replaced = None
 
     def __enter__(self) -> "Told":
-        self._replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds: self.calls.append((call.request.tool, seconds)))
+        self._replaced = tool_calls.SLOW_CALLS.tell_with(self._told)
         return self
+
+    def _told(self, call: ToolCall, seconds: float, others: list) -> None:
+        self.calls.append((call.request.tool, seconds))
+        self.running_beside.append([other.tool for other in others])
 
     def __exit__(self, *_exc) -> None:
         tool_calls.SLOW_CALLS.tell_with(self._replaced)
@@ -451,6 +456,21 @@ with description("a call that holds its server thread past the budget"):
             with Told() as told:
                 _held_past_budget(_ToolCalls(work, budget=BUDGET_SECONDS), work, _chat_call())
             expect(told.calls).to(equal([]))
+
+    # #136: validate was reported as holding the interpreter while it was slowed by another call, a board reading that
+    # listed every validation report; the chat told about validate had no word of the board reading.
+    with context("that runs while another call is running"):
+        with it("should name the other call to the chat it tells, since that call may be what held the interpreter"):
+            async def both():
+                await self.calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")), STARTED_SECONDS, None)
+                await self.calls.run(_chat_call(), BUDGET_SECONDS, None)
+                await anyio.sleep(BUDGET_SECONDS * 3)
+                self.work.released.set()
+                await _until_every_run_ended(self.calls)
+
+            with Told() as told:
+                anyio.run(both)
+            expect(told.running_beside).to(equal([["board.show"]]))
 
     with context("that waits, then runs Python past the budget"):
         with it("should tell that chat, counting only the time it ran Python"):

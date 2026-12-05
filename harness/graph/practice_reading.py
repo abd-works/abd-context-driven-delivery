@@ -144,6 +144,20 @@ class PracticeReading:
         them all, so the graph holds what a load of them holds. A practice that reads each file by itself names none."""
         return []
 
+    reads_session_folders_only = False
+    """Whether a read of this practice takes only the files under the folders its session names for it, so a session
+    holds its own artifacts and not another session's kept in the same project; a practice whose reads must reach past
+    those folders, as code does, reads the whole folder."""
+
+    @property
+    def folders_read(self) -> list[Path]:
+        """The folders a read of this practice takes its files from, each absolute: those a build order names, in a
+        graph worker; else the folders its session names for it when it reads those only. None for the whole folder."""
+        named = self.in_graph.reads_under
+        if named is not None:
+            return named
+        return list(self.practice.session_roots) if self.reads_session_folders_only else []
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
         hash, so a change to any of them, made inside CDD or not, is found. A practice names each document it keeps in a
@@ -151,6 +165,17 @@ class PracticeReading:
         a hash; leaving one out leaves its change unseen, so a practice names every file it may read. A practice that
         reads no files from the working copy names none."""
         return []
+
+    def reads_any(self, files: list[Path]) -> bool:
+        """Whether a read of this practice reads one of files, each an absolute path: one of its candidate files is among
+        them, or lies under one of them that is a folder. A refresh reads again only the practices that read a file it
+        names, so a practice that reads none of them, such as Clean Engineering for a drawio, keeps its nodes and
+        edges as they are instead of linking all its code again."""
+        root = self.in_graph.source_root_path or (self.graph.scope.folder if self.graph is not None else None)
+        if root is None or not files:
+            return False
+        named = set(files)
+        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.candidate_files(root)))
 
     metric_node_types: tuple[str, ...] = ()
     """Node types whose nodes can hold a metric, a fact one of the practice's limit rules reads; none for a practice

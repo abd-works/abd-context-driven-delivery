@@ -17,7 +17,8 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
-from harness.mcp.tool_calls import SLOW_CALLS
+from harness.mcp.tool_calls import SLOW_CALLS, HeldCall
+from harness.process.claude_chat_process import OpenChats
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
@@ -281,9 +282,14 @@ class Chats:
     @agent_tool
     @noSessionLog
     def list(self) -> list[Chat]:
-        """List the chats whose cdd-board mod has checked in lately: each one's id, the title the app shows for it, and whether a turn is running."""
-        chats = [Chat(entry) for entry in sorted(self._folder.iterdir())] if self._folder.is_dir() else []
-        return [chat for chat in chats if chat.is_connected]
+        """List the chats open in Claude Code whose cdd-board mod has checked in: each one's id, the title the app shows for it, and whether a turn is running."""
+        return [Chat(folder) for folder in self._open_folders()]
+
+    def _open_folders(self) -> list[Path]:
+        """The folders of the open chats that have checked in. The folder keeps one for every chat that ever checked in,
+        and a chat the person archived or closed has no Claude Code process, so only the open ones are read (#137)."""
+        folders = (self._folder / chat for chat in OpenChats().ids())
+        return sorted(folder for folder in folders if (folder / STATE_FILE).is_file())
 
     @mcp
     @agent_tool
@@ -633,19 +639,30 @@ SLOW_CALL_REQUEST = (
     "other chats' calls can time out (as in defect #113). Find what it is doing: py-spy dump --pid {pid} (in the CDD "
     "checkout's .venv) shows the thread that holds the interpreter (active+gil) and its stack. Fix the cause, most "
     "likely work that should run in a worker process (harness/agent_tools WorkerProcess) or a read that should be "
-    'smaller, with a failing spec first; push it to main where you may, else open a pull request."'
+    "smaller, with a failing spec first; push it to main where you may, else open a pull request. {beside}\""
 )
+# Said of the other calls running on the server when the call was reported: any of them may be what held the
+# interpreter, the reported call's thread only kept from running by it (#136).
+RUNNING_BESIDE = (
+    "Running on the server at the same time, with the seconds each had held its thread running Python: {calls}. One of "
+    "them may be what held the interpreter, and {tool} only slowed by it: check the active thread's stack before "
+    "changing {tool}."
+)
+NOTHING_BESIDE = "No other call was running on the server at the time."
 
 
 class SlowCallRequest:
     """The request a chat is sent when one of its calls held a cdd server thread past its budget: a submit of the debug
     session's fix, naming the tool, the seconds and the server's process, so the chat finds and fixes the cause."""
 
-    def send(self, call: ToolCall, seconds: float) -> None:
-        """Send it to call's chat; a call from no chat has no one to send it to."""
+    def send(self, call: ToolCall, seconds: float, others: list[HeldCall]) -> None:
+        """Send it to call's chat, naming the other calls running then; a call from no chat has no one to send it to."""
         if not call.chat_id:
             return
-        text = SLOW_CALL_REQUEST.format(tool=call.request.tool, seconds=seconds, pid=os.getpid())
+        tool = call.request.tool
+        listed = ", ".join(f"{other.tool} ({other.seconds:.0f} s)" for other in others)
+        beside = RUNNING_BESIDE.format(calls=listed, tool=tool) if others else NOTHING_BESIDE
+        text = SLOW_CALL_REQUEST.format(tool=tool, seconds=seconds, pid=os.getpid(), beside=beside)
         Chat(CHATS_FOLDER.path / call.chat_id).send("submit", text)
 
 

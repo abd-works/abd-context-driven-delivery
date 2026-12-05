@@ -38,6 +38,10 @@ with describe(PromptQueue):
     with it("queues each text in order, leaving out texts that are only spaces"):
         expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
+    with it("queues a card with the steps planned for it in the same call, each not started"):
+        added = self.queue.add("Run the heavy tier", steps=["Run the specs", "Fix what fails"]).prompts[-1]
+        expect([(step["text"], step["state"]) for step in added.record["steps"]]).to(equal([("Run the specs", "pending"), ("Fix what fails", "pending")]))
+
     with it("keeps a prompt the agent marks done in its place, marked done, so the person sees it finish"):
         first = self.queue.prompts[0]
         self.queue.done(first.id)

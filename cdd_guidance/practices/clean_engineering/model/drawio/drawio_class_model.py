@@ -424,6 +424,9 @@ class _ModulesDiagramWriter(ModulesView):
 class ClassDiagramWriter(ClassView):
     """Writes one class-view diagram as Draw.io pages, each drawn by its page_type."""
 
+    # The name and id of the one page a diagram that fits on one page is drawn on; a view of its own names its own.
+    single_page = ('CleanEngineering Model', 'CleanEngineering-model')
+
     def __init__(self, channel: DrawIOCleanEngineeringModel, kept: Optional[str] = None) -> None:
         # The drawing this one replaces, whose cards and arrows stay where they stood; set before the view reads its pages.
         self.kept = kept
@@ -446,7 +449,7 @@ class ClassDiagramWriter(ClassView):
         return ET.tostring(mxfile, encoding='unicode', xml_declaration=False)
 
     def _write_single_page(self, mxfile: ET.Element) -> None:
-        graph = self._add_diagram_page(mxfile, 'CleanEngineering Model', 'CleanEngineering-model')
+        graph = self._add_diagram_page(mxfile, *self.single_page)
         page = self.page_type(self)
         drawn = ClassDiagramPage(_whole_page(self.kept)) if self.kept else None
         positions = drawn.page.positions() if drawn is not None else {}

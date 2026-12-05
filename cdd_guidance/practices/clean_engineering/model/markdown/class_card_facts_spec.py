@@ -41,3 +41,26 @@ with description("a class card read from a class model") as self:
 
     with it("should save no concept among a member's facts"):
         expect("concept" in _member(self.cart, "add").facts).to(equal(False))
+
+
+STATIC_CARD = """# order
+
+## OrderTicket
+
+------
+// Creation
++ {static} create(order: Order): OrderTicket
++ ticketId: str
+"""
+
+
+with description("a class card whose operation is marked {static}") as self:
+    with before.each:
+        self.ticket = MarkdownCleanEngineeringModel().parse(STATIC_CARD).modules[0].classes[0]
+
+    with it("should read the operation, marked static"):
+        expect([(operation.name, operation.is_static) for operation in self.ticket.operations]).to(equal([("create", True)]))
+
+    with it("should group the static operation under the concept its section names"):
+        expect([(concept.name, [member.name for member in concept.members]) for concept in self.ticket.concepts]).to(
+            equal([("Creation", ["create", "ticketId"])]))

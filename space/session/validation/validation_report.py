@@ -3,7 +3,10 @@ it was made, with the graph its validation checked saved beside it."""
 
 from __future__ import annotations
 
+import os
 import re
+import stat
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -149,6 +152,42 @@ class ValidationReport:
         return Violation(FoundBy(rule, "", FoundOn("", subject)), message, Location(file, int(line["line"]) if line else None))
 
 
+class ReportsFolderListings:
+    """The report names in each session's reports folder, listed once and kept until a report is added or removed.
+    Every fidelity of every ticket on the board asks for its reports on each reading, and a session validated for
+    weeks holds hundreds, so listing the folder for each of them held the server's one interpreter (#136). Adding or
+    removing a file changes the folder's modified time, so a kept listing is used only while that time is unchanged and
+    old enough that a report written in the same moment cannot share it."""
+
+    # A folder changed this recently may change again within the same moment its time can show, so it is listed again.
+    SETTLE_SECONDS = 2
+
+    def __init__(self) -> None:
+        self._kept: dict[Path, tuple[int, list[str]]] = {}
+
+    def names(self, folder: Path) -> list[str]:
+        """The names of the markdown reports in folder, sorted; none when folder is not there or is not a folder."""
+        try:
+            status = folder.stat()
+        except FileNotFoundError:
+            return []
+        if not stat.S_ISDIR(status.st_mode):
+            return []
+        kept = self._kept.get(folder)
+        if kept and kept[0] == status.st_mtime_ns and not self._is_recent(status.st_mtime_ns):
+            return kept[1]
+        with os.scandir(folder) as entries:
+            names = sorted(entry.name for entry in entries if entry.name.endswith(".md"))
+        self._kept[folder] = (status.st_mtime_ns, names)
+        return names
+
+    def _is_recent(self, modified_ns: int) -> bool:
+        return time.time_ns() - modified_ns < self.SETTLE_SECONDS * 1_000_000_000
+
+
+REPORTS_FOLDER_LISTINGS = ReportsFolderListings()
+
+
 class ValidationReports:
     """One fidelity's validation reports in a session."""
 
@@ -157,11 +196,11 @@ class ValidationReports:
 
     def listed(self) -> list[ValidationReport]:
         """This fidelity's validation reports in the session, oldest first: report names end with their moment, which
-        sorts by time."""
+        sorts by time. The folder is listed once for every fidelity that reads it until a report is added."""
         folder = self._output.reports_folder
         fidelity = self._output.fidelity
-        files = sorted(folder.glob(f"{fidelity.slug}-*.md")) if folder.is_dir() else []
-        return [ValidationReport(file, fidelity) for file in files]
+        own = re.compile(rf"^{re.escape(fidelity.slug)}-\d{{8}}T")
+        return [ValidationReport(folder / name, fidelity) for name in REPORTS_FOLDER_LISTINGS.names(folder) if own.match(name)]
 
     def new(self) -> ValidationReport:
         """A report of this fidelity made now, its file created under a name no other call holds and saying its validate

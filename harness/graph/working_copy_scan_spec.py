@@ -88,6 +88,7 @@ def _working_copy() -> Path:
     _write(root, "playwright-report/data/report.js", _OVER_LIMIT.format(name="ReportBundle"))
     _write(root, "packages/app/dist/bundle.js", _OVER_LIMIT.format(name="DistBundle"))
     _write(root, ".claude/worktrees/copy/src/orders/order.ts", _OVER_LIMIT.format(name="WorktreeOrder"))
+    _write(root, "ux/design-canvas/version-1/project/multiline.js", _OVER_LIMIT.format(name="CanvasScript"))
     _write(root, "board/.context/story-map.md", _STORY_MAP)
     _write(root, "board/.context/story-map.drawio", _STORY_MAP_DIAGRAM)
     _write(root, "parcels/.context/story-map.md", _OTHER_STORY_MAP)
@@ -131,6 +132,11 @@ with description("a working copy scan") as self:
         with it("should leave a rule's _examples and a test's fixtures out"):
             names = _class_names(self.graph)
             expect([name in names for name in ("FaultyOrder", "FixtureInvoice")]).to(equal([False, False]))
+
+        # A render writes a design canvas whole, its graph data and the design system's bundles copied in: none of it
+        # is the project's code, and its graph.js alone can be megabytes of JSON.
+        with it("should leave a design canvas out"):
+            expect("CanvasScript" in _class_names(self.graph)).to(equal(False))
 
         with it("should leave a catalog's examples and an installer's templates out"):
             names = _class_names(self.graph)

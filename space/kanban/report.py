@@ -346,11 +346,14 @@ class ReportFile:
         board says so; else the latest that has its result, else its latest; none when it has none. Validate saves a
         report before the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier
         one that has its result."""
-        own = [cls(report) for report in fidelity.session_output.validation_reports.listed()]
-        if own and not own[-1].is_finished:
-            return own[-1]
-        with_result = [report for report in own if report.has_result]
-        return (with_result or own or [None])[-1]
+        own = fidelity.session_output.validation_reports.listed()
+        if not own:
+            return None
+        latest = cls(own[-1])
+        if not latest.is_finished:
+            return latest
+        # Read from the newest back, so a session with hundreds of reports opens only those after the one it answers.
+        return next((cls(report) for report in reversed(own) if report.has_result), latest)
 
     @property
     def file(self) -> Path:

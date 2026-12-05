@@ -49,6 +49,11 @@ PAGE_WIDTH_BIAS = 4
 # How many times the layers are re-sorted under the cards they are joined to, down and up.
 ORDERING_SWEEPS = 6
 ESTIMATE_WEIGHT = 2
+# An arrow whose ends are further apart than this, in grid steps, runs across a large page, where every way crosses
+# other arrows; weighing each way as carefully as a short arrow's walks most of the page and takes minutes, so its
+# search heads for its end harder and takes the first good way it finds.
+LONG_ARROW_STEPS = 300
+LONG_ARROW_ESTIMATE_WEIGHT = 8
 # How near a line between two rows passes a card on a row between them, in card places, to count as running into it.
 NEAR_A_CARD = 0.25
 SMALLEST_PORT_SPACING = 30
@@ -486,6 +491,11 @@ class _Move(NamedTuple):
     straight: bool
 
 
+def _steps_between(first: Point, second: Point) -> int:
+    """The grid steps between two cells, going only across and down."""
+    return abs(first[0] - second[0]) + abs(first[1] - second[1])
+
+
 class _ArrowSearch:
     """One arrow's cheapest way across the grid, paying for each corner and far more for each crossing."""
 
@@ -506,6 +516,7 @@ class _ArrowSearch:
         # cheaper way to a cell can turn up after it was searched from. It is searched from again only when the new way
         # saves a crossing: saving a turn or a few steps cost far more time than it gained.
         self._expanded: Dict[Tuple[Point, Heading], int] = {}
+        self._estimate_weight = LONG_ARROW_ESTIMATE_WEIGHT if _steps_between(arrow.begin, arrow.end) > LONG_ARROW_STEPS else ESTIMATE_WEIGHT
 
     def run(self) -> Optional[List[Point]]:
         """The cheapest way from the arrow's begin to its end, searched from the cheapest cell and heading first; none
@@ -575,9 +586,8 @@ class _ArrowSearch:
             return
         self._best[key] = total
         self._came_from[key] = came_from
-        end = self._arrow.end
-        distance = abs(end[0] - following[0]) + abs(end[1] - following[1])
-        heapq.heappush(self._frontier, (total + ESTIMATE_WEIGHT * distance, total, following, step))
+        distance = _steps_between(following, self._arrow.end)
+        heapq.heappush(self._frontier, (total + self._estimate_weight * distance, total, following, step))
 
     def _cells_held_against(self) -> Tuple[Set[Point], Set[Point]]:
         """The cells other arrows' ports and approaches close to this arrow, for a vertical step and for a horizontal one; none when

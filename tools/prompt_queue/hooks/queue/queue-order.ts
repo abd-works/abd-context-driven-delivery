@@ -36,17 +36,17 @@ const LIST_MARKER = /^(?:\d+[.)]|[-*•])\s+/
 
 /**
  * The items of a list pasted after `/queue`, in order, each one prompt: the lines that carry a list marker, the marker
- * left off, or every line when none does. A heading among marked items, such as `Session roots setup`, is no item. One
- * line is a focus for planning, not a list, so it answers none.
+ * left off. A heading among marked items, such as `Session roots setup`, is no item. Text that opens with a line of its
+ * own, such as a goal followed by its parts, or that marks no line, is a draft for the model to place as cards with
+ * steps, so it answers none: split line by line, the goal was lost and every part became a card with no steps.
  */
 export function listedItems(text: string): string[] {
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line !== '')
-  if (lines.length < 2) {
+  if (lines.length < 2 || !LIST_MARKER.test(lines[0]!)) {
     return []
   }
-  const marked = lines.filter(line => LIST_MARKER.test(line))
 
-  return (marked.length > 0 ? marked : lines).map(line => line.replace(LIST_MARKER, ''))
+  return lines.filter(line => LIST_MARKER.test(line)).map(line => line.replace(LIST_MARKER, ''))
 }
 
 /** A queued prompt that is a slash command, `/name args`, split as the engine runs it; none for any other text. */

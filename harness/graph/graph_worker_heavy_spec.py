@@ -52,9 +52,9 @@ class _CountingReads(Graph):
         self.working_copy_reads = 0
         read = self.build._read_working_copy
 
-        def counted(reach=None) -> None:
+        def counted(practices, reach=None) -> None:
             self.working_copy_reads += 1
-            read(reach)
+            read(practices, reach)
 
         self.build._read_working_copy = counted
 
@@ -413,7 +413,7 @@ with description("a render's call that waits past the budget on the worker proce
             return graph.refresh([str(self.root / "src" / "cart.ts")], call=call)
 
         self.told = []
-        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds: self.told.append((call.request.tool, seconds)))
+        replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds, _others: self.told.append((call.request.tool, seconds)))
         calls = _ToolCalls(render, budget=_RENDER_BUDGET_SECONDS)
         call = ToolCall.sent({"paths": ["src"]}, self.root, ToolRequest(tool="render.render", answers_a_chat=True))
 

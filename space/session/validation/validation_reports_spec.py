@@ -1,0 +1,124 @@
+"""A session's validation reports folder as every fidelity of every ticket reads it on each board reading (#136): a
+session that has been validated for weeks holds hundreds of reports, so the folder is listed once while nothing is added
+to it, and a fidelity's latest report is found by reading from the newest back, never by opening every report."""
+
+import os
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from space.kanban.report import ReportFile
+from space.session.validation import validation_report
+from space.session.validation.validation_report import ValidationReports
+
+# Older than the moment a folder's time is trusted from, so a listing kept for it is used again.
+SETTLED_SECONDS = 60
+SLUGS = ("stories-scenarios", "ddd-model")
+REPORTS_PER_FIDELITY = 12
+
+
+def _fidelity(folder: Path, slug: str) -> SimpleNamespace:
+    """A fidelity whose session output keeps its reports in folder, as FidelitySessionOutput does."""
+    fidelity = SimpleNamespace(slug=slug)
+    fidelity.session_output = SimpleNamespace(validation_reports=ValidationReports(SimpleNamespace(reports_folder=folder, fidelity=fidelity)))
+    return fidelity
+
+
+def _report(folder: Path, slug: str, number: int, text: str = "# Graph rule validation\n") -> Path:
+    """A finished report of slug, the numberth of the day; its saved graph beside it gives it its result."""
+    file = folder / f"{slug}-20261204T{number:06d}.md"
+    file.write_text(text, encoding="utf-8")
+    file.with_suffix(".json").write_text("{}", encoding="utf-8")
+    return file
+
+
+def _settled(folder: Path) -> None:
+    """Set the folder's time back, as a folder nobody has written to for a while is."""
+    settled = folder.stat().st_mtime - SETTLED_SECONDS
+    os.utime(folder, (settled, settled))
+
+
+def _counted(name: str, real):
+    """real, counting each call in counts[name]."""
+    def counting(*args, **kwargs):
+        counts[name] = counts.get(name, 0) + 1
+        return real(*args, **kwargs)
+    return counting
+
+
+def _while_patched(owner, name: str, patched, run) -> None:
+    """Run run with owner's name replaced by patched, then put it back."""
+    patcher = mock.patch.object(owner, name, patched)
+    patcher.start()
+    try:
+        run()
+    finally:
+        patcher.stop()
+
+
+counts: dict[str, int] = {}
+opened: set[str] = set()
+
+
+def _opening(real):
+    """Path.open, noting each file opened in opened."""
+    def opening(path, *args, **kwargs):
+        opened.add(Path(path).name)
+        return real(path, *args, **kwargs)
+    return opening
+
+
+with description("a session's validation reports folder holding many reports") as self:
+    with before.each:
+        counts.clear()
+        opened.clear()
+        self.folder = Path(tempfile.mkdtemp()) / "validation-reports"
+        self.folder.mkdir()
+        for slug in SLUGS:
+            for number in range(1, REPORTS_PER_FIDELITY + 1):
+                _report(self.folder, slug, number)
+        _settled(self.folder)
+
+    with context("that nothing is added to between readings"):
+        with it("should list the folder once for every fidelity that reads it"):
+            readings = lambda: [_fidelity(self.folder, slug).session_output.validation_reports.listed() for _ in range(3) for slug in SLUGS]
+            _while_patched(validation_report.os, "scandir", _counted("scandir", os.scandir), readings)
+            expect(counts.get("scandir", 0)).to(equal(1))
+
+        with it("should list each fidelity's own reports alone, oldest first"):
+            listed = _fidelity(self.folder, "ddd-model").session_output.validation_reports.listed()
+            expect([report.name for report in listed][:2]).to(equal(["ddd-model-20261204T000001.md", "ddd-model-20261204T000002.md"]))
+
+    with context("that a report is added to after it was listed"):
+        with it("should list the added report"):
+            reports = _fidelity(self.folder, "ddd-model").session_output.validation_reports
+            reports.listed()
+            added = reports.new()
+            expect([report.file for report in reports.listed()][-1]).to(equal(added.file))
+
+    with context("whose fidelity's newest report has its result"):
+        with it("should open only the newest report file to find the fidelity's latest"):
+            _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios")))
+            expect(len(opened)).to(equal(1))
+
+    with context("whose fidelity's newest reports have no result yet"):
+        with before.each:
+            for number in (REPORTS_PER_FIDELITY + 1, REPORTS_PER_FIDELITY + 2):
+                _report(self.folder, "ddd-model", number).with_suffix(".json").unlink()
+
+        with it("should answer the newest report that has its result"):
+            latest = ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+            expect(latest.file.name).to(equal(f"ddd-model-20261204T{REPORTS_PER_FIDELITY:06d}.md"))
+
+        with it("should open only the report files back to that one"):
+            _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))
+            expect(len(opened)).to(equal(3))
+
+    with context("whose fidelity's newest report was claimed and never finished"):
+        with it("should answer that report, so the board says its validate did not finish"):
+            claimed = _fidelity(self.folder, "ddd-model").session_output.validation_reports.new()
+            expect(ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")).file).to(equal(claimed.file))

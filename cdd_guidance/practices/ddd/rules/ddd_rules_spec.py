@@ -53,6 +53,11 @@ with description("DDD tactical rules (python .examples)") as self:
             aggregate = next(node for node in fixture.context.nodes() if node.type == "Aggregate")
             expect(aggregate.facts.get("bare_classes")).to(equal(["Plan"]))
 
+        with it("should not report a class its name says is no building block, such as a tier's VoucherNode or VoucherClient"):
+            source = ("# <<Aggregate Root>> <<Entity>>\nclass Voucher:\n    pass\n\n\nclass VoucherNode:\n    pass\n\n\n"
+                      "class VoucherClient:\n    pass\n")
+            expect(violations_for_ddd_rule(BY_SLUG["every-class-carries-ddd-stereotype"], source)).to(equal([]))
+
         with context("in a folder no bounded context marks and no class's DDD stereotype models"):
             with it("should make no building block of a class whose name only ends like one"):
                 fixture = ddd_fixture(_TOOLKIT, in_bounded_context=False)

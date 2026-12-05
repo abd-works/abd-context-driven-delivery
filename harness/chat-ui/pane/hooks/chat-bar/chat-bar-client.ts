@@ -21,7 +21,7 @@ import { StageClient } from './stage-client'
 // Main is the default session: the default branch in the repository's own folder, a ticket on the board like any other.
 export const MAIN_SESSION = 'main'
 
-const chatBar = atom({ plugin: 'cdd-board', key: 'chatBar' } as const, { board: null, problem: null, askedToReconnect: false } as ChatBarJson, { shape: 'chat-bar-overview-4' })
+const chatBar = atom({ plugin: 'cdd-board', key: 'chatBar' } as const, { board: null, problem: null, askedToReconnect: false, isRestarting: false } as ChatBarJson, { shape: 'chat-bar-overview-5' })
 
 
 // The active session's line: health mark, session name, fidelity dots, action button, stage icons.
@@ -34,9 +34,12 @@ export class ChatBarClient {
   ) {
     this.board = json.board as BoardOverviewData | null
     this.problem = json.problem
+    this.isRestarting = json.isRestarting === true
   }
 
   readonly problem: string | null
+  // Whether the server refused the last read because it waits to restart: the bar says so and reads again shortly.
+  readonly isRestarting: boolean
 
   // The tickets a person can open from the main chat, each named in the stage it is in, as board.overview sends them.
   // Main is a ticket too, but the session list shows it first on its own row, so it is left out here.
@@ -248,15 +251,26 @@ export async function currentChatBar($: EngineInterface): Promise<ChatBarClient>
   return new ChatBarClient(await read($, chatBar), await currentGuidance($))
 }
 
-// A failed read keeps the last board and says why, so the bar never draws old state as if it were current.
+// A failed read keeps the last board and says why, so the bar never draws old state as if it were current. A server that
+// refuses the read because it waits to restart, for a repin or an install, is not a failed board: the bar says cdd is
+// restarting and reads again shortly, with no red line and no reconnect prompt, since the server answers once it is back.
 export async function refreshChatBar($: EngineInterface): Promise<void> {
   try {
     const board = await readBoard($)
-    await update($, chatBar, json => ({ ...json, board, problem: null, askedToReconnect: false }))
+    await update($, chatBar, json => ({ ...json, board, problem: null, askedToReconnect: false, isRestarting: false }))
   } catch (failure) {
-    await update($, chatBar, json => ({ ...json, problem: reasonOf(failure) }))
+    if (reasonOf(failure).includes(SERVER_STOPPING)) {
+      await update($, chatBar, json => ({ ...json, problem: null, isRestarting: true }))
+      $.clock.after(RESTARTING_READ_MILLISECONDS, () => void refreshChatBar($))
+      return
+    }
+    await update($, chatBar, json => ({ ...json, problem: reasonOf(failure), isRestarting: false }))
   }
 }
+
+// The refusal the cdd server answers while it waits to restart, and how long the bar waits before reading again.
+const SERVER_STOPPING = 'ServerStopping'
+const RESTARTING_READ_MILLISECONDS = 5000
 
 // cdd is often still connecting when a chat opens, so the first read fails and the bar would stay empty until a turn
 // ended. Reading again every two seconds, for up to a minute, fills the bar in as soon as cdd answers.

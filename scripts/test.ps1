@@ -111,6 +111,9 @@ function Set-TestEnvironment {
     Remove-Item Env:CLAUDE_CODE_SESSION_ID -ErrorAction SilentlyContinue
     # A chat a spec opens is kept as a link in this file, never opened in the Claude app on this machine.
     $env:CDD_OPENED_CHATS = Join-Path $env:CDD_HOME "opened-chats.txt"
+    # A chat's folder, and the prompt queue kept in it, that a spec makes goes in the run's own home, never the
+    # person's ~/.claude/cdd-chats, which the board lists on every reading.
+    $env:CDD_CHATS_FOLDER = Join-Path $env:CDD_HOME "chats"
 }
 
 function Get-RepoFiles {
@@ -259,6 +262,7 @@ function Start-SpecBatch {
     param([string]$Executable, [string[]]$Arguments, [string]$Key, [string[]]$Relatives, [string]$OutputFolder)
     $env:CDD_HOME = Join-Path $OutputFolder ("home-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force $env:CDD_HOME | Out-Null
+    $env:CDD_CHATS_FOLDER = Join-Path $env:CDD_HOME "chats"
     $out = Join-Path $OutputFolder ([guid]::NewGuid().ToString("N") + ".out")
     # Start-Process joins its arguments with spaces, so a path that holds one is quoted, or Mamba is handed its halves
     # as two paths, finds neither, and runs nothing.

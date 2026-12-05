@@ -95,6 +95,12 @@ def kind_named_by(stereotypes: Iterable[str]) -> Optional[str]:
     return next((kind for stereotype, kind in KIND_OF_STEREOTYPE if stereotype in lowered), None)
 
 
+def named_as_no_building_block(name: str) -> bool:
+    """Whether a class's name says it is no building block: a tier's node or client, a view or screen, routes, or an
+    error, which a pattern names that way and the domain's rules leave alone."""
+    return plain_class_name(name).endswith(_NON_TACTICAL_SUFFIXES)
+
+
 def marks_another_system(stereotypes: Iterable[str]) -> bool:
     """Whether the stereotypes mark a class as another system's, which is none of this domain's building blocks."""
     return _SYSTEM in {item.lower() for item in stereotypes}

@@ -5,7 +5,9 @@ An `_examples` folder holds each rule's faulty and repaired example, a `fixtures
 `catalog-examples` folder holds the source the catalog shows for each practice, a `templates` folder holds the files
 an installer or a practice fills in, with placeholders where the values go, and a `seeds` folder holds the files a
 practice copies into a tree it writes, such as the Stories helpers a JavaScript story test imports; read as the
-project's own code, their faults are reported as the project's. The rule specs copy an example into a folder of its own before they read it.
+project's own code, their faults are reported as the project's. A `design-canvas` folder holds the design canvases the UX
+practice renders (``harness.design_canvas.versions.DESIGN_CANVAS_FOLDER``, which this module sits below): each version's
+graph data, megabytes of JSON in one script, and the design system's bundles copied in, none of it the project's code. The rule specs copy an example into a folder of its own before they read it.
 `.examples*` folders hold example source the practices read, so they are scanned like any other folder.
 """
 
@@ -44,6 +46,7 @@ SKIPPED_FOLDERS = frozenset(
         "catalog-examples",
         "templates",
         "seeds",
+        "design-canvas",
     }
 )
 
