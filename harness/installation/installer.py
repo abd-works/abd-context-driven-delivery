@@ -27,6 +27,7 @@ from harness.installation.install_ignores import InstallIgnores
 from harness.installation.install_lock import InstallLock
 from harness.installation.install_target import InstallTarget
 from harness.installation.install_record import InstallRecord, LastInstall
+from harness.installation.json_file import JsonFileUnreadable
 from harness.installation.language_adapter import LanguageAdapters
 from harness.installation.project_guidelines import PROJECT_GUIDELINES
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -140,37 +141,42 @@ class InstallRun:
         self.diagnosis: InstallDiagnosis | None = None
 
     def run(self) -> InstallChannels:
-        """Install, holding the folder's lock, so a second install into the folder waits for it."""
+        """Install, holding the folder's lock, so a second install into the folder waits for it. The toolsets are worked
+        out before anything in the folder changes, and an install in place of the last one sets the last one's files
+        aside rather than deleting them, putting them back when publishing fails: a failed install never takes a
+        working one away."""
         installer = self._installer
         with installer.lock.held():
+            installer.toolsets.ensure_import_path()
+            items = installer.repository_toolsets() if self._toolsets is None else list(self._toolsets)
             if self._replace:
-                installer.clean()
+                installer.last_install.hand_over_to(installer.record)
+                set_aside = installer.record.set_aside()
+                installer.record.prune_empty_skill_folders()
             else:
                 installer.last_install.hand_over_to(installer.record)
                 installer.record.keep_existing()
-            installer.toolsets.ensure_import_path()
-            self.publish()
-            self._save_installed_files()
+                set_aside = None
+            try:
+                self.publish(items)
+                self._save_installed_files()
+            except BaseException:
+                if set_aside is not None:
+                    set_aside.put_back()
+                raise
+            if set_aside is not None:
+                set_aside.discard()
             self.stand_up()
             self._diagnose()
         return self.channels
 
-    def publish(self) -> None:
-        """Write every channel's files for the run's toolsets, the Installer, and the toolsets the registered channels
-        publish, then the language adapters, the agents, and the standing rules, and what a registered channel writes
-        once every tool is recorded. A run of every toolset the repository defines, in place of the last install,
+    def publish(self, items: list[ToolsetReference | AgentToolSet]) -> None:
+        """Write every channel's files for items, the run's toolsets, the Installer, and the toolsets the registered
+        channels publish, then the language adapters, the agents, and the standing rules, and what a registered channel
+        writes once every tool is recorded. A run of every toolset the repository defines, in place of the last install,
         leaves the adapters' folder holding nothing else."""
         installer = self._installer
-        items = installer.repository_toolsets() if self._toolsets is None else list(self._toolsets)
         self._install_all(items)
-        for toolset in (installer, *self.channels.toolsets):
-            self._install_toolset(toolset)
-        self.channels.language_adapters.write_all(whole=self._replace and self._toolsets is None)
-        self._install_agents()
-        self._install_standing_rules()
-        for channel in self.channels.registered:
-            channel.write_once_recorded()
-
     def stand_up(self) -> None:
         """Stand up each channel's server over what was installed, to check it loads, then start the servers. A run
         inside one of those servers, as an install through MCP runs inside the cdd server, starts none: they are already
@@ -410,6 +416,10 @@ class Installer:
         imported stops it as *GuidelineUnloadable*, naming its module's file."""
         classes = self.toolsets.classes()
         for unloadable in self.toolsets.unloadable:
+            if isinstance(unloadable.cause, JsonFileUnreadable):
+                # A file a person keeps, such as the cdd home's runtime.json, names itself and says how to repair it;
+                # the toolset whose import read it first is not what is wrong.
+                raise unloadable.cause
             raise ToolsetInstallFailed(unloadable.reference, unloadable.cause) from unloadable.cause
         guidelines = PROJECT_GUIDELINES.of(self.target.project)
         for unloadable_guideline in guidelines.unloadable:

@@ -2,7 +2,9 @@
 
 import argparse
 import importlib.util
+import io
 import tempfile
+from contextlib import redirect_stderr
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -10,6 +12,7 @@ from mamba import before, description, it
 
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the script does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
+from harness.installation.json_file import JsonFileUnreadable
 from harness.process.claude_chat_process import claude_config_folder
 
 _SCRIPT = Path(__file__).resolve().parent / "install.py"
@@ -133,6 +136,31 @@ with description("an install told where to go by something that is no IDE or no 
             missing = _SCRIPT.parent / "does" / "not" / "exist" / ".github"
             expect(install._install(_chat_install(None, path=str(missing), ide="VS Code"))).to(equal(install.REFUSED_EXIT))
 
+
+with description("an install stopped by a file a person keeps that cannot be read"):
+    with before.each:
+        unreadable = JsonFileUnreadable(Path("C:/home/.cdd/runtime.json"), ValueError("Expecting property name"))
+
+        def install_in_full(*_args: object) -> int:
+            raise unreadable
+
+        installed_in_full = install._install_in_full
+        install._install_in_full = install_in_full
+        self.errors = io.StringIO()
+        try:
+            with redirect_stderr(self.errors):
+                folder = str(Path(tempfile.mkdtemp(prefix="install-unreadable-")) / ".claude")
+                self.exit = install._install(install._parser().parse_args(["--ide", "Claude", "--path", folder]))
+        finally:
+            install._install_in_full = installed_in_full
+
+    with it("should exit with the unreadable exit, not a traceback"):
+        expect(self.exit).to(equal(install.UNREADABLE_EXIT))
+
+    with it("should name the file and how to repair it, and say the last install was left as it was"):
+        expect(self.errors.getvalue()).to(contain("not installed: C:"))
+        expect(self.errors.getvalue()).to(contain("runtime.json"))
+        expect(self.errors.getvalue()).to(contain("the last install was left as it was"))
 
 with description("the install command"):
     with description("asked for the dev lane"):

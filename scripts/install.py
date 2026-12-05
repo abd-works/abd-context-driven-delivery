@@ -169,6 +169,8 @@ def _install_from_chat_checkout(args: argparse.Namespace, chat_checkout: Path) -
 
 # The exit of an install refused for an IDE name that is no IDE, or a path that is empty, a file, or in a missing folder.
 REFUSED_EXIT = 2
+# The exit of an install stopped by a file a person keeps that cannot be read, such as the cdd home's runtime.json.
+UNREADABLE_EXIT = 4
 
 
 def _install(args: argparse.Namespace) -> int:
@@ -177,6 +179,7 @@ def _install(args: argparse.Namespace) -> int:
     from harness.installation.ide_layout import UnknownIde
     from harness.installation.install_target import NotAnInstallFolder
     from harness.installation.installer import Installer
+    from harness.installation.json_file import JsonFileUnreadable
     from harness.mcp.mcp_server import McpInstallation
 
     try:
@@ -184,11 +187,16 @@ def _install(args: argparse.Namespace) -> int:
     except (UnknownIde, NotAnInstallFolder) as refusal:
         print(f"not installed: {refusal}", file=sys.stderr)
         return REFUSED_EXIT
-    server = McpInstallation.create(installer.target, installer.record, installer.toolsets)
-    # Switching the code the server runs takes seconds; a full install takes a minute, so the switch runs alone.
-    if args.pin_runtime or args.update or args.serve_from_checkout:
-        return _switch_server_only(args, installer, server)
-    return _install_in_full(args, installer, server)
+    try:
+        server = McpInstallation.create(installer.target, installer.record, installer.toolsets)
+        # Switching the code the server runs takes seconds; a full install takes a minute, so the switch runs alone.
+        if args.pin_runtime or args.update or args.serve_from_checkout:
+            return _switch_server_only(args, installer, server)
+        return _install_in_full(args, installer, server)
+    except JsonFileUnreadable as unreadable:
+        # The file names itself and says how to repair it; a traceback would hide that line among thirty others.
+        print(f"not installed: {unreadable}; the last install was left as it was", file=sys.stderr)
+        return UNREADABLE_EXIT
 
 
 def _install_in_full(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:
