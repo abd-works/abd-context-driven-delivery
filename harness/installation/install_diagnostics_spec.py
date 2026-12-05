@@ -37,6 +37,18 @@ with description("an install's diagnostics"):
         with it("should report what each channel holds now, and each channel's status"):
             expect(self.diagnosis.report).to(contain("green", "mcp 0 -> 1 (delta 1)", "cdd server: running"))
 
+        with context("with a warning the install gave"):
+            with before.each:
+                self.warned = InstallDiagnosis(
+                    self.deployed, self.deployed.changes_since(None), ["cdd server: running"], ["config.json lists the guideline old_name"]
+                )
+
+            with it("should be yellow at least, so the person sees the install needs a look"):
+                expect(self.warned.colour).to(equal("yellow"))
+
+            with it("should report the warning"):
+                expect(self.warned.report).to(contain("config.json lists the guideline old_name"))
+
         with context("and recorded"):
             with before.each:
                 self.diagnostics.record(self.diagnosis)

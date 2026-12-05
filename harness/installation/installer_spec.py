@@ -104,3 +104,25 @@ with description("an install's publish of no toolsets of the repository's own"):
 
     with it("should still write the agents, so every install gives the IDE the repository's agents"):
         expect(any((self.folder / "agents").glob("*.md"))).to(equal(True))
+
+
+class _Cart:
+    """A toolset of the repository that is no guideline."""
+
+
+class _CddArchitecture:
+    pattern = "cdd_architecture"
+
+
+with description("the installer of a project whose config lists a guideline CDD renamed"):
+    with before.each:
+        project = Path(tempfile.mkdtemp(prefix="installer-old-guideline-"))
+        (project / ".context").mkdir()
+        (project / ".context" / "config.json").write_text('{"guidelines": ["cdd_web_domain_access"]}', encoding="utf-8")
+        self.installer = Installer.create(ide="Claude", path=project / ".claude", repo=_REPO)
+        self.installer.toolsets.classes = lambda: [_Cart, _CddArchitecture]
+
+    with it("should find that guideline among those the project lists that CDD does not have, with its new name"):
+        expect([each.notice for each in self.installer.guidelines_not_found()]).to(
+            equal([f"{Path(self.installer.target.project) / '.context' / 'config.json'} lists the guideline cdd_web_domain_access, which CDD renamed cdd_architecture; write cdd_architecture in its place, or nothing of it is installed"])
+        )

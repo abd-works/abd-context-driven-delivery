@@ -27,6 +27,14 @@ class Echo:
     """A toolset that is no guideline."""
 
 
+class Ddd:
+    """A practice, named in a project's guidelines list by its class's name."""
+
+
+class ShippedCddArchitecture:
+    pattern = "cdd_architecture"
+
+
 _OWN_PATTERN = '''
 class Acme:
     pattern = "acme_domain_driven"
@@ -184,3 +192,24 @@ with description("a project's guidelines"):
             with it("should import the module as it is now"):
                 self.held.forget_imports()
                 expect([each.__name__ for each in self.held.of(self.root).own_classes]).to(equal(["AcmeSecond"]))
+
+    with context("that lists a guideline CDD renamed and one CDD never had"):
+        with before.each:
+            self.root = _project(["ddd", "Cdd-Web-Domain-Access", "lern_domain_driven", "acme_domain_driven", "no_such_pattern"])
+            self.roots.append(self.root)
+            self.not_found = self.held.of(self.root).not_found([Echo, Ddd, ShippedLern, ShippedCddArchitecture])
+
+        with it("should name each listed guideline that matches no guideline and no practice, as the list writes it"):
+            expect([each.name for each in self.not_found]).to(equal(["Cdd-Web-Domain-Access", "no_such_pattern"]))
+
+        with it("should say which guideline a renamed one is now called, so the person can write it in its place"):
+            expect(self.not_found[0].notice).to(contain("config.json", "Cdd-Web-Domain-Access", "renamed", "cdd_architecture"))
+
+        with it("should say to correct or remove one CDD never had"):
+            expect(self.not_found[1].notice).to(contain("no_such_pattern", "correct or remove it"))
+
+    with context("that lists no guidelines of its own"):
+        with it("should find none it lists missing, since it uses CDD's own list"):
+            root = _project(None)
+            self.roots.append(root)
+            expect(self.held.of(root).not_found([ShippedLern])).to(be_empty)

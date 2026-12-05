@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Iterable
 
 from harness.agent_tools.agent_tools import AgentToolSet
+from harness.annotations.name import Name
 from harness.installation.context_config import ContextConfig, MalformedContextConfigError
 
 # The prefix of the package each project's guidelines folder is imported as, followed by a digest of the folder's path.
@@ -22,6 +23,9 @@ INSTALLED_UNDER = "patterns"
 # The CDD checkout this code runs from, whose own ``.context/config.json`` lists the guidelines a project uses when its
 # own config lists none.
 CDD_ROOT = Path(__file__).resolve().parents[2]
+# Each guideline CDD renamed, from the name a project's config may still list to the name CDD gives it now, so an
+# install can tell the person what to write in its place.
+RENAMED_GUIDELINES = {"cdd_web_domain_access": "cdd_architecture"}
 
 
 def guideline_name(toolset_class: type) -> str:
@@ -38,6 +42,28 @@ class GuidelineUnloadable(Exception):
         super().__init__(f"{module_file}: {type(cause).__name__}: {cause}")
         self.module_file = module_file
         self.cause = cause
+
+
+class GuidelineNotFound:
+    """A name a project's ``guidelines`` list writes that matches no guideline and no practice CDD has, such as one CDD
+    renamed or a misspelt one. The project works without it, so an install reports it rather than drop it unsaid."""
+
+    def __init__(self, name: str, config_path: Path) -> None:
+        self.name = name
+        """The name as the list writes it."""
+        self.config_path = config_path
+        self.renamed_to = RENAMED_GUIDELINES.get(Name(name).snake, "")
+        """The guideline's name now, when CDD renamed it; empty otherwise."""
+
+    @property
+    def notice(self) -> str:
+        """One line naming the config, the name, and what to do about it."""
+        if self.renamed_to:
+            return (
+                f"{self.config_path} lists the guideline {self.name}, which CDD renamed {self.renamed_to}; write "
+                f"{self.renamed_to} in its place, or nothing of it is installed"
+            )
+        return f"{self.config_path} lists the guideline {self.name}, which CDD does not have; correct or remove it"
 
 
 class GuidelinesFolder:
@@ -181,6 +207,17 @@ class ProjectGuidelines:
         by_name: dict[str, type] = {guideline_name(each): each for each in shipped}
         by_name.update({guideline_name(each): each for each in self.own_classes})
         return [each for name, each in by_name.items() if name and self.uses(name)]
+
+    def not_found(self, toolsets: Iterable[type]) -> list[GuidelineNotFound]:
+        """Each name the project's own ``guidelines`` list writes that matches none of toolsets, the classes of the
+        repository's toolsets, by its guideline name or its class's name (a practice, such as ``Ddd``, is listed as
+        ``ddd``), nor a guideline the project keeps in its own folder; none when the project lists none of its own."""
+        listed = self.config.guidelines()
+        if listed is None:
+            return []
+        known = {Name(guideline_name(each)).snake for each in [*toolsets, *self.own_classes]}
+        known |= {Name(each.__name__).snake for each in toolsets}
+        return [GuidelineNotFound(name, self.config.path) for name in listed if Name(name).snake not in known]
 
     def toolsets(self, shipped: Iterable[type]) -> list[type]:
         """The toolset classes an install into the project publishes: each of shipped that is no guideline, then the

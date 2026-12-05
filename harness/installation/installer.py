@@ -29,7 +29,7 @@ from harness.installation.install_target import InstallTarget
 from harness.installation.install_record import InstallRecord, LastInstall
 from harness.installation.json_file import JsonFileUnreadable
 from harness.installation.language_adapter import LanguageAdapters
-from harness.installation.project_guidelines import PROJECT_GUIDELINES
+from harness.installation.project_guidelines import PROJECT_GUIDELINES, GuidelineNotFound
 from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.markdown import markdown
 from harness.markdown.front_matter import FrontMatter
@@ -139,6 +139,8 @@ class InstallRun:
         self._replace = replace
         self.channels = InstallChannels(installer, SERVER_CHANNELS.kinds)
         self.diagnosis: InstallDiagnosis | None = None
+        self.warnings: list[str] = []
+        """What the run found wrong without stopping, each printed and kept in its diagnosis."""
 
     def run(self) -> InstallChannels:
         """Install, holding the folder's lock, so a second install into the folder waits for it. The toolsets are worked
@@ -149,6 +151,7 @@ class InstallRun:
         with installer.lock.held():
             installer.toolsets.ensure_import_path()
             items = installer.repository_toolsets() if self._toolsets is None else list(self._toolsets)
+            self._warn_of_guidelines_not_found()
             if self._replace:
                 installer.last_install.hand_over_to(installer.record)
                 set_aside = installer.record.set_aside()
@@ -200,10 +203,19 @@ class InstallRun:
         """Start the server behind every channel the install wrote; one line for each thing started, saying how it runs."""
         return [line for server in self.channels.servers for line in server.ensure_running()]
 
+    def _warn_of_guidelines_not_found(self) -> None:
+        """Print each guideline the project lists that CDD does not have, for a run of every toolset the repository
+        defines, and keep it for the diagnosis, so a renamed or misspelt guideline is never dropped unsaid."""
+        if self._toolsets is not None:
+            return
+        for not_found in self._installer.guidelines_not_found():
+            self.warnings.append(not_found.notice)
+            print(not_found.notice, file=sys.stderr)
+
     def _diagnose(self) -> None:
         """Diagnose what the run deployed against the last install, record it, and print a red report."""
         installer = self._installer
-        self.diagnosis = installer.diagnosis_of(self.channels, self.channels.published)
+        self.diagnosis = installer.diagnosis_of(self.channels, self.channels.published, self.warnings)
         installer.diagnostics.record(self.diagnosis)
         if self.diagnosis.is_red:
             print(installer.red_report(self.diagnosis), file=sys.stderr)
@@ -435,12 +447,17 @@ class Installer:
         chosen = guidelines.toolsets(classes)
         return [ToolsetReference.of(toolset_class) for toolset_class in chosen]
 
-    def diagnosis_of(self, channels: InstallChannels, published: dict[str, list[str]]) -> InstallDiagnosis:
-        """What channels deployed, with what each registered channel published, against the last install recorded, and
-        the status each registered channel reports."""
+    def guidelines_not_found(self) -> list[GuidelineNotFound]:
+        """Each guideline the project's ``.context/config.json`` lists that matches none of the repository's toolsets,
+        such as one CDD renamed: the install goes on without it and reports it."""
+        return PROJECT_GUIDELINES.of(self.target.project).not_found(self.toolsets.classes())
+
+    def diagnosis_of(self, channels: InstallChannels, published: dict[str, list[str]], warnings: list[str] | None = None) -> InstallDiagnosis:
+        """What channels deployed, with what each registered channel published, against the last install recorded, the
+        status each registered channel reports, and warnings, what the install found wrong without stopping."""
         deployed = Deployed.of_folder(self.target, channels.deployed, published)
         status = [line for channel in channels.registered for line in channel.status()]
-        return InstallDiagnosis(deployed, deployed.changes_since(self.diagnostics.last_deployed()), status)
+        return InstallDiagnosis(deployed, deployed.changes_since(self.diagnostics.last_deployed()), status, warnings)
 
     def red_report(self, diagnosis: InstallDiagnosis) -> str:
         """A red diagnosis's report, marked and followed by how to diagnose the install."""
@@ -478,7 +495,7 @@ class Installer:
         """The diagnosis of the last run, or, before this installer ran one, of the folder an earlier install wrote: a
         channel whose names live outside the folder, such as MCP, names what the last install recorded."""
         if self.last_run is not None:
-            return self.diagnosis_of(self.last_run.channels, self.last_run.channels.published)
+            return self.diagnosis_of(self.last_run.channels, self.last_run.channels.published, self.last_run.warnings)
         channels = InstallChannels(self, SERVER_CHANNELS.kinds)
         published = {name: names or self.diagnostics.installed_items(name) for name, names in channels.published.items()}
         return self.diagnosis_of(channels, published)
