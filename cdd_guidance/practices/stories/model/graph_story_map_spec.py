@@ -250,3 +250,73 @@ with description("a story map with notes and identities shown from the knowledge
 
         with it("should show that story with the identity its heading carries"):
             expect(_stories(self.unplaced)["Wrap Order"].identity).to(equal("st-000005"))
+
+
+_NESTED_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (E) Fill Basket
+#### (S) Customer --> Place Order
+### (E) Pay
+#### (S) Customer --> Pay For Order
+"""
+
+# A screen spec in the folder of a sub-epic, holding the stories of that sub-epic's own sub-epics: each story's
+# scenario is a test.describe nested in the story's, its tests the scenario's steps, as the board's screen specs write them.
+_NESTED_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/take-orders.story.ui.spec.ts"
+_NESTED_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
+
+test.describe('Place Order', () => {
+  test.describe('Order one book', () => {
+    test('Then the basket holds one book', async ({ page }) => {
+      await expect(page.getByText('1 book')).toBeVisible()
+    })
+  })
+})
+
+test.describe('Pay For Order', () => {
+  test.describe('Pay by card', () => {
+    test('Then the order is paid', async ({ page }) => {
+      await expect(page.getByText('Paid')).toBeVisible()
+    })
+  })
+})
+"""
+
+# A story test that holds a story the story map does not, in the folder of a sub-epic that holds sub-epics of its own.
+_STORY_ONLY_CODE_HOLDS_FILE = "story_tests/sell-books/take-orders/gift_wrap_story.test.py"
+_STORY_ONLY_CODE_HOLDS = """from story_test import given, scenario, story
+
+# Story: Gift Wrap
+with story("Gift Wrap"):
+    with scenario("Wrap one book"):
+        with given("a Customer with one book in the basket"):
+            pass
+"""
+
+
+with description("a story map shown from the knowledge graph, with a screen spec in a sub-epic's folder") as self:
+    with before.all:
+        self.fixture = RuleFixture(
+            Stories,
+            {_MAP_FILE: _NESTED_MAP, _NESTED_SCREEN_SPEC_FILE: _NESTED_SCREEN_SPEC, _STORY_ONLY_CODE_HOLDS_FILE: _STORY_ONLY_CODE_HOLDS},
+        )
+        self.shown = GraphStoryMap(self.fixture.practice.reading.story_tree, [self.fixture.root / _MAP_FILE], self.fixture.root).story_map()
+
+    with it("should show the sub-epic, its own sub-epics and their stories, as the story map holds them"):
+        expect([(epic.name, [(sub.name, [(inner.name, [story.name for story in inner.stories]) for inner in sub.epics]) for sub in epic.epics]) for epic in self.shown.epics]).to(
+            equal([("Sell Books", [("Take Orders", [("Fill Basket", ["Place Order"]), ("Pay", ["Pay For Order"])])])])
+        )
+
+    with it("should keep each epic and sub-epic on the story map's line, though a story test holds a story the map does not"):
+        expect({node.name: node.source.file for node in self.fixture.practice.reading.in_graph.nodes() if node.type in ("Epic", "SubEpic")}).to(
+            equal({"Sell Books": _MAP_FILE, "Take Orders": _MAP_FILE, "Fill Basket": _MAP_FILE, "Pay": _MAP_FILE})
+        )
+
+    with it("should read each test.describe nested in a story's as one of its scenarios, not as a story"):
+        expect(sorted(node.name for node in self.fixture.practice.reading.in_graph.nodes("Story"))).to(equal(["Gift Wrap", "Pay For Order", "Place Order"]))
+
+    with it("should read the scenario each nested test.describe names, with a step for each of its tests"):
+        in_graph = self.fixture.practice.reading.in_graph
+        expect(sorted((node.name, [step.name for step in in_graph.nodes() if step.parent is node]) for node in in_graph.nodes("Scenario"))).to(
+            equal([("Order one book", ["then the basket holds one book"]), ("Pay by card", ["then the order is paid"]), ("Wrap one book", ["given a Customer with one book in the basket"])])
+        )

@@ -39,6 +39,7 @@ import re
 from pathlib import Path
 
 from harness.annotations.name import Name
+from cdd_guidance.actions.render.kept_line_ending import write_keeping_line_ending
 from cdd_guidance.actions.render.reshaped_code import Reshape, ReshapedCode
 from harness.guidance.declared_outputs import RenderPlacement
 from cdd_guidance.actions.render.render_result import KeptMember, Migration, SavedCode, SignatureDiffers
@@ -99,7 +100,7 @@ class RenderedCode:
         written = {file: self._written_onto(file, text) for file, text in self._placed(rendered.content).items()}
         for file, reshaped in written.items():
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(reshaped.text, encoding="utf-8")
+            write_keeping_line_ending(file, reshaped.text)
         migrate: list[Migration] = [self._migration(file, kept, reshaped) for file, reshaped in written.items() for kept in reshaped.left_to_move]
         migrate += [SignatureDiffers(file, member, line) for file, reshaped in written.items() for member, line in reshaped.changed.items()]
         return SavedCode(rendered, list(written), migrate)

@@ -52,6 +52,11 @@ GUIDANCE_PARAMETER = (
     "A list runs this action once per slug. A module:Class ref is that slug after lookup. "
     "Any other string is text this action runs once."
 )
+# The session a call may name beside its guidance, as a board command names its ticket's (``for_call``).
+SESSION_PARAMETER = (
+    "The session.json of the session to work in, such as .sessions/sign-up/session.json, as a board command names "
+    "its ticket's; a session= in guidance comes first, and with neither the chat's open session is used."
+)
 # What every guidance action tells the agent before it acts: an agent working through a queue of prompts or an agent
 # workflow puts the action's instructions on that queue, so the work runs in the queue's order and is tracked there.
 QUEUE_INSTRUCTIONS = (
@@ -698,6 +703,7 @@ class GuidanceAction:
     """
 
     parameter_notes = {"guidance": GUIDANCE_PARAMETER}
+    call_parameters = {"session": {"type": "string", "description": SESSION_PARAMETER}}
     instructions_note = QUEUE_INSTRUCTIONS
     injects_rules: ClassVar[bool] = True
     """Whether the action hands the agent its listed Guidance's rules after it returns; an action that only records
@@ -716,15 +722,23 @@ class GuidanceAction:
         self.files = ActionFiles(self)
         self.brief = SessionBrief(self)
 
+    @staticmethod
+    def _session_file_argument(call: ToolCall) -> str:
+        """The session.json call names in its own ``session`` argument; empty when it names none."""
+        named = call.arguments.get("session")
+        return named.strip() if isinstance(named, str) and named.strip().endswith("session.json") else ""
+
     def for_call(self, call: ToolCall) -> GuidanceAction:
         """An action of this kind made for call and working on the guidance it names, read once into a
-        *GuidanceCommand*: in the session that command names, else the session open in the call's project, else the
-        session this action was made for. A session is space/session's *Session*, which the call opens; the framework
-        never names its class."""
+        *GuidanceCommand*: in the session that command names, else the session whose session.json the call names in
+        ``session`` (a board command's ``session=`` passed as an argument of its own), else the session open in the
+        call's project, else the session this action was made for. A session is space/session's *Session*, which the
+        call opens; the framework never names its class."""
         guidance = call.arguments.get("guidance")
         command = GuidanceCommand.from_guidance(guidance)
-        named = command.session_file
-        action = self._made_for((call.session_named(named) if named else None) or call.session or self._session, call)
+        named = command.session_file or self._session_file_argument(call)
+        session = call.session_named(named) if named else None
+        action = self._made_for(session or call.session or self._session, call)
         if guidance is not None:
             action.work.take(command)
         return action

@@ -1,6 +1,7 @@
 """A practice's explorer tree, built from its edges: a long chain of relationship edges, such as operations each
 invoking the next, is placed whole, however much deeper it runs than Python's call stack."""
 
+import json
 import sys
 
 from expects import equal, expect
@@ -8,6 +9,7 @@ from mamba import before, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.location import Location
+from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 
 # Deeper than the call stack a node placing its children by calling itself could reach.
@@ -15,6 +17,30 @@ _CHAIN = sys.getrecursionlimit() * 2
 
 
 with description("a practice's explorer tree"):
+    with description("with a class of many operations, each running the same rules, read as one branch"):
+        with before.all:
+            graph = Graph()
+            part = graph.practices.named("clean_engineering").reading.in_graph
+            cart = part.add_file("OoadClass", "cart.py", "Cart")
+            graph.edges.link("owns", part.root, cart)
+            for index in range(20):
+                graph.edges.link("owns", cart, part.add_file("Operation", f"step{index}"))
+            part.root.tree.rebuild()
+            self.branch = data_of(graph.explorer_branch(cart.node_id))
+            self.text = json.dumps(self.branch)
+            self.operation = self.branch["children"][0]
+
+        with it("should name each rule an operation runs by its slug, with its status there"):
+            expect(sorted(self.operation["rules"][0])).to(equal(["slug", "status", "violations"]))
+
+        with it("should hold each rule's text once, however many operations run it"):
+            texts = [body for body in self.branch["rule_texts"].values() if body]
+            expect([self.text.count(json.dumps(body)) for body in texts]).to(equal([1] * len(texts)))
+
+        with it("should hold the text of every rule an entry of the branch names"):
+            named = {rule["slug"] for entry in [self.branch, *self.branch["children"]] for rule in entry["rules"]}
+            expect(sorted(set(self.branch["rule_texts"]) & named)).to(equal(sorted(named)))
+
     with description("with a chain of operations each invoking the next"):
         with before.all:
             graph = Graph()

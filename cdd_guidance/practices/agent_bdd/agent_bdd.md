@@ -72,6 +72,36 @@ If the live-agent layer is not needed, follow `practices/bdd/bdd-development.mdc
 - **`code-failure-needs-vanilla-bdd`** — Code misses need production fix plus vanilla BDD.
 - **`prompt-failure-stays-on-agent-bdd`** — Prompt misses stay on guidance and agent BDD.
 
+## Fidelities
+
+Agent BDD works at BDD's fidelities. Each one's overview below is its own, so its skill and tool say what it does for an agent spec; its settings, guidance, scaffold and rules are BDD's, read from `practices/bdd/bdd.md`.
+
+### behavior
+
+#### Overview
+
+Define agent BDD signatures — the describe, context and it names for each step an agent is instructed to take and each outcome asserted on its response or judged, with no test bodies.
+
+### realization
+
+#### Overview
+
+Expand each agreed agent `it should` into the harness calls that run it — the `agent(...)` session, each `instruct` or `instruct_use_tool` step, and the assertion or `ai_judge` that follows it; signatures and calls only.
+
+As in BDD, this is not the scenario realization: it follows the agent spec's describe tree, not a story's Given, When and Then.
+
+### development
+
+#### Overview
+
+Implement agent BDD specs that drive a real agent through the `agent(...)` harness, asserting on its parsed response, the artifacts it writes on disk, and AI-judged prose.
+
+### hardening
+
+#### Overview
+
+Run every agent BDD spec of the release against a real agent, triage each red example as a prompt miss or a code miss, and fix it where it belongs.
+
 ---
 # Generate
 

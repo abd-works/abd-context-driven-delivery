@@ -38,6 +38,7 @@ class ReplacedDocument:
         read.title = read.title or replaced.title
         read.opening = read.opening or list(replaced.opening)
         read.description = read.description or list(replaced.description)
+        read.rules_between_contexts = read.rules_between_contexts or replaced.rules_between_contexts
         held = SameNodes(replaced.every_context)
         for context in read.every_context:
             if (was := held.of(context)) is not None:

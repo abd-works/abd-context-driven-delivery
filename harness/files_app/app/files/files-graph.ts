@@ -1,7 +1,7 @@
 import type { CddApi, CddProgress } from '@cdd/cdd-shared'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '@source-view/violation-prompt'
-import type { FilterChoicesData, GraphRuleData, NodeSourceData } from '@cdd/harness/graph/graph'
+import type { FilterChoicesData, RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
 import { NO_CHOICES, chosen, nodeFilter, type FilterSelection } from '@graph-app/filter/filter-selection'
 
@@ -54,14 +54,14 @@ export function choicesAnswered(answer: unknown): FilterChoicesData {
 const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.path, start_line: foldOut.startLine, end_line: foldOut.endLine, content: foldOut.text, anchor: '' }) as RangeData
 
 // The lines a broken rule names: each place its violations point at.
-const violationRange = (hit: GraphRuleData['violations'][number]): RangeData => ({ path: hit.location, start_line: hit.line ?? 1, end_line: hit.end_line ?? hit.line ?? 1, content: '', anchor: '' })
+const violationRange = (hit: RuleOnNodeData['violations'][number]): RangeData => ({ path: hit.location, start_line: hit.line ?? 1, end_line: hit.end_line ?? hit.line ?? 1, content: '', anchor: '' })
 
 // Whether a rule found something on its node, as the graph says (GraphRule.is_failing): a violation, or a candidate a
 // rule that requires a judge listed for a reading. Either is shown with its message and opens the lines it names.
-export const isFailing = (rule: GraphRuleData): boolean => rule.status === 'violating' || rule.status === 'candidate'
+export const isFailing = (rule: RuleOnNodeData): boolean => rule.status === 'violating' || rule.status === 'candidate'
 
 // A rule's title, which a hover shows: its name, and what it found on its node when it found something.
-export function ruleTitleOf(rule: GraphRuleData): string {
+export function ruleTitleOf(rule: RuleOnNodeData): string {
   const messages = isFailing(rule) ? rule.violations.map(hit => hit.message).filter(Boolean) : []
   return messages.length ? `Rule ${rule.slug}: ${messages.join('\n')}` : `Rule ${rule.slug}`
 }
@@ -224,7 +224,7 @@ export class FilesGraph {
   }
 
   // The rules entry is judged by, passing, broken and left to the agent's judgement, as the graph sent them with it.
-  rulesOf(entry: ExplorerEntryData): GraphRuleData[] {
+  rulesOf(entry: ExplorerEntryData): RuleOnNodeData[] {
     return (this.store.state.graph.branches[entry.node.node_id] ?? entry).rules
   }
 
@@ -322,7 +322,7 @@ export class FilesGraph {
     return under.length === 1 ? under[0]! : location
   }
 
-  async selectRule(entry: ExplorerEntryData, rule: GraphRuleData): Promise<void> {
+  async selectRule(entry: ExplorerEntryData, rule: RuleOnNodeData): Promise<void> {
     const named = isFailing(rule) ? rule.violations.filter(hit => hit.location && hit.line) : []
     if (!named.length) return this.select(entry)
     const selected = named.map(hit => ({ nodeId: entry.node.node_id, lines: { ...violationRange(hit), path: this.listedPathOf(hit.location) } }))

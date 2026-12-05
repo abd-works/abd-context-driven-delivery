@@ -83,6 +83,9 @@ class DomainClass(DomainNode, OoadClass):
         # A repository the document writes inside its root's card, under a `**Name** «Repository»` line, rather than
         # under a `####` heading of its own. Every drawing draws a repository inside its root's card either way.
         self.written_in_root = False
+        # Whether the document writes the ``----`` that opens a card's operations when the card has none, as a person
+        # may; the template writes none under a value object's properties, and a drawing shows none.
+        self.divides_no_operations = False
 
     @staticmethod
     def named(name: str, stereotypes: list[str]) -> "DomainClass":
@@ -150,6 +153,7 @@ class DomainClass(DomainNode, OoadClass):
         self.invariants = self.invariants or list(earlier.invariants)
         self.intent = self.intent or earlier.intent
         self.written_in_root = earlier.written_in_root
+        self.divides_no_operations = earlier.divides_no_operations
         written_properties = {item.name: item for item in earlier.plain_properties}
         for prop in self.plain_properties:
             written = written_properties.get(prop.name)

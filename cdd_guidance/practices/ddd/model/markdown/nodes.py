@@ -24,6 +24,8 @@ _TITLE = "# "
 _CONTEXT = "## "
 _AGGREGATE = "### "
 _NOTE = "> "
+# The rule a document may write between its contexts.
+_RULE = "---"
 _MODULE = "**Module:**"
 # `*Group*`: the heading a sketch grouped the following aggregates under.
 _GROUP = re.compile(r"^\*([^*].*?)\*$")
@@ -241,7 +243,9 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         lines.extend([f"{_TITLE}{heading}", ""])
         if source.description:
             lines.extend([*source.description, ""])
-        for context in source.contexts:
+        for index, context in enumerate(source.contexts):
+            if index and source.rules_between_contexts:
+                lines.extend([_RULE, ""])
             lines.extend(ContextSection(context).lines())
         events = [event for aggregate in source.every_aggregate for event in aggregate.events]
         if events:
@@ -279,9 +283,16 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         """Read each context heading after the last one read, then wire the event map onto the aggregates."""
         start = self._next_context_at()
         while start is not None:
+            if self.contexts and self._ruled_above(start):
+                self.rules_between_contexts = True
             self.contexts.append(self._read_context_at(start))
             start = self._next_context_at()
         self.wire_events(self._event_map_entries())
+
+    def _ruled_above(self, start: int) -> bool:
+        """Whether the last line above the heading at start that is not blank is a ``---`` rule."""
+        above = next((line.strip() for line in reversed(self._lines[:start]) if line.strip()), "")
+        return above == _RULE
 
     def _event_map_entries(self) -> list[str]:
         entries: list[str] = []

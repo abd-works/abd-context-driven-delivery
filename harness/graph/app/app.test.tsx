@@ -1407,8 +1407,8 @@ const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
 function sent(entry: Entry, parent = ''): unknown {
   const { type, name, node_id, children, rules, edge, children_left_out } = entry;
   const placedBy = edge ? { kind: edge, display: 'grouped', parent, child: node_id, facts: {} } : null;
-  const sentRules = (rules ?? []).map((rule) => ({ body: '', scope: 'paths', requires_judge: false, violations: [], ...rule }));
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, metrics: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
+  const sentRules = (rules ?? []).map((rule) => ({ violations: [], ...rule }));
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.

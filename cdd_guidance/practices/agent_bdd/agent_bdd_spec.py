@@ -1,5 +1,7 @@
 """BDD spec for agent_bdd run requests and in-process toolset runs."""
 
+import shutil
+import tempfile
 import time
 from contextvars import ContextVar
 from pathlib import Path
@@ -12,6 +14,9 @@ from cdd_guidance.practices.agent_bdd.agent_bdd import AgentBdd
 from cdd_guidance.practices.bdd.bdd import Bdd
 from harness.catalog_generator.catalog_practice import CatalogPractice
 from harness.graph.graph import Graph
+from harness.installation.files import RulesInstallation
+from harness.installation.ide_layout import IdeLayout
+from harness.installation.install_target import InstallTarget
 from cdd_guidance.practices.agent_bdd.agent_bdd_common import (
     AgentHarnessError,
     AgentSession,
@@ -83,6 +88,45 @@ with description("the Agent BDD practice"):
 
         with it("should list it under its own slug"):
             expect(self.listed[AgentBdd].label).to(equal("agent-bdd"))
+
+    with context("with a fidelity's skill and tool described"):
+        with it("should describe each fidelity in its own words, which name the agent it drives, not in BDD's"):
+            for fidelity in Bdd(fidelity=None).fidelities.entries:
+                own = AgentBdd(fidelity=fidelity).fidelities.current.tools["instructions"].listed_description
+                bdds = Bdd(fidelity=fidelity).fidelities.current.tools["instructions"].listed_description
+                expect((fidelity, own == bdds, "agent" in own.lower())).to(equal((fidelity, False, True)))
+
+        with it("should still give each fidelity BDD's guidance and rules in its instructions"):
+            for fidelity in Bdd(fidelity=None).fidelities.entries:
+                bdd = Bdd(fidelity=fidelity).fidelities.current
+                instructions = AgentBdd(fidelity=fidelity).fidelities.current.instructions
+                for part in (bdd.guidance, bdd.rules.markdown):
+                    expect(instructions).to(contain((part or "").strip()))
+
+    with context("with its rules installed beside BDD's"):
+        with before.all:
+            self.ide = Path(tempfile.mkdtemp(prefix="cdd-agent-bdd-rules-"))
+            installation = RulesInstallation.into(InstallTarget(IdeLayout("Claude"), str(self.ide)))
+            for practice in (Bdd, AgentBdd):
+                installation.install(practice(fidelity=None).tools["rules"])
+                for fidelity in Bdd(fidelity=None).fidelities.entries:
+                    installation.install(practice(fidelity=fidelity).fidelities.current.tools["rules"])
+            # Each rules file by its path under practices/, the folder the practices' rules are installed in.
+            self.written = sorted(path.as_posix().split("/practices/", 1)[1] for path in (self.ide / "rules").rglob("*.md"))
+
+        with after.all:
+            shutil.rmtree(self.ide, ignore_errors=True)
+
+        with it("should write no fidelity rules file of its own, since it reads each fidelity's rules from BDD's document, which BDD installs"):
+            expect([path for path in self.written if path.startswith("agent-bdd/")]).to(equal([]))
+
+        with it("should still write its own shared rules, which apply to agent specs"):
+            expect(self.written).to(contain("agent-bdd.md"))
+
+        with it("should still write BDD's rules for each of its fidelities"):
+            expect([path for path in self.written if path.startswith("bdd/")]).to(
+                equal(sorted(f"bdd/bdd-{fidelity}.md" for fidelity in Bdd(fidelity=None).fidelities.entries))
+            )
 
 
 with description("an agent spec file"):

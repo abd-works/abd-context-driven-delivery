@@ -1363,8 +1363,14 @@ class Epic(CodeHeld):
         return "/".join(parts) or "."
 
     def _first_story_file(self) -> str:
-        """The first file any story under this epic was read from; empty when none names a file."""
-        return next((file for story in self.descendants.stories() for file in [file_of(story)] if file), "")
+        """The first file any story under this epic was read from, a story the story map holds before one only a story
+        test holds (``NOT_ON_STORY_MAP``); empty when none names a file. A story test that holds a story the map does
+        not puts that story under the epic its folder names, so an epic the map declares would otherwise be placed on
+        the test's lines, and a view of the map, which keeps only what the map writes, would drop the epic and all
+        under it."""
+        stories = self.descendants.stories()
+        ordered = [story for story in stories if not story.get_fact(NOT_ON_STORY_MAP)] + [story for story in stories if story.get_fact(NOT_ON_STORY_MAP)]
+        return next((file for story in ordered for file in [file_of(story)] if file), "")
 
     def _evidence_in(self, recording: StoryRecording, story_file: str) -> List[str]:
         """What this epic declares, else its sub-epic file's opening docblock, else the labels its children carry."""

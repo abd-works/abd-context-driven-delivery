@@ -30,7 +30,7 @@ for _cat in ("tools", "cdd_guidance/practices", "cdd_guidance/actions"):
     sys.path.insert(0, _p)
 sys.path.insert(0, _root)
 
-from expects import be, contain, equal, expect, raise_error
+from expects import be, contain, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
@@ -373,6 +373,13 @@ with description("a guidance action"):
             action = GuidanceAction().for_call(_call("stories-story-map session=.sessions/sign-up/session.json", self.project))
             expect(action.session.name).to(equal("sign-up"))
 
+        with it("should work in that session when the call names its session.json beside the guidance, as the board's command can be passed"):
+            from harness.agent_tools.tool_call import ToolCall
+            from harness.guidance_actions import GuidanceAction
+
+            action = GuidanceAction().for_call(ToolCall({"guidance": "stories-story-map", "session": ".sessions/sign-up/session.json"}, self.project))
+            expect(action.session.name).to(equal("sign-up"))
+
         with it("should list the guidance as that session's own practice"):
             from harness.guidance_actions import GuidanceAction
 
@@ -606,6 +613,15 @@ with description("a guidance action's tool that takes the call it serves"):
 
     with it("should be handed the call it answers"):
         expect(self.tool.answer(_call("stories-story-map", self.project))).to(equal(str(self.project)))
+
+    with it("should publish the session a caller may name beside its own parameters, as a board command names its ticket's"):
+        expect(self.tool.input_schema["properties"]).to(have_key("session"))
+
+    with it("should require no session, so a call without one works in the chat's open session"):
+        expect(self.tool.input_schema.get("required", [])).not_to(contain("session"))
+
+    with it("should not pass the session to the tool's own callable"):
+        expect(self.tool.parameter_schema.names).not_to(contain("session"))
 
 
 # The session's graph is built once from the files the action wrote, and every example only reads it.

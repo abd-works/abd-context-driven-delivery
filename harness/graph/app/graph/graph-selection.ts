@@ -1,4 +1,4 @@
-import type { GraphRuleData, ViolationData } from '@cdd/harness/graph/graph';
+import type { RuleOnNodeData, ViolationData } from '@cdd/harness/graph/graph';
 
 // One place a selected rule is broken: what it says is wrong there and the lines it names, which the source view marks
 // and offers Fix this one for.
@@ -26,13 +26,13 @@ export type GraphSelection = {
 };
 
 // The violations rule found on its node; none for a rule that passes.
-export function ruleHits(rule: GraphRuleData): ViolationData[] {
+export function ruleHits(rule: RuleOnNodeData): ViolationData[] {
   return rule.violations ?? [];
 }
 
 // The rule selected on a node in the Graph app: one place, at its first violation's lines, saying every message it
 // gives there, since the Graph app's fix of a rule on a node is one fix of all of them.
-export function selectionForRule(ownerId: string, rule: GraphRuleData): GraphSelection {
+export function selectionForRule(ownerId: string, rule: RuleOnNodeData): GraphSelection {
   const hits = ruleHits(rule);
   const first = hits[0];
   const isCandidate = rule.status === 'candidate';

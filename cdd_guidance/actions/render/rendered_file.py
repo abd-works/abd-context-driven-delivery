@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.actions.render.kept_line_ending import write_keeping_line_ending
 from cdd_guidance.actions.render.kept_document import KeptDocument
 from cdd_guidance.actions.render.render_result import KeptMember, Migration, SavedBoard, SavedFile, SavedFiles
 from harness.guidance.practice_formats import Rendered
@@ -77,7 +78,7 @@ class RenderedSections:
         for file, texts in placed.items():
             kept = KeptDocument(self._format).onto(self._before.get(file, ""), "\n".join(texts))
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(kept.text, encoding="utf-8")
+            write_keeping_line_ending(file, kept.text)
             migrate += [KeptMember(file, each, kept.added) for each in kept.kept]
         return SavedFiles(rendered, list(placed), migrate)
 
@@ -185,7 +186,7 @@ class RenderedFile:
         text = Whiteboard.titled_for(kept.text, self.path) if self.format.name == WHITEBOARD else kept.text
         text = Whiteboard.published_to(text, board) if board else text
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(text, encoding="utf-8")
+        write_keeping_line_ending(self.path, text)
         migrate: list[Migration] = [KeptMember(self.path, each, kept.added) for each in kept.kept]
         if self.format.name != WHITEBOARD:
             return SavedFile(rendered, self.path, migrate)
