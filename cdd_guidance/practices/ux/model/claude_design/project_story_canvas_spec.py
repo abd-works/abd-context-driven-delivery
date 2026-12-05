@@ -461,6 +461,51 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
         expect(screen["facts"]["prototype"]).to(equal("screens/order-plan.dc.html"))
 
 
+_ORDERS_ACE = 'the **Customer** orders the "Ace" plan'
+_PICKS_ACE = 'the **Customer** picks the "Ace" plan'
+
+
+with description("a project's story canvas whose ux.json links steps reworded, or of a story deleted, since it was written") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-reworded-")).resolve()
+        scenarios = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, scenarios, PLACED_SCENARIOS)
+        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
+        nested = graph_of(self.root)
+        sliced = UxGraphSlice(nested).of_file("ux.json")
+        edges = sliced["practices"]["ux"]["edges"]
+        self.old = next(edge["child"] for edge in edges if edge["kind"] == "showsSteps" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
+        old_edge = next(edge for edge in edges if edge["child"] == self.old)
+        self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
+        edges.append(dict(old_edge, child=self.gone))
+        write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
+        write(self.root, scenarios, PLACED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
+        graph = graph_of(self.root)
+        self.new = next(node.node_id for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == "when " + _PICKS_ACE)
+        canvas = project_canvas(self.root, graph, RecordedFixtures())
+        self.rendered = canvas.render({"order-plan": canvas.story_screens(order_screen())["order-plan"]})
+        self.written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should write ux.json back with the reworded step's link under its new id"):
+        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
+        expect((self.new in children, self.old in children, self.gone in children)).to(equal((True, False, False)))
+
+    with it("should carry in its result the warning that it re-linked the step, from its old id to its new one"):
+        expect(" ".join(self.rendered.warnings)).to(contain(f"from {self.old}", f"to {self.new}"))
+
+    with it("should carry in its result the warning that it dropped the link to the deleted story"):
+        expect(" ".join(self.rendered.warnings)).to(contain(f"Dropped the link from ux:Screen:ux.json:order-plan to {self.gone}"))
+
+    with it("should say each warning in its summary"):
+        expect(self.rendered.summary()).to(contain(*(f"  - {warning}" for warning in self.rendered.warnings)))
+
+
 PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'
 # The map names what every screen is drawn with, so the canvas renders through the UX practice's operation with no
 # project script: the theme, the prototype screen ported from another canvas, and the production views a screen mounts.

@@ -9,15 +9,19 @@ place: the file it is read from is its place, and each node sits on the line of 
 
 Reading a slice restores those nodes and edges onto the graph, after the practices its edges point into, and records
 each edge back the way the UX reading links it (``shownOn``, ``runBy``, ``domainTerms``), so the graph holds what it
-holds when the map is read from any other format. An edge whose other end the graph no longer holds, such as a step
-removed from its scenario, is left out and named on the practice's root (``UNLINKED_EDGES_FACT``)."""
+holds when the map is read from any other format. Each ``showsSteps`` edge is written with where its step is (its
+identity and its place in its scenario), so an edge whose step was reworded or moved since is matched again and re-linked
+on the next read; an edge nothing matches is kept under its old id, stale, and one to a step of a deleted story is
+dropped, each named for whoever writes or renders the map (*SliceLinks*)."""
 
 from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING, Any
 
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
+from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks, step_address
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -35,8 +39,6 @@ _PLACE = ("file", "line", "end_line")
 _BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "showsSteps": "shownOn", "storySteps": "runBy", "domainTerms": "domainTerms"}
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "prototype_screen", "production_views")
-UNLINKED_EDGES_FACT = "unlinked_edges"
-"""The fact the UX practice's root keeps of each edge a slice holds whose other end the graph does not hold."""
 
 
 def is_graph_slice(document: Any) -> bool:
@@ -56,7 +58,9 @@ class UxGraphSlice:
         them, as the graph's JSON writes them."""
         nodes = [node for node in self.part.nodes() if node.source is not None and node.source.file == file]
         ids = {node.node_id for node in nodes}
-        edges = [edge.saved.record for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
+        tree = StoryTree.of_graph(self.graph)
+        edges = [self._addressed(edge, tree) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
+        edges += [edge for edge in self.links_of(file).stale_edges if edge["parent"] in ids]
         return {
             "version": SAVED_SHAPE_VERSION,
             "overlays": [],
@@ -78,6 +82,20 @@ class UxGraphSlice:
 
         maps = [node for node in self.part.nodes("UxMap") if node.source is not None and node.source.file == file]
         return FollowedMap(self.graph, maps[0]).ux_map() if maps else JsonUxMap.create()
+
+    def links_of(self, file: str) -> SliceLinks:
+        """What the last read of the slice in file did with each link whose other end the graph no longer held."""
+        return SliceLinks.of_file(self.graph, file)
+
+    @staticmethod
+    def _addressed(edge, tree: StoryTree | None) -> dict:
+        """edge as the slice writes it: a ``showsSteps`` edge with where its step is now (*step_address*)."""
+        record = edge.saved.record
+        if edge.type.kind == "showsSteps":
+            record["facts"] = {**record.get("facts", {}), **step_address(edge.child, tree)}
+            if not record["facts"]:
+                del record["facts"]
+        return record
 
     def text_of(self, file: str) -> str:
         return json.dumps(self.of_file(file), indent=2, ensure_ascii=False) + "\n"
@@ -101,14 +119,15 @@ class UxGraphSlice:
         self.part.restore.nodes(saved)
         return saved
 
-    def restore_links(self, saved: SavedPractice) -> None:
-        """Record each edge the slice keeps, and each one back on the node it points at; name the edges whose other end
-        the graph does not hold."""
-        unlinked = []
+    def restore_links(self, file: str, saved: SavedPractice) -> None:
+        """Record each edge the slice in file keeps, and each one back on the node it points at; an edge whose other end
+        the graph does not hold is re-linked, kept stale or dropped, and named (*SliceLinkRead*)."""
+        read = SliceLinkRead(self.graph, file)
         for kept in saved.edges:
             parent, child = self.graph.node(kept.parent), self.graph.node(kept.child)
+            if parent is not None and child is None:
+                child = read.child_for(kept)
             if parent is None or child is None:
-                unlinked.append({"kind": kept.type.kind, "parent": kept.parent, "child": kept.child})
                 continue
             self.graph.edges.record(kept.type, parent, child, kept.facts)
             back = _BACK.get(kept.type.kind)
@@ -119,8 +138,7 @@ class UxGraphSlice:
                 held = self.graph.node(node.node_id)
                 if held is not None:
                     self.graph.edges.link("owns", self.part.root, held)
-        if unlinked:
-            self.part.root.set_fact(UNLINKED_EDGES_FACT, [*(self.part.root.get_fact(UNLINKED_EDGES_FACT) or []), *unlinked])
+        read.links.keep_on(self.part.root)
 
 
 def _written_order(node: Node) -> tuple:

@@ -161,9 +161,9 @@ class UxReading(PracticeReading):
         """Restore each UX map kept as the knowledge graph's slice: every slice's nodes, then their edges, which point
         into the practices read before UX."""
         restorer = UxGraphSlice(self.graph)
-        held = [restorer.restore_nodes(relative, text) for relative, text in slices]
-        for saved in held:
-            restorer.restore_links(saved)
+        held = [(relative, restorer.restore_nodes(relative, text)) for relative, text in slices]
+        for relative, saved in held:
+            restorer.restore_links(relative, saved)
 
 
 class _UxMapFile:
