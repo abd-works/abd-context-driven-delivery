@@ -41,8 +41,9 @@ _SUPPORT_LAST_WORDS = frozenset({"test", "fixture", "fixtures", "examples", "tie
 # A spec's helpers: a first word naming the tests, and a last word naming help (`spec_helpers`, `testUtils`).
 _HELPED_FIRST_WORDS = frozenset({"spec", "test"})
 _HELPER_LAST_WORDS = frozenset({"helper", "helpers", "support", "utils"})
-# Folders of examples a reader studies, such as the catalog's, which no production code runs.
-_EXAMPLE_FOLDERS = frozenset({"examples"})
+# Folders of examples a reader studies, such as the catalog's, and of prototypes the UX practice builds to try screens
+# with a copy of the domain (`ux/prototype/`), which no production code runs.
+_EXAMPLE_FOLDERS = frozenset({"examples", "prototype", "prototypes"})
 # The first word of a test double's name: `mock_repo.py`, `fake_clock.py`.
 _DOUBLE_FIRST_WORDS = frozenset({"mock", "fake"})
 # A word anywhere in a name that makes the file a stub a test wires in, or what feeds one: `cart-mid-tier-stub.ts`,
