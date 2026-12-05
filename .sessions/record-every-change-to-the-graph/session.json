@@ -1,0 +1,7 @@
+{
+  "name": "record-every-change-to-the-graph",
+  "title": "Record Every Change To The Graph",
+  "scope": "story",
+  "parent": "graph-fixes",
+  "pulled_out": false
+}
