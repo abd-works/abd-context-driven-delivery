@@ -29,6 +29,8 @@ from __future__ import annotations
 import copy
 import json
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Optional
 
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
 from harness.markdown.format import Format
@@ -40,25 +42,39 @@ _PAGE_CELLS = frozenset({"0", "1"})
 _PLACE = ("x", "y")
 
 
+class ExistingFileUnreadable(ValueError):
+    """The drawing or board a render would be saved onto cannot be read for what it holds, so saving the render would
+    write over every card a person placed there and name none of them. The file is left as it was."""
+
+    def __init__(self, path: Optional[Path], reason: str) -> None:
+        self.path = path
+        self.reason = reason
+        named = path.as_posix() if path is not None else "the file the render is saved onto"
+        super().__init__(f"{named} cannot be read ({reason}), so the render was not saved over it; repair the file, or move it aside to draw it afresh")
+
+
 class KeptDocument:
     """One format's way to keep, in a rendered document or drawing, what only the file already there held."""
 
-    def __init__(self, format: Format, layout_kept: bool = False) -> None:
+    def __init__(self, format: Format, layout_kept: bool = False, path: Optional[Path] = None) -> None:
         self._format = format
         # Whether the render placed the file's cells itself (``Rendered.layout_kept``), so each stays where it put it.
         self._layout_kept = layout_kept
+        # The file the render is saved onto, which a refusal names.
+        self._path = path
 
     def onto(self, existing: str, rendered: str) -> Reshaped:
         """rendered with what only existing held put back, and what was put back named; rendered itself, untouched,
-        when existing held nothing more, or when existing is empty or cannot be read as the format."""
+        when existing is empty or held nothing more. A drawing or board that cannot be read is refused
+        (*ExistingFileUnreadable*), since rendered alone would write over all it holds."""
         if not existing.strip():
             return Reshaped(rendered, [], [])
         if self._format.name == "markdown":
             return self._markdown(existing, rendered)
         try:
             return self._drawio(existing, rendered) if self._format.name == "drawio" else self._whiteboard(existing, rendered)
-        except (ET.ParseError, json.JSONDecodeError, KeyError, TypeError):
-            return Reshaped(rendered, [], [])
+        except (ET.ParseError, json.JSONDecodeError, KeyError, TypeError) as unreadable:
+            raise ExistingFileUnreadable(self._path, str(unreadable)) from unreadable
 
     def _markdown(self, existing: str, rendered: str) -> Reshaped:
         lines = existing.splitlines()
@@ -74,9 +90,9 @@ class KeptDocument:
 
     def _drawio(self, existing: str, rendered: str) -> Reshaped:
         before, after = ET.fromstring(existing), ET.fromstring(rendered)
-        old_root, new_root = before.find(".//root"), after.find(".//root")
-        drawn = {cell.get("id"): cell for cell in new_root if cell.get("id")}
-        held = {cell.get("id"): cell for cell in old_root if cell.get("id") and cell.get("id") not in _PAGE_CELLS}
+        new_root = after.find(".//root")
+        drawn = {cell.get("id"): cell for page in after.iter("root") for cell in page if cell.get("id")}
+        held = {cell.get("id"): cell for page in before.iter("root") for cell in page if cell.get("id") and cell.get("id") not in _PAGE_CELLS}
         said = {self._words_of(cell) for cell in drawn.values()}
         keeps_names = self._are_mostly_drawn(held, drawn)
         only_in_file = [cell for name, cell in held.items() if name not in drawn and self._is_kept(self._words_of(cell), said, keeps_names)]
