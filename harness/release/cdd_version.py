@@ -7,7 +7,7 @@ from pathlib import Path
 
 from harness.agent_tools import agent_toolset
 from harness.release.project_version import PYPROJECT, ProjectVersion, Version, VersionStanding
-from harness.release.release import CddRelease
+from harness.release.release import CddRelease, ReleaseTags
 from harness.release.test_runs import TestRunRecord, default_record_folder
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.installation.data_class import data_field, language_adapter
@@ -30,6 +30,24 @@ class VersionNotValid(ValueError):
     def __init__(self, text: str) -> None:
         super().__init__(f"{text!r} is not a version: give major and minor, such as 0.2, or major, minor and patch, such as 0.2.1")
         self.text = text
+
+
+class VersionNotAfterRelease(ValueError):
+    """A next version given to /version that is not after the latest release, so origin would carry an older version
+    than one already released."""
+
+    def __init__(self, version: str, latest: str) -> None:
+        super().__init__(f"v{version} is not after the latest release {latest}: give a version after it, such as the next minor version")
+        self.version = version
+        self.latest = latest
+
+
+class VersionAlreadySet(ValueError):
+    """A next version given to /version that pyproject.toml already holds, so there is nothing to commit."""
+
+    def __init__(self, version: str) -> None:
+        super().__init__(f"pyproject.toml already says {version}: nothing to set, commit or push")
+        self.version = version
 
 
 @language_adapter(language="typescript")
@@ -87,9 +105,15 @@ class CddVersion:
         """Set the next CDD version in the repository's pyproject.toml, then commit that file alone and push the branch
         to origin, so the version is the latest there at once: the version given, such as 0.2 or 1.0.1, or with none
         given the next minor version. Nothing raises the version by itself; run this when a change is a release. Then
-        tell the person the version it wrote and pushed."""
+        tell the person the version it wrote and pushed. A version that is not after the latest release tag, or that
+        pyproject.toml already holds, is refused before anything is written, committed or pushed."""
         project = ProjectVersion.of(self._project)
         written = self._next_version_from(version, project.version)
+        latest = ReleaseTags(self._project_git).latest
+        if latest is not None and not Version.from_text(written).is_after(latest):
+            raise VersionNotAfterRelease(written, latest.label)
+        if Version.from_text(written).numbers == project.version.numbers:
+            raise VersionAlreadySet(written)
         project.write(written)
         self._project_git.run("commit", "-m", f"Version v{written}", "--", PYPROJECT)
         self._project_git.run("push", "origin", "HEAD")
@@ -183,9 +207,5 @@ class CddVersion:
 
     @property
     def _latest(self) -> Version | None:
-        """The newest release tag fetched, by version, not by date; None when there is none."""
-        try:
-            tags = self._git.run("tag", "--list", "v*", "--sort=-v:refname")
-        except RepoConnectError:
-            return None
-        return next((release for release in map(Version.from_tag, tags.splitlines()) if release is not None), None)
+        """The newest release tag the checkout fetched; None when there is none."""
+        return ReleaseTags(self._git).latest

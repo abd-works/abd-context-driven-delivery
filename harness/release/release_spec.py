@@ -11,7 +11,7 @@ from expects import be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.release.cdd_version import CddVersion
-from harness.release.release import CddRelease, ReleaseAlreadyTagged, ReleaseOnRed
+from harness.release.release import CddRelease, ReleaseAlreadyTagged, ReleaseBehindLatest, ReleaseOnRed
 from harness.release.test_runs import RunOutcome, TestRun, TestRunRecord, TestTier
 from harness.git.git import RepoConnectError
 
@@ -27,7 +27,14 @@ class GitStub:
         self.tag = tag
         self.origin_tags: list[str] = [tag] if tag else []
         """The release tags origin holds, which this checkout may not have fetched."""
+        self.release_tags: list[str] = [tag] if tag else []
+        """The release tags this checkout holds, newest version first as ``--sort=-v:refname`` lists them."""
         self.ran: list[tuple[str, ...]] = []
+
+    @property
+    def changes(self) -> list[tuple[str, ...]]:
+        """The commits, pushes and tags made, in order; listing the tags reads and changes nothing."""
+        return [args for args in self.ran if args[0] in ("commit", "push", "tag") and args[:2] != ("tag", "--list")]
 
     def succeeds(self, *args: str) -> bool:
         """Only the previous release's tag exists here, and origin is a remote."""
@@ -41,6 +48,8 @@ class GitStub:
         if args[0] == "ls-remote":
             wanted = args[-1]
             return "\n".join(f"0123abcd\t{wanted}" for tag in self.origin_tags if wanted == f"refs/tags/{tag}")
+        if args[:2] == ("tag", "--list"):
+            return "\n".join(self.release_tags)
         if args[0] == "rev-parse":
             return HEAD
         if args[0] == "describe":
@@ -103,7 +112,7 @@ with description("a release") as self:
             expect(self.release.notes.count("- release-cadence")).to(equal(1))
 
         with it("should change nothing"):
-            expect(self.gh.ran + [args for args in self.git.ran if args[0] in ("commit", "push", "tag")]).to(equal([]))
+            expect(self.gh.ran + self.git.changes).to(equal([]))
 
     with context("with no release tag yet"):
         with it("should take the notes from the last version change of pyproject.toml"):
@@ -128,7 +137,19 @@ with description("a release") as self:
 
         with it("should push nothing when asked to publish, so no release is left half done"):
             expect(lambda: self.version().release(publish=True)).to(raise_error(ReleaseAlreadyTagged))
-            expect([args for args in self.git.ran if args[0] in ("push", "tag")]).to(equal([]))
+            expect(self.git.changes).to(equal([]))
+
+    with context("of a version older than the latest release"):
+        with before.each:
+            self.git.release_tags = ["v1.6.0", "v1.0.0"]
+            self.green()
+
+        with it("should refuse the preview, naming the latest release"):
+            expect(lambda: self.version().release()).to(raise_error(ReleaseBehindLatest, contain("v1.6")))
+
+        with it("should push nothing when asked to publish"):
+            expect(lambda: self.version().release(publish=True)).to(raise_error(ReleaseBehindLatest))
+            expect(self.git.changes).to(equal([]))
 
     with context("that heavy failed"):
         with it("should refuse on red"):
@@ -156,8 +177,7 @@ with description("a release") as self:
             expect((self.project / "pyproject.toml").read_text(encoding="utf-8")).to(contain('version = "1.5.0"'))
 
         with it("should push, tag, and push the tag, in that order, committing nothing"):
-            changed = [args for args in self.git.ran if args[0] in ("commit", "push", "tag")]
-            expect(changed).to(equal([
+            expect(self.git.changes).to(equal([
                 ("push", "origin", "HEAD"),
                 ("tag", "-a", "v1.5.0", "-m", "Release v1.5.0"),
                 ("push", "origin", "v1.5.0"),
