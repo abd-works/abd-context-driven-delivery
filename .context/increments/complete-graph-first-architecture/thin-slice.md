@@ -24,7 +24,6 @@
 - *Convert Existing Practice Guideline Schema*
 - *Add Fidelities To Practice*
 - *Nest Rules And Guidelines Under Fidelity*
-- *Convert Stories Practice Guideline To New Architecture*
 - *Generate Guideline Examples*
 - *Add Examples From Existing Work*
 - *Correct Guideline From Identified Errors*
@@ -102,6 +101,11 @@
 
 **Stories in this increment:**
 
+- *Convert Stories Practice Guideline To New Architecture*
+- *Convert DDD Practice Guideline To New Architecture*
+- *Convert UX Practice Guideline To New Architecture*
+- *Convert Clean Engineering Practice Guideline To New Architecture*
+- *Convert BDD Practice Guideline To New Architecture*
 - *Edit And Validate DDD Nodes*
 - *Edit And Validate UX Nodes*
 - *Edit And Validate Clean Engineering Nodes*

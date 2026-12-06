@@ -24,6 +24,10 @@
 ### (S) Person --> Add Fidelities To Practice
 ### (S) Person --> Nest Rules And Guidelines Under Fidelity
 ### (S) Person --> Convert Stories Practice Guideline To New Architecture
+### (S) Person --> Convert DDD Practice Guideline To New Architecture
+### (S) Person --> Convert UX Practice Guideline To New Architecture
+### (S) Person --> Convert Clean Engineering Practice Guideline To New Architecture
+### (S) Person --> Convert BDD Practice Guideline To New Architecture
 
 # (E) Install Guideline
 ## (E) Install Base Guideline
