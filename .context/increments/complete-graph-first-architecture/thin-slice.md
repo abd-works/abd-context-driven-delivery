@@ -31,6 +31,7 @@
 - *Publish MCP Manifest*
 - *Write Language Adapters*
 - *Generate UI Components*
+- *Generate Base UI Components For Stories Practice*
 - *Publish Fidelity Rules Files*
 - *Publish Fidelity MCP Tools*
 - *Publish Fidelity Skills*
@@ -106,6 +107,10 @@
 - *Convert UX Practice Guideline To New Architecture*
 - *Convert Clean Engineering Practice Guideline To New Architecture*
 - *Convert BDD Practice Guideline To New Architecture*
+- *Generate Base UI Components For DDD Practice*
+- *Generate Base UI Components For UX Practice*
+- *Generate Base UI Components For Clean Engineering Practice*
+- *Generate Base UI Components For BDD Practice*
 - *Edit And Validate DDD Nodes*
 - *Edit And Validate UX Nodes*
 - *Edit And Validate Clean Engineering Nodes*

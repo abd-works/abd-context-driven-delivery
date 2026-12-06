@@ -38,6 +38,11 @@
 ### (S) Installer --> Write Language Adapters
 * typed code for a toolset annotated `@language_adapter` (`Installer.write_language_adapters`, `harness/installation/language_adapter.py`)
 ### (S) Installer --> Generate UI Components
+### (S) Installer --> Generate Base UI Components For Stories Practice
+### (S) Installer --> Generate Base UI Components For DDD Practice
+### (S) Installer --> Generate Base UI Components For UX Practice
+### (S) Installer --> Generate Base UI Components For Clean Engineering Practice
+### (S) Installer --> Generate Base UI Components For BDD Practice
 ## (E) Install Practice Guideline
 ### (S) Installer --> Publish Fidelity Rules Files
 * the practice's shared rules and each fidelity's rules, scoped by paths, such as `rules/practices/stories/stories-story-map.md` (`RulesInstallation`)
