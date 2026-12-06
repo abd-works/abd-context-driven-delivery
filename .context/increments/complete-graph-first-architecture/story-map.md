@@ -1,10 +1,6 @@
 # Story Map — Complete Graph-First Architecture
 
 # (E) Build Guideline
-## (E) Choose Guideline Kind
-### (S) Person --> Start Base Guideline
-### (S) Person --> Start Practice Guideline
-### (S) Person --> Start Overlay Guideline
 ## (E) Define Guideline From Input
 ### (S) Person --> Sort Input Into Guideline Sections
 ### (S) Person --> Define Guideline Schema

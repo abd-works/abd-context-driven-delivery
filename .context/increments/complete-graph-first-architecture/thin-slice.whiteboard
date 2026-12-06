@@ -5,7 +5,6 @@
  "order": [
   "lane.d4ef503153",
   "epic.cf9e8e6814",
-  "subepic.0.824140b960",
   "subepic.0.3be4d229f1",
   "subepic.0.9d957a15f8",
   "subepic.0.3b1849b092",
@@ -25,9 +24,6 @@
   "subepic.0.463155ece4",
   "subepic.0.a7f1421f2f",
   "increment.d4ef503153",
-  "story.user.57b94e3fc4",
-  "story.user.0343c59531",
-  "story.user.89f5fad169",
   "story.user.9977de6bbf",
   "story.user.2f59e1eda3",
   "story.user.b42d9b4142",
@@ -66,7 +62,7 @@
    "color": "white",
    "x": 20,
    "y": 279,
-   "w": 6564,
+   "w": 6024,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -77,18 +73,7 @@
    "size": "body",
    "x": 244,
    "y": 120,
-   "w": 2152,
-   "h": 60
-  },
-  "subepic.0.824140b960": {
-   "type": "shape",
-   "color": "green",
-   "text": "Choose Guideline Kind",
-   "kind": "rounded",
-   "size": "body",
-   "x": 244,
-   "y": 195,
-   "w": 532,
+   "w": 1612,
    "h": 60
   },
   "subepic.0.3be4d229f1": {
@@ -97,7 +82,7 @@
    "text": "Define Guideline From Input",
    "kind": "rounded",
    "size": "body",
-   "x": 784,
+   "x": 244,
    "y": 195,
    "w": 708,
    "h": 60
@@ -108,7 +93,7 @@
    "text": "Write Guideline Code",
    "kind": "rounded",
    "size": "body",
-   "x": 1500,
+   "x": 960,
    "y": 195,
    "w": 532,
    "h": 60
@@ -119,7 +104,7 @@
    "text": "Specialise Practice Guideline",
    "kind": "rounded",
    "size": "body",
-   "x": 2040,
+   "x": 1500,
    "y": 195,
    "w": 356,
    "h": 60
@@ -130,7 +115,7 @@
    "text": "Install Guideline",
    "kind": "rounded",
    "size": "body",
-   "x": 2404,
+   "x": 1864,
    "y": 120,
    "w": 1084,
    "h": 60
@@ -141,7 +126,7 @@
    "text": "Install Agent Instructions",
    "kind": "rounded",
    "size": "body",
-   "x": 2404,
+   "x": 1864,
    "y": 195,
    "w": 356,
    "h": 60
@@ -152,7 +137,7 @@
    "text": "Install Typed Access",
    "kind": "rounded",
    "size": "body",
-   "x": 2768,
+   "x": 2228,
    "y": 195,
    "w": 356,
    "h": 60
@@ -163,7 +148,7 @@
    "text": "Prove Install With Examples",
    "kind": "rounded",
    "size": "body",
-   "x": 3132,
+   "x": 2592,
    "y": 195,
    "w": 356,
    "h": 60
@@ -174,7 +159,7 @@
    "text": "Generate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 3496,
+   "x": 2956,
    "y": 120,
    "w": 356,
    "h": 60
@@ -185,7 +170,7 @@
    "text": "Generate Practice Output",
    "kind": "rounded",
    "size": "body",
-   "x": 3496,
+   "x": 2956,
    "y": 195,
    "w": 356,
    "h": 60
@@ -196,7 +181,7 @@
    "text": "Edit Knowledge Graph Nodes",
    "kind": "rounded",
    "size": "body",
-   "x": 3860,
+   "x": 3320,
    "y": 120,
    "w": 720,
    "h": 60
@@ -207,7 +192,7 @@
    "text": "Edit Nodes With Generic Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 3860,
+   "x": 3320,
    "y": 195,
    "w": 532,
    "h": 60
@@ -218,7 +203,7 @@
    "text": "Edit Nodes With Practice Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 4400,
+   "x": 3860,
    "y": 195,
    "w": 180,
    "h": 60
@@ -229,7 +214,7 @@
    "text": "Interact In Default UI Component",
    "kind": "rounded",
    "size": "body",
-   "x": 4588,
+   "x": 4048,
    "y": 120,
    "w": 1988,
    "h": 60
@@ -240,7 +225,7 @@
    "text": "Show Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 4588,
+   "x": 4048,
    "y": 195,
    "w": 180,
    "h": 60
@@ -251,7 +236,7 @@
    "text": "Navigate Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 4776,
+   "x": 4236,
    "y": 195,
    "w": 532,
    "h": 60
@@ -262,7 +247,7 @@
    "text": "Edit In Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 5316,
+   "x": 4776,
    "y": 195,
    "w": 532,
    "h": 60
@@ -273,7 +258,7 @@
    "text": "Follow Edges From Node",
    "kind": "rounded",
    "size": "body",
-   "x": 5856,
+   "x": 5316,
    "y": 195,
    "w": 180,
    "h": 60
@@ -284,7 +269,7 @@
    "text": "Coordinate Selection Across Views",
    "kind": "rounded",
    "size": "body",
-   "x": 6044,
+   "x": 5504,
    "y": 195,
    "w": 532,
    "h": 60
@@ -300,46 +285,13 @@
    "w": 176,
    "h": 152
   },
-  "story.user.57b94e3fc4": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nStart Base Guideline",
-   "kind": "rounded",
-   "size": "small",
-   "x": 256,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.0343c59531": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nStart Practice Guideline",
-   "kind": "rounded",
-   "size": "small",
-   "x": 432,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.89f5fad169": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nStart Overlay Guideline",
-   "kind": "rounded",
-   "size": "small",
-   "x": 608,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
   "story.user.9977de6bbf": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSort Input Into Guideline Sections",
    "kind": "rounded",
    "size": "small",
-   "x": 796,
+   "x": 256,
    "y": 303,
    "w": 152,
    "h": 152
@@ -350,7 +302,7 @@
    "text": "*Person*\nDefine Guideline Schema",
    "kind": "rounded",
    "size": "small",
-   "x": 972,
+   "x": 432,
    "y": 303,
    "w": 152,
    "h": 152
@@ -361,7 +313,7 @@
    "text": "*Person*\nGenerate Rule Markdown",
    "kind": "rounded",
    "size": "small",
-   "x": 1148,
+   "x": 608,
    "y": 303,
    "w": 152,
    "h": 152
@@ -372,7 +324,7 @@
    "text": "*Person*\nDeclare Guideline Formats",
    "kind": "rounded",
    "size": "small",
-   "x": 1324,
+   "x": 784,
    "y": 303,
    "w": 152,
    "h": 152
@@ -383,7 +335,7 @@
    "text": "*Person*\nWrite Rule Code",
    "kind": "rounded",
    "size": "small",
-   "x": 1512,
+   "x": 972,
    "y": 303,
    "w": 152,
    "h": 152
@@ -394,7 +346,7 @@
    "text": "*Person*\nWrite Guideline Code",
    "kind": "rounded",
    "size": "small",
-   "x": 1688,
+   "x": 1148,
    "y": 303,
    "w": 152,
    "h": 152
@@ -405,7 +357,7 @@
    "text": "*Person*\nWrite Model Code",
    "kind": "rounded",
    "size": "small",
-   "x": 1864,
+   "x": 1324,
    "y": 303,
    "w": 152,
    "h": 152
@@ -416,7 +368,7 @@
    "text": "*Person*\nAdd Fidelities To Practice",
    "kind": "rounded",
    "size": "small",
-   "x": 2052,
+   "x": 1512,
    "y": 303,
    "w": 152,
    "h": 152
@@ -427,7 +379,7 @@
    "text": "*Person*\nNest Rules And Guidelines Under Fidelity",
    "kind": "rounded",
    "size": "small",
-   "x": 2228,
+   "x": 1688,
    "y": 303,
    "w": 152,
    "h": 152
@@ -438,7 +390,7 @@
    "text": "*Installer*\nWrite Skills And Markdown",
    "kind": "rounded",
    "size": "small",
-   "x": 2416,
+   "x": 1876,
    "y": 303,
    "w": 152,
    "h": 152
@@ -449,7 +401,7 @@
    "text": "*Installer*\nRegister MCP Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 2592,
+   "x": 2052,
    "y": 303,
    "w": 152,
    "h": 152
@@ -460,7 +412,7 @@
    "text": "*Installer*\nGenerate Typesafe Wrappers",
    "kind": "rounded",
    "size": "small",
-   "x": 2780,
+   "x": 2240,
    "y": 303,
    "w": 152,
    "h": 152
@@ -471,7 +423,7 @@
    "text": "*Installer*\nInstall UI Components",
    "kind": "rounded",
    "size": "small",
-   "x": 2956,
+   "x": 2416,
    "y": 303,
    "w": 152,
    "h": 152
@@ -482,7 +434,7 @@
    "text": "*Installer*\nInstall Generic Dummy Example",
    "kind": "rounded",
    "size": "small",
-   "x": 3144,
+   "x": 2604,
    "y": 303,
    "w": 152,
    "h": 152
@@ -493,7 +445,7 @@
    "text": "*Installer*\nInstall Real Example Across Practices",
    "kind": "rounded",
    "size": "small",
-   "x": 3320,
+   "x": 2780,
    "y": 303,
    "w": 152,
    "h": 152
@@ -504,7 +456,7 @@
    "text": "*Person*\nGenerate Generic Dummy Stories",
    "kind": "rounded",
    "size": "small",
-   "x": 3508,
+   "x": 2968,
    "y": 303,
    "w": 152,
    "h": 152
@@ -515,7 +467,7 @@
    "text": "*Person*\nGenerate Stories From Guideline",
    "kind": "rounded",
    "size": "small",
-   "x": 3684,
+   "x": 3144,
    "y": 303,
    "w": 152,
    "h": 152
@@ -526,7 +478,7 @@
    "text": "*Person*\nAdd Node",
    "kind": "rounded",
    "size": "small",
-   "x": 3872,
+   "x": 3332,
    "y": 303,
    "w": 152,
    "h": 152
@@ -537,7 +489,7 @@
    "text": "*Person*\nEdit Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4048,
+   "x": 3508,
    "y": 303,
    "w": 152,
    "h": 152
@@ -548,7 +500,7 @@
    "text": "*Person*\nDelete Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4224,
+   "x": 3684,
    "y": 303,
    "w": 152,
    "h": 152
@@ -559,7 +511,7 @@
    "text": "*Person*\nShow Nodes With Edges And Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 4600,
+   "x": 4060,
    "y": 303,
    "w": 152,
    "h": 152
@@ -570,7 +522,7 @@
    "text": "*Person*\nFilter Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4788,
+   "x": 4248,
    "y": 303,
    "w": 152,
    "h": 152
@@ -581,7 +533,7 @@
    "text": "*Person*\nSearch Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4964,
+   "x": 4424,
    "y": 303,
    "w": 152,
    "h": 152
@@ -592,7 +544,7 @@
    "text": "*Person*\nExpand And Collapse Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 5140,
+   "x": 4600,
    "y": 303,
    "w": 152,
    "h": 152
@@ -603,7 +555,7 @@
    "text": "*Person*\nEdit Fact",
    "kind": "rounded",
    "size": "small",
-   "x": 5328,
+   "x": 4788,
    "y": 303,
    "w": 152,
    "h": 152
@@ -614,7 +566,7 @@
    "text": "*Person*\nRename Node",
    "kind": "rounded",
    "size": "small",
-   "x": 5504,
+   "x": 4964,
    "y": 303,
    "w": 152,
    "h": 152
@@ -625,7 +577,7 @@
    "text": "*Person*\nRemove Node",
    "kind": "rounded",
    "size": "small",
-   "x": 5680,
+   "x": 5140,
    "y": 303,
    "w": 152,
    "h": 152
@@ -636,7 +588,7 @@
    "text": "*Person*\nFilter Graph To Edges From Selected Node",
    "kind": "rounded",
    "size": "small",
-   "x": 5868,
+   "x": 5328,
    "y": 303,
    "w": 152,
    "h": 152
@@ -647,7 +599,7 @@
    "text": "*Person*\nSelect Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 6056,
+   "x": 5516,
    "y": 303,
    "w": 152,
    "h": 152
@@ -658,7 +610,7 @@
    "text": "*Person*\nRender Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 6232,
+   "x": 5692,
    "y": 303,
    "w": 152,
    "h": 152
@@ -669,7 +621,7 @@
    "text": "*Person*\nSync Filters Across Views",
    "kind": "rounded",
    "size": "small",
-   "x": 6408,
+   "x": 5868,
    "y": 303,
    "w": 152,
    "h": 152

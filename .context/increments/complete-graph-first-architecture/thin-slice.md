@@ -6,9 +6,6 @@
 
 **Stories in this increment:**
 
-- *Start Base Guideline*
-- *Start Practice Guideline*
-- *Start Overlay Guideline*
 - *Sort Input Into Guideline Sections*
 - *Define Guideline Schema*
 - *Generate Rule Markdown*
