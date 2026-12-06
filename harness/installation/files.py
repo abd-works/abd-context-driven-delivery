@@ -11,6 +11,7 @@ from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, InstalledNa
 from harness.annotations.name import Name
 from harness.installation.destination import Installation
 from harness.installation.home_path import HomePath
+from harness.installation.install_mark import InstallMark
 from harness.markdown.front_matter import FrontMatter
 from harness.annotations.annotation import Annotatable, Destination, annotation_kinds
 
@@ -148,7 +149,7 @@ class FileInstallation(Installation):
 
     def _write_file(self, dest: Path, text: str) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(self._with_installed_references(text, dest), encoding="utf-8")
+        dest.write_text(InstallMark.on(self._with_installed_references(text, dest)), encoding="utf-8")
         self.wrote(dest)
 
     def _installed_as(self, tool: AgentTool) -> InstalledName:

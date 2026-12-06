@@ -9,6 +9,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.installation.ide_layout import IdeLayout
+from harness.installation.install_mark import EarlierCatalogues, InstallMark
 from harness.installation.install_record import InstallRecord, InstallRecordUnreadable, LastInstall
 from harness.installation.install_target import InstallTarget
 
@@ -28,6 +29,19 @@ def _file_in(folder: Path, relative: str) -> Path:
     written.parent.mkdir(parents=True, exist_ok=True)
     written.write_text(relative, encoding="utf-8")
     return written
+
+
+class _ModuleFolders:
+    """The module folders of a repository, as an install names them, given rather than read from git; counts its reads."""
+
+    def __init__(self, *folders: str) -> None:
+        self._folders = frozenset(folders)
+        self.reads = 0
+
+    @property
+    def nested(self) -> frozenset[str]:
+        self.reads += 1
+        return self._folders
 
 
 def _record_of(folder: Path, ide: str = "Cursor") -> InstallRecord:
@@ -75,36 +89,78 @@ with description("an install record") as self:
         with it("should list nothing afterwards"):
             expect(_record_of(self.folder).saved["installed_files"]).to(equal([]))
 
-    with context("whose folder holds a command an older install wrote and never listed, beside the commands it lists"):
+    with context("whose folder holds files the record does not list"):
         with before.each:
             self.folder = self.project / ".claude"
-            self.listed = _file_in(self.folder, "commands/harness/release/release.md")
-            self.stray = _file_in(self.folder, "commands/harness/diagnostics/release.md")
-            self.stray_skill = _file_in(self.folder, "skills/harness-old-name/SKILL.md")
-            self.own_command = _file_in(self.folder, "commands/mine/deploy.md")
-            self.own_rule = _file_in(self.folder, "rules/team-rule.md")
+            listed = [
+                _file_in(self.folder, "commands/harness/release/release.md"),
+                _file_in(self.folder, "skills/harness-diagnostics-agent-tools-diagnostics/SKILL.md"),
+            ]
+            self.moved_command = _file_in(self.folder, "commands/harness/diagnostics/release.md")
+            self.moved_skill = _file_in(self.folder, "skills/harness-agent-tools-agent-tools-diagnostics/SKILL.md")
+            self.marked = self.folder / "skills" / "harness-old-name" / "SKILL.md"
+            self.marked.parent.mkdir(parents=True)
+            self.marked.write_text(InstallMark.on("a skill an install wrote before its rename"), encoding="utf-8")
+            self.own_skill = _file_in(self.folder, "skills/context-mine/SKILL.md")
+            self.own_rule = _file_in(self.folder, "rules/practices/mine.md")
+            self.own_command = _file_in(self.folder, "commands/harness/mine/deploy.md")
+            self.own_release = _file_in(self.folder, "commands/mine/release.md")
             record = _record_of(self.folder, "Claude")
-            for written in (self.listed, _file_in(self.folder, "skills/harness-diagnostics-release/SKILL.md")):
+            for written in listed:
                 record.track(written)
-            self.removed = _record_of(self.folder, "Claude").remove_strays()
+            self.listed = listed[0]
+            self.modules = _ModuleFolders("harness/diagnostics", "harness/release", "harness/agent-tools")
+            self.removed = _record_of(self.folder, "Claude").remove_strays(EarlierCatalogues(self.modules))
 
-        with it("should remove the command under a namespace its listed files are in, though the record does not list it"):
-            expect(self.stray.is_file()).to(equal(False))
+        with it("should remove a command an earlier catalogue published under the module its toolset left"):
+            expect(self.moved_command.is_file()).to(equal(False))
 
-        with it("should remove a skill under such a namespace too, so no renamed skill outlives its rename"):
-            expect(self.stray_skill.is_file()).to(equal(False))
+        with it("should remove a skill an earlier catalogue published under the module its toolset left"):
+            expect(self.moved_skill.is_file()).to(equal(False))
+
+        with it("should remove a file that carries the installer's mark, so no renamed skill outlives its rename"):
+            expect(self.marked.is_file()).to(equal(False))
 
         with it("should answer what it removed"):
-            expect(sorted(self.removed)).to(equal(["commands/harness/diagnostics/release.md", "skills/harness-old-name/SKILL.md"]))
+            expect(sorted(self.removed)).to(equal([
+                "commands/harness/diagnostics/release.md",
+                "skills/harness-agent-tools-agent-tools-diagnostics/SKILL.md",
+                "skills/harness-old-name/SKILL.md",
+            ]))
 
         with it("should keep the files it lists, for the clean or the next install to handle"):
             expect(self.listed.is_file()).to(equal(True))
 
-        with it("should keep the project's own command under a namespace no install writes"):
+        with it("should keep a skill the person wrote, though its name starts as CDD's skills do"):
+            expect(self.own_skill.is_file()).to(equal(True))
+
+        with it("should keep a rule the person wrote in a folder CDD installs rules into"):
+            expect(self.own_rule.is_file()).to(equal(True))
+
+        with it("should keep a command the person wrote under CDD's own command folder"):
             expect(self.own_command.is_file()).to(equal(True))
 
-        with it("should keep a rule written straight into the rules folder, which is in no namespace"):
-            expect(self.own_rule.is_file()).to(equal(True))
+        with it("should keep a command the person named as CDD names one, in a folder that was never a CDD module"):
+            expect(self.own_release.is_file()).to(equal(True))
+
+        with it("should read the repository's module folders once"):
+            expect(self.modules.reads).to(equal(1))
+
+    with context("whose folder holds only files a person wrote beside what the record lists"):
+        with before.each:
+            self.folder = self.project / ".claude"
+            record = _record_of(self.folder, "Claude")
+            record.track(_file_in(self.folder, "commands/harness/release/release.md"))
+            self.own_skill = _file_in(self.folder, "skills/context-mine/SKILL.md")
+            _file_in(self.folder, "rules/practices/mine.md")
+            self.modules = _ModuleFolders("harness/release")
+            self.removed = _record_of(self.folder, "Claude").remove_strays(EarlierCatalogues(self.modules))
+
+        with it("should remove nothing"):
+            expect(self.removed).to(equal([]))
+
+        with it("should not read the repository's history, since no file is named as the catalogue names its own"):
+            expect(self.modules.reads).to(equal(0))
 
     with context("with another folder installed into after it"):
         with before.each:

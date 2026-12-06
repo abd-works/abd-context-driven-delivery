@@ -14,6 +14,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.files import CommandInstallation
 from harness.installation.ide_layout import IdeLayout
+from harness.installation.install_mark import InstallMark
 from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
 from harness.installation.installer import Installer
@@ -69,13 +70,14 @@ with description("the /clean command") as self:
         with it("should succeed"):
             expect(self.exit_code == 0).to(be_true)
 
-    with context("run for an IDE folder holding a command an older install wrote and never listed"):
+    with context("run for an IDE folder holding a file an install wrote and no longer lists, beside the person's own"):
         with before.each:
             listed = self.folder / "commands" / "harness" / "installation" / "install.md"
-            self.stray = self.folder / "commands" / "harness" / "diagnostics" / "release.md"
-            for file in (listed, self.stray):
+            self.stray = self.folder / "commands" / "harness" / "old" / "renamed.md"
+            self.own_skill = self.folder / "skills" / "context-mine" / "SKILL.md"
+            for file, text in ((listed, "a command"), (self.stray, InstallMark.on("a command")), (self.own_skill, "mine")):
                 file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_text("a command", encoding="utf-8")
+                file.write_text(text, encoding="utf-8")
             record = InstallRecord(InstallTarget(IdeLayout("Claude"), self.folder))
             record.track(listed)
             record.save()
@@ -83,8 +85,11 @@ with description("the /clean command") as self:
             with redirect_stdout(self.printed):
                 _clean_script().main(["--ide", "Claude", "--path", str(self.folder)])
 
-        with it("should remove that command too, since it sits under a namespace CDD installs into"):
+        with it("should remove the file the installer's mark proves CDD wrote"):
             expect(self.stray.exists()).to(be_false)
 
         with it("should name it among the files it removed"):
-            expect(self.printed.getvalue()).to(contain("commands/harness/diagnostics/release.md"))
+            expect(self.printed.getvalue()).to(contain("commands/harness/old/renamed.md"))
+
+        with it("should keep the skill a person wrote"):
+            expect(self.own_skill.exists()).to(be_true)

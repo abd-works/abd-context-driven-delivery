@@ -4,13 +4,14 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import contain, expect, raise_error
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset
 from harness.installation.files import CommandInstallation, InstructionsUnreadableAtInstall, command
 from harness.installation.home_path import HomePath
 from harness.installation.ide_layout import IdeLayout
+from harness.installation.install_mark import InstallMark
 from harness.installation.install_target import InstallTarget
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -87,3 +88,28 @@ with description("an operation installed as a slash command"):
                 expect(self._install_into(self.other_project / ".claude")).to(
                     contain(f'install.py" --ide Claude --path {HomePath(self.other_project / ".claude").shell_argument}')
                 )
+
+
+with description("a file an install writes"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="files-spec-"))
+        self.installation = CommandInstallation.into(InstallTarget(IdeLayout("Claude"), self.folder))
+        self.installation.install(_Installs().tools["install"])
+        self.written = next(self.folder.rglob("install.md"))
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should carry the installer's mark, so a later install or clean can tell it from a file a person wrote"):
+        expect(InstallMark.is_on(self.written)).to(equal(True))
+
+    with it("should hold its text before the mark"):
+        expect(self.written.read_text(encoding="utf-8")).to(contain("Install CDD."))
+
+    with context("that a person wrote with the same text"):
+        with before.each:
+            self.own = self.folder / "commands" / "mine.md"
+            self.own.write_text("Install CDD.", encoding="utf-8")
+
+        with it("should not read as one the installer wrote"):
+            expect(InstallMark.is_on(self.own)).to(equal(False))

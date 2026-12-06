@@ -19,6 +19,7 @@ from harness.agent_tools.agent_tools import (
 )
 from harness.annotations.annotation import annotation_kinds, noCatalog
 from harness.installation.destination import ChannelServer, Installation, RegisteredChannel
+from harness.installation.install_mark import EarlierCatalogues, InstallMark
 from harness.installation.install_target import is_temporary
 from harness.installation.files import CommandInstallation, FileInstallation, RulesInstallation, SkillInstallation, command
 from harness.git.checkout import Checkout
@@ -233,7 +234,7 @@ class InstallRun:
             # Only a run of every toolset in place of the last install writes every file from this commit.
             installer.record.commit = installer.commit
             # Files an older install wrote under CDD's namespaces and never listed are not part of this commit.
-            installer.record.remove_strays()
+            installer.record.remove_strays(installer.earlier_catalogues)
             installer.record.prune_empty_skill_folders()
         installer.record.save()
         InstallIgnores(installer.path).write()
@@ -276,7 +277,7 @@ class InstallRun:
             front_matter = FrontMatter.of_file(path)
             dest = installer.path / "agents" / f"{front_matter.fields.get('name') or path.stem}.md"
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(front_matter.text, encoding="utf-8")
+            dest.write_text(InstallMark.on(front_matter.text), encoding="utf-8")
             installer.record.track(dest)
 
     def _install_standing_rules(self) -> None:
@@ -404,6 +405,10 @@ class Installer:
             "runs; run a plain install (python scripts/install.py) to write them again"
         )
 
+    @property
+    def earlier_catalogues(self) -> EarlierCatalogues:
+        """Where earlier catalogues of the repository it installs put the files its catalogue publishes."""
+        return EarlierCatalogues.of(self.toolsets.root)
 
     @command(name="clean")
     @agent_tool
@@ -414,7 +419,7 @@ class Installer:
         with self.lock.held():
             self.last_install.hand_over_to(self.record)
             # Strays are found against the files the record lists, so they go before the listed files do.
-            removed = self.record.remove_strays() + self.record.remove_installed()
+            removed = self.record.remove_strays(self.earlier_catalogues) + self.record.remove_installed()
             self.record.prune_empty_skill_folders()
         return removed
 
