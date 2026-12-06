@@ -269,6 +269,7 @@ class ProjectStoryCanvas:
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
+        version.record_walk(report)
         return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
                                    self.ux_root)
 

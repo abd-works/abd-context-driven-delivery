@@ -25,6 +25,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 
 STORY_MAP = """# (E) Place Order
@@ -256,6 +257,10 @@ with description("a project's story canvas rendered in one call") as self:
 
         with it("should keep the value as it is in the summary's text"):
             expect(self.rendered.summary()).to(contain("\u2212$5.00"))
+
+        with it("should refuse to publish the version with a clean walk handed, since its own walk found the value left out"):
+            expect(lambda: self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())).to(
+                raise_error(UnshownStepValues, contain("\u2212$5.00")))
 
     with context("when the UX map names a screenshot for a screen"):
         with before.each:
