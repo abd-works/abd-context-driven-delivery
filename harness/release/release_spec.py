@@ -139,6 +139,12 @@ with description("a release") as self:
             expect(lambda: self.version().release(publish=True)).to(raise_error(ReleaseAlreadyTagged))
             expect(self.git.changes).to(equal([]))
 
+    with context("whose version is tagged by major and minor alone, as v1.5"):
+        with it("should refuse it as already released, naming that tag"):
+            self.git.release_tags = ["v1.5", "v1.0.0"]
+            self.green()
+            expect(lambda: self.version().release()).to(raise_error(ReleaseAlreadyTagged, contain("v1.5 ")))
+
     with context("of a version older than the latest release"):
         with before.each:
             self.git.release_tags = ["v1.6.0", "v1.0.0"]

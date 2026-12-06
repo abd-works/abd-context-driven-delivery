@@ -73,6 +73,17 @@ with description("the CDD version a chat runs") as self:
         with it("should read current against the same patch release"):
             expect(self.checked(OriginStub("0.1.2")).standing).to(equal(VersionStanding.CURRENT))
 
+    with context("ahead of the latest release, as /version leaves it until /release tags it"):
+        with before.each:
+            (self.checkout / "pyproject.toml").write_text(pyproject("0.2.0"), encoding="utf-8")
+
+        with it("should say the version is not released yet, naming the latest release"):
+            expect(self.checked(OriginStub("0.1.0")).summary).to(equal("CDD v0.2 is not released yet; the latest release is v0.1."))
+
+    with context("whose release tag names major and minor alone"):
+        with it("should read the tag as the release of its version"):
+            expect(self.checked(OriginStub(None, tags=["v0.1"])).summary).to(equal("CDD v0.1 is the latest release."))
+
     # The chat bar reads it after every turn, so a version changed on disk shows at once without asking origin each time.
     with context("read again without fetching"):
         with before.each:

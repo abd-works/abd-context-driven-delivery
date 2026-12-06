@@ -196,6 +196,8 @@ class CddVersion:
         running, latest, standing = self.version, self.latest, self.standing
         if standing is VersionStanding.UNKNOWN:
             return f"CDD {running}. The latest release on origin is unknown: {self._fetch_problem or 'no release tag has been fetched'}"
+        if standing is VersionStanding.CURRENT and self._running.is_after(self._latest):
+            return f"CDD {running} is not released yet; the latest release is {latest}."
         if standing is VersionStanding.CURRENT:
             return f"CDD {running} is the latest release."
         size = standing.value.removeprefix("behind ")

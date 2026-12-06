@@ -120,13 +120,17 @@ class CddRelease:
         self._published_notes = ""
 
     def check_green(self) -> CddRelease:
-        """Refuse with ReleaseAlreadyTagged when this version is already released, here or on origin, with
+        """Refuse with ReleaseAlreadyTagged when this version is already released, here or on origin, or the latest
+        release tag names it without its patch number, such as v1.3 for 1.3.0, with
         ReleaseBehindLatest when it is older than the latest release, and with ReleaseOnRed unless the latest e2e and
         heavy runs passed on HEAD."""
         if self._is_tagged():
             raise ReleaseAlreadyTagged(self.tag)
         latest = ReleaseTags(self._git).latest
-        if latest is not None and latest.is_after(ProjectVersion.of(self._project).version):
+        version = ProjectVersion.of(self._project).version
+        if latest is not None and latest.numbers == version.numbers:
+            raise ReleaseAlreadyTagged(latest.label)
+        if latest is not None and latest.is_after(version):
             raise ReleaseBehindLatest(self.tag, latest.label)
         head = self._git.run("rev-parse", "HEAD")
         problems = [problem for problem in (self._problem_with(tier, head) for tier in RELEASE_TIERS) if problem]
