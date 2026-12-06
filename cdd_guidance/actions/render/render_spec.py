@@ -1,6 +1,7 @@
 """BDD spec for the Render action — Guidance refs, fidelity, and source format."""
 
 import json
+import shutil
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -337,7 +338,7 @@ with description("Render publishing a whiteboard file to its board in Claude") a
     with context("that was published before"):
         with before.each:
             self.other = self.folder / "modules.whiteboard"
-            self.other.write_text(Whiteboard.published_to(Whiteboard("Modules").save(), "https://claude.ai/artifact/ModulesBoard"), encoding="utf-8")
+            self.other.write_text(Whiteboard.published_to(Whiteboard("Modules").save(), "https://claude.ai/artifact/ModulesBoard", self.other), encoding="utf-8")
             Render().record_board(str(self.file), "https://claude.ai/artifact/OldBoard")
             Render().record_board(str(self.file), "https://claude.ai/artifact/NewBoard")
 
@@ -623,6 +624,29 @@ with description("Render saving what it makes beside its source") as self:
 
         with it("should write none of the elements the render left as they were"):
             expect(_written_ids(self.results[0])).to(equal(["meta"]))
+
+    # Exploratory testing, quill-05: a sandbox or clone holding a copy of a published whiteboard file answered with the
+    # real board's address, so an agent publishing the render would have overwritten the person's real board.
+    with context("a story map whose published whiteboard file was copied into another folder"):
+        with before.all:
+            published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
+            published.mkdir()
+            (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+            Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
+            Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
+            copied = Path(tempfile.mkdtemp(prefix="render-copied-board-")) / ".context"
+            shutil.copytree(published, copied)
+            self.copied_file = copied / "story-map.whiteboard"
+            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(copied / "story-map.md")], source="markdown")
+
+        with it("should answer with no board, so the copy is published as a new board"):
+            expect(self.results[0].board).to(equal(""))
+
+        with it("should keep no address of the real board in the copy"):
+            expect("RealBoard" in self.copied_file.read_text(encoding="utf-8")).to(equal(False))
+
+        with it("should tell the agent to create a board for the copy"):
+            expect(self.results[0].publish).to(contain("record_board"))
 
     with context("a story map's whiteboard file rendered to drawio with no source named"):
         with before.each:

@@ -4,6 +4,7 @@ from expects import be_above, be_below, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import json
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -313,7 +314,7 @@ with description("a whiteboard file's board in Claude") as self:
 
     with context("that was published"):
         with before.each:
-            self.file.write_text(Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "https://claude.ai/artifact/StoryMapBoard"), encoding="utf-8")
+            self.file.write_text(Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "https://claude.ai/artifact/StoryMapBoard", self.file), encoding="utf-8")
 
         with it("should answer the board's address, kept in the file itself"):
             expect(Whiteboard.board_of(self.file)).to(equal("https://claude.ai/artifact/StoryMapBoard"))
@@ -322,12 +323,33 @@ with description("a whiteboard file's board in Claude") as self:
             expect(Whiteboard.from_text(self.file.read_text(encoding="utf-8")).title).to(equal("Story Map"))
 
         with it("should keep the address when the board is drawn over the file again"):
-            expect(Whiteboard.board_in(Whiteboard("Story Map").drawn_over(self.file.read_text(encoding="utf-8")))).to(
+            expect(Whiteboard.board_in(Whiteboard("Story Map").drawn_over(self.file.read_text(encoding="utf-8")), self.file)).to(
                 equal("https://claude.ai/artifact/StoryMapBoard"))
 
         with it("should send the address to no record of the board's store"):
             stored = [write for batch in Whiteboard.from_text(self.file.read_text(encoding="utf-8")).batches() for write in batch]
             expect([write for write in stored if "StoryMapBoard" in json.dumps(write)]).to(equal([]))
+
+        # Exploratory testing, quill-05: a copy in a sandbox or a clone kept the real board's address, so a render
+        # there offered to publish onto the person's real board.
+        with it("should answer no address for a copy of the file in another folder"):
+            copy = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+            shutil.copy(self.file, copy)
+            expect(Whiteboard.board_of(copy)).to(equal(""))
+
+        with it("should answer no address for the file moved to another name"):
+            moved = self.folder / "story-map.version-2.whiteboard"
+            shutil.copy(self.file, moved)
+            expect(Whiteboard.board_of(moved)).to(equal(""))
+
+        with it("should keep no address when published again with none"):
+            unpublished = Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "", self.file)
+            expect("StoryMapBoard" in unpublished).to(equal(False))
+
+    with context("that an older install published, without the folder it was published from"):
+        with it("should answer no address, since a copy of it could not be told from it"):
+            self.file.write_text(json.dumps({"board": "https://claude.ai/artifact/StoryMapBoard", "elements": {}}), encoding="utf-8")
+            expect(Whiteboard.board_of(self.file)).to(equal(""))
 
     with context("that was never published"):
         with it("should answer no address"):
@@ -339,7 +361,7 @@ with description("a whiteboard file's board in Claude") as self:
 
     with context("that holds text that is not a whiteboard file"):
         with it("should refuse to keep a board in it"):
-            expect(lambda: Whiteboard.published_to("not json", "https://claude.ai/artifact/X")).to(raise_error(UnreadableBoard))
+            expect(lambda: Whiteboard.published_to("not json", "https://claude.ai/artifact/X", self.file)).to(raise_error(UnreadableBoard))
 
 
 with description("an element's id"):

@@ -1582,7 +1582,7 @@ with description("a session whose UX work has an information architecture, a pub
 # requested 2026-11-16: "whiteboard file entries don't open those files, they open the actual whiteboard".
 def _publish(file: Path, board: str) -> None:
     """Keep board in the whiteboard file at file as the board it was published to, as render.record_board does."""
-    file.write_text(Whiteboard.published_to(file.read_text(encoding="utf-8"), board), encoding="utf-8")
+    file.write_text(Whiteboard.published_to(file.read_text(encoding="utf-8"), board, file), encoding="utf-8")
 
 
 with description("a session whose story map is drawn on a whiteboard") as self:

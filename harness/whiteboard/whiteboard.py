@@ -393,37 +393,46 @@ class Whiteboard:
     SUFFIX = ".whiteboard"
     # The field of a ``.whiteboard`` file that keeps the address of the board in Claude the file was published to.
     BOARD = "board"
+    # The field that keeps where on disk the file was when it was published: the board is the board of that file only.
+    PUBLISHED_FROM = "published_from"
 
     @classmethod
-    def board_in(cls, text: str) -> str:
-        """The address of the board in Claude the ``.whiteboard`` file text was published to; empty for a file not
-        published yet, and for text that is no whiteboard file, which no board was published from."""
+    def board_in(cls, text: str, file: Path) -> str:
+        """The address of the board in Claude the ``.whiteboard`` file text, saved at file, was published to; empty for
+        a file not published yet, for text that is no whiteboard file, and for a copy of a published file in another
+        place, such as a sandbox or a clone, so a render there makes a board of its own and never writes to the board
+        of the file it was copied from. A file published with no record of where it was answers none either, since a
+        copy of it could not be told from it."""
         try:
             saved = json.loads(text)
         except (TypeError, ValueError):
             return ""
-        return str(saved.get(cls.BOARD) or "") if isinstance(saved, dict) else ""
+        if not isinstance(saved, dict) or not saved.get(cls.PUBLISHED_FROM):
+            return ""
+        return str(saved.get(cls.BOARD) or "") if Path(saved[cls.PUBLISHED_FROM]) == Path(file).resolve() else ""
 
     @classmethod
     def board_of(cls, file: Path) -> str:
         """The address of the board in Claude the ``.whiteboard`` file at file was published to, kept in the file
-        itself: the next render updates that board, and a page opens it instead of the file. Empty for a file not
-        published yet, or not on disk."""
-        return cls.board_in(file.read_text(encoding="utf-8")) if file.is_file() else ""
+        itself (``board_in``): the next render updates that board, and a page opens it instead of the file. Empty for
+        a file not published yet, not published from here, or not on disk."""
+        return cls.board_in(file.read_text(encoding="utf-8"), file) if file.is_file() else ""
 
     @classmethod
-    def published_to(cls, text: str, board: str) -> str:
-        """The ``.whiteboard`` file text with board kept as the address it was published to, first in the file, and
-        everything else it holds as it was. Text that is no whiteboard file is refused as an *UnreadableBoard*, since
-        no board is published from it."""
+    def published_to(cls, text: str, board: str, file: Path) -> str:
+        """The ``.whiteboard`` file text, saved at file, with board kept as the address it was published to, and file
+        as where it was published from, first in the file, and everything else it holds as it was; with no board, the
+        text keeps no address at all. Text that is no whiteboard file is refused as an *UnreadableBoard*, since no
+        board is published from it."""
         try:
             saved = json.loads(text)
         except (TypeError, ValueError) as error:
             raise UnreadableBoard(f"Not a whiteboard file: {error}") from error
         if not isinstance(saved, dict) or not isinstance(saved.get("elements"), dict):
             raise UnreadableBoard("Not a whiteboard file: it holds no elements")
-        rest = {key: value for key, value in saved.items() if key != cls.BOARD}
-        return json.dumps({cls.BOARD: board, **rest} if board else rest, indent=1, ensure_ascii=False)
+        rest = {key: value for key, value in saved.items() if key not in (cls.BOARD, cls.PUBLISHED_FROM)}
+        published = {cls.BOARD: board, cls.PUBLISHED_FROM: Path(file).resolve().as_posix()} if board else {}
+        return json.dumps({**published, **rest}, indent=1, ensure_ascii=False)
 
     @classmethod
     def title_of(cls, file: Path) -> str:
@@ -450,6 +459,8 @@ class Whiteboard:
         self._title = title
         # The address of the board in Claude the file was published to, kept in the file and never sent to the board.
         self.board = ""
+        # Where on disk the file was when it was published to that board (``PUBLISHED_FROM``), kept with the address.
+        self.published_from = ""
         # The document the board was drawn from, kept in its meta, where the board draws none of it.
         self.kept_document: Optional[SourceDocument] = None
         # The store version each record was read at, by element id and ``meta``; a board drawn by a practice has none.
@@ -540,7 +551,7 @@ class Whiteboard:
     def save(self) -> str:
         """The board as a ``.whiteboard`` file: the address of the board in Claude it was published to, when it was, its
         meta, every element's record, and the versions they were read at."""
-        board: Dict[str, object] = {self.BOARD: self.board} if self.board else {}
+        board: Dict[str, object] = {self.BOARD: self.board, self.PUBLISHED_FROM: self.published_from} if self.board else {}
         board.update(self._meta)
         board["elements"] = {element.id: element.record for element in self.elements}
         if self._versions:
@@ -561,6 +572,7 @@ class Whiteboard:
         order += [key for key in records if key not in order]
         loaded = cls(str(board.get("title", "")))
         loaded.board = str(board.get(cls.BOARD) or "")
+        loaded.published_from = str(board.get(cls.PUBLISHED_FROM) or "")
         loaded.kept_document = _kept_document_in(board)
         loaded._versions = {str(key): int(value) for key, value in board.get("versions", {}).items()}
         for key in order:
@@ -581,7 +593,8 @@ class Whiteboard:
         element previous also held stays where people put it (``keep_places``), and the board in Claude previous was
         published to stays its board; with no previous text, as drawn."""
         before = Whiteboard.from_text(previous) if previous else None
-        self.board = self.board or (before.board if before is not None else "")
+        if not self.board and before is not None:
+            self.board, self.published_from = before.board, before.published_from
         return self.keep_places(before).save()
 
     def _writes(self, previous: Optional["Whiteboard"] = None) -> List[StoreWrite]:

@@ -468,7 +468,7 @@ with description("Render saving what it makes beside its source, called through 
             _open_story_map(self)
             asyncio.run(_render(self.server, self.project.root, "whiteboard"))
             board_file = self.folder / "story-map.whiteboard"
-            board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD), encoding="utf-8")
+            board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD, board_file), encoding="utf-8")
             self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "whiteboard"))
 
         with it("should answer the chat with the board kept for the file"):
@@ -488,7 +488,7 @@ with description("A comment a person left on a board in Claude, answered through
         _open_story_map(self)
         asyncio.run(_render(self.server, self.project.root, "whiteboard"))
         board_file = self.folder / "story-map.whiteboard"
-        board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD), encoding="utf-8")
+        board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD, board_file), encoding="utf-8")
 
     with after.all:
         OPEN_PROJECTS.close_all()
