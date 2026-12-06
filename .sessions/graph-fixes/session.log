@@ -380,3 +380,6 @@
 2026-12-06T10:02:20Z render C:\dev\abd-cdd-graph-fixes stories story_map markdown ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-13387
 2026-12-06T10:02:31Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-13401
 2026-12-06 thin-slice.drawio relaid from the original layout: original cards keep their columns and rows, merged lanes' cards join Built under their columns, new increments added as lanes with new columns beside their neighbours
+2026-12-06T10:06:28Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-13626
+2026-12-06T10:17:40Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-13626
+2026-12-06 story map redundancy analysis written (story-map-redundancy-analysis.md); no map changes
