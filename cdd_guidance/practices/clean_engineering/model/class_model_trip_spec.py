@@ -184,6 +184,14 @@ with description("a class model rendered to markdown") as self:
         with it("should write no concept comment in its code"):
             expect(self.practice.render("python", self.written, source="markdown").content).not_to(contain("concept: Cart"))
 
+        with it("should write the file as the person wrote it from its drawing, which draws no concept"):
+            drawing = self.practice.render("drawio", self.written, source="markdown").content
+            expect(self.practice.render("markdown", drawing, source="drawio").content).to(equal(self.written))
+
+        with it("should write the file as the person wrote it from its whiteboard, which draws no concept"):
+            board = self.practice.render("whiteboard", self.written, source="markdown").content
+            expect(self.practice.render("markdown", board, source="whiteboard").content).to(equal(self.written))
+
     with context("from its whiteboard, over the markdown the whiteboard was made from"):
         with before.each:
             self.written = _model("fulfilment")
