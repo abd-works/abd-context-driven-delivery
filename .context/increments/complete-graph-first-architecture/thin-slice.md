@@ -66,6 +66,8 @@
 - *Traverse Nodes In UI View*
 - *Show File In Content Viewer*
 - *Interact With Story Nodes In Content Explorer*
+- *View Files And Folders Of Selected Node*
+- *Filter Details UI On Selected File Or Folder*
 - *Interact With Story Nodes In Practice Explorer*
 - *Interact With Story Nodes In Graph Explorer*
 

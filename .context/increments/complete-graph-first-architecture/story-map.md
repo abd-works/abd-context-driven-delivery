@@ -128,6 +128,9 @@
 ### (S) Person --> Show File In Content Viewer
 * existing: the file's rendered page and its source (`file-view.tsx`, `file-source-view.tsx` in `harness/files_app/app/files`)
 ### (S) Person --> Interact With Story Nodes In Content Explorer
+### (S) Person --> View Files And Folders Of Selected Node
+* every file and folder that holds the selected node, or nodes related to it
+### (S) Person --> Filter Details UI On Selected File Or Folder
 ## (E) Interact In Practice Explorer
 * each practice's own explorer, drawing its nodes through their node kinds' components
 ### (S) Person --> Interact With Story Nodes In Practice Explorer

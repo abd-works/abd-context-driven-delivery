@@ -93,6 +93,8 @@
   "story.user.662f1e6a30",
   "story.user.83201d2751",
   "story.user.4698a1e573",
+  "story.user.4b19a9a6d0",
+  "story.user.6a09bd1e53",
   "story.user.5f61f2345f",
   "story.user.b10240339c",
   "increment.35b34cb75a",
@@ -142,15 +144,15 @@
    "color": "white",
    "x": 20.0,
    "y": 279,
-   "w": 6908.0,
+   "w": 7084.0,
    "h": 200
   },
   "lane.d4ef503153~2": {
    "type": "container",
    "color": "white",
-   "x": 6928.0,
+   "x": 7104.0,
    "y": 279,
-   "w": 6908.0,
+   "w": 7084.0,
    "h": 200
   },
   "lane.35b34cb75a": {
@@ -158,15 +160,15 @@
    "color": "white",
    "x": 20.0,
    "y": 503,
-   "w": 6908.0,
+   "w": 7084.0,
    "h": 200
   },
   "lane.35b34cb75a~2": {
    "type": "container",
    "color": "white",
-   "x": 6928.0,
+   "x": 7104.0,
    "y": 503,
-   "w": 6908.0,
+   "w": 7084.0,
    "h": 200
   },
   "lane.0a4872922c": {
@@ -174,15 +176,15 @@
    "color": "white",
    "x": 20.0,
    "y": 727,
-   "w": 6908.0,
+   "w": 7084.0,
    "h": 200
   },
   "lane.0a4872922c~2": {
    "type": "container",
    "color": "white",
-   "x": 6928.0,
+   "x": 7104.0,
    "y": 727,
-   "w": 6908.0,
+   "w": 7084.0,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -369,7 +371,7 @@
    "size": "body",
    "x": 9000,
    "y": 120,
-   "w": 4828,
+   "w": 5180,
    "h": 60
   },
   "subepic.0.d07cbc3b58": {
@@ -413,7 +415,7 @@
    "size": "body",
    "x": 11676,
    "y": 195,
-   "w": 532,
+   "w": 884,
    "h": 60
   },
   "subepic.0.35be81fc9b": {
@@ -422,7 +424,7 @@
    "text": "Interact In Practice Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 12216,
+   "x": 12568,
    "y": 195,
    "w": 532,
    "h": 60
@@ -433,7 +435,7 @@
    "text": "Interact In Knowledge Graph Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 12756,
+   "x": 13108,
    "y": 195,
    "w": 532,
    "h": 60
@@ -444,7 +446,7 @@
    "text": "Interact In Content Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 13296,
+   "x": 13648,
    "y": 195,
    "w": 532,
    "h": 60
@@ -1120,13 +1122,35 @@
    "w": 152,
    "h": 152
   },
+  "story.user.4b19a9a6d0": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView Files And Folders Of Selected Node",
+   "kind": "rounded",
+   "size": "small",
+   "x": 12216,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6a09bd1e53": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nFilter Details UI On Selected File Or Folder",
+   "kind": "rounded",
+   "size": "small",
+   "x": 12392,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
   "story.user.5f61f2345f": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nInteract With Story Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12228,
+   "x": 12580,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1137,7 +1161,7 @@
    "text": "*Person*\nInteract With Story Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12768,
+   "x": 13120,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1203,7 +1227,7 @@
    "text": "*Person*\nInteract With Class Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12228,
+   "x": 12580,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1214,7 +1238,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12404,
+   "x": 12756,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1225,7 +1249,7 @@
    "text": "*Person*\nInteract With UX Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12580,
+   "x": 12932,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1236,7 +1260,7 @@
    "text": "*Person*\nInteract With Class Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12768,
+   "x": 13120,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1247,7 +1271,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12944,
+   "x": 13296,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1258,7 +1282,7 @@
    "text": "*Person*\nInteract With UX Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13120,
+   "x": 13472,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1269,7 +1293,7 @@
    "text": "*Person*\nInteract With Class Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13308,
+   "x": 13660,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1280,7 +1304,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13484,
+   "x": 13836,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1291,7 +1315,7 @@
    "text": "*Person*\nInteract With UX Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13660,
+   "x": 14012,
    "y": 527,
    "w": 152,
    "h": 152
