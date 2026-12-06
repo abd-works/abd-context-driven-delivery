@@ -28,6 +28,7 @@
   "subepic.0.d07cbc3b58",
   "subepic.0.b3d5a6677b",
   "subepic.0.ce811f7664",
+  "subepic.0.c553130108",
   "subepic.0.41597fb3b0",
   "subepic.0.35be81fc9b",
   "subepic.0.c46f79f951",
@@ -90,6 +91,10 @@
   "story.user.1753681b13",
   "story.user.31b43d65fb",
   "story.user.febcf974cb",
+  "story.user.9fd8ae9d7d",
+  "story.user.d9ddb174ed",
+  "story.user.cbb6588161",
+  "story.user.c7027ba8be",
   "story.user.662f1e6a30",
   "story.user.83201d2751",
   "story.user.4698a1e573",
@@ -150,15 +155,15 @@
    "color": "white",
    "x": 20.0,
    "y": 279,
-   "w": 7084.0,
+   "w": 7442.0,
    "h": 200
   },
   "lane.d4ef503153~2": {
    "type": "container",
    "color": "white",
-   "x": 7104.0,
+   "x": 7462.0,
    "y": 279,
-   "w": 7084.0,
+   "w": 7442.0,
    "h": 200
   },
   "lane.35b34cb75a": {
@@ -166,15 +171,15 @@
    "color": "white",
    "x": 20.0,
    "y": 503,
-   "w": 7084.0,
+   "w": 7442.0,
    "h": 200
   },
   "lane.35b34cb75a~2": {
    "type": "container",
    "color": "white",
-   "x": 7104.0,
+   "x": 7462.0,
    "y": 503,
-   "w": 7084.0,
+   "w": 7442.0,
    "h": 200
   },
   "lane.0a4872922c": {
@@ -182,15 +187,15 @@
    "color": "white",
    "x": 20.0,
    "y": 727,
-   "w": 7084.0,
+   "w": 7442.0,
    "h": 200
   },
   "lane.0a4872922c~2": {
    "type": "container",
    "color": "white",
-   "x": 7104.0,
+   "x": 7462.0,
    "y": 727,
-   "w": 7084.0,
+   "w": 7442.0,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -377,7 +382,7 @@
    "size": "body",
    "x": 9000,
    "y": 120,
-   "w": 5180,
+   "w": 5896,
    "h": 60
   },
   "subepic.0.d07cbc3b58": {
@@ -413,13 +418,24 @@
    "w": 1060,
    "h": 60
   },
+  "subepic.0.c553130108": {
+   "type": "shape",
+   "color": "green",
+   "text": "Send Comments To Chat",
+   "kind": "rounded",
+   "size": "body",
+   "x": 11676,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
   "subepic.0.41597fb3b0": {
    "type": "shape",
    "color": "green",
    "text": "Interact In File Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 11676,
+   "x": 12392,
    "y": 195,
    "w": 884,
    "h": 60
@@ -430,7 +446,7 @@
    "text": "Interact In Practice Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 12568,
+   "x": 13284,
    "y": 195,
    "w": 532,
    "h": 60
@@ -441,7 +457,7 @@
    "text": "Interact In Knowledge Graph Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 13108,
+   "x": 13824,
    "y": 195,
    "w": 532,
    "h": 60
@@ -452,7 +468,7 @@
    "text": "Interact In Content Viewer",
    "kind": "rounded",
    "size": "body",
-   "x": 13648,
+   "x": 14364,
    "y": 195,
    "w": 532,
    "h": 60
@@ -1095,13 +1111,57 @@
    "w": 152,
    "h": 152
   },
+  "story.user.9fd8ae9d7d": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nAdd Comment To Node Or Edge In Any UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11688,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.d9ddb174ed": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit Comment On Node Or Edge",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11864,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.cbb6588161": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nDelete Comment On Node Or Edge",
+   "kind": "rounded",
+   "size": "small",
+   "x": 12040,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.c7027ba8be": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSend Comments To Chat As Draft",
+   "kind": "rounded",
+   "size": "small",
+   "x": 12216,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
   "story.user.662f1e6a30": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nTraverse Nodes In UI View",
    "kind": "rounded",
    "size": "small",
-   "x": 11688,
+   "x": 12404,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1112,7 +1172,7 @@
    "text": "*Person*\nShow File In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 11864,
+   "x": 12580,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1123,7 +1183,7 @@
    "text": "*Person*\nInteract With Story Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12040,
+   "x": 12756,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1134,7 +1194,7 @@
    "text": "*Person*\nView Files And Folders Of Selected Node",
    "kind": "rounded",
    "size": "small",
-   "x": 12216,
+   "x": 12932,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1145,7 +1205,7 @@
    "text": "*Person*\nFilter Details UI On Selected File Or Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 12392,
+   "x": 13108,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1156,7 +1216,7 @@
    "text": "*Person*\nDisplay Violations In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 13660,
+   "x": 14376,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1167,7 +1227,7 @@
    "text": "*Person*\nInteract With Story Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12580,
+   "x": 13296,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1178,7 +1238,7 @@
    "text": "*Person*\nInteract With Story Nodes In Graph Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 13120,
+   "x": 13836,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1244,7 +1304,7 @@
    "text": "*Person*\nInteract With Class Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12580,
+   "x": 13296,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1255,7 +1315,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12756,
+   "x": 13472,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1266,7 +1326,7 @@
    "text": "*Person*\nInteract With UX Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12932,
+   "x": 13648,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1277,7 +1337,7 @@
    "text": "*Person*\nInteract With Class Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13120,
+   "x": 13836,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1288,7 +1348,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13296,
+   "x": 14012,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1299,7 +1359,7 @@
    "text": "*Person*\nInteract With UX Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13472,
+   "x": 14188,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1310,7 +1370,7 @@
    "text": "*Person*\nInteract With Class Nodes In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 13660,
+   "x": 14376,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1321,7 +1381,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 13836,
+   "x": 14552,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1332,7 +1392,7 @@
    "text": "*Person*\nInteract With UX Nodes In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 14012,
+   "x": 14728,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1376,7 +1436,7 @@
    "text": "*Person*\nView Stories Files And Folders In File Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 11688,
+   "x": 12404,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1640,7 +1700,7 @@
    "text": "*Person*\nView DDD Files And Folders In File Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 11688,
+   "x": 12404,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1651,7 +1711,7 @@
    "text": "*Person*\nView UX Files And Folders In File Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 11864,
+   "x": 12580,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1662,7 +1722,7 @@
    "text": "*Person*\nView Clean Engineering Files And Folders In File Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12040,
+   "x": 12756,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1673,7 +1733,7 @@
    "text": "*Person*\nView BDD Files And Folders In File Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12216,
+   "x": 12932,
    "y": 751,
    "w": 152,
    "h": 152

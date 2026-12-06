@@ -63,6 +63,10 @@
 - *Link To Other Nodes In Open Details UI*
 - *Filter Node Children To Edges From Selected Node In Explorer UI*
 - *Sync Filters Across All UIs*
+- *Add Comment To Node Or Edge In Any UI*
+- *Edit Comment On Node Or Edge*
+- *Delete Comment On Node Or Edge*
+- *Send Comments To Chat As Draft*
 - *Traverse Nodes In UI View*
 - *Show File In Content Viewer*
 - *Interact With Story Nodes In Content Explorer*

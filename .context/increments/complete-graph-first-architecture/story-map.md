@@ -123,6 +123,12 @@
 ### (S) Person --> Edit UX Node In Details UI
 ### (S) Person --> Edit Clean Engineering Node In Details UI
 ### (S) Person --> Edit BDD Node In Details UI
+## (E) Send Comments To Chat
+* the comments the file viewer takes today (`file-comments` add, edit, remove, send), on a node, an edge or any other part of any UI
+### (S) Person --> Add Comment To Node Or Edge In Any UI
+### (S) Person --> Edit Comment On Node Or Edge
+### (S) Person --> Delete Comment On Node Or Edge
+### (S) Person --> Send Comments To Chat As Draft
 ## (E) Interact In File Explorer
 ### (S) Person --> Traverse Nodes In UI View
 ### (S) Person --> Show File In Content Viewer
