@@ -119,3 +119,49 @@ with description("a UX map kept as the graph's slice, read again after the steps
 
     with it("should say each in a warning a person reads"):
         expect(" ".join(self.links.warnings)).to(contain(self.old_when, self.when.node_id, self.stale, self.gone))
+
+
+# A Then written above the Then the map shows, which becomes an And with its words unchanged.
+_HEADING_ABOVE = (
+    "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
+    "*Given* a Customer\n*When* the Customer opens the book list\n*Then* the list is headed Books\n*And* every book is listed\n"
+)
+_PLAIN_SCENARIOS = _SCENARIOS.replace(" <!-- id:th-k2p9x4 -->", "")
+_THEN_STATE_MAP = {"name": "Shelf", "screens": [{
+    "name": "Book Shelf", "story_keys": ["Browse Book List"],
+    "step_keys": [_KEY + "every book is listed"],
+    "step_states": [{"step": _KEY + "every book is listed", "state": {"page": "list"}}],
+    "regions": [],
+}]}
+
+
+def _slice_read_after(root: Path, change) -> Graph:
+    """The graph read from root after change, made to the story files, once the map was written as the graph's slice
+    of the scenarios as they were: its Then, which carries no identity, shows the list."""
+    _write(root, ".context/story-map.md", _STORY_MAP)
+    _write(root, _STORY_FILE, _PLAIN_SCENARIOS)
+    _write(root, "ux/ux.json", json.dumps(_THEN_STATE_MAP, indent=2) + "\n")
+    written = UxGraphSlice(_graph_of(root)).of_file("ux.json")
+    _write(root, "ux/ux.json", json.dumps(written, indent=2) + "\n")
+    change(root)
+    return _graph_of(root)
+
+
+with description("a UX map kept as the graph's slice, read again after a step was written above a step it shows") as self:
+    with before.all:
+        self._folder = tempfile.TemporaryDirectory()
+        root = Path(self._folder.name).resolve()
+        self.graph = _slice_read_after(root, lambda root: _write(root, _STORY_FILE, _HEADING_ABOVE))
+        self.screen = next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes("Screen"))
+        self.shown = _step(self.graph, "and every book is listed")
+        self.inserted = _step(self.graph, "then the list is headed Books")
+
+    with after.all:
+        self._folder.cleanup()
+
+    with it("should keep the state on the step whose words it was drawn for"):
+        expect(ShownPlaces(self.graph).state_at(self.shown, self.screen)).to(equal({"page": "list"}))
+
+    with it("should lend no state to the step written at its old place"):
+        expect([edge.child for edge in self.graph.edges.from_parent("showsSteps", self.screen)]).not_to(contain(self.inserted))
+

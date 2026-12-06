@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import re
-import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
@@ -54,9 +53,6 @@ if TYPE_CHECKING:
 ESTIMATE_FACT = "estimate"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
-# A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
-# on one line of one file do not share it.
-_STEP_CHECKSUM_MASK = 0xFFFFFF
 # A markdown link, `[plan](domain-model.md#plan)`, whose words are its first group; and the marks markdown puts around
 # words (`**Customer**`, `++empty cart++`, `*Add a line.*`, `` `code` ``), which code writes without.
 _MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
@@ -794,7 +790,7 @@ class Step(CodeHeld):
     def _name_checksum(self) -> int:
         """A checksum of the step's recorded name for its graph id. A checksum, never ``hash``: Python salts ``hash``
         per process, and a step must keep its id in the worker that refreshes the graph and in the server."""
-        return zlib.crc32(self.recorded_name.encode("utf-8")) & _STEP_CHECKSUM_MASK
+        return StepId.checksum_of(self.recorded_name)
 
 
 def _step_lines(steps: List["Step"]) -> List["Step"]:

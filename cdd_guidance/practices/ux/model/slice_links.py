@@ -3,8 +3,10 @@ read of the slice settles each, so none leaves ``ux.json`` without being named.
 
 A step is reworded or moved more often than it is deleted, and its node id names a checksum of its words, so a
 ``showsSteps`` edge written before the change names an id the graph no longer holds. Each such edge is matched again: to
-the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), else to the step at the place the edge recorded
-in the scenario its old id names (``STEP_PLACE_FACT``), and **re-linked** to it. A link to a step whose story file is
+the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), else to the step of the scenario its old id
+names still written with the words its old id names, whatever its keyword and place are now, else to the step at the
+place the edge recorded in that scenario (``STEP_PLACE_FACT``), and **re-linked** to it. The words come before the
+place, so a step written above the one shown does not take its link. A link to a step whose story file is
 deleted is **dropped**. Any other link is **stale**: kept in the slice under its old id with every fact it keeps, so the
 next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such as
 a story the graph did not load. The practice's root keeps what each read settled, by file, and ``SliceLinks.of_file``
@@ -114,12 +116,24 @@ class SliceLinkRead:
         same = next((step for step in self.tree.every_step() if identity and step.identity == identity), None)
         if same is not None:
             return same, f"the identity {identity} it carries"
+        written = self._written_with_its_words(address)
+        if written is not None:
+            return written, f"its words, unchanged in scenario {address.scenario!r} in {address.file}"
         place = (kept.facts.get(STEP_PLACE_FACT) or [""])[0]
         scenario = self.tree.scenario_written(address.file, address.scenario)
         lines = self.tree.step_lines(scenario) if scenario is not None else []
         if place.isdigit() and int(place) < len(lines):
             return lines[int(place)], f"its place, step {int(place) + 1} of scenario {address.scenario!r} in {address.file}"
         return None, ""
+
+    def _written_with_its_words(self, address: StepId) -> Optional["Node"]:
+        """The step of the scenario address names, in its file, still written with the words address's step was
+        written with, whatever keyword starts it now (``StepId.written_as``); none when no step is. A step written above
+        it moves it down a place, so its words find it where its place would not."""
+        scenario = self.tree.scenario_written(address.file, address.scenario)
+        lines = self.tree.step_lines(scenario) if scenario is not None else []
+        same = [step for step in lines if address.written_as(step.name)]
+        return same[address.written_before] if address.written_before < len(same) else None
 
     def _deleted_story_file(self, child: str) -> str:
         """The story file the step child names, when Stories is read and the file is not there; empty otherwise."""
