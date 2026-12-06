@@ -68,6 +68,49 @@ ROUTE = """# Transport
 ROUTE_CONCEPTS = [("Stops", ["stops", "addstop"]), ("Timing", ["minutes"])]
 
 
+# A Parcel whose Weighing comment a person set apart from its member with a blank line, in each language.
+PARCEL = {
+    "python": """class Parcel:
+    \"\"\"A parcel.\"\"\"
+
+    def __init__(self, id: str) -> None:
+        self.id = id
+
+    def name(self) -> str:
+        return ""
+
+    # concept: Weighing
+
+    def weigh(self) -> int:
+        return 0
+
+    # concept: Labelling
+    def print_label(self) -> str:
+        return ""
+""",
+    "typescript": """export class Parcel {
+  constructor(public id: string) {}
+
+  name(): string {
+    return "";
+  }
+
+  // concept: Weighing
+
+  weigh(): number {
+    return 0;
+  }
+
+  // concept: Labelling
+  printLabel(): string {
+    return "";
+  }
+}
+""",
+}
+PARCEL_CONCEPTS = [("Weighing", ["weigh"]), ("Labelling", ["printlabel"])]
+
+
 def _concepts_of(model, name: str) -> list:
     """Each concept of the class name in model, with the names of the members it groups."""
     oclass = next(oclass for module in model.modules for oclass in module.classes if oclass.name == name)
@@ -351,3 +394,19 @@ with description("a class model rendered to code") as self:
 
         with it("should write no class heading as a comment"):
             expect(self.trips["python"] + self.trips["typescript"]).not_to(contain("=== ##"))
+
+    with context("read from code whose concept comment a person set apart from its member with a blank line"):
+        with before.each:
+            self.models = {
+                "python": PythonCleanEngineeringModel().parse(PARCEL["python"]),
+                "typescript": TypeScriptCleanEngineeringModel().parse(PARCEL["typescript"]),
+            }
+
+        with it("should group the member under the concept the comment names, and keep the class's other concepts"):
+            expect({language: _concepts_of(model, "Parcel") for language, model in self.models.items()}).to(
+                equal({"python": PARCEL_CONCEPTS, "typescript": PARCEL_CONCEPTS}))
+
+        with it("should write both concepts in the markdown rendered from it"):
+            written = {language: _concepts_of(MarkdownCleanEngineeringModel().parse(
+                self.practice.render("markdown", PARCEL[language], source=language).content), "Parcel") for language in PARCEL}
+            expect(written).to(equal({"python": PARCEL_CONCEPTS, "typescript": PARCEL_CONCEPTS}))

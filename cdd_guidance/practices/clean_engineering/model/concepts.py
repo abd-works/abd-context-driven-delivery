@@ -66,8 +66,10 @@ def concept_in(comment_text: str) -> Optional[str]:
 
 
 def concept_above(lines: Sequence[str], line: Optional[int], comment_mark: str) -> Optional[str]:
-    """The name of the concept a comment names in the run of comments, decorators and doc-comment lines right above the
-    declaration on line (counted from 1) of lines; none when no comment there names one."""
+    """The name of the concept a comment names in the run of comments, decorators, doc-comment lines and blank lines
+    right above the declaration on line (counted from 1) of lines; none when no comment there names one. A blank line
+    under a heading comment is ordinary layout, so a `concept:` comment set apart from its member by one still heads
+    it; the run ends at the first line of code."""
     at = (line or 1) - 2
     while at >= 0:
         text = lines[at].strip()
@@ -75,7 +77,7 @@ def concept_above(lines: Sequence[str], line: Optional[int], comment_mark: str) 
             named = concept_in(text[len(comment_mark):])
             if named is not None:
                 return named
-        elif not text.startswith(("@", "*", "/**", "*/")):
+        elif text and not text.startswith(("@", "*", "/**", "*/")):
             return None
         at -= 1
     return None
