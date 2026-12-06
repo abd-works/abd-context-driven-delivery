@@ -1603,3 +1603,60 @@
 2026-12-06T21:31:00Z tool story-map.show
 2026-12-06T21:31:04Z tool story-map.show
 2026-12-06 Story UI: the epic and sub-epic rows stick to the top of the canvas while it scrolls down; names already stick to the left while it scrolls right
+2026-12-06T21:31:41Z tool story-map.show
+2026-12-06T21:31:45Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19187
+2026-12-06T21:31:49Z tool story-map.show
+2026-12-06T21:31:50Z tool story-map.show
+2026-12-06T21:31:56Z tool story-map.show
+2026-12-06T21:32:00Z tool story-map.show
+2026-12-06T21:32:04Z tool story-map.show
+2026-12-06T21:32:08Z tool story-map.show
+2026-12-06T21:32:12Z tool story-map.show
+2026-12-06T21:32:16Z tool story-map.show
+2026-12-06T21:32:19Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19236
+2026-12-06T21:32:19Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19236
+2026-12-06T21:32:20Z tool story-map.show
+2026-12-06T21:32:21Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19236
+2026-12-06T21:32:21Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19236
+2026-12-06T21:32:22Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19249
+2026-12-06T21:32:26Z tool story-map.show
+2026-12-06T21:32:27Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19257
+2026-12-06T21:32:30Z tool story-map.show
+2026-12-06T21:32:34Z tool story-map.show
+2026-12-06T21:32:38Z tool story-map.show
+2026-12-06T21:32:42Z tool story-map.show
+2026-12-06T21:32:46Z tool story-map.show
+2026-12-06T21:32:50Z tool story-map.show
+2026-12-06T21:32:54Z tool story-map.show
+2026-12-06T21:32:58Z tool story-map.show
+2026-12-06T21:33:02Z tool story-map.show
+2026-12-06T21:33:06Z tool story-map.show
+2026-12-06T21:33:10Z tool story-map.show
+2026-12-06T21:33:14Z tool story-map.show
+2026-12-06T21:33:16Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19282
+2026-12-06T21:33:17Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19282
+2026-12-06T21:33:18Z tool story-map.show
+2026-12-06T21:33:18Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19282
+2026-12-06T21:33:19Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19282
+2026-12-06T21:33:19Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19282
+2026-12-06T21:33:20Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19300
+2026-12-06T21:33:20Z tool story-map.show
+2026-12-06T21:33:26Z tool story-map.show
+2026-12-06T21:33:29Z tool prompt-queue.flush ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19329
+2026-12-06T21:33:30Z tool story-map.show
+2026-12-06T21:33:34Z tool story-map.show
+2026-12-06T21:33:38Z tool story-map.show
+2026-12-06T21:33:42Z tool story-map.show
+2026-12-06T21:33:46Z tool story-map.show
+2026-12-06T21:33:50Z tool story-map.show
+2026-12-06T21:33:52Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19371
+2026-12-06T21:33:53Z tool prompt-queue.is_only_talk ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19371
+2026-12-06T21:33:56Z tool story-map.show
+2026-12-06T21:34:00Z tool story-map.show
+2026-12-06T21:34:02Z tool prompt-queue.add_interruption ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19387
+2026-12-06T21:34:02Z error prompt-queue.add_interruption C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 1172 ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19387
+2026-12-06T21:34:04Z tool story-map.show
+2026-12-06T21:34:07Z tool prompt-queue.add ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-19397
+2026-12-06T21:34:08Z tool story-map.show
+2026-12-06T21:34:12Z tool story-map.show
+2026-12-06 Story UI: increment name bars stick to the left edge while the canvas scrolls sideways, names shown whole

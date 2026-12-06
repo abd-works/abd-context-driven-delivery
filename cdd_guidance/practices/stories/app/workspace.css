@@ -416,6 +416,9 @@ body {
   cursor: grab;
 }
 .increment-label:active { cursor: grabbing; }
+/* An increment's name bar stays at the left edge while the canvas scrolls sideways, as wide as what it holds, so the
+   increment a card row belongs to is always named. */
+.increment-label { position: sticky; left: 0; width: max-content; z-index: 10; background: var(--bg); }
 
 .increment-name-input {
   border: none;
@@ -425,7 +428,8 @@ body {
   font: inherit;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  width: 140px;
+  /* As wide as the name, set by its size attribute, so a long increment name shows whole. */
+  width: auto;
   /* Same drag-source reasoning as .story-name-input below. */
   pointer-events: none;
   cursor: grab;

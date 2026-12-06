@@ -1345,6 +1345,7 @@ function IncrementLabel({
       <FocusButton name={increment.name} onFocus={onFocus} />
       <input
         className="increment-name-input"
+        size={Math.max(1, editName.length)}
         aria-label={`Increment name for ${increment.name}`}
         value={editName}
         onClick={(e) => e.stopPropagation()}
