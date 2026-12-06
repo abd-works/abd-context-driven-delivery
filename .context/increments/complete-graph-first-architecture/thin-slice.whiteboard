@@ -21,8 +21,8 @@
   "subepic.0.28693666b1",
   "subepic.0.115b1fc18a",
   "subepic.0.874e3ae14d",
+  "subepic.0.1586c63c36",
   "epic.10dad3777a",
-  "subepic.0.3f8a452ce0",
   "subepic.0.0fa6bd2875",
   "epic.9b6d98d7ab",
   "subepic.0.d07cbc3b58",
@@ -53,9 +53,9 @@
   "story.user.d7b9a33345",
   "story.user.5e03d2a857",
   "story.user.88fba7c606",
-  "story.user.cfb37eead0",
-  "story.user.df7e62cf93",
-  "story.user.94c372b71d",
+  "story.user.75301eeb9b",
+  "story.user.e0d4d39ad6",
+  "story.user.6ce15e7ed2",
   "story.user.e9c5df3e19",
   "story.user.a64f82e319",
   "story.user.4a48354d4d",
@@ -305,7 +305,7 @@
    "size": "body",
    "x": 6300,
    "y": 120,
-   "w": 1964,
+   "w": 2504,
    "h": 60
   },
   "subepic.0.28693666b1": {
@@ -341,18 +341,7 @@
    "w": 356,
    "h": 60
   },
-  "epic.10dad3777a": {
-   "type": "shape",
-   "color": "purple",
-   "text": "Generate Output",
-   "kind": "rounded",
-   "size": "body",
-   "x": 8272,
-   "y": 120,
-   "w": 720,
-   "h": 60
-  },
-  "subepic.0.3f8a452ce0": {
+  "subepic.0.1586c63c36": {
    "type": "shape",
    "color": "green",
    "text": "Improve Guideline With Examples",
@@ -361,6 +350,17 @@
    "x": 8272,
    "y": 195,
    "w": 532,
+   "h": 60
+  },
+  "epic.10dad3777a": {
+   "type": "shape",
+   "color": "purple",
+   "text": "Generate Output",
+   "kind": "rounded",
+   "size": "body",
+   "x": 8812,
+   "y": 120,
+   "w": 180,
    "h": 60
   },
   "subepic.0.0fa6bd2875": {
@@ -693,7 +693,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.cfb37eead0": {
+  "story.user.75301eeb9b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nGenerate Guideline Examples",
@@ -704,7 +704,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.df7e62cf93": {
+  "story.user.e0d4d39ad6": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nAdd Examples From Existing Work",
@@ -715,7 +715,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.94c372b71d": {
+  "story.user.6ce15e7ed2": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nCorrect Guideline From Identified Errors",

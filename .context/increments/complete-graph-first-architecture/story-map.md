@@ -79,14 +79,14 @@
 ## (E) Render And Document Output
 ### (S) Person --> Render Formats From Nodes
 ### (S) Person --> Document Existing Files Into Nodes
-
-# (E) Generate Output
-* parked on the board, waiting for a place
 ## (E) Improve Guideline With Examples
 ### (S) Person --> Generate Guideline Examples
 ### (S) Person --> Add Examples From Existing Work
 ### (S) Person --> Correct Guideline From Identified Errors
 * the errors the examples show update the guideline's rules, examples and other content
+
+# (E) Generate Output
+* parked on the board, waiting for a place
 ## (E) Answer Board Comments
 ### (S) Person --> Answer Board Comment Through Node Tools
 
