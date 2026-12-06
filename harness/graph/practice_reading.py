@@ -178,7 +178,7 @@ class PracticeReading:
         practice takes files from: what a graph's manifest keys, and what a refresh asks about."""
         folders = self.folders_taken_from
         candidates = self.candidate_files(root)
-        return [path for path in candidates if lies_under(path.resolve(), folders)] if folders else candidates
+        return [path for path in candidates if lies_under(_absolute(path), folders)] if folders else candidates
 
     def may_read(self, files: list[Path]) -> bool:
         """Whether a read of files, each an absolute path, as a refresh names them, may give this practice a node or a
@@ -192,7 +192,7 @@ class PracticeReading:
         if root is None or not files:
             return False
         named = {Path(file) for file in files}
-        return any(path in named or not named.isdisjoint(path.parents) for path in (candidate.resolve() for candidate in self.files_read(root)))
+        return any(path in named or not named.isdisjoint(path.parents) for path in (_absolute(candidate) for candidate in self.files_read(root)))
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
@@ -271,6 +271,13 @@ def rules_in(module_path: str) -> dict[str, PracticeGraphRule]:
     if isinstance(by_slug, dict):
         return dict(by_slug)
     return {rule.slug: rule for rule in getattr(module, "RULES", ()) if getattr(rule, "slug", "")}
+
+
+def _absolute(path: Path) -> Path:
+    """path as a read compares it with the folders it reads: as it is when absolute, since candidate files are named
+    from a root already resolved, else resolved. Resolving every candidate asks the disk once for each of thousands of
+    files, which on Windows made one story map edit take over a minute."""
+    return path if path.is_absolute() else path.resolve()
 
 
 def files_read_under(root: Path, suffixes: set[str] | frozenset[str] | None = None) -> list[Path]:
