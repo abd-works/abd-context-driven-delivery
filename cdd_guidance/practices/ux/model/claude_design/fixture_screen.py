@@ -39,6 +39,23 @@ ENTRY_FIELD_PAUSE_MILLISECONDS = 150
 ENTRY_FIELDS = ('input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="tel"], '
                 'input[type="number"], input[type="search"], textarea')
 
+# What a screen logs (console.error) when it cannot draw its scenario: no fixtures bundle loaded, the bundle holds no
+# fixture for the scenario, or loading or drawing it failed. The line goes on with ``Story › Scenario - reason``. The
+# story canvas walk reads the line from the screen's render and names that screen as not drawn (``ScenarioNotLoaded``).
+SCENARIO_NOT_LOADED = "Canvas fixtures: scenario not loaded:"
+
+
+class ScenarioNotLoaded:
+    """The line a fixture screen logs when it cannot draw the scenario at *place* (``Story › Scenario``)."""
+
+    def __init__(self, place: str) -> None:
+        self.opening = f"{SCENARIO_NOT_LOADED} {place} - "
+
+    def reason_in(self, warnings: list) -> str:
+        """Why the screen could not draw the scenario, from the warnings its render gave; empty when it drew it."""
+        return next((warning[len(self.opening):] for warning in warnings if warning.startswith(self.opening)), "")
+
+
 # Methods every fixture-driven screen shares. The screen supplies STORY, SCENARIO, PATH, and fromFixture(repositories,
 # scenario, examples, step, bindings) returning the state that scenario shows at the step group the explorer selects, and
 # paste(field) mapping one pasted field into state. The fixture is loaded through as many of the scenario's actions (its
@@ -72,7 +89,7 @@ this.followExplorer();
 }
 followExplorer() {
 const scenario = this.props.scenario;
-this.whenFixtures((fixtures) => { if (fixtures) this.loadFromFixture(scenario); });
+this.whenFixtures(() => this.loadFromFixture(scenario));
 }
 storyName() {
 return this.props.story || '__STORY__';
@@ -88,11 +105,16 @@ loadFromFixture(chosen) {
 const fixtures = this.fixtures();
 const story = this.storyName();
 const scenario = chosen || this.scenarioName();
-if (!fixtures) { this.setState({ source: 'fixtures not loaded' }); return; }
+if (!fixtures) { this.notLoaded(story, scenario, 'no fixtures bundle loaded'); return; }
 fixtures.load(story, scenario, this.actionsTaken(fixtures, story, scenario))
 .then((repositories) => Promise.resolve(this.fromFixture(repositories, scenario, fixtures.examples, this.props.step || '', fixtures.bindings ? fixtures.bindings() : {})))
 .then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: story + ' › ' + scenario }), () => this.replayEntries()))
-.catch((problem) => this.setState({ source: String(problem && problem.message || problem) }));
+.catch((problem) => this.notLoaded(story, scenario, problem));
+}
+notLoaded(story, scenario, problem) {
+const reason = String(problem && problem.message || problem);
+console.error('__NOT_LOADED__', story + ' › ' + scenario, '-', reason);
+this.setState({ source: reason });
 }
 screenId() {
 if (!this.screenKey) this.screenKey = 'screen-' + Math.random().toString(36).slice(2);
@@ -194,7 +216,8 @@ def _methods(story: str, scenario: str, path: str) -> str:
     """The shared methods for a screen of *story*, opening on *scenario*, whose dev seed paste is the one for *path*."""
     named = (METHODS.replace("__TRIES__", str(FIXTURE_TRIES)).replace("__WAIT__", str(FIXTURE_WAIT_MILLISECONDS))
              .replace("__SETTLE__", str(ENTRY_SETTLE_MILLISECONDS)).replace("__CHARACTER__", str(ENTRY_CHARACTER_MILLISECONDS))
-             .replace("__PAUSE__", str(ENTRY_FIELD_PAUSE_MILLISECONDS)).replace("__ENTRY_FIELDS__", ENTRY_FIELDS))
+             .replace("__PAUSE__", str(ENTRY_FIELD_PAUSE_MILLISECONDS)).replace("__ENTRY_FIELDS__", ENTRY_FIELDS)
+             .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED))
     return named.replace("__STORY__", story).replace("__SCENARIO__", scenario).replace("__PATH__", path)
 
 
