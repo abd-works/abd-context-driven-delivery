@@ -54,9 +54,9 @@
 - *Filter Nodes*
 - *Search Nodes*
 - *Expand And Collapse Nodes*
-- *Add Remove Delete And Move Node*
-- *Edit Node*
-- *Edit Node Association Or Edge*
+- *Add Remove Delete And Move Node In Knowledge Explorer*
+- *Edit Node In Knowledge Explorer*
+- *Edit Node Association Or Edge In Knowledge Explorer*
 - *Render Practice Node In Practice Explorer*
 - *Edit Node In Practice Explorer*
 - *Display Node In Practice Explorer From Explorer Selection*
@@ -94,7 +94,7 @@
 - *Interact With DDD Nodes In Content Viewer*
 - *Interact With UX Nodes In Content Viewer*
 - *Navigate Stories Nodes In Explorer UI*
-- *Edit Stories Nodes In Explorer UI*
+- *Edit Stories Nodes In Knowledge Explorer*
 - *Edit Stories Node In Practice Explorer*
 - *View Stories Files And Folders In File Explorer*
 
@@ -116,10 +116,10 @@
 - *Navigate UX Nodes In Explorer UI*
 - *Navigate Clean Engineering Nodes In Explorer UI*
 - *Navigate BDD Nodes In Explorer UI*
-- *Edit DDD Nodes In Explorer UI*
-- *Edit UX Nodes In Explorer UI*
-- *Edit Clean Engineering Nodes In Explorer UI*
-- *Edit BDD Nodes In Explorer UI*
+- *Edit DDD Nodes In Knowledge Explorer*
+- *Edit UX Nodes In Knowledge Explorer*
+- *Edit Clean Engineering Nodes In Knowledge Explorer*
+- *Edit BDD Nodes In Knowledge Explorer*
 - *Edit DDD Node In Practice Explorer*
 - *Edit UX Node In Practice Explorer*
 - *Edit Clean Engineering Node In Practice Explorer*

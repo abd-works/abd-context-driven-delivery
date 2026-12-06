@@ -103,14 +103,14 @@
 ### (S) Person --> Navigate Clean Engineering Nodes In Explorer UI
 ### (S) Person --> Navigate BDD Nodes In Explorer UI
 ## (E) Edit Knowledge Tree In Explorer UI
-### (S) Person --> Add Remove Delete And Move Node
-### (S) Person --> Edit Node
-### (S) Person --> Edit Node Association Or Edge
-### (S) Person --> Edit Stories Nodes In Explorer UI
-### (S) Person --> Edit DDD Nodes In Explorer UI
-### (S) Person --> Edit UX Nodes In Explorer UI
-### (S) Person --> Edit Clean Engineering Nodes In Explorer UI
-### (S) Person --> Edit BDD Nodes In Explorer UI
+### (S) Person --> Add Remove Delete And Move Node In Knowledge Explorer
+### (S) Person --> Edit Node In Knowledge Explorer
+### (S) Person --> Edit Node Association Or Edge In Knowledge Explorer
+### (S) Person --> Edit Stories Nodes In Knowledge Explorer
+### (S) Person --> Edit DDD Nodes In Knowledge Explorer
+### (S) Person --> Edit UX Nodes In Knowledge Explorer
+### (S) Person --> Edit Clean Engineering Nodes In Knowledge Explorer
+### (S) Person --> Edit BDD Nodes In Knowledge Explorer
 ## (E) Edit Node In Practice Explorer
 ### (S) Person --> Render Practice Node In Practice Explorer
 ### (S) Person --> Edit Node In Practice Explorer

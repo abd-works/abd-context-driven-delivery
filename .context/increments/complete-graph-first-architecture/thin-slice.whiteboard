@@ -1016,7 +1016,7 @@
   "story.user.f6e53ad608": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nAdd Remove Delete And Move Node",
+   "text": "*Person*\nAdd Remove Delete And Move Node In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 9904,
@@ -1027,7 +1027,7 @@
   "story.user.dd622866e7": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit Node",
+   "text": "*Person*\nEdit Node In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 10080,
@@ -1038,7 +1038,7 @@
   "story.user.8e6c5d8614": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit Node Association Or Edge",
+   "text": "*Person*\nEdit Node Association Or Edge In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 10256,
@@ -1412,7 +1412,7 @@
   "story.user.3f5d1469c9": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit Stories Nodes In Explorer UI",
+   "text": "*Person*\nEdit Stories Nodes In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 9904,
@@ -1610,7 +1610,7 @@
   "story.user.f505f7e73c": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit DDD Nodes In Explorer UI",
+   "text": "*Person*\nEdit DDD Nodes In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 9904,
@@ -1621,7 +1621,7 @@
   "story.user.dfbbbd38a7": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit UX Nodes In Explorer UI",
+   "text": "*Person*\nEdit UX Nodes In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 10080,
@@ -1632,7 +1632,7 @@
   "story.user.c6f36be875": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit Clean Engineering Nodes In Explorer UI",
+   "text": "*Person*\nEdit Clean Engineering Nodes In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 10256,
@@ -1643,7 +1643,7 @@
   "story.user.749c5fbc31": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit BDD Nodes In Explorer UI",
+   "text": "*Person*\nEdit BDD Nodes In Knowledge Explorer",
    "kind": "rounded",
    "size": "small",
    "x": 10432,
