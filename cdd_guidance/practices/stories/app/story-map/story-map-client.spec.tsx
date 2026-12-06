@@ -405,6 +405,50 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  // The checkout flow with a second epic none of whose stories the increment delivers.
+  const VERSION_EPIC = 'Keep CDD Version Current In Chat Bar'
+  const openedToFocus = async () => {
+    const withVersions: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, {
+      ...node('ep-epic02', VERSION_EPIC, 'Epic'), stories: [],
+      epics: [{ ...node('ep-subep2', 'Show CDD Version In Chat Bar', 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+    }] }
+    await openedPage({ '/show': withVersions }, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+
+  describe('with an increment focused', () => {
+    it('should fold the epics that hold no story the increment delivers', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: `Unfold epic ${VERSION_EPIC}` }).length).toBe(1)
+    })
+
+    it('should fold the sub-epics that hold no story the increment delivers', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Display CDD Version Badge')).toEqual([])
+    })
+
+    it('should leave unfolded the epics that hold its stories', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should fold every other increment, Unassigned among them', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: 'Unfold increment Unassigned' }).length).toBe(1)
+    })
+
+    it('should unfold the increment when it was folded', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
   describe('with stories no increment delivers', () => {
     it('should show them as the Unassigned increment, its name bar above them', async () => {
       await openedWithUnassigned()

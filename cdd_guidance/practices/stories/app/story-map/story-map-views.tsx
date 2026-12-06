@@ -626,7 +626,9 @@ function useFoldsAndWidths() {
     return next;
   }), []);
   const setWidth = useCallback((id: string, width: number) => setWidths((was) => new Map(was).set(id, width)), []);
-  return { folded, toggleFold, widths, setWidth };
+  // Fold exactly these, unfolding everything else: how an increment is focused.
+  const foldOnly = useCallback((ids: Iterable<string>) => setFolded(new Set(ids)), []);
+  return { folded, toggleFold, foldOnly, widths, setWidth };
 }
 
 // The narrowest a dragged column goes, so its resize handle can still be grabbed.
@@ -659,6 +661,14 @@ function ResizeHandle({ name, onResize }: { name: string; onResize: (width: numb
 }
 
 // The button that folds an epic or sub-epic sideways, or an increment up, and unfolds it again.
+// Shows one increment alone: it unfolds, and everything holding none of its stories folds.
+function FocusButton({ name, onFocus }: { name: string; onFocus: () => void }) {
+  return (
+    <button className="node-btn fold-btn" aria-label={`Focus increment ${name}`} title="Show only this increment's stories"
+      onClick={(e) => { e.stopPropagation(); onFocus(); }}>◎</button>
+  );
+}
+
 function FoldButton({ kind, name, isFolded, onToggle, glyphs }: { kind: string; name: string; isFolded: boolean; onToggle: () => void; glyphs: [string, string] }) {
   const label = `${isFolded ? 'Unfold' : 'Fold'} ${kind} ${name}`;
   return (
@@ -710,8 +720,17 @@ export function StoryHierarchyView({
   edit,
   onOpenFile,
 }: StoryHierarchyViewProps) {
-  const { folded, toggleFold, widths, setWidth } = useFoldsAndWidths();
+  const { folded, toggleFold, foldOnly, widths, setWidth } = useFoldsAndWidths();
   const increments = map.incrementsOnPage;
+  // Focusing an increment unfolds it, folds every other increment, Unassigned among them, and folds each epic and
+  // sub-epic that holds none of the stories it delivers, so only its own stories are left to read.
+  const focusIncrement = (focused: string, delivers: (story: StoryOnPage) => boolean) => foldOnly([
+    ...[UNASSIGNED, ...increments.map((inc) => inc.id)].filter((id) => id !== focused),
+    ...epics.flatMap((epic) => {
+      const empty = epic.lanes.filter((lane) => lane.id !== epic.id && !lane.stories.some(delivers)).map((lane) => lane.id);
+      return epic.lanes.some((lane) => lane.stories.some(delivers)) ? empty : [epic.id, ...empty];
+    }),
+  ]);
   // The stories a drop names by id, among those the view draws.
   const storiesById = new Map(epics.flatMap((epic) => epic.storiesShown).map((story) => [story.id, story]));
   const dragRef = useRef<string | null>(null);
@@ -1104,6 +1123,7 @@ export function StoryHierarchyView({
           <div className={`increment-row${over}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
             <div className="increment-label unassigned-label">
               <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleFold(UNASSIGNED)} glyphs={UPWARDS} />
+              <FocusButton name="Unassigned" onFocus={() => focusIncrement(UNASSIGNED, (story) => !story.increment)} />
               <span>Unassigned</span>
               <span className="unassigned-hint">drop a story here to take it out of its increment</span>
             </div>
@@ -1179,6 +1199,7 @@ export function StoryHierarchyView({
                 dragHandlers={makeDragHandlers(incDragRef, inc.id, () => increments.map((i) => i.id), (order) => edit(() => map.reorder(increments, order)))}
                 isFolded={folded.has(inc.id)}
                 onToggleFold={() => toggleFold(inc.id)}
+                onFocus={() => focusIncrement(inc.id, (story) => inc.delivers(story))}
               />
             </div>
             {/* A folded increment keeps only its name bar, which still takes a dropped story. */}
@@ -1272,12 +1293,14 @@ function IncrementLabel({
   dragHandlers,
   isFolded,
   onToggleFold,
+  onFocus,
 }: {
   increment: IncrementOnPage;
   edit: Edit;
   dragHandlers: ReturnType<typeof makeDragHandlers>;
   isFolded: boolean;
   onToggleFold: () => void;
+  onFocus: () => void;
 }) {
   const [editName, setEditName] = useState(increment.name);
   const save = () => { if (editName && editName !== increment.name) edit(() => increment.rename(editName)); };
@@ -1285,6 +1308,7 @@ function IncrementLabel({
     <div className="increment-label" onDoubleClick={focusNameFieldOnDoubleClick} {...dragHandlers}>
       <span className="drag-handle" aria-hidden="true">⠿</span>
       <FoldButton kind="increment" name={increment.name} isFolded={isFolded} onToggle={onToggleFold} glyphs={UPWARDS} />
+      <FocusButton name={increment.name} onFocus={onFocus} />
       <input
         className="increment-name-input"
         aria-label={`Increment name for ${increment.name}`}
