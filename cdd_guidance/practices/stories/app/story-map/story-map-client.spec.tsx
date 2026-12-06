@@ -3,9 +3,10 @@
 // cdd_guidance/practices/stories/model/story_map_edits_spec.py; here the page's server is the only seam, answered as
 // the board's server answers.
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 import type { StepData } from '@cdd/practices/stories/model/step'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
@@ -599,6 +600,64 @@ describe('a failure on a Story UI page a chat opened', () => {
     const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } })))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
     expect(failures.shown).toBe(SERVER_DOWN)
+  })
+
+  describe('that the chat reports fixing', () => {
+    const FIXING = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
+
+    async function bandOnceChatReports(fix: Record<string, string>): Promise<HTMLElement> {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }, '/failure-fix/of': fix })))
+      vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+      render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+      await screen.findAllByText('Trace Story Through Artifacts')
+      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIX_READ_MS + 100)
+      })
+      vi.useRealTimers()
+      return screen.getByRole('alert')
+    }
+
+    it('should turn the failure band yellow', async () => {
+      expect((await bandOnceChatReports(FIXING)).className).toContain('fixing')
+    })
+
+    it('should say the chat is fixing it', async () => {
+      expect((await bandOnceChatReports(FIXING)).textContent).toContain('The chat is fixing this.')
+    })
+
+    it('should show the root cause the chat found', async () => {
+      expect((await bandOnceChatReports(FIXING)).textContent).toContain('Root cause: The board server stopped after the repin')
+    })
+
+    describe('and then reports it fixed', () => {
+      it('should turn the failure band green', async () => {
+        expect((await bandOnceChatReports({ ...FIXING, state: 'fixed' })).className).toContain('fixed')
+      })
+    })
+
+    describe('and then reports the page must be reloaded', () => {
+      it('should say to reload the page to get the fix', async () => {
+        expect((await bandOnceChatReports({ ...FIXING, state: 'reload' })).textContent).toContain('reload the page to get the fix')
+      })
+
+      it('should offer to reload the page', async () => {
+        expect(within(await bandOnceChatReports({ ...FIXING, state: 'reload' })).getByRole('button', { name: 'Reload' })).toBeTruthy()
+      })
+    })
+
+    describe('and then reports CDD must be installed again', () => {
+      const REINSTALL = { ...FIXING, state: 'reinstall', note: 'Run python scripts/install.py --ide Claude' }
+
+      it('should say to install CDD again to get the fix', async () => {
+        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('install CDD again to get the fix.')
+      })
+
+      it('should show the command the chat gave', async () => {
+        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('Run python scripts/install.py --ide Claude')
+      })
+    })
   })
 
   describe('that the read every two seconds meets again', () => {

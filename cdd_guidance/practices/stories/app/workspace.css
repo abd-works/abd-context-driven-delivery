@@ -1226,6 +1226,29 @@ body {
   background: rgba(255, 193, 7, 0.14);
 }
 
+/* A failure the chat is fixing is yellow, with the root cause once found; one it fixed is green. */
+.edit-failure.fixing {
+  background: rgba(255, 193, 7, 0.22);
+}
+
+.edit-failure.fixed {
+  background: rgba(40, 167, 69, 0.16);
+}
+
+.status-dot.fixing { background: var(--warning); }
+.status-dot.fixed { background: var(--success, #28a745); }
+
+.failure-band-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.failure-fix-stage { font-weight: 600; }
+.failure-root-cause,
+.failure-fix-note { opacity: 0.85; }
+
 /* A node's description, edited where the story map says it, under its heading. */
 .description-input {
   width: 100%;
