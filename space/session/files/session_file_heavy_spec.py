@@ -7,13 +7,14 @@ import json
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import contain, equal, expect
+from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -78,3 +79,58 @@ with description("a session's file opened in the viewer with its folds") as self
 
         with it("should never read the whole working copy again for them"):
             expect(self.steps).not_to(contain(BuildStep.READ))
+
+
+# Seed: a project of many code files, each of several classes with two operations, so the session's graph holds tens of
+# thousands of nodes, as this repository's does, once it has read the whole working copy (ryder-06).
+MANY_FILES = 400
+CLASSES_IN_A_FILE = 10
+OPENED_FILE = "work/code/module_7.py"
+# The most a person waits for the folds of one file once the session's graph holds the whole working copy.
+FOLDS_ON_A_HELD_GRAPH_SECONDS = 0.1
+
+
+def _code_of(number: int) -> str:
+    return "".join(f"class Thing{number}x{each}:\n    def open(self) -> None:\n        return None\n\n    def close(self) -> None:\n        return None\n\n" for each in range(CLASSES_IN_A_FILE))
+
+
+def _session_of_many_files():
+    """A session working in work/, whose code folder holds many code files, with only Clean Engineering on."""
+    repo = Path(tempfile.mkdtemp(prefix="cdd-many-folds-"))
+    (repo / ".git").mkdir()
+    code = repo / "work" / "code"
+    code.mkdir(parents=True)
+    for number in range(MANY_FILES):
+        (code / f"module_{number}.py").write_text(_code_of(number), encoding="utf-8")
+    Sessions(repo).switch("many-files", repo / "work", create=True)
+    session = Sessions(repo).current()
+    for key, practice in session.own_practices.items():
+        if key != "clean_engineering":
+            practice.enable(False)
+    return session
+
+
+with description("a session's file of a large project opened in the viewer with its folds") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.session = _session_of_many_files()
+
+    with after.all:
+        shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
+        self.home.close()
+
+    with context("once the session's graph holds the whole working copy"):
+        with before.all:
+            self.session.session_graph.current()
+            self.session.file(OPENED_FILE, folds=True).folds
+            started = time.perf_counter()
+            opened = self.session.file(OPENED_FILE, folds=True)
+            self.folds = len(opened.folds)
+            opened.reaches
+            self.seconds = time.perf_counter() - started
+
+        with it("should answer a fold for each class and each of its operations"):
+            expect(self.folds).to(equal(CLASSES_IN_A_FILE * 3))
+
+        with it("should answer them and what the lines open within the time a person waits"):
+            expect(self.seconds).to(be_below(FOLDS_ON_A_HELD_GRAPH_SECONDS))

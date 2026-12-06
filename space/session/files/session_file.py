@@ -219,7 +219,7 @@ class SessionFile:
         if lines > VIEWER_SHOWS_LINES:
             raise FileTooLongToShowError(self._text.path, lines)
         self._path = self._text.path
-        self._names_of_this_file: dict[tuple[str, Path | None], bool] = {}
+        self._names_of_this_file: dict[tuple[str, str | Path | None], bool] = {}
 
     @property
     @data_field
@@ -344,8 +344,9 @@ class SessionFile:
         return [edge for edge in graph.edges.from_parent(kind, node) if edge.child.source is not None and self._shown.shows(kind, edge.child)]
 
     def _holds(self, source: Source) -> bool:
-        """Whether source, named from its own root, sits in this file."""
-        return self._is_this_file(source.file, Path(source.root) if source.root else None)
+        """Whether source, named from its own root, sits in this file; the root is kept as the graph writes it, so a
+        held graph's tens of thousands of nodes are each checked by one lookup, never by making a path (ryder-06)."""
+        return self._is_this_file(source.file, source.root or None)
 
     @property
     @data_field
@@ -514,15 +515,17 @@ class SessionFile:
         """This file on disk, found once: every node a read holds is compared with it."""
         return self._session.paths.path_named(self._path)
 
-    def _is_this_file(self, named: str, folder: Path | None = None) -> bool:
+    def _is_this_file(self, named: str, folder: str | Path | None = None) -> bool:
         """Whether named, as a graph names a file (from folder, the session's root by default, or absolute), is this
-        file; each name looked up on disk once, since a read names the same few files on thousands of nodes."""
+        file; each name looked up once, since a read names the same few files on thousands of nodes, and on disk only
+        when it ends in this file's own name, since a graph of the whole working copy names thousands of other files and
+        finding each on disk takes about a second on a large repository (ryder-06)."""
         if not named:
             return False
         if (named, folder) not in self._names_of_this_file:
             path = Path(named)
             located = path if path.is_absolute() else Path(folder or self._session.work_root) / path
-            self._names_of_this_file[(named, folder)] = located.resolve() == self._located
+            self._names_of_this_file[(named, folder)] = Path(path.name) == Path(self._located.name) and located.resolve() == self._located
         return self._names_of_this_file[(named, folder)]
 
 
