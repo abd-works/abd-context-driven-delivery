@@ -44,3 +44,13 @@ with description("a UX map's canvas facts") as self:
         with it("should draw the screens"):
             apart = configuration({**PROTOTYPE, "needs": {"ds/prototype": "prototype/ds"}}, VIEWS, view="CartScreen")
             expect(list(apart.screens(placed()))).to(contain("view-cart"))
+
+    with context("whose screen names a production view, on a map that names no production views"):
+        with it("should stop the render, naming the screen, its view and the missing production_views"):
+            unbundled = configuration(PROTOTYPE, view="CartScreen")
+            expect(lambda: unbundled.screens(placed())).to(raise_error(
+                CanvasFactsUnusable, contain("view-cart", "CartScreen", "production_views")))
+
+        with it("should stop it too when the map names no prototype screen, rather than leaving the screen off the canvas"):
+            bare = configuration(view="CartScreen")
+            expect(lambda: bare.screens(placed())).to(raise_error(CanvasFactsUnusable, contain("view-cart", "production_views")))

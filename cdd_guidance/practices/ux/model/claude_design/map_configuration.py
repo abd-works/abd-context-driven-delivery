@@ -15,6 +15,10 @@ one (``Screen.view``):
 - a screen's ``view``: the production view of that bundle the screen mounts in place of the prototype
   (*MountedViewMarkup*).
 
+Facts that cannot draw the canvas as they are written stop the render with *CanvasFactsUnusable*, naming them: a
+prototype that needs a file in the folder the production views are bundled into, or a screen that names a view on a
+map that names no production views to mount it from.
+
 See ``story_canvas.md`` beside this file, *Prototype screens*."""
 
 from __future__ import annotations
@@ -80,10 +84,16 @@ class CanvasConfiguration:
         bundle = self.production_views
         self._check_folders_apart(bundle)
         views = {screen.slug: screen.view for screen in self.ux_map.screens if screen.view}
+        if views and bundle is None:
+            named = ", ".join(f"{slug} ({view})" for slug, view in views.items())
+            raise CanvasFactsUnusable(
+                f"Screens of the UX map (ux.json) name a production view to mount: {named}; but the map names no "
+                f"production_views to bundle them from. Add production_views (entry, folder, namespace) to ux.json, or take "
+                f"the view off those screens, then render again.")
         found: Dict[str, StoryScreen] = {}
         for slug, screen in placed.items():
             view = views.get(slug)
-            if view and bundle is not None:
+            if view:
                 screen = dataclasses.replace(screen, markup=MountedViewMarkup(view, bundle))
             elif not self.ux_map.prototype_screen:
                 continue
