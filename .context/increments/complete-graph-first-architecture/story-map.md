@@ -21,6 +21,7 @@
 * the errors the examples show update the guideline's rules, examples and other content
 
 # (E) Install Guideline
+## (E) Install Base Guideline
 ### (S) Installer --> Publish Guidance Files
 * the guideline's skills, action commands and rules files (`FileInstallation`: `SkillInstallation`, `CommandInstallation`, `RulesInstallation` in `harness/installation/files.py`), as Publish Guidance Files on the main map
 ### (S) Installer --> Publish MCP Manifest
@@ -28,6 +29,13 @@
 ### (S) Installer --> Write Language Adapters
 * typed code for a toolset annotated `@language_adapter` (`Installer.write_language_adapters`, `harness/installation/language_adapter.py`)
 ### (S) Installer --> Generate UI Components
+## (E) Install Practice Guideline
+### (S) Installer --> Publish Fidelity Skills
+* one skill for the practice that lists each fidelity, and one skill for each fidelity, such as `practices-stories-stories-story-map` (`FileInstallation`, `harness/installation/files.py`)
+### (S) Installer --> Publish Fidelity Rules Files
+* the practice's shared rules and each fidelity's rules, scoped by paths, such as `rules/practices/stories/stories-story-map.md` (`RulesInstallation`)
+### (S) Installer --> Publish Fidelity MCP Tools
+* one MCP tool for each fidelity, such as `stories-story-map` (`McpInstallation`)
 
 # (E) Generate Output
 ## (E) Generate Practice Output

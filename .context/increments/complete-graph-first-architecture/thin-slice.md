@@ -23,6 +23,9 @@
 - *Publish MCP Manifest*
 - *Write Language Adapters*
 - *Generate UI Components*
+- *Publish Fidelity Skills*
+- *Publish Fidelity Rules Files*
+- *Publish Fidelity MCP Tools*
 - *Generate Generic Dummy Stories*
 - *Generate Stories From Guideline*
 - *Add Node*
