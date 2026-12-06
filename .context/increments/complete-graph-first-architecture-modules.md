@@ -81,14 +81,6 @@ Names, seams and one-way dependencies only. Two mechanisms sit side by side in e
 - **Constraint:** renders nodes only through the practices' components and the default component
 - **Dependencies (one-way):** harness/graph, cdd_guidance/practices
 
-# cdd_guidance/practices/stories/app
-*Story Explorer*
-
-- **Purpose:** show stories, scenarios and classes through their node kinds' components
-- **Seam (terms):** Story Explorer
-- **Constraint:** renders nodes only through the practices' components and the default component
-- **Dependencies (one-way):** harness/graph, cdd_guidance/practices
-
 # space/kanban
 *Session Board*
 
