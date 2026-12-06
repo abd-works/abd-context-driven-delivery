@@ -2,7 +2,9 @@
 
 Analysis only: no change has been made to `.context/story-map.md` or `.context/thin-slice.md`.
 
-The graph-first increments make four behaviours generic, so the stories that describe one app's copy of them are redundant:
+**The vision.** A person has one or more windows open, each of one kind: a practice window (a practice explorer), a file window (the File Explorer or the Content Viewer), or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end. The person names one window as the parent, and navigating the parent navigates or filters every child window, whatever kind each one is. Filtering, comments, violations and the fidelity, format and practice choice are global functions: each applies to every open window, not to one app.
+
+So any story that names one app (Files App, Graph App, Story UI, class box) for a behaviour that is now a window behaviour or a global function is redundant. The graph-first increments make four behaviours generic:
 
 | Generic behaviour | New story that holds it |
 |---|---|
@@ -89,16 +91,17 @@ Generate Structure Using Node Tools and the Generate Base UI Components stories 
 
 ### Bring the UI epics under Interact With Knowledge Graph Using UI Components
 
-Today the generic UI behaviour sits in Interact With Knowledge Graph Using UI Components. Each app's copy sits in its own epic: Review Generated Work In File Viewer, Explore Graph In Graph App, Filter Graph In Graph App, Review Violations In Graph App, and Explore Stories In Story UI. Suggested shape:
+Today the generic UI behaviour sits in Interact With Knowledge Graph Using UI Components. Each app's copy sits in its own epic: Review Generated Work In File Viewer, Explore Graph In Graph App, Filter Graph In Graph App, Review Violations In Graph App, and Explore Stories In Story UI. Shaped around windows, the epic's sub-epics follow what a person does with them: open windows, drive the children from a parent, use the global functions, and edit nodes.
 
-| Sub-epic of Interact With Knowledge Graph Using UI Components | Takes in |
-|---|---|
-| Synchronize Across UIs | the filter stories from Section 1 that stay as examples |
-| Decouple UIs (rename of Edit Knowledge Graph In UIs, which holds only the technical refactor stories) | its own six refactor stories |
-| Browse And Link Nodes In Practice Explorer (the first seven stories of Edit Node In Practice Explorer) | Expand Practice Tree, Open Node Source, Unfold Calls And Classes In Source |
-| Edit Each Practice In Its Explorer (Edit Stories, DDD, UX, Clean Engineering and BDD stories) | splits Edit Node In Practice Explorer, which has 12 stories against the limit of 9 |
-| Review Violations In Any UI | See Rules Under Node, Hover Violating Rule For Message, Open Violation In Source, Copy Correct Prompt |
-| Send Comments To Chat | Review Files With Comments, and the two story comment stories |
+| Sub-epic of Interact With Knowledge Graph Using UI Components | Holds | Takes in |
+|---|---|---|
+| Open Practice, File And Graph Windows | Render Practice Graph In Practice Explorer; Link To Other Nodes In Open Practice Explorer (opening a new window from an edge link); Display Node In Practice Explorer From Explorer Selection | Expand Practice Tree (Graph App and Files App), Open Node Source, Unfold Calls And Classes In Source, Open Several Files From Graph Nodes, Switch Files App To Graph View |
+| Drive Child Windows From A Parent | Enable Or Disable Synchronization Across UIs; Select Parent UI To Drive Synchronization; Filter Node Children To Edges From Selected Node In Explorer UI; Filter Other Practice Node Children To Items Linked To Parent UI Selected Node; Sync And Filter Across Stories UX And Clean Engineering Practice Views | Follow Chat Bar Selection In Files App, Fold Open Files To Selected Nodes, and the board and chat bar stories that drive the Graph App and Story UI, as examples of a parent |
+| Filter Every Open Window | Filter Fidelity Format And Practice Across All UIs; Sync Filters With Practice Explorer And Other Open UIs | every filter story from Section 1 that stays, as an example |
+| Comment On Any Window | Add, Edit and Delete Comment On Node Or Edge; Send Comments To Chat As Draft | Review Files With Comments' processed-comment and diff stories, Comment On A Story Card, Comment On A Story In Story UI |
+| Review Violations In Every Open Window | Get Rule Violations shown on the node in whatever window holds it | See Rules Under Node, Hover Violating Rule For Message, Open Violation In Source, Copy Correct Prompt, and their Files App copies |
+| Edit Nodes In Practice Windows | Edit Node In Practice Explorer, and Edit Stories, DDD, UX, Clean Engineering and BDD in their windows | splits today's Edit Node In Practice Explorer, which has 12 stories against the limit of 9 |
+| Decouple UIs (rename of Edit Knowledge Graph In UIs) | the six technical refactor stories | nothing |
 
 What stays in Review Generated Work In File Viewer is what is truly about files: Open Files In Files App, Act On Files From File Menu (Delete, Add To Practice), View Files In Source View, Align Formats In Files App. Filter Files In Files App shrinks to Resize File Bar, List Only The Files The Branch Changed, List Every File In Session Folders and Keep Folders Open, so it can merge into Open Files In Files App. Switch Files App Between Files And Graph, Open Graph Nodes In Files App and Explore Graph In Files App go away: the Files App becomes one more UI on the generic epic.
 
