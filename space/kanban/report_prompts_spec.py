@@ -4,6 +4,7 @@ The rule's own text comes from its practice's guidance, so it is read from the r
 
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, description, it
@@ -17,6 +18,7 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: 
 from harness.graph.location import Location  # noqa: E402
 from harness.graph.violation import FoundBy, FoundOn, Violation  # noqa: E402
 from space.kanban.report import ReportedViolation  # noqa: E402
+from space.session.session_graph import SessionGraph  # noqa: E402
 
 _REPORT = ".sessions/pet-visits/validation-reports/stories-story-map-20261031T041200.md"
 _SESSION = " session=.sessions/pet-visits/session.json"
@@ -113,3 +115,26 @@ with description("a comment subject of a violation on a node whose lines move") 
 
     with it("should name its fidelity, rule, node and message"):
         expect(self.upload_now.anchor).to(equal(f"stories-scenarios violation plain-english-gwt-steps on {_UPLOAD_STEP}: Step 'upload' looks like an identifier"))
+
+
+# Which rules a scanner checks now is all a report asks of its session's graph; the patterns the project works with
+# answer it, so counting a report's violations never makes the session's whole graph (ryder-01: a cold board open
+# made every session's graph, half a minute on this repository).
+with description("a report's violations counted for the board") as self:
+    with before.all:
+        project = ProjectTools()
+        project.ticket("pet-visits", *DISCOVERY_DONE, title="Pet visits")
+        (project.root / "docs").mkdir()
+        (project.root / "docs" / "map.md").write_text("".join(f"line {number}\n" for number in range(1, 21)), encoding="utf-8")
+        project.report("pet-visits", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)
+        with patch.object(SessionGraph, "_graph_made", side_effect=AssertionError("the session's whole graph was made")) as self.made:
+            self.report = project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+
+    with it("should count them without making the session's graph"):
+        expect(self.made.call_count).to(equal(0))
+
+    with it("should still list the rules a scanner checks"):
+        expect([rule["rule"]["slug"] for rule in self.report["rules"]]).to(equal(["verb-noun-format"]))
