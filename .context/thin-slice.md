@@ -11,9 +11,9 @@ section: body
 
 **Product:** the CDD framework, its CDD Kanban and its Chat Bar, as mapped in [story-map.md](story-map.md).
 
-**Slicing intent:** Increment 0, Built, is everything the code does today. The increments after it are still to build.
+**Slicing intent:** Increment 0, Built, is everything the code does today, together with the increments planned before Draw Linked Models On The Canvas, which merged into it on 2026-12-06. The increments after it are still to build.
 
-**Spine vs optional:** the increments still to build run in the order of their items in the board's Backlog (2026-11-23); Finish File Manager and Repair Guidance From Mistakes have no backlog item and come after them; Defect Fixing holds the small tickets and comes after those; Draw Linked Models On The Canvas was moved to the bottom on 2026-12-05, at the person's request, while the graph-fixes ticket plans a new increment for it. The five graph-first increments, Decoupled And Synchronized UIs to Robust Guideline Builder, come right after Sync Design Canvas With Production, at the person's request on 2026-12-06.
+**Spine vs optional:** the increments still to build run in the order of their items in the board's Backlog (2026-11-23); Finish File Manager and Repair Guidance From Mistakes have no backlog item and come after them; Defect Fixing holds the small tickets and comes after those; on 2026-12-06, at the person's request, every increment before Draw Linked Models On The Canvas merged into Built, and the five graph-first increments, Decoupled And Synchronized UIs to Robust Guideline Builder, come right after Draw Linked Models On The Canvas.
 
 ## Increments
 
@@ -21,7 +21,7 @@ section: body
 
 **Outcome:** everything the framework, the CDD Kanban, the chat bar, the Files app and the Story UI do today.
 
-**Slicing notes:** one increment for all built work, merged on 2026-11-23 from Built Today, Built - Review Work In Board Files, Built - Maintain Tickets On Board, Built - Integrate Practice Content Editor Apps, Built - Check Clean Engineering On The Model, Built - Fully Integrated App Flow, Built - Defect Fixing, Built - File Manager. Not a slice to build; it is the starting line the other increments add to.
+**Slicing notes:** one increment for all built work, merged on 2026-11-23 from Built Today, Built - Review Work In Board Files, Built - Maintain Tickets On Board, Built - Integrate Practice Content Editor Apps, Built - Check Clean Engineering On The Model, Built - Fully Integrated App Flow, Built - Defect Fixing, Built - File Manager. On 2026-12-06, at the person's request, Judge And Fix Work From Chat Bar And Board, Sync Design Canvas With Production, Customize Board Workflow, Enter Commands Faster, Author Story Maps, Finish File Manager, Repair Guidance From Mistakes and Defect Fixing merged in too, so every increment before Draw Linked Models On The Canvas is part of Built. Not a slice to build; it is the starting line the other increments add to.
 
 **Stories in this increment:**
 
@@ -345,38 +345,11 @@ section: body
 - *Filter A Report To Changed Or Missed Steps*
 - *Open The E2E Story Map Report*
 - *Show The Latest E2E Review In Server Health*
-
-**Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
-
-- *Chat UI defects*: every defect on the list fixed (`.sessions/_complete/chat-ui-defects/`)
-- *Install failure themes*: the locked mod file, the missing project header and the held adapter folders (`.sessions/_complete/install-failure-themes/`)
-- *Break module dependency cycles*: no module import cycle left (`.sessions/_complete/break-module-dependency-cycles/`)
-- *Review end-to-end screens against the previous run*: built on the e2e-testing ticket, all but the run history (*Read Earlier E2E Runs*, whose writer no run calls yet); moved on 2026-11-24 (`.sessions/_complete/review-end-to-end-screens-against-the-previous-run/`)
-- *Link markdown steps to code through realizations*: a markdown When's realization links it to the model operations it names (`.sessions/_complete/link-markdown-steps-to-code-through-realizations/`)
-- *Nov 18 demo fixes*: board comments carry the fidelity's rules, the debug button stays in view, file links use the whole path, a plain folder offers only to create the git repository, the Files view opens without Bypass permissions, render saves beside its source, logs roll over at 4 MB, the bar's buttons ask for a skill in plain words, story maps take their shape from the sources, a whiteboard opens as a canvas, a new repository needs no reload, and a chat installs CDD when its folder lacks it
-
-### Increment 1: Judge And Fix Work From Chat Bar And Board
-
-**Outcome:** generate refreshes the knowledge graph and judges the rules itself, Fix is an action of its own on a rule, a file or every violation, Validate runs on its own only as a slash command, and the chat bar opens the active ticket's card and tiles in a side panel.
-
-**Slicing notes:** what was unique to Fully Integrated App Flow, split on 2026-11-23 at the person's request. The Story UI editor's screen frames and increment tickets went to Author Story Maps, the story explorer's stories to Integrate Stories With The Canvas Explorer, Remove Older Versions When Keeping A Release to Sync Design Canvas With Production, and Test Knowledge Graph Explorer On Session Files and Display Drawio File As Diagram to File Manager Complete. The board and chat bar violation and fix stories were dropped as duplicates of File Manager Complete's Count Fidelity Violations From Live Graph, Count Session Violations From Live Graph, Fix Graph Violations From Files App and Fix Graph Violations From Chat Bar.
-
-**Stories in this increment:**
-
 - *Refresh Graph After Generate*
 - *Judge Rules During Generate*
 - *Fix Graph Violations*
 - *Validate Fidelity On Demand*
 - *Open Board Side Panel From Chat Bar* (partly built: the chat bar opens the whole board, not the ticket's card and tiles)
-
-### Increment 2: Sync Design Canvas With Production
-
-**Outcome:** a design canvas shows production as it is: every file is proven against the product repo by hash, styles and assets come from one pinned Design System package, each screen mounts the real view, hosted edits come back before the next version, and a screen being redesigned is detached and marked diverged until its change reaches production.
-
-**Slicing notes:** Integrate Stories With The Canvas Explorer merged in on 2026-11-23, since its backlog item is a child of this one: a person tests a screen against its scenarios from the explorer and changes stories from the canvas or the Story UI. `.sessions/_backlog/sync-design-canvas-with-production.md`, the asset reuse plan's phases 1 to 5, the features Trace Canvas Files To Production, Install Production Design System On The Canvas, Mount Production Views As Screens and Redesign A Screen By Detaching It. It comes before every other design canvas increment. Start with the plan's Phase 0 spike on `select-plan`. If its gates 1 to 3 fail, the mounting stories give way to screens rendered to markup and hash-pinned to the TSX; the tracing and Design System stories hold either way. Migrating pml-web's 28 screens and deleting its generators is a task inside this increment.
-
-**Stories in this increment:**
-
 - *Record Packaged Files In Sources Manifest*
 - *Fail Check When A Packaged File Drifts*
 - *Report Version Traceability Percentage*
@@ -427,8 +400,95 @@ section: body
 - *Show A Screenshot When No Screen Runs* (built in the design canvas explorer only, not in the Story UI)
 - *Keep Each Screen's Own Stylesheets* (built in the design canvas explorer only, not in the Story UI)
 - *Invoke Story Explorer In Session Context*
+- *Add Swim Lane*
+- *Remove Swim Lane*
+- *Display Swim Lanes*
+- *Add And Remove Swim Lanes Through Board Tools*
+- *Move Ticket Into Swim Lane*
+- *Create Lane Branch With Lane*
+- *Open Ticket Session On Lane Branch*
+- *Merge Ticket Into Lane Branch When It Leaves Lane*
+- *Record Lane Work In Lane File*
+- *Create Ready For Hardening Child Ticket*
+- *Harden Lane By Moving Parent To Hardening*
+- *Customize Workflow Stages*
+- *Write Column Policies*
+- *Collapse Column Policies*
+- *Configure Todo List*
+- *Display Work Type Flows On Board*
+- *Display Board From Customized Workflow*
+- *Move Ticket Along Customized Workflow*
+- *Approve Ticket Out Of Human Review Column*
+- *Track Ticket Status Through Workflow*
+- *Show Stage Practices From Customized Workflow*
+- *Choose Testing Strategy*
+- *Toggle Sub Agents*
+- *Autocomplete CDD Commands*
+- *Show Command Argument Hints*
+- *Display Action Before Fidelity Dots*
+- *Add Comment To Sent Command*
+- *Announce CDD Tool Calls*
+- *Suggest Next Command*
+- *Write Handoff When Session Ends*
+- *Display Latest Session Handoff*
+- *Offer Correction Log Entry*
+- *Offer Decision Record*
+- *Test Story UI Editor On Session Story Map*
+- *Recover Workspace View State*
+- *Share Real-Time Story Map Session*
+- *Change Story Map With AI*
+- *Start Ticket Session From Increment*
+- *Show Increment Ticket In Story UI*
+- *Switch Story Map To Screen Frames View*
+- *Show Screen Frame Under Each Story* (built in the design canvas explorer only, not in the Story UI)
+- *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
+- *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
+- *Save Edited File*
+- *Fix Graph Violations From Chat Bar*
+- *Count Session Violations From Live Graph*
+- *Count Fidelity Violations From Live Graph*
+- *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
+- *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
+- *Repair Guidance Behind Violation*
+- *Improve Guidance From Mistake*
+- *Add Rule From Failed Example*
 
-### Increment 3: Decoupled And Synchronized UIs
+**Tickets in this increment** (from Defect Fixing):
+
+- *Whiteboard render creates its Claude board*: a whiteboard render finishes by creating its board in Claude, and the `.whiteboard` file keeps the board's address in its own board field
+- *Issue 105, one marketplace per lane*: each lane publishes its mods into its own marketplace only, so a dev-lane install or server restart no longer writes the stable lane's `~/.cdd/claude-plugins`, and the stable server's restart no longer copies the dev lane's mods
+- *Plugins load from the fixed chat-plugins folder*: Claude Code loads every cdd plugin from one fixed folder per plugin, `~/.cdd/chat-plugins/{name}`, which each install and repin points at the approved lane's published folder, never from Claude Code's own plugin cache, so a repin and a reload of the plugins reach every chat
+- *Queue keeps only work*: a question, an answer or a comment is answered in the chat and never queued; a message the person sends creates no card unless it is work, filed under its goal or kept as a card with a clean title
+- *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
+- *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
+
+**Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
+
+- *Chat UI defects*: every defect on the list fixed (`.sessions/_complete/chat-ui-defects/`)
+- *Install failure themes*: the locked mod file, the missing project header and the held adapter folders (`.sessions/_complete/install-failure-themes/`)
+- *Break module dependency cycles*: no module import cycle left (`.sessions/_complete/break-module-dependency-cycles/`)
+- *Review end-to-end screens against the previous run*: built on the e2e-testing ticket, all but the run history (*Read Earlier E2E Runs*, whose writer no run calls yet); moved on 2026-11-24 (`.sessions/_complete/review-end-to-end-screens-against-the-previous-run/`)
+- *Link markdown steps to code through realizations*: a markdown When's realization links it to the model operations it names (`.sessions/_complete/link-markdown-steps-to-code-through-realizations/`)
+- *Nov 18 demo fixes*: board comments carry the fidelity's rules, the debug button stays in view, file links use the whole path, a plain folder offers only to create the git repository, the Files view opens without Bypass permissions, render saves beside its source, logs roll over at 4 MB, the bar's buttons ask for a skill in plain words, story maps take their shape from the sources, a whiteboard opens as a canvas, a new repository needs no reload, and a chat installs CDD when its folder lacks it
+
+### Increment 1: Draw Linked Models On The Canvas
+
+**Outcome:** from any story a person reaches its screen, its classes and its bounded context by clicking, and back, and every diagram matches its drawio layout.
+
+**Slicing notes:** `.sessions/_backlog/draw-linked-models-on-the-canvas.md`; depends on nothing, so it can run beside Sync Design Canvas With Production and Integrate Stories With The Canvas Explorer. The bounded context map is the first slice.
+
+**Stories in this increment:**
+
+- *Draw Arrows From Drawio Waypoints*
+- *Draw Bounded Context Map As An Artboard*
+- *Draw Domain Model As An Artboard*
+- *Draw Module Class Models As Artboards*
+- *Follow Links From A Context To Its Models*
+- *See The Classes A Scenario Touches*
+- *See The Stories That Exercise A Class*
+- *Mark Model Nodes That Fail Rules*
+
+### Increment 2: Decoupled And Synchronized UIs
 
 **Outcome:** every UI runs on its own and follows the UI chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
 
@@ -457,7 +517,7 @@ section: body
 - *Open Edit And Delete File Comment*
 - *Send File Comments To Chat*
 
-### Increment 4: Graph And Model Shaped UI Components
+### Increment 3: Graph And Model Shaped UI Components
 
 **Outcome:** the apps draw each node through UI components shaped by the practice model, generated for the Stories practice first.
 
@@ -472,7 +532,7 @@ section: body
 - *Edit DDD Node In Practice Explorer*
 - *Edit BDD Node In Practice Explorer*
 
-### Increment 5: Edit And Search Context Using Graph Tools
+### Increment 4: Edit And Search Context Using Graph Tools
 
 **Outcome:** every action edits, searches and checks its output through the graph tools instead of templates, for every practice.
 
@@ -492,7 +552,7 @@ section: body
 - *Edit Clean Engineering Graph*
 - *Edit BDD Graph*
 
-### Increment 6: Simplify And Consolidate Guideline Logic And Structure
+### Increment 5: Simplify And Consolidate Guideline Logic And Structure
 
 **Outcome:** every practice guideline is moved onto the new structure and installed from it, with base UI components for each practice.
 
@@ -511,7 +571,7 @@ section: body
 - *Generate Base UI Components For Clean Engineering Practice*
 - *Generate Base UI Components For BDD Practice*
 
-### Increment 7: Robust Guideline Builder
+### Increment 6: Robust Guideline Builder
 
 **Outcome:** a person builds a guideline from context, schema, rules, formats and code, and improves it from examples and the errors they show.
 
@@ -533,136 +593,7 @@ section: body
 - *Add Examples From Existing Work*
 - *Correct Guideline From Identified Errors*
 
-### Increment 8: Customize Board Workflow
-
-**Outcome:** a team shapes the board's stages, policies, steps and test strategy to its own way of working.
-
-**Slicing notes:** board-enhancements "Workflow Enhancements"; it changes the board's own structure, so it comes after the board is finished.
-
-**Stories in this increment:**
-
-- *Add Swim Lane*
-- *Remove Swim Lane*
-- *Display Swim Lanes*
-- *Add And Remove Swim Lanes Through Board Tools*
-- *Move Ticket Into Swim Lane*
-- *Create Lane Branch With Lane*
-- *Open Ticket Session On Lane Branch*
-- *Merge Ticket Into Lane Branch When It Leaves Lane*
-- *Record Lane Work In Lane File*
-- *Create Ready For Hardening Child Ticket*
-- *Harden Lane By Moving Parent To Hardening*
-- *Customize Workflow Stages*
-- *Write Column Policies*
-- *Collapse Column Policies*
-- *Configure Todo List*
-- *Display Work Type Flows On Board*
-- *Display Board From Customized Workflow*
-- *Move Ticket Along Customized Workflow*
-- *Approve Ticket Out Of Human Review Column*
-- *Track Ticket Status Through Workflow*
-- *Show Stage Practices From Customized Workflow*
-- *Choose Testing Strategy*
-- *Toggle Sub Agents*
-
-### Increment 9: Enter Commands Faster
-
-**Outcome:** a person types a CDD command with the actions, practices, fidelities and formats offered as they go, and the chat proposes the next command and captures handoffs, corrections and decisions.
-
-**Slicing notes:** mod-ideas build order 2, command entry and autocomplete; Choose Format sits here because a format is one of the command's parameters. Suggest The Next Step (mod-ideas build order 3) merged in on 2026-11-23.
-
-**Stories in this increment:**
-
-- *Autocomplete CDD Commands*
-- *Show Command Argument Hints*
-- *Display Action Before Fidelity Dots*
-- *Add Comment To Sent Command*
-- *Announce CDD Tool Calls*
-- *Suggest Next Command*
-- *Write Handoff When Session Ends*
-- *Display Latest Session Handoff*
-- *Offer Correction Log Entry*
-- *Offer Decision Record*
-
-### Increment 10: Author Story Maps
-
-**Outcome:** the Story UI editor gets its own remaining stories: dashboard, nested lanes, the node inspector, save history, real-time sessions and AI story changes.
-
-**Slicing notes:** requested on 2026-11-06: the Author Story Maps stories move out of Fully Integrated App Flow into an increment of their own, right after it.
-
-**Stories in this increment:**
-
-- *Test Story UI Editor On Session Story Map*
-- *Recover Workspace View State*
-- *Share Real-Time Story Map Session*
-- *Change Story Map With AI*
-- *Start Ticket Session From Increment*
-- *Show Increment Ticket In Story UI*
-- *Switch Story Map To Screen Frames View*
-- *Show Screen Frame Under Each Story* (built in the design canvas explorer only, not in the Story UI)
-- *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
-- *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
-
-### Increment 11: Finish File Manager
-
-**Outcome:** the Files app shows a session's generated work: files and folders or the graph, filtered like the files, opening and comparing several files, with comments sent to the chat.
-
-**Slicing notes:** what File Manager Complete still lacks after its built stories moved to Built - File Manager on 2026-11-23: saving an edited file, Fix and the live violation counts in the chat bar and board, a spec on a session's files, and the draw.io Source tab and shape marks. the file-manager chat's work, the Review Generated Work In File Viewer epic.
-
-**Stories in this increment:**
-
-- *Save Edited File*
-- *Fix Graph Violations From Chat Bar*
-- *Count Session Violations From Live Graph*
-- *Count Fidelity Violations From Live Graph*
-- *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
-- *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
-
-### Increment 12: Repair Guidance From Mistakes
-
-**Outcome:** a violation is traced back to the guidance that let it happen and that guidance is fixed, a mistake and its correction are captured as a regression example, and a failed example becomes a new named rule, so each error makes every later run better.
-
-**Slicing notes:** the person, 2026-11-11: repair is not built yet, so it is taken out of Built Today and planned as its own increment.
-
-**Stories in this increment:**
-
-- *Repair Guidance Behind Violation*
-- *Improve Guidance From Mistake*
-- *Add Rule From Failed Example*
-
-### Increment 13: Defect Fixing
-
-**Outcome:** the small fixes made on the release-1-2-fixes branch reach the 1.2 release: a whiteboard render ends with its board in Claude, each lane keeps its own mods, every chat loads the plugins of the approved lane, and the prompt queue holds only work, with its robots matching the chat's own background tasks.
-
-**Slicing notes:** the one increment for small tickets, so a defect fix never gets an increment of its own. These tickets were fixed on 2026-11-24 on the release-1-2-fixes branch and join Increment 0, Built, when that branch is merged into main for 1.2.
-
-**Tickets in this increment:**
-
-- *Whiteboard render creates its Claude board*: a whiteboard render finishes by creating its board in Claude, and the `.whiteboard` file keeps the board's address in its own board field
-- *Issue 105, one marketplace per lane*: each lane publishes its mods into its own marketplace only, so a dev-lane install or server restart no longer writes the stable lane's `~/.cdd/claude-plugins`, and the stable server's restart no longer copies the dev lane's mods
-- *Plugins load from the fixed chat-plugins folder*: Claude Code loads every cdd plugin from one fixed folder per plugin, `~/.cdd/chat-plugins/{name}`, which each install and repin points at the approved lane's published folder, never from Claude Code's own plugin cache, so a repin and a reload of the plugins reach every chat
-- *Queue keeps only work*: a question, an answer or a comment is answered in the chat and never queued; a message the person sends creates no card unless it is work, filed under its goal or kept as a card with a clean title
-- *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
-- *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
-
-### Increment 14: Draw Linked Models On The Canvas
-
-**Outcome:** from any story a person reaches its screen, its classes and its bounded context by clicking, and back, and every diagram matches its drawio layout.
-
-**Slicing notes:** `.sessions/_backlog/draw-linked-models-on-the-canvas.md`; depends on nothing, so it can run beside Sync Design Canvas With Production and Integrate Stories With The Canvas Explorer. The bounded context map is the first slice.
-
-**Stories in this increment:**
-
-- *Draw Arrows From Drawio Waypoints*
-- *Draw Bounded Context Map As An Artboard*
-- *Draw Domain Model As An Artboard*
-- *Draw Module Class Models As Artboards*
-- *Follow Links From A Context To Its Models*
-- *See The Classes A Scenario Touches*
-- *See The Stories That Exercise A Class*
-- *Mark Model Nodes That Fail Rules*
-
-### Increment 15: Complete Graph-First Architecture
+### Increment 7: Complete Graph-First Architecture
 
 **Outcome:** a practice is built from one graph definition, every app shows its nodes through the node kind's own component, every change to a node goes through the graph tools and is recorded, and code, documents and TypeScript components are generated from the nodes.
 
