@@ -715,3 +715,11 @@
 2026-12-06T20:18:05Z tool story-map.show
 2026-12-06T20:19:41Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-17506
 2026-12-06T20:19:56Z story map show writes nothing: ids given in memory, saved by the first edit; Story UI reads once at a time (card 5fc0a8decc59)
+2026-12-06T20:20:49Z error story-map.show C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 914 no-chat
+2026-12-06T20:20:55Z tool story-map.show
+2026-12-06T20:20:55Z tool story-map.show
+2026-12-06T20:20:55Z tool story-map.show
+2026-12-06T20:20:57Z tool story-map.show
+2026-12-06T20:20:58Z tool story-map.show
+2026-12-06T20:21:00Z tool story-map.show
+2026-12-06T20:21:33Z Story UI: Unassigned band folds up in the Increments view (card e0a0de056efe)

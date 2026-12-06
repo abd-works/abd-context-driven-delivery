@@ -378,6 +378,11 @@ describe('a story map folded on the page', () => {
     await opened()
     fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
   }
+  // The checkout flow, one of whose stories no increment delivers, shown by increments.
+  const openedWithUnassigned = async () => {
+    await openedPage({ '/show': CHECKOUT_FLOW }, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
 
   describe('with an increment folded up', () => {
     it('should hide the stories the increment delivers', async () => {
@@ -391,6 +396,33 @@ describe('a story map folded on the page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
       fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
       expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should leave the other increments unfolded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Trace Story Through Artifacts').length).toBe(1)
+    })
+  })
+
+  describe('with the unassigned stories folded up', () => {
+    it('should hide the stories no increment delivers', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold band Unassigned' }))
+      expect(screen.queryAllByText('Trace Story Through Artifacts')).toEqual([])
+    })
+
+    it('should keep showing the stories an increment delivers', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold band Unassigned' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should show them again when unfolded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold band Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold band Unassigned' }))
+      expect(screen.getAllByText('Trace Story Through Artifacts').length).toBe(1)
     })
   })
 

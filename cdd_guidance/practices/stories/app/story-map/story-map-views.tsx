@@ -667,6 +667,8 @@ function FoldButton({ kind, name, isFolded, onToggle, glyphs }: { kind: string; 
     </button>
   );
 }
+// The fold key of the band of stories no increment delivers, which folds up like an increment in the Increments view.
+const UNASSIGNED = 'unassigned';
 const SIDEWAYS: [string, string] = ['◂', '▸'];
 const UPWARDS: [string, string] = ['▾', '▸'];
 
@@ -1107,6 +1109,7 @@ export function StoryHierarchyView({
               </div>,
             ];
           }
+          if (showIncrements && folded.has(UNASSIGNED)) return [];
           return sub.stories
             // Increment-assigned Stories only move down to an Increment row once
             // Increment View is actually rendering one for them — otherwise they'd
@@ -1133,6 +1136,7 @@ export function StoryHierarchyView({
             if (story && increment) edit(() => increment.stopDelivering(story));
           }}
         >
+          <FoldButton kind="band" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleFold(UNASSIGNED)} glyphs={UPWARDS} />
           ↑ Unassigned — drop here to remove from increment
         </div>
       )}
