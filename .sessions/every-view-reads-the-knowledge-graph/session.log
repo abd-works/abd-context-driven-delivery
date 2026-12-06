@@ -3115,3 +3115,8 @@
 2026-12-05T23:48:31Z tool prompt-queue.show 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4728
 2026-12-05T23:57:44Z tool prompt-queue.show 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4728
 2026-12-05T23:57:45Z tool prompt-queue.is_only_talk 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4736
+2026-12-05T23:58:39Z error ticket.close C:\dev\abd-context-driven-delivery\.sessions\every-view-reads-the-knowledge-graph\session.err 1 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4766
+2026-12-05T23:58:57Z tool prompt-queue.show 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4804
+2026-12-05T23:59:06Z tool prompt-queue.show 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4804
+2026-12-05T23:59:07Z tool prompt-queue.is_only_talk 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4807
+2026-12-05T23:59:22Z tool prompt-queue.show 0c576fc2-6a0c-40eb-b501-45e167071054 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-every-view-reads-the-kno\0c576fc2-6a0c-40eb-b501-45e167071054.jsonl 1-4838
