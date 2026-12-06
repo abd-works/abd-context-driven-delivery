@@ -375,18 +375,6 @@ Observed (exploratory-testing round 3, defects r3-rivet-10, r3-sparky-10, r3-spa
 
 Observed: `/satisfy` validates, fixes every reported violation in the artifact, and validates again until it passes (`actions/satisfy`).
 
-### (S) Agent --> Repair Guidance Behind Violation <!-- id:st-abwddz -->
-
-Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): `/repair` fixes why the practice produced the violation, in its context, example, template or scanner, rather than the artifact alone, and waits for approval (`actions/improvement`).
-
-### (S) Agent --> Improve Guidance From Mistake <!-- id:st-vrpo57 -->
-
-Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): `/improve` logs the mistake and the correction, runs repair, and captures a regression example so the same failure does not come back (`catalog/workflow.md` Scenario 4).
-
-### (S) Agent --> Add Rule From Failed Example <!-- id:st-y1xo0a -->
-
-Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): validate adds a named rule from an example that failed, so the next validation catches the same mistake (`actions/validate` purpose).
-
 ### (S) Agent --> Check A Class's Members Are Gathered By Concept <!-- id:st-hgosw3 -->
 
 Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): a Clean Engineering model rule, working name `gather-members-by-concept`: the graph finds a class with exactly one concept heading and a concept with no members; a judge checks each concept's name against the class's responsibility bullets. Today grouping by concept is guidance only (`clean_engineering.md`, model Guidance).
@@ -440,6 +428,18 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
 ## (E) Improve Practice Based On Corrections <!-- id:ep-suqeq9 -->
+
+### (S) Agent --> Repair Guidance Behind Violation <!-- id:st-abwddz -->
+
+Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: not built yet): `/repair` fixes why the practice produced the violation, in its context, example, template or scanner, rather than the artifact alone, and waits for approval (`actions/improvement`).
+
+### (S) Agent --> Improve Guidance From Mistake <!-- id:st-vrpo57 -->
+
+Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: not built yet): `/improve` logs the mistake and the correction, runs repair, and captures a regression example so the same failure does not come back (`catalog/workflow.md` Scenario 4).
+
+### (S) Agent --> Add Rule From Failed Example <!-- id:st-y1xo0a -->
+
+Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: not built yet): validate adds a named rule from an example that failed, so the next validation catches the same mistake (`actions/validate` purpose).
 
 ### (S) Person --> Generate Guideline Examples <!-- id:st-d3pb5i -->
 
