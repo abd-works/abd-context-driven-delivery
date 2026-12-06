@@ -83,6 +83,8 @@ The IDE and folder a checkout last installed into, kept in one file beside the i
 ------
 + saved: dict[str, Any]
 ----
++ target_in(repo: Path, dev_lane: bool = False): InstallTarget
+	// the folder last installed into when it is in repo's project, else repo's own recorded IDE folder
 + remember(target: InstallTarget): None
 + hand_over_to(record: InstallRecord): None
 	-> InstallRecord.adopt

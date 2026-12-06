@@ -175,3 +175,57 @@ with description("the folder a checkout last installed into") as self:
             record.save()
             self.last.hand_over_to(record)
             expect(record.saved["installed_files"]).to(equal([]))
+
+
+with description("the folder a plain install goes to") as self:
+    with before.each:
+        self.kept = Path(tempfile.mkdtemp(prefix="last-install-"))
+        self.last = LastInstall(self.kept / InstallRecord.NAME)
+        # The checkout and another project, outside the temporary folder, as a person's are; created and removed here.
+        self.sandbox = Path.home() / f".cdd-last-install-spec-{self.kept.name}"
+        self.checkout = self.sandbox / "cdd"
+        self.other_project = self.sandbox / "other-project"
+        self.checkout.mkdir(parents=True)
+        self.other_project.mkdir()
+
+    with after.each:
+        shutil.rmtree(self.kept, ignore_errors=True)
+        shutil.rmtree(self.sandbox, ignore_errors=True)
+
+    def _install_into(self, ide: str, folder: Path) -> None:
+        """An install of the checkout into folder for ide: its record in the folder, and the folder remembered."""
+        target = InstallTarget(IdeLayout(ide), folder)
+        InstallRecord(target).save()
+        self.last.remember(target)
+
+    with context("before any install"):
+        with it("should be the checkout's own folder for the default IDE"):
+            expect(self.last.target_in(self.checkout).path).to(equal(self.checkout / IdeLayout(IdeLayout.DEFAULT_IDE).folder_name))
+
+    with context("after an install into the checkout's own folder"):
+        with before.each:
+            self._install_into("Claude", self.checkout / ".claude")
+
+        with it("should be that folder"):
+            expect(self.last.target_in(self.checkout).path).to(equal(self.checkout / ".claude"))
+
+        with it("should be for its IDE"):
+            expect(self.last.target_in(self.checkout).layout.ide).to(equal("Claude"))
+
+    with context("after the checkout's own install for Claude, then an install into another project for Cursor"):
+        with before.each:
+            self._install_into("Claude", self.checkout / ".claude")
+            self._install_into("Cursor", self.other_project / ".cursor")
+
+        with it("should be the checkout's own folder, not the other project's"):
+            expect(self.last.target_in(self.checkout).path).to(equal(self.checkout / ".claude"))
+
+        with it("should be for the IDE the checkout was installed for, not the other project's"):
+            expect(self.last.target_in(self.checkout).layout.ide).to(equal("Claude"))
+
+    with context("after only an install into another project for Claude"):
+        with before.each:
+            self._install_into("Claude", self.other_project / ".claude")
+
+        with it("should be the checkout's own folder for the default IDE, since the other project's IDE says nothing about the checkout"):
+            expect(self.last.target_in(self.checkout).path).to(equal(self.checkout / IdeLayout(IdeLayout.DEFAULT_IDE).folder_name))
