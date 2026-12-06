@@ -5,6 +5,7 @@ from expects import be_empty, contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopWorkingCopy
+from cdd_guidance.practices.stories.model.modelled_areas import THROUGH_GIVENS_FACT
 
 _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
 _CHANGE_QUANTITY = "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md"
@@ -22,6 +23,14 @@ def _example_gaps(project: BookshopWorkingCopy) -> list[str]:
     """Each finding that an example shows no class, or nothing that retrieves it."""
     gaps = project.findings("conforms-to-schema")
     return [gap for gap in gaps if " has no demonstrates relationship " in gap or " has no retrievedUsing relationship " in gap]
+
+
+def _observed_through(project: BookshopWorkingCopy, step_name: str, file: str) -> dict[str, list[str]]:
+    """The examples the step called step_name in file observes, each with the Givens it observes it through, as its
+    ``observes`` edge keeps them; an empty list for an example its own text names."""
+    steps = [node for node in project.stories.nodes() if node.name == step_name and node.source.file == file]
+    edges = [edge for step in steps for edge in project.graph.edges.from_parent("observes", step)]
+    return {edge.child.name: edge.facts.get(THROUGH_GIVENS_FACT, []) for edge in edges}
 
 
 def _findings_on(project: BookshopWorkingCopy, file: str, words: str) -> list[str]:
@@ -108,6 +117,15 @@ with description("scenarios checked against the Stories rules") as self:
 
         with it("should have a Then that names no example observe those its story's Background names"):
             expect(self.project.observed_by("and the Cart total is *5*", _ADD_BOOK)).to(equal(["Tiny Tales", "empty cart"]))
+
+        with it("should mark each example a Then observes through a Given with the Givens that name it"):
+            expect(_observed_through(self.project, "and the Cart total is *5*", _ADD_BOOK)).to(equal({
+                "Tiny Tales": ["given the Bookshop sells ++Book++ ++Tiny Tales++"],
+                "empty cart": ["and the Customer has ++Cart++ ++empty cart++"],
+            }))
+
+        with it("should mark nothing on the example a Then's own text names"):
+            expect(_observed_through(self.project, 'then the Bookshop refuses with "Grand Atlas is out of stock"', _ADD_BOOK)["Grand Atlas"]).to(be_empty)
 
         with it("should find every Then of that sub-epic's scenarios observing an Example"):
             expect([found for found in self.project.findings(_THEN_RULE) if "Cart" in found]).to(be_empty)

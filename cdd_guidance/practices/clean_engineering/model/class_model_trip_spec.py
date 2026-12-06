@@ -10,6 +10,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model import DrawIOCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.json.json_class_model import JsonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
@@ -40,8 +41,152 @@ def _card_height(drawing: str, name: str) -> float:
 # The concepts Cart's members serve once a person gathered them under concept comments, each with the members it groups;
 # the constructor serves none. A member's name is written as each language spells it, so it is compared without case or
 # underscores.
-CART_CONCEPTS = [("Cart", ["customerid"]), ("Lines", ["lines", "add"]), ("Price", ["total"]), ("Placing the order", ["checkout"])]
+CART_CONCEPTS = [("Cart", ["customerid"]), ("Lines", ["lines", "add"]), ("Price", ["total"]), ("Placing the Order", ["checkout"])]
 
+
+# A Route whose driver a person set apart from the Stops above it with an empty `//` line, so it serves no concept.
+ROUTE = """# Transport
+
+### **Route** <<Entity>>
+
+- **Stops.** The Route visits stops.
+- **Timing.** The Route takes time.
+
++ Route(van: str)
+------
+
+// Stops
++ stops: list[str]
++ add_stop(stop: str): None
+
+//
++ driver: str
+
+// Timing
++ minutes: int
+"""
+ROUTE_CONCEPTS = [("Stops", ["stops", "addstop"]), ("Timing", ["minutes"])]
+
+
+# A Route whose driver and reassign a person set after a `----` between Stops and Timing, outside every group.
+ROUTE_APART = """# Transport
+
+### **Route** <<Entity>>
+
+- **Stops.** The Route visits stops.
+- **Timing.** The Route takes time.
+
++ Route(van: str)
+------
+
+// Stops
++ stops: list[str]
++ add_stop(stop: str): None
+----
++ driver: str
++ reassign(driver: str): None
+
+// Timing
++ minutes: int
+"""
+
+
+def _members_of(model, name: str) -> list:
+    """The class name's properties then its operations, each with the concept it serves, in the order the model holds them."""
+    oclass = next(oclass for module in model.modules for oclass in module.classes if oclass.name == name)
+    return [(member.name.replace("_", "").lower(), member.concept.name if member.concept else None)
+            for member in [*oclass.properties, *oclass.operations] if member.name != name]
+
+
+ROUTE_APART_MEMBERS = [("stops", "Stops"), ("driver", None), ("minutes", "Timing"), ("addstop", "Stops"), ("reassign", None)]
+
+
+# A Parcel whose Weighing comment a person set apart from its member with a blank line, in each language.
+PARCEL = {
+    "python": """class Parcel:
+    \"\"\"A parcel.\"\"\"
+
+    def __init__(self, id: str) -> None:
+        self.id = id
+
+    def name(self) -> str:
+        return ""
+
+    # concept: Weighing
+
+    def weigh(self) -> int:
+        return 0
+
+    # concept: Labelling
+    def print_label(self) -> str:
+        return ""
+""",
+    "typescript": """export class Parcel {
+  constructor(public id: string) {}
+
+  name(): string {
+    return "";
+  }
+
+  // concept: Weighing
+
+  weigh(): number {
+    return 0;
+  }
+
+  // concept: Labelling
+  printLabel(): string {
+    return "";
+  }
+}
+""",
+}
+PARCEL_CONCEPTS = [("Weighing", ["weigh"]), ("Labelling", ["printlabel"])]
+
+
+# A Shelf whose Stock concept a person wrote a second time as stock: one concept, written in two spellings.
+SHELF = """# Store
+
+### **Shelf** <<Entity>>
+
+- **Stock.** The Shelf counts what it holds.
+- **Placing.** The Shelf sits in an aisle.
+
++ Shelf(aisle: str)
+------
+
+// Stock
++ count: int
++ restock(amount: int): None
+
+// Placing
++ aisle: str
+
+// stock
++ low_mark: int
++ is_low(): bool
+"""
+# Each concept of the Shelf with the members it groups, whichever order a format writes them in within the group.
+SHELF_CONCEPTS = [("Stock", ["count", "islow", "lowmark", "restock"]), ("Placing", ["aisle"])]
+
+
+def _groups_of(model, name: str) -> list:
+    """Each concept of the class name in model, with the names of the members it groups in alphabetical order."""
+    return [(concept, sorted(members)) for concept, members in _concepts_of(model, name)]
+SHELF_PYTHON = """class Shelf:
+    \"\"\"A shelf.\"\"\"
+
+    def __init__(self, aisle: str) -> None:
+        self.aisle = aisle
+
+    # concept: Stock
+    def restock(self, amount: int) -> None:
+        pass
+
+    # concept: stock
+    def is_low(self) -> bool:
+        return False
+"""
 
 def _concepts_of(model, name: str) -> list:
     """Each concept of the class name in model, with the names of the members it groups."""
@@ -90,7 +235,7 @@ with description("a class model rendered to markdown") as self:
                 "+ << composition >> lines: list[CartLine]", "\n// Lines\n+ << composition >> lines: list[CartLine]", 1).replace(
                 "----\n+ add(book: Book, quantity: int): CartLine", "+ add(book: Book, quantity: int): CartLine", 1).replace(
                 "+ total(): int\n", "\n// Price\n+ total(): int\n", 1).replace(
-                "+ check_out(payment: Payment): Order", "\n// Placing the order\n+ check_out(payment: Payment): Order", 1)
+                "+ check_out(payment: Payment): Order", "\n// Placing the Order\n+ check_out(payment: Payment): Order", 1)
 
         with it("should write the comments back from its drawing, over the markdown the drawing was made from"):
             drawing = self.practice.render("drawio", self.written, source="markdown").content
@@ -133,13 +278,13 @@ with description("a class model rendered to markdown") as self:
         with it("should draw each concept once on its whiteboard card, its properties then its operations, with no dashes between them"):
             board = self.practice.render("whiteboard", self.written, source="markdown").content
             card = _card_text(board, "Cart")
-            expect([card.count(f"concept: {name}") for name in ("Cart", "Lines", "Price", "Placing the order")]).to(equal([1, 1, 1, 1]))
+            expect([card.count(f"concept: {name}") for name in ("Cart", "Lines", "Price", "Placing the Order")]).to(equal([1, 1, 1, 1]))
             expect(card).to(contain("// concept: Lines\n+ lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
             expect(card).not_to(contain("– – –\n+ add"))
 
         with it("should put a blank line before each concept on its whiteboard card"):
             card = _card_text(self.practice.render("whiteboard", self.written, source="markdown").content, "Cart")
-            expect([card.count(f"\n\n// concept: {name}\n") for name in ("Cart", "Lines", "Price", "Placing the order")]).to(equal([1, 1, 1, 1]))
+            expect([card.count(f"\n\n// concept: {name}\n") for name in ("Cart", "Lines", "Price", "Placing the Order")]).to(equal([1, 1, 1, 1]))
 
         with it("should part each concept of its properties from the one above it with a blank line on its drawing"):
             card = _drawing_card(self.practice.render("drawio", self.written, source="markdown").content, "Cart").get("value")
@@ -147,7 +292,7 @@ with description("a class model rendered to markdown") as self:
 
         with it("should part each concept of its operations from the one above it with a blank line on its drawing"):
             card = _drawing_card(self.practice.render("drawio", self.written, source="markdown").content, "Cart").get("value")
-            expect(card).to(contain("CartLine<br/><br/>// concept: Price<br/>+ total(): int<br/><br/>// concept: Placing the order<br/>+ check_out"))
+            expect(card).to(contain("CartLine<br/><br/>// concept: Price<br/>+ total(): int<br/><br/>// concept: Placing the Order<br/>+ check_out"))
 
         with it("should draw its drawing's card tall enough for the concept lines and the blank lines between them"):
             plain = _card_height(self.practice.render("drawio", _model("ordering"), source="markdown").content, "Cart")
@@ -158,7 +303,7 @@ with description("a class model rendered to markdown") as self:
             cart = next(oclass for module in WhiteboardCleanEngineeringModel().parse(board).modules for oclass in module.classes if oclass.name == "Cart")
             expect([(prop.name, prop.concept.name) for prop in cart.properties]).to(equal([("customer_id", "Cart"), ("lines", "Lines")]))
             expect([(op.name, op.concept.name) for op in cart.operations if op.name != "Cart"]).to(
-                equal([("add", "Lines"), ("total", "Price"), ("check_out", "Placing the order")]))
+                equal([("add", "Lines"), ("total", "Price"), ("check_out", "Placing the Order")]))
 
         with it("should hold Cart's concepts, grouping the same members, in each format read back"):
             read = {
@@ -183,6 +328,73 @@ with description("a class model rendered to markdown") as self:
 
         with it("should write no concept comment in its code"):
             expect(self.practice.render("python", self.written, source="markdown").content).not_to(contain("concept: Cart"))
+
+        with it("should write the file as the person wrote it from its drawing, which draws no concept"):
+            drawing = self.practice.render("drawio", self.written, source="markdown").content
+            expect(self.practice.render("markdown", drawing, source="drawio").content).to(equal(self.written))
+
+        with it("should write the file as the person wrote it from its whiteboard, which draws no concept"):
+            board = self.practice.render("whiteboard", self.written, source="markdown").content
+            expect(self.practice.render("markdown", board, source="whiteboard").content).to(equal(self.written))
+
+    with context("whose member a person set apart under an empty concept line between two groups"):
+        with before.each:
+            self.written = ROUTE
+
+        with it("should read the member as serving no concept"):
+            expect(_concepts_of(MarkdownCleanEngineeringModel().parse(self.written), "Route")).to(equal(ROUTE_CONCEPTS))
+
+        with it("should hold the same concepts in each format read back"):
+            formats = ("drawio", "whiteboard", "json", "python", "typescript", "sketch")
+            held = {
+                name: _concepts_of(MarkdownCleanEngineeringModel().parse(self.practice.render(
+                    "markdown", self.practice.render(name, self.written, source="markdown").content, source=name).content), "Route")
+                for name in formats
+            }
+            expect(held).to(equal({name: ROUTE_CONCEPTS for name in formats}))
+
+    with context("whose members a person set after a ---- between two groups, outside every group"):
+        with before.each:
+            self.written = ROUTE_APART
+
+        with it("should read the members as serving no concept, where they are written"):
+            expect(_members_of(MarkdownCleanEngineeringModel().parse(self.written), "Route")).to(equal(ROUTE_APART_MEMBERS))
+
+        with it("should keep them where they are written, serving no concept, in each format read back"):
+            formats = ("drawio", "whiteboard", "json", "python", "typescript", "sketch")
+            held = {
+                name: _members_of(MarkdownCleanEngineeringModel().parse(self.practice.render(
+                    "markdown", self.practice.render(name, self.written, source="markdown").content, source=name).content), "Route")
+                for name in formats
+            }
+            expect(held).to(equal({name: ROUTE_APART_MEMBERS for name in formats}))
+
+    with context("whose card writes one concept twice, in spellings that differ only in case"):
+        with before.each:
+            self.written = SHELF
+
+        with it("should read both spellings as one concept, under the spelling written first"):
+            expect(_groups_of(MarkdownCleanEngineeringModel().parse(self.written), "Shelf")).to(equal(SHELF_CONCEPTS))
+
+        with it("should hold the one concept in each format read back"):
+            formats = ("drawio", "whiteboard", "json", "python", "typescript", "sketch")
+            held = {
+                name: _groups_of(MarkdownCleanEngineeringModel().parse(self.practice.render(
+                    "markdown", self.practice.render(name, self.written, source="markdown").content, source=name).content), "Shelf")
+                for name in formats
+            }
+            expect(held).to(equal({name: SHELF_CONCEPTS for name in formats}))
+
+    with context("whose card was written before concepts, with its notes at the start of the line under their members"):
+        with before.each:
+            self.written = _model("ordering").replace("\n\t// ", "\n// ")
+
+        with it("should write the card back from its code with its ---- and no concept"):
+            for language in ("python", "typescript", "json"):
+                code = self.practice.render(language, self.written, source="markdown").content
+                back = self.practice.render("markdown", code, source=language).content
+                cart = back[back.index("Cart <<Aggregate Root>>"):back.index("CartLine <<")]
+                expect((language, "----" in cart, "\n// " in cart)).to(equal((language, True, False)))
 
     with context("from its whiteboard, over the markdown the whiteboard was made from"):
         with before.each:
@@ -272,3 +484,43 @@ with description("a class model rendered to code") as self:
 
         with it("should keep the relationship written on a property"):
             expect(self.python).to(contain("    # << composition >>\n    lines: list[CartLine]"))
+
+    with context("a second time, through the markdown its code was rendered to"):
+        with before.each:
+            self.trips = {}
+            for language in ("python", "typescript"):
+                text = _model("ordering")
+                for _trip in (1, 2):
+                    code = self.practice.render(language, text, source="markdown").content
+                    text = self.practice.render("markdown", code, source=language).content
+                self.trips[language] = code
+
+        with it("should declare every class of the model in Python"):
+            expect(self.trips["python"]).to(contain("class Cart:", "class CartLine:", "class Order:", "class Payment:"))
+
+        with it("should declare every class of the model in TypeScript"):
+            expect(self.trips["typescript"]).to(contain("class Cart ", "class CartLine ", "class Order ", "class Payment "))
+
+        with it("should write no class heading as a comment"):
+            expect(self.trips["python"] + self.trips["typescript"]).not_to(contain("=== ##"))
+
+    with context("read from code whose concept comments name one concept in spellings that differ only in case"):
+        with it("should read both spellings as one concept"):
+            expect(_concepts_of(PythonCleanEngineeringModel().parse(SHELF_PYTHON), "Shelf")).to(
+                equal([("Stock", ["restock", "islow"])]))
+
+    with context("read from code whose concept comment a person set apart from its member with a blank line"):
+        with before.each:
+            self.models = {
+                "python": PythonCleanEngineeringModel().parse(PARCEL["python"]),
+                "typescript": TypeScriptCleanEngineeringModel().parse(PARCEL["typescript"]),
+            }
+
+        with it("should group the member under the concept the comment names, and keep the class's other concepts"):
+            expect({language: _concepts_of(model, "Parcel") for language, model in self.models.items()}).to(
+                equal({"python": PARCEL_CONCEPTS, "typescript": PARCEL_CONCEPTS}))
+
+        with it("should write both concepts in the markdown rendered from it"):
+            written = {language: _concepts_of(MarkdownCleanEngineeringModel().parse(
+                self.practice.render("markdown", PARCEL[language], source=language).content), "Parcel") for language in PARCEL}
+            expect(written).to(equal({"python": PARCEL_CONCEPTS, "typescript": PARCEL_CONCEPTS}))

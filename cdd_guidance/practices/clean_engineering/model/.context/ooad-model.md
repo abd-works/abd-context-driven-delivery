@@ -184,7 +184,7 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 + load_property(source: Property): Property
 + load_operation(source: Operation): Operation
 + concept_named(name: str): Concept
-	// the class's concept of that name, made the first time a member a format reads names it, so every format's reader makes the same concepts
+	// the class's concept of that name, whatever its case, made the first time a member a format reads names it, so every format's reader makes the same concepts
 + clone(): OoadClass
 + as_record(): dict
 
@@ -202,13 +202,19 @@ Where each relationship drawn from a class lands (`base_class_model.py`), which 
 
 ## Concept : OoadNode
 
-The part of a class's responsibility some of its members serve, named as the class's responsibility bullet names it: a `// Lines` line on a class card, a `concept: Lines` comment in a drawing, a board, JSON and code. It groups those members; they stay the class's own, with their nodes and the edges that reach them, so a step that invokes an operation reaches it whether or not it serves a concept. DDD's building blocks are classes, so an Entity or an Aggregate Root holds concepts the same way.
+The part of a class's responsibility some of its members serve, named as the class's responsibility bullet names it, in title case with its short words small (`Placing the Order`): a `// Lines` line on a class card, a `concept: Lines` comment in a drawing, a board, JSON and code. It groups those members; they stay the class's own, with their nodes and the edges that reach them, so a step that invokes an operation reaches it whether or not it serves a concept. DDD's building blocks are classes, so an Entity or an Aggregate Root holds concepts the same way.
 
 + Concept(name: str, sequential_order: int = 0)
 ------
 + members: list[Property | Operation]
 	// aggregation: the members that serve it, its class's properties then its operations, in the class's order
++ also_written_as: list[str]
+	// each other spelling its file wrote its name in, differing only in case, which gather-members-by-concept reports
 ----
++ names(name: str): bool
+	// whether name names it, whatever its case
++ written_as(name: str): None
+	// its file wrote it as name here; another spelling joins also_written_as
 + group(member: Property | Operation): None
 	// the member serves this concept from now on, and no other
 + clone(): Concept
@@ -235,6 +241,8 @@ The part of a class's responsibility some of its members serve, named as the cla
 	// a derived property can ask collaborators for its value, written under it as -> Sessions.saved
 + concept: Concept | None
 	// the concept of its class it serves; none for the class's identity, written before the first concept
++ outside_groups: bool
+	// whether a person wrote it after a concept's members while it serves none: it keeps that place, and gather-members-by-concept reports it
 + << composition >> arrow: FieldArrow
 	// made once: the relationship arrow it stands for
 ----
@@ -282,6 +290,8 @@ The relationship arrow a property stands for (`property.py`), which the property
 	// the name of the class that holds this operation
 + concept: Concept | None
 	// the concept of its class it serves; none when its class gathers its members under no concept
++ outside_groups: bool
+	// whether a person wrote it after a concept's members while it serves none: it keeps that place, and gather-members-by-concept reports it
 + is_property: bool
 	// a getter: the operation its class shows as a property, so its kind is `Property`
 + value_type: str

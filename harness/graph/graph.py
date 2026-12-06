@@ -299,6 +299,10 @@ class Source:
         return "\n".join(lines[max(0, self.start_line - 1) : self.end_line])
 
 
+# What a node answers for a fact its parsed object does not keep, so the object's value is read only once.
+_NOT_HELD = object()
+
+
 class Node:
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
@@ -380,8 +384,10 @@ class Node:
         node no practice holds yet has only the ancestors its parser gave it."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
-            if node._holds_attribute(key):
-                return getattr(node, key)
+            # Read once: a fact the parsed object keeps may be a property it works out each time it is read.
+            held = getattr(node, key, _NOT_HELD) if key in node.graph_facts else _NOT_HELD
+            if held is not _NOT_HELD:
+                return held
             if key in node.data:
                 return node.data[key]
             visited.add(id(node))
@@ -1216,6 +1222,7 @@ class PracticeRuleRun:
     def __init__(self, part: PracticeNodes) -> None:
         self._part = part
         self._schemas: dict[tuple[GraphOverlay, ...], PracticeSchema] = {}
+        self._checks: dict[tuple[GraphOverlay, ...], GraphChecks] = {}
 
     @property
     def schema(self) -> PracticeSchema:
@@ -1232,8 +1239,13 @@ class PracticeRuleRun:
     @property
     def checks(self) -> GraphChecks:
         """The graph rules the practice checks in this graph, by slug: its own and those the graph's pattern overlays
-        add to it."""
-        return self._part.graph.applied_patterns.checks_of(self._part.practice)
+        add to it, merged the first time for each set of overlays and kept here, since every node of the practice asks."""
+        applied = self._part.graph.applied_patterns
+        overlays = applied.overlays_for(self._part.practice)
+        checks = self._checks.get(overlays)
+        if checks is None:
+            checks = self._checks[overlays] = applied.checks_of(self._part.practice)
+        return checks
 
     @property
     def rule_labels(self) -> list[str]:

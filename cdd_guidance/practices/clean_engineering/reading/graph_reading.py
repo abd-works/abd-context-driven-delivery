@@ -283,11 +283,14 @@ class CodeIndex:
         return next((node for node in self.classes_named(owner) if node.source.file == member.source.file), None)
 
     def constructors_of(self, declared: Node) -> list[Node]:
-        """The constructor the class declared writes; none when it writes none."""
-        return [
-            member for constructor in sorted(CONSTRUCTOR_NAMES) for member in self.members_named(constructor)
-            if member.type == "Operation" and member.get_fact("owner") == declared.name and member.source.file == declared.source.file
+        """The constructor the class declared writes; none when it writes none. It is found among the operations the
+        class owns (``operations_of``), not among every constructor the code declares, which a class's lookup would read
+        again for each class."""
+        own = [
+            member for member in self.operations_of(declared)
+            if member.name in CONSTRUCTOR_NAMES and member.get_fact("owner") == declared.name and member.source.file == declared.source.file
         ]
+        return sorted(own, key=lambda member: member.name)
 
     def operations_of(self, declared: Node) -> list[Node]:
         """The operations the class declared owns, in the order the read added them."""

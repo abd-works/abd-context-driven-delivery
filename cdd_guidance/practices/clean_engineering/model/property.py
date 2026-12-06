@@ -75,7 +75,7 @@ _STEREOTYPE_NOTE = re.compile(r"^<<\s*(composition|aggregation|association)\s*>>
 
 class Property(InvariantHolder, OoadNode):
     _semantic_type_name = "Property"
-    graph_facts = ("owner", "value_type", "card_line", "card_notes", "description", "is_static")
+    graph_facts = ("owner", "value_type", "card_line", "card_notes", "description", "is_static", "outside_groups")
 
     def __init__(self, name: str, sequential_order: int = 0, type_hint: str = "") -> None:
         super().__init__(name, sequential_order)
@@ -95,6 +95,9 @@ class Property(InvariantHolder, OoadNode):
         # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none for the
         # class's identity, written before the first concept. The concept sets it as it groups the property.
         self.concept: Concept | None = None
+        # Whether a person wrote it after a concept's members while it serves none, below a `----` or an empty `//`
+        # between groups or after the last: it keeps that place in every format, and gather-members-by-concept reports it.
+        self.outside_groups = False
         # The line its parser read it from, and whether it is a static field, which the class's instances do not hold.
         self.line: int | None = None
         self.is_static = False
@@ -205,6 +208,7 @@ class Property(InvariantHolder, OoadNode):
             "invariants": [item.text for item in self.invariants],
             "callees": list(self.callees),
             "concept": self.concept.name if self.concept is not None else "",
+            "outside_groups": self.outside_groups,
             "relationship": self.relationship.as_record() if self.relationship is not None else None,
         }
 

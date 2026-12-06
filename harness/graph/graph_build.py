@@ -437,8 +437,10 @@ class GraphBuild:
     def carry_out(self, order: BuildOrder, from_held: bool = False) -> SavedGraph:
         """Carry order out on the graph, as a worker process does for a graph the cdd server holds, save it and write
         the checked files' nodes when the order says, and answer the graph as it is then. The worker writes both, so
-        the server never serialises the graph it built a second time."""
+        the server never serialises the graph it built a second time. It places no explorer tree: the graph that holds
+        its answer places each tree again from it, so a tree placed here would be work no one reads."""
         graph = self.graph
+        graph.practices.places_trees = False
         graph.scope = order.scope
         graph.kept_in = order.kept_in
         held = graph.practices.held
