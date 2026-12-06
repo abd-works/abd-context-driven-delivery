@@ -1721,108 +1721,6 @@ Built (2026-11-15): the stages, practices and format groups selected are one gui
 
 ### (S) User --> List Nodes By Folder <!-- id:st-wkxwtf -->
 
-## (E) Read Files In Content Viewer <!-- id:ep-ggfakx -->
-
-The open file shows in the Files app's view, rendered or as source, and its code folds and carries the marks of the rules it breaks. Grouped on 2026-11-24 into two sub-epics, as it had grown to ten stories.
-
-### (E) Read Files In Source View <!-- id:ep-6ey2lz -->
-
-The file opens rendered or as source, its links and callouts open in place, and its lines lay out for reading. Grouped on 2026-11-24 from View Files In Source View.
-
-#### (S) Person --> [View File In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-view-file-in-source-view) <!-- id:st-8smllw -->
-
-Observed (2026-11-14): the open file shows in the graph explorer's Monaco source view, read-only, its lines numbered and coloured by language (`file-source-view.tsx`, `@source-view/SourceView`). Was the board's View Files In Rich Viewer and the graph's Open Node Source.
-
-Built (2026-11-19, requested: scenarios, story maps and domain models read as pages, their text a press away): a markdown, HTML, SVG or JSON file opens rendered, with Rendered and Source toggles leading the file's bar (`files/file-view.tsx`, `files/file-rendering.ts`); a file opened at lines asked for, such as a node selected in the graph view, opens in the source view. Markdown and SVG are cleaned with DOMPurify, markdown rendered with marked, both the versions Monaco already loads; an HTML page shows in a sandboxed frame that runs no script.
-
-#### (S) Person --> [Render File As A Page](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-render-file-as-a-page) <!-- id:st-zygydm -->
-
-Built (2026-11-19): a markdown, HTML, SVG or JSON file opens rendered as the page it describes, each format the page can draw, a generated UX mockup walked in its frame, front matter shown as the file's facts, a scenario's domain terms and examples underlined and an indented tree keeping its levels (`files/file-view.tsx`, `files/file-rendering.ts`). Split from View File In Source View on 2026-11-24.
-
-#### (S) Person --> [Lay Out Lines In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-lay-out-lines-in-source-view) <!-- id:st-aalcem -->
-
-Built: the source view scrolls a long line sideways or wraps it, in Cursor's default colours with an orange cursor. Split from View File In Source View on 2026-11-24.
-
-#### (S) Person --> Browse Files Without Reading Rules <!-- id:st-7aa4oe -->
-
-Built (2026-11-15): Rules and Cross-file toggles at the top of the Files app, both off by default. With Rules on, `Session.file(rules=True)` reads the open file into the session's live graph when it changed (about 1.5 s) and answers its folds and broken rules, with the last validate's saved findings beside them, as the Graph app's source view shows them; Cross-file has the graph hold the whole working copy first (`Graph.hold_whole`). Fixed (2026-11-15): the two toggles are independent; Rules reads the file alone (`SessionGraph.alone`, a *DocumentGraph*, about 0.8 s), Cross-file adds only what the whole working copy finds. The person: "when loading files don't use cross file unless cross file is toggled, and vice versa". Requested (the person, 2026-11-15): "I don't see code folding in here I don't see any of the violations", then "toggle at top and have it off by default; for rules; same with cross file that way we don't incur a performance penalty when we just want to browse files".
-
-#### (S) Person --> [Save Edited File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-save-edited-file) <!-- id:st-t4zgvp -->
-
-Intended: Edit turns the file editable and Save writes it through the file manager (`session.write_file`). The board's panel does it; the Files app is read-only today.
-
-### (E) Fold And Mark Code In Source View <!-- id:ep-3wz8t2 -->
-
-The source view folds a file's classes, operations and headings, opens the calls and classes the code reaches in place, and marks the lines a broken rule names. Grouped on 2026-11-24 from View Files In Source View.
-
-#### (S) Person --> [Fold Classes And Operations](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-classes-and-operations) <!-- id:st-xxle47 -->
-
-Built: the session's graph places each class and operation, and the source view folds each one as a block (`session.file` folds). Was the graph's Unfold Calls And Classes In Source.
-
-Changed (2026-11-16, "native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds with Monaco's own folding, classes, functions and blocks as Monaco reads the language, and markdown by its headings (`source/source-folding.ts` `foldMarkdownHeadings`), with or without Rules; the session's folds stay for the board's files panel.
-
-#### (S) Person --> [Fold With Keyboard Shortcuts](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-with-keyboard-shortcuts) <!-- id:st-srgt5q -->
-
-Requested (2026-11-16, "Cursor-equivalent keyboard shortcuts (or VS Code, configurable in a context config json), e.g. Ctrl+K Ctrl+0, Ctrl+M etc."). Built: VS Code's fold chords, which `.context/files-app-keybindings.json`, written as VS Code's keybindings.json, overrides command by command; a wrong file keeps VS Code's and a toast says why (`FoldKeys`, `FilesFoldKeys`).
-
-#### (S) Person --> [Mark Lines A Broken Rule Names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-lines-a-broken-rule-names) <!-- id:st-821nrl -->
-
-Built: the rules the session's saved graph found broken in the file mark their lines with a rule chip (`session.file` violations). Was the graph's Open Violation In Source.
-
-#### (S) Person --> Filter And Fold Graph In File Viewer <!-- id:st-qpxavh -->
-
-#### (S) Files App --> [Fold Open Files To Selected Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-fold-open-files-to-selected-nodes) <!-- id:st-gq5fd8 -->
-
-Requested (2026-11-15, "expand and collapse in file viewer based on the nodes in the graph"): each open file unfolds the blocks of the nodes selected in the graph and folds its other classes and operations, from the folds the session's graph places (`session.file` folds); selecting another node unfolds it and leaves the rest folded. Builds on the Files app's Fold Classes And Operations and the Graph app's Unfold Calls And Classes In Source.
-
-Built (2026-11-15), not walked: an open file opens only the folds holding a selected node, its class too, and closes the rest (`SourceView` `openAround`, Monaco's Fold All then Unfold up from the node since 2026-11-16), and the page scrolls the first a third of the way down the window: the editor is as tall as its file, so the page scrolls, not the editor ("we should scroll to line of member if it's below the fold"). Changed (2026-11-16, "make that line be near the top of the screen so it's obvious we are there; select the lines of the clicked node in a file if it's not the whole file"): the first selected line scrolls near the top and the selected lines are marked.
-
-### (E) Open Links In Place In Content Viewer <!-- id:ep-1gt4z2 -->
-
-#### (S) Person --> [Open Calls And Classes In Place](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-calls-and-classes-in-place) <!-- id:st-qxs0rw -->
-
-Requested (2026-11-16, "too aggressive on the shading and double shading ... on expand, hide the callout label and show the content; on collapse, bring it back; only shade once"). Built: a call or class the code reaches is a callout like a markdown link's: a label after its line while closed; open, its lines alone in a view zone under the line, shaded once, a call inside it one shade deeper; never from a comment, a docstring or a string, each where the graph's edges reach it (`harness/graph/lines_reached.py` *LinesReached*, drawn by `source/reached-members.ts` and `source/source-callouts.ts`).
-
-#### (S) Person --> [Open Linked Sections In Place](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-linked-sections-in-place) <!-- id:st-ht4x9d -->
-
-Requested (2026-11-16, "should have callout to expand and see story scenarios; scenario has domain references in its terms, callout to markdown class model if it exists"): a markdown line that links to a heading in another file carries a callout that opens that heading's section in place, as a call opens in place in code: a story map story opens its scenarios, and a scenario's domain term opens its class in the markdown model (`SessionFile.callouts`).
-
-#### (S) Person --> [Open Calls Across Files In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-open-calls-across-files-in-files-app) <!-- id:st-9gxd7y -->
-
-Requested (2026-11-15, "inner cross file code folding doesn't seem to be working; in original graph explorer folding expansion across files"): brings in the Graph app's Unfold Calls And Classes In Source across files: a call in the open file to an operation in another file opens that operation's lines in place.
-
-Built (2026-11-15), not walked: once the graph view read the trees, the page reads every member the graph holds (`Session.graph_members`, the explorer's `source_members`) and hands them to the source view with each open file (`sourceOf`), which the Graph app's call layout opens calls from.
-
-#### (S) Person --> Expand A Class's Concepts In Files App <!-- id:st-gchpu1 -->
-
-Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the graph view's tree opens a class to its Concept nodes, each to the properties and operations that serve it, with members under no concept first; the Graph app shows the same, since both read the tree from `harness/graph/explorer.py`. Today every member sits straight under its class.
-
-#### (S) Person --> [Follow Links And Callouts In A File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-follow-links-and-callouts-in-a-file) <!-- id:st-u8qmhg -->
-
-Built: a link or a callout on a rendered page or in the source view opens what it names in place, or the file it names, and says what is not there for a heading or a file that is missing; the file view's filters choose which callouts show. Split from View File In Source View on 2026-11-24.
-
-#### (S) Person --> [Open Story Scenarios Across Files](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-story-scenarios-across-files) <!-- id:st-uedp4x -->
-
-Requested (2026-11-16, "story map md story has scenario file"): selecting a story the markdown story map holds opens its scenarios, which live in another file, beside the story map's line; a markdown scenario spans its heading through its last step.
-
-#### (S) Files App --> [Show Rules Story Tests Break](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-show-rules-story-tests-break) <!-- id:st-lyld5w -->
-
-Built (2026-11-16): the file view shows the rules a story test breaks: a When in a story test that calls none of the code it tests is flagged, a markdown When is not asked to invoke code before a realization names it, and a story test outside the session's folder shows its rules too. Split from Open Story Scenarios Across Files on 2026-11-24.
-
-### (E) Show Callouts Beside Content <!-- id:ep-ylbbjb -->
-
-#### (S) User --> See Edge Callouts Beside Node Content <!-- id:st-chkxcw -->
-
-#### (S) User --> See Stories And Classes Beside Content <!-- id:st-o5ur50 -->
-
-#### (S) Files App --> [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph) <!-- id:st-fszg88 -->
-
-Requested (2026-11-20, "callout filtering should be done exactly the same way knowledge graph filtering is done"). Built (2026-11-20): the session answers only the callouts the file view's filters show: the files listed for the stages, practices and formats chosen, and the graph view's node filter, decided in Python by the graph's own filter (`space/session/files/file_view_filter.py` *FileViewFilter*); the page sends its filters with `session.file` and draws what comes back.
-
-#### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-step-callouts-by-node-filter) <!-- id:st-gkfpsy -->
-
-Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
-
 ## (E) Send Files And Failures To Chat <!-- id:ep-ln2foq -->
 
 ### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-file-or-selection-to-chat-context) <!-- id:st-a2t9nc -->
@@ -1866,6 +1764,110 @@ Built (2026-11-20, the person: "all renders should result in the final output ->
 ### (S) Person --> [Diagnose Drawings And Callouts](../story_tests/review-generated-work-in-file-viewer/align-formats-in-files-app/align_formats_in_files_app_story.test.md#story-diagnose-drawings-and-callouts) <!-- id:st-8q7jwh -->
 
 Built (2026-11-20): the diagnosis reports a drawing that cannot be read, a callout whose target is missing, and callouts and edges that do not match. Split from Diagnose And Align Session Formats on 2026-11-24.
+
+# (E) Read Files In Content Viewer <!-- id:ep-ggfakx -->
+
+The Content Viewer is a window of its own, apart from the File Explorer: it shows a file's content with its folds, its links opened in place and its callouts (2026-12-06).
+
+The open file shows in the Files app's view, rendered or as source, and its code folds and carries the marks of the rules it breaks. Grouped on 2026-11-24 into two sub-epics, as it had grown to ten stories.
+
+## (E) Read Files In Source View <!-- id:ep-6ey2lz -->
+
+The file opens rendered or as source, its links and callouts open in place, and its lines lay out for reading. Grouped on 2026-11-24 from View Files In Source View.
+
+### (S) Person --> [View File In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-view-file-in-source-view) <!-- id:st-8smllw -->
+
+Observed (2026-11-14): the open file shows in the graph explorer's Monaco source view, read-only, its lines numbered and coloured by language (`file-source-view.tsx`, `@source-view/SourceView`). Was the board's View Files In Rich Viewer and the graph's Open Node Source.
+
+Built (2026-11-19, requested: scenarios, story maps and domain models read as pages, their text a press away): a markdown, HTML, SVG or JSON file opens rendered, with Rendered and Source toggles leading the file's bar (`files/file-view.tsx`, `files/file-rendering.ts`); a file opened at lines asked for, such as a node selected in the graph view, opens in the source view. Markdown and SVG are cleaned with DOMPurify, markdown rendered with marked, both the versions Monaco already loads; an HTML page shows in a sandboxed frame that runs no script.
+
+### (S) Person --> [Render File As A Page](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-render-file-as-a-page) <!-- id:st-zygydm -->
+
+Built (2026-11-19): a markdown, HTML, SVG or JSON file opens rendered as the page it describes, each format the page can draw, a generated UX mockup walked in its frame, front matter shown as the file's facts, a scenario's domain terms and examples underlined and an indented tree keeping its levels (`files/file-view.tsx`, `files/file-rendering.ts`). Split from View File In Source View on 2026-11-24.
+
+### (S) Person --> [Lay Out Lines In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-lay-out-lines-in-source-view) <!-- id:st-aalcem -->
+
+Built: the source view scrolls a long line sideways or wraps it, in Cursor's default colours with an orange cursor. Split from View File In Source View on 2026-11-24.
+
+### (S) Person --> Browse Files Without Reading Rules <!-- id:st-7aa4oe -->
+
+Built (2026-11-15): Rules and Cross-file toggles at the top of the Files app, both off by default. With Rules on, `Session.file(rules=True)` reads the open file into the session's live graph when it changed (about 1.5 s) and answers its folds and broken rules, with the last validate's saved findings beside them, as the Graph app's source view shows them; Cross-file has the graph hold the whole working copy first (`Graph.hold_whole`). Fixed (2026-11-15): the two toggles are independent; Rules reads the file alone (`SessionGraph.alone`, a *DocumentGraph*, about 0.8 s), Cross-file adds only what the whole working copy finds. The person: "when loading files don't use cross file unless cross file is toggled, and vice versa". Requested (the person, 2026-11-15): "I don't see code folding in here I don't see any of the violations", then "toggle at top and have it off by default; for rules; same with cross file that way we don't incur a performance penalty when we just want to browse files".
+
+### (S) Person --> [Save Edited File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-save-edited-file) <!-- id:st-t4zgvp -->
+
+Intended: Edit turns the file editable and Save writes it through the file manager (`session.write_file`). The board's panel does it; the Files app is read-only today.
+
+## (E) Fold And Mark Code In Source View <!-- id:ep-3wz8t2 -->
+
+The source view folds a file's classes, operations and headings, opens the calls and classes the code reaches in place, and marks the lines a broken rule names. Grouped on 2026-11-24 from View Files In Source View.
+
+### (S) Person --> [Fold Classes And Operations](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-classes-and-operations) <!-- id:st-xxle47 -->
+
+Built: the session's graph places each class and operation, and the source view folds each one as a block (`session.file` folds). Was the graph's Unfold Calls And Classes In Source.
+
+Changed (2026-11-16, "native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds with Monaco's own folding, classes, functions and blocks as Monaco reads the language, and markdown by its headings (`source/source-folding.ts` `foldMarkdownHeadings`), with or without Rules; the session's folds stay for the board's files panel.
+
+### (S) Person --> [Fold With Keyboard Shortcuts](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-with-keyboard-shortcuts) <!-- id:st-srgt5q -->
+
+Requested (2026-11-16, "Cursor-equivalent keyboard shortcuts (or VS Code, configurable in a context config json), e.g. Ctrl+K Ctrl+0, Ctrl+M etc."). Built: VS Code's fold chords, which `.context/files-app-keybindings.json`, written as VS Code's keybindings.json, overrides command by command; a wrong file keeps VS Code's and a toast says why (`FoldKeys`, `FilesFoldKeys`).
+
+### (S) Person --> [Mark Lines A Broken Rule Names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-lines-a-broken-rule-names) <!-- id:st-821nrl -->
+
+Built: the rules the session's saved graph found broken in the file mark their lines with a rule chip (`session.file` violations). Was the graph's Open Violation In Source.
+
+### (S) Person --> Filter And Fold Graph In File Viewer <!-- id:st-qpxavh -->
+
+### (S) Files App --> [Fold Open Files To Selected Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-fold-open-files-to-selected-nodes) <!-- id:st-gq5fd8 -->
+
+Requested (2026-11-15, "expand and collapse in file viewer based on the nodes in the graph"): each open file unfolds the blocks of the nodes selected in the graph and folds its other classes and operations, from the folds the session's graph places (`session.file` folds); selecting another node unfolds it and leaves the rest folded. Builds on the Files app's Fold Classes And Operations and the Graph app's Unfold Calls And Classes In Source.
+
+Built (2026-11-15), not walked: an open file opens only the folds holding a selected node, its class too, and closes the rest (`SourceView` `openAround`, Monaco's Fold All then Unfold up from the node since 2026-11-16), and the page scrolls the first a third of the way down the window: the editor is as tall as its file, so the page scrolls, not the editor ("we should scroll to line of member if it's below the fold"). Changed (2026-11-16, "make that line be near the top of the screen so it's obvious we are there; select the lines of the clicked node in a file if it's not the whole file"): the first selected line scrolls near the top and the selected lines are marked.
+
+## (E) Open Links In Place In Content Viewer <!-- id:ep-1gt4z2 -->
+
+### (S) Person --> [Open Calls And Classes In Place](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-calls-and-classes-in-place) <!-- id:st-qxs0rw -->
+
+Requested (2026-11-16, "too aggressive on the shading and double shading ... on expand, hide the callout label and show the content; on collapse, bring it back; only shade once"). Built: a call or class the code reaches is a callout like a markdown link's: a label after its line while closed; open, its lines alone in a view zone under the line, shaded once, a call inside it one shade deeper; never from a comment, a docstring or a string, each where the graph's edges reach it (`harness/graph/lines_reached.py` *LinesReached*, drawn by `source/reached-members.ts` and `source/source-callouts.ts`).
+
+### (S) Person --> [Open Linked Sections In Place](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-linked-sections-in-place) <!-- id:st-ht4x9d -->
+
+Requested (2026-11-16, "should have callout to expand and see story scenarios; scenario has domain references in its terms, callout to markdown class model if it exists"): a markdown line that links to a heading in another file carries a callout that opens that heading's section in place, as a call opens in place in code: a story map story opens its scenarios, and a scenario's domain term opens its class in the markdown model (`SessionFile.callouts`).
+
+### (S) Person --> [Open Calls Across Files In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-open-calls-across-files-in-files-app) <!-- id:st-9gxd7y -->
+
+Requested (2026-11-15, "inner cross file code folding doesn't seem to be working; in original graph explorer folding expansion across files"): brings in the Graph app's Unfold Calls And Classes In Source across files: a call in the open file to an operation in another file opens that operation's lines in place.
+
+Built (2026-11-15), not walked: once the graph view read the trees, the page reads every member the graph holds (`Session.graph_members`, the explorer's `source_members`) and hands them to the source view with each open file (`sourceOf`), which the Graph app's call layout opens calls from.
+
+### (S) Person --> Expand A Class's Concepts In Files App <!-- id:st-gchpu1 -->
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the graph view's tree opens a class to its Concept nodes, each to the properties and operations that serve it, with members under no concept first; the Graph app shows the same, since both read the tree from `harness/graph/explorer.py`. Today every member sits straight under its class.
+
+### (S) Person --> [Follow Links And Callouts In A File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-follow-links-and-callouts-in-a-file) <!-- id:st-u8qmhg -->
+
+Built: a link or a callout on a rendered page or in the source view opens what it names in place, or the file it names, and says what is not there for a heading or a file that is missing; the file view's filters choose which callouts show. Split from View File In Source View on 2026-11-24.
+
+### (S) Person --> [Open Story Scenarios Across Files](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-story-scenarios-across-files) <!-- id:st-uedp4x -->
+
+Requested (2026-11-16, "story map md story has scenario file"): selecting a story the markdown story map holds opens its scenarios, which live in another file, beside the story map's line; a markdown scenario spans its heading through its last step.
+
+### (S) Files App --> [Show Rules Story Tests Break](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-show-rules-story-tests-break) <!-- id:st-lyld5w -->
+
+Built (2026-11-16): the file view shows the rules a story test breaks: a When in a story test that calls none of the code it tests is flagged, a markdown When is not asked to invoke code before a realization names it, and a story test outside the session's folder shows its rules too. Split from Open Story Scenarios Across Files on 2026-11-24.
+
+## (E) Show Callouts Beside Content <!-- id:ep-ylbbjb -->
+
+### (S) User --> See Edge Callouts Beside Node Content <!-- id:st-chkxcw -->
+
+### (S) User --> See Stories And Classes Beside Content <!-- id:st-o5ur50 -->
+
+### (S) Files App --> [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph) <!-- id:st-fszg88 -->
+
+Requested (2026-11-20, "callout filtering should be done exactly the same way knowledge graph filtering is done"). Built (2026-11-20): the session answers only the callouts the file view's filters show: the files listed for the stages, practices and formats chosen, and the graph view's node filter, decided in Python by the graph's own filter (`space/session/files/file_view_filter.py` *FileViewFilter*); the page sends its filters with `session.file` and draws what comes back.
+
+### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-step-callouts-by-node-filter) <!-- id:st-gkfpsy -->
+
+Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
 
 # (E) Author Story Maps <!-- id:ep-fe2905 -->
 
@@ -2044,10 +2046,6 @@ Requested (2026-11-06): each frame is the story's main design canvas screen, dra
 
 Requested (2026-11-06): a story with no screen gets an empty frame saying so. It replaces the design canvas, where today the artboard shows "No screenshot" in place of the picture (`thumbnail` in `canvas.py`).
 
-### (S) Person --> [Open Story Explorer From Screen Frame](../story_tests/explore-stories-in-story-ui/show-screen-frames-in-story-ui/show_screen_frames_in_story_ui_story.test.md#story-open-story-explorer-from-screen-frame) <!-- id:st-jlqbk2 -->
-
-Requested (2026-11-06): pressing a frame opens the browser story explorer at that story, scenario and step. It replaces the design canvas, where today only the artboard's thumbnails link, each opening `explorer.dc.html` at its story (`claude_design_story_map_spec.py`).
-
 ## (E) Navigate The Story Tree <!-- id:ep-2xaxty -->
 
 ### (S) Person --> [Open The Explorer At A Story, Scenario And Step](../story_tests/explore-stories-in-story-ui/navigate-the-story-tree/navigate_the_story_tree_story.test.md#story-open-the-explorer-at-a-story-scenario-and-step) <!-- id:st-15gcjm -->
@@ -2072,6 +2070,8 @@ Built in the design canvas explorer (checked 2026-11-10): `explorer.dc.html` lis
 
 ## (E) Play Stories In The Explorer <!-- id:ep-xwj8z2 -->
 
+Refactored heavily in version 2: playing stories is part of the practice explorer UI, not an element of the design canvas (2026-12-06).
+
 ### (S) Person --> [Play The Next Story](../story_tests/explore-stories-in-story-ui/play-stories-in-the-explorer/play_stories_in_the_explorer_story.test.md#story-play-the-next-story) <!-- id:st-makgct -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, the explorer's *Play next* button moves the selection to the next step or story (`explorer.dc.html`).
@@ -2088,27 +2088,61 @@ Requested (2026-11-06): new in the Story UI app; replaces what the design canvas
 
 Requested on 2026-11-06: the browser story explorer plays a CDD session's story map on its design canvas screens, and its specs run against that map. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
 
-## (E) Frame Design Canvas Screens In Explorer <!-- id:ep-0ttylo -->
+## (E) Integrate Story Explorer With UX Canvas Explorer <!-- id:ep-jgjjvt -->
 
-### (S) Story UI --> [Show Design Canvas Screen As Explorer Frame](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-design-canvas-screen-as-explorer-frame) <!-- id:st-q05igl -->
+New in version 2: the story explorer and the UX canvas explorer are separate apps, and these stories are where the two meet. The story explorer shows the UX screens for the story it is on, and the screen it shows follows the explorer and moves it back (2026-12-06).
+
+### (E) Show UX Screens In The Story Explorer <!-- id:ep-0ttylo -->
+
+Refactored heavily in version 2: the story explorer is a separate app, so it shows the UX canvas explorer's screens instead of drawing them itself (2026-12-06).
+
+#### (S) Story UI --> [Show Design Canvas Screen As Explorer Frame](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-design-canvas-screen-as-explorer-frame) <!-- id:st-q05igl -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where observed, `_imports` in `nodes.py` imports each prototype screen into the explorer with the story, scenario and a `go` call, so the selected scenario runs on the real screen (`claude_design_story_map_spec.py`).
 
-### (S) Story UI --> [Choose The Screen For A Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-choose-the-screen-for-a-step) <!-- id:st-qj98x5 -->
+#### (S) Story UI --> [Choose The Screen For A Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-choose-the-screen-for-a-step) <!-- id:st-qj98x5 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where observed, a step shows the screen it is shown on, else its scenario's screen, else its story's screen (`_story_entry` and `_screen_of` in `nodes.py`, `claude_design_story_map_spec.py`).
 
-### (S) Story UI --> [Join A Step Without A Screen To The Next Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-join-a-step-without-a-screen-to-the-next-step) <!-- id:st-cmaj86 -->
+#### (S) Story UI --> [Join A Step Without A Screen To The Next Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-join-a-step-without-a-screen-to-the-next-step) <!-- id:st-cmaj86 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, `_story_entry` in `nodes.py` groups a step with no screen of its own with the next step that has one, so every entry the person picks shows a screen.
 
-### (S) Story UI --> [Show A Screenshot When No Screen Runs](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-a-screenshot-when-no-screen-runs) <!-- id:st-zc7b8d -->
+#### (S) Story UI --> [Show A Screenshot When No Screen Runs](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-a-screenshot-when-no-screen-runs) <!-- id:st-zc7b8d -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, when no prototype applies, the explorer shows the step's screenshot, skipping blank captures (`_blank` in `nodes.py`).
 
-### (S) Story UI --> [Keep Each Screen's Own Stylesheets](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-keep-each-screens-own-stylesheets) <!-- id:st-icq6m8 -->
+#### (S) Story UI --> [Keep Each Screen's Own Stylesheets](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-keep-each-screens-own-stylesheets) <!-- id:st-icq6m8 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, `_stylesheets` in `nodes.py` links every stylesheet the prototype screens use, so a screen drawn inside the explorer keeps its own look.
+
+#### (S) Person --> [Open Story Explorer From Screen Frame](../story_tests/explore-stories-in-story-ui/show-screen-frames-in-story-ui/show_screen_frames_in_story_ui_story.test.md#story-open-story-explorer-from-screen-frame) <!-- id:st-jlqbk2 -->
+
+Requested (2026-11-06): pressing a frame opens the browser story explorer at that story, scenario and step. It replaces the design canvas, where today only the artboard's thumbnails link, each opening `explorer.dc.html` at its story (`claude_design_story_map_spec.py`).
+
+### (E) Drive UX Screens From The Story Explorer <!-- id:ep-tfbfuj -->
+
+Moving in the story explorer loads its scenario into the UX screen it shows, and acting in the screen moves the story explorer (2026-12-06).
+
+#### (S) Design Canvas --> Load The Explorer's Scenario Into The Screen <!-- id:st-jo3dvm -->
+
+Inferred: inside the explorer the screen loads the explorer's scenario as soon as the fixtures bundle is there, and again whenever the explorer moves (`fixture_screen.py` `followExplorer`).
+
+#### (S) Person --> Pick Another Scenario From Inside The Explorer <!-- id:st-b2wnkp -->
+
+Inferred: picking a scenario on the bar inside the explorer loads it and moves the explorer's tree to it (`fixture_screen.py` `pickScenario`).
+
+#### (S) Person --> Follow A Screen Link To The Next Story <!-- id:st-3ugjqk -->
+
+Inferred: a link to the next screen moves the explorer to that story, or opens the next screen when the screen stands alone (`fixture_screen.py` `follow`).
+
+#### (S) Person --> Edit A Screen On Its Own Artboard <!-- id:st-ot114g -->
+
+Inferred: inside the explorer the bar ends with **Edit**, a link to the screen's own artboard, because an edit inside the explorer would change the explorer (`fixture_screen.py` `bar`).
+
+#### (S) Design Canvas --> Keep A Clicked Link's Place For The Linked Artboard <!-- id:st-wtfd3v -->
+
+Inferred: the zoomable artboard in `canvas.py` stores a clicked link's `#` part in local storage under `design-canvas.link:`, because the canvas opens a linked artboard without it, and the explorer reads it back (`explorer.dc.html`).
 
 # (E) Build Design Canvas Screens <!-- id:ep-7cnldi -->
 
@@ -2141,35 +2175,23 @@ Observed: `_context_panel` in `nodes.py` draws a Stories board to the right of a
 
 ## (E) Load Scenario Fixtures With The Fixture Bar <!-- id:ep-z1i5uj -->
 
+Refactored heavily in version 2: part of the UX practice explorer, a practice window of its own; the stories where it meets the story explorer moved to Integrate Story Explorer With UX Canvas Explorer (2026-12-06).
+
 ### (S) Person --> Load A Scenario Into A Standalone Screen <!-- id:st-8xj58h -->
 
 Inferred: opened on its own, a screen's fixture bar starts on *Load a scenario…* and loads nothing until the person picks a scenario, which loads its fixture and types the values it enters (`fixture_screen.py` `loadFromFixture`).
 
-### (S) Design Canvas --> Load The Explorer's Scenario Into The Screen <!-- id:st-jo3dvm -->
-
-Inferred: inside the explorer the screen loads the explorer's scenario as soon as the fixtures bundle is there, and again whenever the explorer moves (`fixture_screen.py` `followExplorer`).
-
-### (S) Person --> Pick Another Scenario From Inside The Explorer <!-- id:st-b2wnkp -->
-
-Inferred: picking a scenario on the bar inside the explorer loads it and moves the explorer's tree to it (`fixture_screen.py` `pickScenario`).
-
 ### (S) Person --> Paste Dev Seed Data Into A Screen <!-- id:st-qmwgn7 -->
 
 Inferred: the bar lists dev mode's seed paste for the screen's path, and picking it types each pasted field into the screen (`fixture_screen.py` `pasteSeedData`).
-
-### (S) Person --> Follow A Screen Link To The Next Story <!-- id:st-3ugjqk -->
-
-Inferred: a link to the next screen moves the explorer to that story, or opens the next screen when the screen stands alone (`fixture_screen.py` `follow`).
-
-### (S) Person --> Edit A Screen On Its Own Artboard <!-- id:st-ot114g -->
-
-Inferred: inside the explorer the bar ends with **Edit**, a link to the screen's own artboard, because an edit inside the explorer would change the explorer (`fixture_screen.py` `bar`).
 
 ### (S) Design Canvas --> Report Where The Screen's Data Came From <!-- id:st-dgfx5k -->
 
 Inferred: the bar's values carry the loaded story and scenario, the pasted seed, or the loading problem (`fixture_screen.py` `barVals`).
 
 ## (E) Browse The Story Map Artboard <!-- id:ep-j6ryf7 -->
+
+Refactored heavily in version 2: part of the UX practice explorer, a practice window of its own; the stories where it meets the story explorer moved to Integrate Story Explorer With UX Canvas Explorer (2026-12-06).
 
 From the design canvas's own map (harness/design_canvas/.context/story-map.md, folded in 2026-11-16): the artboard stories Explore Stories In Story UI does not hold. Its thumbnail stories are Show Screen Frames In Story UI there.
 
@@ -2188,10 +2210,6 @@ Observed: `LOOK` in `look.py` gives epics, sub-epics, actors and stories their d
 ### (S) Person --> Zoom The Story Map <!-- id:st-7ef2cj -->
 
 Inferred: a zoomable `artboard` in `canvas.py` lets the person zoom the map with a trackpad pinch or ctrl + wheel and its − / % / + buttons, without shrinking the frame.
-
-### (S) Design Canvas --> Keep A Clicked Link's Place For The Linked Artboard <!-- id:st-wtfd3v -->
-
-Inferred: the zoomable artboard in `canvas.py` stores a clicked link's `#` part in local storage under `design-canvas.link:`, because the canvas opens a linked artboard without it, and the explorer reads it back (`explorer.dc.html`).
 
 ## (E) Start A Canvas Version <!-- id:ep-8g1ine -->
 

@@ -415,3 +415,62 @@
 2026-12-06T19:06:45Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14405
 2026-12-06T19:07:41Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14413
 2026-12-06T19:07:51Z v2 drawio: Edit Nodes In Practice Windows and Decouple UIs outlined orange as new
+2026-12-06T19:08:00Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14435
+2026-12-06T19:09:30Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14438
+2026-12-06T19:10:44Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14465
+2026-12-06T19:11:29Z render C:\dev\abd-cdd-graph-fixes stories story_map markdown ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14522
+2026-12-06T19:12:14Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14560
+2026-12-06T19:13:08Z render C:\dev\abd-cdd-graph-fixes stories story_map markdown ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14630
+2026-12-06T19:14:17Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14672
+2026-12-06T19:14:32Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14693
+2026-12-06T19:14:36Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14709
+2026-12-06T19:14:36Z error app.open C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 781 ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14709
+2026-12-06T19:14:40Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14723
+2026-12-06T19:14:56Z tool story-map.open_in_session
+2026-12-06T19:14:57Z tool story-map.open_in_session
+2026-12-06T19:14:59Z tool story-map.open_in_session
+2026-12-06T19:14:59Z error story-map.open_in_session C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 801 no-chat
+2026-12-06T19:15:01Z tool story-map.open_in_session
+2026-12-06T19:15:01Z error story-map.open_in_session C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 818 no-chat
+2026-12-06T19:15:03Z tool story-map.open_in_session
+2026-12-06T19:15:03Z error story-map.open_in_session C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 835 no-chat
+2026-12-06T19:15:05Z tool story-map.open_in_session
+2026-12-06T19:15:05Z error story-map.open_in_session C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 852 no-chat
+2026-12-06T19:15:59Z graph rebuilt the whole graph: the saved graph was made by other code no-chat
+2026-12-06T19:16:03Z tool story-map.open_in_session
+2026-12-06T19:16:03Z tool story-map.open_in_session
+2026-12-06T19:16:03Z tool story-map.open_in_session
+2026-12-06T19:16:04Z tool story-map.open_in_session
+2026-12-06T19:16:04Z tool story-map.open_in_session
+2026-12-06T19:16:04Z tool story-map.open_in_session
+2026-12-06T19:16:04Z tool story-map.open_in_session
+2026-12-06T19:16:04Z tool story-map.show
+2026-12-06T19:16:05Z tool story-map.show
+2026-12-06T19:16:07Z tool story-map.show
+2026-12-06T19:16:09Z tool story-map.show
+2026-12-06T19:16:11Z tool story-map.show
+2026-12-06T19:16:13Z tool story-map.show
+2026-12-06T19:16:27Z render C:\dev\abd-cdd-graph-fixes stories story_map markdown ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14879
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:30Z tool story-map.show
+2026-12-06T19:19:31Z tool story-map.show
+2026-12-06T19:19:31Z tool story-map.show
+2026-12-06T19:19:31Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14992
+2026-12-06T19:19:31Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14992
+2026-12-06T19:19:32Z tool story-map.show
+2026-12-06T19:19:34Z tool story-map.show
+2026-12-06T19:19:36Z tool story-map.show
+2026-12-06T19:19:38Z tool story-map.show
+2026-12-06T19:19:40Z tool story-map.show
+2026-12-06T19:19:59Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-15039
+2026-12-06T19:21:28Z story-map-v2: Read Files In Content Viewer is its own epic; new sub-epic Integrate Story Explorer With UX Canvas Explorer (Show UX Screens In The Story Explorer, Drive UX Screens From The Story Explorer); Play Stories, Load Scenario Fixtures and Browse The Story Map Artboard marked refactored; both v2 drawings re-rendered and re-outlined
