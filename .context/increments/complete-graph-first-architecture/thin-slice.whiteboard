@@ -15,8 +15,8 @@
   "subepic.0.d3e73f9253",
   "subepic.0.9d54f8b40a",
   "epic.78ffc452db",
-  "subepic.0.3d866631bd",
-  "subepic.0.907ffffc71",
+  "subepic.0.0bb6e74ec0",
+  "subepic.0.07ae5740d5",
   "epic.9b6d98d7ab",
   "subepic.0.03f458b199",
   "subepic.0.ee65b0a4ef",
@@ -47,9 +47,9 @@
   "story.user.984fc5f7f3",
   "story.user.2b99009e59",
   "story.user.8e470f423e",
-  "story.user.b50d0c34ad",
-  "story.user.5568668169",
-  "story.user.e4a61c39b0",
+  "story.user.d451604760",
+  "story.user.d5d6774c99",
+  "story.user.560b63cb99",
   "story.user.aca64c2e93",
   "story.user.631e3dee1a",
   "story.user.7990bbb41a",
@@ -203,10 +203,10 @@
    "w": 720,
    "h": 60
   },
-  "subepic.0.3d866631bd": {
+  "subepic.0.0bb6e74ec0": {
    "type": "shape",
    "color": "green",
-   "text": "Edit Nodes With Generic Tools",
+   "text": "Edit Generic Nodes",
    "kind": "rounded",
    "size": "body",
    "x": 4564,
@@ -214,10 +214,10 @@
    "w": 532,
    "h": 60
   },
-  "subepic.0.907ffffc71": {
+  "subepic.0.07ae5740d5": {
    "type": "shape",
    "color": "green",
-   "text": "Edit Nodes With Practice Tools",
+   "text": "Edit Practice Nodes",
    "kind": "rounded",
    "size": "body",
    "x": 5104,
@@ -555,7 +555,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.b50d0c34ad": {
+  "story.user.d451604760": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nAdd Node",
@@ -566,7 +566,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.5568668169": {
+  "story.user.d5d6774c99": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nEdit Node",
@@ -577,7 +577,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.e4a61c39b0": {
+  "story.user.560b63cb99": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nDelete Node",

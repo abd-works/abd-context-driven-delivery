@@ -46,12 +46,13 @@
 * later: one sub-epic for each practice, with that practice's own generate and validate stories
 
 # (E) Edit Knowledge Graph Nodes
-## (E) Edit Nodes With Generic Tools
+## (E) Edit Generic Nodes
+* the basic case: the same stories for a node of any kind
 ### (S) Person --> Add Node
 ### (S) Person --> Edit Node
 ### (S) Person --> Delete Node
-## (E) Edit Nodes With Practice Tools
-* approx one story for each practice's node tools
+## (E) Edit Practice Nodes
+* later: one sub-epic for each practice, with the edits its own nodes need
 
 # (E) Interact With Nodes Using UI Component
 ## (E) Show Knowledge Tree
