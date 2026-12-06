@@ -78,3 +78,21 @@ with description("the folder an install is told to write into") as self:
 
         with it("should be taken, since an install makes the IDE folder itself"):
             expect(InstallTarget(IdeLayout("Claude"), self.folder / ".claude").path).to(equal(self.folder / ".claude"))
+
+    with context("chosen from the folder the checkout last installed into"):
+        with before.each:
+            self.repository = Path(__file__).resolve().parents[2]
+            self.checkout = Path(tempfile.mkdtemp(prefix="install-target-"))
+
+        with after.each:
+            shutil.rmtree(self.checkout, ignore_errors=True)
+
+        with it("should be the checkout's own folder when the last install went into another project"):
+            other_project = self.repository / ".claude"
+            chosen = InstallTarget.from_last_install(IdeLayout("Claude"), str(other_project), self.checkout)
+            expect(chosen.path).to(equal(self.checkout / ".claude"))
+
+        with it("should be the folder last installed into when it is in the checkout's own project"):
+            own_folder = self.repository / ".cursor"
+            chosen = InstallTarget.from_last_install(IdeLayout("Cursor"), str(own_folder), self.repository)
+            expect(chosen.path).to(equal(own_folder))
