@@ -988,6 +988,12 @@ with description("the board tools") as self:
             files = self.project.call("ticket.fidelity_files", ticket="sign-up", fidelities=["stories-story-map", "ddd-bounded-context"])
             expect(sorted(files)).to(equal(["ddd-bounded-context", "stories-story-map"]))
 
+        # The story map writes its thin slice beside it, kept apart from its own files though it is in the same formats:
+        # each file is listed in the format it is in, so the thin slice's markdown shows while markdown is chosen.
+        with it("should list the thin slice's markdown while the story map's markdown is chosen"):
+            files = self.project.call("ticket.fidelity_files", ticket="sign-up", fidelities=["stories-story-map"])["stories-story-map"]["thin_slice"]
+            expect([(entry["format"], entry["is_listed"]) for entry in files if entry["format"] == "markdown"]).to(equal([("markdown", True)]))
+
         # The Files app's All session files: every file under the root, each saying which fidelities it belongs to, so the
         # stage and practice buttons narrow it, and its format, so the format buttons do.
         with context("with a story map and a file of no fidelity under its root"):

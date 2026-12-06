@@ -74,10 +74,13 @@ with description("Review Files In Files App") as self:
                 self.page.close()
 
             with it("Then the file bar lists that project's story-map.drawio and story-map.whiteboard as the story map files on disk, not a file of the CDD checkout"):
-                expect(self.page.locator("button.file-entry:not(.is-missing)").evaluate_all("entries => entries.map(entry => entry.title)")).to(equal([DIAGRAM, f"{WHITEBOARD}: opens its board in Claude"]))
+                # The page lists the files again as the session's guidance selection arrives, drawing no entry meanwhile.
+                shown = settled(lambda: self.page.locator("button.file-entry:not(.is-missing)").evaluate_all("entries => entries.map(entry => entry.title)"), bool)
+                expect(shown).to(equal([DIAGRAM, f"{WHITEBOARD}: opens its board in Claude"]))
 
             with it("And marks the story map files it does not hold, such as thin-slice.whiteboard, as not generated yet"):
-                expect(self.page.locator('button.file-entry.is-missing[title="design/.context/thin-slice.whiteboard: not generated yet"]').count()).to(equal(1))
+                missing = self.page.locator('button.file-entry.is-missing[title="design/.context/thin-slice.whiteboard: not generated yet"]')
+                expect(settled(missing.count, bool)).to(equal(1))
 
         with context("Story: Open Diagram In Files App, Scenario: Open a diagram beside the file list, Example: another project"):
             with before.all:

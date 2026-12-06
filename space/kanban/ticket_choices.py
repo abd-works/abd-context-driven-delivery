@@ -42,7 +42,7 @@ class TicketChoices:
         """Return the files a person reviews for each of fidelities, slugs such as stories-story-map, on ticket, by slug and then by format, as each fidelity-progress.files answers them: one call for a page listing many fidelities, sharing one look at what the branch changed. Each file says whether a page lists it (is_listed) for the stages, practices and formats the session selected and linked, the fidelities the page's link names (fidelities when none are named), and whether it is the session's own work (is_session_work)."""
         listing = self.session.guidance.listing(fidelities if linked is None else linked)
         return {
-            slug: {format: [listing.of_fidelity(slug, format, entry) for entry in entries] for format, entries in self.work.progress_of(slug).files().items()}
+            slug: {format: [listing.of_fidelity(slug, entry) for entry in entries] for format, entries in self.work.progress_of(slug).files().items()}
             for slug in fidelities
         }
 

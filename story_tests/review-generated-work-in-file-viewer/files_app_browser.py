@@ -109,6 +109,10 @@ DIAGRAM_TEXT = (
     '<mxGeometry x="40" y="40" width="160" height="60" as="geometry"/></mxCell>'
     "</root></mxGraphModel></diagram></mxfile>\n"
 )
+# design-review's story map chosen as a diagram (draw.io and whiteboard) beside markdown, as a person chooses it once
+# they draw it: a fidelity's files are listed in the formats it chose, and the story map chooses markdown alone until
+# someone chooses more.
+DRAWN_STORY_MAP = {"practices": {"stories": {"fidelities": {"story_map": {"formats": ["markdown", "drawio", "whiteboard"]}}}}}
 # draw.io loads from embed.diagrams.net before it draws the diagram it is sent.
 DRAWIO_LOADS_MILLISECONDS = 60_000
 _DRAWIO_VIEWER = _REPO_ROOT / "tools" / "drawio_viewer" / "drawio_viewer.py"
@@ -239,9 +243,11 @@ class FilesStack:
     def on_another_project(cls) -> "FilesStack":
         """The Files app opened on a project other than the CDD checkout: its server started for this checkout, the
         draw.io viewer running from a folder of its own, and the page on the seeded project, which also holds
-        design-review's story map diagram."""
+        design-review's story map diagram, chosen in draw.io for that session."""
         stack = cls(started_for=_REPO_ROOT)
         _write(stack.project, DIAGRAM, DIAGRAM_TEXT)
+        record = stack.project / ".sessions" / DESIGN_REVIEW / "session.json"
+        _write(stack.project, f".sessions/{DESIGN_REVIEW}/session.json", json.dumps({**json.loads(record.read_text(encoding="utf-8")), **DRAWN_STORY_MAP}))
         return stack
 
     @classmethod
