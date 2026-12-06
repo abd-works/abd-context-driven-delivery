@@ -17,6 +17,14 @@ Names, seams and one-way dependencies only. Two mechanisms sit side by side in e
 - **Constraint:** callers read a practice through its Practice Structure, never by parsing its YAML or markdown themselves
 - **Dependencies (one-way):** harness/markdown
 
+# harness/installation
+*Installer*, *Skill*, *MCP Tool*, *Typesafe Wrapper*, *UI Component*
+
+- **Purpose:** install a guideline: write its skills and markdown, register its MCP tools, generate its typesafe wrappers, install its UI components, and install its examples
+- **Seam (terms):** Installer, Skill, MCP Tool, Typesafe Wrapper, UI Component
+- **Constraint:** everything a guideline installs is generated from the guideline; nobody edits an install by hand
+- **Dependencies (one-way):** harness/guidance
+
 # harness/graph
 *Knowledge Graph*, *Node*, *Edge*, *Default Component*, *Graph Tools*, *Graph Change*, *Saved Graph*
 
