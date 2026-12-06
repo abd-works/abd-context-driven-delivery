@@ -26,8 +26,9 @@
 - *Publish Fidelity Skills*
 - *Publish Fidelity Rules Files*
 - *Publish Fidelity MCP Tools*
-- *Generate Generic Dummy Stories*
-- *Generate Stories From Guideline*
+- *Generate Scaffold Using Node Tools*
+- *Modify Scaffold With AI*
+- *Validate Output Using Node Facts*
 - *Add Node*
 - *Edit Node*
 - *Delete Node*

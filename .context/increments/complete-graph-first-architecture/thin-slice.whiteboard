@@ -12,6 +12,7 @@
   "subepic.0.d7122d0b7c",
   "subepic.0.c12b6a83cd",
   "epic.10dad3777a",
+  "subepic.0.d3e73f9253",
   "subepic.0.9d54f8b40a",
   "epic.78ffc452db",
   "subepic.0.3d866631bd",
@@ -43,8 +44,9 @@
   "story.user.665c2ccdd8",
   "story.user.7220bc7dc4",
   "story.user.a307ec321f",
-  "story.user.cb87981299",
-  "story.user.3094f799fb",
+  "story.user.984fc5f7f3",
+  "story.user.2b99009e59",
+  "story.user.8e470f423e",
   "story.user.b50d0c34ad",
   "story.user.5568668169",
   "story.user.e4a61c39b0",
@@ -66,7 +68,7 @@
    "color": "white",
    "x": 20,
    "y": 279,
-   "w": 6904,
+   "w": 7268,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -165,7 +167,18 @@
    "size": "body",
    "x": 3836,
    "y": 120,
-   "w": 356,
+   "w": 720,
+   "h": 60
+  },
+  "subepic.0.d3e73f9253": {
+   "type": "shape",
+   "color": "green",
+   "text": "Generate Generic Output",
+   "kind": "rounded",
+   "size": "body",
+   "x": 3836,
+   "y": 195,
+   "w": 532,
    "h": 60
   },
   "subepic.0.9d54f8b40a": {
@@ -174,9 +187,9 @@
    "text": "Generate Practice Output",
    "kind": "rounded",
    "size": "body",
-   "x": 3836,
+   "x": 4376,
    "y": 195,
-   "w": 356,
+   "w": 180,
    "h": 60
   },
   "epic.78ffc452db": {
@@ -185,7 +198,7 @@
    "text": "Edit Knowledge Graph Nodes",
    "kind": "rounded",
    "size": "body",
-   "x": 4200,
+   "x": 4564,
    "y": 120,
    "w": 720,
    "h": 60
@@ -196,7 +209,7 @@
    "text": "Edit Nodes With Generic Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 4200,
+   "x": 4564,
    "y": 195,
    "w": 532,
    "h": 60
@@ -207,7 +220,7 @@
    "text": "Edit Nodes With Practice Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 4740,
+   "x": 5104,
    "y": 195,
    "w": 180,
    "h": 60
@@ -218,7 +231,7 @@
    "text": "Interact With Nodes Using UI Component",
    "kind": "rounded",
    "size": "body",
-   "x": 4928,
+   "x": 5292,
    "y": 120,
    "w": 1988,
    "h": 60
@@ -229,7 +242,7 @@
    "text": "Show Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 4928,
+   "x": 5292,
    "y": 195,
    "w": 180,
    "h": 60
@@ -240,7 +253,7 @@
    "text": "Navigate Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 5116,
+   "x": 5480,
    "y": 195,
    "w": 532,
    "h": 60
@@ -251,7 +264,7 @@
    "text": "Edit In Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 5656,
+   "x": 6020,
    "y": 195,
    "w": 532,
    "h": 60
@@ -262,7 +275,7 @@
    "text": "Follow Edges From Node",
    "kind": "rounded",
    "size": "body",
-   "x": 6196,
+   "x": 6560,
    "y": 195,
    "w": 180,
    "h": 60
@@ -273,7 +286,7 @@
    "text": "Coordinate Selection Across Views",
    "kind": "rounded",
    "size": "body",
-   "x": 6384,
+   "x": 6748,
    "y": 195,
    "w": 532,
    "h": 60
@@ -509,10 +522,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.cb87981299": {
+  "story.user.984fc5f7f3": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nGenerate Generic Dummy Stories",
+   "text": "*Person*\nGenerate Scaffold Using Node Tools",
    "kind": "rounded",
    "size": "small",
    "x": 3848,
@@ -520,13 +533,24 @@
    "w": 152,
    "h": 152
   },
-  "story.user.3094f799fb": {
+  "story.user.2b99009e59": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nGenerate Stories From Guideline",
+   "text": "*Person*\nModify Scaffold With AI",
    "kind": "rounded",
    "size": "small",
    "x": 4024,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.8e470f423e": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nValidate Output Using Node Facts",
+   "kind": "rounded",
+   "size": "small",
+   "x": 4200,
    "y": 303,
    "w": 152,
    "h": 152
@@ -537,7 +561,7 @@
    "text": "*Person*\nAdd Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4212,
+   "x": 4576,
    "y": 303,
    "w": 152,
    "h": 152
@@ -548,7 +572,7 @@
    "text": "*Person*\nEdit Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4388,
+   "x": 4752,
    "y": 303,
    "w": 152,
    "h": 152
@@ -559,7 +583,7 @@
    "text": "*Person*\nDelete Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4564,
+   "x": 4928,
    "y": 303,
    "w": 152,
    "h": 152
@@ -570,7 +594,7 @@
    "text": "*Person*\nShow Nodes With Edges And Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 4940,
+   "x": 5304,
    "y": 303,
    "w": 152,
    "h": 152
@@ -581,7 +605,7 @@
    "text": "*Person*\nFilter Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 5128,
+   "x": 5492,
    "y": 303,
    "w": 152,
    "h": 152
@@ -592,7 +616,7 @@
    "text": "*Person*\nSearch Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 5304,
+   "x": 5668,
    "y": 303,
    "w": 152,
    "h": 152
@@ -603,7 +627,7 @@
    "text": "*Person*\nExpand And Collapse Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 5480,
+   "x": 5844,
    "y": 303,
    "w": 152,
    "h": 152
@@ -614,7 +638,7 @@
    "text": "*Person*\nEdit Fact",
    "kind": "rounded",
    "size": "small",
-   "x": 5668,
+   "x": 6032,
    "y": 303,
    "w": 152,
    "h": 152
@@ -625,7 +649,7 @@
    "text": "*Person*\nRename Node",
    "kind": "rounded",
    "size": "small",
-   "x": 5844,
+   "x": 6208,
    "y": 303,
    "w": 152,
    "h": 152
@@ -636,7 +660,7 @@
    "text": "*Person*\nRemove Node",
    "kind": "rounded",
    "size": "small",
-   "x": 6020,
+   "x": 6384,
    "y": 303,
    "w": 152,
    "h": 152
@@ -647,7 +671,7 @@
    "text": "*Person*\nFilter Graph To Edges From Selected Node",
    "kind": "rounded",
    "size": "small",
-   "x": 6208,
+   "x": 6572,
    "y": 303,
    "w": 152,
    "h": 152
@@ -658,7 +682,7 @@
    "text": "*Person*\nSelect Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 6396,
+   "x": 6760,
    "y": 303,
    "w": 152,
    "h": 152
@@ -669,7 +693,7 @@
    "text": "*Person*\nRender Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 6572,
+   "x": 6936,
    "y": 303,
    "w": 152,
    "h": 152
@@ -680,7 +704,7 @@
    "text": "*Person*\nSync Filters Across Views",
    "kind": "rounded",
    "size": "small",
-   "x": 6748,
+   "x": 7112,
    "y": 303,
    "w": 152,
    "h": 152

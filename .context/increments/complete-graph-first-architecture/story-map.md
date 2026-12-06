@@ -38,10 +38,12 @@
 * one MCP tool for each fidelity, such as `stories-story-map` (`McpInstallation`)
 
 # (E) Generate Output
+## (E) Generate Generic Output
+### (S) Person --> Generate Scaffold Using Node Tools
+### (S) Person --> Modify Scaffold With AI
+### (S) Person --> Validate Output Using Node Facts
 ## (E) Generate Practice Output
-### (S) Person --> Generate Generic Dummy Stories
-### (S) Person --> Generate Stories From Guideline
-* approx 2–4 stories, one for each other practice's output
+* later: one sub-epic for each practice, with that practice's own generate and validate stories
 
 # (E) Edit Knowledge Graph Nodes
 ## (E) Edit Nodes With Generic Tools
