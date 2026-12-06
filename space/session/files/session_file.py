@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from harness.graph.document_links import LINK_TARGETS, LINK_WORDS, MISSING_LINKS
 from harness.graph.edge import Edge
-from harness.graph.explorer import NodeSource
+from harness.graph.explorer import GraphLoaded, NodeSource
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.lines_reached import LinesReached, ReachedOn
@@ -317,13 +317,17 @@ class SessionFile:
         properties written in it (*LinesReached*): each member they call and each class they reach, on the line of the
         file the edge keeps, in line order; none while the viewer asks for no folds and no rules. With rules and no
         cross_file, the file is read on its own, as its rules are, so only what the file itself declares opens and the
-        session's whole graph is never read for it; otherwise the session's graph is made current first."""
+        session's whole graph is never read for it; with folds alone, the session's graph reads this one file again;
+        with cross_file, the session's graph is made current first."""
         if not self._reads_graph:
             return []
         last_line = self.text.count("\n") + 1
         if self._reads_rules and not self._cross_file:
             return self._session.session_graph.alone.reached_in(self._alone_folder, self._located, last_line)
-        self._session.session_graph.current()
+        if self._cross_file:
+            self._session.session_graph.current()
+        else:
+            self._graph_holds_this_file
         held = [node for node in self._session.graph.member_nodes() if node.source is not None and self._holds(node.source)]
         reached = LinesReached(held)
         return [reach for named in dict.fromkeys(node.source.file for node in held) for reach in reached.within(named, 1, last_line)]
@@ -428,10 +432,10 @@ class SessionFile:
         return self._in_this_file(self._alone, self._alone_folder) or self._in_this_file(self._last_validate)
 
     def _in_session_graph(self) -> list[SavedNode]:
-        """This file's classes and members as the session's knowledge graph holds them, made current first, so only a
-        file changed since the graph read it is read again. A file's own read reads every file its practices link it
-        to, such as a story test's whole story map, so folds never make one."""
-        self._session.session_graph.current()
+        """This file's classes and members as the session's knowledge graph holds them once it has read this file again.
+        A file's own read reads every file its practices link it to, such as a story test's whole story map, so folds
+        never make one."""
+        self._graph_holds_this_file
         practices = self._session.graph.practices.opened.values()
         return [SavedNode.from_node(node) for practice in practices for node in practice.reading.in_graph.nodes() if node.source is not None and self._holds(node.source)]
 
@@ -475,6 +479,18 @@ class SessionFile:
     @cached_property
     def _alone(self) -> SavedGraph:
         return self._session.session_graph.alone.read(self._alone_folder, self._session.paths.path_named(self._path))
+
+    @cached_property
+    def _graph_holds_this_file(self) -> GraphLoaded | None:
+        """The session's graph made to hold this file as it is now, once for this view of the file: as it is, when what
+        the graph was read from keeps the file as it is now, else by reading this one file again, as the check after an
+        edit does; none when nothing was read. Making the whole graph current instead reads the whole working copy
+        whenever the graph holds less, such as after the Graph app read only the practice roots, which takes many
+        minutes on a large repository and holds every other call to the graph behind it (ryder-04)."""
+        graph = self._session.graph
+        if graph.manifest is not None and graph.manifest.file_key.keeps_as_is(self._located):
+            return None
+        return graph.refresh([str(self._located)])
 
     @cached_property
     def _whole(self) -> SavedGraph:
