@@ -1078,7 +1078,7 @@ What a report's Fix and False buttons send a ticket's chat about one violation, 
 + false_positive: str
 	// data field `false`: the finding is wrong; investigate the rule and its check, leaving the judged content alone
 + << composition >> comment_subject: CommentSubject
-	// data field: one comment to each rule at each place of a fidelity, anchored {fidelity} violation {rule} at {place}; the chat is told the rule and what it asks for, the fidelity, the report, and the error with the lines around it
+	// data field: one comment to each finding of a rule in a fidelity, anchored {fidelity} violation {rule} on {node, else file}: {message}, never by line, so the comment stays on its finding when an edit moves its lines; the chat is told the rule and what it asks for, the fidelity, the report, and the error with the lines around it
 ----
 
 ## ReportFile

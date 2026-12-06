@@ -231,7 +231,7 @@ Something a person comments on that is not lines of a file, such as a violation 
 + CommentSubject(anchor: str, about: str)
 ------
 + anchor: str
-	// data field: such as ticket checkout-flow, or stories-story-map violation verb-noun-format at .context/story-map.md:6
+	// data field: such as ticket checkout-flow, or stories-story-map violation verb-noun-format on node-1: Name the story with a verb
 + about: str
 	// data field: what the chat is told the subject is, a line at a time
 ----

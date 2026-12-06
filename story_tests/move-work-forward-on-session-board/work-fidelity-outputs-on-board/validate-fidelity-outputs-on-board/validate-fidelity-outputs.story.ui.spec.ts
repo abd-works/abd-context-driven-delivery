@@ -179,7 +179,7 @@ test.describe('with a chat connected', () => {
         await opened.locator('.violation').first().click({ button: 'right' })
         await opened.getByRole('menuitem', { name: 'Add comment' }).click()
         const box = opened.getByRole('group', { name: 'New comment' })
-        await expect(box).toContainText('stories-story-map violation verb-noun-format at .context/story-map.md:6')
+        await expect(box).toContainText('stories-story-map violation verb-noun-format on node-1: Name the story with a verb')
         await box.getByRole('textbox', { name: 'Comment' }).fill('Rename it to Place Order')
         await box.getByRole('textbox', { name: 'Comment' }).press('Enter')
       })

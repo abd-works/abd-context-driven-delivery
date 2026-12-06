@@ -127,12 +127,16 @@ class ReportedViolation:
     @property
     @data_field
     def comment_subject(self) -> CommentSubject:
-        """What a comment on this violation is on, one comment to each rule at each place of a fidelity, and what the
+        """What a comment on this violation is on, one comment to each finding of a rule in a fidelity, and what the
         chat is told it is: the rule and what it asks for, the fidelity, the report that lists it, and the error with
-        the content around it. The comment's prompt names the session, as every file comment's does."""
+        the content around it. The comment's prompt names the session, as every file comment's does.
+
+        A finding is named by the node it was found on, or its file when it names no node, and its message, never by
+        its line: an edit above it moves its line, and a comment named by line would then sit on whichever finding of
+        the rule moved onto that line."""
         slug, rule, violation = self._fidelity.slug, self._rule.slug, self._violation
-        place = f"{violation.location}:{violation.line}" if violation.line else violation.location
-        return CommentSubject(f"{slug} violation {rule} at {place}", _LINE.join([
+        found = f"{violation.node_id or violation.location}: {violation.message}" if violation.message else violation.node_id or violation.location
+        return CommentSubject(f"{slug} violation {rule} on {found}", _LINE.join([
             f"A violation of the {slug} rule {rule}, listed in the validation report {self._report_path}.",
             f"{rule}: {self._rule.body}",
             *_error_lines(violation),
