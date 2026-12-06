@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import shutil
 import sys
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -230,9 +231,17 @@ class ProjectStoryCanvas:
         handed = screens if screens is not None else self._configured(ux_map)
         screens = {slug: self._themed(screen, ux_map.theme) for slug, screen in handed.items()}
         self._check_on_ux_map(screens, ux_map)
-        version = CanvasVersions.in_practice_root(self.ux_root, self.scope).working()
+        versions = CanvasVersions.in_practice_root(self.ux_root, self.scope)
+        latest = versions.latest
+        version = versions.working()
         project = version.folder / "project"
-        self._build_fixtures(story_map, project / FIXTURES_FILE)
+        try:
+            self._build_fixtures(story_map, project / FIXTURES_FILE)
+        except FixturesNotBuilt:
+            # A version this render started, as a copy of a published one, would read as rendered and walked.
+            if latest is None or version.folder != latest.folder:
+                shutil.rmtree(version.folder, ignore_errors=True)
+            raise
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_map)
         written = self.drawn(ux_map, version).files()

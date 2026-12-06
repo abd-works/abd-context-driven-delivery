@@ -313,6 +313,15 @@ with description("a project's story canvas rendered in one call") as self:
             expect((project / "canvas.json").exists()).to(be_false)
             expect((project / "screens" / "order-plan.dc.html").exists()).to(be_false)
 
+        with it("should start no new version after a published one, leaving the canvas folder as it was"):
+            published = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()}).version
+            published.publish_at("https://claude.ai/artifact/one", NoMisses())
+            try:
+                self.canvas.render({"order-plan": order_screen()})
+            except FixturesNotBuilt:
+                pass
+            expect((self.root / "ux" / "design-canvas" / "version-2").exists()).to(be_false)
+
     with context("when a screen is for a slug the UX map does not hold"):
         with it("should stop with ScreenNotOnUxMap, naming the slug"):
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render({"check-out": order_screen()})).to(
