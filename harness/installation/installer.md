@@ -40,7 +40,7 @@ Treat every failed install as evidence, whoever ran it: `/install`, `python scri
 
 ## Clean
 
-Remove files written by the previous install for this IDE path. Slash **`/clean`** — same automatic Shell tail (``@agent_tool`` without MCP).
+Remove files written by the previous install for this IDE path. Slash **`/clean`** runs `python scripts/clean.py`, the repository's own script, which makes the Installer for the folder it cleans and prints that folder and each file removed (``@agent_tool`` without MCP).
 
 ## Diagnose Install
 
