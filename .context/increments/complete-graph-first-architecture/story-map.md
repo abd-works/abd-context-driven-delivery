@@ -77,12 +77,17 @@
 
 # (E) Edit Knowledge Graph Nodes
 ## (E) Edit Generic Nodes
-* the basic case: the same stories for a node of any kind
-### (S) Person --> Add Node
-### (S) Person --> Edit Node
-### (S) Person --> Delete Node
+* the basic case: the same edits for a node of any kind
+### (S) Person --> Add Edit Delete And Move Node
+### (S) Person --> Add Edit Delete And Move Practice Node
+* a node of a practice's own kind, through its practice guideline
 ## (E) Edit Practice Nodes
-* later: one sub-epic for each practice, with the edits its own nodes need
+* one story for each practice, with the edits its own node kinds need
+### (S) Person --> Edit Stories Nodes
+### (S) Person --> Edit DDD Nodes
+### (S) Person --> Edit UX Nodes
+### (S) Person --> Edit Clean Engineering Nodes
+### (S) Person --> Edit BDD Nodes
 
 # (E) Interact With Nodes Using UI Component
 ## (E) Show Knowledge Tree

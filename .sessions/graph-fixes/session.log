@@ -211,3 +211,6 @@
 2026-12-06T02:02:21Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8121
 2026-12-06T02:02:45Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8122
 - board comment 753b525e: Generate Output split into generic (structure via node tools, content via AI), practice guideline, and one sub-epic per practice; board publish held while the person edits live
+2026-12-06T02:05:11Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8267
+2026-12-06T02:05:15Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8268
+- board comment 9698d0ff: Edit Knowledge Graph Nodes gets one story per practice; board publish still held

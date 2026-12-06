@@ -48,9 +48,13 @@
 - *Generate Realization*
 - *Generate BDD Development*
 - *Generate BDD Hardening*
-- *Add Node*
-- *Edit Node*
-- *Delete Node*
+- *Add Edit Delete And Move Node*
+- *Add Edit Delete And Move Practice Node*
+- *Edit Stories Nodes*
+- *Edit DDD Nodes*
+- *Edit UX Nodes*
+- *Edit Clean Engineering Nodes*
+- *Edit BDD Nodes*
 - *Show Nodes With Edges And Facts*
 - *Filter Nodes*
 - *Search Nodes*
