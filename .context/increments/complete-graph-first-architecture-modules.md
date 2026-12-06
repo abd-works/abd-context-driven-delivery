@@ -18,11 +18,19 @@ Names, seams and one-way dependencies only. Two mechanisms sit side by side in e
 - **Dependencies (one-way):** harness/markdown
 
 # harness/installation
-*Installer*, *Skill*, *MCP Tool*, *Typesafe Wrapper*, *UI Component*
+*Installer*, *File Installation*, *Language Adapters*, *UI Component*
 
-- **Purpose:** install a guideline: write its skills and markdown, register its MCP tools, generate its typesafe wrappers, install its UI components, and install its examples
-- **Seam (terms):** Installer, Skill, MCP Tool, Typesafe Wrapper, UI Component
+- **Purpose:** install a guideline: publish its skill, command and rules files, write its language adapters and generate its UI components; for a practice, one skill, rules file and MCP tool for each fidelity
+- **Seam (terms):** Installer, File Installation, Language Adapters, UI Component
 - **Constraint:** everything a guideline installs is generated from the guideline; nobody edits an install by hand
+- **Dependencies (one-way):** harness/guidance, harness/mcp
+
+# harness/mcp
+*MCP Installation*, *MCP Tool*
+
+- **Purpose:** record a guideline's operations and publish them as MCP tools, one for each fidelity of a practice
+- **Seam (terms):** MCP Installation, MCP Tool
+- **Constraint:** an operation reaches agents only through the MCP manifest the install publishes
 - **Dependencies (one-way):** harness/guidance
 
 # harness/graph

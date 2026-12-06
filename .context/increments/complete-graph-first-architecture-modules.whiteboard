@@ -3,109 +3,104 @@
  "title": "complete-graph-first-architecture-modules",
  "order": [
   "nest.5f509055663d",
-  "nest.50490b97f350",
+  "module.50490b97f350",
   "nest.675077707909",
-  "nest.ed00e0adf7f8",
-  "nest.bf26e2fc2326",
   "nest.0a4ca4ce7e49",
+  "module.6e32ba6a2bfd",
   "nest.0803df4ff165",
-  "nest.a52b499e1988",
   "title",
   "subtitle",
   "about.5f509055663d",
   "about.50490b97f350",
   "about.675077707909",
   "module.09ef3a5b7953",
-  "about.ed00e0adf7f8",
-  "about.bf26e2fc2326",
-  "module.e75bdcc7ca4c",
+  "module.c7558db07d69",
+  "module.71531fe0bcc5",
   "about.0a4ca4ce7e49",
-  "module.6e32ba6a2bfd",
+  "module.95ad71dcad41",
+  "module.ea108c46930a",
+  "module.f1cb893cd8df",
+  "about.6e32ba6a2bfd",
+  "module.2c174320b067",
   "module.9980e9aff808",
   "about.0803df4ff165",
-  "about.a52b499e1988",
-  "module.18f6baaf6145",
-  "needs.a60906afc529",
-  "needs.0967150fbb34",
+  "module.4699e9a6b1c7",
+  "module.9d183a5bd0b7",
+  "needs.93da8273a08c",
+  "needs.9a47cf87a602",
+  "needs.f97641e72e0b",
+  "needs.1d91ecd27209",
+  "needs.19ce6df5c1dd",
+  "needs.32eee686a04b",
+  "needs.5ed2d7901e79",
+  "needs.b31a7816ec3c",
+  "needs.7aedf7b44a74",
   "needs.28aa5a3b7658",
-  "needs.a60e485718fa"
+  "needs.dde4fbf4ee77",
+  "needs.ee1df1b361a3",
+  "needs.0967150fbb34",
+  "needs.bd6f20f8a80a",
+  "needs.de9567660858",
+  "needs.97b6dbd1fe69"
  ],
  "document": {
   "format": "markdown",
-  "text": "---\nformat: markdown\nfidelity: modules\n---\n\n# harness/graph\n*Graph Change*, *Graph Changes*, *Practice Changes*, *Saved Graph*\n\n- **Purpose:** propose, apply and save one change to the knowledge graph\n- **Seam (terms):** Graph Change, Graph Changes, Practice Changes, Saved Graph\n- **Dependencies (one-way):** harness/guidance\n\n# space/session/validation\n*Graph Change History*, *Violation History*\n\n- **Purpose:** keep each applied graph change, tagged with its session, commit and action\n- **Seam (terms):** Graph Change History, Violation History\n- **Dependencies (one-way):** harness/graph\n\n# cdd_guidance/practices/stories/app\n*Story Explorer*, *Class Box*\n\n- **Purpose:** show stories and the classes they reach, from graph edges\n- **Seam (terms):** Story Explorer, Class Box\n- **Dependencies (one-way):** harness/graph\n\n# harness/files_app\n*File Viewer*\n\n- **Purpose:** show files and the graph nodes they hold, from graph edges\n- **Seam (terms):** File Viewer\n- **Dependencies (one-way):** harness/graph\n\n# cdd_guidance/practices/ux/model/claude_design\n*Design Canvas*\n\n- **Purpose:** draw screens and linked models, from graph edges\n- **Seam (terms):** Design Canvas\n- **Dependencies (one-way):** harness/graph\n"
+  "text": "---\nformat: markdown\nfidelity: modules\n---\n\n# Increment modules: Complete Graph-First Architecture\n\n**Sources / context:** the person's scoping answers of 2026-12-05 (confirmed in chat), [complete-graph-first-architecture.md](complete-graph-first-architecture.md), [module-context.md](../module-context.md)\n\nNames, seams and one-way dependencies only. Two mechanisms sit side by side in each practice and stay distinct: the **node kind**, the practice's object model in Python, subtyped or decorated from the graph's node; and the **view component**, the TypeScript component that renders that node kind. Formats come in three kinds: code, documents (diagrams, whiteboard, markdown, canvas) and TypeScript components.\n\n# harness/guidance\n*Practice Structure*, *Fidelity*, *Practice Catalogue*\n\n- **Purpose:** read a practice's structure from its YAML, its object model and its markdown, as one definition\n- **Seam (terms):** Practice Structure, Fidelity, Practice Catalogue\n- **Constraint:** callers read a practice through its Practice Structure, never by parsing its YAML or markdown themselves\n- **Dependencies (one-way):** harness/markdown\n\n# harness/installation\n*Installer*, *File Installation*, *Language Adapters*, *UI Component*\n\n- **Purpose:** install a guideline: publish its skill, command and rules files, write its language adapters and generate its UI components; for a practice, one skill, rules file and MCP tool for each fidelity\n- **Seam (terms):** Installer, File Installation, Language Adapters, UI Component\n- **Constraint:** everything a guideline installs is generated from the guideline; nobody edits an install by hand\n- **Dependencies (one-way):** harness/guidance, harness/mcp\n\n# harness/mcp\n*MCP Installation*, *MCP Tool*\n\n- **Purpose:** record a guideline's operations and publish them as MCP tools, one for each fidelity of a practice\n- **Seam (terms):** MCP Installation, MCP Tool\n- **Constraint:** an operation reaches agents only through the MCP manifest the install publishes\n- **Dependencies (one-way):** harness/guidance\n\n# harness/graph\n*Knowledge Graph*, *Node*, *Edge*, *Default Component*, *Graph Tools*, *Graph Change*, *Saved Graph*\n\n- **Purpose:** join the node kinds the practice structures define into one graph; render any node with the default component; create, edit, record and save each change through the graph tools\n- **Seam (terms):** Knowledge Graph, Node, Edge, Default Component, Graph Tools, Graph Change, Saved Graph\n- **Constraint:** every change to a node goes through the Graph Tools, so each one is recorded and saved\n- **Dependencies (one-way):** harness/guidance\n\n# cdd_guidance/practices\n*Practice*, *Node Kind*, *View Component*\n\n- **Purpose:** each practice declares its structure, subtypes or decorates its node kinds, and keeps each node kind's view component beside it\n- **Seam (terms):** Practice, Node Kind, View Component\n- **Constraint:** a node kind's view component sits beside the node kind it renders; apps never define a practice's components\n- **Dependencies (one-way):** harness/graph, harness/guidance\n\n# cdd_guidance/builders\n*Practice Builder*, *Completeness Check*\n\n- **Purpose:** create a practice, pattern or overlay from its structure, and check it is complete\n- **Seam (terms):** Practice Builder, Completeness Check\n- **Constraint:** a practice, pattern or overlay is created only from a structure that passes the Completeness Check\n- **Dependencies (one-way):** harness/graph, harness/guidance\n\n# cdd_guidance/actions\n*Generate*, *Validate*, *Render*\n\n- **Purpose:** generate creates the scaffold through the graph tools and has the AI fill it; render writes code, documents and TypeScript components from the nodes; validate checks the graph\n- **Seam (terms):** Generate, Validate, Render\n- **Constraint:** generate never writes a scaffold directly; it creates nodes through the Graph Tools\n- **Dependencies (one-way):** harness/graph, harness/guidance_actions\n\n# harness/files_app\n*File Viewer*\n\n- **Purpose:** show files, folders and their nodes through the practices' components\n- **Seam (terms):** File Viewer\n- **Constraint:** renders nodes only through the practices' components and the default component\n- **Dependencies (one-way):** harness/graph, cdd_guidance/practices\n\n# harness/graph/app\n*Graph Explorer*\n\n- **Purpose:** show the graph's hierarchy, edges and facts through the practices' components\n- **Seam (terms):** Graph Explorer\n- **Constraint:** renders nodes only through the practices' components and the default component\n- **Dependencies (one-way):** harness/graph, cdd_guidance/practices\n\n# cdd_guidance/practices/stories/app\n*Story Explorer*\n\n- **Purpose:** show stories, scenarios and classes through their node kinds' components\n- **Seam (terms):** Story Explorer\n- **Constraint:** renders nodes only through the practices' components and the default component\n- **Dependencies (one-way):** harness/graph, cdd_guidance/practices\n\n# space/kanban\n*Session Board*\n\n- **Purpose:** show a session's work and its practices' outputs through the practices' components\n- **Seam (terms):** Session Board\n- **Constraint:** renders nodes only through the practices' components and the default component\n- **Dependencies (one-way):** harness/graph, cdd_guidance/practices\n"
  },
  "elements": {
   "nest.5f509055663d": {
    "type": "container",
    "color": "blue",
    "text": "cdd_guidance",
-   "x": 40.0,
+   "x": 2400.0,
    "y": 100.0,
-   "w": 1052.0,
-   "h": 495.0
+   "w": 1444.0,
+   "h": 586.0
   },
-  "nest.50490b97f350": {
+  "module.50490b97f350": {
    "type": "container",
    "color": "#dae8fc",
    "text": "cdd_guidance/practices",
-   "x": 56.0,
+   "x": 2416.0,
    "y": 201.0,
-   "w": 1020.0,
-   "h": 382.0
+   "w": 740.0,
+   "h": 332.0
   },
   "nest.675077707909": {
    "type": "container",
    "color": "#dae8fc",
    "text": "cdd_guidance/practices/stories",
-   "x": 72.0,
-   "y": 302.0,
-   "w": 512.0,
-   "h": 177.0
-  },
-  "nest.ed00e0adf7f8": {
-   "type": "container",
-   "color": "#dae8fc",
-   "text": "cdd_guidance/practices/ux",
-   "x": 596.0,
-   "y": 302.0,
-   "w": 464.0,
-   "h": 269.0
-  },
-  "nest.bf26e2fc2326": {
-   "type": "container",
-   "color": "#dae8fc",
-   "text": "cdd_guidance/practices/ux/model",
-   "x": 612.0,
-   "y": 403.0,
-   "w": 432.0,
+   "x": 2432.0,
+   "y": 365.0,
+   "w": 612.0,
    "h": 156.0
   },
   "nest.0a4ca4ce7e49": {
    "type": "container",
    "color": "blue",
    "text": "harness",
-   "x": 40.0,
-   "y": 671.0,
-   "w": 1004.0,
-   "h": 219.0
+   "x": 828.0,
+   "y": 100.0,
+   "w": 1524.0,
+   "h": 677.0
+  },
+  "module.6e32ba6a2bfd": {
+   "type": "container",
+   "color": "#dae8fc",
+   "text": "harness/graph",
+   "x": 1596.0,
+   "y": 363.0,
+   "w": 740.0,
+   "h": 303.0
   },
   "nest.0803df4ff165": {
    "type": "container",
    "color": "blue",
    "text": "space",
-   "x": 40.0,
-   "y": 966.0,
-   "w": 664.0,
-   "h": 290.0
-  },
-  "nest.a52b499e1988": {
-   "type": "container",
-   "color": "#dae8fc",
-   "text": "space/session",
-   "x": 56.0,
-   "y": 1067.0,
-   "w": 632.0,
-   "h": 177.0
+   "x": 3892.0,
+   "y": 100.0,
+   "w": 692.0,
+   "h": 156.0
   },
   "title": {
    "type": "text",
@@ -124,136 +119,215 @@
   },
   "about.5f509055663d": {
    "type": "text",
-   "x": 56.0,
+   "x": 2416.0,
    "y": 112.0,
    "text": "*nested modules*",
    "size": "small",
-   "wrap": 1020.0
+   "wrap": 1412.0
   },
   "about.50490b97f350": {
    "type": "text",
-   "x": 72.0,
+   "x": 2432.0,
    "y": 213.0,
-   "text": "*nested modules*",
+   "text": "*each practice declares its structure, subtypes or decorates its node kinds, and keeps eac...*\n- Practice\n- Node Kind\n- View Component",
    "size": "small",
-   "wrap": 988.0
+   "wrap": 708.0
   },
   "about.675077707909": {
    "type": "text",
-   "x": 88.0,
-   "y": 314.0,
+   "x": 2448.0,
+   "y": 377.0,
    "text": "*nested modules*",
    "size": "small",
-   "wrap": 480.0
+   "wrap": 580.0
   },
   "module.09ef3a5b7953": {
    "type": "shape",
    "color": "#dae8fc",
-   "text": "**cdd_guidance/practices/stories/app**\n*show stories and the classes they reach, from graph edges*\n- Story Explorer\n- Class Box",
+   "text": "**cdd_guidance/practices/stories/app**\n*show stories, scenarios and classes through their node kinds' components*\n- Story Explorer",
    "kind": "rounded",
    "size": "small",
    "textAlign": "left",
-   "x": 88.0,
-   "y": 359.0,
-   "w": 480.0,
-   "h": 108.0
+   "x": 2448.0,
+   "y": 422.0,
+   "w": 580.0,
+   "h": 87.0
   },
-  "about.ed00e0adf7f8": {
-   "type": "text",
-   "x": 612.0,
-   "y": 314.0,
-   "text": "*nested modules*",
-   "size": "small",
-   "wrap": 432.0
-  },
-  "about.bf26e2fc2326": {
-   "type": "text",
-   "x": 628.0,
-   "y": 415.0,
-   "text": "*nested modules*",
-   "size": "small",
-   "wrap": 400.0
-  },
-  "module.e75bdcc7ca4c": {
+  "module.c7558db07d69": {
    "type": "shape",
    "color": "#dae8fc",
-   "text": "**cdd_guidance/practices/ux/model/claude_design**\n*draw screens and linked models, from graph edges*\n- Design Canvas",
+   "text": "**cdd_guidance/builders**\n*create a practice, pattern or overlay from its structure, and check it is complete*\n- Practice Builder\n- Completeness Check",
    "kind": "rounded",
    "size": "small",
    "textAlign": "left",
-   "x": 628.0,
-   "y": 460.0,
-   "w": 400.0,
-   "h": 87.0
+   "x": 3168.0,
+   "y": 201.0,
+   "w": 660.0,
+   "h": 108.0
+  },
+  "module.71531fe0bcc5": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**cdd_guidance/actions**\n*generate creates the scaffold through the graph tools and has the AI fill it; render writ...*\n- Generate\n- Validate\n- Render",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 2416.0,
+   "y": 545.0,
+   "w": 740.0,
+   "h": 129.0
   },
   "about.0a4ca4ce7e49": {
    "type": "text",
-   "x": 56.0,
-   "y": 683.0,
+   "x": 844.0,
+   "y": 112.0,
    "text": "*nested modules*",
    "size": "small",
-   "wrap": 972.0
+   "wrap": 1492.0
   },
-  "module.6e32ba6a2bfd": {
+  "module.95ad71dcad41": {
    "type": "shape",
    "color": "#dae8fc",
-   "text": "**harness/graph**\n*propose, apply and save one change to the knowledge graph*\n- Graph Change\n- Graph Changes\n- Practice Changes\n- Saved Graph",
+   "text": "**harness/guidance**\n*read a practice's structure from its YAML, its object model and its markdown, as one defi...*\n- Practice Structure\n- Fidelity\n- Practice Catalogue",
    "kind": "rounded",
    "size": "small",
    "textAlign": "left",
-   "x": 56.0,
-   "y": 728.0,
-   "w": 480.0,
+   "x": 844.0,
+   "y": 201.0,
+   "w": 740.0,
+   "h": 129.0
+  },
+  "module.ea108c46930a": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**harness/installation**\n*install a guideline: publish its skill, command and rules files, write its language adapt...*\n- Installer\n- File Installation\n- Language Adapters\n- UI Component",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 1596.0,
+   "y": 201.0,
+   "w": 740.0,
    "h": 150.0
+  },
+  "module.f1cb893cd8df": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**harness/mcp**\n*record a guideline's operations and publish them as MCP tools, one for each fidelity of a...*\n- MCP Installation\n- MCP Tool",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 844.0,
+   "y": 363.0,
+   "w": 740.0,
+   "h": 108.0
+  },
+  "about.6e32ba6a2bfd": {
+   "type": "text",
+   "x": 1612.0,
+   "y": 375.0,
+   "text": "*join the node kinds the practice structures define into one graph; render any node with t...*\n- Knowledge Graph\n- Node\n- Edge\n- Default Component\n- Graph Tools\n- Graph Change\n- ...",
+   "size": "small",
+   "wrap": 708.0
+  },
+  "module.2c174320b067": {
+   "type": "shape",
+   "color": "#dae8fc",
+   "text": "**harness/graph/app**\n*show the graph's hierarchy, edges and facts through the practices' components*\n- Graph Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 1612.0,
+   "y": 567.0,
+   "w": 620.0,
+   "h": 87.0
   },
   "module.9980e9aff808": {
    "type": "shape",
    "color": "#dae8fc",
-   "text": "**harness/files_app**\n*show files and the graph nodes they hold, from graph edges*\n- File Viewer",
+   "text": "**harness/files_app**\n*show files, folders and their nodes through the practices' components*\n- File Viewer",
    "kind": "rounded",
    "size": "small",
    "textAlign": "left",
-   "x": 548.0,
-   "y": 728.0,
-   "w": 480.0,
+   "x": 844.0,
+   "y": 678.0,
+   "w": 560.0,
    "h": 87.0
   },
   "about.0803df4ff165": {
    "type": "text",
-   "x": 56.0,
-   "y": 978.0,
+   "x": 3908.0,
+   "y": 112.0,
    "text": "*nested modules*",
    "size": "small",
-   "wrap": 632.0
+   "wrap": 660.0
   },
-  "about.a52b499e1988": {
-   "type": "text",
-   "x": 72.0,
-   "y": 1079.0,
-   "text": "*nested modules*",
-   "size": "small",
-   "wrap": 600.0
-  },
-  "module.18f6baaf6145": {
+  "module.4699e9a6b1c7": {
    "type": "shape",
    "color": "#dae8fc",
-   "text": "**space/session/validation**\n*keep each applied graph change, tagged with its session, commit and action*\n- Graph Change History\n- Violation History",
+   "text": "**space/kanban**\n*show a session's work and its practices' outputs through the practices' components*\n- Session Board",
    "kind": "rounded",
    "size": "small",
    "textAlign": "left",
-   "x": 72.0,
-   "y": 1124.0,
-   "w": 600.0,
-   "h": 108.0
+   "x": 3908.0,
+   "y": 157.0,
+   "w": 660.0,
+   "h": 87.0
   },
-  "needs.a60906afc529": {
+  "module.9d183a5bd0b7": {
+   "type": "shape",
+   "color": "blue",
+   "text": "**Increment modules: Complete Graph-First Architecture**\n***Sources / context:** the person's scoping answers of 2026-12-05 (confirmed in chat), [c...*",
+   "kind": "rounded",
+   "size": "small",
+   "textAlign": "left",
+   "x": 40.0,
+   "y": 100.0,
+   "w": 740.0,
+   "h": 66.0
+  },
+  "needs.93da8273a08c": {
    "type": "arrow",
-   "from": "module.18f6baaf6145",
+   "from": "module.ea108c46930a",
+   "to": "module.95ad71dcad41"
+  },
+  "needs.9a47cf87a602": {
+   "type": "arrow",
+   "from": "module.ea108c46930a",
+   "to": "module.f1cb893cd8df"
+  },
+  "needs.f97641e72e0b": {
+   "type": "arrow",
+   "from": "module.f1cb893cd8df",
+   "to": "module.95ad71dcad41"
+  },
+  "needs.1d91ecd27209": {
+   "type": "arrow",
+   "from": "module.6e32ba6a2bfd",
+   "to": "module.95ad71dcad41"
+  },
+  "needs.19ce6df5c1dd": {
+   "type": "arrow",
+   "from": "module.50490b97f350",
    "to": "module.6e32ba6a2bfd"
   },
-  "needs.0967150fbb34": {
+  "needs.32eee686a04b": {
    "type": "arrow",
-   "from": "module.09ef3a5b7953",
+   "from": "module.50490b97f350",
+   "to": "module.95ad71dcad41"
+  },
+  "needs.5ed2d7901e79": {
+   "type": "arrow",
+   "from": "module.c7558db07d69",
+   "to": "module.6e32ba6a2bfd"
+  },
+  "needs.b31a7816ec3c": {
+   "type": "arrow",
+   "from": "module.c7558db07d69",
+   "to": "module.95ad71dcad41"
+  },
+  "needs.7aedf7b44a74": {
+   "type": "arrow",
+   "from": "module.71531fe0bcc5",
    "to": "module.6e32ba6a2bfd"
   },
   "needs.28aa5a3b7658": {
@@ -261,10 +335,35 @@
    "from": "module.9980e9aff808",
    "to": "module.6e32ba6a2bfd"
   },
-  "needs.a60e485718fa": {
+  "needs.dde4fbf4ee77": {
    "type": "arrow",
-   "from": "module.e75bdcc7ca4c",
+   "from": "module.9980e9aff808",
+   "to": "module.50490b97f350"
+  },
+  "needs.ee1df1b361a3": {
+   "type": "arrow",
+   "from": "module.2c174320b067",
+   "to": "module.50490b97f350"
+  },
+  "needs.0967150fbb34": {
+   "type": "arrow",
+   "from": "module.09ef3a5b7953",
    "to": "module.6e32ba6a2bfd"
+  },
+  "needs.bd6f20f8a80a": {
+   "type": "arrow",
+   "from": "module.09ef3a5b7953",
+   "to": "module.50490b97f350"
+  },
+  "needs.de9567660858": {
+   "type": "arrow",
+   "from": "module.4699e9a6b1c7",
+   "to": "module.6e32ba6a2bfd"
+  },
+  "needs.97b6dbd1fe69": {
+   "type": "arrow",
+   "from": "module.4699e9a6b1c7",
+   "to": "module.50490b97f350"
   }
  }
 }
