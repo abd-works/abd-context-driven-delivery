@@ -3,6 +3,7 @@
  "title": "thin-slice",
  "order": [
   "lane.d4ef503153",
+  "lane.d4ef503153~2",
   "epic.cf9e8e6814",
   "subepic.0.c0210052cc",
   "subepic.0.9d957a15f8",
@@ -23,6 +24,8 @@
   "subepic.0.d46e0a7864",
   "subepic.0.703306ab1e",
   "subepic.0.ef031ab597",
+  "subepic.0.41597fb3b0",
+  "subepic.0.953f1c20a7",
   "increment.d4ef503153",
   "story.user.9cfbb45e3e",
   "story.user.62af7e0686",
@@ -62,15 +65,25 @@
   "story.user.0370733a2c",
   "story.user.ebaf45483d",
   "story.user.0716b581fb",
-  "story.user.32e1657305"
+  "story.user.32e1657305",
+  "story.user.83201d2751",
+  "story.user.0efcc4a0db"
  ],
  "elements": {
   "lane.d4ef503153": {
    "type": "container",
    "color": "white",
-   "x": 20,
+   "x": 20.0,
    "y": 279,
-   "w": 7620,
+   "w": 4086.0,
+   "h": 200
+  },
+  "lane.d4ef503153~2": {
+   "type": "container",
+   "color": "white",
+   "x": 4106.0,
+   "y": 279,
+   "w": 4086.0,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -235,7 +248,7 @@
    "size": "body",
    "x": 5292,
    "y": 120,
-   "w": 2340,
+   "w": 2892,
    "h": 60
   },
   "subepic.0.03f458b199": {
@@ -291,6 +304,28 @@
    "x": 7100,
    "y": 195,
    "w": 532,
+   "h": 60
+  },
+  "subepic.0.41597fb3b0": {
+   "type": "shape",
+   "color": "green",
+   "text": "Interact In File Explorer",
+   "kind": "rounded",
+   "size": "body",
+   "x": 7640,
+   "y": 195,
+   "w": 356,
+   "h": 60
+  },
+  "subepic.0.953f1c20a7": {
+   "type": "shape",
+   "color": "green",
+   "text": "Interact With Practice Nodes",
+   "kind": "rounded",
+   "size": "body",
+   "x": 8004,
+   "y": 195,
+   "w": 180,
    "h": 60
   },
   "increment.d4ef503153": {
@@ -729,6 +764,28 @@
    "kind": "rounded",
    "size": "small",
    "x": 7464,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.83201d2751": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nShow File In Content Viewer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 7652,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.0efcc4a0db": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nShow File's Nodes In UI View",
+   "kind": "rounded",
+   "size": "small",
+   "x": 7828,
    "y": 303,
    "w": 152,
    "h": 152

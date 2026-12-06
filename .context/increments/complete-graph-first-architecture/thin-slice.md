@@ -45,3 +45,5 @@
 - *Select Node From Other Node Selection*
 - *Render Node From Other Node Selection*
 - *Sync Filters Across Views*
+- *Show File In Content Viewer*
+- *Show File's Nodes In UI View*

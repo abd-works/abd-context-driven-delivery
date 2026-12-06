@@ -75,3 +75,10 @@
 ### (S) Person --> Select Node From Other Node Selection
 ### (S) Person --> Render Node From Other Node Selection
 ### (S) Person --> Sync Filters Across Views
+## (E) Interact In File Explorer
+### (S) Person --> Show File In Content Viewer
+* existing: the file's rendered page and its source (`file-view.tsx`, `file-source-view.tsx` in `harness/files_app/app/files`)
+### (S) Person --> Show File's Nodes In UI View
+* new: the file's nodes drawn by the UI component, beside the content viewer
+## (E) Interact With Practice Nodes
+* later: one sub-epic for each practice, with the interactions its own node kinds' components need
