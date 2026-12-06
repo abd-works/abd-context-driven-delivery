@@ -12,6 +12,12 @@
           "formats": [
             "markdown"
           ]
+        },
+        "scenarios": {
+          "formats": [
+            "python",
+            "markdown"
+          ]
         }
       }
     },
@@ -69,6 +75,10 @@
             "harness/files_app",
             "cdd_guidance/practices/stories/app",
             "cdd_guidance/practices/ux/model/claude_design"
+          ],
+          "formats": [
+            "python",
+            "markdown"
           ]
         },
         "code": {
@@ -121,7 +131,7 @@
     }
   },
   "guidance": {
-    "version": 10,
+    "version": 12,
     "stages": [
       "specification"
     ]
