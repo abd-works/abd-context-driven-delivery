@@ -150,8 +150,12 @@ class StoryTree:
     def scenario_written(self, file: str, name: str) -> Optional[Node]:
         """The scenario or background called name that the graph read from file, named from the practice's root; none
         when file holds none of that name now."""
-        return next((node for node in self.stories.in_graph.nodes() if node.type in LINKED_TYPES["Scenario"] and node.name == name
-                     and node.source is not None and node.source.file == file), None)
+        return next((node for node in self.scenarios_named(name) if node.source.file == file), None)
+
+    def scenarios_named(self, name: str) -> list[Node]:
+        """Each scenario or background called name the graph read from a file, whichever file it is."""
+        return [node for node in self.stories.in_graph.nodes() if node.type in LINKED_TYPES["Scenario"] and node.name == name
+                and node.source is not None]
 
     def holds_file(self, file: str) -> bool:
         """Whether the graph holds a node Stories read from file, named from the practice's root."""

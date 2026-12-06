@@ -6,11 +6,12 @@ A step is reworded or moved more often than it is deleted, and its node id names
 the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), else to the step of the scenario its old id
 names still written with the words its old id names, whatever its keyword and place are now, else to the step at the
 place the edge recorded in that scenario (``STEP_PLACE_FACT``), and **re-linked** to it. The words come before the
-place, so a step written above the one shown does not take its link. A link to a step whose story file is
-deleted is **dropped**. Any other link is **stale**: kept in the slice under its old id with every fact it keeps, so the
-next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such as
-a story the graph did not load. The practice's root keeps what each read settled, by file, and ``SliceLinks.of_file``
-reads it back for whoever writes or renders the map."""
+place, so a step written above the one shown does not take its link. A story file moved to another folder keeps its
+links: the step is found by its words in the one scenario of the same name another file holds. A link to a step whose
+story file is deleted is **dropped**. Any other link is **stale**: kept in the slice under its old id with every fact it
+keeps, so the next write of the slice holds it still and a person can mend it, and reported with the reason no step
+matched it, such as a story the graph did not load. The practice's root keeps what each read settled, by file, and
+``SliceLinks.of_file`` reads it back for whoever writes or renders the map."""
 
 from __future__ import annotations
 
@@ -118,7 +119,7 @@ class SliceLinkRead:
             return same, f"the identity {identity} it carries"
         written = self._written_with_its_words(address)
         if written is not None:
-            return written, f"its words, unchanged in scenario {address.scenario!r} in {address.file}"
+            return written, f"its words, unchanged in scenario {address.scenario!r} in {written.source.file}"
         place = (kept.facts.get(STEP_PLACE_FACT) or [""])[0]
         scenario = self.tree.scenario_written(address.file, address.scenario)
         lines = self.tree.step_lines(scenario) if scenario is not None else []
@@ -127,12 +128,19 @@ class SliceLinkRead:
         return None, ""
 
     def _written_with_its_words(self, address: StepId) -> Optional["Node"]:
-        """The step of the scenario address names, in its file, still written with the words address's step was
-        written with, whatever keyword starts it now (``StepId.written_as``); none when no step is. A step written above
+        """The step of the scenario address names still written with the words address's step was written with,
+        whatever keyword starts it now (``StepId.written_as``): in the file address names, or, when the graph holds
+        nothing read from that file any more, in the one scenario of that name another file holds, as when the story
+        file moved to another folder. None when no step is, or when several files hold such a step. A step written above
         it moves it down a place, so its words find it where its place would not."""
         scenario = self.tree.scenario_written(address.file, address.scenario)
-        lines = self.tree.step_lines(scenario) if scenario is not None else []
-        same = [step for step in lines if address.written_as(step.name)]
+        moved = [] if scenario is not None or self.tree.holds_file(address.file) else self.tree.scenarios_named(address.scenario)
+        found = [step for written in ([scenario] if scenario is not None else moved) if (step := self._step_with_words(written, address))]
+        return found[0] if len(found) == 1 else None
+
+    def _step_with_words(self, scenario: "Node", address: StepId) -> Optional["Node"]:
+        """The step of scenario written with address's words, as many before it sharing them as before address's."""
+        same = [step for step in self.tree.step_lines(scenario) if address.written_as(step.name)]
         return same[address.written_before] if address.written_before < len(same) else None
 
     def _deleted_story_file(self, child: str) -> str:

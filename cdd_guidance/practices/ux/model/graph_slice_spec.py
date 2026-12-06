@@ -127,6 +127,7 @@ _HEADING_ABOVE = (
     "*Given* a Customer\n*When* the Customer opens the book list\n*Then* the list is headed Books\n*And* every book is listed\n"
 )
 _PLAIN_SCENARIOS = _SCENARIOS.replace(" <!-- id:th-k2p9x4 -->", "")
+_MOVED_FILE = "story_tests/sell-books/book-list/browse_book_list_story.test.md"
 _THEN_STATE_MAP = {"name": "Shelf", "screens": [{
     "name": "Book Shelf", "story_keys": ["Browse Book List"],
     "step_keys": [_KEY + "every book is listed"],
@@ -147,6 +148,11 @@ def _slice_read_after(root: Path, change) -> Graph:
     return _graph_of(root)
 
 
+def _move_story_file(root: Path) -> None:
+    _write(root, _MOVED_FILE, (root / _STORY_FILE).read_text(encoding="utf-8"))
+    (root / _STORY_FILE).unlink()
+
+
 with description("a UX map kept as the graph's slice, read again after a step was written above a step it shows") as self:
     with before.all:
         self._folder = tempfile.TemporaryDirectory()
@@ -165,3 +171,21 @@ with description("a UX map kept as the graph's slice, read again after a step wa
     with it("should lend no state to the step written at its old place"):
         expect([edge.child for edge in self.graph.edges.from_parent("showsSteps", self.screen)]).not_to(contain(self.inserted))
 
+
+with description("a UX map kept as the graph's slice, read again after the story file of a step it shows moved") as self:
+    with before.all:
+        self._folder = tempfile.TemporaryDirectory()
+        root = Path(self._folder.name).resolve()
+        self.graph = _slice_read_after(root, _move_story_file)
+        self.screen = next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes("Screen"))
+        self.shown = _step(self.graph, "then every book is listed")
+        self.links = UxGraphSlice(self.graph).links_of("ux.json")
+
+    with after.all:
+        self._folder.cleanup()
+
+    with it("should keep the state on the same step in the file's new folder"):
+        expect(ShownPlaces(self.graph).state_at(self.shown, self.screen)).to(equal({"page": "list"}))
+
+    with it("should drop no link"):
+        expect(self.links.dropped).to(equal([]))
