@@ -258,6 +258,7 @@ class PracticeRootsLoad:
         fields = {"name": "main", "outputs": outputs, "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
         (record / "session.json").write_text(json.dumps(fields), encoding="utf-8")
         self.loaded = ""
+        self.again = ""
         self.from_roots: dict[str, set[str]] = {}
         self.from_files: dict[str, set[str]] = {}
 
@@ -267,6 +268,8 @@ class PracticeRootsLoad:
     async def _run(self) -> None:
         async with self.server.chat(self.project, _BUILD_SECONDS) as chat:
             self.loaded = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
+            # The Graph app opened again, with nothing changed under the roots since.
+            self.again = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
             self.from_roots = await self._saved_nodes(chat)
             files = sorted({*_SESSION_ROOTS.values(), *_TACTICS_ROOTS})
             arguments = {"folder": str(self.project), "practices": list(_SESSION_ROOTS), "files": files}
@@ -503,3 +506,7 @@ with description("the Graph app's whole load of a session whose practices work i
 
     with it("should read the folder added to DDD's tactics"):
         expect(self.load.nodes_of("ddd", "EntityRoot", self.load.from_roots)).to(contain("ddd:EntityRoot:catalogue/book/book.py:Book"))
+
+    # Ryder-3 (card e9f4527ff5f0): each open of the Graph app read every root again, minutes on a whole repository.
+    with it("should read nothing again when the Graph app loads it again with nothing changed under the roots"):
+        expect(self.load.again).to(contain("held as they are now"))

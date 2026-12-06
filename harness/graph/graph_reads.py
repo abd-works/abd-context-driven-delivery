@@ -106,6 +106,8 @@ class GraphReads:
         self._joining = threading.Lock()
         self._waiting: dict[bool, JoinedRefresh] = {}
         self._refreshed = RefreshedFiles()
+        # The files the last load of the practices' session roots read, each as it was then (``practice_roots``).
+        self._roots_read = RefreshedFiles()
         # The files calls asked the graph to read after answering (``read_later``).
         self.put_off = PutOffReads(self)
 
@@ -202,16 +204,35 @@ class GraphReads:
         project, so each node's file is named from the project's root, and the files read are those under every
         practice's roots, so a practice that reads what another practice read, as DDD reads Clean Engineering's
         classes, sees the code under its own roots too. A practice with no root, or whose folders are not written yet,
-        is left out; nothing is saved, since the graph holds only the files under the roots."""
+        is left out; nothing is saved, since the graph holds only the files under the roots.
+
+        A load made again, as each open of the Graph app makes it, of the same practices and the same files under their
+        roots, each still as the last load read it, with nothing changed in the graph since, reads nothing: the graph
+        already holds them so, and reading a whole repository's roots again takes minutes (Ryder-3)."""
         graph = self._graph
         with self.changing:
             folder = graph.scope.folder
             roots = {practice: folders for practice in graph.practices.shown.values() if (folders := [root for root in practice.session_roots if root.is_dir()])}
             if folder is None or not roots:
                 return GraphLoaded("No practice root of a session is there to read, so nothing was loaded.")
-            graph.scope = LoadScope.of_paths(folder, [str(root) for folders in roots.values() for root in folders])
-            graph.practices.choose({practice: folder.resolve() for practice in roots})
-            return GraphLoaded(f"Loaded {self._read_named('Reading the practice roots', apart)} files under the practice roots.")
+            scope = LoadScope.of_paths(folder, [str(root) for folders in roots.values() for root in folders])
+            chosen = {practice: folder.resolve() for practice in roots}
+            if self._holds_roots(scope, chosen):
+                return GraphLoaded(f"The {len(scope.edited_files)} files under the practice roots are held as they are now, so nothing was read again.")
+            graph.scope = scope
+            graph.practices.choose(chosen)
+            states = RefreshedFiles.states_of(scope.named or [])
+            read = self._read_named("Reading the practice roots", apart)
+            self._roots_read.keep(states, graph.build.revision)
+            return GraphLoaded(f"Loaded {read} files under the practice roots.")
+
+    def _holds_roots(self, scope: LoadScope, chosen: dict[PracticeGuidance, Path]) -> bool:
+        """Whether the graph holds the practices chosen read from exactly the files scope names, as they are now: its
+        last load of the practices' roots read them, and nothing changed in the graph since."""
+        graph = self._graph
+        if graph.practices.chosen != list(chosen) or graph.practices.roots_by_key != {practice.key: root for practice, root in chosen.items()}:
+            return False
+        return graph.scope.named == scope.named and self._roots_read.hold(scope.named or [], graph.build.revision)
 
     def current(self, apart: bool) -> GraphRebuilt | None:
         """Make the graph hold every practice it holds read from its folder as the working copy is now, before it is
