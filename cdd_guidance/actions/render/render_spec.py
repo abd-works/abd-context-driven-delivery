@@ -1427,22 +1427,27 @@ _CANVAS_UX_MAP = {
 }
 
 
+def _canvas_project() -> ThrowawayProject:
+    """A throwaway project holding the story map, the scenarios files, the UX map and the published canvas version."""
+    project = ThrowawayProject()
+    files = {
+        ".context/story-map.md": _CANVAS_STORY_MAP,
+        _CANVAS_STORY_FILE: _CANVAS_SCENARIOS,
+        _CANVAS_SUB_EPIC_FILE: _CANVAS_SUB_EPIC_SCENARIOS,
+        "ux/ux.json": json.dumps(_CANVAS_UX_MAP, indent=2),
+        "ux/design-canvas/versions.json": json.dumps({"version-1": _CANVAS_LINK}),
+        "ux/design-canvas/version-1/project/canvas.json": "{}",
+    }
+    for relative, text in files.items():
+        (project.root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (project.root / relative).write_text(text, encoding="utf-8")
+    return project
+
+
 with description("A comment a person left on a published design canvas") as self:
     with before.all:
-        self.project = ThrowawayProject()
-        root = self.project.root
-        files = {
-            ".context/story-map.md": _CANVAS_STORY_MAP,
-            _CANVAS_STORY_FILE: _CANVAS_SCENARIOS,
-            _CANVAS_SUB_EPIC_FILE: _CANVAS_SUB_EPIC_SCENARIOS,
-            "ux/ux.json": json.dumps(_CANVAS_UX_MAP, indent=2),
-            "ux/design-canvas/versions.json": json.dumps({"version-1": _CANVAS_LINK}),
-            "ux/design-canvas/version-1/project/canvas.json": "{}",
-        }
-        for relative, text in files.items():
-            (root / relative).parent.mkdir(parents=True, exist_ok=True)
-            (root / relative).write_text(text, encoding="utf-8")
-        self.action = Render().for_call(ToolCall({}, root))
+        self.project = _canvas_project()
+        self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
             {"board": _CANVAS_LINK, "anchor": anchor}).instructions
 
@@ -1495,3 +1500,28 @@ with description("A comment a person left on a published design canvas") as self
     with context("with no anchor"):
         with it("should refuse, asking for the row the comment sits on"):
             expect(lambda: self.answer("")).to(raise_error(RecipeLineFailed, contain("CanvasCommentNeedsAnchor", "pass anchor")))
+
+
+# Exploratory testing, wren-06: a comment answered once, then answered again after the scenarios file changed on disk,
+# was answered from the graph as it was first read: it named a line that no longer held the step, and refused the step's
+# new wording.
+with description("A comment on a published design canvas, after the scenarios file it names changed on disk") as self:
+    with before.all:
+        self.project = _canvas_project()
+        self.action = Render().for_call(ToolCall({}, self.project.root))
+        self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+            {"board": _CANVAS_LINK, "anchor": anchor}).instructions
+        self.answer("List every book")
+        scenarios = self.project.root / _CANVAS_STORY_FILE
+        scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
+            "*Given* the ++shelf++ holds ++two books++",
+            "*Given* the **Customer** is signed in\n*And* the ++shelf++ holds ++three books++"), encoding="utf-8")
+
+    with after.all:
+        self.project.close()
+
+    with it("should name the step by its new wording, at the line that holds it now"):
+        expect(self.answer("Given the shelf holds three books")).to(contain(f"change {_CANVAS_STORY_FILE}#L6"))
+
+    with it("should name a step added above it at its own line"):
+        expect(self.answer("Given the Customer is signed in")).to(contain(f"change {_CANVAS_STORY_FILE}#L5"))

@@ -245,10 +245,13 @@ class Render(GuidanceAction):
     def _canvas_drawn_from(self, board: str, canvas: CanvasVersion, anchor: str) -> str:
         """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, read with
         the whole working copy, the file of each, and the screens that show it; worked from now on at the Stories
-        fidelity that writes it. A graph that already holds the whole working copy is read as it is, so the answer never
-        waits behind another call's validate (#137)."""
+        fidelity that writes it. The graph is first made current, so a scenarios file changed on disk since it was read
+        is read again and the answer names its lines and words as they are now (wren-06); while another call is changing
+        a graph that already holds the whole working copy, it is read as it is, so the answer never waits behind that
+        call's validate (#137)."""
         if not anchor.strip():
             raise CanvasCommentNeedsAnchor(board)
+        self.session.session_graph.current(self.call)
         work_root = self.session.work_root
         comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root)))
         fidelity = self._stories_fidelity(comment.fidelity)
