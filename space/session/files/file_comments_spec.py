@@ -7,6 +7,7 @@ from mamba import after, before, context, description, it
 
 import space.session  # noqa: F401 - registers how a call opens the session it names
 from harness.agent_tools.tool_call import ToolCall
+from harness.chat.chat import KEPT_MESSAGES
 from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, ORDER_FILE, ORDER_TEXT, seed_checkout_flow, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
 from space.session.files.file_comments import FileCommentNoLongerOnItsLinesError, FileComments
@@ -98,3 +99,34 @@ with description("a file comment whose file changes before it is sent") as self:
 
         with it("should refuse to send it"):
             expect(lambda: _comments(self.world).send(anchor=EMPTY_CART_COMMENT.anchor, chat=CHECKOUT_CHAT)).to(raise_error(FileCommentNoLongerOnItsLinesError))
+
+
+# A file comment the chat refused, then followed by more messages than the chat keeps (ember-01): the refusal stays,
+# so the comment reads not sent and is never cleared as processed.
+with description("a file comment the chat refused") as self:
+    with before.each:
+        self.world = DomainTier().open()
+        seed_checkout_flow(self.world)
+        seed_connected_chat(self.world)
+        seed_file_comments(self.world, EMPTY_CART_COMMENT, sent_to=CHECKOUT_CHAT)
+        self.world.Chat.kept_messages = 3
+        chat = self.world.Chat.load(CHECKOUT_CHAT)
+        refused = self.world.data_of(chat.check_in(is_busy=False))[0]["message"]
+        chat.confirm(message=refused, is_shown=False, reason="a Stop stands")
+
+    with after.each:
+        self.world.Chat.kept_messages = KEPT_MESSAGES
+        DomainTier().close(self.world)
+
+    with context("that is followed by more messages than the chat keeps"):
+        with before.each:
+            chat = self.world.Chat.load(CHECKOUT_CHAT)
+            for _ in range(chat.kept_messages + 1):
+                chat.send(kind="refresh", text="practices")
+                for taken in self.world.data_of(chat.check_in(is_busy=False)):
+                    chat.confirm(message=taken["message"], is_shown=True)
+                    chat.finish(message=taken["message"])
+            chat.check_in(is_busy=False)
+
+        with it("should still read not sent"):
+            expect([comment.state for comment in _comments(self.world).comments]).to(equal(["not_sent"]))
