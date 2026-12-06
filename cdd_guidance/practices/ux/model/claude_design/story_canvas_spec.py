@@ -106,8 +106,21 @@ with description("a Claude Design story map") as self:
 
         with it("puts the screen a story's step is shown on under the story, opening the explorer at that step"):
             story_map = self.files["project/Main.dc.html"]
-            expect(story_map).to(contain('src="shots/plan-catalog.png"'))
             expect(story_map).to(contain('href="/screens/explorer.dc.html#story=Choose%20Plan&scenario=See%20the%20plan%20catalog'))
+
+        with it("draws the thumbnail as No screenshot while the canvas's project does not hold the screen's image"):
+            story_map = self.files["project/Main.dc.html"]
+            expect((story_map.count('src="shots/plan-catalog.png"'), "No screenshot" in story_map)).to(equal((0, True)))
+
+        with it("draws the thumbnail from the screen's image once the canvas's project holds it"):
+            workspace = Path(tempfile.mkdtemp(prefix="cdd-story-shot-"))
+            try:
+                (workspace / "project" / "shots").mkdir(parents=True)
+                (workspace / "project" / "shots" / "plan-catalog.png").write_bytes(bytes(20000))
+                story_map = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files(workspace)["project/Main.dc.html"]
+            finally:
+                shutil.rmtree(workspace, ignore_errors=True)
+            expect(story_map).to(contain('src="shots/plan-catalog.png"'))
 
         with it("links only the thumbnails, not the story cards"):
             expect(self.files["project/Main.dc.html"].count("<a href")).to(equal(1))

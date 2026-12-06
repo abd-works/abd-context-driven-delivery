@@ -257,6 +257,43 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should keep the value as it is in the summary's text"):
             expect(self.rendered.summary()).to(contain("\u2212$5.00"))
 
+    with context("when the UX map names a screenshot for a screen"):
+        with before.each:
+            shot = {**UX_MAP, "screens": [{**UX_MAP["screens"][0], "image": "shots/order-plan.png"}]}
+            write(self.root, "ux/ux.json", json.dumps(shot, indent=2))
+
+        with context("kept beside ux.json under that path"):
+            with before.each:
+                (self.root / "ux" / "shots").mkdir(parents=True, exist_ok=True)
+                (self.root / "ux" / "shots" / "order-plan.png").write_bytes(b"\x89PNG" + b"\x00" * 20000)
+                self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+                self.project = self.rendered.version.folder / "project"
+
+            with it("should copy it into the version, which carries its own files"):
+                expect((self.project / "shots" / "order-plan.png").read_bytes()).to(equal((self.root / "ux" / "shots" / "order-plan.png").read_bytes()))
+
+            with it("should draw the story's thumbnail from the copy"):
+                expect((self.project / "Main.dc.html").read_text(encoding="utf-8")).to(contain('src="shots/order-plan.png"'))
+
+            with it("should name no screen as missing its screenshot"):
+                expect(self.rendered.summary()).not_to(contain("no screenshot"))
+
+        with context("that is nowhere in the UX root"):
+            with before.each:
+                self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+                self.project = self.rendered.version.folder / "project"
+
+            with it("should draw the story's thumbnail as No screenshot, not as an image the version does not hold"):
+                story_map = (self.project / "Main.dc.html").read_text(encoding="utf-8")
+                expect((story_map.count('src="shots/order-plan.png"'), "No screenshot" in story_map)).to(equal((0, True)))
+
+            with it("should leave the screenshot out of the explorer's step groups"):
+                expect((self.project / "screens" / "explorer.dc.html").read_text(encoding="utf-8")).not_to(contain("../shots/order-plan.png"))
+
+            with it("should name the screen in the summary with where its screenshot is expected"):
+                expected = (self.root / "ux" / "shots" / "order-plan.png").as_posix()
+                expect(self.rendered.summary()).to(contain(f"  - order-plan: shots/order-plan.png, expected at {expected}"))
+
     with context("when the project keeps one canvas and it is already published"):
         with before.each:
             write(self.root, "ux/design-canvas/versions.json", json.dumps({"keep_one": True, "version-1": "https://claude.ai/artifact/one"}))
@@ -340,6 +377,10 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
 
     with context("when the UX map holds no screens"):
+        with it("should name no screen as missing its screenshot, since there is none"):
+            write(self.root, "ux/ux.json", json.dumps({"name": "Shop screens", "screens": []}))
+            expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).not_to(contain("no screenshot"))
+
         with it("should say in the summary that no story has a screen"):
             write(self.root, "ux/ux.json", "{}")
             expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))

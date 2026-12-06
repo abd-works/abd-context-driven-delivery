@@ -344,7 +344,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             caption = KEY_SEPARATOR.join(part for part in (scenario.name, step.text if step is not None else "") if part) if scenario is not None else story.name
             top = self.thumbs_top + row * (ClaudeDesignStory.thumb_px + ClaudeDesignStory.thumb_gap_px)
             href = f"{self.explorer_href}#{urlencode(place, quote_via=quote)}"
-            cells.append(Place(left, top, ClaudeDesignStory.width_px, ClaudeDesignStory.thumb_px).thumbnail(caption, screen.image, href))
+            cells.append(Place(left, top, ClaudeDesignStory.width_px, ClaudeDesignStory.thumb_px).thumbnail(caption, self._screenshot(screen), href))
         return cells
 
     def _prototypes(self) -> List[str]:
@@ -420,7 +420,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             shown = [screen for screen in [*named, *derived] if not self._blank(screen)]
             prototype = prototype or next((artboard_stem(s.prototype) for s in shown if s.prototype), "")
             if shown:
-                waiting.images = [f"../{s.image}" for s in shown if s.image]
+                waiting.images = [f"../{s.image}" for s in shown if self._screenshot(s)]
                 groups.append(waiting)
                 waiting = _StepGroup()
         if waiting.lines and groups:
@@ -457,7 +457,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         that screen's prototype, else its screenshot."""
         own = self.shown_on(scenario) or self.shown_on(story)
         prototype = next((artboard_stem(screen.prototype) for screen in own if screen.prototype), "")
-        image = next((screen.image for screen in own if screen.image and not self._blank(screen)), "")
+        image = next((screen.image for screen in own if self._screenshot(screen) and not self._blank(screen)), "")
         return prototype, image
 
     def _imports(self) -> List[str]:
@@ -508,6 +508,11 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         explorer finds them; the fixtures bundle is loaded on its own."""
         fixtures = {f"../{script}" for script in self.fixture_scripts}
         return [src for src in self.canvas.project.scripts_linked_by([*self._prototypes(), *self._screen_files()]) if src not in fixtures]
+
+    def _screenshot(self, screen: Screen) -> str:
+        """The screen's screenshot (its ``image``) when the canvas's project holds it, else empty: a screenshot the
+        version does not carry would draw as a broken image, so its thumbnail reads *No screenshot* instead."""
+        return screen.image if screen.image and self.canvas.project.holds(screen.image) else ""
 
     def _blank(self, screen: Screen) -> bool:
         size = self.canvas.project.size_of(screen.image) if screen.image else None

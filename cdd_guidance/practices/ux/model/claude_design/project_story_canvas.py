@@ -44,10 +44,12 @@ from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDes
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
 from cdd_guidance.practices.ux.model.slice_links import SliceLinks
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from harness.design_canvas.versions import CanvasVersion, CanvasVersions
+from harness.design_canvas.canvas import CanvasProject
+from harness.design_canvas.versions import PROJECT_FOLDER, CanvasVersion, CanvasVersions
 from harness.graph.graph import Graph, Node
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
@@ -136,7 +138,8 @@ class WalkReport(Protocol):
 class RenderedStoryCanvas:
     """What one render left: the canvas version it rendered into, the files it wrote there, the walk of its
     screens, saved at ``walk_file``, the UX map it drew the screens from, and what reading that map did with each link
-    whose step the graph no longer held (*SliceLinks*)."""
+    whose step the graph no longer held (*SliceLinks*); *ux_root*, the UX practice's root, where the screenshots the
+    map names are kept beside ``ux.json``."""
 
     version: CanvasVersion
     files: list
@@ -144,6 +147,14 @@ class RenderedStoryCanvas:
     walk_file: Path
     ux_map: UxMap
     links: SliceLinks
+    ux_root: Path
+
+    @property
+    def unshot(self) -> List[Screen]:
+        """The screens of the UX map whose screenshot the version does not carry, so their thumbnails read *No
+        screenshot* (``thumbnails-need-screenshots``): one the map names no image for, or names one kept nowhere."""
+        project = CanvasProject(self.version.folder / PROJECT_FOLDER)
+        return [screen for screen in self.ux_map.screens if not (screen.image and project.holds(screen.image))]
 
     @property
     def warnings(self) -> List[str]:
@@ -168,6 +179,11 @@ class RenderedStoryCanvas:
         if not self.ux_map.screens:
             lines.append("The UX map links no screen to a story, so the story map shows no thumbnails and the explorer plays no "
                          "screens: generate the UX map's screens, or link each story to its screen in ux.json, then render again.")
+        if self.unshot:
+            lines.append(f"{len(self.unshot)} screen(s) have no screenshot in this version, so their thumbnails read No screenshot; keep "
+                         f"each screenshot beside ux.json under the path the UX map names and render again, which copies it into the version:")
+            lines += [f"  - {screen.slug}: {screen.image}, expected at {(self.ux_root / screen.image).as_posix()}" if screen.image
+                      else f"  - {screen.slug}: the UX map names no image" for screen in self.unshot]
         if self.walk.warnings:
             lines.append(f"The screens gave {len(self.walk.warnings)} warning(s) while the walk rendered them, which often name why a screen "
                          "draws no data, such as a story the fixtures bundle could not load because it has no shared story:")
@@ -244,6 +260,7 @@ class ProjectStoryCanvas:
             raise
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_map)
+        self._copy_screenshots(ux_map, project)
         written = self.drawn(ux_map, version).files()
         for path, text in written.items():
             target = version.folder / path
@@ -252,7 +269,8 @@ class ProjectStoryCanvas:
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
-        return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph))
+        return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
+                                   self.ux_root)
 
     def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
         """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that
@@ -441,6 +459,17 @@ class ProjectStoryCanvas:
         for slug, screen in screens.items():
             (folder / f"{slug}.dc.html").write_text(screen.html, encoding="utf-8")
         self._name_prototypes(screens, ux_map)
+
+    def _copy_screenshots(self, ux_map: UxMap, project: Path) -> None:
+        """Copy each screenshot the UX map names that is kept beside ux.json, under the path the map gives it, into the
+        version at that path, so the version carries the image its thumbnail shows (``each-version-carries-its-files``)."""
+        root = self.ux_root.resolve()
+        for screen in ux_map.screens:
+            source = (root / screen.image).resolve() if screen.image else None
+            if source is not None and source.is_file() and root in source.parents:
+                target = project / screen.image
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
 
     def _name_prototypes(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         """Name each screen written as its UX-map screen's prototype, on ux_map and in ux.json: a map kept as the
