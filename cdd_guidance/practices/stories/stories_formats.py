@@ -120,12 +120,22 @@ class StoriesFormats(PracticeFormats):
         written as those files, each by the path the fidelity declares for it."""
         if isinstance(request.drawn, ThinSlicedMap):
             diagram = self.adapter_class(request.format)
-            return Rendered(request.format, request.drawn.drawn_by(diagram, request.written), layout_kept=diagram.keeps_thin_slice_layout)
+            return Rendered(request.format, request.drawn.drawn_by(diagram, request.written), layout_kept=diagram.keeps_layout)
         if self._writes_scenarios_files(request):
             model = request.drawn if request.drawn is not None else self._object_model(request.content, request.source_format)
             markdown = self.adapter(request.format).copy_of(model)
             return Rendered(request.format, markdown.scenarios_files(STORY_TESTS_FOLDER))
-        return super().render(request)
+        rendered = super().render(request)
+        if not self._keeps_layout(request.format):
+            return rendered
+        return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked)
+
+    def _keeps_layout(self, format: Format) -> bool:
+        """Whether a story map drawn in format places the cells of the drawing it is drawn over itself, so the save
+        leaves each where the render put it, rather than back where the old drawing had a card the markdown has since
+        moved."""
+        diagram = self.adapter_class(format)
+        return isinstance(diagram, type) and issubclass(diagram, DiagramStoryMap) and diagram.keeps_layout
 
     def _writes_scenarios_files(self, request: RenderRequest) -> bool:
         """Whether request renders story tests in code to the scenarios files of their stories: a render from code to

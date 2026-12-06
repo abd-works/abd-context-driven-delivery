@@ -163,3 +163,31 @@ with description("a story map's drawing read back over the markdown it was drawn
 
         with it("should keep the sections that follow the map as the person wrote them"):
             expect(self.written.endswith("## Scope boundary\n\nNothing about refunds.\n")).to(equal(True))
+
+
+# Exploratory testing, quill-04: the drawing beside a story map was laid out when the map held its stories elsewhere,
+# and drawing the markdown again kept each card where it stood, so the drawing read back with the old parents, order
+# and actors rather than the markdown's.
+_DRAWN_BEFORE = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+## (E) Take Orders <!-- id:ep-bbbbbb -->
+### (S) Customer --> Place Order <!-- id:st-cccccc -->
+## (E) Ship Orders <!-- id:ep-eeeeee -->
+### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+"""
+_WRITTEN_SINCE = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+## (E) Take Orders <!-- id:ep-bbbbbb -->
+### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+### (S) Customer --> Place Order <!-- id:st-cccccc -->
+## (E) Ship Orders <!-- id:ep-eeeeee -->
+### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+"""
+
+
+with description("a story map in markdown drawn over a drawing laid out when its stories stood elsewhere") as self:
+    with before.each:
+        self.written = MarkdownStoryMap().parse(_WRITTEN_SINCE)
+        self.read = DrawIOStoryMap().parse(_drawn(_WRITTEN_SINCE, previous=_drawn(_DRAWN_BEFORE)))
+
+    with it("should read back every story under the sub-epic, in the order and with the actor the markdown gives"):
+        expect(outline(self.read, with_scenarios=False)).to(equal(outline(self.written, with_scenarios=False)))

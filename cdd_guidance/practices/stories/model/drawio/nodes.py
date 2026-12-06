@@ -10,7 +10,7 @@ from __future__ import annotations
 import itertools
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
@@ -277,6 +277,12 @@ def _measure(written: object) -> float | int:
     return int(value) if value.is_integer() else value
 
 
+def _drawn_shape(epic: Epic) -> tuple:
+    """What a drawing shows of epic and reads back by where its cards sit: its name, each story's name and actors in
+    order, and each sub-epic's shape in order."""
+    return (epic.name, [(story.name, list(story.actors)) for story in epic.stories], [_drawn_shape(child) for child in epic.epics])
+
+
 class _KeptPlaces:
     """Where each cell of a story map drawn before stands, by its cell id: the drawing a person may have moved cards on,
     which the next render keeps them where they put them."""
@@ -302,6 +308,17 @@ class _KeptPlaces:
         kept._places = {cell.id: cell.geometry for cell in drawn.cells if cell.id and cell.geometry}
         kept._cells_of = {cell.identity: cell.id for cell in drawn.cells if cell.id and cell.identity}
         return kept
+
+    def without(self, epics: Set[str]) -> "_KeptPlaces":
+        """These places but those of every cell drawn under one of epics, the cell ids of top epics, which are laid
+        out afresh."""
+        kept = _KeptPlaces()
+        kept._places, kept._cells_of = self._places, self._cells_of
+        kept._dropped = set(epics)
+        return kept
+
+    # The top epics whose cells are laid out afresh, by their cell id now.
+    _dropped: Set[str] = frozenset()
 
     def box_of(self, cell_id: str) -> Optional[Box]:
         """The box the cell named cell_id stood in; none for a cell the drawing did not hold."""
@@ -339,6 +356,8 @@ class _KeptPlaces:
         it is drawn under, when that node was renamed or moved since; a cell new to the map stays where it was laid out.
         An epic or sub-epic that has grown since is drawn as wide as it is laid out now, so it still covers every story
         it holds."""
+        if str(vertex.cell_id).split("/")[0] in self._dropped:
+            return
         kept = self._places.get(self._cell_before(str(vertex.cell_id)))
         if kept is None:
             return
@@ -351,8 +370,9 @@ class _KeptPlaces:
 
 
 class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
-    # Its thin slice places the cells of the drawing it is drawn over itself (*_ThinSlicePlaces*).
-    keeps_thin_slice_layout = True
+    # Its story map (*_KeptPlaces*) and thin slice (*_ThinSlicePlaces*) place the cells of the drawing they are drawn
+    # over themselves.
+    keeps_layout = True
     suffixes = (".drawio",)
     epic_class = DrawIOEpic
     increment_class = DrawIOIncrement
@@ -449,19 +469,43 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
 
     def save(self) -> str:
         """Draw this story map; each cell links where the links of the folder it was placed in say, and stands where
-        the drawing it replaces had it."""
+        the drawing it replaces had it, while the drawing still reads back as this map. A drawing is read by where its
+        cards sit, so a card kept where it stood when the map held it under another sub-epic, in another order, or
+        below another actor would read back as that older map (quill-04): each top epic the kept places would read
+        back otherwise is laid out afresh, and the whole map is when that still reads back otherwise."""
+        drawn = self._drawn_with(self.kept_places)
+        if self.kept_places is None:
+            return drawn
+        misread = self._epics_read_otherwise(drawn)
+        if not misread:
+            return drawn
+        drawn = self._drawn_with(self.kept_places.without(misread))
+        return drawn if not self._epics_read_otherwise(drawn) else self._drawn_with(None)
+
+    def _drawn_with(self, kept: Optional[_KeptPlaces]) -> str:
+        """This story map drawn with each cell where kept places it; laid out afresh with none."""
         vertices = [vertex for epic in self.epics for vertex in epic.cells()]
         drawing = DrawioFile()
         page = drawing.add_page("Story Map", "story-map")
-        if self.kept_places is not None:
-            self.kept_places.follow(vertices)
+        if kept is not None:
+            kept.follow(vertices)
         for vertex in vertices:
             if self.links is not None:
                 vertex.take_links(self.links)
-            if self.kept_places is not None:
-                self.kept_places.place(vertex)
+            if kept is not None:
+                kept.place(vertex)
             vertex.draw_on(page)
         return drawing.save()
+
+    def _epics_read_otherwise(self, drawn: str) -> Set[str]:
+        """The cell id of each top epic of this map that drawn reads back with other stories, sub-epics, order or
+        actors; every top epic when drawn reads back with other top epics."""
+        read = DrawIOStoryMap().parse(drawn).epics
+        if [_drawn_shape(epic) for epic in read] == [_drawn_shape(epic) for epic in self.epics]:
+            return set()
+        if len(read) != len(self.epics):
+            return {epic.cell_id for epic in self.epics}
+        return {epic.cell_id for epic, back in zip(self.epics, read) if _drawn_shape(epic) != _drawn_shape(back)}
 
     def parse(self, text: str, file: str = "") -> "DrawIOStoryMap":
         """Read the story map by where its cells sit, not their order in the file: draw.io saves cells back to
