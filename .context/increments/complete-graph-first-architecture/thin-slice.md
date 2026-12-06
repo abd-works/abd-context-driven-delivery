@@ -32,23 +32,23 @@
 - *Publish MCP Manifest*
 - *Write Language Adapters*
 - *Generate UI Components*
-- *Publish Fidelity Skills*
 - *Publish Fidelity Rules Files*
 - *Publish Fidelity MCP Tools*
+- *Publish Fidelity Skills*
+- *Generate And Install Stories Practice*
 - *Publish Stories Practice Skills*
 - *Add Edit Delete And Move Node*
-- *Invoke Guideline UI*
-- *Add Edit Delete And Move Practice Node*
-- *Edit Stories Nodes*
+- *Browse Search And Filter Nodes*
+- *Get Rule Violations*
+- *Correct Violations*
+- *Edit And Validate Stories Nodes*
 - *Generate Structure Using Node Tools*
 - *Generate Content With AI*
-- *Generate Structure From Fidelity Schema*
-- *Generate Content From Fidelity Rules*
 - *Validate Output Using Node Facts*
-- *Generate Story Map*
-- *Generate Scenarios*
-- *Generate Acceptance Tests*
-- *Generate Stories Hardening*
+- *Judge Content Nodes With AI*
+- *Fix Structure Using Node Tools*
+- *Rewrite Violating Content With AI*
+- *Generate And Validate Stories Practice Content*
 - *Show Nodes With Edges And Facts*
 - *Filter Nodes*
 - *Search Nodes*
@@ -72,23 +72,15 @@
 
 **Stories in this increment:**
 
-- *Edit DDD Nodes*
-- *Edit UX Nodes*
-- *Edit Clean Engineering Nodes*
-- *Edit BDD Nodes*
-- *Generate Bounded Context*
-- *Generate DDD Model*
-- *Generate DDD Tactics*
-- *Generate Information Architecture*
-- *Generate Mockup*
-- *Generate Front End Code*
-- *Generate Modules*
-- *Generate Clean Engineering Model*
-- *Generate Code*
-- *Generate Behavior*
-- *Generate Realization*
-- *Generate BDD Development*
-- *Generate BDD Hardening*
+- *Invoke Guideline UI*
+- *Edit And Validate DDD Nodes*
+- *Edit And Validate UX Nodes*
+- *Edit And Validate Clean Engineering Nodes*
+- *Edit And Validate BDD Nodes*
+- *Generate And Validate DDD Practice Content*
+- *Generate And Validate UX Practice Content*
+- *Generate And Validate Clean Engineering Practice Content*
+- *Generate And Validate BDD Practice Content*
 - *Interact With Class Nodes In Practice Explorer*
 - *Interact With DDD Nodes In Practice Explorer*
 - *Interact With UX Nodes In Practice Explorer*
@@ -103,12 +95,9 @@
 
 **Stories in this increment:**
 
-- *Judge Content Nodes With AI*
-- *Fix Structure Using Node Tools*
-- *Rewrite Violating Content With AI*
-- *Render Formats From Nodes*
-- *Document Existing Files Into Nodes*
 - *Sketch Shell As Nodes*
 - *Iterate Structure And Content On Nodes*
-- *Answer Board Comment Through Node Tools*
 - *Record Grill Answer On Node*
+- *Render Formats From Nodes*
+- *Document Existing Files Into Nodes*
+- *Answer Board Comment Through Node Tools*

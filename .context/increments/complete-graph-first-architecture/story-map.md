@@ -35,83 +35,62 @@
 * typed code for a toolset annotated `@language_adapter` (`Installer.write_language_adapters`, `harness/installation/language_adapter.py`)
 ### (S) Installer --> Generate UI Components
 ## (E) Install Practice Guideline
-### (S) Installer --> Publish Fidelity Skills
-* one skill for the practice that lists each fidelity, and one skill for each fidelity, such as `practices-stories-stories-story-map` (`FileInstallation`, `harness/installation/files.py`)
 ### (S) Installer --> Publish Fidelity Rules Files
 * the practice's shared rules and each fidelity's rules, scoped by paths, such as `rules/practices/stories/stories-story-map.md` (`RulesInstallation`)
 ### (S) Installer --> Publish Fidelity MCP Tools
 * one MCP tool for each fidelity, such as `stories-story-map` (`McpInstallation`)
+### (S) Installer --> Publish Fidelity Skills
+* one skill for the practice that lists each fidelity, and one skill for each fidelity, such as `practices-stories-stories-story-map` (`FileInstallation`, `harness/installation/files.py`)
+### (S) Installer --> Generate And Install Stories Practice
 ### (S) Installer --> Publish Stories Practice Skills
 * the Stories practice's own skills: the practice skill and one skill for each of its fidelities, `practices-stories-stories-story-map` and the rest
-
-# (E) Edit Knowledge Graph Nodes Using Tools
-## (E) Edit Nodes
 * the basic case: the same edits for a node of any kind
-### (S) Person --> Add Edit Delete And Move Node
+
+# (E) Interact With Knowledge Graph Nodes Using MCP And Python Tools
+## (E) Edit Nodes
+### (S) Guidance --> Add Edit Delete And Move Node
+### (S) Guidance --> Browse Search And Filter Nodes
 ### (S) Person --> Invoke Guideline UI
-### (S) Person --> Add Edit Delete And Move Practice Node
-* a node of a practice's own kind, through its practice guideline
-## (E) Edit Practice Nodes
-* one story for each practice, with the edits its own node kinds need
-### (S) Person --> Edit Stories Nodes
-### (S) Person --> Edit DDD Nodes
-### (S) Person --> Edit UX Nodes
-### (S) Person --> Edit Clean Engineering Nodes
-### (S) Person --> Edit BDD Nodes
+## (E) Validate Nodes
+### (S) Guidance --> Get Rule Violations
+### (S) Guidance --> Correct Violations
+### (S) Person --> Edit And Validate Stories Nodes
+### (S) Person --> Edit And Validate DDD Nodes
+### (S) Person --> Edit And Validate UX Nodes
+### (S) Person --> Edit And Validate Clean Engineering Nodes
+### (S) Person --> Edit And Validate BDD Nodes
+
+# (E) Interact With Knowledge Graph Nodes Using Skills And Commands
+## (E) Generate And Validate Output
+* the node tools change the structure, the AI writes only the content; one story for each practice
+### (S) Action --> Generate Structure Using Node Tools
+### (S) Action --> Generate Content With AI
+### (S) Person --> Validate Output Using Node Facts
+### (S) Person --> Judge Content Nodes With AI
+### (S) Person --> Fix Structure Using Node Tools
+### (S) Person --> Rewrite Violating Content With AI
+### (S) Person --> Generate And Validate Stories Practice Content
+### (S) Person --> Generate And Validate DDD Practice Content
+### (S) Person --> Generate And Validate UX Practice Content
+### (S) Person --> Generate And Validate Clean Engineering Practice Content
+### (S) Person --> Generate And Validate BDD Practice Content
+## (E) Sketch And Iterate Output
+### (S) Person --> Sketch Shell As Nodes
+### (S) Person --> Iterate Structure And Content On Nodes
+### (S) Person --> Record Grill Answer On Node
+## (E) Render And Document Output
+### (S) Person --> Render Formats From Nodes
+### (S) Person --> Document Existing Files Into Nodes
 
 # (E) Generate Output
-## (E) Generate Output
-* the basic case: the generate action builds the structure through the node tools, then the AI writes the content
-### (S) Person --> Generate Structure Using Node Tools
-### (S) Person --> Generate Content With AI
-## (E) Generate Practice Output
-* the same steps driven by a practice guideline: its fidelity's schema gives the structure, its rules check the content
-### (S) Person --> Generate Structure From Fidelity Schema
-### (S) Person --> Generate Content From Fidelity Rules
-### (S) Person --> Validate Output Using Node Facts
+* parked on the board, waiting for a place
 ## (E) Improve Guideline With Examples
 ### (S) Person --> Generate Guideline Examples
 ### (S) Person --> Add Examples From Existing Work
 ### (S) Person --> Correct Guideline From Identified Errors
 * the errors the examples show update the guideline's rules, examples and other content
-## (E) Run Other Actions On Nodes
-* every other action works the same way: the node tools change the structure, the AI writes only the content
-### (S) Person --> Judge Content Nodes With AI
-### (S) Person --> Fix Structure Using Node Tools
-### (S) Person --> Rewrite Violating Content With AI
-### (S) Person --> Render Formats From Nodes
-### (S) Person --> Document Existing Files Into Nodes
-### (S) Person --> Sketch Shell As Nodes
-### (S) Person --> Iterate Structure And Content On Nodes
+## (E) Answer Board Comments
 ### (S) Person --> Answer Board Comment Through Node Tools
-### (S) Person --> Record Grill Answer On Node
-## (E) Generate Stories Output
-* one story for each of the practice's fidelities
-### (S) Person --> Generate Story Map
-### (S) Person --> Generate Scenarios
-### (S) Person --> Generate Acceptance Tests
-### (S) Person --> Generate Stories Hardening
-## (E) Generate DDD Output
-* one story for each of the practice's fidelities
-### (S) Person --> Generate Bounded Context
-### (S) Person --> Generate DDD Model
-### (S) Person --> Generate DDD Tactics
-## (E) Generate UX Output
-* one story for each of the practice's fidelities
-### (S) Person --> Generate Information Architecture
-### (S) Person --> Generate Mockup
-### (S) Person --> Generate Front End Code
-## (E) Generate Clean Engineering Output
-* one story for each of the practice's fidelities
-### (S) Person --> Generate Modules
-### (S) Person --> Generate Clean Engineering Model
-### (S) Person --> Generate Code
-## (E) Generate BDD Output
-* one story for each of the practice's fidelities
-### (S) Person --> Generate Behavior
-### (S) Person --> Generate Realization
-### (S) Person --> Generate BDD Development
-### (S) Person --> Generate BDD Hardening
 
 # (E) Interact With Nodes Using UI Component
 ## (E) Navigate Knowledge Tree

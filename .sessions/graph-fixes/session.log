@@ -234,3 +234,7 @@
 2026-12-06T02:29:28Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8957
 2026-12-06T02:29:52Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8987
 2026-12-06T02:31:09Z board comment 56f4d1db: Run Other Actions On Nodes sub-epic (9 stories, one per action) under Generate Output, in Increment 3 Other Actions On Nodes
+2026-12-06T02:31:15Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9052
+2026-12-06T02:37:43Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9060
+2026-12-06T02:41:21Z error ticket.fidelity_files C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 516 no-chat
+2026-12-06T02:42:07Z board comment a31458a3: one Generate And Validate story per practice under Generate And Validate Output; per-fidelity practice sub-epics removed; source synced with the board restructure (MCP/Python tools and Skills/Commands epics)
