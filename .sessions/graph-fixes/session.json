@@ -121,6 +121,9 @@
     }
   },
   "guidance": {
-    "version": 8
+    "version": 10,
+    "stages": [
+      "specification"
+    ]
   }
 }
