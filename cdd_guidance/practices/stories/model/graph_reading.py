@@ -194,7 +194,8 @@ class StoriesReading(PracticeReading):
     def _files_held(self) -> set[Path]:
         """The files Stories' nodes in the graph were read from, a file that is gone since among them."""
         root = self.root.resolve()
-        files = {(root / file).resolve() for node in self.in_graph.nodes() for file in _files_of(node)}
+        named = {file for node in self.in_graph.nodes() for file in _files_of(node)}
+        files = {(root / file).resolve() for file in named}
         return {path for path in files if not path.is_dir()}
 
     def _is_story_file(self, path: Path) -> bool:

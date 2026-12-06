@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.practice_reading import PracticeReading
 
+    from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
+
 STEP_TYPES = ("Step", "Given", "When", "Then")
 """The node types the Stories graph records a step as: it types each step by its phase."""
 EPIC_TYPES = ("Epic", "SubEpic")
@@ -71,6 +73,9 @@ class StoryTree:
 
     def __init__(self, stories: PracticeReading) -> None:
         self.stories = stories
+        # The story files of the root last asked about, made once per root: making them resolves the project folder on
+        # disk, which asked once for every file of every story made one story map edit take a minute.
+        self._story_files: tuple[object, ProjectStoryFiles] | None = None
 
     @staticmethod
     def of_graph(graph: Graph) -> Optional["StoryTree"]:
@@ -177,7 +182,13 @@ class StoryTree:
         return list(dict.fromkeys(file for file in files if file and self._is_story_test(file)))
 
     def _is_story_test(self, file: str) -> bool:
-        return self.stories.practice.story_files(self.stories.root).reader_of(Path(file)) is not None
+        return self._files_of_root().reader_of(Path(file)) is not None
+
+    def _files_of_root(self) -> ProjectStoryFiles:
+        root = self.stories.root
+        if self._story_files is None or self._story_files[0] != root:
+            self._story_files = (root, self.stories.practice.story_files(root))
+        return self._story_files[1]
 
     def area_of(self, node: Node) -> Node:
         """The nearest sub-epic or epic above node; for a node under none, the topmost node above it, its story."""
