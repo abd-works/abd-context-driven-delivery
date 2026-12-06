@@ -507,14 +507,16 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
         to draw, so a drawing that holds screens stays as it is rather than being written over with an empty one. A
         drawing that holds what canonical does not (a screen, a region, a control, a transition, a story or a domain
         term a person drew) keeps it: the drawing is laid out again, and nothing it showed is left out. What the
-        drawing holds is the map the knowledge graph holds of it (``Written.model_written_over``)."""
+        drawing holds is the map the knowledge graph holds of it (``Written.model_written_over``). A drawing made before
+        the map carried identities is drawn again whole from canonical, so each screen, region and control takes the
+        identity canonical gives it: nothing in a UX map is found by its name."""
         previous = written.previous
         held = written.model_written_over(self) if previous else None
         if held is not None and not canonical.screens and held.screens:
             return previous
 
         drawn = self.copy_of(canonical)
-        if held is not None:
+        if held is not None and held.carries_identities:
             drawn.keep_what_only(held)
         drawn.cli_timeout_seconds = self.cli_timeout_seconds
         return drawn.save()

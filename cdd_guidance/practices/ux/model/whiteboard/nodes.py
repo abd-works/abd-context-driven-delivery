@@ -216,6 +216,9 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     holds_whole_map = False
     first_left = 80
     first_top = 120
+    # The roles of the elements a screen, a region or a control draws: what a board made before the map carried
+    # identities draws again whole from the map.
+    node_roles = frozenset({"screen", "region", "control", "serves"})
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A board that draws a UX screen; any other board is another practice's, such as a story map."""
@@ -226,16 +229,19 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
         stays where people put it, a card keeps the stories, scenarios, and steps a person wrote on it beside what
         canonical's control serves, and every element canonical does not draw (a card or a screen a person added or
         canonical has since lost, a note stuck on the board) stays as it was. What the board serves is the map the
-        knowledge graph holds of it (``Written.model_written_over``)."""
+        knowledge graph holds of it (``Written.model_written_over``). A board made before the map carried identities
+        has its screens drawn again whole from canonical, each taking the identity canonical gives it, and keeps every
+        other element, such as a note: nothing in a UX map is found by its name."""
         drawn = self.copy_of(canonical)
         if not written.previous:
             return drawn.board().save()
         before = Whiteboard.from_text(written.previous)
-        if any(element.role == "screen" for element in before.sections):
-            drawn.keep_served_by(written.model_written_over(self))
+        held = written.model_written_over(self) if any(element.role == "screen" for element in before.sections) else None
+        if held is not None and held.carries_identities:
+            drawn.keep_served_by(held)
         board = drawn.board().keep_places(before)
         for element in before.elements:
-            if board.element(element.id) is None:
+            if board.element(element.id) is None and (held is None or held.carries_identities or element.role not in self.node_roles):
                 board.add(element)
         return board.save()
 
