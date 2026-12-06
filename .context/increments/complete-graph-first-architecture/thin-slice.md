@@ -7,15 +7,24 @@
 **Stories in this increment:**
 
 - *Organise Context Into Guideline*
+- *Convert Existing Context Into Guideline*
 - *Define Guideline Schema*
+- *Convert Existing Guideline Schema*
 - *Generate Rule Markdown*
+- *Convert Existing Rule Markdown*
 - *Declare Guideline Formats*
+- *Convert Existing Guideline Formats*
 - *Write Rule Code*
+- *Convert Existing Rule Code*
 - *Write Guideline Code*
+- *Convert Existing Guideline Code*
 - *Write Model Code*
+- *Convert Existing Model Code*
 - *Define Practice Guideline Schema*
+- *Convert Existing Practice Guideline Schema*
 - *Add Fidelities To Practice*
 - *Nest Rules And Guidelines Under Fidelity*
+- *Convert Stories Practice Guideline To New Architecture*
 - *Generate Guideline Examples*
 - *Add Examples From Existing Work*
 - *Correct Guideline From Identified Errors*

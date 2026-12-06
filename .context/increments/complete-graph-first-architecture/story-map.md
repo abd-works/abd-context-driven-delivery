@@ -2,18 +2,28 @@
 
 # (E) Build Guideline
 ## (E) Define Guideline Content
+* each Convert story moves that part of an existing guideline onto the new graph-first structure
 ### (S) Person --> Organise Context Into Guideline
+### (S) Person --> Convert Existing Context Into Guideline
 ### (S) Person --> Define Guideline Schema
+### (S) Person --> Convert Existing Guideline Schema
 ### (S) Person --> Generate Rule Markdown
+### (S) Person --> Convert Existing Rule Markdown
 ### (S) Person --> Declare Guideline Formats
+### (S) Person --> Convert Existing Guideline Formats
 ## (E) Write Guideline Code
 ### (S) Person --> Write Rule Code
+### (S) Person --> Convert Existing Rule Code
 ### (S) Person --> Write Guideline Code
+### (S) Person --> Convert Existing Guideline Code
 ### (S) Person --> Write Model Code
+### (S) Person --> Convert Existing Model Code
 ## (E) Define Practice Guideline Content
 ### (S) Person --> Define Practice Guideline Schema
+### (S) Person --> Convert Existing Practice Guideline Schema
 ### (S) Person --> Add Fidelities To Practice
 ### (S) Person --> Nest Rules And Guidelines Under Fidelity
+### (S) Person --> Convert Stories Practice Guideline To New Architecture
 
 # (E) Install Guideline
 ## (E) Install Base Guideline

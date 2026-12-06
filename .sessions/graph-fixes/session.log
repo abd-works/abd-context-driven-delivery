@@ -224,3 +224,6 @@
 2026-12-06T02:14:56Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8647
 2026-12-06T02:15:20Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8649
 2026-12-06T02:17:57Z board comment 77e12aaa: Improve Guideline With Examples moved from Build Guideline into Generate Output, after Generate Practice Output
+2026-12-06T02:18:02Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8824
+2026-12-06T02:18:17Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8825
+2026-12-06T02:19:37Z board comment 84159c25: a Convert Existing story for each Build Guideline story through Define Practice Guideline Schema, plus Convert Stories Practice Guideline To New Architecture
