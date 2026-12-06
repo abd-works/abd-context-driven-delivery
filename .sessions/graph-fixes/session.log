@@ -227,3 +227,10 @@
 2026-12-06T02:18:02Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8824
 2026-12-06T02:18:17Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8825
 2026-12-06T02:19:37Z board comment 84159c25: a Convert Existing story for each Build Guideline story through Define Practice Guideline Schema, plus Convert Stories Practice Guideline To New Architecture
+2026-12-06T02:19:42Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8912
+2026-12-06T02:25:34Z error ticket.fidelity_files C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 435 no-chat
+2026-12-06T02:28:10Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8921
+2026-12-06T02:28:30Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8948
+2026-12-06T02:29:28Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8957
+2026-12-06T02:29:52Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8987
+2026-12-06T02:31:09Z board comment 56f4d1db: Run Other Actions On Nodes sub-epic (9 stories, one per action) under Generate Output, in Increment 3 Other Actions On Nodes

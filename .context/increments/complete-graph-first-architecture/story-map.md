@@ -74,6 +74,17 @@
 ### (S) Person --> Add Examples From Existing Work
 ### (S) Person --> Correct Guideline From Identified Errors
 * the errors the examples show update the guideline's rules, examples and other content
+## (E) Run Other Actions On Nodes
+* every other action works the same way: the node tools change the structure, the AI writes only the content
+### (S) Person --> Judge Content Nodes With AI
+### (S) Person --> Fix Structure Using Node Tools
+### (S) Person --> Rewrite Violating Content With AI
+### (S) Person --> Render Formats From Nodes
+### (S) Person --> Document Existing Files Into Nodes
+### (S) Person --> Sketch Shell As Nodes
+### (S) Person --> Iterate Structure And Content On Nodes
+### (S) Person --> Answer Board Comment Through Node Tools
+### (S) Person --> Record Grill Answer On Node
 ## (E) Generate Stories Output
 * one story for each of the practice's fidelities
 ### (S) Person --> Generate Story Map

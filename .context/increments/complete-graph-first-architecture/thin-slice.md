@@ -98,3 +98,17 @@
 - *Interact With Class Nodes In Content Explorer*
 - *Interact With DDD Nodes In Content Explorer*
 - *Interact With UX Nodes In Content Explorer*
+
+### Increment 3: Other Actions On Nodes
+
+**Stories in this increment:**
+
+- *Judge Content Nodes With AI*
+- *Fix Structure Using Node Tools*
+- *Rewrite Violating Content With AI*
+- *Render Formats From Nodes*
+- *Document Existing Files Into Nodes*
+- *Sketch Shell As Nodes*
+- *Iterate Structure And Content On Nodes*
+- *Answer Board Comment Through Node Tools*
+- *Record Grill Answer On Node*
