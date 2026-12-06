@@ -1,6 +1,6 @@
 """The examples the story explorer's class boxes show, read from the knowledge graph the way the class cards are: each
 class a card shows holds the examples that demonstrate it (its ``demonstratedThrough`` edges) and every row of a story's
-examples table headed by the class's name or a term the steps name it by, wherever a step names that row, one row each,
+examples table headed by the class's name, wherever a step names that row, one row each,
 from the row each example saves (its ``row`` fact), named by the example's name. A step group names the rows of the examples its
 Then steps observe (``observes``); an outline's own rows are added for the classes its steps name when its steps fill
 their placeholders."""
@@ -62,7 +62,7 @@ class ExampleTables:
             self._add(key, example.node_id, _row(class_node.name, columns, values, plain_words(example.name)))
 
     def _demonstrating(self, class_node: Node) -> List[Node]:
-        """The examples that demonstrate class_node, and the rows of each table headed by a name of the class, each once,
+        """The examples that demonstrate class_node, and the rows of each table headed by the class's name, each once,
         leaving out an outline's own rows."""
         found = {edge.child.node_id: edge.child for edge in self._edges_of(class_node, "demonstratedThrough")}
         for example in self._story_examples(class_node):
@@ -71,9 +71,9 @@ class ExampleTables:
         return [example for example in found.values() if example.get_fact("row") and not example.get_fact("outline_row")]
 
     def _heads_table_of(self, heading: str, class_node: Node) -> bool:
-        """Whether heading, the heading above an examples table, names class_node: its name, or a term a step names it by."""
+        """Whether heading, the heading above an examples table, is class_node's name."""
         named = heading.strip()
-        return bool(named) and (named.casefold() == class_node.name.casefold() or self._cards.terms_in(named).get(named) == self._cards.key_of(class_node))
+        return bool(named) and named.casefold() == class_node.name.casefold()
 
     def _story_examples(self, class_node: Node) -> List[Node]:
         """Every example the stories on class_node's graph hold; none on a graph that reads no stories."""

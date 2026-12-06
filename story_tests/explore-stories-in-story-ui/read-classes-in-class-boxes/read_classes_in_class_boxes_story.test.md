@@ -51,6 +51,15 @@ Observed (`class_cards_spec.py`). Defect widget-7: the card showed `**Cart** «A
 *Then* the card's title reads Cart «Aggregate Root» <!-- id:st-w98h67 -->  
   *And* its lines read Cart and Lines. as plain words <!-- id:st-h4etog -->
 
+#### Scenario: A step's term opens the class its own link names
+
+Observed (`class_cards_spec.py`, `read-classes-in-class-boxes.story.ui_e2e_spec.py`). Defect pike-03: a step linking cart to Line opened Cart's box, because more steps link the word to Cart. Decided: a term opens the class its own link edge names, never a class found by its words.
+
+*Given* two steps link the word cart to Cart and a third step links cart to Line  
+*When* the Person opens the term cart in the third step  
+*Then* Line's ++class box++ opens, and no box of Cart  
+  *And* the word cart said in a step without a link is plain words that open no box
+
 ## Story: Open More Class Boxes To The Right <!-- id:st-ahghqt -->
 
 ### Evidence

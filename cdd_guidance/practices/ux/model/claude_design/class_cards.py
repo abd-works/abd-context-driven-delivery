@@ -10,7 +10,6 @@ card in a class box docked below the story explorer when a reader clicks the ter
 from __future__ import annotations
 
 import re
-from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
@@ -56,23 +55,21 @@ class ClassCard:
 
 
 class ClassCards:
-    """The class card each term the steps name a class by opens, by the key the explorer names it with (the class
-    node's id), and the card of each class a card's class depends on or associates with, and so on along the chain, so
-    a class a box names opens its own box. A term that names more than one class opens the one it names most often. It reads no file: each member
-    shows the lines its node keeps."""
+    """The class card each linked term of a step opens, by the key the explorer names it with (the class node's id),
+    and the card of each class a card's class depends on or associates with, and so on along the chain, so a class a
+    box names opens its own box. A term opens the class its own step's edge names, never a class found by its words.
+    It reads no file: each member shows the lines its node keeps."""
 
     def __init__(self, graph: Optional[Graph] = None) -> None:
         """Cards of the classes on graph; none without a graph."""
         self._graph = graph
-        self._named: Dict[str, Counter] = {}
         self._classes: Dict[str, Node] = {}
 
     def read(self, steps: Iterable[Node]) -> "ClassCards":
         """Take each class steps name or invoke, and every class reached from those along their associations, however
         many classes away, so each class a box names opens a box of its own; these cards."""
         for step in steps:
-            for term, named in self._terms_of(step):
-                self._named.setdefault(term, Counter())[self.key_of(named)] += 1
+            for _, named in self._terms_of(step):
                 self._take(named)
         reached = list(self._classes.values())
         while reached:
@@ -89,13 +86,11 @@ class ClassCards:
         """The class of every card, in the order each was first taken."""
         return list(self._classes.values())
 
-    def terms_in(self, text: str) -> Dict[str, str]:
-        """Each term a step names a class by that text says as a whole word, longest first, with the key of the card it
-        opens: a term linked once is a term wherever a step says it, as a reader knows it once it is defined."""
-        if not self._named:
-            return {}
-        pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(self._named, key=len, reverse=True)) + r")(?!\w)")
-        return {found.group(0): self._named[found.group(0)].most_common(1)[0][0] for found in pattern.finditer(text)}
+    def links_of(self, step: Node) -> List[List[str]]:
+        """Each term step links to a class, with the key of the card its own edge names, in the order the step's edges
+        keep them: a term opens the class its own link points to, so one word linked to Cart in one step and to Line in
+        another opens each step's own class, and a word a step says with no link opens none."""
+        return [[term, self.key_of(named)] for term, named in self._terms_of(step)]
 
     def shown(self) -> Dict[str, Dict[str, object]]:
         """Each card a term or a card opens, by its key, once, as the explorer's data holds them."""

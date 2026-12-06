@@ -306,21 +306,32 @@ row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
 });
 return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
 }
-termParts(text, terms) {
-// A step's text as plain words and the domain terms it links, longest term first, whole words only.
-const names = Object.keys(terms || {}).sort((a, b) => b.length - a.length);
+termParts(text, links, once) {
+// Text as plain words and the terms links names, each [term, card key], longest term first, whole words only. A step
+// links each term once, where its own link sits, so each pair marks one saying of its term, in order, and a word said
+// again without a link stays plain; a class box links every saying of the classes its class works with.
+const names = Array.from(new Set(links.map((link) => link[0]))).sort((a, b) => b.length - a.length);
 if (!names.length) return [{ text: text, isText: true, isTerm: false }];
 const pattern = new RegExp('(?<!\\w)(' + names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?!\\w)', 'g');
+const unused = links.slice();
 const parts = [];
 let at = 0;
 let found;
 while ((found = pattern.exec(text)) !== null) {
+const place = unused.findIndex((link) => link[0] === found[1]);
+if (place < 0) continue;
+const card = unused[place][1];
+if (once) unused.splice(place, 1);
 if (found.index > at) parts.push({ text: text.slice(at, found.index), isText: true, isTerm: false });
-parts.push({ text: found[1], isText: false, isTerm: true, card: terms[found[1]] });
+parts.push({ text: found[1], isText: false, isTerm: true, card: card });
 at = found.index + found[1].length;
 }
 if (at < text.length) parts.push({ text: text.slice(at), isText: true, isTerm: false });
 return parts;
+}
+stepParts(text, lines) {
+// A step group's text, line for line, each line with the terms its own step links (l), each opening its own class.
+return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [], true)]);
 }
 componentDidMount() {
 this.followHash = () => this.forceUpdate();
@@ -498,7 +509,7 @@ const stepRow = (row, tp, key, place) => {
 const pick = row.pick;
 const realized = () => (this.state && this.state.realized) || {};
 return Object.assign(row, {
-parts: this.termParts(row.label, tp.m),
+parts: this.stepParts(row.label, tp.l),
 hasRealization: Boolean(tp.z),
 realization: tp.z || '',
 realizationOpen: Boolean(realized()[key]),
@@ -605,11 +616,11 @@ const conceptOpen = !folded['concept ' + at + ' ' + key];
 return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
 members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown.used)).map(({ member, place }) => {
 const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
-return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
+return { parts: this.termParts(member.x, Object.entries(card.links || {}), false), detail: this.termParts(member.d, Object.entries(card.links || {}), false), hasDetail: Boolean(member.d), open: memberOpen,
 showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
 }) };
 }).filter((section) => !scopedOnly || section.members.length);
-return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+return { key: key, title: card.title, language: this.termParts(card.language, Object.entries(card.links || {}), false), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),

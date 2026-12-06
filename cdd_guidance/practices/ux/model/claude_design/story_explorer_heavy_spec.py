@@ -291,9 +291,9 @@ with description("a story explorer whose steps link domain terms to their classe
     with after.all:
         self.project.remove()
 
-    with it("should draw each linked term in a step as a part naming its class card"):
+    with it("should draw each linked term in a step as a part naming the class card its own link names, and a word said without a link as plain words"):
         parts = _clicked(self.explorer, "return steps()[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
-        expect([tuple(part) for part in parts]).to(equal([("cart", CART_CARD), ("line", LINE_CARD), ("cart", CART_CARD), ("cart", CART_CARD), ("cart", CART_CARD)]))
+        expect([tuple(part) for part in parts]).to(equal([("cart", CART_CARD), ("line", LINE_CARD), ("cart", LINE_CARD), ("cart", CART_CARD)]))
 
     with it("should draw an epic, story or scenario name as plain words, with no term"):
         counts = _clicked(self.explorer, "return explorer.renderVals().rows.filter((row) => String(row.cls).indexOf('sm-k4') < 0).map((row) => row.parts.filter((part) => part.isTerm).length);")
@@ -495,6 +495,8 @@ if (mode !== 'none') globalThis.CanvasTests = { test: async () => [then] };
 class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
 const Component = new Function('DCLogic', 'window', 'document', code + '; return Component;')(DCLogic, window, document);
 const explorer = new Component();
+// The page hides its Test controls until they work on the canvas (the person, 2026-12-02); this shows them, to test what they do.
+explorer.testsShown = true;
 const untested = explorer.renderVals().rows.find((row) => row.is_scenario);
 (async () => {
   await untested.test();

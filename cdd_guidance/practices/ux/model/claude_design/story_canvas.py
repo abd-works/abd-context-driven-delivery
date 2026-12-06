@@ -430,17 +430,22 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return groups, prototype
 
     def _group_entry(self, group: "_StepGroup") -> dict:
-        """The group as the explorer's tree holds it, with the domain terms its steps name a class by, each with the key
-        of its class card (``m``), and the example rows its steps observe, by the key of their class and their places
-        among its rows (``e``), when it has any."""
+        """The group as the explorer's tree holds it, with the terms each of its lines links to a class, each with the
+        key of the card its own edge names (``l``, line for line), and the example rows its steps observe, by the key of
+        their class and their places among its rows (``e``), when it has any."""
         entry = group.entry()
-        terms = self.story_graph.class_cards.terms_in(entry["x"])
-        if terms:
-            entry["m"] = terms
+        links = [self._links_of(step) for step in group.steps]
+        if any(links):
+            entry["l"] = links
         named = self.story_graph.example_tables.named_by(self.story_graph.nodes_of(group.steps))
         if named:
             entry["e"] = named
         return entry
+
+    def _links_of(self, step: Step) -> List[List[str]]:
+        """The terms step links to a class, each with the key of its class card; none for a step the graph did not read."""
+        node = self.story_graph.node_of(step)
+        return self.story_graph.class_cards.links_of(node) if node is not None else []
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
         """The screens that show the scenario or its story and name none of the scenario's steps, so CDD derives the
@@ -572,10 +577,10 @@ def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", ta
     """Give each group that fills the outline's placeholders and links a class the outline's rows, among that class's
     examples in tables, after the rows of the class's tables it names."""
     for group in groups:
-        if "m" not in group or not _PLACEHOLDER.search(group["x"]):
+        if "l" not in group or not _PLACEHOLDER.search(group["x"]):
             continue
         named = group.setdefault("e", {})
-        for key in dict.fromkeys(group["m"].values()):
+        for key in dict.fromkeys(card for line in group["l"] for _, card in line):
             named[key] = [*named.get(key, []), *tables.outline(key, scenario.name, scenario.examples)]
 
 

@@ -132,6 +132,25 @@ with description("Story: Open A Step's Domain Term As Its Class Card") as self:
             expect(self.explorer.box_width()).to(equal(360))
 
 
+with description("Story: Open A Step's Domain Term As Its Class Card, the class its own link names") as self:
+    with before.all:
+        self.explorer = ExplorerInBrowser()
+        self.line_cart = self.explorer.page.locator(f'.sm-panel:not(.sm-dock) .sm-term[data-card="{LINE_CARD}"]', has_text="cart")
+        self.explorer.pick(self.line_cart.first)
+        self.explorer.box(LINE_CARD).wait_for(timeout=SHOWN_MILLISECONDS)
+
+    with after.all:
+        self.explorer.close()
+
+    with context("Scenario: A step's term opens the class its own link names, though other steps link the word elsewhere"):
+        with it("Then the cart a step links to Line opens Line's class box, and no box of Cart"):
+            expect((self.explorer.box(LINE_CARD).count(), self.explorer.box(CART_CARD).count())).to(equal((1, 0)))
+
+        with it("And the word said again in a step without a link is no term: the group of Thens holds four terms, not five"):
+            terms = self.explorer.page.locator('.sm-panel:not(.sm-dock) .sm-row', has_text="no longer an empty cart").first.locator(".sm-term")
+            expect(terms.count()).to(equal(4))
+
+
 with description("Story: Open More Class Boxes To The Right") as self:
     with before.all:
         self.explorer = ExplorerInBrowser()

@@ -1,7 +1,7 @@
 """Mamba spec for the story explorer drawn from a real project's scenario files: pml-web's Choose Lines sub-epic, copied
 into ``test-area/pml-web`` with its story map, domain model and UX map. The expected tree beside this spec is the Choose
 Lines part of pml-web's published explorer (``ux/design-canvas/version-7``), each scenario file named from the
-project's root, with the domain terms (``m``), each keyed by its class's node on the knowledge graph, and the Given and
+project's root, with the terms each step links (``l``, line for line), each keyed by the class its own link names on the knowledge graph, and the Given and
 When realizations (``z``) each step group carries. The example rows each group names (``e``), the examples its steps
 observe on the graph, are new since that version, so the tree is compared without them and they are checked on their
 own. The graph holds the examples a scenarios file writes, such as an outline's rows; the sub-epic's shared examples
@@ -86,4 +86,4 @@ with description("the story explorer drawn from pml-web's Choose Lines scenario 
         named = voucher["c"][0]["t"][0]["e"]
         expect({key.rsplit(":", 1)[1]: [(self.examples[key][place]["t"], self.examples[key][place]["n"]) for place in places]
                 for key, places in named.items()}).to(equal({
-                    name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "Line", "AppliedVoucher")}))
+                    name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "AppliedVoucher")}))
