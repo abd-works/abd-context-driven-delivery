@@ -95,6 +95,7 @@
   "story.user.4698a1e573",
   "story.user.4b19a9a6d0",
   "story.user.6a09bd1e53",
+  "story.user.d80dd80323",
   "story.user.5f61f2345f",
   "story.user.86a540349b",
   "increment.35b34cb75a",
@@ -114,6 +115,7 @@
   "story.user.918e7e1ec6",
   "story.user.3f5d1469c9",
   "story.user.2da67acad9",
+  "story.user.16c8064c22",
   "increment.0a4872922c",
   "story.user.5c71cc5c0a",
   "story.user.513ed2dd76",
@@ -136,7 +138,11 @@
   "story.user.a0ef15890a",
   "story.user.5db0bd1561",
   "story.user.edd1a69640",
-  "story.user.66b15267b9"
+  "story.user.66b15267b9",
+  "story.user.09280d8397",
+  "story.user.abcd78d589",
+  "story.user.fce84ffebe",
+  "story.user.4a2a5e7711"
  ],
  "elements": {
   "lane.d4ef503153": {
@@ -1144,6 +1150,17 @@
    "w": 152,
    "h": 152
   },
+  "story.user.d80dd80323": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nDisplay Violations In Content Viewer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 13660,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
   "story.user.5f61f2345f": {
    "type": "shape",
    "color": "yellow",
@@ -1349,6 +1366,17 @@
    "kind": "rounded",
    "size": "small",
    "x": 10620,
+   "y": 527,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.16c8064c22": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView Stories Files And Folders In File Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11688,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1602,6 +1630,50 @@
    "kind": "rounded",
    "size": "small",
    "x": 11148,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.09280d8397": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView DDD Files And Folders In File Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11688,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.abcd78d589": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView UX Files And Folders In File Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11864,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.fce84ffebe": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView Clean Engineering Files And Folders In File Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 12040,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.4a2a5e7711": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nView BDD Files And Folders In File Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 12216,
    "y": 751,
    "w": 152,
    "h": 152

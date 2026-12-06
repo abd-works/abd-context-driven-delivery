@@ -131,6 +131,11 @@
 ### (S) Person --> View Files And Folders Of Selected Node
 * every file and folder that holds the selected node, or nodes related to it
 ### (S) Person --> Filter Details UI On Selected File Or Folder
+### (S) Person --> View Stories Files And Folders In File Explorer
+### (S) Person --> View DDD Files And Folders In File Explorer
+### (S) Person --> View UX Files And Folders In File Explorer
+### (S) Person --> View Clean Engineering Files And Folders In File Explorer
+### (S) Person --> View BDD Files And Folders In File Explorer
 ## (E) Interact In Practice Explorer
 * each practice's own explorer, drawing its nodes through their node kinds' components
 ### (S) Person --> Interact With Story Nodes In Practice Explorer

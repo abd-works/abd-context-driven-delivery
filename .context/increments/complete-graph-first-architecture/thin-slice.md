@@ -92,6 +92,7 @@
 - *Navigate Stories Nodes In Explorer UI*
 - *Edit Stories Nodes In Explorer UI*
 - *Edit Stories Node In Details UI*
+- *View Stories Files And Folders In File Explorer*
 
 ### Increment 3: Other Actions On Nodes
 
@@ -119,3 +120,7 @@
 - *Edit UX Node In Details UI*
 - *Edit Clean Engineering Node In Details UI*
 - *Edit BDD Node In Details UI*
+- *View DDD Files And Folders In File Explorer*
+- *View UX Files And Folders In File Explorer*
+- *View Clean Engineering Files And Folders In File Explorer*
+- *View BDD Files And Folders In File Explorer*
