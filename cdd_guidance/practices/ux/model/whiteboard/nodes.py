@@ -55,7 +55,8 @@ EMPTY_REGION_HEIGHT = 72
 
 
 class DrawnNode(UxNode, WhiteboardNode):
-    """A node of the map drawn on a board: keyed by its path from the map, and placed in the box the board's layout
+    """A node of the map drawn on a board: keyed by the identity it carries, else by its path from the map, so a node
+    renamed on the board is still the one node every other format writes it as; placed in the box the board's layout
     gave it."""
 
     box = Box(0, 0, 0, 0)
@@ -67,7 +68,7 @@ class DrawnNode(UxNode, WhiteboardNode):
         while node is not None and not isinstance(node, UxMap):
             names.append(f"{node.semantic_type()}:{node.name}")
             node = node.parent
-        return ElementId.of(role, *reversed(names), length=self.KEY_LENGTH, parts=parts)
+        return ElementId.of_node(role, self.identity, *reversed(names), length=self.KEY_LENGTH, parts=parts)
 
     def board_box(self) -> Box:
         return self.box
@@ -265,6 +266,7 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
             screens: dict[str, WhiteboardScreen] = {}
             for section in drawn.sections("screen"):
                 screen = self.screen_type(section.text.strip() or f"Screen {len(self.screens)}", len(self.screens))
+                screen.identity = section.id.identity
                 self.append_screen(screen)
                 screens[section.id] = screen
                 self._read_screen(screen, section, drawn)

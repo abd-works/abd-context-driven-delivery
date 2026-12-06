@@ -9,7 +9,8 @@ screen and each of its controls serve, each a link to where it is written when i
 terms, and, on the Site Map beside the screens, a note for each content type (its hierarchy and key actions) and each
 nav component (its kind and the screens it reaches), read back by the heading of each line; beside what it shows it
 keeps, as
-style keys on its cells (``uxLayout``, ``uxArea``, ``uxControls``, ``uxNames``, ``uxNav``), a screen's layout, a region's
+style keys on its cells (``uxLayout``, ``uxId``, ``uxArea``, ``uxControls``, ``uxNames``, ``uxNav``), a screen's layout and
+identity, a region's
 area, each control's type and, where it is not its label, its name, and a transition's kind of navigation, so a drawing
 reads back what was drawn. A Story Demo control is drawn as any other control. A control's states, interactions, bound
 field and story steps, descriptions, and the map's name are not drawn; the fidelity's
@@ -44,6 +45,9 @@ _CLI_TIMEOUT_SECONDS = 60
 _BOTH_WAYS = " / "
 # The style keys the drawing keeps for its reader beside what it shows.
 _LAYOUT_KEY, _AREA_KEY, _CONTROLS_KEY, _NAMES_KEY, _NAV_KEY = "uxLayout", "uxArea", "uxControls", "uxNames", "uxNav"
+# The style key a screen's box keeps the identity of the screen it draws under, so a screen renamed in draw.io is still
+# the one node every other format writes it as.
+_IDENTITY_KEY = "uxId"
 # The control types the command line draws as a form's rows, and as a list's.
 _FORM_TYPES = frozenset({"text", "dropdown", "checkbox"})
 _LIST_TYPES = frozenset({"list", "tree"})
@@ -232,7 +236,9 @@ class DrawioScreen(Screen, DrawnServed):
         name = _plain_text(cell.get("value", ""))
         if cell.get("vertex") != "1" or cell.get("parent") != "1" or not name or _is_annotation(name):
             return None
-        return cls(name, index)
+        screen = cls(name, index)
+        screen.identity = UxCellStyle(cell).value(_IDENTITY_KEY)
+        return screen
 
     def read_detail(self, detailed: ET.Element, ux_map: "DrawioUxMap") -> None:
         """What the Detailed IA page draws of this screen, in the box titled with its name: its layout, its regions
@@ -276,6 +282,7 @@ class DrawioScreen(Screen, DrawnServed):
             "name": self.name,
             "layout": _CLI_LAYOUTS.get((self.layout or "").strip().lower(), "stack"),
             "uxLayout": self.layout,
+            "uxId": self.identity,
             "tabOf": self.chrome_of.name if self.chrome_of else None,
             "col": column,
             "row": 0,

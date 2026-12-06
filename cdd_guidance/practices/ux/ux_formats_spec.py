@@ -2,6 +2,7 @@
 context or a board, is rendered from the map the reading keeps of it, and a render written over a UX map file the graph
 read keeps what that file holds by the map the reading keeps of it, so neither file is parsed again by the render."""
 
+import re
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -134,8 +135,12 @@ def _canvas_facts(ux_map: UxMap) -> tuple:
 
 
 def _screen_facts(ux_map: UxMap) -> tuple:
-    cart = ux_map.find_screen("Cart")
-    return cart.view, cart.state, cart.prototype, cart.image, cart.description
+    return _screen_facts_of(ux_map, "Cart")
+
+
+def _screen_facts_of(ux_map: UxMap, name: str) -> tuple:
+    screen = ux_map.find_screen(name)
+    return screen.view, screen.state, screen.prototype, screen.image, screen.description
 
 
 def _control_facts(ux_map: UxMap) -> tuple:
@@ -193,3 +198,29 @@ with description("UX's formats rendering a drawn map back over its ux.json") as 
 
         with it("should keep each control's states and the field it is bound to"):
             expect(_control_facts(self.back["markdown"])).to(equal((["empty", "full"], "line.quantity")))
+
+
+def _renamed_and_back(formats, drawn_in: str, json_text: str, renamed) -> UxMap:
+    """json_text drawn in drawn_in, Cart renamed Basket there by renamed, and rendered back over json_text."""
+    drawn = renamed(formats.render(RenderRequest(Format(drawn_in), json_text, Format("json"))).content)
+    return JsonUxMap.create().parse(formats.render(RenderRequest(Format("json"), drawn, Format(drawn_in))).content)
+
+
+with description("UX's formats rendering back over its ux.json a screen renamed in a drawing") as self:
+    with before.all:
+        formats = Ux(fidelity="mockup").formats
+        identified = JsonUxMap.create().parse(canvas_map())
+        identified.find_screen("Cart").identity = "sc-cart01"
+        json_text = identified.save()
+        self.back = {
+            "drawio": _renamed_and_back(formats, "drawio", json_text, lambda drawn: drawn.replace('value="Cart"', 'value="Basket"')),
+            "whiteboard": _renamed_and_back(formats, "whiteboard", json_text, lambda drawn: re.sub(r'("text":\s*)"Cart"', r'\1"Basket"', drawn)),
+        }
+
+    with context("drawn in drawio"):
+        with it("should keep the renamed screen's view, state, prototype, image and description, by its identity"):
+            expect(_screen_facts_of(self.back["drawio"], "Basket")).to(equal(_SCREEN_FACTS))
+
+    with context("drawn in whiteboard"):
+        with it("should keep the renamed screen's view, state, prototype, image and description, by its identity"):
+            expect(_screen_facts_of(self.back["whiteboard"], "Basket")).to(equal(_SCREEN_FACTS))

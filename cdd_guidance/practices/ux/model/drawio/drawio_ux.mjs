@@ -736,7 +736,7 @@ function generateSiteMapPage(state) {
       const id = String(++idCtr)
       nameToId[s.name] = id
       cells.push(
-        `                <mxCell id="${id}" value="${esc(s.name)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=middle;align=center;" vertex="1" parent="1">`,
+        `                <mxCell id="${id}" value="${esc(s.name)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=middle;align=center;${keep('uxId', s.uxId)}" vertex="1" parent="1">`,
         `                    <mxGeometry x="${x}" y="${y}" width="${BOX_W}" height="${BOX_H}" as="geometry"/>`,
         `                </mxCell>`
       )
