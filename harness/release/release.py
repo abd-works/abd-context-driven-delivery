@@ -94,15 +94,23 @@ class CddRelease:
         self._published_notes = ""
 
     def check_green(self) -> CddRelease:
-        """Refuse with ReleaseAlreadyTagged when this version is already released, and with ReleaseOnRed unless the
-        latest e2e and heavy runs passed on HEAD."""
-        if self._git.succeeds("rev-parse", "--verify", "--quiet", f"refs/tags/{self.tag}"):
+        """Refuse with ReleaseAlreadyTagged when this version is already released, here or on origin, and with
+        ReleaseOnRed unless the latest e2e and heavy runs passed on HEAD."""
+        if self._is_tagged():
             raise ReleaseAlreadyTagged(self.tag)
         head = self._git.run("rev-parse", "HEAD")
         problems = [problem for problem in (self._problem_with(tier, head) for tier in RELEASE_TIERS) if problem]
         if problems:
             raise ReleaseOnRed(problems)
         return self
+
+    def _is_tagged(self) -> bool:
+        """Whether this version's tag is in this checkout or on origin. A tag pushed from another checkout reaches this
+        one only when it fetches, and a publish that missed it would push HEAD before origin refused the tag."""
+        ref = f"refs/tags/{self.tag}"
+        if self._git.succeeds("rev-parse", "--verify", "--quiet", ref):
+            return True
+        return self._git.succeeds("remote", "get-url", "origin") and bool(self._git.run("ls-remote", "--tags", "origin", ref).strip())
 
     def _problem_with(self, tier: TestTier, head: str) -> str:
         """Why the tier's latest run does not allow a release on head; empty when it passed on head."""

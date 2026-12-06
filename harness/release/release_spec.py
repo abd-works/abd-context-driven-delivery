@@ -25,15 +25,22 @@ class GitStub:
     def __init__(self, folder: Path, tag: str = "v1.0.0") -> None:
         self.folder = folder
         self.tag = tag
+        self.origin_tags: list[str] = [tag] if tag else []
+        """The release tags origin holds, which this checkout may not have fetched."""
         self.ran: list[tuple[str, ...]] = []
 
     def succeeds(self, *args: str) -> bool:
-        """Only the previous release's tag exists."""
+        """Only the previous release's tag exists here, and origin is a remote."""
         self.ran.append(args)
+        if args[:3] == ("remote", "get-url", "origin"):
+            return True
         return bool(self.tag) and args[-1] == f"refs/tags/{self.tag}"
 
     def run(self, *args: str, **_: object) -> str:
         self.ran.append(args)
+        if args[0] == "ls-remote":
+            wanted = args[-1]
+            return "\n".join(f"0123abcd\t{wanted}" for tag in self.origin_tags if wanted == f"refs/tags/{tag}")
         if args[0] == "rev-parse":
             return HEAD
         if args[0] == "describe":
@@ -110,6 +117,18 @@ with description("a release") as self:
             (self.project / "pyproject.toml").write_text('[project]\nname = "cdd"\nversion = "1.0.0"\n', encoding="utf-8")
             self.green()
             expect(lambda: self.version().release(publish=True)).to(raise_error(ReleaseAlreadyTagged, contain("/version")))
+
+    with context("whose tag origin holds, though this checkout has not fetched it"):
+        with before.each:
+            self.git.origin_tags.append("v1.5.0")
+            self.green()
+
+        with it("should refuse the preview, as it refuses a tag this checkout holds"):
+            expect(lambda: self.version().release()).to(raise_error(ReleaseAlreadyTagged, contain("v1.5.0")))
+
+        with it("should push nothing when asked to publish, so no release is left half done"):
+            expect(lambda: self.version().release(publish=True)).to(raise_error(ReleaseAlreadyTagged))
+            expect([args for args in self.git.ran if args[0] in ("push", "tag")]).to(equal([]))
 
     with context("that heavy failed"):
         with it("should refuse on red"):
