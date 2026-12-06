@@ -45,6 +45,7 @@ from space.kanban.graph_view_examples import (
     SHARED_STORY,
     STEP_LISTED,
     STEP_STORY,
+    STEP_STORY_GIVEN_LINE,
     STEP_STORY_HELPER_WHEN,
     STEP_STORY_WHEN_CALL_LINE,
     STEP_STORY_WHEN_LINE,
@@ -381,6 +382,22 @@ def _(s):
     @s.then("only the story test opens, at lines 7 to 19, its decorator through its Then")
     def _(world):
         expect(world.lines).to(equal([(STEP_STORY, 7, 19)]))
+
+
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step whose words its scenario's name holds opens only the step's function")
+def _(s):
+    @s.given("the Files app shows the Stories tree of Delete Ticket's story test, whose scenario a ticket on the board is deleted holds the words of its Given a ticket on the board")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+
+    @s.when("the Person selects the Given step a ticket on the board")
+    def _(world):
+        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "given a ticket on the board", STEP_LISTED), paths=STEP_LISTED))
+        world.lines = [(found["path"], found["start_line"], found["end_line"]) for found in ranges]
+
+    @s.then("only the story test opens, at lines 9 to 11, the Given's decorator through its function")
+    def _(world):
+        expect(world.lines).to(equal([(STEP_STORY, STEP_STORY_GIVEN_LINE, STEP_STORY_GIVEN_LINE + 2)]))
 
 
 @shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a story in a Python story test spans its scenarios")

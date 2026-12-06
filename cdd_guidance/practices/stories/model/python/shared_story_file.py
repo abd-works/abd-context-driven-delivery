@@ -26,6 +26,7 @@ from cdd_guidance.practices.stories.model.story_map_files import source_at
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_recording import StoryRecording
+    from harness.graph.graph import Source
 
 SHARED_SUFFIX = ".story.shared.py"
 _SHARED_MARK = re.compile(r"@\w+\.scenario\(")
@@ -157,8 +158,7 @@ class SharedStoryFile(StoryFile):
 
     def _scenario(self, story: Story, name: str, function: ast.FunctionDef) -> Scenario:
         scenario = story.scenario_class(name=name, sequential_order=len(story.scenarios) + 1)
-        first = min([function.lineno, *(decorator.lineno for decorator in function.decorator_list)])
-        scenario.source = source_at(self.path, first, function.end_lineno or first)
+        scenario.source = self._lines_of(function)
         for step in self._steps_of(function):
             self._add_step(scenario, step)
         scenario_text = self._code_of(function)
@@ -176,10 +176,17 @@ class SharedStoryFile(StoryFile):
         made = scenario.step_class(code.words, phase, order)
         made.keyword = _CONTINUATIONS.get(code.kind, code.kind.capitalize())
         made.body = CodeBody(self._code_of(code.function), PYTHON)
+        made.source = self._lines_of(code.function)
         if continued is not None:
             continued.ands = [*continued.ands, made]
         else:
             scenario.steps.append(made)
+
+    def _lines_of(self, function: ast.FunctionDef) -> Source:
+        """The lines a scenario or a step is written on: its first decorator through the last line of its function. A step
+        is never placed by its words, which its scenario's name can hold too."""
+        first = min([function.lineno, *(decorator.lineno for decorator in function.decorator_list)])
+        return source_at(self.path, first, function.end_lineno or first)
 
     def _steps_of(self, function: ast.FunctionDef) -> list[StepCode]:
         """The step functions of a scenario's function, in order."""

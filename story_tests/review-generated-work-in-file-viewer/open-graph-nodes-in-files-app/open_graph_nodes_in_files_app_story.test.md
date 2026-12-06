@@ -148,6 +148,14 @@ Seen by the person on 2026-11-17: selecting a scenario marked lines far outside 
 *When* the Person selects the scenario a ticket on the board is deleted <!-- id:st-jbu4tb -->  
 *Then* only the story test opens, at lines 7 to 19, its decorator through its Then <!-- id:st-ki5bad -->
 
+#### Scenario: Selecting a step whose words its scenario's name holds opens only the step's function
+
+Seen in the Files app's browser run on 2026-12-06: the Given a ticket on the board, in the scenario a ticket on the board is deleted, opened the whole scenario, and its own function stayed folded.
+
+*Given* the Files app shows the Stories tree of Delete Ticket's story test, whose scenario a ticket on the board is deleted holds the words of its Given a ticket on the board  
+*When* the Person selects the Given step a ticket on the board  
+*Then* only the story test opens, at lines 9 to 11, the Given's decorator through its function
+
 #### Scenario: Selecting a story in a Python story test spans its scenarios <!-- id:sc-l7qovj -->
 
 Requested by the person on 2026-11-16: a story or sub-epic selected in code opened on one line, so it looked like the wrong file.

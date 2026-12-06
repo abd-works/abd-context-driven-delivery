@@ -95,6 +95,13 @@ with description("a Python shared story file"):
                 ("Then", "checkout-flow's card shows Pay for the basket."),
             ]))
 
+        # A step is placed on its own decorator through the last line of its function, as its scenario is, never on
+        # the first line that holds its words: a scenario named "a ticket on the board is deleted" holds the words of
+        # its Given "a ticket on the board", which then opened the whole scenario in place of the Given's function.
+        with it("should place each step on its decorator through the last line of its function"):
+            steps = [*self.scenario.steps, *self.scenario.steps[2].ands]
+            expect([(step.source.start_line, step.source.end_line) for step in steps]).to(equal([(14, 16), (18, 20), (22, 24), (26, 28)]))
+
         with it("should continue the step before an And"):
             expect([step.text for step in self.scenario.steps[2].ands]).to(equal(["its card is open"]))
 
