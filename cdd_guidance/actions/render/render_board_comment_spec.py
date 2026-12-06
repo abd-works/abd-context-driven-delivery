@@ -24,7 +24,7 @@ with description("a comment on the whiteboard of a model document, in a session 
         context_folder.mkdir()
         (context_folder / "shelf-model.md").write_text(_MODEL_DOCUMENT, encoding="utf-8")
         board_file = context_folder / "shelf-model.whiteboard"
-        board_file.write_text(Whiteboard.published_to('{"elements": {}}', _BOARD, board_file), encoding="utf-8")
+        board_file.write_text(Whiteboard.published_to('{"elements": {}}', _BOARD), encoding="utf-8")
         action = Render().for_call(ToolCall({}, self.project.root))
         root = str(self.project.root)
         action.session.graph.load_working_copy(root, {"clean_engineering": root}, force=True)

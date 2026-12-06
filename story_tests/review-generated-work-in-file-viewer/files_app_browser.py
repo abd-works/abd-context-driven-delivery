@@ -156,7 +156,7 @@ def _seed_project(root: Path) -> None:
     _write(root, ".sessions/checkout-flow/session.log", "")
     _write(root, CANVAS, "{}\n")
     _write(root, "design/ux/design-canvas/versions.json", json.dumps({"version-1": CANVAS_LINK}))
-    _write(root, WHITEBOARD, Whiteboard.published_to(WHITEBOARD_TEXT, BOARD_LINK, root / WHITEBOARD))
+    _write(root, WHITEBOARD, Whiteboard.published_to(WHITEBOARD_TEXT, BOARD_LINK))
     _write(root, f".sessions/{DESIGN_REVIEW}/session.json", json.dumps({"name": DESIGN_REVIEW, "title": "Design review", "workpath": str(root / "design"), **EVERY_STAGE}))
     _write(root, f".sessions/{DESIGN_REVIEW}/session.log", "")
     _write(root, REVIEW_MAP, VIOLATING_MAP_TEXT)
@@ -218,10 +218,11 @@ class FilesStack:
         self.top = Path(tempfile.mkdtemp(prefix="cdd-files-e2e-")).resolve()
         self.project = self.top / "project"
         self.project.mkdir()
-        seed(self.project)
-        self._build_page()
+        # The server's throwaway home first, so a whiteboard the seed publishes belongs to the home the server reads it under.
         self.cdd = SpecServer()
         self.cdd.start()
+        seed(self.project)
+        self._build_page()
         self.drawio_root = self.top / "drawio-viewer"
         self.drawio_root.mkdir()
         self.drawio_port = _free_port()

@@ -318,9 +318,9 @@ class Render(GuidanceAction):
     @agent_tool
     @noSessionLog
     def record_board(self, path: str, url: str) -> str:
-        """Keep url, the address of the Claude Whiteboard board the .whiteboard file at path was published to, in the file itself, as its board field, with where the file is on disk, so the next render of that file updates that board and the Files app opens it; a copy of the file in another place, such as a sandbox or a clone, is published as a board of its own and never onto this one. Call it as the last step of publishing a whiteboard render to a new board. path: the whiteboard file, named from the project's root or absolute; a file outside the session's roots is refused. url: the address the Artifact tool answered, https://claude.ai/artifact/<id> or https://claude.ai/code/artifact/<id>, alone; any other text is refused. Returns the address kept."""
+        """Keep url, the address of the Claude Whiteboard board the .whiteboard file at path was published to, in the file itself, as its board field, with the CDD home that published it, so the next render of that file, in this checkout or another checkout of the repository under the same CDD home, updates that board and the Files app opens it; a copy of the file read under another CDD home, such as a test sandbox's, is published as a board of its own and never onto this one. Call it as the last step of publishing a whiteboard render to a new board. path: the whiteboard file, named from the project's root or absolute; a file outside the session's roots is refused. url: the address the Artifact tool answered, https://claude.ai/artifact/<id> or https://claude.ai/code/artifact/<id>, alone; any other text is refused. Returns the address kept."""
         file = self.files.paths_to_read(path)[0]
         if file.suffix != Whiteboard.SUFFIX:
             raise ValueError(f"{path} is not a {Whiteboard.SUFFIX} file: only a {Whiteboard.SUFFIX} file is published to a board.")
-        file.write_text(Whiteboard.published_to(file.read_text(encoding="utf-8"), BoardAddressRefused.check(url), file), encoding="utf-8")
+        file.write_text(Whiteboard.published_to(file.read_text(encoding="utf-8"), BoardAddressRefused.check(url)), encoding="utf-8")
         return url

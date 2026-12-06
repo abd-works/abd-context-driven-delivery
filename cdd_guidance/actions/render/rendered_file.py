@@ -178,14 +178,14 @@ class RenderedFile:
         """Write the render into the file, and answer with the file rather than its text, so the agent has nothing to
         place; a whiteboard is titled after the file (``Whiteboard.titled_for``), answers with its board and the writes
         that put it there, and keeps in the file the address of the board in Claude the file already there was published
-        to from this place, whatever the format's adapter drew; a copy of a published file, in a sandbox or a clone,
-        keeps no address, so it is published as a board of its own (``Whiteboard.board_in``).
+        to under this CDD home, whatever the format's adapter drew; a copy of a published file read under another CDD home,
+        such as a test sandbox's, keeps no address, so it is published as a board of its own (``Whiteboard.board_in``).
         What only the file already there held is put back first (*KeptDocument*), and named in the answer as
         ``migrate``, each with the file, for whoever decides where it belongs."""
         kept = KeptDocument(self.format, rendered.layout_kept, self.path).onto(self._before, str(rendered.content))
         board = Whiteboard.board_in(self._before, self.path) if self.format.name == WHITEBOARD else ""
         text = Whiteboard.titled_for(kept.text, self.path) if self.format.name == WHITEBOARD else kept.text
-        text = Whiteboard.published_to(text, board, self.path) if self.format.name == WHITEBOARD else text
+        text = Whiteboard.published_to(text, board) if self.format.name == WHITEBOARD else text
         self.path.parent.mkdir(parents=True, exist_ok=True)
         write_keeping_line_ending(self.path, text)
         migrate: list[Migration] = [*(KeptMember(self.path, each, kept.added) for each in kept.kept), *(DroppedCell(self.path, each) for each in kept.dropped)]

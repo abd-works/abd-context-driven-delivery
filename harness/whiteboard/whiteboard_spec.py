@@ -1,7 +1,7 @@
 """Mamba spec: a Claude Whiteboard board as a practice draws it, saves it, and sends it to the board's store."""
 
 from expects import be_above, be_below, contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 import json
 import shutil
@@ -11,6 +11,7 @@ from pathlib import Path
 from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Label, Section, Shape, UnreadableBoard, Whiteboard, WhiteboardNode
 from harness.markdown.format import Format, SourceDocument
 from harness.installation.data_class import data_of
+from harness.mcp.spec_support import UserHome
 from harness.whiteboard.whiteboard import STORE_RECORD_BYTES, StoreWrite
 
 
@@ -314,7 +315,7 @@ with description("a whiteboard file's board in Claude") as self:
 
     with context("that was published"):
         with before.each:
-            self.file.write_text(Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "https://claude.ai/artifact/StoryMapBoard", self.file), encoding="utf-8")
+            self.file.write_text(Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "https://claude.ai/artifact/StoryMapBoard"), encoding="utf-8")
 
         with it("should answer the board's address, kept in the file itself"):
             expect(Whiteboard.board_of(self.file)).to(equal("https://claude.ai/artifact/StoryMapBoard"))
@@ -330,23 +331,65 @@ with description("a whiteboard file's board in Claude") as self:
             stored = [write for batch in Whiteboard.from_text(self.file.read_text(encoding="utf-8")).batches() for write in batch]
             expect([write for write in stored if "StoryMapBoard" in json.dumps(write)]).to(equal([]))
 
-        # Exploratory testing, quill-05: a copy in a sandbox or a clone kept the real board's address, so a render
-        # there offered to publish onto the person's real board.
-        with it("should answer no address for a copy of the file in another folder"):
-            copy = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
-            shutil.copy(self.file, copy)
-            expect(Whiteboard.board_of(copy)).to(equal(""))
+        with it("should record no folder on disk, so another checkout of the repository reads the same file"):
+            expect(str(self.folder.resolve().as_posix()) in self.file.read_text(encoding="utf-8")).to(equal(False))
 
-        with it("should answer no address for the file moved to another name"):
-            moved = self.folder / "story-map.version-2.whiteboard"
-            shutil.copy(self.file, moved)
-            expect(Whiteboard.board_of(moved)).to(equal(""))
+        # quill-05 follow-up: a board belongs to the CDD home that published it, so a worktree or another checkout of
+        # the repository under that home keeps its board.
+        with it("should answer the address for the file in another checkout under the same CDD home"):
+            worktree = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+            shutil.copy(self.file, worktree)
+            expect(Whiteboard.board_of(worktree)).to(equal("https://claude.ai/artifact/StoryMapBoard"))
 
         with it("should keep no address when published again with none"):
-            unpublished = Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "", self.file)
+            unpublished = Whiteboard.published_to(self.file.read_text(encoding="utf-8"), "")
             expect("StoryMapBoard" in unpublished).to(equal(False))
 
-    with context("that an older install published, without the folder it was published from"):
+        # Exploratory testing, quill-05: a copy in a sandbox kept the real board's address, so a render there offered
+        # to publish onto the person's real board ("we never want test to overwrite real boards").
+        with context("read under another CDD home, such as a test sandbox's"):
+            with before.each:
+                self.sandbox = UserHome()
+                self.sandbox.enter()
+
+            with after.each:
+                self.sandbox.leave()
+
+            with it("should answer no address for a copy of the file"):
+                copy = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+                shutil.copy(self.file, copy)
+                expect(Whiteboard.board_of(copy)).to(equal(""))
+
+            with it("should answer no address for the file itself"):
+                expect(Whiteboard.board_of(self.file)).to(equal(""))
+
+    with context("that the first quill-05 fix published, with the path it was published from"):
+        with before.each:
+            self.repository = Path(tempfile.mkdtemp())
+            (self.repository / ".git").mkdir()
+            self.file = self.repository / ".context" / "story-map.whiteboard"
+            self.file.parent.mkdir()
+
+        with it("should answer the address when that path is inside this repository"):
+            published_from = (self.repository / "docs" / "story-map.whiteboard").resolve().as_posix()
+            self.file.write_text(json.dumps({"board": "https://claude.ai/artifact/StoryMapBoard", "published_from": published_from, "elements": {}}), encoding="utf-8")
+            expect(Whiteboard.board_of(self.file)).to(equal("https://claude.ai/artifact/StoryMapBoard"))
+
+        with it("should answer no address when that path is in another folder, such as the checkout a sandbox copied"):
+            published_from = (self.folder / "story-map.whiteboard").resolve().as_posix()
+            self.file.write_text(json.dumps({"board": "https://claude.ai/artifact/StoryMapBoard", "published_from": published_from, "elements": {}}), encoding="utf-8")
+            expect(Whiteboard.board_of(self.file)).to(equal(""))
+
+        with it("should answer no address, without failing, when that path is no path"):
+            self.file.write_text(json.dumps({"board": "https://claude.ai/artifact/StoryMapBoard", "published_from": 7, "elements": {}}), encoding="utf-8")
+            expect(Whiteboard.board_of(self.file)).to(equal(""))
+
+        with it("should record the CDD home and drop the path when published again"):
+            published_from = (self.repository / "docs" / "story-map.whiteboard").resolve().as_posix()
+            text = json.dumps({"board": "https://claude.ai/artifact/StoryMapBoard", "published_from": published_from, "elements": {}})
+            expect("published_from" in Whiteboard.published_to(text, "https://claude.ai/artifact/StoryMapBoard")).to(equal(False))
+
+    with context("that an older install published, with no record of who published it"):
         with it("should answer no address, since a copy of it could not be told from it"):
             self.file.write_text(json.dumps({"board": "https://claude.ai/artifact/StoryMapBoard", "elements": {}}), encoding="utf-8")
             expect(Whiteboard.board_of(self.file)).to(equal(""))
@@ -361,7 +404,7 @@ with description("a whiteboard file's board in Claude") as self:
 
     with context("that holds text that is not a whiteboard file"):
         with it("should refuse to keep a board in it"):
-            expect(lambda: Whiteboard.published_to("not json", "https://claude.ai/artifact/X", self.file)).to(raise_error(UnreadableBoard))
+            expect(lambda: Whiteboard.published_to("not json", "https://claude.ai/artifact/X")).to(raise_error(UnreadableBoard))
 
 
 with description("an element's id"):

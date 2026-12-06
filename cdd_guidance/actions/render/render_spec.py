@@ -38,6 +38,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.data_class import data_of
+from harness.mcp.spec_support import UserHome
 from harness.guidance.practice_formats import UNLINKED
 from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
@@ -338,7 +339,7 @@ with description("Render publishing a whiteboard file to its board in Claude") a
     with context("that was published before"):
         with before.each:
             self.other = self.folder / "modules.whiteboard"
-            self.other.write_text(Whiteboard.published_to(Whiteboard("Modules").save(), "https://claude.ai/artifact/ModulesBoard", self.other), encoding="utf-8")
+            self.other.write_text(Whiteboard.published_to(Whiteboard("Modules").save(), "https://claude.ai/artifact/ModulesBoard"), encoding="utf-8")
             Render().record_board(str(self.file), "https://claude.ai/artifact/OldBoard")
             Render().record_board(str(self.file), "https://claude.ai/artifact/NewBoard")
 
@@ -627,7 +628,22 @@ with description("Render saving what it makes beside its source") as self:
 
     # Exploratory testing, quill-05: a sandbox or clone holding a copy of a published whiteboard file answered with the
     # real board's address, so an agent publishing the render would have overwritten the person's real board.
-    with context("a story map whose published whiteboard file was copied into another folder"):
+    with context("a story map whose published whiteboard file is in another checkout under the same CDD home"):
+        with before.all:
+            published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
+            published.mkdir()
+            (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+            Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
+            Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
+            worktree = Path(tempfile.mkdtemp(prefix="render-worktree-board-")) / ".context"
+            shutil.copytree(published, worktree)
+            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(worktree / "story-map.md")], source="markdown")
+
+        with it("should answer with the board, so the worktree updates the board its checkout published"):
+            expect(self.results[0].board).to(equal("https://claude.ai/artifact/RealBoard"))
+
+    # Exploratory testing, quill-05: "we never want test to overwrite real boards".
+    with context("a story map whose published whiteboard file was copied into a sandbox with its own CDD home"):
         with before.all:
             published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
             published.mkdir()
@@ -637,7 +653,12 @@ with description("Render saving what it makes beside its source") as self:
             copied = Path(tempfile.mkdtemp(prefix="render-copied-board-")) / ".context"
             shutil.copytree(published, copied)
             self.copied_file = copied / "story-map.whiteboard"
-            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(copied / "story-map.md")], source="markdown")
+            sandbox = UserHome()
+            sandbox.enter()
+            try:
+                self.results = Render().render(_STORIES, format="whiteboard", paths=[str(copied / "story-map.md")], source="markdown")
+            finally:
+                sandbox.leave()
 
         with it("should answer with no board, so the copy is published as a new board"):
             expect(self.results[0].board).to(equal(""))
