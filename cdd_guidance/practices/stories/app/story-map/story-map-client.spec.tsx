@@ -369,6 +369,79 @@ describe('a story card double-clicked on the page', () => {
   })
 })
 
+// A big map is read by folding what the person is not looking at: an increment folds up to its name bar, and an epic or
+// sub-epic folds sideways to the width of its name, its stories hidden. Folding changes the page only, never the map.
+describe('a story map folded on the page', () => {
+  const STORY = 'Open Story UI Side Panel From Chat Bar'
+  const opened = async () => { await openedPage({}, CHAT) }
+  const openedOnIncrements = async () => {
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+
+  describe('with an increment folded up', () => {
+    it('should hide the stories the increment delivers', async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Open Story UI Side Panel From Chat Bar')).toEqual([])
+    })
+
+    it('should show them again when the increment is unfolded', async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with an epic folded sideways', () => {
+    it('should hide the stories under it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.queryAllByText(STORY)).toEqual([])
+    })
+
+    it('should hide the sub-epics under it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.queryAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar')).toEqual([])
+    })
+
+    it('should still show its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.getAllByDisplayValue('Move Work Forward From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with a sub-epic folded sideways', () => {
+    it('should hide the stories under it and keep its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar').length]).toEqual([[], 1])
+    })
+  })
+
+  describe('with titles hugged', () => {
+    it('should size the columns to the epic and sub-epic names, cutting the story cards off', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Hug Titles' }))
+      expect(document.querySelector('.story-hierarchy-view')!.classList.contains('hug-titles')).toBe(true)
+    })
+  })
+
+  describe("with a story's column dragged wider", () => {
+    it('should set that column to the width it was dragged to', async () => {
+      await opened()
+      const handle = screen.getByRole('separator', { name: `Resize ${STORY}` })
+      fireEvent.mouseDown(handle, { clientX: 100 })
+      fireEvent.mouseMove(window, { clientX: 260 })
+      fireEvent.mouseUp(window, { clientX: 260 })
+      expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')).toContain('160px')
+    })
+  })
+})
+
 describe('with the cdd server not answering', () => {
   it('should say the cdd server is not answering and how to start it', async () => {
     const failures: string[] = []
