@@ -1216,6 +1216,7 @@ class PracticeRuleRun:
     def __init__(self, part: PracticeNodes) -> None:
         self._part = part
         self._schemas: dict[tuple[GraphOverlay, ...], PracticeSchema] = {}
+        self._checks: dict[tuple[GraphOverlay, ...], GraphChecks] = {}
 
     @property
     def schema(self) -> PracticeSchema:
@@ -1232,8 +1233,13 @@ class PracticeRuleRun:
     @property
     def checks(self) -> GraphChecks:
         """The graph rules the practice checks in this graph, by slug: its own and those the graph's pattern overlays
-        add to it."""
-        return self._part.graph.applied_patterns.checks_of(self._part.practice)
+        add to it, merged the first time for each set of overlays and kept here, since every node of the practice asks."""
+        applied = self._part.graph.applied_patterns
+        overlays = applied.overlays_for(self._part.practice)
+        checks = self._checks.get(overlays)
+        if checks is None:
+            checks = self._checks[overlays] = applied.checks_of(self._part.practice)
+        return checks
 
     @property
     def rule_labels(self) -> list[str]:
