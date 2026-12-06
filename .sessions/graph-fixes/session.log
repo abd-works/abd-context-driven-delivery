@@ -299,3 +299,6 @@
 2026-12-06T07:33:36Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-11003
 2026-12-06T07:33:40Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-11003
 2026-12-06T07:33:53Z thin-slice board: the three increment lanes now run the whole map (x 20 to 19596), one band each at 224 high, labels lined up
+2026-12-06T07:33:59Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-11031
+2026-12-06T07:34:24Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-11034
+2026-12-06T07:34:45Z thin-slice board: lane fix rewritten at the element's own fields (first write had nested them under data, so the board ignored it)
