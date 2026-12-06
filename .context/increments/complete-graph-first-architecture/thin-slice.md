@@ -49,34 +49,30 @@
 - *Fix Structure Using Node Tools*
 - *Rewrite Violating Content With AI*
 - *Generate And Validate Stories Practice Content*
+- *Invoke Guideline Explorer UI*
 - *Show Nodes With Edges And Facts*
 - *Filter Nodes*
 - *Search Nodes*
 - *Expand And Collapse Nodes*
-- *Add Node Under Node*
-- *Move Node*
-- *Edit Fact*
-- *Rename Node*
-- *Remove Node*
-- *Filter Graph To Edges From Selected Node*
-- *Select Node From Other Node Selection*
-- *Render Node From Other Node Selection*
-- *Sync Filters Across Views*
+- *Add Remove Delete And Move Node*
+- *Edit Node*
+- *Edit Node Association Or Edge*
+- *Render Node In Details UI*
+- *Edit Node In Details UI*
+- *Display Node In Details UI From Explorer Selection*
+- *Link To Other Nodes In Open Details UI*
+- *Filter Node Children To Edges From Selected Node In Explorer UI*
+- *Sync Filters Across All UIs*
+- *Traverse Nodes In UI View*
 - *Show File In Content Viewer*
-- *Show File's Nodes In UI View*
+- *Interact With Story Nodes In Content Explorer*
 - *Interact With Story Nodes In Practice Explorer*
 - *Interact With Story Nodes In Graph Explorer*
-- *Interact With Story Nodes In Content Explorer*
 
 ### Increment 2: Other Practices
 
 **Stories in this increment:**
 
-- *Invoke Guideline UI*
-- *Edit And Validate DDD Nodes*
-- *Edit And Validate UX Nodes*
-- *Edit And Validate Clean Engineering Nodes*
-- *Edit And Validate BDD Nodes*
 - *Generate And Validate DDD Practice Content*
 - *Generate And Validate UX Practice Content*
 - *Generate And Validate Clean Engineering Practice Content*
@@ -90,14 +86,33 @@
 - *Interact With Class Nodes In Content Explorer*
 - *Interact With DDD Nodes In Content Explorer*
 - *Interact With UX Nodes In Content Explorer*
+- *Navigate Stories Nodes In Explorer UI*
+- *Edit Stories Nodes In Explorer UI*
+- *Edit Stories Node In Details UI*
 
 ### Increment 3: Other Actions On Nodes
 
 **Stories in this increment:**
 
+- *Edit And Validate DDD Nodes*
+- *Edit And Validate UX Nodes*
+- *Edit And Validate Clean Engineering Nodes*
+- *Edit And Validate BDD Nodes*
 - *Sketch Shell As Nodes*
 - *Iterate Structure And Content On Nodes*
 - *Record Grill Answer On Node*
 - *Render Formats From Nodes*
 - *Document Existing Files Into Nodes*
 - *Answer Board Comment Through Node Tools*
+- *Navigate DDD Nodes In Explorer UI*
+- *Navigate UX Nodes In Explorer UI*
+- *Navigate Clean Engineering Nodes In Explorer UI*
+- *Navigate BDD Nodes In Explorer UI*
+- *Edit DDD Nodes In Explorer UI*
+- *Edit UX Nodes In Explorer UI*
+- *Edit Clean Engineering Nodes In Explorer UI*
+- *Edit BDD Nodes In Explorer UI*
+- *Edit DDD Node In Details UI*
+- *Edit UX Node In Details UI*
+- *Edit Clean Engineering Node In Details UI*
+- *Edit BDD Node In Details UI*

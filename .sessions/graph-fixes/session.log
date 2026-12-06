@@ -238,3 +238,7 @@
 2026-12-06T02:37:43Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9060
 2026-12-06T02:41:21Z error ticket.fidelity_files C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 516 no-chat
 2026-12-06T02:42:07Z board comment a31458a3: one Generate And Validate story per practice under Generate And Validate Output; per-fidelity practice sub-epics removed; source synced with the board restructure (MCP/Python tools and Skills/Commands epics)
+2026-12-06T02:42:14Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9249
+2026-12-06T02:46:36Z error ticket.fidelity_files C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 597 no-chat
+2026-12-06T02:54:34Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9257
+2026-12-06T02:59:08Z board comment 8ed35a34: one story per practice in Navigate, Edit Knowledge Tree and Edit Node In Details UI; Stories in increment 2, other practices in increment 3; source synced with board

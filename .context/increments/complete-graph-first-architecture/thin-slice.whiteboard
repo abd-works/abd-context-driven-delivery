@@ -16,8 +16,7 @@
   "subepic.0.d7122d0b7c",
   "subepic.0.c12b6a83cd",
   "epic.9c3d046c4d",
-  "subepic.0.e75dc6075d",
-  "subepic.0.1b679e70e2",
+  "subepic.0.a9ae0f0c79",
   "epic.18c8df3fd4",
   "subepic.0.28693666b1",
   "subepic.0.115b1fc18a",
@@ -26,10 +25,9 @@
   "subepic.0.3f8a452ce0",
   "subepic.0.0fa6bd2875",
   "epic.9b6d98d7ab",
-  "subepic.0.ee65b0a4ef",
-  "subepic.0.d46e0a7864",
-  "subepic.0.703306ab1e",
-  "subepic.0.ef031ab597",
+  "subepic.0.d07cbc3b58",
+  "subepic.0.b3d5a6677b",
+  "subepic.0.ce811f7664",
   "subepic.0.41597fb3b0",
   "subepic.0.35be81fc9b",
   "subepic.0.c46f79f951",
@@ -66,42 +64,38 @@
   "story.user.665c2ccdd8",
   "story.user.b65f4f7793",
   "story.user.b3cb96384c",
-  "story.user.421968e7bd",
-  "story.user.8f17f60e45",
-  "story.user.5396c44ac4",
-  "story.user.1570a01347",
-  "story.user.63ed454638",
-  "story.user.0bf30125b8",
+  "story.user.4dabca89d6",
+  "story.user.2845a5c42e",
+  "story.user.001d85f926",
+  "story.user.d11abbded5",
+  "story.user.b046f1213d",
+  "story.user.97ce42b52c",
   "story.user.5d36121984",
   "story.user.44f3afa2a4",
   "story.user.8928e50dc4",
   "story.user.bfccac4add",
   "story.user.61fe35f219",
   "story.user.e5fcacd6e9",
-  "story.user.e11b4eec39",
-  "story.user.631e3dee1a",
-  "story.user.7990bbb41a",
-  "story.user.8d5205908b",
-  "story.user.2cace59633",
-  "story.user.a9bf6f78b0",
-  "story.user.0512fdf69b",
-  "story.user.5e987a203f",
-  "story.user.cd621b46b9",
-  "story.user.0370733a2c",
-  "story.user.ebaf45483d",
-  "story.user.0716b581fb",
-  "story.user.32e1657305",
+  "story.user.1567ade4dc",
+  "story.user.50609fa0ca",
+  "story.user.b52860d5eb",
+  "story.user.cb9b2cdc9c",
+  "story.user.df509b0c69",
+  "story.user.f6e53ad608",
+  "story.user.dd622866e7",
+  "story.user.8e6c5d8614",
+  "story.user.a8f31df2a3",
+  "story.user.b73154ff6a",
+  "story.user.0eb568e64b",
+  "story.user.1753681b13",
+  "story.user.31b43d65fb",
+  "story.user.febcf974cb",
+  "story.user.662f1e6a30",
   "story.user.83201d2751",
-  "story.user.0efcc4a0db",
+  "story.user.4698a1e573",
   "story.user.5f61f2345f",
   "story.user.b10240339c",
-  "story.user.984fcae8e1",
   "increment.35b34cb75a",
-  "story.user.09435a0827",
-  "story.user.0edb06b461",
-  "story.user.4018e7eea3",
-  "story.user.e441ec4193",
-  "story.user.c9b4146889",
   "story.user.3bb4cc9a68",
   "story.user.a25288a96e",
   "story.user.113bd4a6c0",
@@ -115,13 +109,32 @@
   "story.user.91e3124ba2",
   "story.user.0e1638fe92",
   "story.user.3227bea1b8",
+  "story.user.918e7e1ec6",
+  "story.user.3f5d1469c9",
+  "story.user.2da67acad9",
   "increment.0a4872922c",
+  "story.user.5c71cc5c0a",
+  "story.user.513ed2dd76",
+  "story.user.836910df2f",
+  "story.user.6271acc1b7",
   "story.user.f02a6a8c9d",
   "story.user.8f0dc945da",
   "story.user.981b4bc70c",
   "story.user.2ecd35dc08",
   "story.user.898113376f",
-  "story.user.ba505e3a86"
+  "story.user.ba505e3a86",
+  "story.user.dedc096e26",
+  "story.user.5378f30453",
+  "story.user.5fb49ca92b",
+  "story.user.a4546ce03a",
+  "story.user.f505f7e73c",
+  "story.user.dfbbbd38a7",
+  "story.user.c6f36be875",
+  "story.user.749c5fbc31",
+  "story.user.a0ef15890a",
+  "story.user.5db0bd1561",
+  "story.user.edd1a69640",
+  "story.user.66b15267b9"
  ],
  "elements": {
   "lane.d4ef503153": {
@@ -129,15 +142,15 @@
    "color": "white",
    "x": 20.0,
    "y": 279,
-   "w": 6744.0,
+   "w": 6908.0,
    "h": 200
   },
   "lane.d4ef503153~2": {
    "type": "container",
    "color": "white",
-   "x": 6764.0,
+   "x": 6928.0,
    "y": 279,
-   "w": 6744.0,
+   "w": 6908.0,
    "h": 200
   },
   "lane.35b34cb75a": {
@@ -145,15 +158,15 @@
    "color": "white",
    "x": 20.0,
    "y": 503,
-   "w": 6744.0,
+   "w": 6908.0,
    "h": 200
   },
   "lane.35b34cb75a~2": {
    "type": "container",
    "color": "white",
-   "x": 6764.0,
+   "x": 6928.0,
    "y": 503,
-   "w": 6744.0,
+   "w": 6908.0,
    "h": 200
   },
   "lane.0a4872922c": {
@@ -161,15 +174,15 @@
    "color": "white",
    "x": 20.0,
    "y": 727,
-   "w": 6744.0,
+   "w": 6908.0,
    "h": 200
   },
   "lane.0a4872922c~2": {
    "type": "container",
    "color": "white",
-   "x": 6764.0,
+   "x": 6928.0,
    "y": 727,
-   "w": 6744.0,
+   "w": 6908.0,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -257,29 +270,18 @@
    "size": "body",
    "x": 5232,
    "y": 120,
-   "w": 1072,
+   "w": 1060,
    "h": 60
   },
-  "subepic.0.e75dc6075d": {
+  "subepic.0.a9ae0f0c79": {
    "type": "shape",
    "color": "green",
-   "text": "Edit Nodes",
+   "text": "Edit And Validate Nodes",
    "kind": "rounded",
    "size": "body",
    "x": 5232,
    "y": 195,
-   "w": 356,
-   "h": 60
-  },
-  "subepic.0.1b679e70e2": {
-   "type": "shape",
-   "color": "green",
-   "text": "Validate Nodes",
-   "kind": "rounded",
-   "size": "body",
-   "x": 5596,
-   "y": 195,
-   "w": 708,
+   "w": 1060,
    "h": 60
   },
   "epic.18c8df3fd4": {
@@ -288,9 +290,9 @@
    "text": "Interact With Knowledge Graph Nodes Using Skills And Commands",
    "kind": "rounded",
    "size": "body",
-   "x": 6312,
+   "x": 6300,
    "y": 120,
-   "w": 2140,
+   "w": 1964,
    "h": 60
   },
   "subepic.0.28693666b1": {
@@ -299,9 +301,9 @@
    "text": "Generate And Validate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 6312,
+   "x": 6300,
    "y": 195,
-   "w": 1236,
+   "w": 1060,
    "h": 60
   },
   "subepic.0.115b1fc18a": {
@@ -310,7 +312,7 @@
    "text": "Sketch And Iterate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 7556,
+   "x": 7368,
    "y": 195,
    "w": 532,
    "h": 60
@@ -321,7 +323,7 @@
    "text": "Render And Document Output",
    "kind": "rounded",
    "size": "body",
-   "x": 8096,
+   "x": 7908,
    "y": 195,
    "w": 356,
    "h": 60
@@ -332,7 +334,7 @@
    "text": "Generate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 8460,
+   "x": 8272,
    "y": 120,
    "w": 720,
    "h": 60
@@ -343,7 +345,7 @@
    "text": "Improve Guideline With Examples",
    "kind": "rounded",
    "size": "body",
-   "x": 8460,
+   "x": 8272,
    "y": 195,
    "w": 532,
    "h": 60
@@ -354,7 +356,7 @@
    "text": "Answer Board Comments",
    "kind": "rounded",
    "size": "body",
-   "x": 9000,
+   "x": 8812,
    "y": 195,
    "w": 180,
    "h": 60
@@ -365,53 +367,42 @@
    "text": "Interact With Nodes Using UI Component",
    "kind": "rounded",
    "size": "body",
-   "x": 9188,
+   "x": 9000,
    "y": 120,
-   "w": 4312,
+   "w": 4828,
    "h": 60
   },
-  "subepic.0.ee65b0a4ef": {
+  "subepic.0.d07cbc3b58": {
    "type": "shape",
    "color": "green",
-   "text": "Navigate Knowledge Tree",
+   "text": "Navigate Knowledge Tree In Explorer UI",
    "kind": "rounded",
    "size": "body",
-   "x": 9188,
-   "y": 195,
-   "w": 708,
-   "h": 60
-  },
-  "subepic.0.d46e0a7864": {
-   "type": "shape",
-   "color": "green",
-   "text": "Edit In Knowledge Tree",
-   "kind": "rounded",
-   "size": "body",
-   "x": 9904,
+   "x": 9000,
    "y": 195,
    "w": 884,
    "h": 60
   },
-  "subepic.0.703306ab1e": {
+  "subepic.0.b3d5a6677b": {
    "type": "shape",
    "color": "green",
-   "text": "Follow Edges From Node",
+   "text": "Edit Knowledge Tree In Explorer UI",
    "kind": "rounded",
    "size": "body",
-   "x": 10796,
+   "x": 9892,
    "y": 195,
-   "w": 180,
+   "w": 708,
    "h": 60
   },
-  "subepic.0.ef031ab597": {
+  "subepic.0.ce811f7664": {
    "type": "shape",
    "color": "green",
-   "text": "Coordinate Selection Across Views",
+   "text": "Edit Node In Details UI",
    "kind": "rounded",
    "size": "body",
-   "x": 10984,
+   "x": 10608,
    "y": 195,
-   "w": 532,
+   "w": 1060,
    "h": 60
   },
   "subepic.0.41597fb3b0": {
@@ -420,9 +411,9 @@
    "text": "Interact In File Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 11524,
+   "x": 11676,
    "y": 195,
-   "w": 356,
+   "w": 532,
    "h": 60
   },
   "subepic.0.35be81fc9b": {
@@ -431,7 +422,7 @@
    "text": "Interact In Practice Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 11888,
+   "x": 12216,
    "y": 195,
    "w": 532,
    "h": 60
@@ -442,7 +433,7 @@
    "text": "Interact In Knowledge Graph Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 12428,
+   "x": 12756,
    "y": 195,
    "w": 532,
    "h": 60
@@ -453,7 +444,7 @@
    "text": "Interact In Content Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 12968,
+   "x": 13296,
    "y": 195,
    "w": 532,
    "h": 60
@@ -684,7 +675,7 @@
    "text": "*Person*\nGenerate Guideline Examples",
    "kind": "rounded",
    "size": "small",
-   "x": 8472,
+   "x": 8284,
    "y": 303,
    "w": 152,
    "h": 152
@@ -695,7 +686,7 @@
    "text": "*Person*\nAdd Examples From Existing Work",
    "kind": "rounded",
    "size": "small",
-   "x": 8648,
+   "x": 8460,
    "y": 303,
    "w": 152,
    "h": 152
@@ -706,7 +697,7 @@
    "text": "*Person*\nCorrect Guideline From Identified Errors",
    "kind": "rounded",
    "size": "small",
-   "x": 8824,
+   "x": 8636,
    "y": 303,
    "w": 152,
    "h": 152
@@ -810,7 +801,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.421968e7bd": {
+  "story.user.4dabca89d6": {
    "type": "shape",
    "color": "yellow",
    "text": "*Guidance*\nAdd Edit Delete And Move Node",
@@ -821,7 +812,7 @@
    "w": 152,
    "h": 152
   },
-  "story.user.8f17f60e45": {
+  "story.user.2845a5c42e": {
    "type": "shape",
    "color": "yellow",
    "text": "*Guidance*\nBrowse Search And Filter Nodes",
@@ -832,46 +823,46 @@
    "w": 152,
    "h": 152
   },
-  "story.user.5396c44ac4": {
+  "story.user.001d85f926": {
    "type": "shape",
    "color": "yellow",
    "text": "*Guidance*\nGet Rule Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 5608,
+   "x": 5596,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.1570a01347": {
+  "story.user.d11abbded5": {
    "type": "shape",
    "color": "yellow",
    "text": "*Guidance*\nCorrect Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 5784,
+   "x": 5772,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.63ed454638": {
+  "story.user.b046f1213d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nEdit And Validate Stories Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 5960,
+   "x": 5948,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.0bf30125b8": {
+  "story.user.97ce42b52c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Action*\nGenerate Structure Using Node Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 6324,
+   "x": 6124,
    "y": 303,
    "w": 152,
    "h": 152
@@ -882,7 +873,7 @@
    "text": "*Action*\nGenerate Content With AI",
    "kind": "rounded",
    "size": "small",
-   "x": 6500,
+   "x": 6312,
    "y": 303,
    "w": 152,
    "h": 152
@@ -893,7 +884,7 @@
    "text": "*Person*\nValidate Output Using Node Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 6676,
+   "x": 6488,
    "y": 303,
    "w": 152,
    "h": 152
@@ -904,7 +895,7 @@
    "text": "*Person*\nJudge Content Nodes With AI",
    "kind": "rounded",
    "size": "small",
-   "x": 6852,
+   "x": 6664,
    "y": 303,
    "w": 152,
    "h": 152
@@ -915,7 +906,7 @@
    "text": "*Person*\nFix Structure Using Node Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 7028,
+   "x": 6840,
    "y": 303,
    "w": 152,
    "h": 152
@@ -926,7 +917,7 @@
    "text": "*Person*\nRewrite Violating Content With AI",
    "kind": "rounded",
    "size": "small",
-   "x": 7204,
+   "x": 7016,
    "y": 303,
    "w": 152,
    "h": 152
@@ -937,103 +928,103 @@
    "text": "*Person*\nGenerate And Validate Stories Practice Content",
    "kind": "rounded",
    "size": "small",
-   "x": 7380,
+   "x": 7192,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.e11b4eec39": {
+  "story.user.1567ade4dc": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInvoke Guideline Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9012,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.50609fa0ca": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nShow Nodes With Edges And Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 9200,
+   "x": 9188,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.631e3dee1a": {
+  "story.user.b52860d5eb": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nFilter Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 9376,
+   "x": 9364,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.7990bbb41a": {
+  "story.user.cb9b2cdc9c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSearch Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 9552,
+   "x": 9540,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.8d5205908b": {
+  "story.user.df509b0c69": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nExpand And Collapse Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 9728,
+   "x": 9716,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.2cace59633": {
+  "story.user.f6e53ad608": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nAdd Node Under Node",
+   "text": "*Person*\nAdd Remove Delete And Move Node",
    "kind": "rounded",
    "size": "small",
-   "x": 9916,
+   "x": 9904,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.a9bf6f78b0": {
+  "story.user.dd622866e7": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nMove Node",
+   "text": "*Person*\nEdit Node",
    "kind": "rounded",
    "size": "small",
-   "x": 10092,
+   "x": 10080,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.0512fdf69b": {
+  "story.user.8e6c5d8614": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit Fact",
+   "text": "*Person*\nEdit Node Association Or Edge",
    "kind": "rounded",
    "size": "small",
-   "x": 10268,
+   "x": 10256,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.5e987a203f": {
+  "story.user.a8f31df2a3": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nRename Node",
-   "kind": "rounded",
-   "size": "small",
-   "x": 10444,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.cd621b46b9": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nRemove Node",
+   "text": "*Person*\nRender Node In Details UI",
    "kind": "rounded",
    "size": "small",
    "x": 10620,
@@ -1041,46 +1032,68 @@
    "w": 152,
    "h": 152
   },
-  "story.user.0370733a2c": {
+  "story.user.b73154ff6a": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nFilter Graph To Edges From Selected Node",
+   "text": "*Person*\nEdit Node In Details UI",
    "kind": "rounded",
    "size": "small",
-   "x": 10808,
+   "x": 10796,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.ebaf45483d": {
+  "story.user.0eb568e64b": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nSelect Node From Other Node Selection",
+   "text": "*Person*\nDisplay Node In Details UI From Explorer Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 10996,
+   "x": 10972,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.0716b581fb": {
+  "story.user.1753681b13": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nRender Node From Other Node Selection",
+   "text": "*Person*\nLink To Other Nodes In Open Details UI",
    "kind": "rounded",
    "size": "small",
-   "x": 11172,
+   "x": 11148,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.32e1657305": {
+  "story.user.31b43d65fb": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nSync Filters Across Views",
+   "text": "*Person*\nFilter Node Children To Edges From Selected Node In Explorer UI",
    "kind": "rounded",
    "size": "small",
-   "x": 11348,
+   "x": 11324,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.febcf974cb": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nSync Filters Across All UIs",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11500,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.662f1e6a30": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nTraverse Nodes In UI View",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11688,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1091,18 +1104,18 @@
    "text": "*Person*\nShow File In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 11536,
+   "x": 11864,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.0efcc4a0db": {
+  "story.user.4698a1e573": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nShow File's Nodes In UI View",
+   "text": "*Person*\nInteract With Story Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 11712,
+   "x": 12040,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1113,7 +1126,7 @@
    "text": "*Person*\nInteract With Story Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 11900,
+   "x": 12228,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1124,18 +1137,7 @@
    "text": "*Person*\nInteract With Story Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12440,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.984fcae8e1": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nInteract With Story Nodes In Content Explorer",
-   "kind": "rounded",
-   "size": "small",
-   "x": 12980,
+   "x": 12768,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1151,68 +1153,13 @@
    "w": 176,
    "h": 152
   },
-  "story.user.09435a0827": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nInvoke Guideline UI",
-   "kind": "rounded",
-   "size": "small",
-   "x": 5244,
-   "y": 527,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.0edb06b461": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit And Validate DDD Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 5608,
-   "y": 527,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.4018e7eea3": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit And Validate UX Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 5784,
-   "y": 527,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.e441ec4193": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit And Validate Clean Engineering Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 5960,
-   "y": 527,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.c9b4146889": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nEdit And Validate BDD Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 6136,
-   "y": 527,
-   "w": 152,
-   "h": 152
-  },
   "story.user.3bb4cc9a68": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nGenerate And Validate DDD Practice Content",
    "kind": "rounded",
    "size": "small",
-   "x": 6324,
+   "x": 6312,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1223,7 +1170,7 @@
    "text": "*Person*\nGenerate And Validate UX Practice Content",
    "kind": "rounded",
    "size": "small",
-   "x": 6500,
+   "x": 6488,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1234,7 +1181,7 @@
    "text": "*Person*\nGenerate And Validate Clean Engineering Practice Content",
    "kind": "rounded",
    "size": "small",
-   "x": 6676,
+   "x": 6664,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1245,7 +1192,7 @@
    "text": "*Person*\nGenerate And Validate BDD Practice Content",
    "kind": "rounded",
    "size": "small",
-   "x": 6852,
+   "x": 6840,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1256,7 +1203,7 @@
    "text": "*Person*\nInteract With Class Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 11900,
+   "x": 12228,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1267,7 +1214,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12076,
+   "x": 12404,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1278,7 +1225,7 @@
    "text": "*Person*\nInteract With UX Nodes In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12252,
+   "x": 12580,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1289,7 +1236,7 @@
    "text": "*Person*\nInteract With Class Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12440,
+   "x": 12768,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1300,7 +1247,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12616,
+   "x": 12944,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1311,7 +1258,7 @@
    "text": "*Person*\nInteract With UX Nodes In Graph Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12792,
+   "x": 13120,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1322,7 +1269,7 @@
    "text": "*Person*\nInteract With Class Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 12980,
+   "x": 13308,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1333,7 +1280,7 @@
    "text": "*Person*\nInteract With DDD Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13156,
+   "x": 13484,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1344,7 +1291,40 @@
    "text": "*Person*\nInteract With UX Nodes In Content Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 13332,
+   "x": 13660,
+   "y": 527,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.918e7e1ec6": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nNavigate Stories Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9012,
+   "y": 527,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.3f5d1469c9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit Stories Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9904,
+   "y": 527,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.2da67acad9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit Stories Node In Details UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10620,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1360,13 +1340,57 @@
    "w": 176,
    "h": 152
   },
+  "story.user.5c71cc5c0a": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit And Validate DDD Nodes",
+   "kind": "rounded",
+   "size": "small",
+   "x": 5244,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.513ed2dd76": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit And Validate UX Nodes",
+   "kind": "rounded",
+   "size": "small",
+   "x": 5420,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.836910df2f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit And Validate Clean Engineering Nodes",
+   "kind": "rounded",
+   "size": "small",
+   "x": 5596,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.6271acc1b7": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit And Validate BDD Nodes",
+   "kind": "rounded",
+   "size": "small",
+   "x": 5772,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
   "story.user.f02a6a8c9d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSketch Shell As Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 7568,
+   "x": 7380,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1377,7 +1401,7 @@
    "text": "*Person*\nIterate Structure And Content On Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 7744,
+   "x": 7556,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1388,7 +1412,7 @@
    "text": "*Person*\nRecord Grill Answer On Node",
    "kind": "rounded",
    "size": "small",
-   "x": 7920,
+   "x": 7732,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1399,7 +1423,7 @@
    "text": "*Person*\nRender Formats From Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 8108,
+   "x": 7920,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1410,7 +1434,7 @@
    "text": "*Person*\nDocument Existing Files Into Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 8284,
+   "x": 8096,
    "y": 751,
    "w": 152,
    "h": 152
@@ -1421,7 +1445,139 @@
    "text": "*Person*\nAnswer Board Comment Through Node Tools",
    "kind": "rounded",
    "size": "small",
+   "x": 8824,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.dedc096e26": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nNavigate DDD Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
    "x": 9012,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.5378f30453": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nNavigate UX Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9188,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.5fb49ca92b": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nNavigate Clean Engineering Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9364,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.a4546ce03a": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nNavigate BDD Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9540,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.f505f7e73c": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit DDD Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9904,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.dfbbbd38a7": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit UX Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10080,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.c6f36be875": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit Clean Engineering Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10256,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.749c5fbc31": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit BDD Nodes In Explorer UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10432,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.a0ef15890a": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit DDD Node In Details UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10620,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.5db0bd1561": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit UX Node In Details UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10796,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.edd1a69640": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit Clean Engineering Node In Details UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 10972,
+   "y": 751,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.66b15267b9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nEdit BDD Node In Details UI",
+   "kind": "rounded",
+   "size": "small",
+   "x": 11148,
    "y": 751,
    "w": 152,
    "h": 152

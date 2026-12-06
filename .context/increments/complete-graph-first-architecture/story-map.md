@@ -47,13 +47,12 @@
 * the basic case: the same edits for a node of any kind
 
 # (E) Interact With Knowledge Graph Nodes Using MCP And Python Tools
-## (E) Edit Nodes
+## (E) Edit And Validate Nodes
 ### (S) Guidance --> Add Edit Delete And Move Node
 ### (S) Guidance --> Browse Search And Filter Nodes
-### (S) Person --> Invoke Guideline UI
-## (E) Validate Nodes
 ### (S) Guidance --> Get Rule Violations
 ### (S) Guidance --> Correct Violations
+### (S) Action --> Generate Structure Using Node Tools
 ### (S) Person --> Edit And Validate Stories Nodes
 ### (S) Person --> Edit And Validate DDD Nodes
 ### (S) Person --> Edit And Validate UX Nodes
@@ -63,7 +62,6 @@
 # (E) Interact With Knowledge Graph Nodes Using Skills And Commands
 ## (E) Generate And Validate Output
 * the node tools change the structure, the AI writes only the content; one story for each practice
-### (S) Action --> Generate Structure Using Node Tools
 ### (S) Action --> Generate Content With AI
 ### (S) Person --> Validate Output Using Node Facts
 ### (S) Person --> Judge Content Nodes With AI
@@ -93,30 +91,43 @@
 ### (S) Person --> Answer Board Comment Through Node Tools
 
 # (E) Interact With Nodes Using UI Component
-## (E) Navigate Knowledge Tree
+## (E) Navigate Knowledge Tree In Explorer UI
+### (S) Person --> Invoke Guideline Explorer UI
 ### (S) Person --> Show Nodes With Edges And Facts
 ### (S) Person --> Filter Nodes
 ### (S) Person --> Search Nodes
 ### (S) Person --> Expand And Collapse Nodes
-## (E) Edit In Knowledge Tree
-### (S) Person --> Add Node Under Node
-### (S) Person --> Move Node
-* move it before another node, or under another parent, as the graph tools' `move_before` and `nest_under` do
-### (S) Person --> Edit Fact
-### (S) Person --> Rename Node
-### (S) Person --> Remove Node
-## (E) Follow Edges From Node
-### (S) Person --> Filter Graph To Edges From Selected Node
-* approx one story for each edge kind, such as a story's scenarios, classes and examples
-## (E) Coordinate Selection Across Views
-### (S) Person --> Select Node From Other Node Selection
-### (S) Person --> Render Node From Other Node Selection
-### (S) Person --> Sync Filters Across Views
+### (S) Person --> Navigate Stories Nodes In Explorer UI
+### (S) Person --> Navigate DDD Nodes In Explorer UI
+### (S) Person --> Navigate UX Nodes In Explorer UI
+### (S) Person --> Navigate Clean Engineering Nodes In Explorer UI
+### (S) Person --> Navigate BDD Nodes In Explorer UI
+## (E) Edit Knowledge Tree In Explorer UI
+### (S) Person --> Add Remove Delete And Move Node
+### (S) Person --> Edit Node
+### (S) Person --> Edit Node Association Or Edge
+### (S) Person --> Edit Stories Nodes In Explorer UI
+### (S) Person --> Edit DDD Nodes In Explorer UI
+### (S) Person --> Edit UX Nodes In Explorer UI
+### (S) Person --> Edit Clean Engineering Nodes In Explorer UI
+### (S) Person --> Edit BDD Nodes In Explorer UI
+## (E) Edit Node In Details UI
+### (S) Person --> Render Node In Details UI
+### (S) Person --> Edit Node In Details UI
+### (S) Person --> Display Node In Details UI From Explorer Selection
+### (S) Person --> Link To Other Nodes In Open Details UI
+### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI
+### (S) Person --> Sync Filters Across All UIs
+### (S) Person --> Edit Stories Node In Details UI
+### (S) Person --> Edit DDD Node In Details UI
+### (S) Person --> Edit UX Node In Details UI
+### (S) Person --> Edit Clean Engineering Node In Details UI
+### (S) Person --> Edit BDD Node In Details UI
 ## (E) Interact In File Explorer
+### (S) Person --> Traverse Nodes In UI View
 ### (S) Person --> Show File In Content Viewer
 * existing: the file's rendered page and its source (`file-view.tsx`, `file-source-view.tsx` in `harness/files_app/app/files`)
-### (S) Person --> Show File's Nodes In UI View
-* new: the file's nodes drawn by the UI component, beside the content viewer
+### (S) Person --> Interact With Story Nodes In Content Explorer
 ## (E) Interact In Practice Explorer
 * each practice's own explorer, drawing its nodes through their node kinds' components
 ### (S) Person --> Interact With Story Nodes In Practice Explorer
@@ -131,7 +142,6 @@
 ### (S) Person --> Interact With UX Nodes In Graph Explorer
 ## (E) Interact In Content Explorer
 * the same node kinds again, in the content explorer
-### (S) Person --> Interact With Story Nodes In Content Explorer
 ### (S) Person --> Interact With Class Nodes In Content Explorer
 ### (S) Person --> Interact With DDD Nodes In Content Explorer
 ### (S) Person --> Interact With UX Nodes In Content Explorer
