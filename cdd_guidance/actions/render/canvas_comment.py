@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, List, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, STEP_TYPES, StoryTree
@@ -65,12 +65,13 @@ class CanvasComment:
     nodes the anchor names (*StoryTree.nodes_labelled*), the file of each to change, with the story test that holds it in
     code, and the places on the UX map that show it (*ShownPlaces*)."""
 
-    def __init__(self, version: CanvasVersion, anchor: str, graph: "Graph", work_root: Path) -> None:
+    def __init__(self, version: CanvasVersion, anchor: str, graph: "Graph", work_root: Path, stories: Sequence = ()) -> None:
         self.version = version
         self.anchor = anchor
         self._graph = graph
         self._work_root = work_root.resolve()
         self._tree = StoryTree.of_graph(graph)
+        self._stories = list(stories)
 
     @cached_property
     def named(self) -> List["Node"]:
@@ -82,9 +83,15 @@ class CanvasComment:
 
     @property
     def fidelity(self) -> str:
-        """The fidelity of Stories that writes what the anchor names: the story map for epics and stories, scenarios for
-        a scenario, a step or an example."""
-        return STORY_MAP if all(node.type in ("Story", *EPIC_TYPES) for node in self.named) else SCENARIOS
+        """The fidelity of Stories that writes what the anchor names: the story map for epics, scenarios for a story,
+        whose heading and everything inside it its scenarios file writes, and for a scenario, a step or an example."""
+        return STORY_MAP if all(node.type in EPIC_TYPES for node in self.named) else SCENARIOS
+
+    @property
+    def names_a_story(self) -> bool:
+        """Whether the anchor names a story, whose name the story map writes too: a rename changes both files, each under
+        the rules of the fidelity that writes it."""
+        return any(node.type == "Story" for node in self.named)
 
     @property
     def answer(self) -> str:
@@ -102,8 +109,12 @@ class CanvasComment:
         """node, where it sits on the story map, the file to change at the line that holds it, the story test that holds it
         in code, and each place that shows it."""
         parts = [f"{self._kind_of(node)} {self._label_of(node)!r}{self._under(node)}"]
-        written = self._written_in(node)
-        parts.append(f"change {written}" if written else "no markdown story file holds it")
+        if node.type == "Story":
+            written, changes = self._story_changes(node)
+            parts.append(changes)
+        else:
+            written = self._written_in(node)
+            parts.append(f"change {written}" if written else "no markdown story file holds it")
         code = self._code_file(node)
         if code and code != written.split("#", 1)[0]:
             parts.append(f"the story test {code}#L{node.source.start_line} holds it in code: keep it in step")
@@ -115,6 +126,36 @@ class CanvasComment:
         else:
             parts.append("no screen of the UX map shows it")
         return "; ".join(parts) + "."
+
+    def _story_changes(self, story: "Node") -> tuple[str, str]:
+        """The scenarios file a change inside story is made in, or else its story map line, and the files to change for
+        each kind of change: a change inside the story in its scenarios file under the scenarios rules, a rename in both
+        its story map line under the story map's rules and its scenarios file's heading under the scenarios rules."""
+        headings, map_lines = self._story_places(story)
+        map_rules, scenario_rules = f"under the {self._slug(STORY_MAP)} rules", f"under the {self._slug(SCENARIOS)} rules"
+        if not headings:
+            on_map = " and ".join(map_lines)
+            return on_map, (f"to rename it, change {on_map} {map_rules}; no scenarios file holds it yet: a change inside "
+                            f"it writes one {scenario_rules}")
+        in_scenarios = " and ".join(headings)
+        inside = f"to change something inside it, change {in_scenarios} {scenario_rules}"
+        if not map_lines:
+            return headings[0], f"{inside}; to rename it, change {in_scenarios} {scenario_rules}; no story map line holds it"
+        on_map = " and ".join(map_lines)
+        return headings[0], f"{inside}; to rename it, change both {on_map} {map_rules} and {in_scenarios} {scenario_rules}"
+
+    def _story_places(self, story: "Node") -> tuple[List[str], List[str]]:
+        """The markdown lines that write story, split by the graph's edges from it to its scenarios: its headings in a
+        file that holds one of its scenarios, and the rest, its line on the story map."""
+        holding = {place.file for scenario in self._tree.scenarios(story) for place in self._places_of(scenario)}
+        written = [place for place in dict.fromkeys(self._places_of(story)) if Path(place.file).suffix.lower() in MARKDOWN_SUFFIXES]
+        headings = [self._written_at(story, place) for place in written if place.file in holding]
+        on_map = [self._written_at(story, place) for place in written if place.file not in holding]
+        return list(dict.fromkeys(headings)), list(dict.fromkeys(on_map))
+
+    def _slug(self, name: str) -> str:
+        """The slug of the Stories fidelity called name, as the session's Stories practice names it."""
+        return next((fidelity.slug for fidelity in self._stories if fidelity.name == name), name)
 
     def _kind_of(self, node: "Node") -> str:
         if node.type in STEP_TYPES:
@@ -145,8 +186,10 @@ class CanvasComment:
         read from or is written again in, such as a scenario's heading or a step's line, else the story map's line for
         an epic or a story with no scenarios file; empty when no markdown file writes it."""
         place = next((place for place in self._places_of(node) if Path(place.file).suffix.lower() in MARKDOWN_SUFFIXES), None)
-        if place is None:
-            return ""
+        return self._written_at(node, place) if place is not None else ""
+
+    def _written_at(self, node: "Node", place: "Location") -> str:
+        """place, where node is written, from the work root, with its line."""
         root = node.source.root if node.source is not None and node.source.root else self._source_root
         written = self._from_root(Path(root) / place.file)
         return f"{written}#L{place.line}" if place.line else written

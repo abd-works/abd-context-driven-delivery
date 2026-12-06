@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cdd_guidance.actions.render.canvas_comment import CanvasComment, CanvasCommentNeedsAnchor, canvas_published_at
+from cdd_guidance.actions.render.canvas_comment import STORY_MAP, CanvasComment, CanvasCommentNeedsAnchor, canvas_published_at
 from cdd_guidance.actions.render.rendered_canvas import RenderedCanvas
 from cdd_guidance.actions.render.rendered_code import RenderedCode, RenderHasNoDeclaredPlace
 from cdd_guidance.actions.render.rendered_file import SAVED_GROUPS, WHITEBOARD, RenderedFile, RenderedSections
@@ -213,7 +213,7 @@ class Render(GuidanceAction):
     @skill
     @agent_instructions
     def answer_board_comment(self, board: str, anchor: str = "") -> str:
-        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the label of the story explorer row (a step as its keyword and words, a scenario, story or epic by its name, an outline row by its example's name, cut short with … as the row shows it) and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example the anchor names, the file that holds it and the screens and interactions that show it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
+        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the label of the story explorer row (a step as its keyword and words, a scenario, story or epic by its name, an outline row by its example's name, cut short with … as the row shows it) and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example the anchor names, the file that holds it and the screens and interactions that show it; for a story row, a change inside the story goes in its scenarios file and a rename in both its story map line and its scenarios heading, each under the rules the answer hands over for it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
         drawn_from = self._drawn_from(board, anchor)
         instructions(drawn_from)
         rules = self.rules_to_follow
@@ -250,12 +250,25 @@ class Render(GuidanceAction):
         if not anchor.strip():
             raise CanvasCommentNeedsAnchor(board)
         work_root = self.session.work_root
-        comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root)))
+        stories = self._stories_fidelities()
+        comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root, stories)))
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
             self._work_on(fidelity.slug)
         render_again = self._ux_practice().guidance.story_canvas_render.invoke_line.text
-        return "\n".join((answer, "Once the file is changed, render the canvas again:", render_again))
+        return "\n".join((answer, *self._story_map_rules(comment), "Once the file is changed, render the canvas again:", render_again))
+
+    def _story_map_rules(self, comment: CanvasComment) -> list[str]:
+        """The rules of the story map fidelity, which writes a story's line on the story map, when the comment names a
+        story and the work is on its scenarios: a rename changes both files, each under its own fidelity's rules, and the
+        rules handed over after the answer are the scenarios fidelity's."""
+        story_map = self._stories_fidelity(STORY_MAP)
+        if not comment.names_a_story or comment.fidelity == STORY_MAP or story_map is None:
+            return []
+        worked = self._stories_fidelity(comment.fidelity)
+        after = f" The rules of {worked.slug}, for the scenarios file, follow at the end." if worked is not None else ""
+        return [f"Rules of {story_map.slug}, for the story's line on the story map:{after}",
+                story_map.checked_rules_text(self.brief.replaced_rules())]
 
     def _answered(self, comment: CanvasComment) -> tuple[CanvasComment, str]:
         """comment with its answer, worked out while the graph is read."""
@@ -275,8 +288,11 @@ class Render(GuidanceAction):
 
     def _stories_fidelity(self, name: str):
         """The Stories fidelity called name among the session's practices; none when the session works on no Stories."""
-        fidelities = (fidelity for practice in self.work.practice_set() if practice.key == "stories" for fidelity in practice.fidelities)
-        return next((fidelity for fidelity in fidelities if fidelity.name == name), None)
+        return next((fidelity for fidelity in self._stories_fidelities() if fidelity.name == name), None)
+
+    def _stories_fidelities(self) -> list:
+        """The fidelities of the session's Stories practice; none when the session works on no Stories."""
+        return [fidelity for practice in self.work.practice_set() if practice.key == "stories" for fidelity in practice.fidelities]
 
     def _file_published_to(self, board: str) -> Path:
         """The whiteboard file of the session's project whose board is at board, as the file's own board field keeps

@@ -1381,6 +1381,8 @@ _CANVAS_STORY_MAP = """\
 ### (S) Customer --> Browse Book List
 
 ### (S) Customer --> Find Book
+
+### (S) Customer --> Return Book
 """
 _CANVAS_STORY_FILE = "story_tests/browse-books/browse-book-list/browse_book_list_story.test.md"
 _CANVAS_SCENARIOS = """\
@@ -1472,9 +1474,41 @@ with description("A comment a person left on a published design canvas") as self
         with it("should name the scenario and the line of its heading"):
             expect(self.answer("List every book")).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
 
+    with context("anchored to a story with a scenarios file of its own"):
+        with before.all:
+            self.text = self.answer("Browse Book List")
+
+        with it("should name the scenarios file at the story's heading for a change inside the story"):
+            expect(self.text).to(contain(f"to change something inside it, change {_CANVAS_STORY_FILE}#L1 under the stories-scenarios rules"))
+
+        with it("should name both the story map's line and the scenarios file's heading for a rename"):
+            expect(self.text).to(contain(f"to rename it, change both .context/story-map.md#L5 under the stories-story-map rules and {_CANVAS_STORY_FILE}#L1 under the stories-scenarios rules"))
+
+        with it("should hand over the rules of the story map fidelity, which writes the story map's line"):
+            expect(self.text).to(contain("Rules of stories-story-map", "verb-noun-format"))
+
+        with it("should hand over the rules of the scenarios fidelity, which writes the story's heading and everything inside it"):
+            expect(self.text).to(contain("plain-english-gwt-steps"))
+
     with context("anchored to a story whose scenarios its sub-epic's scenarios file holds"):
+        with before.all:
+            self.text = self.answer("Find Book")
+
         with it("should name that scenarios file at the story's heading"):
-            expect(self.answer("Find Book")).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L3"))
+            expect(self.text).to(contain(f"to change something inside it, change {_CANVAS_SUB_EPIC_FILE}#L3"))
+
+        with it("should name the story map's line of the story for a rename"):
+            expect(self.text).to(contain(f"to rename it, change both .context/story-map.md#L7 under the stories-story-map rules and {_CANVAS_SUB_EPIC_FILE}#L3"))
+
+    with context("anchored to a story with no scenarios file yet"):
+        with before.all:
+            self.text = self.answer("Return Book")
+
+        with it("should name the story map's line, under the story map's rules, to rename it"):
+            expect(self.text).to(contain("to rename it, change .context/story-map.md#L9 under the stories-story-map rules"))
+
+        with it("should say a change inside the story writes its scenarios file under the scenarios rules"):
+            expect(self.text).to(contain("no scenarios file holds it yet: a change inside it writes one under the stories-scenarios rules"))
 
     with context("anchored to a scenario its sub-epic's scenarios file holds"):
         with it("should name that scenarios file at the scenario's heading"):
