@@ -147,6 +147,18 @@ def positioned_screen(positions: dict) -> str:
     return artboard(_CART, logic)
 
 
+# A screen that mounts the product's own CartScreen view, which takes its position whole.
+_MOUNTED = ('<div class="canvas-mount"><x-import component-from-global-scope="Paradise.CanvasMount" view="CartScreen" '
+            'bound="{{ bound }}" repositories="{{ repositories }}" position="{{ position }}" go="{{ go }}"></x-import></div>')
+
+
+def mounted_screen(positions: dict) -> str:
+    """The cart screen mounting the product's CartScreen view, keeping positions for its scenarios."""
+    logic = ("class Component extends DCLogic {\npositions() {\nreturn " + json.dumps(positions) + ";\n}\n"
+             "renderVals() { return {}; }\n}")
+    return artboard(_MOUNTED, logic)
+
+
 # The shop component, whose data-props offer page as a choice of two and demoCartOpen as true or false.
 SHOP_COMPONENT = artboard("<div>shop</div>", "class Component extends DCLogic {\n  renderVals() { return {}; }\n}",
                           '{"page":{"editor":"enum","options":["catalog","cart"]},"demoCartOpen":{"editor":"boolean"},"demoCode":{"editor":"text"}}')

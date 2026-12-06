@@ -165,3 +165,16 @@ with description("a UX map checked against the positions-hold-no-data rule"):
             files = {_SCREEN: canvas.positioned_screen({"Add the first line": [{"page": "catalog", "theme": "dark"}]}),
                      canvas.COMPONENT_ARTBOARD: canvas.SHOP_COMPONENT, canvas.UX_MAP: canvas.ux_map_json(position_settings=("theme",))}
             expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([]))
+
+    with context("whose screen mounts a production view on the page it opens on"):
+        with it("should pass, since the page is where the view is"):
+            files = {_SCREEN: canvas.mounted_screen({"": [{"page": "cart"}], "Add the first line": [{"page": "order-checklist"}]})}
+            expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([]))
+
+    with context("whose screen mounts a production view and keeps a plan name in its position"):
+        with it("should name it as example data"):
+            files = {_SCREEN: canvas.mounted_screen({"Add the first line": [{"page": "cart", "plan": "Atlas Unlimited"}]})}
+            expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([
+                'Screen cart keeps plan as a position, but it holds example data in Add the first line ("Atlas Unlimited"); '
+                "give the value through the scenario's fixtures."
+            ]))
