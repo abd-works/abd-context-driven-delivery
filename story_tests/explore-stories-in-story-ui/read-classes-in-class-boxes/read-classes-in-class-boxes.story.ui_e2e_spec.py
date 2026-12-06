@@ -249,3 +249,14 @@ with description("Story: Drag A Class Box Wider Or Narrower") as self:
         with it("And dragging it far left stops at 240px"):
             self.explorer.drag_edge(CART_CARD, -WIDTH)
             expect(self.explorer.box_width()).to(equal(240))
+
+    with context("Scenario: Dragging a class box's edge past the dock stops at the dock's width"):
+        with it("Then the box is no wider than the dock, its edge in sight"):
+            self.explorer.drag_edge(CART_CARD, 3 * WIDTH)
+            edge = self.explorer.box_edge(CART_CARD).bounding_box()
+            expect((self.explorer.box_width() <= self.explorer.dock_width(), edge["x"] + edge["width"] <= WIDTH)).to(equal((True, True)))
+
+        with it("And a box closed and opened again comes back 360px wide"):
+            self.explorer.close_box(CART_CARD)
+            self.explorer.open_term(CART_CARD)
+            expect(self.explorer.box_width()).to(equal(360))

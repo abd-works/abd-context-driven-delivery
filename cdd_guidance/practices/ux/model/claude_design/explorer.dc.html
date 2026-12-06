@@ -240,23 +240,35 @@ this.boxToShow = null;
 card.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 closeBox(key) {
-this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key) });
+// A box closed forgets the width it was dragged to, so it opens again a card's width.
+const widths = Object.assign({}, (this.state && this.state.widths) || {});
+delete widths[key];
+this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths });
 }
 boxWidth(key) {
 return ((this.state && this.state.widths) || {})[key] || 360;
 }
 startBoxResize(key, event) {
-// A box's right-hand edge drags its width, no narrower than 240px; the boxes to its right move along, inside the dock.
+// A box's right-hand edge drags its width, no narrower than 240px and no wider than the dock it sits in, so its edge
+// stays in reach; the boxes to its right move along, inside the dock.
 if (event && event.preventDefault) event.preventDefault();
 const startX = event.clientX;
 const startWidth = this.boxWidth(key);
-const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.max(240, startWidth + (moved.clientX - startX)) }) });
+const widest = this.widestBox(event.target);
+const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.min(widest, Math.max(240, startWidth + (moved.clientX - startX))) }) });
 const stop = () => {
 window.removeEventListener('pointermove', move);
 window.removeEventListener('pointerup', stop);
 };
 window.addEventListener('pointermove', move);
 window.addEventListener('pointerup', stop);
+}
+widestBox(edge) {
+// The widest a box may be: the dock's width inside its padding, less the box's own edge, so the edge stays in sight.
+const dock = edge && edge.closest ? edge.closest('.sm-dock') : null;
+if (!dock) return Infinity;
+const style = window.getComputedStyle(dock);
+return dock.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - edge.offsetWidth;
 }
 foldSection(section) {
 // A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.

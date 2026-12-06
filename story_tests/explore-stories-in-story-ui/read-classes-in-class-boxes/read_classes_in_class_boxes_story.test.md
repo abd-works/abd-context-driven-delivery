@@ -239,6 +239,15 @@ Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a ne
 *Then* Cart's box is 500px wide and the boxes to its right move along <!-- id:st-n10ne1 -->  
   *And* dragging it left stops at 240px <!-- id:st-joctqf -->
 
+#### Scenario: Dragging a class box's edge past the dock stops at the dock's width
+
+Found in exploratory testing (pike-05, 2026-12-05): a box dragged to 3240px in a 1600px dock, its edge out of reach, and kept that width when opened again.
+
+*Given* Cart's ++class box++ is open in the ++dock++  
+*When* the Person drags the box's right-hand edge far past the ++dock++'s right-hand edge  
+*Then* the box is no wider than the ++dock++, its edge in sight  
+  *And* a box closed and opened again comes back 360px wide
+
 ## Story: Read A Class's Model In One Section For Each Concept <!-- id:st-uz3x9i -->
 
 ### Evidence
