@@ -10,7 +10,8 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown"
+            "drawio",
+            "whiteboard"
           ]
         },
         "scenarios": {
@@ -63,7 +64,8 @@
             "cdd_guidance/practices/ux/model/claude_design"
           ],
           "formats": [
-            "markdown"
+            "drawio",
+            "whiteboard"
           ]
         },
         "model": {
@@ -128,7 +130,7 @@
     }
   },
   "guidance": {
-    "version": 19,
+    "version": 21,
     "stages": [
       "discovery"
     ]
