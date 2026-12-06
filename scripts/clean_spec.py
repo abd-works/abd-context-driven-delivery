@@ -68,3 +68,23 @@ with description("the /clean command") as self:
 
         with it("should succeed"):
             expect(self.exit_code == 0).to(be_true)
+
+    with context("run for an IDE folder holding a command an older install wrote and never listed"):
+        with before.each:
+            listed = self.folder / "commands" / "harness" / "installation" / "install.md"
+            self.stray = self.folder / "commands" / "harness" / "diagnostics" / "release.md"
+            for file in (listed, self.stray):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text("a command", encoding="utf-8")
+            record = InstallRecord(InstallTarget(IdeLayout("Claude"), self.folder))
+            record.track(listed)
+            record.save()
+            self.printed = io.StringIO()
+            with redirect_stdout(self.printed):
+                _clean_script().main(["--ide", "Claude", "--path", str(self.folder)])
+
+        with it("should remove that command too, since it sits under a namespace CDD installs into"):
+            expect(self.stray.exists()).to(be_false)
+
+        with it("should name it among the files it removed"):
+            expect(self.printed.getvalue()).to(contain("commands/harness/diagnostics/release.md"))

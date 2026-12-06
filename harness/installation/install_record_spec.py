@@ -22,6 +22,14 @@ def _written_skill(folder: Path) -> Path:
     return written
 
 
+def _file_in(folder: Path, relative: str) -> Path:
+    """A file at relative in folder, written as an install or a person would."""
+    written = folder / relative
+    written.parent.mkdir(parents=True, exist_ok=True)
+    written.write_text(relative, encoding="utf-8")
+    return written
+
+
 def _record_of(folder: Path, ide: str = "Cursor") -> InstallRecord:
     return InstallRecord(InstallTarget(IdeLayout(ide), folder))
 
@@ -66,6 +74,37 @@ with description("an install record") as self:
 
         with it("should list nothing afterwards"):
             expect(_record_of(self.folder).saved["installed_files"]).to(equal([]))
+
+    with context("whose folder holds a command an older install wrote and never listed, beside the commands it lists"):
+        with before.each:
+            self.folder = self.project / ".claude"
+            self.listed = _file_in(self.folder, "commands/harness/release/release.md")
+            self.stray = _file_in(self.folder, "commands/harness/diagnostics/release.md")
+            self.stray_skill = _file_in(self.folder, "skills/harness-old-name/SKILL.md")
+            self.own_command = _file_in(self.folder, "commands/mine/deploy.md")
+            self.own_rule = _file_in(self.folder, "rules/team-rule.md")
+            record = _record_of(self.folder, "Claude")
+            for written in (self.listed, _file_in(self.folder, "skills/harness-diagnostics-release/SKILL.md")):
+                record.track(written)
+            self.removed = _record_of(self.folder, "Claude").remove_strays()
+
+        with it("should remove the command under a namespace its listed files are in, though the record does not list it"):
+            expect(self.stray.is_file()).to(equal(False))
+
+        with it("should remove a skill under such a namespace too, so no renamed skill outlives its rename"):
+            expect(self.stray_skill.is_file()).to(equal(False))
+
+        with it("should answer what it removed"):
+            expect(sorted(self.removed)).to(equal(["commands/harness/diagnostics/release.md", "skills/harness-old-name/SKILL.md"]))
+
+        with it("should keep the files it lists, for the clean or the next install to handle"):
+            expect(self.listed.is_file()).to(equal(True))
+
+        with it("should keep the project's own command under a namespace no install writes"):
+            expect(self.own_command.is_file()).to(equal(True))
+
+        with it("should keep a rule written straight into the rules folder, which is in no namespace"):
+            expect(self.own_rule.is_file()).to(equal(True))
 
     with context("with another folder installed into after it"):
         with before.each:

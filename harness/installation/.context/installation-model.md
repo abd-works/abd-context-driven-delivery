@@ -75,6 +75,7 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 	// takes the list an earlier CDD kept for this folder outside it, and saves
 + save(): None
 + remove_installed(): list[str]
++ remove_strays(): list[str]
 + prune_empty_parents(removed: Path): None
 + prune_empty_skill_folders(): None
 ---<<reads and writes through>>--> JsonFile

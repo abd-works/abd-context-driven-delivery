@@ -232,6 +232,9 @@ class InstallRun:
         if self._replace and self._toolsets is None:
             # Only a run of every toolset in place of the last install writes every file from this commit.
             installer.record.commit = installer.commit
+            # Files an older install wrote under CDD's namespaces and never listed are not part of this commit.
+            installer.record.remove_strays()
+            installer.record.prune_empty_skill_folders()
         installer.record.save()
         InstallIgnores(installer.path).write()
         installer.last_install.remember(installer.target)
@@ -410,7 +413,8 @@ class Installer:
             return []
         with self.lock.held():
             self.last_install.hand_over_to(self.record)
-            removed = self.record.remove_installed()
+            # Strays are found against the files the record lists, so they go before the listed files do.
+            removed = self.record.remove_strays() + self.record.remove_installed()
             self.record.prune_empty_skill_folders()
         return removed
 

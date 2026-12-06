@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harness.installation.ide_layout import IdeLayout
@@ -20,6 +20,17 @@ _CHANNEL_FOLDERS = ("skills", "rules", "commands", "prompts", "agents")
 _KEPT_FILES = frozenset({IdeLayout.MCP_CONFIG_NAME, InstallDiagnostics.NAME})
 _INSTALLED_FILES = "installed_files"
 _COMMIT = "commit"
+
+
+def _namespace_of(relative: str) -> tuple[str, str] | None:
+    """The channel folder and namespace a file an install writes sits in, such as ``("commands", "harness")`` for
+    ``commands/harness/release/release.md`` or ``("skills", "harness")`` for ``skills/harness-diagnostics-release/SKILL.md``:
+    the first part of the folder below the channel folder, up to its first dash. A file straight in a channel folder,
+    such as a standing rule, or outside every channel folder, has none."""
+    parts = PurePosixPath(relative).parts
+    if len(parts) < 3 or parts[0] not in _CHANNEL_FOLDERS:
+        return None
+    return parts[0], parts[1].split("-")[0]
 
 
 class InstallRecordUnreadable(JsonFileUnreadable):
@@ -101,6 +112,23 @@ class InstallRecord:
         set_aside = self.set_aside()
         set_aside.discard()
         return set_aside.files
+
+    def remove_strays(self) -> list[str]:
+        """Remove every file under a namespace the saved record's files are in that the record does not list, and the
+        folders that leaves empty; answer what was removed. An install before the record kept every file, or one that
+        renamed a command, left such files behind, and the IDE still offers them beside the ones that replaced them. A
+        project's own files in a namespace no install writes, and files straight in a channel folder, are kept."""
+        listed = set(self.saved.get(_INSTALLED_FILES, []))
+        namespaces = {namespace for namespace in map(_namespace_of, listed) if namespace is not None}
+        removed = []
+        for channel in sorted({channel for channel, _ in namespaces}):
+            for file in sorted((self.folder / channel).rglob("*")):
+                relative = file.relative_to(self.folder).as_posix()
+                if file.is_file() and relative not in listed and _namespace_of(relative) in namespaces:
+                    file.unlink()
+                    self.prune_empty_parents(file)
+                    removed.append(relative)
+        return removed
 
     def set_aside(self) -> SetAside:
         """Move every file the saved record lists out of the folder, into a holding folder of its own, and empty the
