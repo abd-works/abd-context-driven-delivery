@@ -58,7 +58,7 @@ class ExplorerInBrowser:
 
     def open_term(self, card: str) -> None:
         """Click the term naming card in a step of the story tree, as the Person does."""
-        self.page.locator(f'.sm-panel:not(.sm-dock) .sm-term[data-card="{card}"]').first.click()
+        self.pick(self.page.locator(f'.sm-panel:not(.sm-dock) .sm-term[data-card="{card}"]').first)
         self.page.locator(f'.sm-card[data-box="{card}"]').wait_for(timeout=SHOWN_MILLISECONDS)
 
     def open_in_box(self, box: str, card: str) -> None:
@@ -71,6 +71,19 @@ class ExplorerInBrowser:
 
     def box_edge(self, card: str):
         return self.page.locator(f'.sm-box-resize[data-card="{card}"]')
+
+    def in_sight(self, card: str) -> bool:
+        """Whether card's box lies wholly within the dock's visible width."""
+        return self.page.evaluate("""(key) => {
+            const dock = document.querySelector('.sm-dock').getBoundingClientRect();
+            const card = Array.from(document.querySelectorAll('.sm-card')).find((one) => one.getAttribute('data-box') === key).getBoundingClientRect();
+            return card.left >= dock.left - 1 && card.right <= dock.right + 1; }""", card)
+
+    def close_box(self, card: str) -> None:
+        self.pick(self.box(card).locator(".sm-card-close"))
+
+    def dock_width(self) -> int:
+        return self.page.evaluate("document.querySelector('.sm-dock').clientWidth")
 
     def box_width(self) -> int:
         return round(self.page.locator(BOX).first.bounding_box()["width"])
@@ -167,6 +180,25 @@ with description("Story: Open More Class Boxes To The Right, along a chain of as
 
         with it("And the name wraps inside the box, which does not scroll sideways"):
             expect(self.long.evaluate("(card) => card.scrollWidth <= card.clientWidth")).to(be_true)
+
+
+with description("Story: Open More Class Boxes To The Right, past the dock's edge") as self:
+    with before.all:
+        self.explorer = ExplorerInBrowser()
+        self.explorer.open_term(CART_CARD)
+        self.explorer.drag_edge(CART_CARD, 1100)
+        self.explorer.open_term(LINE_CARD)
+
+    with after.all:
+        self.explorer.close()
+
+    with context("Scenario: A box opened past the dock's edge scrolls into sight"):
+        with it("Then the dock scrolls to show Line's box"):
+            expect(self.explorer.in_sight(LINE_CARD)).to(be_true)
+
+        with it("And opening Cart again scrolls back to its box, where it is"):
+            self.explorer.open_term(CART_CARD)
+            expect((self.explorer.in_sight(CART_CARD), self.explorer.page.locator(BOX).count())).to(equal((True, 2)))
 
 
 with description("Story: Fold A Class Box's Sections, Concepts And Members") as self:

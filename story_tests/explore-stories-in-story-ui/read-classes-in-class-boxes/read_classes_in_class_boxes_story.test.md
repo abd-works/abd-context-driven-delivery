@@ -98,6 +98,15 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 *When* the Person opens one more <!-- id:st-5vekwi -->  
 *Then* the boxes scroll inside the ++dock++ and the page stays as wide as the story explorer <!-- id:st-7azh5n -->
 
+#### Scenario: A box opened past the dock's edge scrolls into sight
+
+Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a new box opened out of sight and the click seemed to do nothing.
+
+*Given* Cart's ++class box++ fills most of the ++dock++  
+*When* the Person opens the term Line in a step  
+*Then* the ++dock++ scrolls to show Line's box  
+  *And* opening Cart again scrolls back to its box, where it is
+
 #### Scenario: A box closes with its × <!-- id:sc-cddbht -->
 
 *Given* Cart's and Line's ++class boxes++ are open <!-- id:st-m70u26 -->  

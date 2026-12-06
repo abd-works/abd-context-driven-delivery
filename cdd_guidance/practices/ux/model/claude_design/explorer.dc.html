@@ -225,8 +225,19 @@ window.addEventListener('pointerup', stop);
 }
 openBox(key) {
 // A class box opens to the right of those already open, as many as are opened; a class already open stays where it is.
+// Either way the dock scrolls to show the box once it is drawn, so a click past the dock's edge is never lost from sight.
 const open = (this.state && this.state.boxes) || [];
-if (open.indexOf(key) < 0) this.setState({ boxes: open.concat([key]) });
+this.boxToShow = key;
+this.setState({ boxes: open.indexOf(key) < 0 ? open.concat([key]) : open });
+}
+showOpenedBox() {
+// The box just opened, scrolled into the dock's sight, nearest edge first, so the dock moves no further than it needs to.
+const key = this.boxToShow;
+if (!key) return;
+const card = Array.from(document.querySelectorAll('.sm-dock .sm-card')).find((one) => one.getAttribute('data-box') === key);
+if (!card) return;
+this.boxToShow = null;
+card.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 closeBox(key) {
 this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key) });
@@ -316,6 +327,7 @@ window.removeEventListener('focus', this.followHash);
 document.removeEventListener('visibilitychange', this.followHash);
 }
 componentDidUpdate() {
+this.showOpenedBox();
 const selected = document.querySelector('.sm-step-on') || document.querySelector('.sm-box-top');
 const key = selected ? selected.textContent : '';
 if (!selected || key === this.shownSelection) return;
