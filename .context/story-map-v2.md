@@ -27,6 +27,8 @@ The map reads in the order the work happens: authors register and install toolse
 
 # (E) Build Guideline <!-- id:ep-igxppg -->
 
+New in version 2, all of it: an interactive guideline builder that people do not have today. A person builds a practice's guideline (its content, schema, fidelities, rules and examples) through the builder, converts the existing practices to the new guideline structure, generates each practice's UI components from it, and improves it from the corrections people make.
+
 ## (E) Define Guideline Content <!-- id:ep-mjgdpo -->
 
 ### (S) Person --> Organise Context Into Guideline <!-- id:st-s4b1ao -->
