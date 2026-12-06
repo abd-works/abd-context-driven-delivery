@@ -235,6 +235,8 @@ The part of a class's responsibility some of its members serve, named as the cla
 	// a derived property can ask collaborators for its value, written under it as -> Sessions.saved
 + concept: Concept | None
 	// the concept of its class it serves; none for the class's identity, written before the first concept
++ outside_groups: bool
+	// whether a person wrote it after a concept's members while it serves none: it keeps that place, and gather-members-by-concept reports it
 + << composition >> arrow: FieldArrow
 	// made once: the relationship arrow it stands for
 ----
@@ -282,6 +284,8 @@ The relationship arrow a property stands for (`property.py`), which the property
 	// the name of the class that holds this operation
 + concept: Concept | None
 	// the concept of its class it serves; none when its class gathers its members under no concept
++ outside_groups: bool
+	// whether a person wrote it after a concept's members while it serves none: it keeps that place, and gather-members-by-concept reports it
 + is_property: bool
 	// a getter: the operation its class shows as a property, so its kind is `Property`
 + value_type: str

@@ -44,6 +44,7 @@ class Concept(OoadNode):
             member.concept.release(member)
         self._members.append(member)
         member.concept = self
+        member.outside_groups = False
 
     def release(self, member: "Property | Operation") -> None:
         """The member serves this concept no longer, and serves none until another groups it."""

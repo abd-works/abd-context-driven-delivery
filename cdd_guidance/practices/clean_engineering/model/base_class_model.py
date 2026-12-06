@@ -204,6 +204,7 @@ class OoadClass(OoadNode):
                 self.concept_named(theirs.concept.name).group(mine)
             elif mine.concept is not None:
                 mine.concept.release(mine)
+            mine.outside_groups = theirs.outside_groups
 
     @property
     def description(self) -> str:

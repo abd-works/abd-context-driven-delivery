@@ -68,6 +68,39 @@ ROUTE = """# Transport
 ROUTE_CONCEPTS = [("Stops", ["stops", "addstop"]), ("Timing", ["minutes"])]
 
 
+# A Route whose driver and reassign a person set after a `----` between Stops and Timing, outside every group.
+ROUTE_APART = """# Transport
+
+### **Route** <<Entity>>
+
+- **Stops.** The Route visits stops.
+- **Timing.** The Route takes time.
+
++ Route(van: str)
+------
+
+// Stops
++ stops: list[str]
++ add_stop(stop: str): None
+----
++ driver: str
++ reassign(driver: str): None
+
+// Timing
++ minutes: int
+"""
+
+
+def _members_of(model, name: str) -> list:
+    """The class name's properties then its operations, each with the concept it serves, in the order the model holds them."""
+    oclass = next(oclass for module in model.modules for oclass in module.classes if oclass.name == name)
+    return [(member.name.replace("_", "").lower(), member.concept.name if member.concept else None)
+            for member in [*oclass.properties, *oclass.operations] if member.name != name]
+
+
+ROUTE_APART_MEMBERS = [("stops", "Stops"), ("driver", None), ("minutes", "Timing"), ("addstop", "Stops"), ("reassign", None)]
+
+
 # A Parcel whose Weighing comment a person set apart from its member with a blank line, in each language.
 PARCEL = {
     "python": """class Parcel:
@@ -275,6 +308,22 @@ with description("a class model rendered to markdown") as self:
                 for name in formats
             }
             expect(held).to(equal({name: ROUTE_CONCEPTS for name in formats}))
+
+    with context("whose members a person set after a ---- between two groups, outside every group"):
+        with before.each:
+            self.written = ROUTE_APART
+
+        with it("should read the members as serving no concept, where they are written"):
+            expect(_members_of(MarkdownCleanEngineeringModel().parse(self.written), "Route")).to(equal(ROUTE_APART_MEMBERS))
+
+        with it("should keep them where they are written, serving no concept, in each format read back"):
+            formats = ("drawio", "whiteboard", "json", "python", "typescript", "sketch")
+            held = {
+                name: _members_of(MarkdownCleanEngineeringModel().parse(self.practice.render(
+                    "markdown", self.practice.render(name, self.written, source="markdown").content, source=name).content), "Route")
+                for name in formats
+            }
+            expect(held).to(equal({name: ROUTE_APART_MEMBERS for name in formats}))
 
     with context("whose card was written before concepts, with its notes at the start of the line under their members"):
         with before.each:

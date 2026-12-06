@@ -24,9 +24,36 @@ def serves_several_concepts(members: Iterable[object]) -> bool:
     return len({id(member.concept) for member in members if member.concept is not None}) > 1
 
 
-def concept_order(members: Iterable[Member]) -> List[Optional[Concept]]:
-    """The concepts members serve, in the order each first comes; members under no concept come first, as none."""
-    return list(dict.fromkeys(sorted((member.concept for member in members), key=lambda concept: concept is not None)))
+def place_of(member: object) -> Tuple[Optional[Concept], bool]:
+    """Where member sits among its class's groups: the concept it serves, and whether it stands outside every group."""
+    return member.concept, member.outside_groups
+
+
+def concept_sections(*parts: Sequence[Member]) -> List[Tuple[Optional[Concept], List[Member]]]:
+    """The members of parts (a class's properties, then its operations) gathered into the sections a card writes, each
+    with the concept its members serve: first the class's identity, under none; then one section for each concept in
+    the order each first comes, each followed by the members written outside every group after that concept's members
+    in their part, under none, so they keep their place and never join the group above them. A member outside every
+    group with no concept above it in its part follows the last concept."""
+    sections: dict = {}
+    late = []
+    for part in parts:
+        above = None
+        for member in part:
+            above = member.concept or above
+            if not member.outside_groups:
+                sections.setdefault((member.concept, False), []).append(member)
+            elif above is not None:
+                sections.setdefault((above, True), []).append(member)
+            else:
+                late.append(member)
+    concepts = list(dict.fromkeys(concept for concept, _after in sections if concept is not None))
+    if late and concepts:
+        sections.setdefault((concepts[-1], True), []).extend(late)
+    elif late:
+        sections.setdefault((None, False), []).extend(late)
+    order = [(None, False), *((key, after) for key in concepts for after in (False, True))]
+    return [(None if after else key, sections[(key, after)]) for key, after in order if (key, after) in sections]
 
 
 class ConceptComments:
@@ -38,22 +65,22 @@ class ConceptComments:
         self.shown = serves_several_concepts(every_member)
 
     def above(self, concept: Optional[Concept]) -> List[str]:
-        """The comment naming concept, as its first member is written; for a member that serves none after one that
-        serves a concept, a `concept:` comment naming none, which ends the concept above it as an empty `//` line does
-        on a class card; none when the class writes no concepts."""
+        """The comment naming concept, as its first member is written; for a member written outside every group, a
+        `concept:` comment naming none, which ends the concept above it as an empty `//` line does on a class card; none
+        when the class writes no concepts."""
         if not self.shown:
             return []
         return [self._comment(CONCEPT if concept is None else f"{CONCEPT} {concept.name}")]
 
     def lines(self, members: Iterable[Member], line_of: Callable[[Member], Sequence[str]]) -> List[str]:
         """Each of members' lines, with the comment naming its concept above the first member of each concept, and one
-        naming none above a member that serves none after one that serves a concept."""
+        naming none above the first of the members written outside every group."""
         lines: List[str] = []
-        current = None
+        current = (None, False)
         for member in members:
-            if member.concept is not current:
+            if place_of(member) != current:
                 lines.extend(self.above(member.concept))
-            current = member.concept
+            current = place_of(member)
             lines.extend(line_of(member))
         return lines
 
@@ -83,12 +110,12 @@ def concept_above(lines: Sequence[str], line: Optional[int], comment_mark: str) 
     return None
 
 
-def carried(named: Iterable[Tuple[Member, Optional[str]]]) -> List[Tuple[Member, str]]:
+def carried(named: Iterable[Tuple[Member, Optional[str]]]) -> List[Tuple[Member, Optional[str]]]:
     """Each member with the name of the concept a comment above it names, else the one named for the member before it,
-    since a format writes the comment above the first member of each concept only; members before any concept, and
-    those under a comment that names none, carry none."""
-    found: List[Tuple[Member, str]] = []
-    current = ""
+    since a format writes the comment above the first member of each concept only; members before any concept carry
+    none, and those under a comment that names none carry an empty name, as members written outside every group."""
+    found: List[Tuple[Member, Optional[str]]] = []
+    current = None
     for member, name in named:
         current = current if name is None else name
         found.append((member, current))
@@ -97,17 +124,20 @@ def carried(named: Iterable[Tuple[Member, Optional[str]]]) -> List[Tuple[Member,
 
 def gather_concepts(oclass: OoadClass, named: Iterable[Tuple[Member, Optional[str]]]) -> None:
     """Group each member under oclass's concept of the name it carries, made the first time a name comes; a member
-    that carries no name serves no concept."""
+    that carries no name serves no concept, and one that carries an empty name stands outside every group."""
     for member, name in named:
         if name:
             oclass.concept_named(name).group(member)
+        elif name == "":
+            member.outside_groups = True
 
 
-def with_concepts(lines: Iterable[str], comment_text: Callable[[str], Optional[str]]) -> List[Tuple[str, str]]:
-    """Each line that is no concept comment, with the name of the concept the last comment above it named;
-    comment_text gives a line's comment without its mark, or none for a line that is no comment."""
-    found: List[Tuple[str, str]] = []
-    current = ""
+def with_concepts(lines: Iterable[str], comment_text: Callable[[str], Optional[str]]) -> List[Tuple[Optional[str], str]]:
+    """Each line that is no concept comment, with the name of the concept the last comment above it named: none before
+    any, and an empty name under a comment that names none; comment_text gives a line's comment without its mark, or
+    none for a line that is no comment."""
+    found: List[Tuple[Optional[str], str]] = []
+    current = None
     for line in lines:
         said = comment_text(line)
         named = concept_in(said) if said is not None else None

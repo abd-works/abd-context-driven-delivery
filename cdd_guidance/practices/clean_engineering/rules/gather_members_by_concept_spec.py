@@ -1,7 +1,8 @@
 """gather-members-by-concept, a rule of the Clean Engineering model fidelity: a class gathers its members by the
 concepts its responsibility bullets name, when it has more than one. The graph reports a class that writes a single
-concept, since one heading over every member tells a reader nothing, and a concept that groups no member; the members
-written before the first concept are the class's identity and pass. It lists, for a judge, each concept whose name is
+concept, since one heading over every member tells a reader nothing, a concept that groups no member, and a member
+written outside every group after a concept; the members written before the first concept are the class's identity and
+pass. It lists, for a judge, each concept whose name is
 none of its class's responsibility bullets."""
 
 from expects import contain, equal, expect, have_len
@@ -64,6 +65,26 @@ with description("gather-members-by-concept") as self:
 
         with it("should report nothing on any of its concepts"):
             expect(_hits_on(self.fixture, "Concept", "Lines") + _hits_on(self.fixture, "Concept", "Price")).to(equal([]))
+
+    with description("on a class whose card sets a member after a ---- between `// Lines` and `// Price`"):
+        with before.all:
+            self.fixture = _read(_card("Cart", _CART_BULLETS,
+                                       "+ id: str\n\n// Lines\n+ lines: Line[]\n----\n+ note: str\n\n// Price\n+ total: int\n"))
+
+        with it("should report the member, which serves no concept though it is written after one"):
+            expect(_hits_on(self.fixture, "OoadClass", "Cart")).to(equal([
+                "Member 'note' of 'Cart' is written after the concept 'Lines' but serves no concept: put it under the concept "
+                "it serves, or move it above the first concept with the class's identity."]))
+
+    with description("on a class whose card sets a member after its last group, under an empty `//`"):
+        with before.all:
+            self.fixture = _read(_card("Cart", _CART_BULLETS,
+                                       "+ id: str\n// Lines\n+ lines: Line[]\n// Price\n+ total: int\n\n//\n+ checkout(): None\n"))
+
+        with it("should report the member"):
+            expect(_hits_on(self.fixture, "OoadClass", "Cart")).to(equal([
+                "Member 'checkout' of 'Cart' is written after the concept 'Price' but serves no concept: put it under the "
+                "concept it serves, or move it above the first concept with the class's identity."]))
 
     with description("on a class whose concept is named by none of its responsibility bullets"):
         with before.all:

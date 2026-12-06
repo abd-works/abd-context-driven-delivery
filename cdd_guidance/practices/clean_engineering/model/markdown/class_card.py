@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import is_interface_name
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in, without_marks
-from cdd_guidance.practices.clean_engineering.model.concepts import concept_order, serves_several_concepts
+from cdd_guidance.practices.clean_engineering.model.concepts import concept_sections, serves_several_concepts
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -158,7 +158,7 @@ class ClassCard:
         the notes and calls under a member are its own."""
         props: List[Property] = []
         ops: List[Operation] = []
-        concept, last = None, None
+        concept, last, outside = None, None, False
         lines = text.splitlines()
         names_concepts = _concept_lines(lines)
         for index, line in enumerate(lines):
@@ -166,9 +166,16 @@ class ClassCard:
             if index in names_concepts:
                 # An empty `//` ends the concept above it: the members under it serve none.
                 named = stripped[len(NOTE):].strip()
+                outside = not named and (outside or concept is not None)
                 concept, last = (oclass.concept_named(named) if named else None), None
                 continue
-            if not stripped or stripped.startswith("#") or _DIVIDER.fullmatch(stripped):
+            if _DIVIDER.fullmatch(stripped):
+                # A `----` between sections ends the concept above it, as an empty `//` does: the members under it serve
+                # none, and stand outside every group.
+                outside = outside or concept is not None
+                concept, last = None, None
+                continue
+            if not stripped or stripped.startswith("#"):
                 continue
             if stripped.startswith((NOTE, CALL, "→")):
                 (_note_on_operation if isinstance(last, Operation) else _note_on_property)(last, stripped)
@@ -178,6 +185,7 @@ class ClassCard:
                 continue
             if concept is not None:
                 concept.group(last)
+            last.outside_groups = concept is None and outside
             (ops if isinstance(last, Operation) else props).append(last)
         return props, ops
 
@@ -246,15 +254,15 @@ class ClassCard:
 
     def section_lines(self, oclass: OoadClass, properties: List[Property]) -> List[str]:
         """The members gathered into one section for each concept, in the order the concepts first come: a `// concept`
-        line, then the concept's properties and its operations; members under no concept come first, under no line. A
-        blank line stands before every concept's line, so each section reads apart."""
-        operations = self._operations_of(oclass)
+        line, then the concept's properties and its operations; the class's identity comes first, under no line, and the
+        members under no concept a person wrote after a concept follow its section under an empty `//`, which keeps them
+        out of it. A blank line stands before every concept's line, so each section reads apart."""
         lines: List[str] = []
-        for concept in concept_order([*properties, *operations]):
-            if concept is not None:
-                lines.extend(["", f"{NOTE} {concept.name}"])
-            lines.extend(self.property_lines([prop for prop in properties if prop.concept is concept]))
-            lines.extend(line for operation in operations if operation.concept is concept for line in _operation_lines(operation))
+        for index, (concept, members) in enumerate(concept_sections(properties, self._operations_of(oclass))):
+            if concept is not None or index:
+                lines.extend(["", NOTE if concept is None else f"{NOTE} {concept.name}"])
+            lines.extend(self.property_lines([member for member in members if isinstance(member, Property)]))
+            lines.extend(line for member in members if isinstance(member, Operation) for line in _operation_lines(member))
         return lines
 
     def _operations_of(self, oclass: OoadClass) -> List[Operation]:

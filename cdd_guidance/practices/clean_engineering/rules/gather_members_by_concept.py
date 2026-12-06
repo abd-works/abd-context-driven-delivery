@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 # The edge from a class to each of its concepts.
 _CONCEPTS = "concepts"
+# The edges from a class to its properties and to its operations, each in the order its file writes them.
+_MEMBER_PARTS = ("properties", "owns")
 # A responsibility bullet in a class's language, named in bold: `- **Placing the order.** The Cart ...`.
 _RESPONSIBILITY = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*", re.MULTILINE)
 
@@ -24,7 +26,8 @@ _RESPONSIBILITY = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*", re.MULTILINE)
 class GatherMembersByConcept(ProductionCodeRule):
     """A class that writes exactly one concept is reported, since one heading over every member tells a reader nothing,
     and so is a concept that groups no member. The members a class writes before its first concept are its identity,
-    which serve no concept, and pass. Whether a concept's name is one of its class's responsibilities takes a reading: a
+    which serve no concept, and pass; a member that serves no concept written after one, below a `----` or an empty
+    `//` between groups or after the last, is reported, since a reader cannot tell which part of the class it serves. Whether a concept's name is one of its class's responsibilities takes a reading: a
     concept whose name is none of the bold bullets of its class's language is listed for a judge."""
 
     slug = "gather-members-by-concept"
@@ -34,11 +37,27 @@ class GatherMembersByConcept(ProductionCodeRule):
         if node.type == "Concept":
             return self._check_concept(node, context)
         concepts = context.targets(node, _CONCEPTS)
+        found = [Finding(node, f"Member '{member.name}' of '{node.name}' is written after the concept '{above.name}' but serves no "
+                               "concept: put it under the concept it serves, or move it above the first concept with the "
+                               "class's identity.") for member, above in self._outside_every_group(node, concepts, context)]
         if len(concepts) != 1:
-            return []
+            return found
         return [Finding(node, f"Class '{node.name}' gathers every member under the one concept '{concepts[0].name}': one heading "
                               "over every member tells a reader nothing. Write no concept line, or gather the members under each "
-                              "concept its responsibilities name.")]
+                              "concept its responsibilities name."), *found]
+
+    def _outside_every_group(self, node: "Node", concepts: list, context: "RuleCheckContext") -> list:
+        """Each member of the class a person wrote outside every group, with the concept written above it: the nearest
+        member of its part (the class's properties, or its operations) that serves one, else the class's last concept."""
+        serves = {id(member): concept for concept in concepts for member in context.targets(concept, GROUPS)}
+        found = []
+        for part in _MEMBER_PARTS:
+            above = None
+            for member in context.targets(node, part):
+                above = serves.get(id(member), above)
+                if member.get_fact("outside_groups") and concepts:
+                    found.append((member, above or concepts[-1]))
+        return found
 
     def _check_concept(self, concept: "Node", context: "RuleCheckContext") -> list[Finding]:
         owner = context.graph.edges.direct_parent(concept)

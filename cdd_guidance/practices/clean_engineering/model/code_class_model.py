@@ -7,7 +7,7 @@ import re
 from functools import cached_property
 from typing import List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, place_of
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
@@ -405,13 +405,13 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         if not contract and (constructor is not None or oclass.properties):
             groups.append(oclass.constructor_lines(constructor, self._constructor_body(oclass, constructor, kept)))
         # The operations name their concepts afresh, as the properties above them do: a reader takes each part apart.
-        concept = None
+        place = (None, False)
         for operation in oclass.operations:
             if operation is constructor or (contract and operation.name.startswith("_")):
                 continue
             previous = kept.operation_body(oclass.name, operation.name)
-            above = comments.above(operation.concept) if operation.concept is not concept else []
-            concept = operation.concept
+            above = comments.above(operation.concept) if place_of(operation) != place else []
+            place = place_of(operation)
             groups.append(above + self.render_operation(oclass, operation, previous))
         return groups
 
