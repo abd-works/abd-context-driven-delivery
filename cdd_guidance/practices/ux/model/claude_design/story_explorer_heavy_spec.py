@@ -426,6 +426,10 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
             expect(shown).to(equal(["for two lines", [[OUTLINE, ["two lines", "Line 1, Line 2"]]]]))
 
+        with it("should follow Reset to the step it shows, not keep the outline's step and row picked before"):
+            shown = _clicked(self.explorer, "row('" + OUTLINE + "').pick(); row('two lines').pick(); steps().find((one) => one.label.indexOf('Line 1, Line 2') >= 0).pick(click('sm-term', '" + CART_CARD + "')); const picked = boxes()[0].scope; explorer.renderVals().reset(); return [picked, boxes()[0].scope];")
+            expect(shown).to(equal(["in this step", "in Choose Plan, since this step names none"]))
+
         with it("should say a class has no examples where the reader picked none of its"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
             expect(shown).to(equal([True, "No examples of Line in Choose Plan, since this step names none"]))

@@ -675,7 +675,8 @@ scopeLabel: scopedOnly ? 'In scope only' : 'Showing everything',
 scopePressed: scopedOnly ? 'true' : 'false',
 toggleScope: () => this.setState({ scopedOnly: !scopedOnly, hash: hash }),
 collapseAll: () => this.setState({ hash: hash, open: { e0: true } }),
-reset: () => this.setState({ g: first, c: scenarioOf(first, 0), t: 0, i: 0, hash: hash, open: startOpen() }),
+// Reset goes back to the first step with the tree as it started; the open class boxes follow it, as they follow Play next.
+reset: () => { const c = scenarioOf(first, 0); this.setState({ g: first, c: c, t: 0, x: null, i: 0, hash: hash, open: startOpen(), scope: { kind: 'step', g: first, c: c, t: 0 } }); },
 next: () => { const f = flat[(at + 1) % flat.length]; go(f[0], f[1], f[2]); }
 };
 }

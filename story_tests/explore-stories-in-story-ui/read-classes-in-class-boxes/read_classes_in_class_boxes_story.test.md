@@ -175,6 +175,14 @@ Found in exploratory testing (pike-06, 2026-12-05): a row written apart from a l
 *Then* Device's ++class box++ shows new phone only, in this step  
   *And* picking the story shows both old phone and new phone
 
+#### Scenario: Reset takes the open class boxes back to the first step
+
+Found in exploratory testing (pike-07, 2026-12-05): after Reset the boxes still said "in this step" for a step no longer on show, with its outline row filter lost.
+
+*Given* Cart's ++class box++ shows the outline Pick a cart's row two lines, in this step  
+*When* the Person presses Reset  
+*Then* Cart's box shows the examples of the first step on show, in Choose Plan, since this step names none
+
 ## Story: Narrow A Class Box's Model To What Was Picked <!-- id:st-5l5vku -->
 
 ### Evidence
