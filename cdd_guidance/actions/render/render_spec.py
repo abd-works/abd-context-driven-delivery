@@ -1365,6 +1365,21 @@ with description("A comment a person left on a board in Claude") as self:
         with it("should name the story map file to change, which the board is drawn from"):
             expect(self.text).to(contain(".context/story-map.md"))
 
+    # Exploratory testing, ember-05: the address a comment arrives with depends on where the person opened the board.
+    with context("on the board the story map's whiteboard was published to, given in another form of its address"):
+        with before.each:
+            self.action.record_board(str(self.board_file), "https://claude.ai/code/artifact/ember-board-1")
+            self.answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
+
+        with it("should name the story map file to change for the address outside Claude Code"):
+            expect(self.answer.expand({"board": "https://claude.ai/artifact/ember-board-1"}).instructions).to(contain(".context/story-map.md"))
+
+        with it("should name the story map file to change for the address with a trailing slash"):
+            expect(self.answer.expand({"board": "https://claude.ai/code/artifact/ember-board-1/"}).instructions).to(contain(".context/story-map.md"))
+
+        with it("should name the story map file to change for the address with a query"):
+            expect(self.answer.expand({"board": "https://claude.ai/code/artifact/ember-board-1?version=3"}).instructions).to(contain(".context/story-map.md"))
+
     with context("on a board no whiteboard file in the project was published to"):
         with it("should refuse, naming the board, rather than let the agent answer without the guidance"):
             answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
@@ -1491,6 +1506,13 @@ with description("A comment a person left on a published design canvas") as self
     with context("anchored to a row that names nothing on the story map"):
         with it("should refuse, naming the anchor"):
             expect(lambda: self.answer("Given a step nobody wrote")).to(raise_error(RecipeLineFailed, contain("AnchorNamesNoStory", "a step nobody wrote")))
+
+    # Exploratory testing, ember-05: a canvas published at one form of its address is commented on at the other.
+    with context("given in Claude Code's form of the address the canvas was published at"):
+        with it("should name the scenario and the line of its heading"):
+            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+                {"board": _CANVAS_LINK.replace("claude.ai/artifact", "claude.ai/code/artifact"), "anchor": "List every book"}).instructions
+            expect(answer).to(contain(f"{_CANVAS_STORY_FILE}#L3"))
 
     with context("with no anchor"):
         with it("should refuse, asking for the row the comment sits on"):

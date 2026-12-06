@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import List, Optional, Protocol, Sequence
 
 from harness.installation.json_file import JsonFile
-from harness.installation.published_links import PublishedLinks
+from harness.installation.published_links import ArtifactAddress, PublishedLinks
 
 # The folder a canvas is kept in, under the UX practice's root, where the UX practice writes its other outputs.
 DESIGN_CANVAS_FOLDER = "design-canvas"
@@ -206,8 +206,10 @@ class CanvasVersions:
         return self._numbered(numbers[-1]) if numbers else None
 
     def published_at(self, link: str) -> Optional[CanvasVersion]:
-        """The version published at link, a numbered version or a release; none when no version was published there."""
-        name = next((name for name, published in self.published.all().items() if published == link), None)
+        """The version published at link, a numbered version or a release; none when no version was published there.
+        link may be any form of the address the version was published at (*ArtifactAddress*)."""
+        address = ArtifactAddress(link)
+        name = next((name for name, published in self.published.all().items() if address.names_same_artifact(published)), None)
         return CanvasVersion(self.root / name, self.published, self.name, self.keeps_one) if name is not None else None
 
     def start_next(self) -> CanvasVersion:

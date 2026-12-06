@@ -14,7 +14,7 @@ from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
-import re
+from harness.installation.published_links import ArtifactAddress
 from itertools import chain
 from pathlib import Path
 
@@ -46,9 +46,6 @@ class BoardAddressRefused(ValueError):
     """record_board was given an address that is no board in Claude. The Files app's Open sends a whiteboard's board
     address to the chat as the person's own message, so only a Claude artifact's address, on one line, is kept."""
 
-    # The two addresses Claude gives an artifact: claude.ai/artifact/{id}, and claude.ai/code/artifact/{id} in Claude Code.
-    BOARD = re.compile(r"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9_-]+")
-
     def __init__(self, url: str) -> None:
         super().__init__(
             f"{url!r} is not the address of a board in Claude: record https://claude.ai/artifact/<id> or "
@@ -59,7 +56,7 @@ class BoardAddressRefused(ValueError):
     @classmethod
     def check(cls, url: str) -> str:
         """url, when it is a board's address in Claude; refused otherwise."""
-        if cls.BOARD.fullmatch(url) is None:
+        if not ArtifactAddress(url).is_alone:
             raise cls(url)
         return url
 
@@ -280,12 +277,14 @@ class Render(GuidanceAction):
 
     def _file_published_to(self, board: str) -> Path:
         """The whiteboard file of the session's project whose board is at board, as the file's own board field keeps
-        it: looked for first among the whiteboards the session's knowledge graph placed, then among every whiteboard
-        file of the project, for one the graph has not read; refused when none was published to it."""
+        it in any form of the address (*ArtifactAddress*): looked for first among the whiteboards the session's
+        knowledge graph placed, then among every whiteboard file of the project, for one the graph has not read; refused
+        when none was published to it."""
+        address = ArtifactAddress(board)
         root = self.session.work_root
         searched = (file for file in self.session.session_files.find(f"{root.as_posix()}/**/*{Whiteboard.SUFFIX}"))
         for file in chain(self._placed_whiteboards(), searched):
-            if Whiteboard.board_of(file) == board:
+            if address.names_same_artifact(Whiteboard.board_of(file)):
                 return file
         raise BoardNotKept(board, root)
 
