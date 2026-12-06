@@ -110,6 +110,26 @@ with description("gather-members-by-concept") as self:
         with it("should not report the concept named in title case"):
             expect(_hits_on(self.fixture, "Concept", "Price")).to(equal([]))
 
+    with description("on a class whose card writes concepts of several words, in and out of title case"):
+        with before.all:
+            self.fixture = _read(_card("Cart", "- **Placing the order.** The Cart is ordered.\n- **Taking The Voucher.** The "
+                                               "Cart takes a voucher.\n- **Adding a Line to the Cart.** The Cart adds lines.\n",
+                                       "// Placing the order\n+ checkout(): None\n// Taking The Voucher\n+ voucher: str\n"
+                                       "// Adding a Line to the Cart\n+ lines: Line[]\n"))
+
+        with it("should report a word that is not a short word written small"):
+            expect(_hits_on(self.fixture, "Concept", "Placing the order")).to(equal([
+                "Concept 'Placing the order' of 'Cart' is not named in title case: write it as 'Placing the Order', in "
+                "its line and in its responsibility bullet."]))
+
+        with it("should report a short word written with a capital after the first word"):
+            expect(_hits_on(self.fixture, "Concept", "Taking The Voucher")).to(equal([
+                "Concept 'Taking The Voucher' of 'Cart' is not named in title case: write it as 'Taking the Voucher', in "
+                "its line and in its responsibility bullet."]))
+
+        with it("should not report a name whose words start with capitals and whose short words are small"):
+            expect(_hits_on(self.fixture, "Concept", "Adding a Line to the Cart")).to(equal([]))
+
     with description("on a class whose concept is named by none of its responsibility bullets"):
         with before.all:
             self.fixture = _read(_card("Cart", _CART_BULLETS, "// Lines\n+ lines: Line[]\n// Money\n+ total: int\n"))

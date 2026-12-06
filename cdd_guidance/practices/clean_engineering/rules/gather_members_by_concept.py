@@ -19,7 +19,10 @@ if TYPE_CHECKING:
 _CONCEPTS = "concepts"
 # The edges from a class to its properties and to its operations, each in the order its file writes them.
 _MEMBER_PARTS = ("properties", "owns")
-# A responsibility bullet in a class's language, named in bold: `- **Placing the order.** The Cart ...`.
+# A responsibility bullet in a class's language, named in bold: `- **Placing the Order.** The Cart ...`.
+# The short words a title keeps small unless it starts with one: articles, conjunctions and short prepositions.
+_SMALL_WORDS = frozenset(("a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "in", "of", "off",
+                          "on", "per", "to", "up", "via", "from", "into", "onto", "with"))
 _RESPONSIBILITY = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*", re.MULTILINE)
 
 
@@ -29,7 +32,8 @@ class GatherMembersByConcept(ProductionCodeRule):
     which serve no concept, and pass; a member that serves no concept written after one, below a `----` or an empty
     `//` between groups or after the last, is reported, since a reader cannot tell which part of the class it serves.
     Concept names are title case and written once: every format reads `// stock` under `// Stock` as one concept, which
-    is reported with each other spelling, and so is a concept whose name does not start with a capital. Whether a
+    is reported with each other spelling, and so is a concept whose name is not in title case: each word starts with a
+    capital, except a short word such as `the`, `of` or `a` after the first, which stays small (`Placing the Order`). Whether a
     concept's name is one of its class's responsibilities takes a reading: a concept whose name is none of the bold
     bullets of its class's language is listed for a judge."""
 
@@ -72,16 +76,22 @@ class GatherMembersByConcept(ProductionCodeRule):
                                   f"{', '.join(repr(spelling) for spelling in spellings)}: a concept is one group, written once "
                                   f"under one name in title case. Gather its members under one '{concept.name}' line.")
                  for spellings in [concept.get_fact("also_written_as") or []] if spellings]
-        if not concept.name[:1].isupper():
+        titled = self._title_cased(concept.name)
+        if concept.name != titled:
             found.append(Finding(concept, f"Concept '{concept.name}' of '{owner_name}' is not named in title case: write it as "
-                                          f"'{concept.name[:1].upper()}{concept.name[1:]}', in its line and in its responsibility "
-                                          "bullet."))
+                                          f"'{titled}', in its line and in its responsibility bullet."))
         named = self._responsibilities(owner)
         if not named or concept.name.casefold() in {name.casefold() for name in named}:
             return found
         return [*found, Finding(concept, f"Concept '{concept.name}' of '{owner_name}' is named by none of its class's responsibilities "
                                  f"({', '.join(named)}). Read whether it is one of them under another name; if it is, name it as "
                                  "the bullet does.", candidate=True)]
+
+    def _title_cased(self, name: str) -> str:
+        """name in title case: each word starts with a capital, except a short word after the first (`Placing the Order`)."""
+        words = name.split(" ")
+        return " ".join([word[:1].upper() + word[1:] if at == 0 or word.lower() not in _SMALL_WORDS else word.lower()
+                         for at, word in enumerate(words)])
 
     def _responsibilities(self, owner: "Node | None") -> list[str]:
         """The name of each responsibility the bold bullets of the class's language name, without its closing stop."""

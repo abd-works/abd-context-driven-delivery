@@ -41,7 +41,7 @@ def _card_height(drawing: str, name: str) -> float:
 # The concepts Cart's members serve once a person gathered them under concept comments, each with the members it groups;
 # the constructor serves none. A member's name is written as each language spells it, so it is compared without case or
 # underscores.
-CART_CONCEPTS = [("Cart", ["customerid"]), ("Lines", ["lines", "add"]), ("Price", ["total"]), ("Placing the order", ["checkout"])]
+CART_CONCEPTS = [("Cart", ["customerid"]), ("Lines", ["lines", "add"]), ("Price", ["total"]), ("Placing the Order", ["checkout"])]
 
 
 # A Route whose driver a person set apart from the Stops above it with an empty `//` line, so it serves no concept.
@@ -235,7 +235,7 @@ with description("a class model rendered to markdown") as self:
                 "+ << composition >> lines: list[CartLine]", "\n// Lines\n+ << composition >> lines: list[CartLine]", 1).replace(
                 "----\n+ add(book: Book, quantity: int): CartLine", "+ add(book: Book, quantity: int): CartLine", 1).replace(
                 "+ total(): int\n", "\n// Price\n+ total(): int\n", 1).replace(
-                "+ check_out(payment: Payment): Order", "\n// Placing the order\n+ check_out(payment: Payment): Order", 1)
+                "+ check_out(payment: Payment): Order", "\n// Placing the Order\n+ check_out(payment: Payment): Order", 1)
 
         with it("should write the comments back from its drawing, over the markdown the drawing was made from"):
             drawing = self.practice.render("drawio", self.written, source="markdown").content
@@ -278,13 +278,13 @@ with description("a class model rendered to markdown") as self:
         with it("should draw each concept once on its whiteboard card, its properties then its operations, with no dashes between them"):
             board = self.practice.render("whiteboard", self.written, source="markdown").content
             card = _card_text(board, "Cart")
-            expect([card.count(f"concept: {name}") for name in ("Cart", "Lines", "Price", "Placing the order")]).to(equal([1, 1, 1, 1]))
+            expect([card.count(f"concept: {name}") for name in ("Cart", "Lines", "Price", "Placing the Order")]).to(equal([1, 1, 1, 1]))
             expect(card).to(contain("// concept: Lines\n+ lines: list[CartLine]\n+ add(book: Book, quantity: int): CartLine"))
             expect(card).not_to(contain("– – –\n+ add"))
 
         with it("should put a blank line before each concept on its whiteboard card"):
             card = _card_text(self.practice.render("whiteboard", self.written, source="markdown").content, "Cart")
-            expect([card.count(f"\n\n// concept: {name}\n") for name in ("Cart", "Lines", "Price", "Placing the order")]).to(equal([1, 1, 1, 1]))
+            expect([card.count(f"\n\n// concept: {name}\n") for name in ("Cart", "Lines", "Price", "Placing the Order")]).to(equal([1, 1, 1, 1]))
 
         with it("should part each concept of its properties from the one above it with a blank line on its drawing"):
             card = _drawing_card(self.practice.render("drawio", self.written, source="markdown").content, "Cart").get("value")
@@ -292,7 +292,7 @@ with description("a class model rendered to markdown") as self:
 
         with it("should part each concept of its operations from the one above it with a blank line on its drawing"):
             card = _drawing_card(self.practice.render("drawio", self.written, source="markdown").content, "Cart").get("value")
-            expect(card).to(contain("CartLine<br/><br/>// concept: Price<br/>+ total(): int<br/><br/>// concept: Placing the order<br/>+ check_out"))
+            expect(card).to(contain("CartLine<br/><br/>// concept: Price<br/>+ total(): int<br/><br/>// concept: Placing the Order<br/>+ check_out"))
 
         with it("should draw its drawing's card tall enough for the concept lines and the blank lines between them"):
             plain = _card_height(self.practice.render("drawio", _model("ordering"), source="markdown").content, "Cart")
@@ -303,7 +303,7 @@ with description("a class model rendered to markdown") as self:
             cart = next(oclass for module in WhiteboardCleanEngineeringModel().parse(board).modules for oclass in module.classes if oclass.name == "Cart")
             expect([(prop.name, prop.concept.name) for prop in cart.properties]).to(equal([("customer_id", "Cart"), ("lines", "Lines")]))
             expect([(op.name, op.concept.name) for op in cart.operations if op.name != "Cart"]).to(
-                equal([("add", "Lines"), ("total", "Price"), ("check_out", "Placing the order")]))
+                equal([("add", "Lines"), ("total", "Price"), ("check_out", "Placing the Order")]))
 
         with it("should hold Cart's concepts, grouping the same members, in each format read back"):
             read = {
