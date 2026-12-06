@@ -41,8 +41,9 @@ with description("a UX map written as JSON"):
             expect([self.data["context"]["notes"], self.data["context"]["invariants"]]).to(equal([
                 ["Keep chrome shared across tabs --> always"], ["Tab states are separate screens"]]))
 
-        with it("should name a screen a transition joins by its name while the screen carries no identity"):
-            expect(self.data["transitions"][0]["to_screen"]).to(equal({"name": "Cart"}))
+        with it("should name a screen a transition joins by the identity the screen is given as the map is first written"):
+            cart = next(screen for screen in self.data["screens"] if screen["name"] == "Cart")
+            expect(self.data["transitions"][0]["to_screen"]).to(equal({"identity": cart["identity"]}))
 
     with context("whose screens carry identities"):
         with before.each:

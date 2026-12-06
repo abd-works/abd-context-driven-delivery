@@ -92,13 +92,14 @@ class WhiteboardControl(Control, DrawnNode):
     @classmethod
     def from_card(cls, card: BoardElement, order: int) -> "WhiteboardControl":
         """The control a card draws: named by its first line, typed by a line in italics, serving what its other
-        lines list."""
+        lines list, carrying the identity its element id keeps."""
         lines = _lines_of(card.text)
         name = _BOLD.match(lines[0]) if lines else None
         control = cls(name.group("words") if name else (lines[0] if lines else f"Control {order}"), order)
         kind = next((found for found in (_ITALIC.match(line) for line in lines[1:]) if found), None)
         control.control_type = kind.group("words").strip() if kind else ""
         control.served.read_lines(lines[1:])
+        control.identity = card.id.identity
         return control
 
 
@@ -134,6 +135,7 @@ class WhiteboardRegion(Region, DrawnNode):
         region = cls(section.text.strip() or f"Region {order}", order)
         area = section.id.parts[0] if len(section.id.parts) >= 2 else _NO_AREA
         region.area = "" if area == _NO_AREA else area
+        region.identity = section.id.identity
         return region
 
 

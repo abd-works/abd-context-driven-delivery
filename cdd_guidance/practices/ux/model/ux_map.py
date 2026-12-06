@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, List
 
+from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
 from harness.graph.same_nodes import SameNodes
 from harness.graph.graph import Graph
@@ -34,7 +35,7 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
-class UxMap(UxNode, FormatAdapter):
+class UxMap(UxNode, MintedIdentities, FormatAdapter):
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
 
@@ -218,6 +219,22 @@ class UxMap(UxNode, FormatAdapter):
         copy.trigger, copy.nav_type = transition.trigger, transition.nav_type
         return copy.joining(screens.get(id(transition.from_screen)), screens.get(id(transition.to_screen)))
 
+    @property
+    def written_parts(self) -> list:
+        """Every part ux.json writes with an identity: each screen with its regions, their controls and each
+        control's interactions, then each transition, content type and nav component. ux.json gives each one an identity minted
+        for it the first time it is written (``JsonUxMap.save``), and every other format carries it, so a screen or
+        control renamed in any of them is still known as the same node."""
+        parts: list = []
+        for screen in self.screens:
+            parts.append(screen)
+            for region in screen.regions:
+                parts.append(region)
+                for control in region.controls:
+                    parts.append(control)
+                    parts.extend(control.interactions)
+        return [*parts, *self.transitions, *self.content_types, *self.nav_components]
+
     def keep_served_by(self, held: "UxMap") -> None:
         """Take from held, the map a file already holds, what its screens and controls serve and the domain terms its
         screens name, for each screen and control this map holds too: the one carrying the same identity, whatever
@@ -284,11 +301,16 @@ class UxMap(UxNode, FormatAdapter):
     def _take_screen_facts_lacked(mine: Screen, theirs: Screen) -> None:
         """Each fact of theirs that mine, the screen drawn again, lacks: its slug, layout and description, what the
         story canvas draws it with (its view, state, prototype and image), and, for each of its controls theirs holds
-        too, in whichever region, its type, states and the field it is bound to."""
+        too, in whichever region, its type, states and the field it is bound to. A region or control drawn with no
+        identity, as a drawing made before the map carried identities draws it, takes the identity of the one it draws
+        again (``SameNodes``)."""
         mine.slug, mine.layout = mine.slug or theirs.slug, mine.layout or theirs.layout
         mine.description = mine.description or theirs.description
         mine.view, mine.state = mine.view or theirs.view, mine.state or dict(theirs.state)
         mine.prototype, mine.image = mine.prototype or theirs.prototype, mine.image or theirs.image
+        regions = SameNodes(theirs.regions)
+        for region in mine.regions:
+            regions.of(region)
         controls = SameNodes(control for region in theirs.regions for control in region.controls)
         for control in (control for region in mine.regions for control in region.controls):
             if (found := controls.of(control)) is not None:

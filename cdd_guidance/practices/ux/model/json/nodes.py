@@ -330,6 +330,10 @@ class JsonUxMap(UxMap):
         return written_map.save()
 
     def save(self) -> str:
+        """This map as ux.json's text. Every part that carries no identity is given one minted for it as it is written
+        (``mint_identities``), so the first write of ux.json marks the map and every format after carries the same
+        identities."""
+        self.mint_identities()
         return json.dumps(self.document(), indent=2) + "\n"
 
     def document(self) -> dict[str, Any]:

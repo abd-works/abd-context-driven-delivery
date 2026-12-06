@@ -67,7 +67,11 @@ class ClaudeDesignUxMap(UxMap):
         """The canvas of this map's screens: one prototype page for each screen, the HTML mockup of that screen, and
         canvas.json placing each on a canvas page of its own, in screen order."""
         canvas = DesignCanvas(self.scope or self.name)
-        document = JsonUxMap.create().copy_of(self).document()
+        written = JsonUxMap.create().copy_of(self)
+        # Every page names the other screens, so each is given its identity once, before any page is written, and
+        # every page knows it by the same one.
+        written.mint_identities()
+        document = written.document()
         for index, screen in enumerate(self.screens):
             name = self._page_name(screen)
             canvas.add_page(self.page_of(name), screen.name)
@@ -80,10 +84,11 @@ class ClaudeDesignUxMap(UxMap):
 
     def _prototype_page(self, document: Dict[str, Any], index: int) -> str:
         """The HTML mockup of the screen at index: the map's own fields, transitions, content types and navigation, the
-        screen whole and first, so the page opens on it, and every other screen by its name alone, so each link the
-        screen makes to another reads back."""
+        screen whole and first, so the page opens on it, and every other screen by its identity and name alone, so each
+        link the screen makes to another reads back."""
         screens = document["screens"]
-        named = [{"name": other["name"], "slug": other["slug"]} for place, other in enumerate(screens) if place != index]
+        named = [{"identity": other["identity"], "name": other["name"], "slug": other["slug"]}
+                 for place, other in enumerate(screens) if place != index]
         return HtmlUxMap.from_document({**document, "screens": [screens[index], *named]}).save()
 
     def parse(self, text: TextOrData, file: str = "") -> UxMap:

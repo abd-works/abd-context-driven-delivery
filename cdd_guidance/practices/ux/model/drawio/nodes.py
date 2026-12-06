@@ -9,9 +9,9 @@ screen and each of its controls serve, each a link to where it is written when i
 terms, and, on the Site Map beside the screens, a note for each content type (its hierarchy and key actions) and each
 nav component (its kind and the screens it reaches), read back by the heading of each line; beside what it shows it
 keeps, as
-style keys on its cells (``uxLayout``, ``uxId``, ``uxArea``, ``uxControls``, ``uxNames``, ``uxNav``), a screen's layout and
-identity, a region's
-area, each control's type and, where it is not its label, its name, and a transition's kind of navigation, so a drawing
+style keys on its cells (``uxLayout``, ``uxId``, ``uxArea``, ``uxControls``, ``uxNames``, ``uxIds``, ``uxNav``), a screen's
+layout and identity, a region's area and identity, each control's type, identity and, where it is not its label, its
+name, and a transition's kind of navigation, so a drawing
 reads back what was drawn. A Story Demo control is drawn as any other control. A control's states, interactions, bound
 field and story steps, descriptions, and the map's name are not drawn; the fidelity's
 ``leaves_out`` says so.
@@ -45,9 +45,10 @@ _CLI_TIMEOUT_SECONDS = 60
 _BOTH_WAYS = " / "
 # The style keys the drawing keeps for its reader beside what it shows.
 _LAYOUT_KEY, _AREA_KEY, _CONTROLS_KEY, _NAMES_KEY, _NAV_KEY = "uxLayout", "uxArea", "uxControls", "uxNames", "uxNav"
-# The style key a screen's box keeps the identity of the screen it draws under, so a screen renamed in draw.io is still
-# the one node every other format writes it as.
-_IDENTITY_KEY = "uxId"
+# The style keys a screen's box and a region's frame keep the identity of the node they draw under, and a row or action
+# strip the identity of each control it shows, so a screen, region or control renamed in draw.io is still the one node
+# every other format writes it as.
+_IDENTITY_KEY, _IDENTITIES_KEY = "uxId", "uxIds"
 # The control types the command line draws as a form's rows, and as a list's.
 _FORM_TYPES = frozenset({"text", "dropdown", "checkbox"})
 _LIST_TYPES = frozenset({"list", "tree"})
@@ -125,6 +126,12 @@ class UxCellStyle(CellStyle):
         return self.value(_NAMES_KEY).split(",") if _NAMES_KEY in self else []
 
     @property
+    def control_identities(self) -> list[str]:
+        """The identity of each control the cell shows, in the order it shows them, empty for one that carries none;
+        none for a cell that keeps none."""
+        return self.value(_IDENTITIES_KEY).split(",") if _IDENTITIES_KEY in self else []
+
+    @property
     def corner(self) -> tuple[float, float]:
         """Where the cell's top left corner is drawn; the page's own corner for a cell with no geometry."""
         box = self._cell.box
@@ -155,7 +162,7 @@ class DrawioControl(Control, DrawnServed):
         ``[Pay]``, is a button."""
         style = UxCellStyle(cell)
         labels = [label.strip() for label in _plain_text(cell.get("value", "")).split(Served.BESIDE) if label.strip()]
-        kinds, names = style.control_types, style.control_names
+        kinds, names, identities = style.control_types, style.control_names, style.control_identities
         controls = []
         for index, label in enumerate(labels):
             kind = kinds[index] if index < len(kinds) else (_BUTTON if style.is_action_strip else "")
@@ -165,6 +172,7 @@ class DrawioControl(Control, DrawnServed):
             control = cls(name or label, index)
             control.control_type = kind
             control.label = label if name else ""
+            control.identity = identities[index].strip() if index < len(identities) else ""
             controls.append(control)
         return controls
 
@@ -198,6 +206,7 @@ class DrawioRegion(Region):
             return None
         region = cls(name, index)
         region.area = style.value(_AREA_KEY)
+        region.identity = style.value(_IDENTITY_KEY)
         return region
 
     def read_controls(self, cell: ET.Element, control_type: type[DrawioControl]) -> None:
@@ -211,7 +220,7 @@ class DrawioRegion(Region):
     def cli_record(self) -> Dict[str, Any]:
         """This region in the drawio-ux command line's state: every control it holds is shown, a form's one to a row,
         a list's in its rows with its buttons on the action strip, each with its type kept beside it."""
-        record = {"name": self.name, "area": self.area or "body", "uxArea": self.area}
+        record = {"name": self.name, "area": self.area or "body", "uxArea": self.area, "uxId": self.identity}
         controls = list(self.controls)
         if not controls:
             return {**record, "type": "chrome", "dimmed": False}
@@ -221,10 +230,13 @@ class DrawioRegion(Region):
         if kinds & _FORM_TYPES and not kinds & _LIST_TYPES:
             rows = shown + buttons
             return {**record, "type": "form", "fields": [control.row_label for control in rows],
-                    "fieldKinds": [control.control_type for control in rows], "fieldNames": [control.kept_name for control in rows]}
+                    "fieldKinds": [control.control_type for control in rows], "fieldNames": [control.kept_name for control in rows],
+                    "fieldIds": [control.identity for control in rows]}
         return {**record, "type": "list", "fields": [control.label for control in shown],
                 "fieldKinds": [control.control_type for control in shown], "fieldNames": [control.kept_name for control in shown],
-                "actions": [control.label for control in buttons], "actionNames": [control.kept_name for control in buttons]}
+                "fieldIds": [control.identity for control in shown],
+                "actions": [control.label for control in buttons], "actionNames": [control.kept_name for control in buttons],
+                "actionIds": [control.identity for control in buttons]}
 
 
 class DrawioScreen(Screen, DrawnServed):
