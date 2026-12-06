@@ -434,7 +434,7 @@ class ProjectStoryCanvas:
         for markup in markups:
             if markup not in copied:
                 markup.copy_files(project)
-                ScreenSources(project).record(markup.sources(), self.project_root)
+                ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())
                 copied.append(markup)
         folder = project / SCREENS_FOLDER
         folder.mkdir(parents=True, exist_ok=True)

@@ -15,7 +15,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Mapping, Optional
+from types import MappingProxyType
+from typing import Mapping, Optional, Sequence
 
 SOURCES_FILE = "screen-sources.json"
 # What a recorded file is: a copy of the product's code or the prototype's, or the fixtures bundle built from the
@@ -46,20 +47,31 @@ class ScreenSources:
             return {}
         return {path: entry for path, entry in held.items() if isinstance(entry, dict)}
 
-    def record(self, sources: Mapping[str, Path], project_root: Path, kind: str = COPY) -> None:
-        """Keep, over what is recorded, where each path in sources (a path in the project folder) comes from."""
+    def record(self, sources: Mapping[str, Path], project_root: Path, kind: str = COPY,
+               bundled: Mapping[str, Sequence[Path]] = MappingProxyType({})) -> None:
+        """Keep, over what is recorded, where each path in sources (a path in the project folder) comes from, and for a
+        bundle in *bundled* every module it was built from (``inputs``), so code a bundle takes in from elsewhere is
+        traced too."""
         held = self.entries
         for path, source in sources.items():
-            held[Path(path).as_posix()] = {"from": _from_root(Path(source), Path(project_root)), "kind": kind}
+            entry = {"from": _from_root(Path(source), Path(project_root)), "kind": kind}
+            if path in bundled:
+                entry["inputs"] = [_from_root(Path(module), Path(project_root)) for module in bundled[path]]
+            held[Path(path).as_posix()] = entry
         self.file.parent.mkdir(parents=True, exist_ok=True)
         self.file.write_text(json.dumps(dict(sorted(held.items())), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def origin(self, path: str) -> Optional[dict]:
         """Where the file at path (in the project folder) comes from: the record of the path itself, else of the
         nearest folder holding it; none when nothing recorded names it."""
-        entries = self.entries
-        held = [recorded for recorded in entries if path == recorded or path.startswith(recorded.rstrip("/") + "/")]
-        return entries[max(held, key=len)] if held else None
+        holder = self.holder(path)
+        return self.entries[holder] if holder is not None else None
+
+    def holder(self, path: str) -> Optional[str]:
+        """The recorded path that holds the file at path: the path itself, else the nearest recorded folder holding
+        it; none when nothing recorded names it."""
+        held = [recorded for recorded in self.entries if path == recorded or path.startswith(recorded.rstrip("/") + "/")]
+        return max(held, key=len) if held else None
 
 
 def _from_root(source: Path, project_root: Path) -> str:

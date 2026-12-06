@@ -80,6 +80,7 @@ class ScreenFilesFromProduction(PracticeGraphRule):
         sources = ScreenSources(canvas.project)
         ux_folder = PurePosixPath(Path(node.source.file).parent.as_posix())
         findings = []
+        reported: set[tuple] = set()
         for path, slugs in sorted(loaded.items()):
             origin = sources.origin(path)
             shown = ", ".join(slugs)
@@ -90,6 +91,14 @@ class ScreenFilesFromProduction(PracticeGraphRule):
                 findings.append(Finding(node, f"Screens {shown}: not yet built in production; drawn by the prototype's {path} "
                                               f"(copied from {origin.get('from')}). Build its production view (ux-front-end-code) "
                                               f"and mount it on the canvas to clear this."))
+            else:
+                bundle = sources.holder(path)
+                for module in origin.get("inputs", []):
+                    if not _production(module, ux_folder) and (bundle, module) not in reported:
+                        reported.add((bundle, module))
+                        findings.append(Finding(node, f"Screens {shown}: not yet built in production; drawn partly by the prototype's "
+                                                      f"{module}, which the bundle {bundle} (built from {origin.get('from')}) imports. "
+                                                      f"Move that code into production and render again to clear this."))
         return findings
 
 

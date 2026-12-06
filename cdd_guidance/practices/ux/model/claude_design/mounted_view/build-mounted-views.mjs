@@ -1,4 +1,4 @@
-// Bundles a project's production views for the design canvas. Run from the project's root, so esbuild and the
+// Bundles a project's production views for the design canvas, and answers the modules it was built from. Run from the project's root, so esbuild and the
 // project's own packages resolve from its node_modules:
 //   node build-mounted-views.mjs <config.json>
 // config: { entry, runtime, work, outdir, name, namespace, tsconfig }
@@ -43,8 +43,9 @@ const missingFiles = {
 
 const header = { format: 4, namespace: config.namespace, components: [{ name: 'CanvasMount' }] };
 const outfile = path.join(config.outdir, `${config.name}.js`);
-await build({
+const built = await build({
   entryPoints: [entry],
+  metafile: true,
   bundle: true,
   format: 'iife',
   globalName: config.namespace,
@@ -76,4 +77,6 @@ await build({
 
 const stylesheet = path.join(config.outdir, `${config.name}.css`);
 if (existsSync(stylesheet)) writeFileSync(stylesheet, scopeCss(readFileSync(stylesheet, 'utf8')));
-console.log(JSON.stringify({ script: outfile, stylesheet: existsSync(stylesheet) ? stylesheet : null }));
+// Every module the bundle was built from, as absolute paths, so the render can record where the bundle's code came from.
+const inputs = Object.keys(built.metafile.inputs).map((input) => path.resolve(input));
+console.log(JSON.stringify({ script: outfile, stylesheet: existsSync(stylesheet) ? stylesheet : null, inputs }));

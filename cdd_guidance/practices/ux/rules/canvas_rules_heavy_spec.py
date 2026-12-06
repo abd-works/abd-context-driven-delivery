@@ -2,6 +2,7 @@
 prototype that follows the scenario and step the explorer hands it, with a state for every scenario it shows, and the
 explorer lists each scenario once. Heavy: each example is a live load of a folder of files."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -136,6 +137,23 @@ with description("a UX map checked against the screen-files-from-production rule
         with it("should pass"):
             files = {_SCREEN: canvas.loading_screen("../ds/app/bundle.js", "../ds/app/tokens.css"),
                      canvas.SCREEN_SOURCES: canvas.screen_sources({"ds/app": "packages/app/assets"})}
+            expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([]))
+
+    with context("whose screen loads a production views bundle built partly from the prototype's code"):
+        with it("should say the screen is drawn partly by the prototype, naming the module and the bundle that imports it"):
+            sources = json.dumps({"ds/app": {"from": "src/canvas-views.tsx", "kind": "copy",
+                                             "inputs": ["src/canvas-views.tsx", "ux/prototype/banner.ts"]}})
+            files = {_SCREEN: canvas.loading_screen("../ds/app/app.js"), canvas.SCREEN_SOURCES: sources}
+            expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([
+                "Screens cart: not yet built in production; drawn partly by the prototype's ux/prototype/banner.ts, which the "
+                "bundle ds/app (built from src/canvas-views.tsx) imports. Move that code into production and render again to clear this."
+            ]))
+
+    with context("whose screen loads a production views bundle built from the product's code alone"):
+        with it("should pass"):
+            sources = json.dumps({"ds/app": {"from": "src/canvas-views.tsx", "kind": "copy",
+                                             "inputs": ["src/canvas-views.tsx", "src/cart/cart-view.tsx"]}})
+            files = {_SCREEN: canvas.loading_screen("../ds/app/app.js"), canvas.SCREEN_SOURCES: sources}
             expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([]))
 
 

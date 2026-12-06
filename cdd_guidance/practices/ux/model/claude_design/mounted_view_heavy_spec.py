@@ -99,6 +99,9 @@ export const canvasRoutes = {
 };
 
 export const canvasNavigation = { '/sign-up/': 'Create Credentials' };
+
+// A module the prototype keeps in the UX folder, which the views' bundle takes in with the product's code.
+export { banner } from '../../ux/prototype/banner';
 """
 
 # The canvas's React for the run: elements as plain objects, enough to mount one screen.
@@ -174,11 +177,13 @@ with description("a production view mounted on the canvas, for real") as self:
         write(root, "src/order/order.css", ORDER_CSS)
         write(root, "src/order/order-details-view.tsx", DETAILS_VIEW)
         write(root, "packages/shop/canvas-views.tsx", CANVAS_VIEWS)
+        write(root, "ux/prototype/banner.ts", "export const banner = 'Prototype banner';\n")
         self.project = root / "canvas" / "project"
         self.bundle = MountedViewBundle(project_root=root, entry="packages/shop/canvas-views.tsx", folder="shop", namespace="Paradise")
         screen = StoryScreen(title="Order Plan", story="Order Plan", markup=MountedViewMarkup("OrderScreen", self.bundle),
                              positions={"Order the Ace plan": [{}]})
         self.files = screen.markup.copy_files(self.project)
+        self.bundled = screen.markup.bundled()
         write(self.project, "screens/order-plan.dc.html", screen.html)
         for slug, view in (("order-details", "OrderDetailsScreen"), ("stalled", "StalledScreen")):
             write(self.project, f"screens/{slug}.dc.html", StoryScreen(title="Order Plan", story="Order Plan", markup=MountedViewMarkup(view, self.bundle),
@@ -200,6 +205,11 @@ with description("a production view mounted on the canvas, for real") as self:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("bundling the project's view entry"):
+        with it("should name every module of the project the bundle was built from, the UX folder's among them"):
+            built = {path.relative_to(Path(self.folder)).as_posix() for path in self.bundled["ds/shop"]}
+            expect(built).to(equal({"packages/shop/canvas-views.tsx", "src/order/order-view.tsx", "src/order/order.css",
+                                    "src/order/order-details-view.tsx", "ux/prototype/banner.ts"}))
+
         with it("should write the bundle into the version's design-system folder"):
             expect(sorted(path.name for path in self.files)).to(equal(["shop.css", "shop.js"]))
 
