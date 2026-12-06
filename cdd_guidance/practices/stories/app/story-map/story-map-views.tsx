@@ -1857,7 +1857,7 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
 
   if (!client) {
     return failure
-      ? <div className="loading"><span className="status-dot error" />{failure}</div>
+      ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} />
       : <div className="loading"><span className="status-dot pending" />Loading story map…</div>;
   }
   return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
