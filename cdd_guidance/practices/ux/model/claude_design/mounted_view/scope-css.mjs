@@ -4,16 +4,20 @@
 //
 // - every selector is scoped to the mounted view's own wrapper (`.canvas-mount`, inside the frame); `:root`, `html`
 //   and `body` become that wrapper, so the product's design tokens and base rules land on the mounted view and nowhere
-//   else, not even on a ported prototype screen drawn in the same kind of frame with its own theme;
+//   else, not even on a ported prototype screen drawn in the same kind of frame with its own theme; a `body` or `html`
+//   written after the page element (`html:has(.open) body`) is that same wrapper, so it is left out;
 // - an `@media` rule that asks only about width or height becomes an `@container` rule on the frame, so the screen
-//   draws its phone layout in a phone-wide frame inside a wide window; any other media rule stays as it is;
-// - `vw` becomes `cqw`, the frame's width;
+//   draws its phone layout in a phone-wide frame inside a wide window: `not all and (...)` becomes `not (...)`, and a
+//   query asked of `screen` is put inside an `@media screen` rule, so the screen type still holds; any other media rule
+//   stays as it is;
+// - each length in the window's width (`vw`, `dvw`, `svw`, `lvw`) becomes `cqw`, the frame's width, and `vmin` and
+//   `vmax` become `cqmin` and `cqmax`;
 // - the frame contains its fixed and absolute children (`contain: layout paint`), so a sheet or a backdrop the
 //   product fixes to the window covers the screen, not the explorer.
 //
 // A stylesheet that must keep its own selectors, such as a ported prototype's design system whose tokens answer to
 // `:root` and `[data-theme="dark"]` on the page, takes only the size conversion (`containerCss`): its width and height
-// media rules become container rules on the frame and `vw` becomes `cqw`, and every selector stays as written.
+// media rules become container rules on the frame and window widths become `cqw`, and every selector stays as written.
 import { pathToFileURL } from 'node:url';
 
 const FRAME = '.canvas-screen';
@@ -44,6 +48,21 @@ function splitTopLevel(text, separator) {
   return parts;
 }
 
+// Where the compound selector at the start of text ends: at its first space or combinator outside brackets and quotes.
+function compoundEnd(text) {
+  let depth = 0;
+  let quote = null;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quote) { if (character === quote) quote = null; continue; }
+    if (character === '"' || character === "'") quote = character;
+    else if (character === '(' || character === '[') depth += 1;
+    else if (character === ')' || character === ']') depth -= 1;
+    else if (depth === 0 && /[\s>+~]/.test(character)) return index;
+  }
+  return text.length;
+}
+
 export function scopeSelector(selector) {
   const written = selector.trim();
   if (!written) return written;
@@ -51,8 +70,9 @@ export function scopeSelector(selector) {
   const page = /^(:root|html|body)(?![\w-])/i.exec(written);
   if (page) {
     const rest = written.slice(page[0].length);
-    const nested = /^\s+(:root|html|body)(?![\w-])/i.exec(rest);
-    return `${SCOPE}${nested ? rest.slice(nested[0].length) : rest}`;
+    const end = compoundEnd(rest);
+    const nested = /^\s*>?\s*(:root|html|body)(?![\w-])/i.exec(rest.slice(end));
+    return `${SCOPE}${nested ? rest.slice(0, end) + rest.slice(end + nested[0].length) : rest}`;
   }
   return `${SCOPE} ${written}`;
 }
@@ -61,14 +81,21 @@ function scopeSelectors(selectors) {
   return splitTopLevel(selectors, ',').map(scopeSelector).join(',');
 }
 
-function containerQuery(prelude) {
-  const query = prelude.replace(/^@media\s+/i, '').replace(/^(only\s+)?(screen|all)\s+and\s+/i, '');
-  if (!SIZE_FEATURE.test(query) || OTHER_FEATURE.test(query) || /^(only\s+)?(print|screen|all)\b/i.test(query)) return null;
-  return `@container ${CONTAINER} ${query}`;
+// The rule an @media rule asking only about size becomes, around body: an @container rule on the frame, inside an
+// @media screen rule when the query names the screen type; null for any other media query, which stays as written.
+function containerRule(prelude, body) {
+  const asked = prelude.replace(/^@media\s+/i, '');
+  const negated = /^not\s+(screen|all)\s+and\s+/i.exec(asked);
+  const typed = /^(only\s+)?(screen|all)\s+and\s+/i.exec(asked);
+  const query = asked.slice((negated || typed || [''])[0].length);
+  if (!SIZE_FEATURE.test(query) || OTHER_FEATURE.test(query) || /^(only\s+|not\s+)?(print|screen|all)\b/i.test(query)) return null;
+  const condition = negated ? `not ${/\)\s+and\s+\(/i.test(query) ? `(${query})` : query}` : query;
+  const contained = `@container ${CONTAINER} ${condition}{${body}}`;
+  return typed && /screen/i.test(typed[2]) ? `@media screen{${contained}}` : contained;
 }
 
 function scopeDeclarations(declarations) {
-  return declarations.replace(/(\d*\.?\d+)vw\b/g, '$1cqw');
+  return declarations.replace(/(\d*\.?\d+)[dsl]?vw\b/g, '$1cqw').replace(/(\d*\.?\d+)v(min|max)\b/g, '$1cq$2');
 }
 
 // The end of the block that opens at text[open] ('{'), past strings and nested blocks.
@@ -108,7 +135,10 @@ function rewriteRules(text, scoped) {
 
 function rewriteRule(prelude, body, scoped) {
   if (UNSCOPED_AT_RULES.test(prelude)) return `${prelude}{${body}}`;
-  if (/^@media\b/i.test(prelude)) return `${containerQuery(prelude) || prelude}{${rewriteRules(body, scoped)}}`;
+  if (/^@media\b/i.test(prelude)) {
+    const inner = rewriteRules(body, scoped);
+    return containerRule(prelude, inner) || `${prelude}{${inner}}`;
+  }
   if (GROUPING_AT_RULES.test(prelude)) return `${prelude}{${rewriteRules(body, scoped)}}`;
   if (prelude.startsWith('@')) return `${prelude}{${body}}`;
   return `${scoped ? scopeSelectors(prelude) : prelude}{${scopeDeclarations(body)}}`;
@@ -124,7 +154,7 @@ export function scopeCss(css) {
 ${rewriteRules(withoutComments(css), true)}`;
 }
 
-// The size conversion alone: width and height media rules on the frame, `vw` as `cqw`, selectors as written.
+// The size conversion alone: width and height media rules on the frame, window widths as `cqw`, selectors as written.
 export function containerCss(css) {
   return rewriteRules(withoutComments(css), false);
 }

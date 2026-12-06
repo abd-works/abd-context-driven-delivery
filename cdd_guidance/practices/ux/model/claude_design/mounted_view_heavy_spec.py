@@ -46,6 +46,7 @@ export function OrderView({ order }: { order: { plan: string } }) {
 ORDER_CSS = """
 :root { --brand: #f00; }
 body { margin: 0; }
+html:has(.open) body { overflow: hidden; }
 .plan { width: 50vw; }
 @media (min-width: 600px) { .plan { color: red; } }
 @media (prefers-reduced-motion: reduce) { .plan { transition: none; } }
@@ -211,6 +212,9 @@ with description("a production view mounted on the canvas, for real") as self:
     with context("scoping the product's stylesheet to the mounted view"):
         with it("should put the page's tokens and base rules on the mounted view's own wrapper, not on every frame"):
             expect((self.css.count(".canvas-mount{--brand:#f00;"), self.css.count(".canvas-mount{margin:0;"))).to(equal((1, 1)))
+
+        with it("should put a page rule that asks the page about its content on the mounted view's wrapper"):
+            expect(self.css).to(contain(".canvas-mount:has(.open){overflow:hidden;"))
 
         with it("should turn a width query into a container query on the frame"):
             expect(self.css).to(contain("@containercanvas-screen(min-width:600px)"))
