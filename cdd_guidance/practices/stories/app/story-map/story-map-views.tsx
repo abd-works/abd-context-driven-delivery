@@ -628,7 +628,12 @@ function useFoldsAndWidths() {
   const setWidth = useCallback((id: string, width: number) => setWidths((was) => new Map(was).set(id, width)), []);
   // Fold exactly these, unfolding everything else: how an increment is focused.
   const foldOnly = useCallback((ids: Iterable<string>) => setFolded(new Set(ids)), []);
-  return { folded, toggleFold, foldOnly, widths, setWidth };
+  const unfold = useCallback((ids: Iterable<string>) => setFolded((was) => {
+    const next = new Set(was);
+    for (const id of ids) next.delete(id);
+    return next;
+  }), []);
+  return { folded, toggleFold, foldOnly, unfold, widths, setWidth };
 }
 
 // The narrowest a dragged column goes, so its resize handle can still be grabbed.
@@ -720,10 +725,18 @@ export function StoryHierarchyView({
   edit,
   onOpenFile,
 }: StoryHierarchyViewProps) {
-  const { folded, toggleFold, foldOnly, widths, setWidth } = useFoldsAndWidths();
+  const { folded, toggleFold, foldOnly, unfold, widths, setWidth } = useFoldsAndWidths();
   const increments = map.incrementsOnPage;
   // Focusing an increment unfolds it, folds every other increment, Unassigned among them, and folds each epic and
   // sub-epic that holds none of the stories it delivers, so only its own stories are left to read.
+  // Unfolding an increment unfolds the epics and sub-epics holding its stories too, since a folded epic hides them.
+  const toggleIncrement = (id: string, delivers: (story: StoryOnPage) => boolean) => {
+    if (!folded.has(id)) { toggleFold(id); return; }
+    unfold([id, ...epics.flatMap((epic) => {
+      const holding = epic.lanes.filter((lane) => lane.stories.some(delivers)).map((lane) => lane.id);
+      return holding.length ? [epic.id, ...holding] : [];
+    })]);
+  };
   const focusIncrement = (focused: string, delivers: (story: StoryOnPage) => boolean) => foldOnly([
     ...[UNASSIGNED, ...increments.map((inc) => inc.id)].filter((id) => id !== focused),
     ...epics.flatMap((epic) => {
@@ -1122,7 +1135,7 @@ export function StoryHierarchyView({
         return (<>
           <div className={`increment-row${over}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
             <div className="increment-label unassigned-label">
-              <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleFold(UNASSIGNED)} glyphs={UPWARDS} />
+              <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleIncrement(UNASSIGNED, (story) => !story.increment)} glyphs={UPWARDS} />
               <FocusButton name="Unassigned" onFocus={() => focusIncrement(UNASSIGNED, (story) => !story.increment)} />
               <span>Unassigned</span>
               <span className="unassigned-hint">drop a story here to take it out of its increment</span>
@@ -1198,7 +1211,7 @@ export function StoryHierarchyView({
                 edit={edit}
                 dragHandlers={makeDragHandlers(incDragRef, inc.id, () => increments.map((i) => i.id), (order) => edit(() => map.reorder(increments, order)))}
                 isFolded={folded.has(inc.id)}
-                onToggleFold={() => toggleFold(inc.id)}
+                onToggleFold={() => toggleIncrement(inc.id, (story) => inc.delivers(story))}
                 onFocus={() => focusIncrement(inc.id, (story) => inc.delivers(story))}
               />
             </div>

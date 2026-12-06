@@ -449,6 +449,24 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  describe('with an increment unfolded again', () => {
+    it('should show its stories when unfolded under a folded epic', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should show its stories when unfolded under a folded sub-epic', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
   describe('with stories no increment delivers', () => {
     it('should show them as the Unassigned increment, its name bar above them', async () => {
       await openedWithUnassigned()
