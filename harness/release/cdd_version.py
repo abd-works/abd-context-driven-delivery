@@ -127,7 +127,7 @@ class CddVersion:
            with heavy. Each records its result in the cdd home. When a tier fails, find the cause, fix it, commit, and
            run that tier again, then the other, until both pass on the same commit.
         4. Call this with publish false. It refuses with ReleaseOnRed unless the latest e2e and heavy runs passed on
-           HEAD, and with ReleaseAlreadyTagged when the version already has its tag; otherwise it answers the version and
+           HEAD, and with ReleaseAlreadyTagged when the version already has its tag here or on origin; otherwise it answers the version and
            its release notes: the commits and the completed stories
            since the previous release tag. It changes nothing.
         5. Show the person the version and the notes, and ask before publishing, since publishing creates a public
