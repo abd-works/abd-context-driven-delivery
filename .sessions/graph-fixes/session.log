@@ -1761,3 +1761,173 @@
 2026-12-06T21:43:10Z tool story-map.show
 2026-12-06T21:43:34Z tool story-map.show
 2026-12-06T21:43:50Z graph-fixes: failure bands show the chat's fix as it happens: yellow with root cause while fixing, green once fixed, reload or reinstall messages; Story UI and Files app (card 738671b1bdac)
+2026-12-06T21:43:56Z tool story-map.show
+2026-12-06T21:44:04Z tool story-map.show
+2026-12-06T21:44:08Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20141
+2026-12-06T21:44:12Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20146
+2026-12-06T21:44:13Z tool story-map.show
+2026-12-06T21:44:38Z tool failure-fix.of
+2026-12-06T21:44:40Z tool failure-fix.of
+2026-12-06T21:44:42Z tool failure-fix.of
+2026-12-06T21:44:44Z tool failure-fix.of
+2026-12-06T21:44:46Z tool failure-fix.of
+2026-12-06T21:44:47Z tool failure-fix.report
+2026-12-06T21:44:48Z tool failure-fix.of
+2026-12-06T21:44:50Z tool failure-fix.of
+2026-12-06T21:44:52Z tool failure-fix.of
+2026-12-06T21:44:55Z tool failure-fix.of
+2026-12-06T21:44:57Z tool failure-fix.of
+2026-12-06T21:44:59Z tool failure-fix.of
+2026-12-06T21:45:01Z tool failure-fix.of
+2026-12-06T21:45:03Z tool failure-fix.of
+2026-12-06T21:45:05Z tool failure-fix.of
+2026-12-06T21:45:07Z tool failure-fix.of
+2026-12-06T21:45:09Z graph rebuilt the whole graph: the saved graph was made by other code no-chat
+2026-12-06T21:45:09Z tool failure-fix.of
+2026-12-06T21:45:12Z tool failure-fix.of
+2026-12-06T21:45:12Z tool story-map.show
+2026-12-06T21:45:14Z tool failure-fix.of
+2026-12-06T21:45:16Z tool failure-fix.of
+2026-12-06T21:45:18Z tool failure-fix.of
+2026-12-06T21:45:20Z tool failure-fix.of
+2026-12-06T21:45:43Z tool story-map.show
+2026-12-06T21:45:44Z tool failure-fix.of
+2026-12-06T21:45:45Z tool story-map.show
+2026-12-06T21:45:47Z tool failure-fix.of
+2026-12-06T21:45:47Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20237
+2026-12-06T21:45:51Z tool story-map.show
+2026-12-06T21:45:52Z tool story-map.show
+2026-12-06T21:45:52Z tool failure-fix.of
+2026-12-06T21:45:52Z tool story-map.show
+2026-12-06T21:45:58Z tool story-map.show
+2026-12-06T21:46:04Z tool story-map.show
+2026-12-06T21:46:05Z tool failure-fix.of
+2026-12-06T21:46:06Z tool story-map.show
+2026-12-06T21:46:07Z tool failure-fix.report
+2026-12-06T21:46:07Z tool failure-fix.of
+2026-12-06T21:46:09Z tool failure-fix.of
+2026-12-06T21:46:10Z tool story-map.show
+2026-12-06T21:46:11Z tool failure-fix.of
+2026-12-06T21:46:12Z tool story-map.show
+2026-12-06T21:46:13Z tool failure-fix.of
+2026-12-06T21:46:14Z tool failure-fix.report
+2026-12-06T21:46:15Z tool failure-fix.of
+2026-12-06T21:46:16Z tool story-map.show
+2026-12-06T21:46:19Z tool story-map.show
+2026-12-06T21:46:22Z tool story-map.show
+2026-12-06T21:46:25Z tool story-map.show
+2026-12-06T21:46:28Z tool story-map.show
+2026-12-06T21:46:31Z tool story-map.show
+2026-12-06T21:46:34Z tool story-map.show
+2026-12-06T21:46:39Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20324
+2026-12-06T21:46:44Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20332
+2026-12-06T21:46:53Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20343
+2026-12-06T21:47:03Z tool story-map.show
+2026-12-06T21:47:04Z tool story-map.show
+2026-12-06T21:47:07Z tool story-map.show
+2026-12-06T21:47:10Z tool story-map.show
+2026-12-06T21:47:13Z tool story-map.show
+2026-12-06T21:47:16Z tool story-map.show
+2026-12-06T21:47:22Z tool story-map.show
+2026-12-06T21:47:26Z tool story-map.show
+2026-12-06T21:47:29Z tool epic.remove
+2026-12-06T21:47:34Z error epic.remove C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 1195 no-chat
+2026-12-06T21:47:36Z tool story-map.show
+2026-12-06T21:47:36Z tool failure-fix.of
+2026-12-06T21:47:39Z tool failure-fix.of
+2026-12-06T21:47:40Z tool story-map.show
+2026-12-06T21:47:41Z tool failure-fix.of
+2026-12-06T21:47:43Z tool failure-fix.of
+2026-12-06T21:47:44Z tool story-map.show
+2026-12-06T21:47:45Z tool failure-fix.of
+2026-12-06T21:47:47Z tool failure-fix.of
+2026-12-06T21:47:48Z tool story-map.show
+2026-12-06T21:47:49Z tool failure-fix.of
+2026-12-06T21:47:51Z tool story-map.show
+2026-12-06T21:47:51Z tool failure-fix.of
+2026-12-06T21:47:52Z tool story-map.show
+2026-12-06T21:47:54Z tool failure-fix.of
+2026-12-06T21:47:56Z tool failure-fix.of
+2026-12-06T21:47:58Z tool failure-fix.of
+2026-12-06T21:48:00Z tool story-map.show
+2026-12-06T21:48:00Z tool failure-fix.of
+2026-12-06T21:48:02Z tool failure-fix.of
+2026-12-06T21:48:04Z tool story-map.show
+2026-12-06T21:48:04Z tool failure-fix.of
+2026-12-06T21:48:06Z tool prompt-queue.edit ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20368
+2026-12-06T21:48:06Z tool failure-fix.of
+2026-12-06T21:48:07Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20375
+2026-12-06T21:48:07Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20375
+2026-12-06T21:48:08Z tool story-map.show
+2026-12-06T21:48:09Z tool failure-fix.of
+2026-12-06T21:48:11Z tool failure-fix.of
+2026-12-06T21:48:13Z tool failure-fix.of
+2026-12-06T21:48:13Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20385
+2026-12-06T21:48:14Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20385
+2026-12-06T21:48:14Z tool story-map.show
+2026-12-06T21:48:15Z tool failure-fix.of
+2026-12-06T21:48:17Z tool failure-fix.of
+2026-12-06T21:48:18Z tool story-map.show
+2026-12-06T21:48:20Z tool failure-fix.of
+2026-12-06T21:48:22Z tool story-map.show
+2026-12-06T21:48:22Z tool failure-fix.of
+2026-12-06T21:48:24Z tool failure-fix.of
+2026-12-06T21:48:26Z tool story-map.show
+2026-12-06T21:48:26Z tool failure-fix.of
+2026-12-06T21:48:28Z tool failure-fix.of
+2026-12-06T21:48:30Z tool story-map.show
+2026-12-06T21:48:30Z tool failure-fix.of
+2026-12-06T21:48:32Z tool failure-fix.of
+2026-12-06T21:48:34Z tool story-map.show
+2026-12-06T21:48:34Z tool failure-fix.of
+2026-12-06T21:48:36Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20428
+2026-12-06T21:48:37Z tool failure-fix.of
+2026-12-06T21:48:38Z tool story-map.show
+2026-12-06T21:48:39Z tool failure-fix.of
+2026-12-06T21:48:41Z tool failure-fix.of
+2026-12-06T21:48:42Z tool story-map.show
+2026-12-06T21:48:43Z tool failure-fix.of
+2026-12-06T21:48:44Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20442
+2026-12-06T21:48:44Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20442
+2026-12-06T21:48:45Z tool failure-fix.of
+2026-12-06T21:48:46Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20442
+2026-12-06T21:48:47Z tool failure-fix.of
+2026-12-06T21:48:48Z tool story-map.show
+2026-12-06T21:48:49Z tool failure-fix.of
+2026-12-06T21:48:51Z tool story-map.show
+2026-12-06T21:48:52Z tool failure-fix.of
+2026-12-06T21:48:52Z tool story-map.show
+2026-12-06T21:48:54Z tool failure-fix.of
+2026-12-06T21:48:56Z tool failure-fix.of
+2026-12-06T21:48:58Z tool failure-fix.of
+2026-12-06T21:49:00Z tool story-map.show
+2026-12-06T21:49:00Z tool failure-fix.of
+2026-12-06T21:49:01Z tool increment.add_story
+2026-12-06T21:49:03Z tool failure-fix.of
+2026-12-06T21:49:05Z tool failure-fix.of
+2026-12-06T21:49:07Z tool failure-fix.of
+2026-12-06T21:49:09Z tool failure-fix.of
+2026-12-06T21:49:12Z error increment.add_story C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 1220 no-chat
+2026-12-06T21:49:12Z tool failure-fix.of
+2026-12-06T21:49:14Z tool story-map.show
+2026-12-06T21:49:14Z tool failure-fix.of
+2026-12-06T21:49:16Z tool failure-fix.of
+2026-12-06T21:49:18Z tool story-map.show
+2026-12-06T21:49:18Z tool failure-fix.of
+2026-12-06T21:49:21Z tool failure-fix.of
+2026-12-06T21:49:22Z tool story-map.show
+2026-12-06T21:49:23Z tool failure-fix.of
+2026-12-06T21:49:25Z tool failure-fix.of
+2026-12-06T21:49:26Z tool story-map.show
+2026-12-06T21:49:27Z tool failure-fix.of
+2026-12-06T21:49:29Z tool failure-fix.of
+2026-12-06T21:49:30Z tool story-map.show
+2026-12-06T21:49:31Z tool failure-fix.of
+2026-12-06T21:49:33Z tool failure-fix.of
+2026-12-06T21:49:36Z tool failure-fix.of
+2026-12-06T21:49:38Z tool failure-fix.of
+2026-12-06T21:49:40Z tool failure-fix.of
+2026-12-06T21:49:41Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20506
+2026-12-06T21:49:53Z tool prompt-queue.flush ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-20523
+2026-12-06T21:50:10Z tool story-map.show
+2026-12-06T21:50:13Z graph-fixes: story map v2 reviewed: copied over story-map and thin-slice (md and drawio), version notes made plain, v2 files removed (card 8b1bb8632ddb)
