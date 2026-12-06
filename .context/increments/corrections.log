@@ -19,3 +19,7 @@ Correction: the file holds the template's title, Sources line, epic / sub-epic /
 Mistake: the iterate shell was written to an increment file and its own board, and the grill questions began before the person saw it on the Story Map board they were viewing.
 Correction: the iterate is of the entire story map; the shell goes into .context/story-map.md and is published to its board (RBc7) before any grill question. Iterate guidance (cdd_guidance/actions/iterate/iterate.py) now says so.
 2026-12-05 — Mistake: drew the Complete Graph-First Architecture change as the whole project's thin slice (11 lanes, ~77,000 px wide) on the whiteboard, which nobody could read. Correction: an increment that changes existing behaviour gets its own normal story map holding only the epics and sub-epics it touches, an "Existing" lane with the stories already there (retired ones coloured), and a second lane with the new stories under the same sub-epics as the stories they retire; draw it in drawio when speed matters.
+
+2026-12-06 — Complete Graph-First Architecture map, install stories
+Mistake: named the install stories from the person's words (Write Skills And Markdown, Register MCP Tools, Generate Typesafe Wrappers) without reading the installer code or the main story map, which already name these behaviours.
+Correction: names taken from the code and the main map: Publish Guidance Files (FileInstallation), Publish MCP Manifest (McpInstallation), Write Language Adapters (Installer.write_language_adapters).

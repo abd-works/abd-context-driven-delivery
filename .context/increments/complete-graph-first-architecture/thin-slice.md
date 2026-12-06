@@ -16,9 +16,9 @@
 - *Define Practice Guideline Schema*
 - *Add Fidelities To Practice*
 - *Nest Rules And Guidelines Under Fidelity*
-- *Write Skills, Actions, Rules And Commands*
-- *Register MCP Tools*
-- *Generate Typesafe Wrappers*
+- *Publish Guidance Files*
+- *Publish MCP Manifest*
+- *Write Language Adapters*
 - *Generate UI Components*
 - *Install Generic Dummy Example*
 - *Install Real Example Across Practices*

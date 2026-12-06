@@ -17,9 +17,12 @@
 
 # (E) Install Guideline
 ## (E) Install Guideline Artifacts
-### (S) Installer --> Write Skills, Actions, Rules And Commands
-### (S) Installer --> Register MCP Tools
-### (S) Installer --> Generate Typesafe Wrappers
+### (S) Installer --> Publish Guidance Files
+* the guideline's skills, action commands and rules files (`FileInstallation`: `SkillInstallation`, `CommandInstallation`, `RulesInstallation` in `harness/installation/files.py`), as Publish Guidance Files on the main map
+### (S) Installer --> Publish MCP Manifest
+* the guideline's operations recorded and published to MCP (`McpInstallation`, `harness/mcp/mcp_server.py`), as Record Mcp Operation and Publish Mcp Manifest on the main map
+### (S) Installer --> Write Language Adapters
+* typed code for a toolset annotated `@language_adapter` (`Installer.write_language_adapters`, `harness/installation/language_adapter.py`)
 ### (S) Installer --> Generate UI Components
 ## (E) Prove Install With Examples
 ### (S) Installer --> Install Generic Dummy Example

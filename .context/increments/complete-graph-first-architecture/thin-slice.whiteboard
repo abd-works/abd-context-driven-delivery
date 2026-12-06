@@ -1,5 +1,4 @@
 {
- "board": "https://claude.ai/artifact/GtJkstuQ1q6U61hpqUi4Mc",
  "v": 1,
  "title": "thin-slice",
  "order": [
@@ -33,9 +32,9 @@
   "story.user.1175d84763",
   "story.user.d7b9a33345",
   "story.user.5e03d2a857",
-  "story.user.35bed4cc66",
-  "story.user.fae70dd84d",
-  "story.user.891ba61990",
+  "story.user.9abeb56d24",
+  "story.user.298c5adf1b",
+  "story.user.64a9595bea",
   "story.user.9fd9352b70",
   "story.user.a8f5083794",
   "story.user.1b66201fae",
@@ -384,10 +383,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.35bed4cc66": {
+  "story.user.9abeb56d24": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nWrite Skills, Actions, Rules And Commands",
+   "text": "*Installer*\nPublish Guidance Files",
    "kind": "rounded",
    "size": "small",
    "x": 2052,
@@ -395,10 +394,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.fae70dd84d": {
+  "story.user.298c5adf1b": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nRegister MCP Tools",
+   "text": "*Installer*\nPublish MCP Manifest",
    "kind": "rounded",
    "size": "small",
    "x": 2228,
@@ -406,10 +405,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.891ba61990": {
+  "story.user.64a9595bea": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nGenerate Typesafe Wrappers",
+   "text": "*Installer*\nWrite Language Adapters",
    "kind": "rounded",
    "size": "small",
    "x": 2404,
