@@ -80,5 +80,21 @@
 * existing: the file's rendered page and its source (`file-view.tsx`, `file-source-view.tsx` in `harness/files_app/app/files`)
 ### (S) Person --> Show File's Nodes In UI View
 * new: the file's nodes drawn by the UI component, beside the content viewer
-## (E) Interact With Practice Nodes
-* later: one sub-epic for each practice, with the interactions its own node kinds' components need
+## (E) Interact In Practice Explorer
+* each practice's own explorer, drawing its nodes through their node kinds' components
+### (S) Person --> Interact With Story Nodes In Practice Explorer
+### (S) Person --> Interact With Class Nodes In Practice Explorer
+### (S) Person --> Interact With DDD Nodes In Practice Explorer
+### (S) Person --> Interact With UX Nodes In Practice Explorer
+## (E) Interact In Knowledge Graph Explorer
+* the same node kinds, for every practice, in the knowledge graph explorer
+### (S) Person --> Interact With Story Nodes In Graph Explorer
+### (S) Person --> Interact With Class Nodes In Graph Explorer
+### (S) Person --> Interact With DDD Nodes In Graph Explorer
+### (S) Person --> Interact With UX Nodes In Graph Explorer
+## (E) Interact In Content Explorer
+* the same node kinds again, in the content explorer
+### (S) Person --> Interact With Story Nodes In Content Explorer
+### (S) Person --> Interact With Class Nodes In Content Explorer
+### (S) Person --> Interact With DDD Nodes In Content Explorer
+### (S) Person --> Interact With UX Nodes In Content Explorer

@@ -179,3 +179,6 @@
 2026-12-06T01:43:51Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-7386
 2026-12-06T01:46:47Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-7575
 - module map re-laid in dependency columns without containers; Story Explorer taken off (practice-specific, later)
+2026-12-06T01:47:53Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-7654
+2026-12-06T01:48:49Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-7654
+- board comment 1221a11a: Interact With Practice Nodes replaced by Practice, Knowledge Graph and Content Explorer sub-epics, each with Story, Class, DDD and UX node stories

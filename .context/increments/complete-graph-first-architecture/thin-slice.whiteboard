@@ -25,7 +25,9 @@
   "subepic.0.703306ab1e",
   "subepic.0.ef031ab597",
   "subepic.0.41597fb3b0",
-  "subepic.0.953f1c20a7",
+  "subepic.0.35be81fc9b",
+  "subepic.0.c46f79f951",
+  "subepic.0.b183327880",
   "increment.d4ef503153",
   "story.user.9cfbb45e3e",
   "story.user.62af7e0686",
@@ -67,7 +69,19 @@
   "story.user.0716b581fb",
   "story.user.32e1657305",
   "story.user.83201d2751",
-  "story.user.0efcc4a0db"
+  "story.user.0efcc4a0db",
+  "story.user.5f61f2345f",
+  "story.user.01034c73ab",
+  "story.user.57e3e26821",
+  "story.user.0b4ddc7562",
+  "story.user.b10240339c",
+  "story.user.cab75f74cc",
+  "story.user.06545018d2",
+  "story.user.a5cf390d35",
+  "story.user.984fcae8e1",
+  "story.user.354ec70888",
+  "story.user.67159db69d",
+  "story.user.e640e8ceb8"
  ],
  "elements": {
   "lane.d4ef503153": {
@@ -75,15 +89,15 @@
    "color": "white",
    "x": 20.0,
    "y": 279,
-   "w": 4086.0,
+   "w": 5066.0,
    "h": 200
   },
   "lane.d4ef503153~2": {
    "type": "container",
    "color": "white",
-   "x": 4106.0,
+   "x": 5086.0,
    "y": 279,
-   "w": 4086.0,
+   "w": 5066.0,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -248,7 +262,7 @@
    "size": "body",
    "x": 5292,
    "y": 120,
-   "w": 2892,
+   "w": 4852,
    "h": 60
   },
   "subepic.0.03f458b199": {
@@ -317,15 +331,37 @@
    "w": 356,
    "h": 60
   },
-  "subepic.0.953f1c20a7": {
+  "subepic.0.35be81fc9b": {
    "type": "shape",
    "color": "green",
-   "text": "Interact With Practice Nodes",
+   "text": "Interact In Practice Explorer",
    "kind": "rounded",
    "size": "body",
    "x": 8004,
    "y": 195,
-   "w": 180,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.0.c46f79f951": {
+   "type": "shape",
+   "color": "green",
+   "text": "Interact In Knowledge Graph Explorer",
+   "kind": "rounded",
+   "size": "body",
+   "x": 8720,
+   "y": 195,
+   "w": 708,
+   "h": 60
+  },
+  "subepic.0.b183327880": {
+   "type": "shape",
+   "color": "green",
+   "text": "Interact In Content Explorer",
+   "kind": "rounded",
+   "size": "body",
+   "x": 9436,
+   "y": 195,
+   "w": 708,
    "h": 60
   },
   "increment.d4ef503153": {
@@ -786,6 +822,138 @@
    "kind": "rounded",
    "size": "small",
    "x": 7828,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.5f61f2345f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With Story Nodes In Practice Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 8016,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.01034c73ab": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With Class Nodes In Practice Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 8192,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.57e3e26821": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With DDD Nodes In Practice Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 8368,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.0b4ddc7562": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With UX Nodes In Practice Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 8544,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.b10240339c": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With Story Nodes In Graph Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 8732,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.cab75f74cc": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With Class Nodes In Graph Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 8908,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.06545018d2": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With DDD Nodes In Graph Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9084,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.a5cf390d35": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With UX Nodes In Graph Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9260,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.984fcae8e1": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With Story Nodes In Content Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9448,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.354ec70888": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With Class Nodes In Content Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9624,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.67159db69d": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With DDD Nodes In Content Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9800,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.e640e8ceb8": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nInteract With UX Nodes In Content Explorer",
+   "kind": "rounded",
+   "size": "small",
+   "x": 9976,
    "y": 303,
    "w": 152,
    "h": 152

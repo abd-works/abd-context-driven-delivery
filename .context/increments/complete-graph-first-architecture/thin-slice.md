@@ -47,3 +47,15 @@
 - *Sync Filters Across Views*
 - *Show File In Content Viewer*
 - *Show File's Nodes In UI View*
+- *Interact With Story Nodes In Practice Explorer*
+- *Interact With Class Nodes In Practice Explorer*
+- *Interact With DDD Nodes In Practice Explorer*
+- *Interact With UX Nodes In Practice Explorer*
+- *Interact With Story Nodes In Graph Explorer*
+- *Interact With Class Nodes In Graph Explorer*
+- *Interact With DDD Nodes In Graph Explorer*
+- *Interact With UX Nodes In Graph Explorer*
+- *Interact With Story Nodes In Content Explorer*
+- *Interact With Class Nodes In Content Explorer*
+- *Interact With DDD Nodes In Content Explorer*
+- *Interact With UX Nodes In Content Explorer*
