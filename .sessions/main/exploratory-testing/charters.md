@@ -47,6 +47,7 @@ Each fixer works on its own branch, `hardening/<area>`, in a worktree at `C:\dev
 | Robot | Owns | Area and worktree | Takes defects from themes |
 |---|---|---|---|
 | Forge | `harness/graph/`, `harness/guidance*/`, the models and readers of `cdd_guidance/practices/` except UX | `graph-and-formats` | 2, 3, 6 (graph loads) |
-| Lathe | `cdd_guidance/practices/ux/`, `harness/design_canvas/`, the LERN pattern's claude_design fixtures | `design-canvas` | 7, 8 |
+| Lathe | `cdd_guidance/practices/ux/`, `harness/design_canvas/`, the LERN pattern's claude_design fixtures, except the class boxes | `design-canvas` | 7, 8 |
+| Rivet | the story explorer's class boxes (dock, ClassCards, box width, Language/Examples/Model and their example filtering) and their story tests; added 2026-12-05 so Pike's seven defects run beside Lathe's | `story-explorer` | 4 |
 | Anvil | `space/kanban/` (board, Files app, story explorer and their apps), `space/session/` | `board-and-apps` | 1, 4, 6 (board and Files app) |
 | Chisel | `harness/installation/`, `harness/release/`, `scripts/` | `install-and-release` | 5 |
