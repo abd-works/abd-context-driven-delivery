@@ -1,5 +1,5 @@
 """The work a code read repeats, counted (ryder-05): a first load of this repository asked the owner of every
-constructor the code declares for each class it looked up. Each question below is asked of a code read with many
+constructor the code declares for each class it looked up, and worked out each property fact twice. Each question below is asked of a code read with many
 classes, and the work counted is the work that grows with the code rather than with the question."""
 
 import shutil
@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph, Node
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.model.operation import Operation
 
 _CLASSES = 40
 
@@ -76,3 +77,11 @@ with description("a code read of many classes") as self:
 
         with it("should read the owner of the class's own operations alone, not of every constructor the code declares"):
             expect(self.owners_read).to(be_below(3))
+
+    with context("asked an operation's owner as a fact"):
+
+        with it("should work the owner out once"):
+            operation = next(member for member in self.index.members_named("total") if member.get_fact("owner") == "Item3")
+            with Counted(Operation, "owner") as worked:
+                operation.get_fact("owner")
+            expect(worked.calls).to(equal(1))

@@ -299,6 +299,10 @@ class Source:
         return "\n".join(lines[max(0, self.start_line - 1) : self.end_line])
 
 
+# What a node answers for a fact its parsed object does not keep, so the object's value is read only once.
+_NOT_HELD = object()
+
+
 class Node:
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
@@ -380,8 +384,10 @@ class Node:
         node no practice holds yet has only the ancestors its parser gave it."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
-            if node._holds_attribute(key):
-                return getattr(node, key)
+            # Read once: a fact the parsed object keeps may be a property it works out each time it is read.
+            held = getattr(node, key, _NOT_HELD) if key in node.graph_facts else _NOT_HELD
+            if held is not _NOT_HELD:
+                return held
             if key in node.data:
                 return node.data[key]
             visited.add(id(node))
