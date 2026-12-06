@@ -70,11 +70,8 @@ None of these is in an increment. Delete them, or merge them into the generic st
 | Story or sub-epic | Why | Generic story |
 |---|---|---|
 | **Read Classes In Class Boxes** (all 9 stories, including Read Class Box Links From Graph Edges) | Class boxes are gone | Link To Other Nodes In Open Practice Explorer |
-| Expand A Class's Concepts In Files App, Open Calls Across Files In Files App | Files App copies of the explorer | Edit Node In Practice Explorer |
-| Filter And Fold Graph In File Viewer, List Nodes By Folder | Files App copies of the explorer and filters | Render Practice Graph In Practice Explorer, Filter Fidelity Format And Practice Across All UIs |
-| Filter Callouts Like The Graph, Filter Step Callouts By Node Filter | Filtering | Filter Other Practice Node Children To Items Linked To Parent UI Selected Node |
-| See Edge Callouts Beside Node Content, See Stories And Classes Beside Content, See Node Edges And Facts | Showing a node's links | Display Node In Practice Explorer From Explorer Selection, Link To Other Nodes In Open Practice Explorer |
-| Open Linked Sections In Place, Follow Story Steps To Code, Open Story Test Lines From Graph Nodes, Open Calls And Classes In Place | Linking | Link To Other Nodes In Open Practice Explorer |
+| See Node Edges And Facts | Showing a node's links in the graph window | Display Node In Practice Explorer From Explorer Selection |
+| Follow Story Steps To Code, Open Story Test Lines From Graph Nodes | Linking from a step to its code is an edge link like any other | Link To Other Nodes In Open Practice Explorer |
 | Render Node With Its Kind Component | Duplicate | Refactor KG App To Use Practice Model Shaped UI Components |
 | Create Node Through Graph Tools, Edit Node Live Through Graph Tools (Change Nodes Through Graph Tools) | Duplicate | Add Edit Delete And Move Practice Graph Node |
 | Validate File Or Folder From File Menu, Display Violations Of File Or Folder | Violations shown in one app | Get Rule Violations, shown in any UI |
@@ -95,15 +92,23 @@ Today the generic UI behaviour sits in Interact With Knowledge Graph Using UI Co
 
 | Sub-epic of Interact With Knowledge Graph Using UI Components | Holds | Takes in |
 |---|---|---|
-| Open Practice, File And Graph Windows | Render Practice Graph In Practice Explorer; Link To Other Nodes In Open Practice Explorer (opening a new window from an edge link); Display Node In Practice Explorer From Explorer Selection | Expand Practice Tree (Graph App and Files App), Open Node Source, Unfold Calls And Classes In Source, Open Several Files From Graph Nodes, Switch Files App To Graph View |
-| Drive Child Windows From A Parent | Enable Or Disable Synchronization Across UIs; Select Parent UI To Drive Synchronization; Filter Node Children To Edges From Selected Node In Explorer UI; Filter Other Practice Node Children To Items Linked To Parent UI Selected Node; Sync And Filter Across Stories UX And Clean Engineering Practice Views | Follow Chat Bar Selection In Files App, Fold Open Files To Selected Nodes, and the board and chat bar stories that drive the Graph App and Story UI, as examples of a parent |
+| Open Practice, File And Graph Windows | Render Practice Graph In Practice Explorer; Link To Other Nodes In Open Practice Explorer (opening a new window from an edge link); Display Node In Practice Explorer From Explorer Selection | Expand Practice Tree (Graph App and Files App), Open Node Source, Open Several Files From Graph Nodes, Switch Files App To Graph View |
+| Drive Child Windows From A Parent | Enable Or Disable Synchronization Across UIs; Select Parent UI To Drive Synchronization; Filter Node Children To Edges From Selected Node In Explorer UI; Filter Other Practice Node Children To Items Linked To Parent UI Selected Node; Sync And Filter Across Stories UX And Clean Engineering Practice Views | Follow Chat Bar Selection In Files App, and the board and chat bar stories that drive the Graph App and Story UI, as examples of a parent |
 | Filter Every Open Window | Filter Fidelity Format And Practice Across All UIs; Sync Filters With Practice Explorer And Other Open UIs | every filter story from Section 1 that stays, as an example |
 | Comment On Any Window | Add, Edit and Delete Comment On Node Or Edge; Send Comments To Chat As Draft | Review Files With Comments' processed-comment and diff stories, Comment On A Story Card, Comment On A Story In Story UI |
 | Review Violations In Every Open Window | Get Rule Violations shown on the node in whatever window holds it | See Rules Under Node, Hover Violating Rule For Message, Open Violation In Source, Copy Correct Prompt, and their Files App copies |
 | Edit Nodes In Practice Windows | Edit Node In Practice Explorer, and Edit Stories, DDD, UX, Clean Engineering and BDD in their windows | splits today's Edit Node In Practice Explorer, which has 12 stories against the limit of 9 |
 | Decouple UIs (rename of Edit Knowledge Graph In UIs) | the six technical refactor stories | nothing |
 
-What stays in Review Generated Work In File Viewer is what is truly about files: Open Files In Files App, Act On Files From File Menu (Delete, Add To Practice), View Files In Source View, Align Formats In Files App. Filter Files In Files App shrinks to Resize File Bar, List Only The Files The Branch Changed, List Every File In Session Folders and Keep Folders Open, so it can merge into Open Files In Files App. Switch Files App Between Files And Graph, Open Graph Nodes In Files App and Explore Graph In Files App go away: the Files App becomes one more UI on the generic epic.
+Review Generated Work In File Viewer becomes the epic of the two file windows, the **File Explorer** and the **Content Viewer** (the file viewer is now the Content Viewer). The Content Viewer's own way of showing a file stays, renamed from Files App or File Viewer to Content Viewer, because no other window shows a file's lines:
+
+- **Read and fold content:** View File In Source View, Render File As A Page, Lay Out Lines In Source View, Browse Files Without Reading Rules, Save Edited File, Fold Classes And Operations, Fold With Keyboard Shortcuts, Mark Lines A Broken Rule Names, Filter And Fold Graph In File Viewer, Fold Open Files To Selected Nodes
+- **Open links in place:** Open Calls And Classes In Place, Open Linked Sections In Place, Open Calls Across Files In Files App, Expand A Class's Concepts In Files App, Follow Links And Callouts In A File
+- **Callouts beside content:** See Edge Callouts Beside Node Content, See Stories And Classes Beside Content, Filter Callouts Like The Graph, Filter Step Callouts By Node Filter. The two callout filter stories stay; what changes is that the filter they follow is the global filter, so they read as the Content Viewer's callouts following Filter Every Open Window.
+- **File Explorer:** Open Files In Files App, Act On Files From File Menu (Delete, Add To Practice), List Nodes By Folder, and what is left of Filter Files In Files App (Resize File Bar, List Only The Files The Branch Changed, List Every File In Session Folders, Keep Folders Open), which can merge into Open Files In Files App.
+- **Align Formats In Files App** stays.
+
+Switch Files App Between Files And Graph, Open Graph Nodes In Files App and Explore Graph In Files App go away: their tree is the graph window's, and the Files App's filters are the global ones.
 
 Explore Graph In Graph App keeps only the Graph App's own stories: Choose Repo Folder, Reopen Last Folder, Show Load Steps While Loading, Copy Load Failure For Agent, Switch Display Theme. These fit under Map Work Into Knowledge Graph's Load And Save Graph or a small Graph App sub-epic.
 
