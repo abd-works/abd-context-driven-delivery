@@ -14,9 +14,13 @@
 ### (S) Person --> Define Practice Guideline Schema
 ### (S) Person --> Add Fidelities To Practice
 ### (S) Person --> Nest Rules And Guidelines Under Fidelity
+## (E) Improve Guideline With Examples
+### (S) Person --> Generate Guideline Examples
+### (S) Person --> Add Examples From Existing Work
+### (S) Person --> Correct Guideline From Identified Errors
+* the errors the examples show update the guideline's rules, examples and other content
 
 # (E) Install Guideline
-## (E) Install Guideline Artifacts
 ### (S) Installer --> Publish Guidance Files
 * the guideline's skills, action commands and rules files (`FileInstallation`: `SkillInstallation`, `CommandInstallation`, `RulesInstallation` in `harness/installation/files.py`), as Publish Guidance Files on the main map
 ### (S) Installer --> Publish MCP Manifest
@@ -24,9 +28,6 @@
 ### (S) Installer --> Write Language Adapters
 * typed code for a toolset annotated `@language_adapter` (`Installer.write_language_adapters`, `harness/installation/language_adapter.py`)
 ### (S) Installer --> Generate UI Components
-## (E) Prove Install With Examples
-### (S) Installer --> Install Generic Dummy Example
-### (S) Installer --> Install Real Example Across Practices
 
 # (E) Generate Output
 ## (E) Generate Practice Output
@@ -42,7 +43,7 @@
 ## (E) Edit Nodes With Practice Tools
 * approx one story for each practice's node tools
 
-# (E) Interact In Default UI Component
+# (E) Interact With Nodes Using UI Component
 ## (E) Show Knowledge Tree
 ### (S) Person --> Show Nodes With Edges And Facts
 ## (E) Navigate Knowledge Tree

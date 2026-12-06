@@ -23,3 +23,7 @@ Correction: the iterate is of the entire story map; the shell goes into .context
 2026-12-06 — Complete Graph-First Architecture map, install stories
 Mistake: named the install stories from the person's words (Write Skills And Markdown, Register MCP Tools, Generate Typesafe Wrappers) without reading the installer code or the main story map, which already name these behaviours.
 Correction: names taken from the code and the main map: Publish Guidance Files (FileInstallation), Publish MCP Manifest (McpInstallation), Write Language Adapters (Installer.write_language_adapters).
+
+2026-12-06 — Complete Graph-First Architecture map, Prove Install With Examples
+Mistake: wrote installing a dummy example and a real example as stories under Install Guideline; those are tasks, and the example work belongs with building the guideline.
+Correction: Improve Guideline With Examples under Build Guideline: Generate Guideline Examples, Add Examples From Existing Work, Correct Guideline From Identified Errors. Install Guideline now holds its four stories directly.

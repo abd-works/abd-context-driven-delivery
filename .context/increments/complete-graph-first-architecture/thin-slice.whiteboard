@@ -7,20 +7,19 @@
   "subepic.0.c0210052cc",
   "subepic.0.9d957a15f8",
   "subepic.0.d831d3ffef",
+  "subepic.0.6e54389094",
   "epic.bc0a917f33",
-  "subepic.0.5138556069",
-  "subepic.0.c6b772f5c4",
   "epic.10dad3777a",
   "subepic.0.9d54f8b40a",
   "epic.78ffc452db",
   "subepic.0.3d866631bd",
   "subepic.0.907ffffc71",
-  "epic.2db8dee996",
-  "subepic.0.f75e2dcb15",
-  "subepic.0.9b990912a4",
-  "subepic.0.7eff39f284",
-  "subepic.0.463155ece4",
-  "subepic.0.a7f1421f2f",
+  "epic.9b6d98d7ab",
+  "subepic.0.03f458b199",
+  "subepic.0.ee65b0a4ef",
+  "subepic.0.d46e0a7864",
+  "subepic.0.703306ab1e",
+  "subepic.0.ef031ab597",
   "increment.d4ef503153",
   "story.user.9cfbb45e3e",
   "story.user.62af7e0686",
@@ -32,28 +31,29 @@
   "story.user.1175d84763",
   "story.user.d7b9a33345",
   "story.user.5e03d2a857",
-  "story.user.9abeb56d24",
-  "story.user.298c5adf1b",
-  "story.user.64a9595bea",
-  "story.user.9fd9352b70",
-  "story.user.a8f5083794",
-  "story.user.1b66201fae",
+  "story.user.63ec3222df",
+  "story.user.215ab70b44",
+  "story.user.557f044121",
+  "story.user.9614e6d547",
+  "story.user.b37e1e9ec9",
+  "story.user.0f35ada7d9",
+  "story.user.77c972a662",
   "story.user.cb87981299",
   "story.user.3094f799fb",
   "story.user.b50d0c34ad",
   "story.user.5568668169",
   "story.user.e4a61c39b0",
-  "story.user.00fdbd0a44",
-  "story.user.60d5cc8e3e",
-  "story.user.086e0db474",
-  "story.user.4d3540fe64",
-  "story.user.646918db34",
-  "story.user.8496bb1818",
-  "story.user.8e4c42bee6",
-  "story.user.1b24e7a433",
-  "story.user.445c6afe72",
-  "story.user.2d9427de68",
-  "story.user.a0eda187d9"
+  "story.user.aca64c2e93",
+  "story.user.631e3dee1a",
+  "story.user.7990bbb41a",
+  "story.user.8d5205908b",
+  "story.user.0512fdf69b",
+  "story.user.5e987a203f",
+  "story.user.cd621b46b9",
+  "story.user.0370733a2c",
+  "story.user.ebaf45483d",
+  "story.user.0716b581fb",
+  "story.user.32e1657305"
  ],
  "elements": {
   "lane.d4ef503153": {
@@ -61,7 +61,7 @@
    "color": "white",
    "x": 20,
    "y": 279,
-   "w": 6188,
+   "w": 6364,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -72,7 +72,7 @@
    "size": "body",
    "x": 244,
    "y": 120,
-   "w": 1788,
+   "w": 2328,
    "h": 60
   },
   "subepic.0.c0210052cc": {
@@ -108,37 +108,26 @@
    "w": 532,
    "h": 60
   },
+  "subepic.0.6e54389094": {
+   "type": "shape",
+   "color": "green",
+   "text": "Improve Guideline With Examples",
+   "kind": "rounded",
+   "size": "body",
+   "x": 2040,
+   "y": 195,
+   "w": 532,
+   "h": 60
+  },
   "epic.bc0a917f33": {
    "type": "shape",
    "color": "purple",
    "text": "Install Guideline",
    "kind": "rounded",
    "size": "body",
-   "x": 2040,
+   "x": 2580,
    "y": 120,
-   "w": 1072,
-   "h": 60
-  },
-  "subepic.0.5138556069": {
-   "type": "shape",
-   "color": "green",
-   "text": "Install Guideline Artifacts",
-   "kind": "rounded",
-   "size": "body",
-   "x": 2040,
-   "y": 195,
    "w": 708,
-   "h": 60
-  },
-  "subepic.0.c6b772f5c4": {
-   "type": "shape",
-   "color": "green",
-   "text": "Prove Install With Examples",
-   "kind": "rounded",
-   "size": "body",
-   "x": 2756,
-   "y": 195,
-   "w": 356,
    "h": 60
   },
   "epic.10dad3777a": {
@@ -147,7 +136,7 @@
    "text": "Generate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 3120,
+   "x": 3296,
    "y": 120,
    "w": 356,
    "h": 60
@@ -158,7 +147,7 @@
    "text": "Generate Practice Output",
    "kind": "rounded",
    "size": "body",
-   "x": 3120,
+   "x": 3296,
    "y": 195,
    "w": 356,
    "h": 60
@@ -169,7 +158,7 @@
    "text": "Edit Knowledge Graph Nodes",
    "kind": "rounded",
    "size": "body",
-   "x": 3484,
+   "x": 3660,
    "y": 120,
    "w": 720,
    "h": 60
@@ -180,7 +169,7 @@
    "text": "Edit Nodes With Generic Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 3484,
+   "x": 3660,
    "y": 195,
    "w": 532,
    "h": 60
@@ -191,73 +180,73 @@
    "text": "Edit Nodes With Practice Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 4024,
+   "x": 4200,
    "y": 195,
    "w": 180,
    "h": 60
   },
-  "epic.2db8dee996": {
+  "epic.9b6d98d7ab": {
    "type": "shape",
    "color": "purple",
-   "text": "Interact In Default UI Component",
+   "text": "Interact With Nodes Using UI Component",
    "kind": "rounded",
    "size": "body",
-   "x": 4212,
+   "x": 4388,
    "y": 120,
    "w": 1988,
    "h": 60
   },
-  "subepic.0.f75e2dcb15": {
+  "subepic.0.03f458b199": {
    "type": "shape",
    "color": "green",
    "text": "Show Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 4212,
+   "x": 4388,
    "y": 195,
    "w": 180,
    "h": 60
   },
-  "subepic.0.9b990912a4": {
+  "subepic.0.ee65b0a4ef": {
    "type": "shape",
    "color": "green",
    "text": "Navigate Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 4400,
+   "x": 4576,
    "y": 195,
    "w": 532,
    "h": 60
   },
-  "subepic.0.7eff39f284": {
+  "subepic.0.d46e0a7864": {
    "type": "shape",
    "color": "green",
    "text": "Edit In Knowledge Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 4940,
+   "x": 5116,
    "y": 195,
    "w": 532,
    "h": 60
   },
-  "subepic.0.463155ece4": {
+  "subepic.0.703306ab1e": {
    "type": "shape",
    "color": "green",
    "text": "Follow Edges From Node",
    "kind": "rounded",
    "size": "body",
-   "x": 5480,
+   "x": 5656,
    "y": 195,
    "w": 180,
    "h": 60
   },
-  "subepic.0.a7f1421f2f": {
+  "subepic.0.ef031ab597": {
    "type": "shape",
    "color": "green",
    "text": "Coordinate Selection Across Views",
    "kind": "rounded",
    "size": "body",
-   "x": 5668,
+   "x": 5844,
    "y": 195,
    "w": 532,
    "h": 60
@@ -383,10 +372,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.9abeb56d24": {
+  "story.user.63ec3222df": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nPublish Guidance Files",
+   "text": "*Person*\nGenerate Guideline Examples",
    "kind": "rounded",
    "size": "small",
    "x": 2052,
@@ -394,10 +383,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.298c5adf1b": {
+  "story.user.215ab70b44": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nPublish MCP Manifest",
+   "text": "*Person*\nAdd Examples From Existing Work",
    "kind": "rounded",
    "size": "small",
    "x": 2228,
@@ -405,10 +394,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.64a9595bea": {
+  "story.user.557f044121": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nWrite Language Adapters",
+   "text": "*Person*\nCorrect Guideline From Identified Errors",
    "kind": "rounded",
    "size": "small",
    "x": 2404,
@@ -416,21 +405,21 @@
    "w": 152,
    "h": 152
   },
-  "story.user.9fd9352b70": {
+  "story.user.9614e6d547": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nGenerate UI Components",
+   "text": "*Installer*\nPublish Guidance Files",
    "kind": "rounded",
    "size": "small",
-   "x": 2580,
+   "x": 2592,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.a8f5083794": {
+  "story.user.b37e1e9ec9": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nInstall Generic Dummy Example",
+   "text": "*Installer*\nPublish MCP Manifest",
    "kind": "rounded",
    "size": "small",
    "x": 2768,
@@ -438,13 +427,24 @@
    "w": 152,
    "h": 152
   },
-  "story.user.1b66201fae": {
+  "story.user.0f35ada7d9": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Installer*\nInstall Real Example Across Practices",
+   "text": "*Installer*\nWrite Language Adapters",
    "kind": "rounded",
    "size": "small",
    "x": 2944,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.77c972a662": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Installer*\nGenerate UI Components",
+   "kind": "rounded",
+   "size": "small",
+   "x": 3120,
    "y": 303,
    "w": 152,
    "h": 152
@@ -455,7 +455,7 @@
    "text": "*Person*\nGenerate Generic Dummy Stories",
    "kind": "rounded",
    "size": "small",
-   "x": 3132,
+   "x": 3308,
    "y": 303,
    "w": 152,
    "h": 152
@@ -466,7 +466,7 @@
    "text": "*Person*\nGenerate Stories From Guideline",
    "kind": "rounded",
    "size": "small",
-   "x": 3308,
+   "x": 3484,
    "y": 303,
    "w": 152,
    "h": 152
@@ -477,7 +477,7 @@
    "text": "*Person*\nAdd Node",
    "kind": "rounded",
    "size": "small",
-   "x": 3496,
+   "x": 3672,
    "y": 303,
    "w": 152,
    "h": 152
@@ -488,7 +488,7 @@
    "text": "*Person*\nEdit Node",
    "kind": "rounded",
    "size": "small",
-   "x": 3672,
+   "x": 3848,
    "y": 303,
    "w": 152,
    "h": 152
@@ -499,37 +499,26 @@
    "text": "*Person*\nDelete Node",
    "kind": "rounded",
    "size": "small",
-   "x": 3848,
+   "x": 4024,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.00fdbd0a44": {
+  "story.user.aca64c2e93": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nShow Nodes With Edges And Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 4224,
+   "x": 4400,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.60d5cc8e3e": {
+  "story.user.631e3dee1a": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nFilter Nodes",
-   "kind": "rounded",
-   "size": "small",
-   "x": 4412,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.086e0db474": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nSearch Nodes",
    "kind": "rounded",
    "size": "small",
    "x": 4588,
@@ -537,10 +526,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.4d3540fe64": {
+  "story.user.7990bbb41a": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nExpand And Collapse Nodes",
+   "text": "*Person*\nSearch Nodes",
    "kind": "rounded",
    "size": "small",
    "x": 4764,
@@ -548,21 +537,21 @@
    "w": 152,
    "h": 152
   },
-  "story.user.646918db34": {
+  "story.user.8d5205908b": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nEdit Fact",
+   "text": "*Person*\nExpand And Collapse Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4952,
+   "x": 4940,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.8496bb1818": {
+  "story.user.0512fdf69b": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nRename Node",
+   "text": "*Person*\nEdit Fact",
    "kind": "rounded",
    "size": "small",
    "x": 5128,
@@ -570,10 +559,10 @@
    "w": 152,
    "h": 152
   },
-  "story.user.8e4c42bee6": {
+  "story.user.5e987a203f": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nRemove Node",
+   "text": "*Person*\nRename Node",
    "kind": "rounded",
    "size": "small",
    "x": 5304,
@@ -581,32 +570,32 @@
    "w": 152,
    "h": 152
   },
-  "story.user.1b24e7a433": {
+  "story.user.cd621b46b9": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nRemove Node",
+   "kind": "rounded",
+   "size": "small",
+   "x": 5480,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.0370733a2c": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nFilter Graph To Edges From Selected Node",
    "kind": "rounded",
    "size": "small",
-   "x": 5492,
+   "x": 5668,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.445c6afe72": {
+  "story.user.ebaf45483d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSelect Node From Other Node Selection",
-   "kind": "rounded",
-   "size": "small",
-   "x": 5680,
-   "y": 303,
-   "w": 152,
-   "h": 152
-  },
-  "story.user.2d9427de68": {
-   "type": "shape",
-   "color": "yellow",
-   "text": "*Person*\nRender Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
    "x": 5856,
@@ -614,13 +603,24 @@
    "w": 152,
    "h": 152
   },
-  "story.user.a0eda187d9": {
+  "story.user.0716b581fb": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nRender Node From Other Node Selection",
+   "kind": "rounded",
+   "size": "small",
+   "x": 6032,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.32e1657305": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nSync Filters Across Views",
    "kind": "rounded",
    "size": "small",
-   "x": 6032,
+   "x": 6208,
    "y": 303,
    "w": 152,
    "h": 152

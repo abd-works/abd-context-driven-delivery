@@ -16,12 +16,13 @@
 - *Define Practice Guideline Schema*
 - *Add Fidelities To Practice*
 - *Nest Rules And Guidelines Under Fidelity*
+- *Generate Guideline Examples*
+- *Add Examples From Existing Work*
+- *Correct Guideline From Identified Errors*
 - *Publish Guidance Files*
 - *Publish MCP Manifest*
 - *Write Language Adapters*
 - *Generate UI Components*
-- *Install Generic Dummy Example*
-- *Install Real Example Across Practices*
 - *Generate Generic Dummy Stories*
 - *Generate Stories From Guideline*
 - *Add Node*
