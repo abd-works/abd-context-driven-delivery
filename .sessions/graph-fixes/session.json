@@ -128,10 +128,9 @@
     }
   },
   "guidance": {
-    "version": 16,
+    "version": 17,
     "stages": [
-      "discovery",
-      "specification"
+      "discovery"
     ]
   }
 }
