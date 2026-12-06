@@ -23,7 +23,7 @@ section: body
 
 **Outcome:** everything the framework, the CDD Kanban, the chat bar, the Files app and the Story UI do today.
 
-**Slicing notes:** one increment for all built work, merged on 2026-11-23 from Built Today, Built - Review Work In Board Files, Built - Maintain Tickets On Board, Built - Integrate Practice Content Editor Apps, Built - Check Clean Engineering On The Model, Built - Fully Integrated App Flow, Built - Defect Fixing, Built - File Manager. On 2026-12-06, at the person's request, Judge And Fix Work From Chat Bar And Board, Sync Design Canvas With Production, Customize Board Workflow and Draw Linked Models On The Canvas merged in too. Not a slice to build; it is the starting line the other increments add to.
+**Slicing notes:** one increment for all built work, merged on 2026-11-23 from Built Today, Built - Review Work In Board Files, Built - Maintain Tickets On Board, Built - Integrate Practice Content Editor Apps, Built - Check Clean Engineering On The Model, Built - Fully Integrated App Flow, Built - Defect Fixing, Built - File Manager. On 2026-12-06, at the person's request, Judge And Fix Work From Chat Bar And Board, Sync Design Canvas With Production, Customize Board Workflow and Draw Linked Models On The Canvas merged in too. On 2026-12-06 the stories no increment delivered were checked against the code, and the 135 found built were added here. Not a slice to build; it is the starting line the other increments add to.
 
 **Stories in this increment:**
 
@@ -396,6 +396,141 @@ section: body
 - *See The Classes A Scenario Touches*
 - *See The Stories That Exercise A Class*
 - *Mark Model Nodes That Fail Rules*
+- *Choose Where To Install*
+- *Refresh The Installer's Own Commands*
+- *Install The Latest Release*
+- *Install Into The Lane Of The Checkout*
+- *Serve A Feature Branch On The Dev Lane*
+- *Record Test Tiers Of Module*
+- *Record Decided Test Tier*
+- *Save Rendered Artifact Where Its Fidelity Declares It*
+- *Render Story Tests For Each Story*
+- *Render Onto File Already There*
+- *Take Artifact To Another Format And Back*
+- *Take Class Model To Another Format And Back*
+- *Take Module Cards To Another Format And Back*
+- *Take BDD Specs To Another Format And Back*
+- *Take Domain Documents To Another Format And Back*
+- *Keep Aggregate Links Through Another Format*
+- *Take UX Map To Another Format And Back*
+- *Take Mockup Drawing To Another Format And Back*
+- *Take Mockup To Claude Whiteboard And Back*
+- *Take Mockup To Claude Design Canvas And Back*
+- *Take View Code To Another Language And Back*
+- *Read Validated Files As Their Practice Writes Them*
+- *Check A Class's Members Are Gathered By Concept*
+- *Select Pattern Overlays For Session*
+- *Inject Overlay Guidance Into Fidelity Instructions*
+- *Generate With Overlay Rules*
+- *Validate With Overlay Rules*
+- *Place Ticket In Column*
+- *Choose Ticket Workpath And Roots*
+- *Refuse Unusable Ticket Title*
+- *Find Ticket Branch And Worktree*
+- *Switch Session*
+- *Protect Work When Closing Session*
+- *Delete Ticket Branch*
+- *Clear Done Worktrees*
+- *Start Backlog Item*
+- *Comment On Ticket*
+- *Nest Child Branch And Session*
+- *Run Chosen Formats*
+- *Create Git Repository First*
+- *Open App From Health Panel*
+- *Say Why App Did Not Open*
+- *Display CDD Version Badge*
+- *Set Next CDD Version*
+- *Update CDD From Chat Bar*
+- *Show Backlog Items In Session List*
+- *Debug A Failure From Chat Bar*
+- *Push Work From Chat Bar*
+- *Push Session To Main From Chat Bar*
+- *Invoke Next Fidelity Action*
+- *Choose Fidelity Action*
+- *Open Fidelity Help*
+- *Choose Session Practices*
+- *Choose Graph Overlays*
+- *Display Overlay Icons*
+- *Apply Chosen Overlays To Fidelity Action*
+- *List Session Files, View Session Files*
+- *Queue Draft Prompt*
+- *Place Draft Into Plan*
+- *Plan Queue From Conversation*
+- *Attach Images To Queued Prompt*
+- *Open Prompt Queue*
+- *Edit Queued Prompt*
+- *Reorder Queued Prompts*
+- *Remove Queued Prompts*
+- *Flush Prompt Queue*
+- *Refuse Queue File That Holds No Queue*
+- *Name Queue By Chat Id*
+- *Queue Prompts Through The Cdd Server*
+- *Show Prompt Queue To Agent*
+- *Play Prompt Queue*
+- *Pause Prompt Queue*
+- *Wait For Answer Before Moving On*
+- *Send Queued Prompt Now*
+- *Move Queue Pointer*
+- *Set Steps Of Queued Prompt*
+- *Tick Off Prompt Step*
+- *Show Prompt Steps In Queue*
+- *Edit Prompt Steps*
+- *Move Step Pointer*
+- *Split Goal Of Interruptions*
+- *Group Queue Into Robots*
+- *Send Queued Prompts To Sub-Agents*
+- *Collapse Robot Queue*
+- *Send Queued Prompts To Another Chat*
+- *Accept Report Violation*
+- *Comment On Report Violation*
+- *Delete File Or Folder From File Menu*
+- *Add File Or Folder To Practice*
+- *List Every File In Session Folders*
+- *Keep Folders Open In Files App*
+- *Send Failure To Be Fixed*
+- *Diagnose And Align Session Formats*
+- *Render Formats Into Their Files*
+- *Diagnose Drawings And Callouts*
+- *Render File As A Page*
+- *Lay Out Lines In Source View*
+- *Fold With Keyboard Shortcuts*
+- *Open Calls And Classes In Place*
+- *Open Linked Sections In Place*
+- *Open Calls Across Files In Files App*
+- *Expand A Class's Concepts In Files App*
+- *Follow Links And Callouts In A File*
+- *Filter Callouts Like The Graph*
+- *Filter Step Callouts By Node Filter*
+- *Add, Rename, Reorder And Remove Increments*
+- *Assign Stories To Increments*
+- *Add Scenario To Story*
+- *Rename Scenario Inline*
+- *Remove Scenario From Story*
+- *Reorder Scenarios By Dragging*
+- *Add Step To Scenario*
+- *Edit Step Keyword And Text*
+- *Remove Step From Scenario*
+- *Reorder Steps By Dragging*
+- *Keep A Clicked Link's Place For The Linked Artboard*
+- *Draw The Whole Story Map On One Artboard*
+- *Draw Each Epic Bar Across Its Sub-Epics*
+- *Draw The Map In The abd Engineering Look*
+- *Read A Class's Concepts As Nodes*
+- *Join Domain Blocks Across Documents And Code*
+- *Join UX Controls To The Steps They Serve*
+- *Report Story Files The Map Does Not Hold*
+- *Read Story Files In Any Language*
+- *Find The Class A Step Calls*
+- *Lay Out Story Map On Whiteboard*
+- *Draw Module Dependencies On Whiteboard*
+- *Show Class Members And Relationships On Whiteboard*
+- *Group Aggregates In Bounded Context Sections*
+- *Create Whiteboard Artifact For Fidelity File*
+- *Write Board Elements To Artifact Store*
+- *Update Changed Elements On Existing Board*
+- *Link Board From Fidelity Outputs*
+- *Read Board Into Whiteboard File*
+- *Generate Fidelity Into Whiteboard*
 
 **Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
 
