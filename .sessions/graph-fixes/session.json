@@ -14,10 +14,7 @@
           ]
         },
         "scenarios": {
-          "formats": [
-            "python",
-            "markdown"
-          ]
+          "formats": []
         }
       }
     },
@@ -77,8 +74,8 @@
             "cdd_guidance/practices/ux/model/claude_design"
           ],
           "formats": [
-            "python",
-            "markdown"
+            "drawio",
+            "whiteboard"
           ]
         },
         "code": {
@@ -131,7 +128,7 @@
     }
   },
   "guidance": {
-    "version": 12,
+    "version": 15,
     "stages": [
       "specification"
     ]
