@@ -144,6 +144,50 @@ PARCEL = {
 PARCEL_CONCEPTS = [("Weighing", ["weigh"]), ("Labelling", ["printlabel"])]
 
 
+# A Shelf whose Stock concept a person wrote a second time as stock: one concept, written in two spellings.
+SHELF = """# Store
+
+### **Shelf** <<Entity>>
+
+- **Stock.** The Shelf counts what it holds.
+- **Placing.** The Shelf sits in an aisle.
+
++ Shelf(aisle: str)
+------
+
+// Stock
++ count: int
++ restock(amount: int): None
+
+// Placing
++ aisle: str
+
+// stock
++ low_mark: int
++ is_low(): bool
+"""
+# Each concept of the Shelf with the members it groups, whichever order a format writes them in within the group.
+SHELF_CONCEPTS = [("Stock", ["count", "islow", "lowmark", "restock"]), ("Placing", ["aisle"])]
+
+
+def _groups_of(model, name: str) -> list:
+    """Each concept of the class name in model, with the names of the members it groups in alphabetical order."""
+    return [(concept, sorted(members)) for concept, members in _concepts_of(model, name)]
+SHELF_PYTHON = """class Shelf:
+    \"\"\"A shelf.\"\"\"
+
+    def __init__(self, aisle: str) -> None:
+        self.aisle = aisle
+
+    # concept: Stock
+    def restock(self, amount: int) -> None:
+        pass
+
+    # concept: stock
+    def is_low(self) -> bool:
+        return False
+"""
+
 def _concepts_of(model, name: str) -> list:
     """Each concept of the class name in model, with the names of the members it groups."""
     oclass = next(oclass for module in model.modules for oclass in module.classes if oclass.name == name)
@@ -325,6 +369,22 @@ with description("a class model rendered to markdown") as self:
             }
             expect(held).to(equal({name: ROUTE_APART_MEMBERS for name in formats}))
 
+    with context("whose card writes one concept twice, in spellings that differ only in case"):
+        with before.each:
+            self.written = SHELF
+
+        with it("should read both spellings as one concept, under the spelling written first"):
+            expect(_groups_of(MarkdownCleanEngineeringModel().parse(self.written), "Shelf")).to(equal(SHELF_CONCEPTS))
+
+        with it("should hold the one concept in each format read back"):
+            formats = ("drawio", "whiteboard", "json", "python", "typescript", "sketch")
+            held = {
+                name: _groups_of(MarkdownCleanEngineeringModel().parse(self.practice.render(
+                    "markdown", self.practice.render(name, self.written, source="markdown").content, source=name).content), "Shelf")
+                for name in formats
+            }
+            expect(held).to(equal({name: SHELF_CONCEPTS for name in formats}))
+
     with context("whose card was written before concepts, with its notes at the start of the line under their members"):
         with before.each:
             self.written = _model("ordering").replace("\n\t// ", "\n// ")
@@ -443,6 +503,11 @@ with description("a class model rendered to code") as self:
 
         with it("should write no class heading as a comment"):
             expect(self.trips["python"] + self.trips["typescript"]).not_to(contain("=== ##"))
+
+    with context("read from code whose concept comments name one concept in spellings that differ only in case"):
+        with it("should read both spellings as one concept"):
+            expect(_concepts_of(PythonCleanEngineeringModel().parse(SHELF_PYTHON), "Shelf")).to(
+                equal([("Stock", ["restock", "islow"])]))
 
     with context("read from code whose concept comment a person set apart from its member with a blank line"):
         with before.each:

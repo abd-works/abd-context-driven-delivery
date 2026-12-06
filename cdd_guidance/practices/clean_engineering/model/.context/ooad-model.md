@@ -184,7 +184,7 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 + load_property(source: Property): Property
 + load_operation(source: Operation): Operation
 + concept_named(name: str): Concept
-	// the class's concept of that name, made the first time a member a format reads names it, so every format's reader makes the same concepts
+	// the class's concept of that name, whatever its case, made the first time a member a format reads names it, so every format's reader makes the same concepts
 + clone(): OoadClass
 + as_record(): dict
 
@@ -208,7 +208,13 @@ The part of a class's responsibility some of its members serve, named as the cla
 ------
 + members: list[Property | Operation]
 	// aggregation: the members that serve it, its class's properties then its operations, in the class's order
++ also_written_as: list[str]
+	// each other spelling its file wrote its name in, differing only in case, which gather-members-by-concept reports
 ----
++ names(name: str): bool
+	// whether name names it, whatever its case
++ written_as(name: str): None
+	// its file wrote it as name here; another spelling joins also_written_as
 + group(member: Property | Operation): None
 	// the member serves this concept from now on, and no other
 + clone(): Concept

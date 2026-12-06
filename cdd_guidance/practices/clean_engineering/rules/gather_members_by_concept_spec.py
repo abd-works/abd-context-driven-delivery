@@ -2,7 +2,8 @@
 concepts its responsibility bullets name, when it has more than one. The graph reports a class that writes a single
 concept, since one heading over every member tells a reader nothing, a concept that groups no member, and a member
 written outside every group after a concept; the members written before the first concept are the class's identity and
-pass. It lists, for a judge, each concept whose name is
+pass. It reports a concept written again in another case, which the graph holds as one, and a concept name not in title
+case. It lists, for a judge, each concept whose name is
 none of its class's responsibility bullets."""
 
 from expects import contain, equal, expect, have_len
@@ -85,6 +86,29 @@ with description("gather-members-by-concept") as self:
             expect(_hits_on(self.fixture, "OoadClass", "Cart")).to(equal([
                 "Member 'checkout' of 'Cart' is written after the concept 'Price' but serves no concept: put it under the "
                 "concept it serves, or move it above the first concept with the class's identity."]))
+
+    with description("on a class whose card writes `// Stock`, then `// stock` further down"):
+        with before.all:
+            self.fixture = _read(_card("Shelf", "- **Stock.** The Shelf counts what it holds.\n- **Placing.** The Shelf sits.\n",
+                                       "// Stock\n+ count: int\n// Placing\n+ aisle: str\n// stock\n+ low_mark: int\n"))
+
+        with it("should report the concept, written in two spellings, which the graph holds as one"):
+            expect(_hits_on(self.fixture, "Concept", "Stock")).to(equal([
+                "Concept 'Stock' of 'Shelf' is also written as 'stock': a concept is one group, written once under one "
+                "name in title case. Gather its members under one 'Stock' line."]))
+
+    with description("on a class whose card writes a concept whose name is not in title case"):
+        with before.all:
+            self.fixture = _read(_card("Cart", "- **lines.** The Cart adds a Line for each book.\n- **Price.** The Cart totals.\n",
+                                       "// lines\n+ lines: Line[]\n// Price\n+ total: int\n"))
+
+        with it("should report the concept, whose name does not start with a capital"):
+            expect(_hits_on(self.fixture, "Concept", "lines")).to(equal([
+                "Concept 'lines' of 'Cart' is not named in title case: write it as 'Lines', in its line and in its "
+                "responsibility bullet."]))
+
+        with it("should not report the concept named in title case"):
+            expect(_hits_on(self.fixture, "Concept", "Price")).to(equal([]))
 
     with description("on a class whose concept is named by none of its responsibility bullets"):
         with before.all:

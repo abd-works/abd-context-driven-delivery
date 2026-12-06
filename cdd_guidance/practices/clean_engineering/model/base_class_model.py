@@ -187,18 +187,19 @@ class OoadClass(OoadNode):
         return self._concepts
 
     def concept_named(self, name: str) -> Concept:
-        """The class's concept of that name, made the first time a format's reader names it, so every format's reader
-        makes the same concepts."""
-        held = next((concept for concept in self._concepts if concept.name == name), None)
+        """The class's concept of that name, whatever its case, made the first time a format's reader names it, so every
+        format's reader makes the same concepts and `// stock` under `// Stock` is one concept, named as first written."""
+        held = next((concept for concept in self._concepts if concept.names(name)), None)
         if held is None:
             held = Concept(name, len(self._concepts) + 1)
             self._concepts.append(held)
+        held.written_as(name)
         return held
 
     def _gather_as(self, source: "OoadClass") -> None:
         """Hold source's concepts, each grouping the members of this class that sit where the members it groups sit in
         source: this class's members were just made from source's, in source's order."""
-        self._concepts.reconcile(source.concepts, lambda concept: Concept(concept.name, concept.sequential_order))
+        self._concepts.reconcile(source.concepts, Concept.clone)
         for mine, theirs in zip([*self.properties, *self.operations], [*source.properties, *source.operations]):
             if theirs.concept is not None:
                 self.concept_named(theirs.concept.name).group(mine)

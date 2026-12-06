@@ -27,8 +27,11 @@ class GatherMembersByConcept(ProductionCodeRule):
     """A class that writes exactly one concept is reported, since one heading over every member tells a reader nothing,
     and so is a concept that groups no member. The members a class writes before its first concept are its identity,
     which serve no concept, and pass; a member that serves no concept written after one, below a `----` or an empty
-    `//` between groups or after the last, is reported, since a reader cannot tell which part of the class it serves. Whether a concept's name is one of its class's responsibilities takes a reading: a
-    concept whose name is none of the bold bullets of its class's language is listed for a judge."""
+    `//` between groups or after the last, is reported, since a reader cannot tell which part of the class it serves.
+    Concept names are title case and written once: every format reads `// stock` under `// Stock` as one concept, which
+    is reported with each other spelling, and so is a concept whose name does not start with a capital. Whether a
+    concept's name is one of its class's responsibilities takes a reading: a concept whose name is none of the bold
+    bullets of its class's language is listed for a judge."""
 
     slug = "gather-members-by-concept"
     node_types = ("OoadClass", "Concept")
@@ -65,10 +68,18 @@ class GatherMembersByConcept(ProductionCodeRule):
         if not context.targets(concept, GROUPS):
             return [Finding(concept, f"Concept '{concept.name}' of '{owner_name}' groups no member: put the members that serve "
                                      "it under it, or take its line out.")]
+        found = [Finding(concept, f"Concept '{concept.name}' of '{owner_name}' is also written as "
+                                  f"{', '.join(repr(spelling) for spelling in spellings)}: a concept is one group, written once "
+                                  f"under one name in title case. Gather its members under one '{concept.name}' line.")
+                 for spellings in [concept.get_fact("also_written_as") or []] if spellings]
+        if not concept.name[:1].isupper():
+            found.append(Finding(concept, f"Concept '{concept.name}' of '{owner_name}' is not named in title case: write it as "
+                                          f"'{concept.name[:1].upper()}{concept.name[1:]}', in its line and in its responsibility "
+                                          "bullet."))
         named = self._responsibilities(owner)
         if not named or concept.name.casefold() in {name.casefold() for name in named}:
-            return []
-        return [Finding(concept, f"Concept '{concept.name}' of '{owner_name}' is named by none of its class's responsibilities "
+            return found
+        return [*found, Finding(concept, f"Concept '{concept.name}' of '{owner_name}' is named by none of its class's responsibilities "
                                  f"({', '.join(named)}). Read whether it is one of them under another name; if it is, name it as "
                                  "the bullet does.", candidate=True)]
 
