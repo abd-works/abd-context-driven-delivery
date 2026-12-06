@@ -145,6 +145,7 @@
 ### (S) Person --> Interact With UX Nodes In Graph Explorer
 ## (E) Interact In Content Viewer
 * the same node kinds again, in the content explorer
+### (S) Person --> Display Violations In Content Viewer
 ### (S) Person --> Interact With Class Nodes In Content Viewer
 ### (S) Person --> Interact With DDD Nodes In Content Viewer
 ### (S) Person --> Interact With UX Nodes In Content Viewer
