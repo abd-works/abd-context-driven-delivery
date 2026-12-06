@@ -146,7 +146,7 @@ The viewer asked for a file longer than it shows, `VIEWER_SHOWS_LINES` (30,000) 
 
 ## FileComments
 
-A session's comments, kept in its work folder's `file-comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor.
+A session's comments, kept in its work folder's `file-comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor. Each change holds `file-comments.json` from its read to its write (`JsonFile.held`), since the board, the Files app and an agent's fix change one session's comments from several processes at once.
 
 + FileComments(session: Session)
 + load(session: str, call: ToolCall): FileComments

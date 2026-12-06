@@ -5,6 +5,7 @@ comment is not sent, then sent, then processed once the chat's turn that worked 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypedDict
 
@@ -340,7 +341,8 @@ class FileComments:
     def add(self, path: str, start_line: int, end_line: int, text: str) -> FileComments:
         """Comment text on lines start_line to end_line of path, a file named from the project, keeping what those lines hold now; a new comment on the same lines replaces the one there. Returns every comment, the new one last."""
         added = FileComment(self._held_session.file(path).range(start_line, end_line), text)
-        self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
+        with self._changing():
+            self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
         return self
 
     @mcp
@@ -349,7 +351,8 @@ class FileComments:
     def add_about(self, subject: str, about: str, text: str) -> FileComments:
         """Comment text on subject, something that is not lines of a file, such as ticket checkout-flow or a violation in a report, as its comment_subject names it: the anchor subject and the words about, which say what it is and go to the chat with the comment. A new comment on the same subject replaces the one there. Returns every comment, the new one last among subject_comments."""
         added = SubjectComment(CommentSubject(subject, about), text)
-        self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
+        with self._changing():
+            self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
         return self
 
     @mcp
@@ -357,8 +360,9 @@ class FileComments:
     @noSessionLog
     def edit(self, anchor: str, text: str) -> FileComments:
         """Change the words of the comment at anchor, such as src/checkout/order.py:L12-L14, to text, keeping its lines; the edited comment is not sent, so the chat is sent the new words. Returns every comment."""
-        edited = self._held(anchor).reworded(text)
-        self._save([edited if comment.anchor == anchor else comment for comment in self._every])
+        with self._changing():
+            edited = self._held(anchor).reworded(text)
+            self._save([edited if comment.anchor == anchor else comment for comment in self._every])
         return self
 
     @mcp
@@ -366,7 +370,8 @@ class FileComments:
     @noSessionLog
     def remove(self, anchor: str) -> FileComments:
         """Delete the comment at anchor, such as src/checkout/order.py:L12-L14."""
-        self._save([comment for comment in self._every if comment.anchor != self._held(anchor).anchor])
+        with self._changing():
+            self._save([comment for comment in self._every if comment.anchor != self._held(anchor).anchor])
         return self
 
     @mcp
@@ -374,7 +379,8 @@ class FileComments:
     @noSessionLog
     def send(self, anchor: str, chat: str) -> FileComments:
         """Send the comment at anchor to chat, a chat's id, in its prompt for the person to review, with the file, the lines, and the session; the comment is sent once the chat has it. A comment on lines moves with them when lines are added or removed above it, and is refused once its file no longer holds them (renamed, deleted, or rewritten). Returns every comment."""
-        self._sent([self._held(anchor)], chat)
+        with self._changing():
+            self._sent([self._held(anchor)], chat)
         return self
 
     @long_call
@@ -388,8 +394,9 @@ class FileComments:
         if not fixes:
             return self
         anchors = {fix.anchor for fix in fixes}
-        self._save([*(comment for comment in self._every if comment.anchor not in anchors), *fixes])
-        self._sent(fixes, chat)
+        with self._changing():
+            self._save([*(comment for comment in self._every if comment.anchor not in anchors), *fixes])
+            self._sent(fixes, chat)
         return self
 
     @mcp
@@ -397,9 +404,10 @@ class FileComments:
     @noSessionLog
     def send_open(self, chat: str) -> FileComments:
         """Send every comment not yet sent to chat, a chat's id, in one prompt; the comments already sent are not sent again."""
-        open_comments = [comment for comment in self._every if comment.state == NOT_SENT]
-        if open_comments:
-            self._sent(open_comments, chat)
+        with self._changing():
+            open_comments = [comment for comment in self._every if comment.state == NOT_SENT]
+            if open_comments:
+                self._sent(open_comments, chat)
         return self
 
     @mcp
@@ -407,7 +415,8 @@ class FileComments:
     @noSessionLog
     def clear_processed(self) -> FileComments:
         """Delete the comments the chat has processed, keeping the ones not sent or still sent."""
-        self._save([comment for comment in self._every if comment.state != PROCESSED])
+        with self._changing():
+            self._save([comment for comment in self._every if comment.state != PROCESSED])
         return self
 
     def _sent(self, sending: list[FileComment | SubjectComment], chat: str) -> None:
@@ -431,6 +440,12 @@ class FileComments:
         if found is None:
             raise FileCommentNotFoundError(anchor)
         return found
+
+    def _changing(self) -> AbstractContextManager[None]:
+        """Hold the session's comments for one change, from its read to its write: the board, the Files app and an
+        agent's fix change one session's comments from several processes, and a change that read them before another
+        wrote would write the other's comment away, or a sent comment back to not sent."""
+        return self._file.held()
 
     def _save(self, comments: list[FileComment | SubjectComment]) -> None:
         self._file.write({"comments": [comment.record for comment in comments]})
