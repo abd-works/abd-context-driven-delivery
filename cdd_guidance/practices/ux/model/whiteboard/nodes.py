@@ -210,6 +210,7 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     story_demo_control_type = WhiteboardStoryDemoControl
     transition_type = WhiteboardTransition
     map_file_suffixes = (Whiteboard.SUFFIX,)
+    holds_whole_map = False
     first_left = 80
     first_top = 120
 

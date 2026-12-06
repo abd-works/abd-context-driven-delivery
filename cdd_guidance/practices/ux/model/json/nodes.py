@@ -319,8 +319,15 @@ class JsonUxMap(UxMap):
         return self.find_screen(reference["name"])
 
     def render(self, canonical: UxMap, written: Written = Written()) -> str:
-        """canonical in this format: copied into a map of this format, which writes itself."""
-        return self.copy_of(canonical).save()
+        """canonical in this format: copied into a map of this format, which writes itself. Written over a ux.json
+        already there, the copy keeps from it what canonical's format leaves out (``UxMap.keep_left_out_by``), such as
+        the theme and each screen's state a drawing does not show, so editing the map in a drawing and rendering it
+        back loses none of them. What the file holds is the map the knowledge graph holds of it
+        (``Written.model_written_over``)."""
+        written_map = self.copy_of(canonical)
+        if written.previous or written.held is not None:
+            written_map.keep_left_out_by(canonical, written.model_written_over(self))
+        return written_map.save()
 
     def save(self) -> str:
         return json.dumps(self.document(), indent=2) + "\n"

@@ -19,6 +19,9 @@ from .ux_node import UxNode
 if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
+UNNAMED = "UxMap"
+"""The name a map carries while no file names it, such as one read from a drawing, which draws no name."""
+
 ScreenCopies = dict[int, Screen]
 """Each source screen's copy, by the identity of the source screen, while a map is copied."""
 
@@ -49,6 +52,12 @@ class UxMap(UxNode, FormatAdapter):
     """Whether this format's file holds the map's screens; the UX context file holds only the scope and the notes, so
     a map read from it has none and is not held to having any."""
 
+    holds_whole_map: bool = True
+    """Whether this format's file holds every fact of the map, as ux.json does. A drawing, a board and the UX context
+    show only part of it and leave the rest out (the fidelity's ``leaves_out``), such as what the story canvas draws
+    each screen with, so a render from one of them written over ux.json keeps from that file what they leave out
+    (``keep_left_out_by``)."""
+
     map_file_suffixes: tuple[str, ...] = ()
     """The file endings this format's map is written with, such as ``.drawio``; none for a format no file is read
     back from. The graph reading opens only the files that end with one."""
@@ -62,7 +71,7 @@ class UxMap(UxNode, FormatAdapter):
         for a format whose file alone holds its map, which a render reads as the file's text."""
         return None
 
-    def __init__(self, name: str = "UxMap", sequential_order: int = 0, graph: Graph | None = None) -> None:
+    def __init__(self, name: str = UNNAMED, sequential_order: int = 0, graph: Graph | None = None) -> None:
         # A map is the root of its screens, their parts and the stories they show. One made on no graph is detached, as
         # every model object is until a practice adopts it: its screens keep the stories they show by key, and resolve
         # them once the map is on the graph that holds the stories.
@@ -96,11 +105,11 @@ class UxMap(UxNode, FormatAdapter):
             self.attach(self.context, "context")
 
     @classmethod
-    def create(cls, name: str | Graph = "UxMap", sequential_order: int = 0, graph: Graph | None = None) -> "UxMap":
+    def create(cls, name: str | Graph = UNNAMED, sequential_order: int = 0, graph: Graph | None = None) -> "UxMap":
         """A new map; given a graph in place of a name, a map named `UxMap` whose nodes live on that graph."""
         if not isinstance(name, Graph):
             return cls(name, sequential_order, graph)
-        return cls("UxMap", sequential_order, name)
+        return cls(UNNAMED, sequential_order, name)
 
     def copy_of(self, source: "UxMap") -> "UxMap":
         """source as a map of this format, made of this format's node types: its screens with their regions, controls,
@@ -240,6 +249,52 @@ class UxMap(UxNode, FormatAdapter):
                 self._take_screen_parts(theirs, screens)
             self._keep_transitions_only(held, screens)
             self._keep_components_only(held, screens)
+
+    def keep_left_out_by(self, source: "UxMap", held: "UxMap") -> None:
+        """Take from held, the map ux.json holds, what source, the map this one is a copy of, leaves out because its
+        format shows only part of the map: each fact of the map's own this map lacks; each fact a screen lacks of the
+        screen held holds that it draws again, and each fact its controls lack of theirs (``SameNodes``); and, when
+        source's format holds no screens at all, every screen, transition and component held holds. A fact this map
+        holds is never replaced, and a source that holds the whole map leaves out nothing."""
+        if source.holds_whole_map:
+            return
+        self._take_fields_lacked(held)
+        if not source.holds_screens:
+            self.keep_what_only(held)
+            return
+        with self.batch_schema_sync():
+            for mine, theirs in self._screens_also_in(held):
+                self._take_screen_facts_lacked(mine, theirs)
+
+    def _take_fields_lacked(self, held: "UxMap") -> None:
+        """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme,
+        prototype screen, production views, references, notes and invariants."""
+        self.name = held.name if self.name == UNNAMED else self.name
+        self.scope = self.scope or held.scope
+        self.position_settings = self.position_settings or list(held.position_settings)
+        self.theme = self.theme or held.theme
+        self.prototype_screen = self.prototype_screen or dict(held.prototype_screen)
+        self.production_views = self.production_views or dict(held.production_views)
+        self.story_references = self.story_references.as_list() or held.story_references.as_list()
+        self.object_references = self.object_references.as_list() or held.object_references.as_list()
+        self.context.notes = self.context.notes or list(held.context.notes)
+        self.context.invariants = self.context.invariants or list(held.context.invariants)
+
+    @staticmethod
+    def _take_screen_facts_lacked(mine: Screen, theirs: Screen) -> None:
+        """Each fact of theirs that mine, the screen drawn again, lacks: its slug, layout and description, what the
+        story canvas draws it with (its view, state, prototype and image), and, for each of its controls theirs holds
+        too, in whichever region, its type, states and the field it is bound to."""
+        mine.slug, mine.layout = mine.slug or theirs.slug, mine.layout or theirs.layout
+        mine.description = mine.description or theirs.description
+        mine.view, mine.state = mine.view or theirs.view, mine.state or dict(theirs.state)
+        mine.prototype, mine.image = mine.prototype or theirs.prototype, mine.image or theirs.image
+        controls = SameNodes(control for region in theirs.regions for control in region.controls)
+        for control in (control for region in mine.regions for control in region.controls):
+            if (found := controls.of(control)) is not None:
+                control.control_type = control.control_type or found.control_type
+                control.states = control.states or list(found.states)
+                control.bound_field = control.bound_field or found.bound_field
 
     def _screens_also_in(self, held: "UxMap") -> list[tuple[Screen, Screen]]:
         """Each screen of this map with the screen held holds that it draws again (``SameNodes``)."""

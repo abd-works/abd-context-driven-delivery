@@ -7,6 +7,7 @@ from pathlib import Path
 from expects import be_none, equal, expect
 from mamba import before, context, description, it
 
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.markdown.nodes import MarkdownUxMap
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -100,3 +101,95 @@ with description("UX's formats") as self:
     with context("rendering onto a file the graph holds no map of"):
         with it("should hand the adapter no map"):
             expect(RenderRequest(Format("whiteboard"), previous="{}").written.held).to(be_none)
+
+
+def canvas_map() -> str:
+    """ux.json of a map that names what the story canvas draws its screens with: its theme, its prototype screen and its
+    production views, and Cart's view, state, prototype and image, with Cart's description and a control's states."""
+    ux_map = UxMap.create("Shop")
+    ux_map.scope = "Buy Books"
+    ux_map.theme = "shop-dark"
+    ux_map.prototype_screen = {"component": "screens/Prototype.tsx", "needs": ["screens/look.css"]}
+    ux_map.production_views = {"bundle": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"}
+    cart = Screen("Cart", 0)
+    cart.description = "The lines the customer is buying"
+    cart.view, cart.state = "CartScreen", {"lines": 2}
+    cart.prototype, cart.image = "screens/cart.dc.html", "screens/cart.png"
+    region = Region("Lines", 0)
+    quantity = Control("Quantity", 0)
+    quantity.control_type, quantity.states, quantity.bound_field = "number", ["empty", "full"], "line.quantity"
+    region.append_control(quantity)
+    cart.append_region(region)
+    ux_map.append_screen(cart)
+    return JsonUxMap.create().render(ux_map)
+
+
+_CANVAS_FACTS = ("shop-dark", {"component": "screens/Prototype.tsx", "needs": ["screens/look.css"]},
+                 {"bundle": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"})
+_SCREEN_FACTS = ("CartScreen", {"lines": 2}, "screens/cart.dc.html", "screens/cart.png", "The lines the customer is buying")
+
+
+def _canvas_facts(ux_map: UxMap) -> tuple:
+    return ux_map.theme, ux_map.prototype_screen, ux_map.production_views
+
+
+def _screen_facts(ux_map: UxMap) -> tuple:
+    cart = ux_map.find_screen("Cart")
+    return cart.view, cart.state, cart.prototype, cart.image, cart.description
+
+
+def _control_facts(ux_map: UxMap) -> tuple:
+    quantity = ux_map.find_screen("Cart").regions[0].controls[0]
+    return quantity.states, quantity.bound_field
+
+
+with description("UX's formats rendering a drawn map back over its ux.json") as self:
+    with before.all:
+        formats = Ux(fidelity="mockup").formats
+        self.json = canvas_map()
+        self.back = {}
+        for drawn_in in ("drawio", "whiteboard"):
+            drawn = formats.render(RenderRequest(Format(drawn_in), self.json, Format("json"))).content
+            self.back[drawn_in] = JsonUxMap.create().parse(formats.render(RenderRequest(Format("json"), drawn, Format(drawn_in))).content)
+        context_file = formats.render(RenderRequest(Format("markdown"), self.json, Format("json"))).content
+        self.back["markdown"] = JsonUxMap.create().parse(
+            formats.render(RenderRequest(Format("json"), context_file, Format("markdown"), previous=self.json)).content)
+
+    with context("drawn in drawio"):
+        with it("should keep the map's theme, prototype screen and production views"):
+            expect(_canvas_facts(self.back["drawio"])).to(equal(_CANVAS_FACTS))
+
+        with it("should keep the map's name and scope"):
+            expect((self.back["drawio"].name, self.back["drawio"].scope)).to(equal(("Shop", "Buy Books")))
+
+        with it("should keep each screen's view, state, prototype, image and description"):
+            expect(_screen_facts(self.back["drawio"])).to(equal(_SCREEN_FACTS))
+
+        with it("should keep each control's states and the field it is bound to"):
+            expect(_control_facts(self.back["drawio"])).to(equal((["empty", "full"], "line.quantity")))
+
+    with context("drawn in whiteboard"):
+        with it("should keep the map's theme, prototype screen and production views"):
+            expect(_canvas_facts(self.back["whiteboard"])).to(equal(_CANVAS_FACTS))
+
+        with it("should keep the map's name and scope"):
+            expect((self.back["whiteboard"].name, self.back["whiteboard"].scope)).to(equal(("Shop", "Buy Books")))
+
+        with it("should keep each screen's view, state, prototype, image and description"):
+            expect(_screen_facts(self.back["whiteboard"])).to(equal(_SCREEN_FACTS))
+
+        with it("should keep each control's states and the field it is bound to"):
+            expect(_control_facts(self.back["whiteboard"])).to(equal((["empty", "full"], "line.quantity")))
+
+    with context("drawn in markdown"):
+        with it("should keep the map's theme, prototype screen and production views"):
+            expect(_canvas_facts(self.back["markdown"])).to(equal(_CANVAS_FACTS))
+
+        with it("should keep the map's name and scope"):
+            expect((self.back["markdown"].name, self.back["markdown"].scope)).to(equal(("Shop", "Buy Books")))
+
+        with it("should keep each screen's view, state, prototype, image and description"):
+            expect(_screen_facts(self.back["markdown"])).to(equal(_SCREEN_FACTS))
+
+        with it("should keep each control's states and the field it is bound to"):
+            expect(_control_facts(self.back["markdown"])).to(equal((["empty", "full"], "line.quantity")))

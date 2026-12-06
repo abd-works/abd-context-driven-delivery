@@ -409,6 +409,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
     nav_component_type = DrawioNavComponent
     cli_timeout_seconds: float = _CLI_TIMEOUT_SECONDS
     map_file_suffixes = (".drawio",)
+    holds_whole_map = False
     not_a_map_failures = (UnreadableDrawio,)
 
     def reads_file(self, file: Path, text: str) -> bool:
