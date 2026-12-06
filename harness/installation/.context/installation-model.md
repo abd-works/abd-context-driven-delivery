@@ -15,6 +15,8 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 + target: InstallTarget
 + repo: Path
 + ide: str
++ commit: str
++ stale_guidance: str
 + layout: IdeLayout
 + path: Path
 + << composition >> record: InstallRecord
@@ -62,8 +64,10 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 + ide: str
 + path: Path
 + installed_files: list[str]
++ commit: str
 + saved: dict[str, Any]
 ----
++ written_from_another_commit_than(commit: str): str | None
 + track(written: Path): None
 + forget(relative: str): None
 + keep_existing(): None

@@ -246,6 +246,9 @@ def _switch_server_only(args: argparse.Namespace, installer: Installer, server: 
             print(line)
     print(f"language adapters: {len(installer.write_language_adapters())} written")
     _write_runtime_adapters(installer, server)
+    # A switch writes no command, skill or rule, so those written from an earlier commit now differ from the tools served.
+    if installer.stale_guidance:
+        print(installer.stale_guidance)
     return 0
 
 

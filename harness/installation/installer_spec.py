@@ -1,15 +1,18 @@
 """The installer's diagnose-install instructions, as a skill or an MCP client asks for them."""
 
+import shutil
 import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from harness.agent_tools.agent_tools import AgentInstructions, ToolsetReference
-from harness.installation.install_record import InstallRecord
+from harness.installation.ide_layout import IdeLayout
+from harness.installation.install_record import InstallRecord, LastInstall
+from harness.installation.install_target import InstallTarget
 from harness.installation.installer import Installer, InstallRun, ServerChannels, ServersNotRegistered, ToolsetInstallFailed
-from harness.installation.repository_toolsets import ToolsetUnloadable
+from harness.installation.repository_toolsets import RepositoryToolsets, ToolsetUnloadable
 from harness.mcp.cdd_home import RuntimeRecordUnreadable
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the cdd server does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
@@ -126,3 +129,73 @@ with description("the installer of a project whose config lists a guideline CDD 
         expect([each.notice for each in self.installer.guidelines_not_found()]).to(
             equal([f"{Path(self.installer.target.project) / '.context' / 'config.json'} lists the guideline cdd_web_domain_access, which CDD renamed cdd_architecture; write cdd_architecture in its place, or nothing of it is installed"])
         )
+
+
+_EARLIER = "1" * 40
+_LATER = "2" * 40
+
+
+def _repository_at(self, commit: str) -> None:
+    """A repository whose checkout has commit out, read from its .git files as git keeps them."""
+    (self.repo / ".git").mkdir(parents=True, exist_ok=True)
+    (self.repo / ".git" / "HEAD").write_text(f"{commit}\n", encoding="utf-8")
+
+
+with description("an IDE folder's commands, skills and rules once the repository it was installed from moves on"):
+    with before.each:
+        self.sandbox = Path(tempfile.mkdtemp(prefix="installer-stale-"))
+        self.repo = self.sandbox / "cdd"
+        self.folder = self.repo / ".claude"
+        self.folder.mkdir(parents=True)
+        target = InstallTarget(IdeLayout("Claude"), self.folder)
+        self.installer = Installer(target, RepositoryToolsets(self.repo), LastInstall(self.sandbox / InstallRecord.NAME))
+
+    with after.each:
+        shutil.rmtree(self.sandbox, ignore_errors=True)
+
+    with description("never installed into"):
+        with it("should say nothing, since no install wrote them"):
+            _repository_at(self, _LATER)
+            expect(self.installer.stale_guidance).to(equal(""))
+
+    with description("installed in full from the commit the repository has out"):
+        with before.each:
+            _repository_at(self, _EARLIER)
+            self.installer.record.commit = self.installer.commit
+            self.installer.record.save()
+
+        with it("should say nothing"):
+            expect(self.installer.stale_guidance).to(equal(""))
+
+        with description("after the repository moved on to a later commit, as a repin serves"):
+            with before.each:
+                _repository_at(self, _LATER)
+
+            with it("should name the folder whose commands, skills and rules keep the old text"):
+                expect(self.installer.stale_guidance).to(contain(str(self.folder), "commands, skills and rules"))
+
+            with it("should name the commit they were written from and the one the repository has out"):
+                expect(self.installer.stale_guidance).to(contain(_EARLIER[:9], _LATER[:9]))
+
+            with it("should say a plain install writes them again"):
+                expect(self.installer.stale_guidance).to(contain("python scripts/install.py"))
+
+    with description("installed by a CDD that kept no commit in the record"):
+        with it("should say they may keep old text, since nothing says which commit wrote them"):
+            _repository_at(self, _LATER)
+            self.installer.record.save()
+            InstallRecord(self.installer.target)._file.write({"ide": "Claude", "path": str(self.folder), "installed_files": []})
+            expect(self.installer.stale_guidance).to(contain("an earlier commit"))
+
+
+with description("an install record that adds to the last install"):
+    with it("should keep the commit the last full install was written from, so a refresh of two commands hides no stale text"):
+        folder = Path(tempfile.mkdtemp(prefix="installer-keep-commit-"))
+        record = InstallRecord(InstallTarget(IdeLayout("Claude"), folder))
+        record.commit = _EARLIER
+        record.save()
+        adding = InstallRecord(InstallTarget(IdeLayout("Claude"), folder))
+        adding.keep_existing()
+        adding.save()
+        expect(InstallRecord(InstallTarget(IdeLayout("Claude"), folder)).saved["commit"]).to(equal(_EARLIER))
+        shutil.rmtree(folder, ignore_errors=True)

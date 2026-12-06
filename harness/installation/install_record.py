@@ -19,6 +19,7 @@ _CHANNEL_FOLDERS = ("skills", "rules", "commands", "prompts", "agents")
 # Files an install updates in place and keeps across a clean: the MCP config and the diagnostics history.
 _KEPT_FILES = frozenset({IdeLayout.MCP_CONFIG_NAME, InstallDiagnostics.NAME})
 _INSTALLED_FILES = "installed_files"
+_COMMIT = "commit"
 
 
 class InstallRecordUnreadable(JsonFileUnreadable):
@@ -46,11 +47,22 @@ class InstallRecord:
         self.path = self.folder / self.NAME
         self._file = JsonFile(self.path, InstallRecordUnreadable)
         self.installed_files: list[str] = []
+        self.commit = ""
+        """The commit of the repository the last full install into the folder wrote its files from; empty before one."""
 
     @property
     def saved(self) -> dict[str, Any]:
         """What the file holds; empty before the first install into the folder."""
         return self._file.read()
+
+    def written_from_another_commit_than(self, commit: str) -> str | None:
+        """The commit the folder's files were written from, empty when the record keeps none, if it is not commit;
+        none when it is, or when nothing was installed into the folder."""
+        saved = self.saved
+        if not saved:
+            return None
+        written_from = saved.get(_COMMIT, "")
+        return None if written_from == commit else written_from
 
     def track(self, written: Path) -> None:
         """Add written, a file the install wrote under the folder, and save, so the file is known from now on."""
@@ -70,7 +82,9 @@ class InstallRecord:
 
     def keep_existing(self) -> None:
         """Start from the files the saved record lists that are still in the folder, for an install that adds to it."""
-        self.installed_files = [relative for relative in self.saved.get(_INSTALLED_FILES, []) if (self.folder / relative).is_file()]
+        saved = self.saved
+        self.installed_files = [relative for relative in saved.get(_INSTALLED_FILES, []) if (self.folder / relative).is_file()]
+        self.commit = saved.get(_COMMIT, "")
 
     def adopt(self, installed_files: list[str]) -> None:
         """Take installed_files as what the last install into the folder wrote, and save: the list an earlier CDD kept
@@ -79,7 +93,7 @@ class InstallRecord:
         self.save()
 
     def save(self) -> None:
-        self._file.write({"ide": self.ide, "path": str(self.folder), _INSTALLED_FILES: self.installed_files})
+        self._file.write({"ide": self.ide, "path": str(self.folder), _COMMIT: self.commit, _INSTALLED_FILES: self.installed_files})
 
     def remove_installed(self) -> list[str]:
         """Remove every file the saved record lists, and the folders that leaves empty; answer what was removed. A

@@ -282,3 +282,47 @@ with description("an Installer-only refresh asked of the install script"):
 
     with it("should refresh the Installer's own commands, leaving the rest of the last install in place"):
         expect(self.installer.self_installs).to(equal(1))
+
+
+class _PinnedServed:
+    """The code a lane serves, moved onto the checkout's current commit by a pin; it serves a checkout on disk after."""
+
+    def __init__(self) -> None:
+        self.home = type("Home", (), {"mode": "checkout", "PINNED": "pinned"})()
+
+    def pin(self) -> str:
+        return "running (pid 9, pinned C:/home/runtime)"
+
+
+class _PinnedServer:
+    def __init__(self) -> None:
+        self.served = _PinnedServed()
+
+
+class _StaleInstaller:
+    """The installer of a folder whose commands, skills and rules were written from an earlier commit than the pin's."""
+
+    def __init__(self, stale_guidance: str) -> None:
+        self.layout = FakeLayout(is_claude_code=False)
+        self.stale_guidance = stale_guidance
+
+    def write_language_adapters(self) -> list[Path]:
+        return []
+
+
+def _repin(installer: _StaleInstaller) -> str:
+    output = io.StringIO()
+    with redirect_stdout(output):
+        install._switch_server_only(install._parser().parse_args(["--pin-runtime"]), installer, _PinnedServer())
+    return output.getvalue()
+
+
+with description("a repin of a checkout whose commands, skills and rules were installed from an earlier commit"):
+    with it("should say they keep the old text, and how to write them again"):
+        expect(_repin(_StaleInstaller("commands, skills and rules in C:/cdd/.claude keep the text of commit 111"))).to(
+            contain("commands, skills and rules in C:/cdd/.claude keep the text of commit 111")
+        )
+
+    with description("installed from the commit it pins"):
+        with it("should say nothing of them"):
+            expect(_repin(_StaleInstaller(""))).not_to(contain("commands, skills and rules"))

@@ -21,6 +21,7 @@ from harness.annotations.annotation import annotation_kinds, noCatalog
 from harness.installation.destination import ChannelServer, Installation, RegisteredChannel
 from harness.installation.install_target import is_temporary
 from harness.installation.files import CommandInstallation, FileInstallation, RulesInstallation, SkillInstallation, command
+from harness.git.checkout import Checkout
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_diagnostics import Deployed, InstallDiagnosis
 from harness.installation.install_ignores import InstallIgnores
@@ -228,6 +229,9 @@ class InstallRun:
             # must not delete skills for toolsets not in this run.
             self._remove_skills_naming_missing_mcp()
         installer.record.prune_empty_skill_folders()
+        if self._replace and self._toolsets is None:
+            # Only a run of every toolset in place of the last install writes every file from this commit.
+            installer.record.commit = installer.commit
         installer.record.save()
         InstallIgnores(installer.path).write()
         installer.last_install.remember(installer.target)
@@ -375,6 +379,27 @@ class Installer:
     @property
     def ide(self) -> str:
         return self.target.layout.ide
+
+    @property
+    def commit(self) -> str:
+        """The commit the repository has out; empty for a folder that is no clone."""
+        checkout = Checkout(self.repo)
+        return checkout.facts.head_commit() if checkout.is_clone else ""
+
+    @property
+    def stale_guidance(self) -> str:
+        """What says the folder's commands, skills and rules were written from another commit than the one the
+        repository has out, as after a repin, which serves the new commit's tools and writes none of them; empty when
+        they were written from it, or nothing was installed into the folder."""
+        commit = self.commit
+        written_from = self.record.written_from_another_commit_than(commit)
+        if written_from is None:
+            return ""
+        earlier = f"commit {written_from[:9]}" if written_from else "an earlier commit"
+        return (
+            f"commands, skills and rules in {self.path} keep the text of {earlier}, not {commit[:9]} the cdd server now "
+            "runs; run a plain install (python scripts/install.py) to write them again"
+        )
 
 
     @command(name="clean")
