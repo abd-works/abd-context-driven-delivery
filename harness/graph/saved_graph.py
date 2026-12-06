@@ -658,13 +658,20 @@ class PracticeChanges:
 
     @classmethod
     def between(cls, before: SavedPractice, after: SavedPractice) -> PracticeChanges:
+        """The changes that make before what after is. A node's edges are its parts in order, such as a sub-epic's
+        stories, and a graph taking the changes adds each new edge after the edges it kept; so when the edges leaving a
+        node changed, the changes drop every edge it kept and hold all of them again in the order after holds them, and
+        a story renamed between two others stays between them."""
         nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
         edges = RecordChanges({edge.key: edge for edge in before.edges}, {edge.key: edge for edge in after.edges})
+        reordered = _parents_whose_edges_changed(before.edges, after.edges)
+        changed = {edge.key for edge in edges.changed}
+        kept_again = [edge.key for edge in before.edges if edge.parent in reordered and edge.key not in changed and edge.key not in edges.gone]
         return cls.from_fields(
             nodes.gone,
             nodes.changed,
-            [*edges.gone, *edges.replaced],
-            edges.changed,
+            [*edges.gone, *edges.replaced, *kept_again],
+            [edge for edge in after.edges if edge.key in changed or edge.parent in reordered],
             after.violations_changed_since(before, nodes),
             after.root_facts if after.root_facts != before.root_facts else None,
         )
@@ -694,6 +701,15 @@ class PracticeChanges:
     @property
     def is_empty(self) -> bool:
         return not (self.dropped_nodes or self.nodes or self.dropped_edges or self.edges or self.violations_by_node or self.root_facts is not None)
+
+
+def _parents_whose_edges_changed(before: list[Edge[str]], after: list[Edge[str]]) -> set[str]:
+    """The ids of the nodes whose edges leaving them, in order, are not the same after as before."""
+    leaving: dict[str, list[list[tuple]]] = {}
+    for side, edges in enumerate((before, after)):
+        for edge in edges:
+            leaving.setdefault(edge.parent, [[], []])[side].append((edge.key, edge.record))
+    return {parent for parent, (was, now) in leaving.items() if was != now}
 
 
 class RecordChanges:

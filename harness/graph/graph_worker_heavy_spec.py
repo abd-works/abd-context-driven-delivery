@@ -460,3 +460,41 @@ with description("a render's call that waits past the budget on the worker proce
 
     with it("should tell no one, since its thread only waited on the worker"):
         expect(self.told).to(equal([]))
+
+
+# Exploratory testing, quill-01: a worker's refresh answers only the edges it changed, and the server added the edge to
+# a renamed story after the edges it kept, so the story moved below its sibling and the next story map save wrote it there.
+_STORY_MAP = """# (E) Manage Orders <!-- id:ep-aaaa01 -->
+## (E) Place Orders <!-- id:ep-aaaa02 -->
+### (S) Customer --> Place Order <!-- id:st-aaaa03 -->
+### (S) Customer --> Cancel Order <!-- id:st-aaaa04 -->
+### (S) Customer --> Follow Order <!-- id:st-aaaa05 -->
+"""
+
+
+def _stories_of(graph: Graph, sub_epic: str) -> list[str]:
+    """The stories under sub_epic, in the order the graph's child list holds them."""
+    practice = graph.practices.named("stories")
+    parent = next(node for node in practice.reading.in_graph.nodes("SubEpic") if node.name == sub_epic)
+    return [edge.child.name for edge in graph.edges.from_parent("decomposedInto", parent)]
+
+
+with description("a story map's graph built for a chat's call"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / ".context").mkdir()
+        self.map = self.root / ".context" / "story-map.md"
+        self.map.write_text(_STORY_MAP, encoding="utf-8")
+        self.apart = Graph()
+        self.apart.load_working_copy(str(self.root), {"stories": "."}, force=True, call=_FROM_A_CHAT)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that is refreshed in a worker after the story between two others is renamed"):
+        with before.all:
+            self.map.write_text(_STORY_MAP.replace("Cancel Order", "Cancel Order By Hand"), encoding="utf-8")
+            self.apart.refresh([".context/story-map.md"], _FROM_A_CHAT)
+
+        with it("should hold the renamed story where the file writes it, between its siblings"):
+            expect(_stories_of(self.apart, "Place Orders")).to(equal(["Place Order", "Cancel Order By Hand", "Follow Order"]))
