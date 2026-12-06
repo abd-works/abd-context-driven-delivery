@@ -975,6 +975,25 @@ with description("a story map edited through its tools") as self:
         with it("should leave the file as it was"):
             expect(self.project.text(MAP_FILE)).to(equal(self.written))
 
+    # Exploratory testing, quill-03: a person gave a story, by hand, the name of a story under another sub-epic; the
+    # graph read the two as one, so show answered both with the first's identity and the edit refused with advice to
+    # show the map, which could not help.
+    with context("holding two stories a person gave one name by hand, under two sub-epics"):
+        with before.all:
+            self.project = StoryMapProject(ORDERS_MAP.replace("Refund Card Payment <!-- id:st-aaaa08", "Submit Order 1 <!-- id:st-aaaa08"))
+            self.written = self.project.text(MAP_FILE)
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
+            self.editing = _failure(lambda: self.project.call("story.edit_description", file=MAP_FILE, identity="st-aaaa03", description="Desc for submit."))
+
+        with it("should say on show that an edit is not saved, naming the name the two stories share and the two sub-epics"):
+            expect(self.shown["refusal"]).to(contain("two stories of .context/story-map.md are called Submit Order 1, under Take Orders and Pay For Orders", "rename one of them in the file"))
+
+        with it("should refuse an edit for the same reason"):
+            expect(lambda: _again(self.editing)).to(raise_error(StoryMapEditRefused, contain("two stories of .context/story-map.md are called Submit Order 1")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
     # Card e605f0e0bcc3: an edit changes the knowledge graph's nodes, and the save writes every file holding a changed
     # node. Scout-6 (94024ddb31e4): a story's name across the story map and its scenarios file.
     with context("whose story is renamed on the map, its scenarios file beside it"):

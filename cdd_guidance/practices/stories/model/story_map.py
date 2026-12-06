@@ -1557,8 +1557,9 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @property
     @data_field
     def refusal(self) -> str:
-        """Why an edit to it is not saved, such as a scenario file opened to be read; empty when edits are saved."""
-        return self.opened.refusal
+        """Why an edit to it is not saved, such as a scenario file opened to be read, or two of its stories a person
+        gave one name (``same_named_stories``); empty when edits are saved."""
+        return self.opened.refusal or next((self._called_alike(held, copy) for held, copy in self.same_named_stories), "")
 
     @mcp
     @agent_tool
@@ -1640,9 +1641,25 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
 
     def refuse_copied_identities(self, operation: str) -> None:
         """Refuse operation with StoryMapEditRefused when two parts of this map carry one identity, naming it and both
-        parts: an edit would reach only the first, and the graph reads the two as one node."""
+        parts: an edit would reach only the first, and the graph reads the two as one node. Two stories of one name are
+        refused for that name, since showing the map cannot part them."""
         for held, copy in self.copied_identities[:1]:
+            if (held, copy) in self.same_named_stories:
+                raise StoryMapEditRefused(self, operation, self._called_alike(held, copy))
             raise StoryMapEditRefused(self, operation, f"{held.identity} is on two parts of {self.file}, {held.name} and {copy.name}: show the map, which gives the copy an identity of its own, and repeat the edit")
+
+    @property
+    def same_named_stories(self) -> List[tuple]:
+        """Each two stories of this map that carry one identity because they carry one name, as (above, below): the
+        knowledge graph names a story by its file and its name, so it reads two stories a person gave one name as one
+        node, shown in both places with the first's identity, and the second's own identity is lost until one is
+        renamed in the file."""
+        return [(held, copy) for held, copy in self.copied_identities if isinstance(held, Story) and isinstance(copy, Story) and held.name == copy.name]
+
+    def _called_alike(self, held: "Story", copy: "Story") -> str:
+        """Why two stories called alike stop an edit, naming their name and the epics they sit under."""
+        return (f"two stories of {self.file} are called {held.name}, under {held.parent.name} and {copy.parent.name}: the knowledge graph "
+                f"names a story by its file and its name, so it reads them as one; rename one of them in the file")
 
     def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
         """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
