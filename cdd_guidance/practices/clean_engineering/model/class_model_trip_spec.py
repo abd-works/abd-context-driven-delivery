@@ -10,6 +10,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model import DrawIOCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.json.json_class_model import JsonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
@@ -41,6 +42,30 @@ def _card_height(drawing: str, name: str) -> float:
 # the constructor serves none. A member's name is written as each language spells it, so it is compared without case or
 # underscores.
 CART_CONCEPTS = [("Cart", ["customerid"]), ("Lines", ["lines", "add"]), ("Price", ["total"]), ("Placing the order", ["checkout"])]
+
+
+# A Route whose driver a person set apart from the Stops above it with an empty `//` line, so it serves no concept.
+ROUTE = """# Transport
+
+### **Route** <<Entity>>
+
+- **Stops.** The Route visits stops.
+- **Timing.** The Route takes time.
+
++ Route(van: str)
+------
+
+// Stops
++ stops: list[str]
++ add_stop(stop: str): None
+
+//
++ driver: str
+
+// Timing
++ minutes: int
+"""
+ROUTE_CONCEPTS = [("Stops", ["stops", "addstop"]), ("Timing", ["minutes"])]
 
 
 def _concepts_of(model, name: str) -> list:
@@ -191,6 +216,22 @@ with description("a class model rendered to markdown") as self:
         with it("should write the file as the person wrote it from its whiteboard, which draws no concept"):
             board = self.practice.render("whiteboard", self.written, source="markdown").content
             expect(self.practice.render("markdown", board, source="whiteboard").content).to(equal(self.written))
+
+    with context("whose member a person set apart under an empty concept line between two groups"):
+        with before.each:
+            self.written = ROUTE
+
+        with it("should read the member as serving no concept"):
+            expect(_concepts_of(MarkdownCleanEngineeringModel().parse(self.written), "Route")).to(equal(ROUTE_CONCEPTS))
+
+        with it("should hold the same concepts in each format read back"):
+            formats = ("drawio", "whiteboard", "json", "python", "typescript", "sketch")
+            held = {
+                name: _concepts_of(MarkdownCleanEngineeringModel().parse(self.practice.render(
+                    "markdown", self.practice.render(name, self.written, source="markdown").content, source=name).content), "Route")
+                for name in formats
+            }
+            expect(held).to(equal({name: ROUTE_CONCEPTS for name in formats}))
 
     with context("whose card was written before concepts, with its notes at the start of the line under their members"):
         with before.each:

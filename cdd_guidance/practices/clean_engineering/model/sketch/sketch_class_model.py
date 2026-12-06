@@ -256,7 +256,8 @@ class _SketchCards:
             self._current = None
             return index + 1
         if stripped.startswith("//") and self._current is not None and concept_in(stripped[2:]) is not None:
-            self._concept = self._current.concept_named(concept_in(stripped[2:]))
+            named = concept_in(stripped[2:])
+            self._concept = self._current.concept_named(named) if named else None
             return index + 1
         if stripped.startswith(("//", "#")):
             return index + 1

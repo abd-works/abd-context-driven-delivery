@@ -410,8 +410,8 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
             if operation is constructor or (contract and operation.name.startswith("_")):
                 continue
             previous = kept.operation_body(oclass.name, operation.name)
-            above = comments.above(operation.concept) if operation.concept not in (None, concept) else []
-            concept = operation.concept or concept
+            above = comments.above(operation.concept) if operation.concept is not concept else []
+            concept = operation.concept
             groups.append(above + self.render_operation(oclass, operation, previous))
         return groups
 

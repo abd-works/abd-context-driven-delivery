@@ -164,7 +164,9 @@ class ClassCard:
         for index, line in enumerate(lines):
             stripped = line.strip()
             if index in names_concepts:
-                concept, last = oclass.concept_named(stripped[len(NOTE):].strip()), None
+                # An empty `//` ends the concept above it: the members under it serve none.
+                named = stripped[len(NOTE):].strip()
+                concept, last = (oclass.concept_named(named) if named else None), None
                 continue
             if not stripped or stripped.startswith("#") or _DIVIDER.fullmatch(stripped):
                 continue

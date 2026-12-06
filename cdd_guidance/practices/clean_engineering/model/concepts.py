@@ -38,11 +38,16 @@ class ConceptComments:
         self.shown = serves_several_concepts(every_member)
 
     def above(self, concept: Optional[Concept]) -> List[str]:
-        """The comment naming concept, as its first member is written; none when the class writes no concepts."""
-        return [self._comment(f"{CONCEPT} {concept.name}")] if self.shown and concept is not None else []
+        """The comment naming concept, as its first member is written; for a member that serves none after one that
+        serves a concept, a `concept:` comment naming none, which ends the concept above it as an empty `//` line does
+        on a class card; none when the class writes no concepts."""
+        if not self.shown:
+            return []
+        return [self._comment(CONCEPT if concept is None else f"{CONCEPT} {concept.name}")]
 
     def lines(self, members: Iterable[Member], line_of: Callable[[Member], Sequence[str]]) -> List[str]:
-        """Each of members' lines, with the comment naming its concept above the first member of each concept."""
+        """Each of members' lines, with the comment naming its concept above the first member of each concept, and one
+        naming none above a member that serves none after one that serves a concept."""
         lines: List[str] = []
         current = None
         for member in members:
@@ -78,12 +83,12 @@ def concept_above(lines: Sequence[str], line: Optional[int], comment_mark: str) 
 
 def carried(named: Iterable[Tuple[Member, Optional[str]]]) -> List[Tuple[Member, str]]:
     """Each member with the name of the concept a comment above it names, else the one named for the member before it,
-    since a format writes the comment above the first member of each concept only; members before any concept carry
-    none."""
+    since a format writes the comment above the first member of each concept only; members before any concept, and
+    those under a comment that names none, carry none."""
     found: List[Tuple[Member, str]] = []
     current = ""
     for member, name in named:
-        current = name or current
+        current = current if name is None else name
         found.append((member, current))
     return found
 
