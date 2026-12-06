@@ -48,13 +48,19 @@ with description("the server channels of a process where no server installation 
         expect(lambda: ServerChannels().kinds).to(raise_error(ServersNotRegistered, contain("no server installation is registered")))
 
 
+def _written_skill_in(folder: Path) -> Path:
+    """One skill a last install wrote into folder."""
+    skill = folder / "skills" / "old-skill" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("the last install's skill", encoding="utf-8")
+    return skill
+
+
 def _folder_with_a_last_install(self) -> None:
     """An IDE folder holding one skill the last install wrote, listed in the folder's record."""
     self.folder = Path(tempfile.mkdtemp(prefix="installer-last-install-"))
     self.installer = Installer.create(ide="Claude", path=self.folder, repo=_REPO)
-    self.skill = self.folder / "skills" / "old-skill" / "SKILL.md"
-    self.skill.parent.mkdir(parents=True)
-    self.skill.write_text("the last install's skill", encoding="utf-8")
+    self.skill = _written_skill_in(self.folder)
     self.installer.record.track(self.skill)
 
 
@@ -199,3 +205,4 @@ with description("an install record that adds to the last install"):
         adding.save()
         expect(InstallRecord(InstallTarget(IdeLayout("Claude"), folder)).saved["commit"]).to(equal(_EARLIER))
         shutil.rmtree(folder, ignore_errors=True)
+

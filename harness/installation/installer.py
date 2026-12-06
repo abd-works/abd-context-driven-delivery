@@ -447,6 +447,8 @@ class Installer:
         such as a backlog item's children, is missing from it and the page fails; switching the server's code writes
         them first, then rebuilds its pages."""
         self.toolsets.ensure_import_path()
+        # The adapters add to what the last install wrote; a record started empty would forget its files and commit.
+        self.record.keep_existing()
         adapters = LanguageAdapters(self.target, self.record, self.toolsets)
         channel_toolsets = [ToolsetReference.of(toolset) for channel in SERVER_CHANNELS.kinds for toolset in channel.toolsets]
         for item in [*self.repository_toolsets(), *channel_toolsets]:
