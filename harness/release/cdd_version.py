@@ -105,9 +105,12 @@ class CddVersion:
         it, changing no file. A version already released is refused: run /version first.
         1. Analyse every change since the previous release before anything is tested: the commits since the latest
            release tag (`latest`) and what they changed, and every ticket in the board's Hardening column, each with its
-           stories, its scenarios, and the modules and tests its commits changed. Tell the person what each ticket
-           changed and what else those changes could affect, because hardening tests the changes and the areas they
-           reach, and a change nobody listed is a change nobody tests.
+           stories, its scenarios, and the modules and tests its commits changed. Find each ticket's commits by its name
+           and its subject in the commit messages, and read the code and tests they changed: a ticket's description file
+           and handoff say what was planned, not what was built, and a ticket judged from them can be left out of the
+           release with its code untested. Tell the person what each ticket changed and what else those changes could
+           affect, because hardening tests the changes and the areas they reach, and a change nobody listed is a change
+           nobody tests.
         2. Harden the release with the practice that holds the behaviour each change made: Stories hardening
            (`stories-hardening`) for a ticket whose behaviour is stories on the story map, with scenarios and story tests
            under `story_tests/`; BDD hardening (`bdd-hardening`) for behaviour that only a module's behaviour specs

@@ -8,8 +8,8 @@ The first round for this release is in `round-2026-11-27/`. It found 46 defects,
 
 The six tickets in the board's Hardening column, and what their changes reach. There are 911 commits since v1.2.1.
 
-- **In scope:** every-view-reads-the-knowledge-graph, comment-on-violations-and-tickets-from-the-board, group-members-by-concept-in-the-knowledge-graph, story-explorer-class-boxes-docked-below-with-examples.
-- **Out of scope:** sync-design-canvas-with-production (analysis only, no code) and ux-map-in-the-graph-s-json-format-rendered-whole-in-canvas-mode (implementation not started). They have nothing to test, and they leave Hardening before the release.
+- **In scope:** all six tickets: every-view-reads-the-knowledge-graph, comment-on-violations-and-tickets-from-the-board, group-members-by-concept-in-the-knowledge-graph, story-explorer-class-boxes-docked-below-with-examples, sync-design-canvas-with-production, and ux-map-in-the-graph-s-json-format-rendered-whole-in-canvas-mode.
+- Each ticket's scope is read from the commits that changed code, not from its description file. The two design canvas tickets carry about 100 commits since v1.2.1, mostly in `cdd_guidance/practices/ux/model/claude_design/` (39 files), `harness/graph/`, the Stories and Clean Engineering models, the render action, and the class-box story tests.
 
 ## 1. Board comments reach the right file and chat
 
@@ -59,3 +59,29 @@ The release steps also changed today (989ff0ba5).
 - On 2026-12-05 a fresh load of this repository's graph took 329 seconds.
 - The graph holds about 41,700 Clean Engineering nodes and 17,400 BDD nodes.
 - No tier holds a time budget for opening the board or a file. `slow-call.spec.ts` checks only that a slow call shows progress.
+
+## 7. The design canvas is built from the story tests, fixtures and production code, and follows their changes
+
+**Ticket:** sync-design-canvas-with-production.
+**Practice:** Stories hardening (the canvas plays the stories' scenarios) and BDD hardening (the render pipeline's specs).
+**Evidence:** these commits added each stage of the pipeline, in `cdd_guidance/practices/ux/model/claude_design/`:
+- **Fixtures from the story code.** The render builds the active pattern's fixtures bundle from the story tests into `project/fixtures/canvas-fixtures.js`, and stops with *FixturesNotBuilt* when it cannot be built (`project_story_canvas.py`).
+- **Screens on those fixtures.** Each screen loads the scenario's fixture and hands its markup every object the scenario bound (`fixture_screen.py`, `story_screen.py`).
+- **Production views on the canvas.** A screen can mount the product's own production view, bundled with esbuild, with a React shim, `fetch` answered by the project's `canvasRoutes` running the domain operation on the fixture's objects, and the product's CSS scoped to the screen's frame (`mounted_view.py`, `mounted_view/`).
+- **Files traced to production.** Every file a version's screens load is copied into the version and traced back to the product's code (`screen_sources.py`, `screen_files.py`, the rule `screen-files-from-production`).
+- **Values checked before publishing.** The screen walk renders each screen at every step group and looks for every value the steps name; publishing a version is refused over a miss the person has not accepted (`screen_walk.py`).
+- **Changes followed.** A UX map link to a step that was reworded or moved is re-linked by identity, kept as stale, or dropped, and reported (commit 6f29ac682, *SliceLinks*). Each change renders into the working version, or a new version copied from the last published one.
+
+Most of this is covered by its own specs, including heavy ones (`mounted_view_heavy_spec.py`, `screen_walk_heavy_spec.py`, `project_story_canvas_heavy_spec.py`). Nobody has tested the whole chain as a person uses it: change a story test, an example table, a fixture or a production view, render again, and check that the canvas shows the change, keeps what it should, and refuses to publish what it cannot show. Five of these commits are from 2026-12-05.
+
+## 8. The UX map lives in the graph's JSON format and renders a whole canvas with no project script
+
+**Ticket:** ux-map-in-the-graph-s-json-format-rendered-whole-in-canvas-mode.
+**Practice:** BDD hardening.
+**Evidence:**
+- `ux.json` can be the UX map's slice of the knowledge graph, and the canvas carries the graph in its own folder (0848c2b54).
+- The map names what its screens are drawn with as facts on the graph: `theme`, `prototype_screen` and `production_views` on the map, and `view` on a screen (*CanvasConfiguration*, 1a4b82826).
+- `ux.render_story_canvas` renders any project's canvas through MCP on the session's graph, and the project script `mockup.py` became the UX map `mockup.json` (1a4b82826, e10975918).
+- Board comments on a design canvas are answered through the graph (4acea8442, b8e14cd2b).
+
+The ticket's handoff says it was left in Implementation, so its scenarios and story tests may be thin. A project that never had a script, one whose map lacks one of these facts, and a map edited while the canvas is open have not been tried.
