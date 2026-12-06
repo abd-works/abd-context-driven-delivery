@@ -642,13 +642,13 @@ with description("an agent toolset") as self:
                     expect(text).to(contain("--self"))
                     expect(InstalledTree(self.tree).skill_path("install")).to(equal(None))
 
-                with it("should write a clean slash command with a shell invoke tail"):
+                with it("should write a clean slash command that runs the clean script with the Python that installed it"):
                     path = InstalledTree(self.tree).command_path("clean")
                     expect(path is not None).to(equal(True))
                     text = path.read_text(encoding="utf-8")
+                    script = HomePath(_REPO_ROOT / "scripts" / "clean.py")
                     expect(text).to(contain("Shell tool"))
-                    expect(text).to(contain(f"{Path(sys.executable).as_posix()} -c"))
-                    expect(text).to(contain(".clean()"))
+                    expect(text).to(contain(f"{Path(sys.executable).as_posix()} {script.shell_argument}"))
 
                 with it("should run the install script with the Python that installed it, not whatever python is first on PATH"):
                     text = InstalledTree(self.tree).command_path("install").read_text(encoding="utf-8")
