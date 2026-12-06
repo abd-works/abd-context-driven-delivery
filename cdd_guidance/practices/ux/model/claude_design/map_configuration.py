@@ -16,6 +16,7 @@ one (``Screen.view``):
   (*MountedViewMarkup*).
 
 Facts that cannot draw the canvas as they are written stop the render with *CanvasFactsUnusable*, naming them: a
+prototype screen that names no component, a
 prototype that needs a file in the folder the production views are bundled into, or a screen that names a view on a
 map that names no production views to mount it from.
 
@@ -56,7 +57,11 @@ class CanvasConfiguration:
         fact = self.ux_map.prototype_screen
         if not fact:
             return None
-        files = ScreenFiles(component=self._path(fact["file"]) if fact.get("file") else None,
+        if not fact.get("component"):
+            raise CanvasFactsUnusable(
+                "The UX map's (ux.json) prototype_screen names no component: name the component the prototype's .dc.html "
+                "is drawn under (its dc-import name), then render again.")
+        files =ScreenFiles(component=self._path(fact["file"]) if fact.get("file") else None,
                             needs={target: self._path(source) for target, source in (fact.get("needs") or {}).items()},
                             dropped=tuple(fact.get("dropped") or ()))
         markup = PortedCanvasMarkup(fact["component"], fact.get("head", ""), dict(fact.get("attributes") or {}),

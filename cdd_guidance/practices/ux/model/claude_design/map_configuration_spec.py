@@ -54,3 +54,8 @@ with description("a UX map's canvas facts") as self:
         with it("should stop it too when the map names no prototype screen, rather than leaving the screen off the canvas"):
             bare = configuration(view="CartScreen")
             expect(lambda: bare.screens(placed())).to(raise_error(CanvasFactsUnusable, contain("view-cart", "production_views")))
+
+    with context("whose prototype screen names no component"):
+        with it("should stop the render, naming ux.json, the prototype_screen fact and its missing component"):
+            unnamed = configuration({"file": "prototype/plan-card.dc.html"})
+            expect(lambda: unnamed.prototype_screen).to(raise_error(CanvasFactsUnusable, contain("ux.json", "prototype_screen", "component")))
