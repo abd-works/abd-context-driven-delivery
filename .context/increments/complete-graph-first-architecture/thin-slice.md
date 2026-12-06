@@ -6,19 +6,20 @@
 
 **Stories in this increment:**
 
-- *Sort Input Into Guideline Sections*
+- *Organise Context Into Guideline*
 - *Define Guideline Schema*
 - *Generate Rule Markdown*
 - *Declare Guideline Formats*
 - *Write Rule Code*
 - *Write Guideline Code*
 - *Write Model Code*
+- *Define Practice Guideline Schema*
 - *Add Fidelities To Practice*
 - *Nest Rules And Guidelines Under Fidelity*
-- *Write Skills And Markdown*
+- *Write Skills, Actions, Rules And Commands*
 - *Register MCP Tools*
 - *Generate Typesafe Wrappers*
-- *Install UI Components*
+- *Generate UI Components*
 - *Install Generic Dummy Example*
 - *Install Real Example Across Practices*
 - *Generate Generic Dummy Stories*

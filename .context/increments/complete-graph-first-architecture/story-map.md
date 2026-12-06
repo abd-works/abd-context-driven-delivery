@@ -1,8 +1,8 @@
 # Story Map — Complete Graph-First Architecture
 
 # (E) Build Guideline
-## (E) Define Guideline From Input
-### (S) Person --> Sort Input Into Guideline Sections
+## (E) Define Guideline Content
+### (S) Person --> Organise Context Into Guideline
 ### (S) Person --> Define Guideline Schema
 ### (S) Person --> Generate Rule Markdown
 ### (S) Person --> Declare Guideline Formats
@@ -10,17 +10,17 @@
 ### (S) Person --> Write Rule Code
 ### (S) Person --> Write Guideline Code
 ### (S) Person --> Write Model Code
-## (E) Specialise Practice Guideline
+## (E) Define Practice Guideline Content
+### (S) Person --> Define Practice Guideline Schema
 ### (S) Person --> Add Fidelities To Practice
 ### (S) Person --> Nest Rules And Guidelines Under Fidelity
 
 # (E) Install Guideline
-## (E) Install Agent Instructions
-### (S) Installer --> Write Skills And Markdown
+## (E) Install Guideline Artifacts
+### (S) Installer --> Write Skills, Actions, Rules And Commands
 ### (S) Installer --> Register MCP Tools
-## (E) Install Typed Access
 ### (S) Installer --> Generate Typesafe Wrappers
-### (S) Installer --> Install UI Components
+### (S) Installer --> Generate UI Components
 ## (E) Prove Install With Examples
 ### (S) Installer --> Install Generic Dummy Example
 ### (S) Installer --> Install Real Example Across Practices
