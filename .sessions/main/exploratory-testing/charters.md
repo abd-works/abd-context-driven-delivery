@@ -50,5 +50,6 @@ Each fixer works on its own branch, `hardening/<area>`, in a worktree at `C:\dev
 | Lathe | `cdd_guidance/practices/ux/`, `harness/design_canvas/`, the LERN pattern's claude_design fixtures, except the class boxes | `design-canvas` | 7, 8 |
 | Rivet | the story explorer's class boxes (dock, ClassCards, box width, Language/Examples/Model and their example filtering) and their story tests; added 2026-12-05 so Pike's seven defects run beside Lathe's | `story-explorer` | 4 |
 | Tenon | the Stories practice's story map readers, writers and identities; `render.answer_board_comment`; added 2026-12-05 to take ember-05, quill-01, quill-02 and wren-06 off Forge | `story-map-and-comments` | 1, 2 |
+| Gimlet | the UX map's format readers and writers (ux.json, draw.io, whiteboard, markdown) and the canvas facts they carry; added 2026-12-05 to take wren-05 off Lathe | `ux-map-formats` | 8 |
 | Anvil | `space/kanban/` (board, Files app, story explorer and their apps), `space/session/` | `board-and-apps` | 1, 4, 6 (board and Files app) |
 | Chisel | `harness/installation/`, `harness/release/`, `scripts/` | `install-and-release` | 5 |
