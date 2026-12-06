@@ -403,6 +403,7 @@ export class FilesPage {
     this.store.change(() => ({ openPath: path, file: null, openAnchor: anchor }))
     // A .drawio file shows in the draw.io editor beside the file list, which reads the file itself.
     if (isDrawio(path)) return this.stopRefreshing()
+    if (!isWhiteboard(path)) await this.showSource(path)
     await this.refreshOpen()
   }
 
@@ -422,12 +423,24 @@ export class FilesPage {
       const { rules, crossFile } = this.state.reads
       const file = this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
       if (this.state.openPath !== path) return
-      this.store.change(() => ({ file, problem: '' }))
+      this.store.change(() => ({ file, problem: '', isReadingFolds: false }))
       if (file) this.notices.fixes.showMissingLinksOf(file)
       if (file?.comments.some(comment => comment.state === 'sent')) this.refreshTimer = setTimeout(() => void this.refreshOpen(), SENT_REFRESH_MILLISECONDS)
     } catch (failure) {
-      this.store.change(() => ({ problem: `${path} did not open: ${reasonOf(failure)}` }))
+      this.store.change(() => ({ problem: `${path} did not open: ${reasonOf(failure)}`, isReadingFolds: false }))
       this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} in the Files app, calling session.file`, { isShownOnPage: true, kind: 'file_display' })
+    }
+  }
+
+  // A file just opened shows its source first, which needs no graph, while its folds and rules are read from the
+  // session's graph, which a session with no saved graph reads first (ryder-06). A source that does not read shows
+  // nothing here: the read of the whole file that follows fails the same way and says why.
+  private async showSource(path: string): Promise<void> {
+    try {
+      const source = await this.callouts.source(path)
+      if (this.state.openPath === path && source) this.store.change(() => ({ file: source, isReadingFolds: true }))
+    } catch {
+      return
     }
   }
 

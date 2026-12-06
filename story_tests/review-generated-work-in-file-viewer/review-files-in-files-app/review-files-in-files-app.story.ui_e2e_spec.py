@@ -6,7 +6,10 @@ running from a folder of its own, and the page on a throwaway project; and opene
 Scenarios: review_files_in_files_app_story.test.md, each example named another project or a plain folder. The Python tiers replay the
 rest from review-files-in-files-app.story.shared.py, and the page's own specs hold what only the page shows."""
 
+import json
 import sys
+import time
+import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -31,14 +34,18 @@ from files_app_browser import (
     drawio_editor,
     folders_opened_to,
     lines_in_order,
+    settled,
 )
-from space.kanban.graph_view_examples import CHECKOUT_FLOW
+from space.kanban.graph_view_examples import BOARD_CODE, CHECKOUT_FLOW
 
 STORY_MAP_FIDELITIES = "stories-story-map"
 CODE_FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
 # Interaction: the first line of the project's ticket.py; the CDD checkout's own space/kanban/ticket.py opens with its
 # docstring.
 TICKET_FIRST_LINE = "class Ticket:"
+# The most a person waits for a file's source once a link opens it, whether or not the session has read its graph,
+# which with no saved graph takes minutes on a large repository (ryder-06).
+SOURCE_SHOWN_SECONDS = 3
 
 
 def listed(page, path: str):
@@ -119,3 +126,39 @@ with description("Review Files In Files App") as self:
 
             with it("Then the file bar lists .context/plain-work-sketch.md and .context/story-map.md"):
                 expect(sorted(self.page.locator("button.file-entry").evaluate_all("entries => entries.map(entry => entry.title)"))).to(equal([PLAIN_SKETCH, PLAIN_MAP]))
+
+
+def _opened_on(stack, path: str, asked: list):
+    """A page on checkout-flow's files opened on path, as a link naming the file opens it, keeping whether each read of
+    the file it posts asks for its folds, in the order posted."""
+    page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
+    page.on("request", lambda request: asked.append(json.loads(request.post_data or "{}").get("folds")) if request.method == "POST" and request.url.endswith("/file") else None)
+    query = urllib.parse.urlencode({"files": CHECKOUT_FLOW.name, "fidelity": CODE_FIDELITIES, "project": str(stack.project), "file": path})
+    page.goto(f"http://127.0.0.1:{stack.port}/?{query}")
+    return page
+
+
+with description("Story: View File In Source View, Scenario: Show the source before its folds") as self:
+    with before.all:
+        self.stack = FilesStack()
+        self.asked: list = []
+        self.had_saved_graph = (self.stack.project / ".sessions" / CHECKOUT_FLOW.name / "graph.json").is_file()
+        started = time.monotonic()
+        self.page = _opened_on(self.stack, BOARD_CODE, self.asked)
+        self.page.locator(".view-lines .view-line").first.wait_for(timeout=SHOWN_MILLISECONDS)
+        self.seconds = time.monotonic() - started
+        settled(lambda: list(self.asked), lambda asked: len(asked) >= 2)
+        self.reading = settled(lambda: self.page.locator(".reading-folds").count(), lambda count: count == 0)
+
+    with after.all:
+        self.page.close()
+        self.stack.close()
+
+    with it("Then the source view shows board.py within 3 seconds, on a session with no saved graph"):
+        expect((self.had_saved_graph, self.seconds < SOURCE_SHOWN_SECONDS)).to(equal((False, True)))
+
+    with it("And its source is asked for before its folds"):
+        expect(self.asked[:2]).to(equal([False, True]))
+
+    with it("And it stops saying it is reading the folds once they arrive"):
+        expect(self.reading).to(equal(0))

@@ -424,6 +424,7 @@ function OpenFileView({ page }: { page: FilesPage }) {
   return (
     <section className="open-file" aria-label={state.file.path}>
       <CommentToolbarView page={page} file={state.file} />
+      {state.isReadingFolds ? <p className="files-note reading-folds">Reading the folds of {state.file.path} from the session's graph…</p> : null}
       {isOneOfSeveral ? <OpenFilesBarView page={page} /> : null}
       {isOneOfSeveral ? <OpenFileHeadView page={page} path={state.file.path} /> : null}
       {page.openFiles.isCollapsed(state.file.path) ? null : (

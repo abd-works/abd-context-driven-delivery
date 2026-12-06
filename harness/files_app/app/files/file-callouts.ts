@@ -38,6 +38,13 @@ export class FileCallouts {
     return fileAnswered(await this.session.file(path, rules, crossFile, true, paths, chosen))
   }
 
+  // The file at path with no folds and no rules: its text, comments and the chat's changes, which never wait on the
+  // session's graph, so the page shows the source while the folds are read.
+  async source(path: string): Promise<SessionFileData | null> {
+    const { paths, nodeFilter: chosen } = this.filters
+    return fileAnswered(await this.session.file(path, false, false, false, paths, chosen))
+  }
+
   // The callouts of the file at path, read as the open file is read, which a section opened in place shows on its lines.
   async in(path: string): Promise<SourceCallout[]> {
     const { rules, crossFile } = this.store.state.reads
