@@ -21,16 +21,21 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Dict, Optional
 
-from cdd_guidance.practices.ux.model.claude_design.mounted_view import MountedViewBundle, MountedViewMarkup
+from cdd_guidance.practices.ux.model.claude_design.mounted_view import DESIGN_SYSTEMS_FOLDER, MountedViewBundle, MountedViewMarkup
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 
 # The StoryScreen fields a prototype screen fact may set beside its markup.
 _SCREEN_FIELDS = ("root_class", "width", "height")
+
+
+class CanvasFactsUnusable(ValueError):
+    """The UX map's canvas facts cannot draw the canvas as they are written, so the render stops before writing a
+    version, naming the facts and how to mend them in ux.json."""
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,7 @@ class CanvasConfiguration:
         """placed, the screens of the map placed at their positions, each that names a production view mounting it in
         place of the prototype; a screen that names none is left out when the map names no prototype screen."""
         bundle = self.production_views
+        self._check_folders_apart(bundle)
         views = {screen.slug: screen.view for screen in self.ux_map.screens if screen.view}
         found: Dict[str, StoryScreen] = {}
         for slug, screen in placed.items():
@@ -83,6 +89,21 @@ class CanvasConfiguration:
                 continue
             found[slug] = screen
         return found
+
+    def _check_folders_apart(self, bundle: Optional[MountedViewBundle]) -> None:
+        """Stop when a file or folder the prototype screen needs is copied into the folder the production views are
+        bundled into, or holds it: the two would share it, and screen-sources.json could trace only one of them."""
+        if bundle is None:
+            return
+        built = PurePosixPath(DESIGN_SYSTEMS_FOLDER, bundle.folder)
+        for target in (self.ux_map.prototype_screen.get("needs") or {}):
+            needed = PurePosixPath(target)
+            if needed == built or built in needed.parents or needed in built.parents:
+                raise CanvasFactsUnusable(
+                    f"The UX map's (ux.json) prototype_screen needs {target}, which shares {built} with the production_views "
+                    f"bundle (folder {bundle.folder!r}): the canvas version would mix the prototype's files with the bundle. "
+                    f"Copy the prototype's files to a folder of their own in needs, or give production_views another folder, "
+                    f"then render again.")
 
     def _path(self, written: str) -> Path:
         return self.project_root / written
