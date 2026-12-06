@@ -19,6 +19,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     ProjectRootNotAbsolute,
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
+    UxMapDrawsNoScreen,
     UxMapNotFound,
     UxMapUnreadable,
 )
@@ -374,6 +375,7 @@ with description("a project's story canvas rendered in one call") as self:
             (self.root / "ux" / "ux.json").unlink()
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
                 raise_error(UxMapNotFound, contain(str(self.root / "ux" / "ux.json"))))
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).not_to(raise_error(UxMapNotFound, contain("holding {}")))
 
     with context("when the project's ux.json is empty"):
         with it("should stop with UxMapUnreadable, naming the file"):
@@ -382,13 +384,16 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
 
     with context("when the UX map holds no screens"):
-        with it("should name no screen as missing its screenshot, since there is none"):
-            write(self.root, "ux/ux.json", json.dumps({"name": "Shop screens", "screens": []}))
-            expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).not_to(contain("no screenshot"))
-
-        with it("should say in the summary that no story has a screen"):
+        with it("should stop with UxMapDrawsNoScreen before starting a version, naming the file and the missing screens"):
             write(self.root, "ux/ux.json", "{}")
-            expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
+                raise_error(UxMapDrawsNoScreen, contain(str(self.root / "ux" / "ux.json"), "holds no screen")))
+            expect((self.root / "ux" / "design-canvas").exists()).to(be_false)
+
+    with context("when the UX map's screens name nothing to draw them with, as a map an old project script drew from"):
+        with it("should stop with UxMapDrawsNoScreen, naming the prototype_screen and production_views it lacks"):
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
+                raise_error(UxMapDrawsNoScreen, contain("prototype_screen", "production_views", "mockup.json")))
 
     with context("when the project's root is a relative path"):
         with it("should stop with ProjectRootNotAbsolute before building anything, naming the root"):

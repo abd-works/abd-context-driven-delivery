@@ -6,7 +6,7 @@ format.
 1. reads the story map from the session's knowledge graph (*StoryCanvasGraph*), its Stories nodes with the screens each
    is shown on, the classes its steps name and invoke and the examples they observe, and the UX map
    (``<ux root>/ux.json``) as the UX reading keeps it, or followed from its nodes when it is the graph's slice, stopping with *UxMapNotFound* or *UxMapUnreadable*, naming the file, when it is missing
-   or is not a JSON object;
+   or is not a JSON object, and with *UxMapDrawsNoScreen*, naming what the map lacks, when it draws no screen;
 2. takes the working version of the UX root's design canvas (``CanvasVersions.working()``), the latest while it is
    unpublished, else a new one copied from it, or the latest itself when ``versions.json`` keeps one canvas
    (``"keep_one": true``);
@@ -104,6 +104,12 @@ class UxMapUnreadable(ValueError):
     """The UX practice's ux.json is there but is not a UX map's JSON."""
 
 
+class UxMapDrawsNoScreen(ValueError):
+    """The UX map draws no screen: it holds none, or names nothing to draw them with, or places none at a state. A
+    canvas with no screen shows the story map alone, which reads as a design that is not there, so nothing is
+    rendered."""
+
+
 class NoCanvasFixtures:
     """The fixtures builder of a session that overlays no pattern able to build canvas fixtures: building stops."""
 
@@ -176,9 +182,6 @@ class RenderedStoryCanvas:
         lines = [f"Rendered {len(self.files)} canvas files into {self.version.folder}.",
                  f"Walk: {self.walk_file} ({len(self.walk.misses)} value(s) the screens leave out or action(s) that leave the screen as it was)."]
         lines += [f"  - {miss}" for miss in self.walk.misses]
-        if not self.ux_map.screens:
-            lines.append("The UX map links no screen to a story, so the story map shows no thumbnails and the explorer plays no "
-                         "screens: generate the UX map's screens, or link each story to its screen in ux.json, then render again.")
         if self.unshot:
             lines.append(f"{len(self.unshot)} screen(s) have no screenshot in this version, so their thumbnails read No screenshot; keep "
                          f"each screenshot beside ux.json under the path the UX map names and render again, which copies it into the version:")
@@ -245,6 +248,9 @@ class ProjectStoryCanvas:
         story_map = self.story_graph.drawn_on(StoryMap())
         ux_map = self.ux_map()
         handed = screens if screens is not None else self._configured(ux_map)
+        if not handed:
+            raise UxMapDrawsNoScreen(f"The UX map ({self._ux_map_file}) draws no screen, so the canvas is not rendered: "
+                                     f"{self._why_no_screen(ux_map)} Then render again.")
         screens = {slug: self._themed(screen, ux_map.theme) for slug, screen in handed.items()}
         self._check_on_ux_map(screens, ux_map)
         versions = CanvasVersions.in_practice_root(self.ux_root, self.scope)
@@ -429,13 +435,23 @@ class ProjectStoryCanvas:
         file = self._ux_map_file
         if not file.is_file():
             raise UxMapNotFound(f"{file} is not there: the story canvas draws each story's screen from the UX map. Generate the UX "
-                                "practice's map first, or write a ux.json holding {} to draw the story map with no screens.")
+                                "practice's map first, then render again.")
         reading = self.graph.practices.named("ux").reading
         try:
             held = reading.maps.of(self._ux_file_in_graph)
         except reading.not_a_map_failures as unreadable:
             raise UxMapUnreadable(f"{file} is not a UX map's JSON ({unreadable}); mend it, then render again.") from unreadable
         return held if held is not None else UxGraphSlice(self.graph).ux_map_of(self._ux_file_in_graph)
+
+    @staticmethod
+    def _why_no_screen(ux_map: UxMap) -> str:
+        """What the UX map lacks to draw a screen: screens, something to draw them with, or a state to place them at."""
+        if not ux_map.screens:
+            return "it holds no screen. Generate the UX map's screens, each linked to the stories it shows."
+        if not ux_map.prototype_screen and not any(screen.view for screen in ux_map.screens):
+            return ("it names no prototype_screen to draw a story's screen with, and no screen names a view of its "
+                    "production_views to mount. Name them on the map as templates/claude_design/mockup.json does.")
+        return "no screen keeps a state its stories' steps place it at. Give each screen its state or step_states."
 
     def _check_on_ux_map(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         slugs = {screen.slug for screen in ux_map.screens}
