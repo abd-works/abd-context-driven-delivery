@@ -615,6 +615,25 @@ function colTemplate(layout: ColumnLayout, widths: ReadonlyMap<string, number>):
   return sized.map((width) => (width === undefined ? 'minmax(max-content, auto)' : `${Math.round(width)}px`)).join(' ');
 }
 
+// The epic and sub-epic rows stay at the top of the canvas while it scrolls down, the sub-epic row just under the epic
+// row; the epic row's height, which changes with names and folds, is kept in --epic-row-height on the grid.
+function useStickySubEpicRow() {
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const tallest = Math.max(0, ...[...grid.querySelectorAll<HTMLElement>('.epic-lane')].map((lane) => lane.offsetHeight));
+      grid.style.setProperty('--epic-row-height', `${tallest}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return gridRef;
+}
+
 // The epics, sub-epics and increments the person folded, and the widths they dragged nodes to: how the page is
 // looked at, never part of the map.
 function useFoldsAndWidths() {
@@ -726,6 +745,7 @@ export function StoryHierarchyView({
   onOpenFile,
 }: StoryHierarchyViewProps) {
   const { folded, toggleFold, foldOnly, unfold, widths, setWidth } = useFoldsAndWidths();
+  const gridRef = useStickySubEpicRow();
   const increments = map.incrementsOnPage;
   // Focusing an increment unfolds it, folds every other increment, Unassigned among them, and folds each epic and
   // sub-epic that holds none of the stories it delivers, so only its own stories are left to read.
@@ -933,6 +953,7 @@ export function StoryHierarchyView({
      *   5 + 2*i+1 → Increment i story cards
      */
     <div
+      ref={gridRef}
       className={`story-hierarchy-view${hugTitles ? ' hug-titles' : ''}`}
       style={{
         display: 'grid',

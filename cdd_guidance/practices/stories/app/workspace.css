@@ -1259,7 +1259,11 @@ body {
    width of its name, an increment folds up to its name bar, Hug Titles sizes
    every column to the names above it, and a node's right edge drags its
    column to a width. None of it changes the map. */
-.epic-lane, .sub-epic-lane, .story-cell { position: relative; }
+.story-cell { position: relative; }
+/* The epic and sub-epic rows stay at the top of the canvas while it scrolls down, above the cards scrolling under them,
+   so a person always sees which epic and sub-epic a card belongs to. */
+.epic-lane { position: sticky; top: 0; z-index: 20; }
+.sub-epic-lane { position: sticky; top: calc(var(--epic-row-height, 0px) + var(--row-gap)); z-index: 19; }
 .col-resize {
   position: absolute;
   top: 0;
