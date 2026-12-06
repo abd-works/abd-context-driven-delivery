@@ -227,11 +227,19 @@ class _RepinnedMcpInstallation:
 
 
 class _RecordingInstaller:
+    """An installer of the Claude folder of another project, recording what it was asked."""
+
+    ide = "Claude"
+    path = Path("C:/projects/other-project/.claude")
+
     def __init__(self, calls: list[str]) -> None:
         self._calls = calls
 
     def install(self, replace: bool = True) -> None:
         self._calls.append("install")
+
+    def install_self(self) -> None:
+        self._calls.append("install self")
 
 
 with description("a plain install that moves the server onto the checkout's commit"):
@@ -260,6 +268,9 @@ with description("the install command"):
 class FakeFullInstaller:
     """An installer that records how its Installer-only refresh was asked for, and has no whole install to run, which
     would replace the last one."""
+
+    ide = "Claude"
+    path = Path("C:/cdd/.claude")
 
     def __init__(self) -> None:
         self.self_installs = 0
@@ -326,3 +337,23 @@ with description("a repin of a checkout whose commands, skills and rules were in
     with description("installed from the commit it pins"):
         with it("should say nothing of them"):
             expect(_repin(_StaleInstaller(""))).not_to(contain("commands, skills and rules"))
+
+
+def _installed_output(args: argparse.Namespace) -> str:
+    server = _RepinnedMcpInstallation()
+    output = io.StringIO()
+    with redirect_stdout(output):
+        install._install_toolsets(args, _RecordingInstaller(server.calls), server)
+    return output.getvalue()
+
+
+with description("the lines an install prints"):
+    with description("of a full install"):
+        with it("should name the IDE and the folder it wrote into, so an install into the wrong project is seen at once"):
+            expect(_installed_output(install._parser().parse_args([]))).to(
+                contain(f"installed for Claude into {Path('C:/projects/other-project/.claude')}")
+            )
+
+    with description("of an Installer-only refresh"):
+        with it("should name the IDE and the folder it wrote into as well"):
+            expect(_installed_output(_self_install())).to(contain(f"installed for Claude into {Path('C:/projects/other-project/.claude')}"))

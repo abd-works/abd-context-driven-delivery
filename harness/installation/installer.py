@@ -427,7 +427,7 @@ class Installer:
 
         Before you run it, write these steps in the chat as a checklist. Then, as each one completes, write ``✓`` and the step in the chat with what the output said for it, so the person follows the install as it goes:
 
-        1. Install every toolset: skills, commands, rules, MCP, and hooks (the line ``mcp: …, cdd plugin: …, board: …``).
+        1. Install every toolset: skills, commands, rules, MCP, and hooks (the lines ``installed for <IDE> into <folder>``, which says which project's folder it wrote, and ``mcp: …, cdd plugin: …, board: …``).
         2. Check the cdd server runs, moved onto this commit when it ran an older one (``mcp: running (pid …)``, or ``cdd server: …``).
         3. Read ``diagnostics.json`` in the install folder (latest ``diagnose_install`` report) and paste the full summary: color, channel deltas, cdd server, hooks registered.
 
