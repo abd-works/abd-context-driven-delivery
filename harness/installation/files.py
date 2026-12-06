@@ -200,15 +200,25 @@ class FileInstallation(Installation):
         """The command a slash command or skill without MCP runs: the repository's own script for the operation, or a
         Python one-liner that makes the toolset and calls it. A script under the person's home folder, as the cdd
         runtime under ``~/.cdd`` is, is named from $HOME, so a project that commits the command reads the same on every
-        machine it is installed on."""
+        machine it is installed on. A script run for another project is told that project's IDE and folder
+        (``_script_target``): with none named, it would install into the checkout it belongs to."""
         python = self._python()
         script = self.repo / "scripts" / f"{tool.deploy_name}.py" if self.repo is not None else None
         if script is not None and script.is_file():
-            return f"{python} {HomePath(script).shell_argument}"
+            return f"{python} {HomePath(script).shell_argument}{self._script_target()}"
         call = f'ToolsetReference.parsed("{tool.toolset.reference}").made().{tool.name}()'
         code = f"from harness.agent_tools.agent_tools import ToolsetReference; print({call})"
         escaped = code.replace("\\", "\\\\").replace('"', '\\"')
         return f'{python} -c "{escaped}"'
+
+    def _script_target(self) -> str:
+        """The arguments that name the IDE and the folder this install writes into, for the repository's own install
+        script run from another project; none for the checkout's own folder, where a plain install goes already."""
+        if not self.installs_another_project:
+            return ""
+        ide = self.layout.ide
+        quoted_ide = f'"{ide}"' if " " in ide else ide
+        return f" --ide {quoted_ide} --path {HomePath(self.path).shell_argument}"
 
     def _python(self) -> str:
         """The Python running this install, which is one CDD supports. A bare ``python`` runs whatever comes first on

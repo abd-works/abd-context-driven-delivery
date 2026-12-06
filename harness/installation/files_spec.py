@@ -1,14 +1,18 @@
 """Writing an operation's skill or slash-command markdown at install."""
 
+import shutil
 import tempfile
+from pathlib import Path
 
-from expects import expect, raise_error
-from mamba import before, context, description, it
+from expects import contain, expect, raise_error
+from mamba import after, before, context, description, it
 
-from harness.agent_tools.agent_tools import agent_instructions, agent_toolset
+from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset
 from harness.installation.files import CommandInstallation, InstructionsUnreadableAtInstall, command
+from harness.installation.home_path import HomePath
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_target import InstallTarget
+from harness.installation.repository_toolsets import RepositoryToolsets
 
 
 @agent_toolset
@@ -21,6 +25,21 @@ class _UnreadableInstructions:
     def instructions(self) -> str:
         """overview"""
         raise RuntimeError("no session open")
+
+
+@agent_toolset
+class _Installs:
+    """A toolset whose command runs the repository's own install script."""
+
+    @command(name="install")
+    @agent_tool
+    def install(self) -> None:
+        """Install CDD."""
+
+
+def _installed_command(installation: CommandInstallation) -> str:
+    """The text of the one command installation wrote."""
+    return next(installation.path.rglob("install.md")).read_text(encoding="utf-8")
 
 
 with description("an operation installed as a slash command"):
@@ -40,3 +59,31 @@ with description("an operation installed as a slash command"):
                     "failed: RuntimeError: no session open",
                 )
             )
+
+    with context("run by the repository's own script"):
+        with before.each:
+            self.folder = Path(tempfile.mkdtemp(prefix="files-spec-"))
+            self.checkout = self.folder / "cdd"
+            (self.checkout / "scripts").mkdir(parents=True)
+            (self.checkout / "scripts" / "install.py").write_text("", encoding="utf-8")
+            self.other_project = self.folder / "other-project"
+            self.other_project.mkdir()
+            self.tool = _Installs().tools["install"]
+
+        with after.each:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+        def _install_into(self, folder: Path) -> str:
+            installation = CommandInstallation.into(InstallTarget(IdeLayout("Claude"), folder), RepositoryToolsets(self.checkout))
+            installation.install(self.tool)
+            return _installed_command(installation)
+
+        with context("installed into the checkout's own folder"):
+            with it("should run the script with no arguments, so a plain install goes where the checkout last installed"):
+                expect(self._install_into(self.checkout / ".claude")).to(contain('install.py"\n```'))
+
+        with context("installed into another project"):
+            with it("should name that project's IDE folder and its IDE, so the command refreshes that project, not the checkout"):
+                expect(self._install_into(self.other_project / ".claude")).to(
+                    contain(f'install.py" --ide Claude --path {HomePath(self.other_project / ".claude").shell_argument}')
+                )
