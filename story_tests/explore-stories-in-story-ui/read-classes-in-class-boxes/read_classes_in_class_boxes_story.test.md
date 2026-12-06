@@ -166,6 +166,15 @@ Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a ne
 *When* the Person opens the term Cart in that step <!-- id:st-skwz1u -->  
 *Then* Cart's ++class box++ shows Choose Plan's cart examples, in Choose Plan, since this step names none <!-- id:st-ghjm4k -->
 
+#### Scenario: A row of the class's table that a Then names away from its term shows in that Then
+
+Found in exploratory testing (pike-06, 2026-12-05): a row written apart from a linked term never showed, and a Then showed its Given's row "in this step".
+
+*Given* Upgrade Device's device table holds old phone and new phone, and its Given writes old phone beside the term device  
+*When* the Person opens the term device in the Then that says the device is a new phone  
+*Then* Device's ++class box++ shows new phone only, in this step  
+  *And* picking the story shows both old phone and new phone
+
 ## Story: Narrow A Class Box's Model To What Was Picked <!-- id:st-5l5vku -->
 
 ### Evidence
