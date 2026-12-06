@@ -179,10 +179,11 @@ Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a ne
 
 Found in exploratory testing (pike-06, 2026-12-05): a row written apart from a linked term never showed, and a Then showed its Given's row "in this step".
 
-*Given* Upgrade Device's device table holds old phone and new phone, and its Given writes old phone beside the term device  
+*Given* Upgrade Device's device table, whose heading links the class Device, holds old phone and new phone, and its Given writes old phone beside the term device  
 *When* the Person opens the term device in the Then that says the device is a new phone  
 *Then* Device's ++class box++ shows new phone only, in this step  
   *And* picking the story shows both old phone and new phone
+  *And* a table whose heading only says Device, with no link, shows in no box
 
 #### Scenario: Reset takes the open class boxes back to the first step
 

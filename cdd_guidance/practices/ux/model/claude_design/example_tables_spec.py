@@ -1,6 +1,7 @@
-"""Mamba spec for the examples a story explorer class box shows, read from the knowledge graph: each class holds the
-rows of its story's examples table, the table whose heading names the class, whether a step writes an example beside a
-linked term or names it elsewhere, and a step group names the rows its steps observe."""
+"""Mamba spec for the examples a story explorer class box shows, read only from the knowledge graph's edges: each class
+holds the rows that demonstrate it, those of a table whose heading links the class as well as those a step writes
+beside a linked term, never a table whose heading only says the class's name; and a step group names the rows its
+steps observe themselves, not those a Then observes through its Givens."""
 
 from expects import contain, equal, expect
 from mamba import before, description, it
@@ -40,12 +41,18 @@ _SCENARIOS = f"""## Story: Upgrade Device
 
 ### Examples
 
-#### device
+#### [device](../.context/domain-model.md#device-entity)
 
 | device | example | model |
 | --- | --- | --- |
 | device | old phone | Pixel 3 |
 | device | new phone | Pixel 9 |
+
+#### Device
+
+| device | example | model |
+| --- | --- | --- |
+| device | spare phone | Pixel 5 |
 
 ### Behaviors
 
@@ -66,7 +73,7 @@ with description("the examples of a class whose story names one of its table's r
         self.tables = ExampleTables(ClassCards(graph).read(self.steps))
         self.rows = self.tables.shown()[_DEVICE]
 
-    with it("should hold every row of the class's own table, the one written beside its term and the one written apart"):
+    with it("should hold every row of the table whose heading links the class, the one written beside its term and the one written apart, and none of a table whose heading only says its name"):
         expect([row["n"] for row in self.rows]).to(equal(["old phone", "new phone"]))
 
     with it("should name the row a Then writes away from its term among the rows that Then names"):
@@ -74,7 +81,7 @@ with description("the examples of a class whose story names one of its table's r
         places = self.tables.named_by(then).get(_DEVICE, [])
         expect([self.rows[place]["n"] for place in places]).to(contain("new phone"))
 
-    with it("should name only the rows the Then's own words say, not the Given's row it observes"):
+    with it("should name only the rows the Then observes itself, not the Given's row it observes through its Givens"):
         then = [step for step in self.steps if "new phone" in step.name]
         places = self.tables.named_by(then).get(_DEVICE, [])
         expect([self.rows[place]["n"] for place in places]).to(equal(["new phone"]))

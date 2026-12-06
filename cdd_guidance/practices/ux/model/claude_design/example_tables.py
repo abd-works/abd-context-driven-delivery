@@ -1,17 +1,17 @@
-"""The examples the story explorer's class boxes show, read from the knowledge graph the way the class cards are: each
-class a card shows holds the examples that demonstrate it (its ``demonstratedThrough`` edges) and every row of a story's
-examples table headed by the class's name, wherever a step names that row, one row each,
-from the row each example saves (its ``row`` fact), named by the example's name. A step group names the rows of the examples its
-Then steps observe (``observes``); an outline's own rows are added for the classes its steps name when its steps fill
-their placeholders."""
+"""The examples the story explorer's class boxes show, read only from the knowledge graph's edges, the way the class
+cards are: each class a card shows holds the examples that demonstrate it (its ``demonstratedThrough`` edges), an example
+a step writes beside a linked term and each row of a table whose heading links the class, one row each, from the row
+each example saves (its ``row`` fact), named by the example's name. A step group names the rows of the examples its steps
+observe themselves (``observes`` with no ``through_givens`` fact), not those a Then observes through its Givens; an
+outline's own rows are added for the classes its steps name when its steps fill their placeholders."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Dict, Iterable, List, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
+from cdd_guidance.practices.stories.model.modelled_areas import THROUGH_GIVENS_FACT
 from cdd_guidance.practices.stories.model.story_map import Examples
-from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 
 if TYPE_CHECKING:
@@ -36,9 +36,10 @@ class ExampleTables:
             self._read_class(class_node)
 
     def named_by(self, steps: Iterable[Node]) -> Dict[str, List[int]]:
-        """The rows of the examples steps observe and their own words say, by the key of their class, at their places: a
-        Then observes the state its Givens name too, which a box showing what this step names leaves to its Givens."""
-        observed = {edge.child.node_id for step in steps for edge in self._edges_of(step, "observes") if _says(step, edge.child)}
+        """The rows of the examples steps observe themselves, by the key of their class, at their places: a Then also
+        observes the state its Givens name, through them (``through_givens``), which a box showing what this step names
+        leaves to its Givens."""
+        observed = {edge.child.node_id for step in steps for edge in self._edges_of(step, "observes") if not edge.facts.get(THROUGH_GIVENS_FACT)}
         named: Dict[str, List[int]] = {}
         for key, examples in self._examples.items():
             places = [place for place, example in enumerate(examples) if example in observed]
@@ -62,23 +63,9 @@ class ExampleTables:
             self._add(key, example.node_id, _row(class_node.name, columns, values, plain_words(example.name)))
 
     def _demonstrating(self, class_node: Node) -> List[Node]:
-        """The examples that demonstrate class_node, and the rows of each table headed by the class's name, each once,
-        leaving out an outline's own rows."""
-        found = {edge.child.node_id: edge.child for edge in self._edges_of(class_node, "demonstratedThrough")}
-        for example in self._story_examples(class_node):
-            if self._heads_table_of(str((example.get_fact("row") or {}).get(_GROUP, "")), class_node):
-                found.setdefault(example.node_id, example)
-        return [example for example in found.values() if example.get_fact("row") and not example.get_fact("outline_row")]
-
-    def _heads_table_of(self, heading: str, class_node: Node) -> bool:
-        """Whether heading, the heading above an examples table, is class_node's name."""
-        named = heading.strip()
-        return bool(named) and named.casefold() == class_node.name.casefold()
-
-    def _story_examples(self, class_node: Node) -> List[Node]:
-        """Every example the stories on class_node's graph hold; none on a graph that reads no stories."""
-        tree = StoryTree.of_graph(class_node.graph)
-        return tree.examples() if tree is not None else []
+        """The examples that demonstrate class_node, leaving out an outline's own rows."""
+        return [edge.child for edge in self._edges_of(class_node, "demonstratedThrough")
+                if edge.child.get_fact("row") and not edge.child.get_fact("outline_row")]
 
     def _edges_of(self, node: Node, kind: str) -> list:
         return node.graph.edges.from_parent(kind, node) if node.practice is not None else []
@@ -88,11 +75,6 @@ class ExampleTables:
         self.rows.setdefault(key, []).append(row)
         self._examples.setdefault(key, []).append(example)
         return len(self.rows[key]) - 1
-
-
-def _says(step: Node, example: Node) -> bool:
-    """Whether step's own words say example's name, in plain words (``paid order`` for ``paid_order``)."""
-    return example.name.replace("_", " ").casefold() in plain_words(step.name).replace("++", "").casefold()
 
 
 def _cells(row: dict) -> Tuple[List[str], List[str]]:
