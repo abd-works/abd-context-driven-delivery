@@ -35,3 +35,7 @@ and `board-comments.md` then tells the agent to "answer the comment as an ordina
 ## Tier that should catch it
 
 Unit: a `render` spec answering a comment with the other address form of a recorded board. Specs record and answer with the same string.
+
+## Also on a design canvas
+
+The same exact match holds for design canvas versions (`harness/design_canvas/versions.py`, `CanvasVersions.published_at`: `published == link`). With `ux/design-canvas/versions.json` = `{"version-1": "https://claude.ai/code/artifact/ember-canvas-1"}`, `answer_board_comment(board=https://claude.ai/code/artifact/ember-canvas-1, anchor="Pick Pet")` names the story and its file, while `board=https://claude.ai/artifact/ember-canvas-1` fails with the same `BoardNotKept`.
