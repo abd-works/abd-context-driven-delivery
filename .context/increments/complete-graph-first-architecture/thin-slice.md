@@ -57,10 +57,10 @@
 - *Add Remove Delete And Move Node*
 - *Edit Node*
 - *Edit Node Association Or Edge*
-- *Render Node In Details UI*
-- *Edit Node In Details UI*
-- *Display Node In Details UI From Explorer Selection*
-- *Link To Other Nodes In Open Details UI*
+- *Render Practice Node In Practice Explorer*
+- *Edit Node In Practice Explorer*
+- *Display Node In Practice Explorer From Explorer Selection*
+- *Link To Other Nodes In Open Practice Explorer*
 - *Filter Node Children To Edges From Selected Node In Explorer UI*
 - *Sync Filters Across All UIs*
 - *Add Comment To Node Or Edge In Any UI*
@@ -95,7 +95,7 @@
 - *Interact With UX Nodes In Content Viewer*
 - *Navigate Stories Nodes In Explorer UI*
 - *Edit Stories Nodes In Explorer UI*
-- *Edit Stories Node In Details UI*
+- *Edit Stories Node In Practice Explorer*
 - *View Stories Files And Folders In File Explorer*
 
 ### Increment 3: Other Actions On Nodes
@@ -120,10 +120,10 @@
 - *Edit UX Nodes In Explorer UI*
 - *Edit Clean Engineering Nodes In Explorer UI*
 - *Edit BDD Nodes In Explorer UI*
-- *Edit DDD Node In Details UI*
-- *Edit UX Node In Details UI*
-- *Edit Clean Engineering Node In Details UI*
-- *Edit BDD Node In Details UI*
+- *Edit DDD Node In Practice Explorer*
+- *Edit UX Node In Practice Explorer*
+- *Edit Clean Engineering Node In Practice Explorer*
+- *Edit BDD Node In Practice Explorer*
 - *View DDD Files And Folders In File Explorer*
 - *View UX Files And Folders In File Explorer*
 - *View Clean Engineering Files And Folders In File Explorer*

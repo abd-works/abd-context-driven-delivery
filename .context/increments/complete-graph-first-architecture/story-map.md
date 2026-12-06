@@ -111,18 +111,18 @@
 ### (S) Person --> Edit UX Nodes In Explorer UI
 ### (S) Person --> Edit Clean Engineering Nodes In Explorer UI
 ### (S) Person --> Edit BDD Nodes In Explorer UI
-## (E) Edit Node In Details UI
-### (S) Person --> Render Node In Details UI
-### (S) Person --> Edit Node In Details UI
-### (S) Person --> Display Node In Details UI From Explorer Selection
-### (S) Person --> Link To Other Nodes In Open Details UI
+## (E) Edit Node In Practice Explorer
+### (S) Person --> Render Practice Node In Practice Explorer
+### (S) Person --> Edit Node In Practice Explorer
+### (S) Person --> Display Node In Practice Explorer From Explorer Selection
+### (S) Person --> Link To Other Nodes In Open Practice Explorer
 ### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI
 ### (S) Person --> Sync Filters Across All UIs
-### (S) Person --> Edit Stories Node In Details UI
-### (S) Person --> Edit DDD Node In Details UI
-### (S) Person --> Edit UX Node In Details UI
-### (S) Person --> Edit Clean Engineering Node In Details UI
-### (S) Person --> Edit BDD Node In Details UI
+### (S) Person --> Edit Stories Node In Practice Explorer
+### (S) Person --> Edit DDD Node In Practice Explorer
+### (S) Person --> Edit UX Node In Practice Explorer
+### (S) Person --> Edit Clean Engineering Node In Practice Explorer
+### (S) Person --> Edit BDD Node In Practice Explorer
 ## (E) Send Comments To Chat
 * the comments the file viewer takes today (`file-comments` add, edit, remove, send), on a node, an edge or any other part of any UI
 ### (S) Person --> Add Comment To Node Or Edge In Any UI
