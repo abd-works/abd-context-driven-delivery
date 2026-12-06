@@ -23,31 +23,82 @@ section: body
 
 The map reads in the order the work happens: authors register and install toolsets, guidance and actions; people deliver work with context guidance through slash commands, skills and MCP; then people move work forward through two channels, the CDD Kanban and the Chat Bar. Each channel has its own epic and its own stories, because the two surfaces draw and behave differently even when they call the same `ticket.*`, `board.*`, `fidelity-progress.*` and `session.*` tools.
 
+# (E) Build Guideline <!-- id:ep-igxppg -->
+
+## (E) Define Guideline Content <!-- id:ep-mjgdpo -->
+
+### (S) Person --> Organise Context Into Guideline <!-- id:st-s4b1ao -->
+
+### (S) Person --> Define Guideline Schema <!-- id:st-97funi -->
+
+### (S) Person --> Generate Rule Markdown <!-- id:st-jujggh -->
+
+### (S) Person --> Declare Guideline Formats <!-- id:st-euhw4j -->
+
+### (S:technical) Person --> Convert Stories Practice Guideline To New Architecture <!-- id:st-8wa87b -->
+
+### (S:technical) Person --> Convert DDD Practice Guideline To New Architecture <!-- id:st-01ktdw -->
+
+### (S:technical) Person --> Convert UX Practice Guideline To New Architecture <!-- id:st-ssdmbf -->
+
+### (S:technical) Person --> Convert Clean Engineering Practice Guideline To New Architecture <!-- id:st-nmyy4f -->
+
+### (S:technical) Person --> Convert BDD Practice Guideline To New Architecture <!-- id:st-tlavwt -->
+
+## (E) Write Guideline Code <!-- id:ep-a4tcfu -->
+
+### (S) Person --> Write Rule Code <!-- id:st-3v6spv -->
+
+### (S) Person --> Write Guideline Code <!-- id:st-tabifz -->
+
+### (S) Person --> Write Model Code <!-- id:st-d146wr -->
+
+## (E) Define Practice Guideline Content <!-- id:ep-8q5ejt -->
+
+### (S) Person --> Define Practice Guideline Schema <!-- id:st-vh6t55 -->
+
+### (S) Person --> Add Fidelities To Practice <!-- id:st-boykxt -->
+
+### (S) Person --> Nest Rules And Guidelines Under Fidelity <!-- id:st-f4qi96 -->
+
 # (E) Register And Install Toolsets <!-- id:ep-jyprz5 -->
 
 ## (E) Register Agent Toolsets <!-- id:ep-jzs6x4 -->
 
 ### (S) Author --> Register Agent Toolsets <!-- id:st-0rq88f -->
+
 ### (S) Author --> Register Agent Operations <!-- id:st-68g903 -->
+
 ### (S) Author --> Register Agent Tools <!-- id:st-l85dyb -->
+
 ### (S) Author --> Register Agent Instructions <!-- id:st-il5sql -->
+
 ### (S) Agent Toolset --> Validate Instruction Body <!-- id:st-ku0hcd -->
 
 ## (E) Register Guidance And Actions <!-- id:ep-k149d6 -->
 
 ### (S) Author --> Register Guidance <!-- id:st-plaj72 -->
+
 ### (S) Author --> Register Fidelities <!-- id:st-1zdzrc -->
+
 ### (S) Author --> Register Action Tools <!-- id:st-hwgesi -->
+
 ### (S) Author --> Register Action Prompt <!-- id:st-v420bu -->
+
 ### (S) Agent Instructions --> Build Instruction Expansion <!-- id:st-ucpgki -->
+
 ### (S) Agent Instructions --> Collect Deferred Tools <!-- id:st-svx37j -->
 
 ## (E) Install Markdown Files <!-- id:ep-r6rcwx -->
 
 ### (S) File Installation --> Publish Markdown Files <!-- id:st-1v13v4 -->
+
 ### (S) File Installation --> Publish Guidance Files <!-- id:st-zsb8j6 -->
+
 ### (S) Installer --> Publish Action Command <!-- id:st-7d8tqg -->
+
 ### (S) Installer --> [Store Install State](../story_tests/register-and-install-toolsets/install-markdown-files/install_markdown_files_story.test.md#story-store-install-state) <!-- id:st-1o224q -->
+
 ### (S) Person --> [Choose Where To Install](../story_tests/register-and-install-toolsets/install-markdown-files/install_markdown_files_story.test.md#story-choose-where-to-install) <!-- id:st-r7z67e -->
 
 Observed (2026-11-19, `scripts/install.py`, `harness/installation/ide_layout.py`, `install_target.py`): the IDE is named in any case; a name that is no IDE is refused with the names it can be (`UnknownIde`), and a path that is a file, is empty, or is a chat's unknown folder is refused before anything is written (`NotAnInstallFolder`).
@@ -69,8 +120,11 @@ Built (2026-11-24, commits b123d6925, fa6062c9b; `installer_heavy_spec.py` "inst
 ## (E) Install MCP And Hook Manifests <!-- id:ep-8sf08u -->
 
 ### (S) Mcp Installation --> Record Mcp Operation <!-- id:st-0yu9aq -->
+
 ### (S) Mcp Installation --> Publish Mcp Manifest <!-- id:st-45ndb8 -->
+
 ### (S) Author --> Register Hook Event <!-- id:st-ctsyzu -->
+
 ### (S) Hook Installation --> Publish Hooks Manifest <!-- id:st-l7fnln -->
 
 ## (E) Serve CDD Code In Lanes <!-- id:ep-slyrvj -->
@@ -78,16 +132,39 @@ Built (2026-11-24, commits b123d6925, fa6062c9b; `installer_heavy_spec.py` "inst
 Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-stable-features-dev.md`): the stable lane runs main for chats in a main checkout, and every other session is in the dev lane by default, which runs the one served feature pinned straight from its branch.
 
 ### (S:system) CDD Server --> [Choose The Lane For A Project](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/choose-the-lane-for-a-project/choose_the_lane_for_a_project_story.test.py) <!-- id:st-6jv5dz -->
+
 ### (S) Person --> [Install Into The Lane Of The Checkout](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/install-into-the-lane-of-the-checkout/install_into_the_lane_of_the_checkout_story.test.py) <!-- id:st-0gy61k -->
+
 ### (S) Person --> [Serve A Feature Branch On The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-a-feature-branch-on-the-dev-lane/serve_a_feature_branch_on_the_dev_lane_story.test.py) <!-- id:st-qt617r -->
+
 ### (S:system) CDD Server --> [Send A Dev-Lane Chat's Calls To The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/send-a-dev-lane-chats-calls-to-the-dev-lane/send_a_dev_lane_chats_calls_to_the_dev_lane_story.test.py) <!-- id:st-8vs76o -->
+
 ### (S) Person --> Switch The Served Feature After Other Chats Agree <!-- id:st-g9h70z -->
+
 ### (S:system) CDD Server --> [Serve Dev Lane Apps On Their Own Ports](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-dev-lane-apps-on-their-own-ports/serve_dev_lane_apps_on_their_own_ports_story.test.py) <!-- id:st-oo5zf4 -->
+
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py) <!-- id:st-b5poiw -->
 
+## (E) Generate UI Components <!-- id:ep-quy8z7 -->
+
+### (S:technical) Installer --> Refactor Install To Use New Format <!-- id:st-bzvzkd -->
+
+### (S) Installer --> Generate Base UI Components For Stories Practice <!-- id:st-atdupz -->
+
+### (S) Installer --> Generate Base UI Components For DDD Practice <!-- id:st-u1tmtf -->
+
+### (S) Installer --> Generate Base UI Components For UX Practice <!-- id:st-swm7e5 -->
+
+### (S) Installer --> Generate Base UI Components For Clean Engineering Practice <!-- id:st-6eumid -->
+
+### (S) Installer --> Generate Base UI Components For BDD Practice <!-- id:st-ywkiqd -->
+
 # (E) Build Practice From Graph Definition <!-- id:ep-lrucxl -->
+
 ## (E) Declare Practice Structure <!-- id:ep-nwpbx6 -->
+
 ## (E) Check Practice Is Complete <!-- id:ep-hvudp5 -->
+
 ## (E) Create Practice Pattern Or Overlay <!-- id:ep-dbwa5z -->
 
 # (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
@@ -151,6 +228,30 @@ Observed: `/iterate` grills, generates one small slice, validates and fixes it, 
 ### (S) Agent --> Record Context Decision <!-- id:st-2phvso -->
 
 Observed: `record-decisions.write_cdr` writes a decision record under the session workpath's `.context/cdr/`, so why the solution took its shape stays with the context.
+
+## (E) Edit And Validate Graph Using Agentic Operations <!-- id:ep-v0hijz -->
+
+### (S:technical) Guidance --> Refactor All Actions To Use Graph Editing Tools Rather Than Templates <!-- id:st-1jcgws -->
+
+### (S) Guidance --> Add Edit Delete And Move Practice Graph Node <!-- id:st-ltbayd -->
+
+### (S) Guidance --> Browse Search And Filter Nodes <!-- id:st-74imnn -->
+
+### (S) Guidance --> Get Rule Violations <!-- id:st-lcthnl -->
+
+### (S) Guidance --> Correct Violations <!-- id:st-bquikn -->
+
+### (S) Action --> Generate Structure Using Node Tools <!-- id:st-6hn3dg -->
+
+### (S) Person --> Edit And Validate Stories Nodes <!-- id:st-yn77m1 -->
+
+### (S) Person --> Edit DDD Graph <!-- id:st-vp0q6u -->
+
+### (S) Person --> Edit UX Graph <!-- id:st-ijzezs -->
+
+### (S) Person --> Edit Clean Engineering Graph <!-- id:st-gu4x5t -->
+
+### (S) Person --> Edit BDD Graph <!-- id:st-bltk68 -->
 
 ## (E) Produce Formal Artifacts <!-- id:ep-y61g6m -->
 
@@ -337,6 +438,14 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 ### (S) Cursor --> Log Prompts And Tool Calls <!-- id:st-tnksqe -->
 
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
+
+## (E) Improve Practice Based On Corrections <!-- id:ep-suqeq9 -->
+
+### (S) Person --> Generate Guideline Examples <!-- id:st-d3pb5i -->
+
+### (S) Person --> Add Examples From Existing Work <!-- id:st-lex0tu -->
+
+### (S) Person --> Correct Guideline From Identified Errors <!-- id:st-a00q2n -->
 
 # (E) Move Work Forward On Session Board <!-- id:ep-lwsoya -->
 
@@ -1437,6 +1546,58 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robo
 
 Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`prompt-queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
 
+# (E) Interact With Knowledge Graph Using UI Components <!-- id:ep-8zpnxp -->
+
+## (E) Synchronize Across UIs <!-- id:ep-kpjsc6 -->
+
+### (S) Person --> Enable Or Disable Synchronization Across UIs <!-- id:st-lvsxbi -->
+
+### (S) Person --> Select Parent UI To Drive Synchronization <!-- id:st-01apm0 -->
+
+### (S) Person --> Filter Fidelity Format And Practice Across All UIs <!-- id:st-jbpppw -->
+
+### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node <!-- id:st-2g2wjw -->
+
+## (E) Edit Knowledge Graph In UIs <!-- id:ep-yvkxyp -->
+
+### (S:technical) Files App --> Refactor File Explorer To Be Independent And Synchronized <!-- id:st-bo44tr -->
+
+### (S:technical) Files App --> Refactor Content Viewer To Be Independent And Synchronized <!-- id:st-109219 -->
+
+### (S:technical) Graph App --> Refactor KG App To Be Independent And Synchronized <!-- id:st-18iejn -->
+
+### (S:technical) Files App --> Refactor File Explorer To Use Practice Model Shaped UI Components <!-- id:st-bkyozt -->
+
+### (S:technical) Files App --> Refactor Content Viewer To Use Practice Model Shaped UI Components <!-- id:st-nk2d2v -->
+
+### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components <!-- id:st-prvlb5 -->
+
+## (E) Edit Node In Practice Explorer <!-- id:ep-vzi9lw -->
+
+### (S) Person --> Render Practice Graph In Practice Explorer <!-- id:st-x0lhgw -->
+
+### (S) Person --> Edit Node In Practice Explorer <!-- id:st-6081iw -->
+
+### (S) Person --> Display Node In Practice Explorer From Explorer Selection <!-- id:st-1bqps8 -->
+
+### (S) Person --> Link To Other Nodes In Open Practice Explorer <!-- id:st-gvv1yc -->
+
+### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI <!-- id:st-otdys9 -->
+
+### (S) Person --> Sync Filters With Practice Explorer And Other Open UIs <!-- id:st-jlji3g -->
+
+### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views <!-- id:st-8jpvy8 -->
+
+### (S) Person --> Edit Stories Graph In Practice Explorer <!-- id:st-taaji9 -->
+
+### (S) Person --> Edit DDD Node In Practice Explorer <!-- id:st-40ry1d -->
+
+### (S) Person --> Edit UX Node In Practice Explorer <!-- id:st-kvsf8m -->
+
+### (S) Person --> Edit Clean Engineering Graph In Practice Explorer <!-- id:st-0mmf4h -->
+
+### (S) Person --> Edit BDD Node In Practice Explorer <!-- id:st-sgsvf6 -->
+
 # (E) Review Generated Work In File Viewer <!-- id:ep-cetvsv -->
 
 The file viewer is the Files app (`harness/files_app/`): a page of its own, opened beside the chat, where a person reads, filters and comments on the files a session generated, and, once its graph view is built, works the session's graph on those same files. Moved back (2026-11-15) from the Files app's own map, where release-2 had gathered every story about viewing a session's files on 2026-11-14 (commit 5aa8569f3); the person: "move the file viewer stories back to the main map under its own epic". Scenarios: [review_files_in_files_app_story.test.md](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md). Evidence words as there: **Observed** walked in the browser pane on 2026-11-14, **Built** in code and specs but not walked, **Intended** asked for and not done yet. The board's Review Files In Viewer sub-epic moved here on 2026-11-15; on 2026-11-21 (design proposal 24) the board's own files panel and its UI spec were removed, and the board opens the Files app instead.
@@ -1600,13 +1761,19 @@ Built: the rules the session's saved graph found broken in the file mark their l
 
 ### (S) Person --> [Add Comment To File Selection](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-comment-to-file-selection) <!-- id:st-fpcp4a -->
 
+Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
+
 Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
 
 ### (S) Person --> [Open Edit And Delete File Comment](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-edit-and-delete-file-comment) <!-- id:st-filwwe -->
 
+Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
+
 Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
 
 ### (S) Person --> [Send File Comments To Chat](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-send-file-comments-to-chat) <!-- id:st-f36j3p -->
+
+Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
 
 Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
 
@@ -1799,6 +1966,7 @@ Built (2026-11-20): the diagnosis reports a drawing that cannot be read, a callo
 This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; its evidence lines name the app's files. Condensed on 2026-11-16 at the person's request on the story map whiteboard: stories that were one interaction each became one story with acceptance criteria, which stay here in the source until they become scenarios.
 
 ## (E) View Story Map <!-- id:ep-pnfbcs -->
+
 ### (S) Story Designer --> Browse Story Hierarchy <!-- id:st-acvim5 -->
 
 **Acceptance criteria:**
@@ -1815,6 +1983,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: the Executive / Engineering switch changes the theme and logo and remembers the choice in browser storage (`THEME_STORAGE_KEY`; workspace.css `data-theme`).
 
 ## (E) Build, Expand, Rearrange And Plan Story Map <!-- id:ep-i7k4s8 -->
+
 ### (S) Story Designer --> Expand And Collapse Story Cards <!-- id:st-3gt5ex -->
 
 **Acceptance criteria:**
@@ -1861,6 +2030,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Moved on 2026-11-24 from the sub-epic Author Story Changes With AI, which held only this story, into this sub-epic, whose outcome it serves.
 
 ## (E) Author Scenarios And Steps <!-- id:ep-704jmh -->
+
 ### (S) Story Designer --> Add Scenario To Story <!-- id:st-ai6dy2 -->
 
 **Acceptance criteria:**
@@ -1902,6 +2072,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dragging a Step by its handle saves the new order (stories.ts `reorderSteps`).
 
 ## (E) Author Examples <!-- id:ep-nuuy0u -->
+
 ### (S) Story Designer --> Add And Remove Examples On Scenario <!-- id:st-qq1sjr -->
 
 **Acceptance criteria:**
@@ -1923,6 +2094,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dragging a line by its handle saves the new order (stories.ts `reorderExampleRows`).
 
 ## (E) Save And Share Changes <!-- id:ep-q3vya8 -->
+
 ### (S) Story UI --> Save Valid Edits And Keep Their History <!-- id:st-s2hh7c -->
 
 **Acceptance criteria:**
@@ -2047,6 +2219,7 @@ Requested (2026-11-06): new in the Story UI app; replaces what the design canvas
 Requested on 2026-11-06: the browser story explorer plays a CDD session's story map on its design canvas screens, and its specs run against that map. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
 
 ## (E) Frame Design Canvas Screens In Explorer <!-- id:ep-0ttylo -->
+
 ### (S) Story UI --> [Show Design Canvas Screen As Explorer Frame](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-design-canvas-screen-as-explorer-frame) <!-- id:st-q05igl -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where observed, `_imports` in `nodes.py` imports each prototype screen into the explorer with the story, scenario and a `go` call, so the selected scenario runs on the real screen (`claude_design_story_map_spec.py`).
@@ -2071,6 +2244,7 @@ Requested (2026-11-06): new in the Story UI app; replaces what the design canvas
 
 This epic holds the design canvas app's stories; its own map, harness/design_canvas/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
 ## (E) Lay Out The Canvas Files <!-- id:ep-suqgvn -->
+
 ### (S) Design Canvas --> Place Pages On The Canvas <!-- id:st-r2qop6 -->
 
 Observed: `DesignCanvas.add_page` lists each page in `canvas.json` in the order added, and the canvas launches on the first page (`design_canvas_spec.py`).
@@ -2096,6 +2270,7 @@ Observed: `ClaudeDesignStoryMap.canvas` puts the story map, the story explorer, 
 Observed: `_context_panel` in `nodes.py` draws a Stories board to the right of a screen, with the screen's own stories opened to their scenarios and steps and every other story greyed out (`claude_design_story_map_spec.py`).
 
 ## (E) Load Scenario Fixtures With The Fixture Bar <!-- id:ep-z1i5uj -->
+
 ### (S) Person --> Load A Scenario Into A Standalone Screen <!-- id:st-8xj58h -->
 
 Inferred: opened on its own, a screen's fixture bar starts on *Load a scenario…* and loads nothing until the person picks a scenario, which loads its fixture and types the values it enters (`fixture_screen.py` `loadFromFixture`).
@@ -2149,6 +2324,7 @@ Inferred: a zoomable `artboard` in `canvas.py` lets the person zoom the map with
 Inferred: the zoomable artboard in `canvas.py` stores a clicked link's `#` part in local storage under `design-canvas.link:`, because the canvas opens a linked artboard without it, and the explorer reads it back (`explorer.dc.html`).
 
 ## (E) Start A Canvas Version <!-- id:ep-8g1ine -->
+
 ### (S) Agent --> Start The First Version <!-- id:st-g6win4 -->
 
 Observed: `CanvasVersions.start_next` begins at `version-1` when there are no versions yet (`versions_spec.py`).
@@ -2166,6 +2342,7 @@ Observed: `working` keeps returning the latest version while it has no published
 Observed: `unpublished` raises `PublishedVersion` when the latest version is already published, so a screen generator never writes over people's edits (`versions_spec.py`).
 
 ## (E) Publish And Release A Canvas Version <!-- id:ep-q9xvi3 -->
+
 ### (S) Agent --> Title A Published Canvas By Its Version <!-- id:st-5pp5ks -->
 
 Observed: `CanvasVersions.title` names the canvas `<name> — version-N` (`versions_spec.py`).
@@ -2350,6 +2527,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 6, optional): nodes the grap
 
 This epic holds the Graph app's stories; its own map, harness/graph/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
 ## (E) Load And Save Graph <!-- id:ep-zmwzvs -->
+
 ### (S) Agent --> Load Working Copy Into Graph <!-- id:st-tvxjsj -->
 
 Observed: `graph.load_working_copy` opens each practice on its source root in a repo folder and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_working_copy`, `graph_spec.py` "loaded from the account credentials working copy").
@@ -2411,6 +2589,7 @@ Observed: saving merges into the existing `graph.json`, so practices already sav
 The knowledge graph reads each practice's files into a tree of its own, then links the trees: a step to the operations it invokes, an example to the classes it shows.
 
 ### (E) Read Practice Trees From Source <!-- id:ep-9phg8j -->
+
 #### (S) Knowledge Graph --> [Read Modules Classes And Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_practice_trees_from_source_story.test.md#story-read-modules-classes-and-operations) <!-- id:st-0j43ec -->
 
 Observed: Clean Engineering reads modules (folders with a module card), packages, classes, operations, properties and parameters, keeps each file's top-level functions in a `_module` class, and orders their groups under each node (`working_copy.py` `_record_clean`, `graph_spec.py` "with clean engineering", `working_copy_scan_spec.py` "over module cards").
@@ -2472,6 +2651,7 @@ Observed: BDD reads each spec file's describe tree into spec, description, conte
 Observed: scenarios and steps sit in source-line order, a step opens on the call holding its label, a scenario runs through its closing brace, and an imported example sits in its examples file (`graph.py` `Node._edges_in_source_order`, `Source.align_to_label`, `align_to_example_export`, `graph_spec.py` "a scenario", "a step", "an example a story test imports"); `defects.md` still lists scenario and step order under Not fixed.
 
 ### (E) Link Practice Trees Across Practices <!-- id:ep-us9ewl -->
+
 #### (S) Knowledge Graph --> [Link Steps And Observations To Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-link-steps-and-observations-to-operations) <!-- id:st-r1vf5g -->
 
 Observed: a story step and a BDD observation each get an `invokes` edge to the operations their code calls, with `invokedBy` back on the operation and setup calls of the enclosing context first (`working_copy.py` `_record_story_edges`, `_record_bdd_edges`, `graph_spec.py` "with a step that invokes an operation", `bdd_invokes_spec.py`).
@@ -2489,6 +2669,7 @@ Observed: a When in a markdown scenarios file with a realization gets an `invoke
 Observed: an example that demonstrates a class, a then step that observes an example, and an example retrieved using a property each get their relationship edge in both directions (`schema_edges.py` `SchemaEdges.sync`, `graph_spec.py` "with an example that demonstrates a class", "with a then step that observes an example").
 
 ## (E) Apply Pattern Overlays <!-- id:ep-echmp2 -->
+
 ### (S) Person --> Add Named Overlay From Catalog <!-- id:st-w29bd3 -->
 
 Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog").
@@ -2582,6 +2763,7 @@ Observed: with violations on, the chosen rules decide which failures count, so a
 Inferred: each filter list has All and None buttons that choose every option or clear the list (`FilterView.tsx` `FilterSelect`).
 
 ## (E) Find Nodes For Agent <!-- id:ep-4r96uv -->
+
 ### (S) Agent --> Return Matching Nodes With Relationships <!-- id:st-1gheed -->
 
 Observed: `graph.return_nodes` (the read-graph skill) returns each node matching practice, type, name, relationship and source path with its practice, ancestors, children and rules (`graph.py` `Graph.return_nodes`, `explorer.py` `FilteredNode`, `app_smoke_spec.py` "with operations selected", `working_copy_scan_spec.py` "should keep only nodes under the given path").
@@ -2603,6 +2785,7 @@ Observed: `graph.filter_choices` returns the node types, relationships and rules
 Observed: `graph.source` returns a node's file, lines and text with every class, operation and property the graph holds so calls in it can be opened, and nothing for an id with no node such as a rule entry (`graph.py` `Graph.source`, `explorer.py` `NodeSource`, `app_smoke_spec.py` "with an id the graph holds no node for").
 
 ## (E) Check Nodes Against Graph Rules <!-- id:ep-2g044l -->
+
 ### (S) Knowledge Graph --> Attach Schema Rules To Nodes <!-- id:st-t8n902 -->
 
 Observed: each node gets the rules its practice's `schema.yaml` lists for its type, with the rule's prose and whether it has an executable check (`node_rules.py`, `schema_rules.py` `slugs_for_type`, `schema_rules_spec.py` "schema rules on a node", `rule_category_spec.py`).
@@ -2716,6 +2899,7 @@ Observed: the Correct button copies a prompt holding the node, file and lines, r
 Requested on 2026-11-06: the Graph app loads a CDD session's files and shows their nodes and violations, and its specs run against those files. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
 
 ## (E) Report Graph Rules In Validate <!-- id:ep-tgrxd4 -->
+
 ### (S) Validate --> Build Graph From Edited Files <!-- id:st-z1hev3 -->
 
 Observed: Validate given edited paths loads every graph practice from just those files and writes `edited-graph.json` beside the session, without touching the workspace graph (`validate.py` `_edited_graph_json`, `validate_spec.py` "should write the edited graph beside the session", "should not write the workspace graph").

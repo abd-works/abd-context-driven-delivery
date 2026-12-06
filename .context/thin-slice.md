@@ -355,7 +355,112 @@ section: body
 - *Link markdown steps to code through realizations*: a markdown When's realization links it to the model operations it names (`.sessions/_complete/link-markdown-steps-to-code-through-realizations/`)
 - *Nov 18 demo fixes*: board comments carry the fidelity's rules, the debug button stays in view, file links use the whole path, a plain folder offers only to create the git repository, the Files view opens without Bypass permissions, render saves beside its source, logs roll over at 4 MB, the bar's buttons ask for a skill in plain words, story maps take their shape from the sources, a whiteboard opens as a canvas, a new repository needs no reload, and a chat installs CDD when its folder lacks it
 
-### Increment 1: Judge And Fix Work From Chat Bar And Board
+### Increment 1: Decoupled And Synchronized UIs
+
+**Outcome:** every UI runs on its own and follows the UI chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
+
+**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
+
+**Stories in this increment:**
+
+- *Enable Or Disable Synchronization Across UIs*
+- *Select Parent UI To Drive Synchronization*
+- *Filter Fidelity Format And Practice Across All UIs*
+- *Filter Other Practice Node Children To Items Linked To Parent UI Selected Node*
+- *Refactor File Explorer To Be Independent And Synchronized*
+- *Refactor Content Viewer To Be Independent And Synchronized*
+- *Refactor KG App To Be Independent And Synchronized*
+- *Render Practice Graph In Practice Explorer*
+- *Edit Node In Practice Explorer*
+- *Display Node In Practice Explorer From Explorer Selection*
+- *Link To Other Nodes In Open Practice Explorer*
+- *Filter Node Children To Edges From Selected Node In Explorer UI*
+- *Sync Filters With Practice Explorer And Other Open UIs*
+- *Sync And Filter Across Stories UX And Clean Engineering Practice Views*
+- *Edit Stories Graph In Practice Explorer*
+- *Edit Clean Engineering Graph In Practice Explorer*
+- *Edit UX Node In Practice Explorer*
+- *Add Comment To File Selection*
+- *Open Edit And Delete File Comment*
+- *Send File Comments To Chat*
+
+### Increment 2: Graph And Model Shaped UI Components
+
+**Outcome:** the apps draw each node through UI components shaped by the practice model, generated for the Stories practice first.
+
+**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
+
+**Stories in this increment:**
+
+- *Generate Base UI Components For Stories Practice*
+- *Refactor File Explorer To Use Practice Model Shaped UI Components*
+- *Refactor Content Viewer To Use Practice Model Shaped UI Components*
+- *Refactor KG App To Use Practice Model Shaped UI Components*
+- *Edit DDD Node In Practice Explorer*
+- *Edit BDD Node In Practice Explorer*
+
+### Increment 3: Edit And Search Context Using Graph Tools
+
+**Outcome:** every action edits, searches and checks its output through the graph tools instead of templates, for every practice.
+
+**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
+
+**Stories in this increment:**
+
+- *Refactor All Actions To Use Graph Editing Tools Rather Than Templates*
+- *Add Edit Delete And Move Practice Graph Node*
+- *Browse Search And Filter Nodes*
+- *Get Rule Violations*
+- *Correct Violations*
+- *Generate Structure Using Node Tools*
+- *Edit And Validate Stories Nodes*
+- *Edit DDD Graph*
+- *Edit UX Graph*
+- *Edit Clean Engineering Graph*
+- *Edit BDD Graph*
+
+### Increment 4: Simplify And Consolidate Guideline Logic And Structure
+
+**Outcome:** every practice guideline is moved onto the new structure and installed from it, with base UI components for each practice.
+
+**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
+
+**Stories in this increment:**
+
+- *Convert Stories Practice Guideline To New Architecture*
+- *Convert DDD Practice Guideline To New Architecture*
+- *Convert UX Practice Guideline To New Architecture*
+- *Convert Clean Engineering Practice Guideline To New Architecture*
+- *Convert BDD Practice Guideline To New Architecture*
+- *Refactor Install To Use New Format*
+- *Generate Base UI Components For DDD Practice*
+- *Generate Base UI Components For UX Practice*
+- *Generate Base UI Components For Clean Engineering Practice*
+- *Generate Base UI Components For BDD Practice*
+
+### Increment 5: Robust Guideline Builder
+
+**Outcome:** a person builds a guideline from context, schema, rules, formats and code, and improves it from examples and the errors they show.
+
+**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
+
+**Stories in this increment:**
+
+- *Organise Context Into Guideline*
+- *Define Guideline Schema*
+- *Generate Rule Markdown*
+- *Declare Guideline Formats*
+- *Write Rule Code*
+- *Write Guideline Code*
+- *Write Model Code*
+- *Define Practice Guideline Schema*
+- *Add Fidelities To Practice*
+- *Nest Rules And Guidelines Under Fidelity*
+- *Generate Guideline Examples*
+- *Add Examples From Existing Work*
+- *Correct Guideline From Identified Errors*
+
+### Increment 6: Judge And Fix Work From Chat Bar And Board
 
 **Outcome:** generate refreshes the knowledge graph and judges the rules itself, Fix is an action of its own on a rule, a file or every violation, Validate runs on its own only as a slash command, and the chat bar opens the active ticket's card and tiles in a side panel.
 
@@ -369,7 +474,7 @@ section: body
 - *Validate Fidelity On Demand*
 - *Open Board Side Panel From Chat Bar* (partly built: the chat bar opens the whole board, not the ticket's card and tiles)
 
-### Increment 2: Sync Design Canvas With Production
+### Increment 7: Sync Design Canvas With Production
 
 **Outcome:** a design canvas shows production as it is: every file is proven against the product repo by hash, styles and assets come from one pinned Design System package, each screen mounts the real view, hosted edits come back before the next version, and a screen being redesigned is detached and marked diverged until its change reaches production.
 
@@ -428,7 +533,7 @@ section: body
 - *Keep Each Screen's Own Stylesheets* (built in the design canvas explorer only, not in the Story UI)
 - *Invoke Story Explorer In Session Context*
 
-### Increment 3: Customize Board Workflow
+### Increment 8: Customize Board Workflow
 
 **Outcome:** a team shapes the board's stages, policies, steps and test strategy to its own way of working.
 
@@ -460,7 +565,7 @@ section: body
 - *Choose Testing Strategy*
 - *Toggle Sub Agents*
 
-### Increment 4: Enter Commands Faster
+### Increment 9: Enter Commands Faster
 
 **Outcome:** a person types a CDD command with the actions, practices, fidelities and formats offered as they go, and the chat proposes the next command and captures handoffs, corrections and decisions.
 
@@ -479,7 +584,7 @@ section: body
 - *Offer Correction Log Entry*
 - *Offer Decision Record*
 
-### Increment 5: Author Story Maps
+### Increment 10: Author Story Maps
 
 **Outcome:** the Story UI editor gets its own remaining stories: dashboard, nested lanes, the node inspector, save history, real-time sessions and AI story changes.
 
@@ -498,7 +603,7 @@ section: body
 - *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
 - *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
 
-### Increment 6: Finish File Manager
+### Increment 11: Finish File Manager
 
 **Outcome:** the Files app shows a session's generated work: files and folders or the graph, filtered like the files, opening and comparing several files, with comments sent to the chat.
 
@@ -513,7 +618,7 @@ section: body
 - *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
 - *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
 
-### Increment 7: Repair Guidance From Mistakes
+### Increment 12: Repair Guidance From Mistakes
 
 **Outcome:** a violation is traced back to the guidance that let it happen and that guidance is fixed, a mistake and its correction are captured as a regression example, and a failed example becomes a new named rule, so each error makes every later run better.
 
@@ -525,7 +630,7 @@ section: body
 - *Improve Guidance From Mistake*
 - *Add Rule From Failed Example*
 
-### Increment 8: Defect Fixing
+### Increment 13: Defect Fixing
 
 **Outcome:** the small fixes made on the release-1-2-fixes branch reach the 1.2 release: a whiteboard render ends with its board in Claude, each lane keeps its own mods, every chat loads the plugins of the approved lane, and the prompt queue holds only work, with its robots matching the chat's own background tasks.
 
@@ -540,7 +645,7 @@ section: body
 - *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
 - *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
 
-### Increment 9: Draw Linked Models On The Canvas
+### Increment 14: Draw Linked Models On The Canvas
 
 **Outcome:** from any story a person reaches its screen, its classes and its bounded context by clicking, and back, and every diagram matches its drawio layout.
 
@@ -557,7 +662,7 @@ section: body
 - *See The Stories That Exercise A Class*
 - *Mark Model Nodes That Fail Rules*
 
-### Increment 10: Complete Graph-First Architecture
+### Increment 15: Complete Graph-First Architecture
 
 **Outcome:** a practice is built from one graph definition, every app shows its nodes through the node kind's own component, every change to a node goes through the graph tools and is recorded, and code, documents and TypeScript components are generated from the nodes.
 
