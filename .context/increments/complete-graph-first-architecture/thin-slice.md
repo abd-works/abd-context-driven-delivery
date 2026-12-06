@@ -57,7 +57,7 @@
 - *Add Remove Delete And Move Node In Knowledge Explorer*
 - *Edit Node In Knowledge Explorer*
 - *Edit Node Association Or Edge In Knowledge Explorer*
-- *Render Practice Node In Practice Explorer*
+- *Render Practice Graph In Practice Explorer*
 - *Edit Node In Practice Explorer*
 - *Display Node In Practice Explorer From Explorer Selection*
 - *Link To Other Nodes In Open Practice Explorer*

@@ -112,7 +112,7 @@
 ### (S) Person --> Edit Clean Engineering Nodes In Knowledge Explorer
 ### (S) Person --> Edit BDD Nodes In Knowledge Explorer
 ## (E) Edit Node In Practice Explorer
-### (S) Person --> Render Practice Node In Practice Explorer
+### (S) Person --> Render Practice Graph In Practice Explorer
 ### (S) Person --> Edit Node In Practice Explorer
 ### (S) Person --> Display Node In Practice Explorer From Explorer Selection
 ### (S) Person --> Link To Other Nodes In Open Practice Explorer
