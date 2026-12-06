@@ -14,11 +14,6 @@
 ### (S) Person --> Define Practice Guideline Schema
 ### (S) Person --> Add Fidelities To Practice
 ### (S) Person --> Nest Rules And Guidelines Under Fidelity
-## (E) Improve Guideline With Examples
-### (S) Person --> Generate Guideline Examples
-### (S) Person --> Add Examples From Existing Work
-### (S) Person --> Correct Guideline From Identified Errors
-* the errors the examples show update the guideline's rules, examples and other content
 
 # (E) Install Guideline
 ## (E) Install Base Guideline
@@ -64,6 +59,11 @@
 ### (S) Person --> Generate Structure From Fidelity Schema
 ### (S) Person --> Generate Content From Fidelity Rules
 ### (S) Person --> Validate Output Using Node Facts
+## (E) Improve Guideline With Examples
+### (S) Person --> Generate Guideline Examples
+### (S) Person --> Add Examples From Existing Work
+### (S) Person --> Correct Guideline From Identified Errors
+* the errors the examples show update the guideline's rules, examples and other content
 ## (E) Generate Stories Output
 * one story for each of the practice's fidelities
 ### (S) Person --> Generate Story Map

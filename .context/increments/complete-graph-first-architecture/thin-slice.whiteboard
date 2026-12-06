@@ -10,7 +10,6 @@
   "subepic.0.c0210052cc",
   "subepic.0.9d957a15f8",
   "subepic.0.d831d3ffef",
-  "subepic.0.6e54389094",
   "epic.bc0a917f33",
   "subepic.0.d7122d0b7c",
   "subepic.0.c12b6a83cd",
@@ -20,6 +19,7 @@
   "epic.10dad3777a",
   "subepic.0.b7bc31dcf3",
   "subepic.0.9d54f8b40a",
+  "subepic.0.3f8a452ce0",
   "subepic.0.434713e8ca",
   "subepic.0.546db32829",
   "subepic.0.de89870a21",
@@ -45,9 +45,9 @@
   "story.user.1175d84763",
   "story.user.d7b9a33345",
   "story.user.5e03d2a857",
-  "story.user.63ec3222df",
-  "story.user.215ab70b44",
-  "story.user.557f044121",
+  "story.user.cfb37eead0",
+  "story.user.df7e62cf93",
+  "story.user.94c372b71d",
   "story.user.e9c5df3e19",
   "story.user.a64f82e319",
   "story.user.4a48354d4d",
@@ -156,7 +156,7 @@
    "size": "body",
    "x": 244,
    "y": 120,
-   "w": 2328,
+   "w": 1788,
    "h": 60
   },
   "subepic.0.c0210052cc": {
@@ -192,24 +192,13 @@
    "w": 532,
    "h": 60
   },
-  "subepic.0.6e54389094": {
-   "type": "shape",
-   "color": "green",
-   "text": "Improve Guideline With Examples",
-   "kind": "rounded",
-   "size": "body",
-   "x": 2040,
-   "y": 195,
-   "w": 532,
-   "h": 60
-  },
   "epic.bc0a917f33": {
    "type": "shape",
    "color": "purple",
    "text": "Install Guideline",
    "kind": "rounded",
    "size": "body",
-   "x": 2580,
+   "x": 2040,
    "y": 120,
    "w": 1424,
    "h": 60
@@ -220,7 +209,7 @@
    "text": "Install Base Guideline",
    "kind": "rounded",
    "size": "body",
-   "x": 2580,
+   "x": 2040,
    "y": 195,
    "w": 708,
    "h": 60
@@ -231,7 +220,7 @@
    "text": "Install Practice Guideline",
    "kind": "rounded",
    "size": "body",
-   "x": 3296,
+   "x": 2756,
    "y": 195,
    "w": 708,
    "h": 60
@@ -242,7 +231,7 @@
    "text": "Edit Knowledge Graph Nodes Using Tools",
    "kind": "rounded",
    "size": "body",
-   "x": 4012,
+   "x": 3472,
    "y": 120,
    "w": 1248,
    "h": 60
@@ -253,7 +242,7 @@
    "text": "Edit Nodes",
    "kind": "rounded",
    "size": "body",
-   "x": 4012,
+   "x": 3472,
    "y": 195,
    "w": 532,
    "h": 60
@@ -264,7 +253,7 @@
    "text": "Edit Practice Nodes",
    "kind": "rounded",
    "size": "body",
-   "x": 4552,
+   "x": 4012,
    "y": 195,
    "w": 708,
    "h": 60
@@ -275,9 +264,9 @@
    "text": "Generate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 5268,
+   "x": 4728,
    "y": 120,
-   "w": 3948,
+   "w": 4488,
    "h": 60
   },
   "subepic.0.b7bc31dcf3": {
@@ -286,7 +275,7 @@
    "text": "Generate Output",
    "kind": "rounded",
    "size": "body",
-   "x": 5268,
+   "x": 4728,
    "y": 195,
    "w": 356,
    "h": 60
@@ -295,6 +284,17 @@
    "type": "shape",
    "color": "green",
    "text": "Generate Practice Output",
+   "kind": "rounded",
+   "size": "body",
+   "x": 5092,
+   "y": 195,
+   "w": 532,
+   "h": 60
+  },
+  "subepic.0.3f8a452ce0": {
+   "type": "shape",
+   "color": "green",
+   "text": "Improve Guideline With Examples",
    "kind": "rounded",
    "size": "body",
    "x": 5632,
@@ -577,35 +577,35 @@
    "w": 152,
    "h": 152
   },
-  "story.user.63ec3222df": {
+  "story.user.cfb37eead0": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nGenerate Guideline Examples",
    "kind": "rounded",
    "size": "small",
-   "x": 2052,
+   "x": 5644,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.215ab70b44": {
+  "story.user.df7e62cf93": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nAdd Examples From Existing Work",
    "kind": "rounded",
    "size": "small",
-   "x": 2228,
+   "x": 5820,
    "y": 303,
    "w": 152,
    "h": 152
   },
-  "story.user.557f044121": {
+  "story.user.94c372b71d": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nCorrect Guideline From Identified Errors",
    "kind": "rounded",
    "size": "small",
-   "x": 2404,
+   "x": 5996,
    "y": 303,
    "w": 152,
    "h": 152
@@ -616,7 +616,7 @@
    "text": "*Installer*\nPublish Guidance Files",
    "kind": "rounded",
    "size": "small",
-   "x": 2592,
+   "x": 2052,
    "y": 303,
    "w": 152,
    "h": 152
@@ -627,7 +627,7 @@
    "text": "*Installer*\nPublish MCP Manifest",
    "kind": "rounded",
    "size": "small",
-   "x": 2768,
+   "x": 2228,
    "y": 303,
    "w": 152,
    "h": 152
@@ -638,7 +638,7 @@
    "text": "*Installer*\nWrite Language Adapters",
    "kind": "rounded",
    "size": "small",
-   "x": 2944,
+   "x": 2404,
    "y": 303,
    "w": 152,
    "h": 152
@@ -649,7 +649,7 @@
    "text": "*Installer*\nGenerate UI Components",
    "kind": "rounded",
    "size": "small",
-   "x": 3120,
+   "x": 2580,
    "y": 303,
    "w": 152,
    "h": 152
@@ -660,7 +660,7 @@
    "text": "*Installer*\nPublish Fidelity Skills",
    "kind": "rounded",
    "size": "small",
-   "x": 3308,
+   "x": 2768,
    "y": 303,
    "w": 152,
    "h": 152
@@ -671,7 +671,7 @@
    "text": "*Installer*\nPublish Fidelity Rules Files",
    "kind": "rounded",
    "size": "small",
-   "x": 3484,
+   "x": 2944,
    "y": 303,
    "w": 152,
    "h": 152
@@ -682,7 +682,7 @@
    "text": "*Installer*\nPublish Fidelity MCP Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 3660,
+   "x": 3120,
    "y": 303,
    "w": 152,
    "h": 152
@@ -693,7 +693,7 @@
    "text": "*Installer*\nPublish Stories Practice Skills",
    "kind": "rounded",
    "size": "small",
-   "x": 3836,
+   "x": 3296,
    "y": 303,
    "w": 152,
    "h": 152
@@ -704,7 +704,7 @@
    "text": "*Person*\nAdd Edit Delete And Move Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4024,
+   "x": 3484,
    "y": 303,
    "w": 152,
    "h": 152
@@ -715,7 +715,7 @@
    "text": "*Person*\nInvoke Guideline UI",
    "kind": "rounded",
    "size": "small",
-   "x": 4200,
+   "x": 3660,
    "y": 303,
    "w": 152,
    "h": 152
@@ -726,7 +726,7 @@
    "text": "*Person*\nAdd Edit Delete And Move Practice Node",
    "kind": "rounded",
    "size": "small",
-   "x": 4376,
+   "x": 3836,
    "y": 303,
    "w": 152,
    "h": 152
@@ -737,7 +737,7 @@
    "text": "*Person*\nEdit Stories Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4564,
+   "x": 4024,
    "y": 303,
    "w": 152,
    "h": 152
@@ -748,7 +748,7 @@
    "text": "*Person*\nGenerate Structure Using Node Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 5280,
+   "x": 4740,
    "y": 303,
    "w": 152,
    "h": 152
@@ -759,7 +759,7 @@
    "text": "*Person*\nGenerate Content With AI",
    "kind": "rounded",
    "size": "small",
-   "x": 5456,
+   "x": 4916,
    "y": 303,
    "w": 152,
    "h": 152
@@ -770,7 +770,7 @@
    "text": "*Person*\nGenerate Structure From Fidelity Schema",
    "kind": "rounded",
    "size": "small",
-   "x": 5644,
+   "x": 5104,
    "y": 303,
    "w": 152,
    "h": 152
@@ -781,7 +781,7 @@
    "text": "*Person*\nGenerate Content From Fidelity Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 5820,
+   "x": 5280,
    "y": 303,
    "w": 152,
    "h": 152
@@ -792,7 +792,7 @@
    "text": "*Person*\nValidate Output Using Node Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 5996,
+   "x": 5456,
    "y": 303,
    "w": 152,
    "h": 152
@@ -1056,7 +1056,7 @@
    "text": "*Person*\nEdit DDD Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4564,
+   "x": 4024,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1067,7 +1067,7 @@
    "text": "*Person*\nEdit UX Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4740,
+   "x": 4200,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1078,7 +1078,7 @@
    "text": "*Person*\nEdit Clean Engineering Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 4916,
+   "x": 4376,
    "y": 527,
    "w": 152,
    "h": 152
@@ -1089,7 +1089,7 @@
    "text": "*Person*\nEdit BDD Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 5092,
+   "x": 4552,
    "y": 527,
    "w": 152,
    "h": 152
