@@ -1385,9 +1385,9 @@ interface StoryCardProps {
 }
 
 function StoryCard(props: StoryCardProps) {
-  const { isExpanded, dragHandlers, dropIndicatorClass = '' } = props;
+  const { story, isExpanded, dragHandlers, dropIndicatorClass = '' } = props;
   return (
-    <div className={`story-card${isExpanded ? ' expanded' : ''}${dropIndicatorClass}`} {...dragHandlers}>
+    <div className={`story-card${isExpanded ? ' expanded' : ''}${story.isSavingDelivery ? ' saving-delivery' : ''}${dropIndicatorClass}`} title={story.isSavingDelivery ? 'Saving the move between increments…' : undefined} {...dragHandlers}>
       <StoryCardHeader {...props} />
       {/* Expansion panel — always visible when expanded, regardless of Show Scenarios toggle */}
       {isExpanded && <StoryExpansionPanel {...props} />}

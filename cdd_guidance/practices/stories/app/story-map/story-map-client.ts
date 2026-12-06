@@ -13,6 +13,31 @@ type Edit = Promise<StoryMapData | null>
 // and how a drag the views report as a new order becomes one move before a sibling.
 export class StoryMapClient extends StoryMapClientGenerated {
   private made: { state: StoryMapData; epics: EpicOnPage[]; increments: IncrementOnPage[] } | null = null
+  // The increment each story dropped on one is shown in while its save runs, by the story's identity: the increment's
+  // identity, or null for a story taken out of every increment. A save reads the whole map back before it answers, so
+  // the drop shows at once instead of when the answer arrives.
+  private readonly delivering = new Map<string, string | null>()
+
+  // The increment a story is shown in while a drop's save runs: its identity, null for none, undefined for a story
+  // no save is moving.
+  deliveringTo(story: string): string | null | undefined {
+    return this.delivering.has(story) ? this.delivering.get(story)! : undefined
+  }
+
+  isSavingDelivery(story: string): boolean {
+    return this.delivering.has(story)
+  }
+
+  // A story moved to increment, or out of every increment, shown there until edit answers; a failed edit shows it
+  // where it was again.
+  async delivered(story: string, increment: string | null, edit: Edit): Answer {
+    this.delivering.set(story, increment)
+    try {
+      return await this.answerTo(edit)
+    } finally {
+      this.delivering.delete(story)
+    }
+  }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
   // on the board shows its own map on the next read.

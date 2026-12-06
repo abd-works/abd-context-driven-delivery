@@ -1316,3 +1316,15 @@ body {
   align-self: flex-start;
   max-width: 100%;
 }
+
+/* A story a drop moved between increments, shown in its new place while the save runs. */
+.story-card.saving-delivery {
+  opacity: 0.6;
+  outline: 2px dashed #e0a800;
+  outline-offset: 1px;
+  animation: saving-delivery-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes saving-delivery-pulse {
+  50% { opacity: 0.35; }
+}

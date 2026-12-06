@@ -178,6 +178,11 @@ export class StoryOnPage extends StoryNodeOnPage {
     return this.map.incrementsOnPage.find(increment => increment.delivers(this))
   }
 
+  // Whether a drop's save is still moving the story between increments.
+  get isSavingDelivery(): boolean {
+    return this.map.isSavingDelivery(this.id)
+  }
+
   newScenario(name: string): Answer {
     return this.map.answerTo(this.tools.newScenario(name))
   }
@@ -314,17 +319,20 @@ export class IncrementOnPage extends StoryNodeOnPage {
     super(map, increment)
   }
 
+  // Whether the increment delivers story: the one a drop's save is moving it to, while that save runs.
   delivers(story: StoryOnPage): boolean {
+    const moving = this.map.deliveringTo(story.id)
+    if (moving !== undefined) return moving === this.id
     return this.increment.stories.some(delivered => delivered.identity === story.id)
   }
 
   // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most.
   deliver(story: StoryOnPage): Answer {
-    return this.map.answerTo(this.tools.addStory(story.reference))
+    return this.map.delivered(story.id, this.id, this.tools.addStory(story.reference))
   }
 
   stopDelivering(story: StoryOnPage): Answer {
-    return this.map.answerTo(this.tools.removeStory(story.reference))
+    return this.map.delivered(story.id, null, this.tools.removeStory(story.reference))
   }
 
   protected get tools(): IncrementClientGenerated {

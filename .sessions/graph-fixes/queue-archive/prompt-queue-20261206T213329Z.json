@@ -1,0 +1,241 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "e0a0de056efe",
+      "text": "Story UI: fold increments up and epics, sub-epics sideways, hug titles, and drag column widths",
+      "steps": [
+        {
+          "text": "Write the folding, hugging and resizing specs",
+          "state": "done"
+        },
+        {
+          "text": "Fold increments up, epics and sub-epics sideways",
+          "state": "done"
+        },
+        {
+          "text": "Hug Titles toggle and draggable column widths",
+          "state": "done"
+        },
+        {
+          "text": "Check in the browser, run the Story UI specs",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, repin the dev lane",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The Not Placed band in the Increments view folds and unfolds like the increments",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Folding one increment folds every increment: each must fold on its own",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "9585bc2dccb8",
+      "text": "Story UI: keep epic and sub-epic names in view on wide lanes, so a top-level epic does not show only the word EPIC",
+      "steps": [
+        {
+          "text": "Make lane names stick to the visible edge while scrolling",
+          "state": "done"
+        },
+        {
+          "text": "Check in the browser",
+          "state": "done"
+        },
+        {
+          "text": "Commit and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Epic lane names stay visible while scrolling right",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "c536b1b314ab",
+      "text": "Story map v2: decide which epic keeps only the filtering and grouping stories for graph elements in a file or folder (File Explorer or Content Viewer), then apply it",
+      "steps": [
+        {
+          "text": "Confirm the reading with the person",
+          "state": "pending"
+        },
+        {
+          "text": "Move the stories in story-map-v2.md",
+          "state": "pending"
+        },
+        {
+          "text": "Re-render and re-outline both v2 drawings",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "8b1bb8632ddb",
+      "text": "Story map v2 review done: copy v2 over the originals (story-map and thin-slice, md and drawio), remove the v2 files",
+      "steps": [
+        {
+          "text": "Wait for the person's word that review is done",
+          "state": "pending"
+        },
+        {
+          "text": "Copy v2 over the originals, links back to story-map.md, version notes removed",
+          "state": "pending"
+        },
+        {
+          "text": "Remove the v2 files",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "738671b1bdac",
+      "text": "Failure bands show the AI's fix as it happens: yellow while the AI diagnoses and fixes, with the root cause it found; green once working, or a message to reload or reinstall when needed; in the Story UI and the Files app",
+      "steps": [
+        {
+          "text": "Find where failure bands are drawn and how the AI already picks failures up",
+          "state": "pending"
+        },
+        {
+          "text": "Yellow 'diagnosing and fixing' state with the AI's root cause",
+          "state": "pending"
+        },
+        {
+          "text": "Green 'working' state, or a reload or reinstall message",
+          "state": "pending"
+        },
+        {
+          "text": "Same states on the Files app page",
+          "state": "pending"
+        },
+        {
+          "text": "Specs, browser check, commit, push, repin dev",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "5fc0a8decc59",
+      "text": "Story UI: opening a map must not save or rebuild the graph. The page sends about twenty story-map.show calls at once, and each show that finds a part with no identity saves the identity marks and then rebuilds the whole knowledge graph to read the file back, one call after another, so the page sits on \"Loading story map\u2026\" for minutes and blocks every connection to the server.",
+      "steps": [
+        {
+          "text": "Find why show saves and why the page sends many show calls",
+          "state": "done"
+        },
+        {
+          "text": "Spec: showing a map writes nothing to its files",
+          "state": "done"
+        },
+        {
+          "text": "Show gives ids in memory only; the first edit saves them",
+          "state": "done"
+        },
+        {
+          "text": "Page sends one show per load",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, repin dev, reload the UI",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Switching to Increments must not reload the map from scratch",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "cce80fd5b352",
+      "text": "Story map v2: find which stories no increment delivers are already built, and put the built ones in Increment 0: Built",
+      "steps": [
+        {
+          "text": "Combine the three agents' verdicts",
+          "state": "done"
+        },
+        {
+          "text": "Add built stories to Increment 0: Built",
+          "state": "done"
+        },
+        {
+          "text": "Re-render the v2 thin slice drawing",
+          "state": "done"
+        },
+        {
+          "text": "Restore canonical files, commit and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Write in each partly built story's description what is already built, in one or two bullets",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "867cedb0e8bb",
+      "text": "Story UI: show Unassigned as an increment lane that folds up like the other increments",
+      "steps": [
+        {
+          "text": "Write the failing client spec: Unassigned folds like an increment",
+          "state": "done"
+        },
+        {
+          "text": "Draw Unassigned with the increment's label and fold button",
+          "state": "done"
+        },
+        {
+          "text": "Run the Story UI specs and type check",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push and repin the dev lane",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "e16182f3666d",
+      "text": "Story UI: a Focus button beside each increment's fold button that unfolds that increment, folds every other increment, and folds every epic and sub-epic with no story in it",
+      "steps": [
+        {
+          "text": "Write the failing client specs for focusing an increment",
+          "state": "done"
+        },
+        {
+          "text": "Add the Focus button beside each increment's fold button",
+          "state": "done"
+        },
+        {
+          "text": "Run the Story UI specs and type check",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, repin the dev lane, check in the browser",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Unfolding an increment also unfolds the epics and sub-epics that hold its stories, so its stories show",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -190,6 +190,53 @@ describe('an edit through the story map tools', () => {
     expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, identity: TRACE_STORY } } }])
   })
 
+  describe('that a drop on an increment is still saving', () => {
+    // A server that answers the add-story call only once the spec lets it, as a save reading the map back does.
+    function savingUntilAnswered(answer: unknown) {
+      let answerNow: () => void = () => {}
+      const answered = new Promise<void>(resolve => { answerNow = resolve })
+      const send = async (): Promise<Response> => {
+        await answered
+        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      }
+      return { send, answerNow }
+    }
+
+    it('should show the story in the increment it was dropped on before the save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
+    })
+
+    it('should mark the story as saving until the save answers', async () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSavingDelivery
+      server.answerNow()
+      await saved
+      expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSavingDelivery]).toEqual([true, false])
+    })
+
+    it('should show the story where it was again when the save fails', async () => {
+      const server = savingUntilAnswered(null)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      server.answerNow()
+      await saved
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment).toBeUndefined()
+    })
+
+    it('should show a story taken out of its increment as delivered by none before the save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const story = rowsOf(client)[0]!.stories.find(each => each.id === OPEN_STORY_UI)!
+      void client.incrementsOnPage[0]!.stopDelivering(story)
+      expect(story.increment).toBeUndefined()
+    })
+  })
+
   it('should rename the story through its own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/rename': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
