@@ -2252,3 +2252,58 @@
 2026-12-06T22:31:06Z tool story-map.show
 2026-12-06T22:31:36Z tool story-map.show
 2026-12-06 17:31 fc96d615525f: a story dropped on an increment, or on Unassigned, shows there at once, dashed and pulsing, while the save runs; the save itself still takes about 60 s, since it reads every Stories file back through a worker graph refresh
+2026-12-06T22:32:13Z tool story-map.show
+2026-12-06T22:32:20Z tool app.open ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-21641
+2026-12-06T22:32:20Z tool story-map.show
+2026-12-06T22:32:25Z tool story-map.show
+2026-12-06T22:32:27Z tool story-map.show
+2026-12-06T22:32:28Z tool story-map.show
+2026-12-06T22:32:30Z tool story-map.show
+2026-12-06T22:32:32Z tool story-map.show
+2026-12-06T22:32:36Z tool story-map.show
+2026-12-06T22:32:36Z tool story-map.show
+2026-12-06T22:32:40Z tool story-map.show
+2026-12-06T22:32:42Z tool story-map.show
+2026-12-06T22:32:44Z tool story-map.show
+2026-12-06T22:32:46Z tool story-map.show
+2026-12-06T22:32:48Z tool story-map.show
+2026-12-06T22:32:49Z tool increment.add_story
+2026-12-06T22:32:51Z tool story-map.show
+2026-12-06T22:32:52Z tool story-map.show
+2026-12-06T22:32:58Z tool story-map.show
+2026-12-06T22:33:02Z tool story-map.show
+2026-12-06T22:34:06Z tool story-map.show
+2026-12-06T22:34:06Z tool story-map.show
+2026-12-06T22:34:10Z tool story-map.show
+2026-12-06T22:34:12Z tool story-map.show
+2026-12-06T22:34:14Z tool story-map.show
+2026-12-06T22:34:16Z tool story-map.show
+2026-12-06T22:34:18Z tool story-map.show
+2026-12-06T22:34:20Z tool story-map.show
+2026-12-06T22:34:22Z tool story-map.show
+2026-12-06T22:34:24Z tool story-map.show
+2026-12-06T22:34:26Z tool story-map.show
+2026-12-06T22:34:28Z tool story-map.show
+2026-12-06T22:34:32Z tool story-map.show
+2026-12-06T22:34:34Z tool story-map.show
+2026-12-06T22:34:36Z tool story-map.show
+2026-12-06T22:34:44Z tool prompt-queue.add ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-21735
+2026-12-06T22:34:55Z tool failure-fix.report
+2026-12-06T22:34:57Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-21762
+2026-12-06T22:35:26Z tool story-map.show
+2026-12-06T22:35:26Z tool story-map.show
+2026-12-06T22:35:30Z tool story-map.show
+2026-12-06T22:35:32Z tool story-map.show
+2026-12-06T22:35:34Z tool story-map.show
+2026-12-06T22:35:36Z tool story-map.show
+2026-12-06T22:35:38Z tool story-map.show
+2026-12-06T22:35:40Z tool story-map.show
+2026-12-06T22:35:42Z tool story-map.show
+2026-12-06T22:35:44Z tool story-map.show
+2026-12-06T22:35:48Z tool story-map.show
+2026-12-06T22:35:51Z tool story-map.show
+2026-12-06T22:36:16Z tool story-map.show
+2026-12-06T22:36:42Z tool story-map.show
+2026-12-06T22:36:51Z tool story-map.show
+2026-12-06T22:36:51Z tool story-map.show
+2026-12-06 17:36 fc96d615525f: the chat bar's own failure line stays after Fix, yellow with the root cause while the chat reports it fixing, green once fixed, reading failure-fix.of every 2 s
