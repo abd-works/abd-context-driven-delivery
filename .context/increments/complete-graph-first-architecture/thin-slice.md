@@ -36,6 +36,8 @@
 - *Filter Nodes*
 - *Search Nodes*
 - *Expand And Collapse Nodes*
+- *Add Node Under Node*
+- *Move Node*
 - *Edit Fact*
 - *Rename Node*
 - *Remove Node*

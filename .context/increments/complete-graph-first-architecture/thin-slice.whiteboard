@@ -54,6 +54,8 @@
   "story.user.631e3dee1a",
   "story.user.7990bbb41a",
   "story.user.8d5205908b",
+  "story.user.2cace59633",
+  "story.user.a9bf6f78b0",
   "story.user.0512fdf69b",
   "story.user.5e987a203f",
   "story.user.cd621b46b9",
@@ -68,7 +70,7 @@
    "color": "white",
    "x": 20,
    "y": 279,
-   "w": 7268,
+   "w": 7620,
    "h": 200
   },
   "epic.cf9e8e6814": {
@@ -233,7 +235,7 @@
    "size": "body",
    "x": 5292,
    "y": 120,
-   "w": 1988,
+   "w": 2340,
    "h": 60
   },
   "subepic.0.03f458b199": {
@@ -266,7 +268,7 @@
    "size": "body",
    "x": 6020,
    "y": 195,
-   "w": 532,
+   "w": 884,
    "h": 60
   },
   "subepic.0.703306ab1e": {
@@ -275,7 +277,7 @@
    "text": "Follow Edges From Node",
    "kind": "rounded",
    "size": "body",
-   "x": 6560,
+   "x": 6912,
    "y": 195,
    "w": 180,
    "h": 60
@@ -286,7 +288,7 @@
    "text": "Coordinate Selection Across Views",
    "kind": "rounded",
    "size": "body",
-   "x": 6748,
+   "x": 7100,
    "y": 195,
    "w": 532,
    "h": 60
@@ -632,13 +634,35 @@
    "w": 152,
    "h": 152
   },
+  "story.user.2cace59633": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nAdd Node Under Node",
+   "kind": "rounded",
+   "size": "small",
+   "x": 6032,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.a9bf6f78b0": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nMove Node",
+   "kind": "rounded",
+   "size": "small",
+   "x": 6208,
+   "y": 303,
+   "w": 152,
+   "h": 152
+  },
   "story.user.0512fdf69b": {
    "type": "shape",
    "color": "yellow",
    "text": "*Person*\nEdit Fact",
    "kind": "rounded",
    "size": "small",
-   "x": 6032,
+   "x": 6384,
    "y": 303,
    "w": 152,
    "h": 152
@@ -649,7 +673,7 @@
    "text": "*Person*\nRename Node",
    "kind": "rounded",
    "size": "small",
-   "x": 6208,
+   "x": 6560,
    "y": 303,
    "w": 152,
    "h": 152
@@ -660,7 +684,7 @@
    "text": "*Person*\nRemove Node",
    "kind": "rounded",
    "size": "small",
-   "x": 6384,
+   "x": 6736,
    "y": 303,
    "w": 152,
    "h": 152
@@ -671,7 +695,7 @@
    "text": "*Person*\nFilter Graph To Edges From Selected Node",
    "kind": "rounded",
    "size": "small",
-   "x": 6572,
+   "x": 6924,
    "y": 303,
    "w": 152,
    "h": 152
@@ -682,7 +706,7 @@
    "text": "*Person*\nSelect Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 6760,
+   "x": 7112,
    "y": 303,
    "w": 152,
    "h": 152
@@ -693,7 +717,7 @@
    "text": "*Person*\nRender Node From Other Node Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 6936,
+   "x": 7288,
    "y": 303,
    "w": 152,
    "h": 152
@@ -704,7 +728,7 @@
    "text": "*Person*\nSync Filters Across Views",
    "kind": "rounded",
    "size": "small",
-   "x": 7112,
+   "x": 7464,
    "y": 303,
    "w": 152,
    "h": 152

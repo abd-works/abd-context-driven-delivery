@@ -62,6 +62,9 @@
 ### (S) Person --> Search Nodes
 ### (S) Person --> Expand And Collapse Nodes
 ## (E) Edit In Knowledge Tree
+### (S) Person --> Add Node Under Node
+### (S) Person --> Move Node
+* move it before another node, or under another parent, as the graph tools' `move_before` and `nest_under` do
 ### (S) Person --> Edit Fact
 ### (S) Person --> Rename Node
 ### (S) Person --> Remove Node
