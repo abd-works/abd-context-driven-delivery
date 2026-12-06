@@ -405,23 +405,32 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  describe('with stories no increment delivers', () => {
+    it('should show them as the Unassigned increment, its name bar above them', async () => {
+      await openedWithUnassigned()
+      const bar = screen.getByRole('button', { name: 'Fold increment Unassigned' }).closest('.increment-row') as HTMLElement
+      const card = screen.getByText('Trace Story Through Artifacts').closest('[style*="grid-row"]') as HTMLElement
+      expect(Number(bar.style.gridRow) < Number(card.style.gridRow)).toBe(true)
+    })
+  })
+
   describe('with the unassigned stories folded up', () => {
     it('should hide the stories no increment delivers', async () => {
       await openedWithUnassigned()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold band Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
       expect(screen.queryAllByText('Trace Story Through Artifacts')).toEqual([])
     })
 
     it('should keep showing the stories an increment delivers', async () => {
       await openedWithUnassigned()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold band Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
       expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
     })
 
     it('should show them again when unfolded', async () => {
       await openedWithUnassigned()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold band Unassigned' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Unfold band Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Unassigned' }))
       expect(screen.getAllByText('Trace Story Through Artifacts').length).toBe(1)
     })
   })

@@ -908,3 +908,20 @@
 2026-12-06T20:31:43Z tool story-map.show
 2026-12-06T20:31:45Z tool story-map.show
 2026-12-06 thin-slice-v2: the 135 stories no increment delivered that the code already does added to Increment 0: Built (checked by three agents against code and specs); thin-slice-v2.drawio re-rendered over itself, outlines and legend kept
+2026-12-06T20:33:03Z tool story-map.show
+2026-12-06T20:33:04Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-18326
+2026-12-06T20:33:04Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-18326
+2026-12-06T20:33:05Z tool story-map.show
+2026-12-06T20:33:05Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-18326
+2026-12-06T20:33:07Z tool story-map.show
+2026-12-06T20:33:09Z tool story-map.show
+2026-12-06T20:33:11Z tool story-map.show
+2026-12-06T20:33:13Z tool story-map.show
+2026-12-06T20:33:15Z tool story-map.show
+2026-12-06T20:33:17Z tool story-map.show
+2026-12-06T20:33:19Z tool story-map.show
+2026-12-06T20:33:21Z tool story-map.show
+2026-12-06T20:33:23Z tool story-map.show
+2026-12-06T20:33:44Z tool story-map.show
+2026-12-06T20:33:47Z tool story-map.show
+2026-12-06 Story UI: in Increment View the stories no increment delivers are the Unassigned increment, its name bar above its cards, folding up like the other increments; a story dropped on it leaves its increment

@@ -748,8 +748,10 @@ export function StoryHierarchyView({
   // Grid row constants — keep in sync with test assertions
   const ROW_EPICS = 1;
   const ROW_SUB_EPICS = 2;
-  const ROW_SPINE = 3;
-  const ROW_UNASSIGNED_ZONE = 4;       // "Unassigned" drop zone (Increment View only)
+  // In Increment View the stories no increment delivers are the Unassigned increment: its name bar on row 3, its
+  // cards on row 4 under it, as every increment's cards stand under its name bar.
+  const ROW_UNASSIGNED_LABEL = 3;
+  const ROW_SPINE = showIncrements ? 4 : 3;
   const incLabelRow = (i: number) => 5 + 2 * i;
   const incCardsRow = (i: number) => 5 + 2 * i + 1;
   const incAddRow   = (n: number) => 5 + 2 * n;
@@ -893,9 +895,10 @@ export function StoryHierarchyView({
      * Rows are placed via explicit gridRow indices:
      *   1 → Epic lanes
      *   2 → SubEpic lanes
-     *   3 → Spine (unassigned) story cards
-     *   4 + 2*i   → Increment i label (spans all columns)
-     *   4 + 2*i+1 → Increment i story cards
+     *   3 → Spine story cards; in Increment View, the Unassigned increment's label
+     *   4 → in Increment View, the Unassigned increment's story cards
+     *   5 + 2*i   → Increment i label (spans all columns)
+     *   5 + 2*i+1 → Increment i story cards
      */
     <div
       className={`story-hierarchy-view${hugTitles ? ' hug-titles' : ''}`}
@@ -1082,7 +1085,36 @@ export function StoryHierarchyView({
         });
       })}
 
-      {/* ── Row 3: Spine (unassigned) story cards ────────────────────── */}
+      {/* ── Rows 3–4: the Unassigned increment (Increment View only), its drop band drawn before its cards so they stay on top */}
+      {showIncrements && (() => {
+        // A story dropped anywhere on Unassigned stops being delivered by its increment.
+        const unassignedDrop = {
+          onDragEnter: () => setDragOverIncrementId(UNASSIGNED),
+          onDragOver: (e: React.DragEvent) => e.preventDefault(),
+          onDrop: (e: React.DragEvent) => {
+            e.preventDefault();
+            setDragOverIncrementId(null);
+            const story = droppedStory(e);
+            const increment = story?.increment;
+            if (story && increment) edit(() => increment.stopDelivering(story));
+          },
+        };
+        const over = dragOverIncrementId === UNASSIGNED ? ' drag-over' : '';
+        return (<>
+          <div className={`increment-row${over}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
+            <div className="increment-label unassigned-label">
+              <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleFold(UNASSIGNED)} glyphs={UPWARDS} />
+              <span>Unassigned</span>
+              <span className="unassigned-hint">drop a story here to take it out of its increment</span>
+            </div>
+          </div>
+          {!folded.has(UNASSIGNED) && (
+            <div className={`increment-cards-dropzone${over}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
+          )}
+        </>);
+      })()}
+
+      {/* ── Row 3 (Row 4 in Increment View): Spine (unassigned) story cards */}
       {epics.flatMap((epic) =>
         epic.lanes.flatMap((sub) => {
           const subAt = subEpicCols.get(sub.id);
@@ -1118,27 +1150,6 @@ export function StoryHierarchyView({
             .filter((s) => storyCol.has(s.id))
             .map((story, storyIdx) => storyCell(story, 'spine', ROW_SPINE, renderStoryCard(story, sub, storyIdx === 0)));
         }),
-      )}
-
-      {/* ── Row 4: Unassigned drop zone (Increment View only) ────────── */}
-      {showIncrements && (
-        <div
-          className="unassigned-drop-zone"
-          style={{ gridRow: ROW_UNASSIGNED_ZONE, gridColumn: `1 / span ${totalCols}` }}
-          onDragEnter={(e) => e.currentTarget.classList.add('drag-over')}
-          onDragLeave={(e) => e.currentTarget.classList.remove('drag-over')}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.currentTarget.classList.remove('drag-over');
-            const story = droppedStory(e);
-            const increment = story?.increment;
-            if (story && increment) edit(() => increment.stopDelivering(story));
-          }}
-        >
-          <FoldButton kind="band" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleFold(UNASSIGNED)} glyphs={UPWARDS} />
-          ↑ Unassigned — drop here to remove from increment
-        </div>
       )}
 
       {/* ── Rows 5+: Increment rows (label + cards) ──────────────────── */}
