@@ -73,6 +73,23 @@ Observed (`class_cards_spec.py`). Defect widget-7: the card showed `**Cart** «A
 *When* the Person opens Line inside Cart's box <!-- id:st-yx1zn6 -->  
 *Then* Line's ++class box++ opens to the right of Cart's, as it would from a step <!-- id:st-8pxp9k -->
 
+#### Scenario: A class two associations from the step opens its own box
+
+Found in exploratory testing (pike-01, 2026-12-05): a chain of associated classes stopped after one box.
+
+*Given* Line's ++class box++, opened from Cart's, names Subscription in its model  
+*When* the Person opens Subscription inside Line's box  
+*Then* Subscription's ++class box++ opens to the right of Line's, however many associations it lies from the step
+
+#### Scenario: A box whose class has a long name keeps its close mark in sight
+
+Found in exploratory testing (pike-02, 2026-12-05): a long unbroken class name pushed the × out of the box.
+
+*Given* a class whose name is longer than a ++class box++ is wide  
+*When* the Person opens its box  
+*Then* the box's close mark lies inside the box  
+  *And* the name wraps inside the box, which does not scroll sideways
+
 #### Scenario: The boxes stop at the story explorer's right-hand edge <!-- id:sc-tlvm4i -->
 
 Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each, in a 1600px explorer).

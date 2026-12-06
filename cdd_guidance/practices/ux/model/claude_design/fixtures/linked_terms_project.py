@@ -124,12 +124,15 @@ UX_MAP = {"name": "Plan screens", "screens": [
 
 
 class LinkedTermsProject:
-    """The project's folder, the knowledge graph read from it, and the story explorer a canvas draws from that graph."""
+    """The project's folder, the knowledge graph read from it, and the story explorer a canvas draws from that graph. A
+    spec that needs more classes than Cart and Line writes a project of its own kind, holding its own domain model."""
+
+    domain_model = DOMAIN_MODEL
 
     def __init__(self) -> None:
         self._folder = tempfile.TemporaryDirectory(prefix="cdd-linked-terms-")
         self.root = Path(self._folder.name).resolve()
-        self._write(DOMAIN_MODEL_FILE, DOMAIN_MODEL)
+        self._write(DOMAIN_MODEL_FILE, self.domain_model)
         self._write(".context/story-map.md", STORY_MAP)
         self._write(SCENARIOS_FILE, SCENARIOS)
         self._write("ux/ux.json", json.dumps(UX_MAP, indent=2))
