@@ -1572,16 +1572,10 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @agent_tool
     def show(self) -> "StoryMap":
         """Return the story map as the session's knowledge graph holds its file now, with the formats chosen for its
-        fidelity and, when an edit would not be saved, why. A part that carries no identity is given one first, saved in
-        its file, since every tool names the part it edits by its identity; a file that cannot be saved is shown as it
-        is."""
-        shown = self.opened.shown()
-        if shown.refusal or (all(part.identity for part in shown.written_parts) and not shown.copied_identities):
-            return shown
-        try:
-            return shown.give_identities()
-        except StoryMapEditRefused:
-            return self.opened.shown()
+        fidelity and, when an edit would not be saved, why. Showing it writes nothing: a part that carries no identity is
+        shown with one given to it, the same each time it is shown, since every tool names the part it edits by its
+        identity, and the first edit saved writes those identities in the file."""
+        return self
 
     @mcp
     @agent_tool

@@ -245,12 +245,12 @@ def _sliced_project() -> StoryMapProject:
 
 
 def _snapshot_project() -> StoryMapProject:
-    """A project holding the snapshot of this repository's story map and its thin slice, shown once, so each of its
-    parts carries an identity; written and sliced keep the two files as that left them."""
+    """A project holding the snapshot of this repository's story map and its thin slice, given identities once, so each
+    of its parts carries one; written and sliced keep the two files as that left them."""
     project = StoryMapProject()
     project.copy(STORIES / "story-map.md", MAP_FILE)
     project.copy(STORIES / "thin-slice.md", THIN_SLICE_FILE)
-    project.call("story-map.show", file=MAP_FILE)
+    project.call("story-map.give_identities", file=MAP_FILE)
     project.written, project.sliced = project.text(MAP_FILE), project.text(THIN_SLICE_FILE)
     return project
 
@@ -330,7 +330,7 @@ def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
 def _identified(text: str) -> str:
     """text, a story map with no identity, as the tools write it once they have given its parts identities."""
     project = StoryMapProject(_laid_out(text))
-    project.call("story-map.show", file=MAP_FILE)
+    project.call("story-map.give_identities", file=MAP_FILE)
     return project.text(MAP_FILE)
 
 
@@ -420,6 +420,36 @@ with description("a story map edited through its tools") as self:
 
         with it("should take edits"):
             expect(self.shown["refusal"]).to(equal(""))
+
+    # Card 5fc0a8decc59: showing a map only reads it; its parts' identities are written by the first edit saved.
+    with context("opened on a story map whose parts carry no identity"):
+        with before.all:
+            self.unmarked = StoryMapProject()
+            self.written = self.unmarked.text(MAP_FILE)
+            self.first = self.unmarked.call("story-map.show", file=MAP_FILE)
+            self.second = self.unmarked.call("story-map.show", file=MAP_FILE)
+
+        with it("should write nothing to story-map.md"):
+            expect(self.unmarked.text(MAP_FILE)).to(equal(self.written))
+
+        with it("should show every epic and story with an identity"):
+            parts = [part for epic in self.first["epics"] for part in [epic, *epic["epics"], *(story for sub in epic["epics"] for story in sub["stories"])]]
+            expect([part["name"] for part in parts if not part["identity"]]).to(equal([]))
+
+        with it("should show each part with the identity it was shown with before"):
+            expect(self.second["epics"][0]["identity"]).to(equal(self.first["epics"][0]["identity"]))
+
+    with context("edited after it was shown with no identity on its parts"):
+        with before.all:
+            self.marked_by_edit = StoryMapProject()
+            self.marked_by_edit.call("story.rename", **self.marked_by_edit.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
+            self.headings = [line for line in self.marked_by_edit.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
+
+        with it("should save the edit"):
+            expect(self.marked_by_edit.text(MAP_FILE)).to(contain("Open Board Side Panel From Chat Bar"))
+
+        with it("should write the identity each part was shown with on every epic and story heading"):
+            expect([heading for heading in self.headings if "<!-- id:" not in heading]).to(equal([]))
 
     # Card 9661029b0912: a map is given identities once, the migration every format's identity starts from.
     with context("that is given identities"):
@@ -937,15 +967,18 @@ with description("a story map edited through its tools") as self:
     with context("holding a story heading copied with its identity mark, shown"):
         with before.all:
             self.project = StoryMapProject(_pay_by_card_copied())
-            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
-            self.project.call("story-map.show", file=MAP_FILE)
             self.written = self.project.text(MAP_FILE)
+            self.original = _identity_of(self.written, "Pay By Card")
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
 
-        with it("should leave the original story its identity"):
-            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
+        with it("should write nothing to the file"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
 
-        with it("should give the copy an identity of its own"):
-            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
+        with it("should show the original story with its identity"):
+            expect(_part_named(self.shown, "Pay By Card")["identity"]).to(equal(self.original))
+
+        with it("should show the copy with an identity of its own"):
+            expect(_part_named(self.shown, "Pay By Card Copy")["identity"]).not_to(equal(self.original))
 
         with it("should let the copy be renamed by its own identity"):
             self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
@@ -961,19 +994,18 @@ with description("a story map edited through its tools") as self:
         with it("should give the copy an identity of its own"):
             expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
 
-    with context("holding a story heading copied with its identity mark, edited before it is shown"):
+    with context("holding a story heading copied with its identity mark, edited by the identity both carry"):
         with before.all:
             self.project = StoryMapProject(_pay_by_card_copied())
+            self.identity = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
+            self.project.call("story.rename", file=MAP_FILE, identity=self.identity, name="Pay By Phone")
             self.written = self.project.text(MAP_FILE)
-            identity = _identity_of(self.written, "Pay By Card")
-            self.renaming = _failure(lambda: self.project.call("story.rename", file=MAP_FILE, identity=identity, name="Pay By Phone"))
-            self.identity = identity
 
-        with it("should refuse the edit, naming the identity two parts carry"):
-            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain(f"{self.identity} is on two parts of .context/story-map.md", "Pay By Card Copy: show the map")))
+        with it("should rename the story above, which keeps the identity"):
+            expect(_identity_of(self.written, "Pay By Phone")).to(equal(self.identity))
 
-        with it("should leave the file as it was"):
-            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+        with it("should write the copy with an identity of its own"):
+            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.identity))
 
     # Card e605f0e0bcc3: an edit changes the knowledge graph's nodes, and the save writes every file holding a changed
     # node. Scout-6 (94024ddb31e4): a story's name across the story map and its scenarios file.

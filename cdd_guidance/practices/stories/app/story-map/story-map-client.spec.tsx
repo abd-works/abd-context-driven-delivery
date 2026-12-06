@@ -467,6 +467,18 @@ describe('with the cdd server not answering', () => {
     expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}Dismiss`, true])
     vi.useRealTimers()
   })
+
+  it('should ask for the map again only once the last read has answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const asked: string[] = []
+    vi.stubGlobal('fetch', (path: string) => { asked.push(path); return new Promise<Response>(() => {}) })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(asked.filter(path => path.endsWith('/show'))).toHaveLength(1)
+    vi.useRealTimers()
+  })
 })
 
 // Every failure the page meets goes to the chat that opened it, as the Files app sends its own.

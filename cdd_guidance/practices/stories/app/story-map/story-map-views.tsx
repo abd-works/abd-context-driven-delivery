@@ -42,20 +42,26 @@ interface StoryMapPageCalls {
 }
 
 // The map the page shows, read when the page opens and again every READ_EVERY_MILLISECONDS, except while an edit is
-// under way. A read of the file already shown is taken on by the client the views hold.
+// under way or the last read has not answered: a slow read is never joined by another, which would only wait behind it.
+// A read of the file already shown is taken on by the client the views hold.
 function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
   const [client, setClient] = useState<StoryMapClient | null>(null);
   useEffect(() => {
     const { api, failures, editing } = calls;
     let stopped = false;
+    let reading = false;
     let held: StoryMapClient | null = null;
-    const read = async () => {
-      if (editing.current) return;
+    const readOnce = async () => {
       const next = file ? await (held ?? new StoryMapClient(api, null, file)).show() : await StoryMapClient.inOpenSession(api);
       if (stopped || !next) return;
       if (held && held.file === next.file) return void (next !== held && held.takeOn(next));
       held = next;
       setClient(next);
+    };
+    const read = async () => {
+      if (editing.current || reading) return;
+      reading = true;
+      try { await readOnce(); } finally { reading = false; }
     };
     const readReporting = (context: string) => read().catch((thrown: unknown) => failures.failWith(thrown, context));
     void readReporting('Opening the story map in the Story UI');

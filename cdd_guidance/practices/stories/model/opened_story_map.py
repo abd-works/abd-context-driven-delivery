@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.node_filter import Filter
+from harness.graph.saved_graph import minted_identity
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.markdown.format import Format
 from harness.markdown.identity_mark import IdentityMark
@@ -69,6 +70,52 @@ class MapFileEdits:
 MAP_FILE_EDITS = MapFileEdits()
 
 
+class UnsavedIdentities:
+    """The identities given to the parts of each story file that carried none when it was shown, kept until an edit
+    saves them in the file: showing a map only reads it, and a part shown again is given the identity it was shown with
+    before, so the Story UI and an agent name it by that identity in the edit that saves it. A part is found by its kind,
+    the names of the parts above it and itself, and how many parts so named come before it."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._given: dict[Path, dict[tuple, str]] = {}
+
+    def give(self, path: Path, parts: list[StoryNode]) -> bool:
+        """Give each of parts that carries no identity the one it was given when the file at path was shown before, or
+        one minted for it now; whether any part was given one."""
+        given = False
+        seen: dict[tuple, int] = {}
+        with self._guard:
+            remembered = self._given.setdefault(path, {})
+            for part in parts:
+                place = (part.semantic_type(), *_names_down_to(part))
+                seen[place] = seen.get(place, 0) + 1
+                if part.identity:
+                    continue
+                part.identity = remembered.setdefault((*place, seen[place]), minted_identity(part.semantic_type()))
+                given = True
+        return given
+
+    def forget(self, path: Path) -> None:
+        """Drop the identities given to the file at path, once a save wrote them in it."""
+        with self._guard:
+            self._given.pop(path, None)
+
+
+def _names_down_to(part: StoryNode) -> list[str]:
+    """The names of the parts above part, from the top of its map, and its own."""
+    names: list[str] = []
+    node = part
+    while node is not None and getattr(node, "parent", None) is not None:
+        names.insert(0, node.name)
+        node = node.parent
+    return names or [part.name]
+
+
+# The identities given to the parts of the story files this process showed, which no edit has saved yet.
+UNSAVED_IDENTITIES = UnsavedIdentities()
+
+
 class OpenedStoryMap:
     """*OpenedStoryMap* is where one story map was opened in a session: the file, the session's Stories practice that
     reads and writes it, and the session whose knowledge graph builds the map the Story UI and an agent edit
@@ -100,6 +147,8 @@ class OpenedStoryMap:
         self._headed_shown = 0
         # Whether the save under way only gives the map's parts identities, which changes the file by its marks alone.
         self._identities_only = False
+        # Whether the map last shown gave any part an identity its file does not hold yet (``UNSAVED_IDENTITIES``).
+        self._unsaved = False
         # The name each part of the map last shown carried, by its identity: a save finds the parts the edit renamed and
         # removed from it (*NodeChanges*), and the epics and stories a drawing beside the file names otherwise.
         self._parts_shown: dict[str, tuple] = {}
@@ -184,6 +233,8 @@ class OpenedStoryMap:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         with self._edits:
             self._refuse_when_changed_since_shown()
+            if self._unsaved and not self._identities_only:
+                self._save_unsaved_identities()
             if not self._identities_only:
                 self._story_map.refuse_copied_identities("save")
             changes = NodeChanges(self._parts_shown, self._story_map)
@@ -227,6 +278,17 @@ class OpenedStoryMap:
         changes.made_on(shown)
         return shown
 
+    def _save_unsaved_identities(self) -> None:
+        """Write in the file the identities its parts were shown with, by their marks alone, before the edit is saved
+        on it, so the edit is written at the lines of the nodes it changed, each found by its identity."""
+        marking = OpenedStoryMap(self._path, self._session)
+        marking.shown()
+        marking.save_identities()
+        UNSAVED_IDENTITIES.forget(self._path)
+        self._shown_text = self._text_now()
+        self._nodes_identified = marking._nodes_identified
+        self._unsaved = False
+
     def save_identities(self) -> StoryMap:
         """Save the map last shown once its parts were given identities, writing nothing to its file but their identity
         marks: a save that would change another line of the file is refused, and the file left as it was, so showing
@@ -260,6 +322,7 @@ class OpenedStoryMap:
             shown.opened = self
             self._story_map = shown
             self._nodes_identified = self._identifies_every_node()
+            self._unsaved = self._give_unsaved_identities(shown)
             self._shown_text = self._text_now()
             self._headed_shown = _headed_parts(shown)
             self._parts_shown = {part.identity: said(part) for part in shown.written_parts if part.identity}
@@ -374,6 +437,19 @@ class OpenedStoryMap:
         edited = self._story_map
         if self._nodes_held(self.shown()) != self._nodes_held(edited):
             raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back")
+
+    def _give_unsaved_identities(self, shown: StoryMap) -> bool:
+        """Give each part of the map shown that its file writes with no identity one, without saving it: the identity
+        the session's graph holds for an epic or story of that name, else the one it was shown with before
+        (``UNSAVED_IDENTITIES``); a part carrying the identity of a part above it is given one of its own. Whether any
+        part was given one."""
+        carried = {id(part) for part in shown.written_parts if part.identity}
+        shown.take_identities(self._identities_held)
+        for _, copy in shown.copied_identities:
+            copy.identity = ""
+            carried.discard(id(copy))
+        UNSAVED_IDENTITIES.give(self._path, shown.written_parts)
+        return any(id(part) not in carried for part in shown.written_parts)
 
     def _identifies_every_node(self) -> bool:
         """Whether every epic, story, scenario and step of the map shown carries an identity, so the knowledge graph
