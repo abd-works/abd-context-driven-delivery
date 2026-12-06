@@ -433,6 +433,8 @@ class CodeFile:
         self._imports = imports
         self._whole = whole
         self._causes: ReceiverCauses | None = None
+        # Each import with the names it may name and the files it leads to in this file's language, followed once.
+        self._followed: "list[tuple[frozenset[str], frozenset[str]]] | None" = None
         # What the type hints this file writes say a value is.
         self.hints = _HintTypes(self, index)
 
@@ -548,12 +550,19 @@ class CodeFile:
     def imported_files_of(self, name: str | None = None) -> set[str]:
         """The files this file's imports name, those naming name alone when given, in this file's own language; an
         import of a generated language adapter names the Python module it is generated from."""
-        return {
-            path
-            for reference in self._imports if name is None or name in reference.names()
-            for path in reference.files()
-            if reference.through_adapter() or _language_of(path) == _language_of(self.relative)
-        }
+        return {path for names, paths in self._followed_imports() if name is None or name in names for path in paths}
+
+    def _followed_imports(self) -> "list[tuple[frozenset[str], frozenset[str]]]":
+        """Each import of this file, as the names it may name and the files it leads to in this file's own language,
+        followed the first time it is asked: a file is asked which files it imports for each member it looks for, and
+        its imports do not change."""
+        if self._followed is None:
+            own = _language_of(self.relative)
+            self._followed = [
+                (frozenset(reference.names()), frozenset(path for path in reference.files() if reference.through_adapter() or _language_of(path) == own))
+                for reference in self._imports
+            ]
+        return self._followed
 
     def _in_reach(self, candidates: "list[Node]", name: str) -> "Node | None":
         own = next((node for node in candidates if node.source.file == self.relative), None)

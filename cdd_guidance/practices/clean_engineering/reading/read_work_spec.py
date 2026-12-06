@@ -1,6 +1,7 @@
 """The work a code read repeats, counted (ryder-05): a first load of this repository asked the owner of every
-constructor the code declares for each class it looked up, and worked out each property fact twice. Each question below is asked of a code read with many
-classes, and the work counted is the work that grows with the code rather than with the question."""
+constructor the code declares for each class it looked up, worked out each property fact twice, and walked a file's
+imports again for each member it looked for. Each question below is asked of a code read with many classes, and the
+work counted is the work that grows with the code rather than with the question."""
 
 import shutil
 import tempfile
@@ -12,6 +13,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph, Node
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
+from cdd_guidance.practices.source_code.script_imports import ClassReference
 
 _CLASSES = 40
 
@@ -85,3 +87,13 @@ with description("a code read of many classes") as self:
             with Counted(Operation, "owner") as worked:
                 operation.get_fact("owner")
             expect(worked.calls).to(equal(1))
+
+    with context("whose file is asked many times which files it imports"):
+
+        with it("should follow each of the file's imports once"):
+            till = self.index.file("shop/till.py")
+            with Counted(ClassReference, "files") as followed:
+                for _ in range(20):
+                    till.imported_files_of()
+                    till.imported_files_of("Item1")
+            expect(followed.calls).to(be_below(4))
