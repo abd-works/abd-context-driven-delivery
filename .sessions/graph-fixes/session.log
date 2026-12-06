@@ -406,3 +406,6 @@
 2026-12-06T19:04:27Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14219
 2026-12-06T19:04:28Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14221
 2026-12-06T19:05:09Z story-map-v2 and thin-slice-v2 drawio: new nodes outlined orange, renamed or moved nodes outlined blue, at the level the change was made; legend added
+2026-12-06T19:05:19Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14310
+2026-12-06T19:05:39Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-14310
+2026-12-06T19:06:02Z v2 drawio outlines now compare with main's story map: new = not on main (outlined at the top new level only), blue = renamed or moved since main
