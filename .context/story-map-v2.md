@@ -435,9 +435,19 @@ Observed: a band across the page says the cdd server is not connected and how to
 
 Requested (2026-11-06, as the Chat Bar does): a panel listing MCP host, Tools, Kanban app and Graph app, or what is wrong.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the board's server band shows a failure headline (`board-page-view.tsx`); the full health panel exists only on the chat bar (`server-health-view.tsx`).
+- Missing: a board panel listing MCP host, Tools, Kanban app and Graph app.
+
 ### (S) Person --> Reconnect CDD Server From Board <!-- id:st-j17bi5 -->
 
 Requested (2026-11-06, as the Chat Bar does): the board retries `cdd` and reads the board again. Built today (checked 2026-11-10): the board reads itself again every 2 s while cdd is down (`board-page-view.tsx:22`) and the board server opens a new session on the next call after a restart (`cdd-connection.ts:125`). Missing: a Reconnect button.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the board reads itself again while cdd is down, and its server opens a new session after a restart.
+- Missing: a Reconnect button.
 
 ### (S) Person --> Reinstall CDD Tools From Board <!-- id:st-y7fs38 -->
 
@@ -450,6 +460,11 @@ Observed (2026-11-12): Update in the header installs the Kanban app again throug
 ### (S) Person --> Reload Everything With One Button <!-- id:st-85tj0z -->
 
 Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "restart refresh -> one button reloads plugins mcp everything"): Update also reloads the Claude Code plugins and the cdd server, so one press brings every part to the new code. Built today (checked 2026-11-10): Update pulls the code, pins and restarts the cdd server, reinstalls the cdd-board plugin, rebuilds the page and restarts the board server (`board-update.ts:59-62`). Missing: reloading the plugins in open chats, and reinstalling skills, rules and commands.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: Update pulls the code and restarts the cdd and board servers; the chat bar asks a chat to run `/reload-plugins`.
+- Missing: reloading plugins in every open chat and reinstalling skills, rules and commands from one button.
 
 ## (E) See Work On Session Board <!-- id:ep-my6vxg -->
 
@@ -973,6 +988,11 @@ Observed: pressing the Kanban app or the Graph app on the server health panel op
 
 Observed: an app opened from the chat bar names the checkout the chat works in, so a ticket's worktree is answered by the dev lane and the main checkout by the stable lane; the Kanban app opens with the chat's ticket selected and the Graph app on the chat's session path (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the app opens from the chat bar (`app-client.ts`).
+- Missing: opening it on the chat's own ticket, session and lane is not confirmed.
+
 #### (S) Chat Bar --> [Say Why App Did Not Open](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-say-why-app-did-not-open) <!-- id:st-a49ic9 -->
 
 Observed: when the Graph app's start script fails, the chat has no browser pane, or the app's page does not load in the pane, nothing opens elsewhere and the Person is told why, naming the failing script and its log or in the pane's own words (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
@@ -980,6 +1000,11 @@ Observed: when the Graph app's start script fails, the chat has no browser pane,
 #### (S) Person --> Restart Parts From Chat Bar <!-- id:st-lniapt -->
 
 Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "restart buttons not on panel"): the restart controls sit on the chat bar itself, not only inside the server health panel.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the chat bar restarts the cdd server.
+- Missing: restart buttons for the other parts, on the chat bar itself.
 
 ### (E) Keep CDD Version Current In Chat Bar <!-- id:ep-vebhdj -->
 
@@ -1053,6 +1078,11 @@ Requested (2026-11-25, the person: "Add a section to the session choices for bac
 
 Requested (2026-11-25, the person: "If a backlog ticket is started, that is identical to moving a ticket out of the backlog ... the parent or the child can be started"): a start on a Backlog item in the session list goes down the board's own path out of the Backlog (`root-choice-client.ts` `start`: `backlog-item.start` on the folder chosen, then `ticket.activate`, then a chat started in the ticket's worktree), the folder being the one chosen beside the new session's name, or the whole repository; a parent starts with its children as its child tickets (`BacklogItem.start`), and a child starts alone, its parent staying in the Backlog.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the session list shows backlog items, and the server has `backlog-item.start`.
+- Missing: a start control on the list's items, with a test.
+
 ### (S) Person --> Close Session From Chat Bar <!-- id:st-guj8gt -->
 
 Observed: the ✕ icon opens a dialog saying the session's work is committed and pushed first when it has a branch, then Close session calls `ticket.close` (`session-dialogs-view.tsx` `CloseView`).
@@ -1103,9 +1133,19 @@ From the chat bar's own map, folded in 2026-11-16. Mirrors Choose Action And For
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar moves the session back a stage through `ticket.move_previous`.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the server moves a ticket back (`Ticket.move_previous`, specs in `kanban_tools_spec.py`).
+- Missing: a back control on the chat bar, which calls only `ticket.move_next`.
+
 ### (S) Person --> Mark Session Done In Stage <!-- id:st-ymers1 -->
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar marks the active session Done in its stage and back to In progress.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the server marks a ticket done in its stage; the chat bar reads `is_done`.
+- Missing: a mark-done toggle on the chat bar.
 
 ### (S) Person --> Open Fidelity Help <!-- id:st-z0dna8 -->
 
@@ -1122,6 +1162,11 @@ Requested (2026-11-06, as the CDD Kanban does): the chat bar turns the active se
 ### (S) Person --> Choose Session Folders From Chat Bar <!-- id:st-0jdfil -->
 
 Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath and practice roots are not set, one dialog opens above the chat bar to choose the workpath and each practice's root, as the board's Choose Where A Backlog Item Works and Choose Session And Practice Roots do.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the server sets the workpath and practice roots (`session.set_up_roots`, `session.choose_workpath`); the chat bar reads the workpath.
+- Missing: a chat bar dialog to choose them.
 
 ### (S:system) Ticket --> [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns) <!-- id:st-6few8s -->
 
@@ -1188,6 +1233,11 @@ Observed (chat-ui story map, View Fidelity Files): pressing a fidelity's red vio
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar sends Fix and Fix all for the report it opens.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the chat bar opens a violation report (`openReport`); the server writes fix prompts (`session.graph_fix_prompt`, `file-comments.fix`).
+- Missing: Fix and Fix All buttons on the chat bar.
+
 ### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-9gilgf -->
 
 #### (S) Person --> Open Editor App From App Status Row <!-- id:st-04mcld -->
@@ -1218,13 +1268,28 @@ Requested (2026-11-06, non-functional): the Story UI app reaches the CDD domain 
 
 Requested (2026-11-12, `harness/.context/grill-answers.md`): a story's, an epic's and a sub-epic's description is the paragraph under its heading and is edited there, and increments are edited through the story map and kept in its thin slice, every other line staying as written. Split from Refactor Story UI App To Web Domain Access on 2026-11-24.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the server tools (`story-map.edit_description`, `increment.*`, `epic.*`) and the Story UI's increment editing.
+- Missing: description editing traced end to end in the Story UI's specs.
+
 #### (S) Person --> [Edit Scenario Files Through Story Model](../story_tests/move-work-forward-from-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md#story-edit-scenario-files-through-story-model) <!-- id:st-sjtiey -->
 
 Requested (2026-11-12, `harness/.context/grill-answers.md`): a scenario file is edited in the Story UI editor through the story model, and an example's cell is written back in its row, an example keeping the place its table gives it. Split from Refactor Story UI App To Web Domain Access on 2026-11-24.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the server tools `scenario.*`, `step.*` and `example.*`, called from the Story UI.
+- Missing: an end-to-end check that an edit lands in the scenarios file.
+
 #### (S) Story UI App --> [Link Story To Its Acceptance Tests](../story_tests/move-work-forward-from-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md#story-link-story-to-its-acceptance-tests) <!-- id:st-dzmlsg -->
 
 Decided (2026-11-12, `harness/.context/grill-answers.md`): a story's acceptance tests are links that open in the file viewer of the chat that opened the editor, never edited; an editor no chat opened names the file and says where to read it. Split from Refactor Story UI App To Web Domain Access on 2026-11-24.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the Story UI shows a story's acceptance tests.
+- Missing: opening the test in the chat's file viewer is not confirmed.
 
 ### (E) Capture Session Knowledge <!-- id:ep-303uje -->
 
@@ -1398,6 +1463,11 @@ Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5
 
 Built (2026-11-17), not seen (commit 3d19477a7, the person: a step has all of a card's buttons): ↵ on a step sends that step of its prompt to the chat at once, as "Take step 2 of prompt [a] on the queue now: …", and its prompt becomes the one being worked (`sendStepNow`).
 
+**Partly built** (checked 2026-12-06):
+
+- Built: a whole prompt is sent now (`send_to_chat`), and steps are moved on (`step_on`).
+- Missing: sending a single step now.
+
 ### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer) <!-- id:st-fx2qe4 -->
 
 Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`QueuedPrompt.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`prompt-queue.step_back`); ▼ marks its step done and starts the next (`prompt-queue.step_on`). A step's ↑, ↓ and ✕ each call one tool too (`prompt-queue.move_step`, `prompt-queue.remove_step`), so the mod and the agent follow the server's one rule.
@@ -1457,6 +1527,11 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "a sub-agent started fo
 ### (S) Person --> [Rename Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-rename-robot) <!-- id:st-qwjdsg -->
 
 Removed for now (2026-11-17, the person: "remove the edit bot name button for now, its distracting"); the robot shows its name only. Was built, not seen (the person: "allow naming, its fun!"): ✎ beside a robot's name renames it from the prompt box's draft, gives each of its cards the new name (`renameAgent`, `prompt-queue.assign`) and empties the box; the sub-agent starts with that name in its description.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: a robot's theme is named (`set_theme`).
+- Missing: renaming the robot itself.
 
 ### (S) Person --> [Collapse Robot Queue](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-collapse-robot-queue) <!-- id:st-ul09br -->
 
@@ -1721,6 +1796,11 @@ Built (2026-11-15): the stages, practices and format groups selected are one gui
 
 ### (S) User --> List Nodes By Folder <!-- id:st-wkxwtf -->
 
+**Partly built** (checked 2026-12-06):
+
+- Built: a folder node opens each file below it in the Files app graph (`files-graph.ts`).
+- Missing: a list of nodes grouped by folder, with a spec.
+
 ## (E) Send Files And Failures To Chat <!-- id:ep-ln2foq -->
 
 ### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-file-or-selection-to-chat-context) <!-- id:st-a2t9nc -->
@@ -1817,6 +1897,11 @@ Built: the rules the session's saved graph found broken in the file mark their l
 
 ### (S) Person --> Filter And Fold Graph In File Viewer <!-- id:st-qpxavh -->
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the graph filter by node type, connector, rules and violations, with a folding Filters panel (`files-graph.spec.ts`).
+- Missing: folding the graph's trees; only the open file folds.
+
 ### (S) Files App --> [Fold Open Files To Selected Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-fold-open-files-to-selected-nodes) <!-- id:st-gq5fd8 -->
 
 Requested (2026-11-15, "expand and collapse in file viewer based on the nodes in the graph"): each open file unfolds the blocks of the nodes selected in the graph and folds its other classes and operations, from the folds the session's graph places (`session.file` folds); selecting another node unfolds it and leaves the rest folded. Builds on the Files app's Fold Classes And Operations and the Graph app's Unfold Calls And Classes In Source.
@@ -1851,15 +1936,35 @@ Built: a link or a callout on a rendered page or in the source view opens what i
 
 Requested (2026-11-16, "story map md story has scenario file"): selecting a story the markdown story map holds opens its scenarios, which live in another file, beside the story map's line; a markdown scenario spans its heading through its last step.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: graph nodes open their files at their lines (`open-files.spec.ts`).
+- Missing: a story opening its scenarios across files, with its own spec.
+
 ### (S) Files App --> [Show Rules Story Tests Break](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-show-rules-story-tests-break) <!-- id:st-lyld5w -->
 
 Built (2026-11-16): the file view shows the rules a story test breaks: a When in a story test that calls none of the code it tests is flagged, a markdown When is not asked to invoke code before a realization names it, and a story test outside the session's folder shows its rules too. Split from Open Story Scenarios Across Files on 2026-11-24.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: broken-rule banners and Fix buttons in the Files app, and a Violations filter on the graph.
+- Missing: a view of the rules a story test breaks.
 
 ## (E) Show Callouts Beside Content <!-- id:ep-ylbbjb -->
 
 ### (S) User --> See Edge Callouts Beside Node Content <!-- id:st-chkxcw -->
 
+**Partly built** (checked 2026-12-06):
+
+- Built: callouts drawn beside a file's content from the session (`file-callouts.spec.ts`).
+- Missing: edge callouts as their own kind.
+
 ### (S) User --> See Stories And Classes Beside Content <!-- id:st-o5ur50 -->
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the same callouts beside content.
+- Missing: stories and classes shown in them is not confirmed.
 
 ### (S) Files App --> [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph) <!-- id:st-fszg88 -->
 
@@ -2211,6 +2316,11 @@ Observed: `LOOK` in `look.py` gives epics, sub-epics, actors and stories their d
 
 Inferred: a zoomable `artboard` in `canvas.py` lets the person zoom the map with a trackpad pinch or ctrl + wheel and its − / % / + buttons, without shrinking the frame.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the design canvas artboard zooms, with its − / % / + buttons (`canvas.py`).
+- Missing: a spec for zooming the story map artboard.
+
 ## (E) Start A Canvas Version <!-- id:ep-8g1ine -->
 
 ### (S) Agent --> Start The First Version <!-- id:st-g6win4 -->
@@ -2370,6 +2480,11 @@ Intended (integrate-stories-with-the-canvas-explorer.md slice A and "Done means"
 ### (S) Person --> Test A Scenario's Thens On The Canvas <!-- id:st-t8736h -->
 
 Intended (integrate-stories-with-the-canvas-explorer.md slice B): a Test button per scenario and per story runs the `beforeEach` and `it` bodies through a second story host with a real `expect` in a test build, and shows passed or failed for each step with the failing assertion's message.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the story canvas builds the fixtures' test build and the explorer has a Test hook (`story_explorer_heavy_spec.py`).
+- Missing: showing each Then's pass or fail on the canvas.
 
 ### (S) Person --> Play A Story's UI Steps On A Screen <!-- id:st-85ww3c -->
 
@@ -2824,6 +2939,11 @@ Requested (DDD draws its bounded context map in drawio today, `ddd/model/drawio/
 
 Requested (UX draws its information architecture in drawio today, `ux/model/drawio/nodes.py` `DrawioUxMap`): the same screens and the moves between them drawn on a whiteboard.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the UX map is drawn on a whiteboard (`whiteboard_ux_map_spec.py`).
+- Missing: navigation arrows between screens are not confirmed.
+
 ## (E) Publish Board To Claude <!-- id:ep-b3g5zv -->
 
 Requested (2026-11-15, "the only difference you are creating whiteboard artifacts in claude"): what a render wrote reaches a Whiteboard artifact in Claude.
@@ -2872,6 +2992,11 @@ Requested (2026-11-15, "add claude whiteboard as a channel"): the whiteboard for
 
 Requested: the whiteboard is offered in the diagram format group (`Format.GROUPS`, `harness/markdown/format.py`), so its chip shows on the board ticket and in the chat bar for each fidelity that offers it.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the Files app's format chips (`format-chips.ts`), and whiteboard is a declared format.
+- Missing: a spec for the whiteboard chip.
+
 ### (S) Agent --> Generate Fidelity Into Whiteboard <!-- id:st-0gbmlr -->
 
 Requested: `/actions-generate` with `format=whiteboard` writes the fidelity's whiteboard and publishes it, and `/actions-render` turns an artifact already written into one.
@@ -2883,6 +3008,11 @@ Requested: the story channel spec (`stories/model/story_channel.feature.py`) sav
 ### (S) Agent --> Scan Whiteboard Layout Rules <!-- id:st-p31a6s -->
 
 Requested (as `Drawio.scan` runs drawio's layout scanners): the whiteboard's own layout rules, such as no overlapping elements and no arrow crossing a shape, are scanned on its file, and a definitive failure sends the generator to repair.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the renderer keeps cards from overlapping (`Box.overlaps` in `whiteboard.py`).
+- Missing: a validate rule that scans a whiteboard's layout, as the drawio scanners do.
 
 # (E) Connect Sessions Across Channels And Apps <!-- id:ep-d5l1n1 -->
 
@@ -3063,6 +3193,11 @@ Observed (`writeStoryMapReport` in `harness/e2e_review/report/report.ts`, tested
 ### (S) Person --> Read Earlier E2E Runs <!-- id:st-x8qc3k -->
 
 Intended (ticket, "Report"): each run also writes a page without images and a `summary.md` section into the run history, which is never cleared. Partly built: `writeHistoryReport` in `harness/e2e_review/report/report.ts`, tested by `report.spec.ts` writes both, but no run calls it, so no history is kept yet.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: a run is compared with the previous run (`report.spec.ts`).
+- Missing: a list of earlier runs to open.
 
 ### (S) Chat Bar --> Show The Latest E2E Review In Server Health <!-- id:st-16bkdd -->
 
