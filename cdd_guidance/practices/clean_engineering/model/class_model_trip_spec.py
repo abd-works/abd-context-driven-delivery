@@ -280,3 +280,22 @@ with description("a class model rendered to code") as self:
 
         with it("should keep the relationship written on a property"):
             expect(self.python).to(contain("    # << composition >>\n    lines: list[CartLine]"))
+
+    with context("a second time, through the markdown its code was rendered to"):
+        with before.each:
+            self.trips = {}
+            for language in ("python", "typescript"):
+                text = _model("ordering")
+                for _trip in (1, 2):
+                    code = self.practice.render(language, text, source="markdown").content
+                    text = self.practice.render("markdown", code, source=language).content
+                self.trips[language] = code
+
+        with it("should declare every class of the model in Python"):
+            expect(self.trips["python"]).to(contain("class Cart:", "class CartLine:", "class Order:", "class Payment:"))
+
+        with it("should declare every class of the model in TypeScript"):
+            expect(self.trips["typescript"]).to(contain("class Cart ", "class CartLine ", "class Order ", "class Payment "))
+
+        with it("should write no class heading as a comment"):
+            expect(self.trips["python"] + self.trips["typescript"]).not_to(contain("=== ##"))
