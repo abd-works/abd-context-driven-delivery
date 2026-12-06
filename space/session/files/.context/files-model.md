@@ -176,9 +176,10 @@ A session's comments, kept in its work folder's `file-comments.json` so they sta
 + remove(anchor: str): FileComments
 	---<<raises>>--> FileCommentNotFoundError
 + send(anchor: str, chat: str): FileComments
-	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent
+	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent; a comment on lines its file no longer holds is refused before anything is queued
 	-> Chat.mailbox
 	---<<raises>>--> ChatNotConnectedError
+	---<<raises>>--> FileCommentNoLongerOnItsLinesError
 + fix(path: str, chat: str, rule: str = "", cross_file: bool = False): FileComments
 + send_open(chat: str): FileComments
 	// every comment not sent, on files and on subjects alike, in one message
@@ -223,6 +224,9 @@ One comment on a range of a file, with the text the range held when it was writt
 + prompt: str
 	// the file and lines with the comment, then each line marked >
 ----
++ found_in(file: FileText): FileComment | None
+	// on the lines of the file as it reads now that hold what the comment was written on, moved with them when lines were added or removed above it; none once the file is gone or holds that text nowhere
+	-> Range.found_in
 
 ## CommentSubject
 
