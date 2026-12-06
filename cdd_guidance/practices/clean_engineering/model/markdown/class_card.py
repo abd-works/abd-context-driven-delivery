@@ -42,6 +42,8 @@ NOTE = "//"
 _RELATIONSHIP_KINDS = {"composition", "aggregation", "association"}
 # A member line that declares an operation: its name, after any mark, is followed by its parameters.
 _OPERATION_LINE = re.compile(r"^[+\-#~]?\s*(?:\{static\}\s*)?(?:<<[^>]*>>\s*)?[A-Za-z_]\w*\s*\(")
+# The ``----`` that divides a card's properties from its operations.
+_DIVIDER = re.compile(r"-{4}\s*")
 
 
 def _property_in(line: str) -> Optional[Property]:
@@ -107,7 +109,7 @@ class ClassCard:
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))
         intent, constructor_line, constructor_notes = self._read_head(head)
         oclass.intent = intent
-        if any(_names_a_concept(line) for line in members.splitlines()):
+        if _concept_lines(members.splitlines()):
             properties, operations = self._read_sections(oclass, members)
         else:
             props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
@@ -157,12 +159,14 @@ class ClassCard:
         props: List[Property] = []
         ops: List[Operation] = []
         concept, last = None, None
-        for line in text.splitlines():
+        lines = text.splitlines()
+        names_concepts = _concept_lines(lines)
+        for index, line in enumerate(lines):
             stripped = line.strip()
-            if _names_a_concept(line):
+            if index in names_concepts:
                 concept, last = oclass.concept_named(stripped[len(NOTE):].strip()), None
                 continue
-            if not stripped or stripped.startswith("#") or re.fullmatch(r"-{4}", stripped):
+            if not stripped or stripped.startswith("#") or _DIVIDER.fullmatch(stripped):
                 continue
             if stripped.startswith((NOTE, CALL, "→")):
                 (_note_on_operation if isinstance(last, Operation) else _note_on_property)(last, stripped)
@@ -179,7 +183,7 @@ class ClassCard:
         props: List[Property] = []
         for line in text.splitlines():
             stripped = line.strip()
-            if not stripped or stripped.startswith("#") or _names_a_concept(line):
+            if not stripped or stripped.startswith("#"):
                 continue
             if stripped.startswith((NOTE, CALL)):
                 _note_on_property(props[-1] if props else None, stripped)
@@ -193,7 +197,7 @@ class ClassCard:
         ops: List[Operation] = []
         for line in text.splitlines():
             stripped = line.strip()
-            if not stripped or stripped.startswith("#") or _names_a_concept(line):
+            if not stripped or stripped.startswith("#"):
                 continue
             if stripped.startswith((NOTE, CALL, "→")):
                 _note_on_operation(ops[-1] if ops else None, stripped)
@@ -316,10 +320,17 @@ def _without_access(line: str) -> Tuple[str, Optional[str]]:
     return line[marked.end():].strip(), kind if kind in _RELATIONSHIP_KINDS else None
 
 
-def _names_a_concept(line: str) -> bool:
-    """Whether line is a `//` comment written at the start of the line, between members, naming the concept the members
-    below it serve (``// Lines``), rather than a note set in under the member above it."""
-    return line.startswith(NOTE)
+def _concept_lines(lines: List[str]) -> set:
+    """The index of each line under ``------`` that names the concept the members below it serve (``// Lines``): a `//`
+    comment at the start of the line with a blank line, a ``----``, or nothing above it, as a blank line stands before
+    every concept line. A card of concept sections writes no ``----`` between its properties and its operations, so on
+    one that does, a `//` written directly under a member is a note on that member, set in or not, and a card written
+    before concepts existed reads its notes as notes."""
+    divided = any(_DIVIDER.fullmatch(line) for line in lines)
+    return {
+        index for index, line in enumerate(lines)
+        if line.startswith(NOTE) and (not divided or index == 0 or not lines[index - 1].strip() or _DIVIDER.fullmatch(lines[index - 1]))
+    }
 
 
 def _note_on_property(prop: Optional[Property], stripped: str) -> None:

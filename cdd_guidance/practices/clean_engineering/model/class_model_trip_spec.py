@@ -192,6 +192,17 @@ with description("a class model rendered to markdown") as self:
             board = self.practice.render("whiteboard", self.written, source="markdown").content
             expect(self.practice.render("markdown", board, source="whiteboard").content).to(equal(self.written))
 
+    with context("whose card was written before concepts, with its notes at the start of the line under their members"):
+        with before.each:
+            self.written = _model("ordering").replace("\n\t// ", "\n// ")
+
+        with it("should write the card back from its code with its ---- and no concept"):
+            for language in ("python", "typescript", "json"):
+                code = self.practice.render(language, self.written, source="markdown").content
+                back = self.practice.render("markdown", code, source=language).content
+                cart = back[back.index("Cart <<Aggregate Root>>"):back.index("CartLine <<")]
+                expect((language, "----" in cart, "\n// " in cart)).to(equal((language, True, False)))
+
     with context("from its whiteboard, over the markdown the whiteboard was made from"):
         with before.each:
             self.written = _model("fulfilment")
