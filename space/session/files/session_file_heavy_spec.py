@@ -1,0 +1,80 @@
+"""A session's file as the Files app's viewer opens it with its folds, once the Graph app has read the session's practice
+roots, with the graph built in a worker process as the cdd server builds it for a chat's page (ryder-04): the folds come
+from that one file, and the whole working copy is never read again for them. The Graph app's load narrows the graph to
+the files under the practice roots, so making the whole graph current for one file's folds read the whole working copy
+again, fifteen minutes and more on this repository, and held the Graph app's next open behind it."""
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from expects import contain, equal, expect
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.graph_build import BuildStep
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session import Sessions
+from space.session.spec_support.throwaway_project import ExampleHome
+
+PRACTICE_CATALOGUE.create_all()
+
+# Seed: the Bookshop project, whose Stories, DDD and Clean Engineering work in three folders of their own.
+_BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
+_SESSION_ROOTS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
+_TURNED_OFF = ("ux", "bdd")
+# The code file the viewer opens, under Clean Engineering's root.
+ORDER_FILE = "src/bookshop/order.py"
+# A call the cdd server answers for a chat's page, which builds the graph in a worker process.
+FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
+
+
+def _bookshop_session():
+    """The main session of a copy of the Bookshop project, its practices working in their own folders."""
+    project = Path(tempfile.mkdtemp(prefix="cdd-folds-")) / "bookshop"
+    shutil.copytree(_BOOKSHOP, project)
+    (project / ".git").mkdir()
+    record = project / ".sessions" / "main"
+    record.mkdir(parents=True)
+    outputs = {key: {"root": root} for key, root in _SESSION_ROOTS.items()}
+    fields = {"name": "main", "outputs": outputs, "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
+    (record / "session.json").write_text(json.dumps(fields), encoding="utf-8")
+    return Sessions(project).current()
+
+
+def _counting_builds(session) -> list:
+    """The step of each build the session's graph runs from now on, appended to the list answered as it runs."""
+    build = session.graph.build
+    carried_out = build.run
+    steps: list = []
+    build.run = lambda task, state=None: steps.append(task.step) or carried_out(task, state)
+    return steps
+
+
+with description("a session's file opened in the viewer with its folds") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.session = _bookshop_session()
+
+    with after.all:
+        shutil.rmtree(Path(self.session.checkout.root).parent, ignore_errors=True)
+        self.home.close()
+
+    with context("once the Graph app has read the session's practice roots"):
+        with before.all:
+            self.session.graph.load_practice_roots(call=FROM_A_CHAT)
+            self.steps = _counting_builds(self.session)
+            opened = self.session.file(ORDER_FILE, folds=True)
+            self.folds = [(fold.kind, fold.name) for fold in opened.folds]
+
+        with it("should answer the folds of the file's classes"):
+            expect(self.folds).to(contain(("class", "Order"), ("class", "OrderRepository")))
+
+        with it("should never read the whole working copy again for them"):
+            expect(self.steps).not_to(contain(BuildStep.READ))
