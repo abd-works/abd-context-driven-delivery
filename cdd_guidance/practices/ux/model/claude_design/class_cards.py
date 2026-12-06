@@ -57,8 +57,8 @@ class ClassCard:
 
 class ClassCards:
     """The class card each term the steps name a class by opens, by the key the explorer names it with (the class
-    node's id), and the card of each class a card's class depends on or associates with, so a class a box names opens
-    its own box. A term that names more than one class opens the one it names most often. It reads no file: each member
+    node's id), and the card of each class a card's class depends on or associates with, and so on along the chain, so
+    a class a box names opens its own box. A term that names more than one class opens the one it names most often. It reads no file: each member
     shows the lines its node keeps."""
 
     def __init__(self, graph: Optional[Graph] = None) -> None:
@@ -68,14 +68,18 @@ class ClassCards:
         self._classes: Dict[str, Node] = {}
 
     def read(self, steps: Iterable[Node]) -> "ClassCards":
-        """Take each class steps name or invoke, and the classes each of those works with; these cards."""
+        """Take each class steps name or invoke, and every class reached from those along their associations, however
+        many classes away, so each class a box names opens a box of its own; these cards."""
         for step in steps:
             for term, named in self._terms_of(step):
                 self._named.setdefault(term, Counter())[self.key_of(named)] += 1
                 self._take(named)
-        for held in list(self._classes.values()):
-            for other in self._associated(held):
-                self._take(other)
+        reached = list(self._classes.values())
+        while reached:
+            for other in self._associated(reached.pop()):
+                if self.key_of(other) not in self._classes:
+                    self._take(other)
+                    reached.append(other)
         return self
 
     def key_of(self, class_node: Node) -> str:

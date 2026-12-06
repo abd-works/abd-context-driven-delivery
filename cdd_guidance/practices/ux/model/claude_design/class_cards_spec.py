@@ -111,3 +111,49 @@ with description("the class cards of a model file written over since the graph r
 
     with it("should keep on the member's node the line its class card writes for it and the lines set in under it"):
         expect((self.member.get_fact("card_line"), self.member.get_fact("card_notes"))).to(equal(("+ cartId: CartId", ["\t// identity"])))
+
+
+_CHAIN_MODEL = """# Domain Model - Shop
+
+## Shop | custom
+
+### Cart
+
+#### Cart <<Aggregate Root>> <<Entity>>
+
+------
++ << association >> line: CartLine
+
+#### CartLine <<Entity>>
+
+------
++ << association >> book: Book
+
+#### Book <<Entity>>
+
+------
++ << association >> author: Author
+
+#### Author <<Entity>>
+
+------
++ name: Name
+"""
+
+_BOOK = "ddd:Entity:.context/domain-model.md:Book"
+_AUTHOR = "ddd:Entity:.context/domain-model.md:Author"
+
+
+with description("the class cards of a chain of classes, each associating the next, whose first a step names") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {".context/domain-model.md": _CHAIN_MODEL, ".context/story-map.md": _STORY_MAP,
+                                             "story_tests/fill_cart_story.test.md": _SCENARIOS}, beside=(Ddd,))
+        graph = self.fixture.practice.reading.graph
+        self.cards = ClassCards(graph).read(StoryTree.of_graph(graph).every_step()).shown()
+
+    with it("should hold a card for every class along the chain, however many associations from the step"):
+        expect(sorted(self.cards)).to(equal(sorted([_CART, _CART_LINE, _BOOK, _AUTHOR])))
+
+    with it("should link each class's card to the next class along the chain, so a box opens the next box"):
+        expect([sorted(set(self.cards[key]["links"].values())) for key in (_CART, _CART_LINE, _BOOK, _AUTHOR)]).to(equal([
+            [_CART_LINE], [_BOOK], [_AUTHOR], []]))
