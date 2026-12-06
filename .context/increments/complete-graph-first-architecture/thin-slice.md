@@ -26,9 +26,28 @@
 - *Publish Fidelity Skills*
 - *Publish Fidelity Rules Files*
 - *Publish Fidelity MCP Tools*
-- *Generate Scaffold Using Node Tools*
-- *Modify Scaffold With AI*
+- *Generate Structure Using Node Tools*
+- *Generate Content With AI*
+- *Generate Structure From Fidelity Schema*
+- *Generate Content From Fidelity Rules*
 - *Validate Output Using Node Facts*
+- *Generate Story Map*
+- *Generate Scenarios*
+- *Generate Acceptance Tests*
+- *Generate Stories Hardening*
+- *Generate Bounded Context*
+- *Generate DDD Model*
+- *Generate DDD Tactics*
+- *Generate Information Architecture*
+- *Generate Mockup*
+- *Generate Front End Code*
+- *Generate Modules*
+- *Generate Clean Engineering Model*
+- *Generate Code*
+- *Generate Behavior*
+- *Generate Realization*
+- *Generate BDD Development*
+- *Generate BDD Hardening*
 - *Add Node*
 - *Edit Node*
 - *Delete Node*

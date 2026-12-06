@@ -38,12 +38,42 @@
 * one MCP tool for each fidelity, such as `stories-story-map` (`McpInstallation`)
 
 # (E) Generate Output
-## (E) Generate Generic Output
-### (S) Person --> Generate Scaffold Using Node Tools
-### (S) Person --> Modify Scaffold With AI
-### (S) Person --> Validate Output Using Node Facts
+## (E) Generate Output
+* the basic case: the generate action builds the structure through the node tools, then the AI writes the content
+### (S) Person --> Generate Structure Using Node Tools
+### (S) Person --> Generate Content With AI
 ## (E) Generate Practice Output
-* later: one sub-epic for each practice, with that practice's own generate and validate stories
+* the same steps driven by a practice guideline: its fidelity's schema gives the structure, its rules check the content
+### (S) Person --> Generate Structure From Fidelity Schema
+### (S) Person --> Generate Content From Fidelity Rules
+### (S) Person --> Validate Output Using Node Facts
+## (E) Generate Stories Output
+* one story for each of the practice's fidelities
+### (S) Person --> Generate Story Map
+### (S) Person --> Generate Scenarios
+### (S) Person --> Generate Acceptance Tests
+### (S) Person --> Generate Stories Hardening
+## (E) Generate DDD Output
+* one story for each of the practice's fidelities
+### (S) Person --> Generate Bounded Context
+### (S) Person --> Generate DDD Model
+### (S) Person --> Generate DDD Tactics
+## (E) Generate UX Output
+* one story for each of the practice's fidelities
+### (S) Person --> Generate Information Architecture
+### (S) Person --> Generate Mockup
+### (S) Person --> Generate Front End Code
+## (E) Generate Clean Engineering Output
+* one story for each of the practice's fidelities
+### (S) Person --> Generate Modules
+### (S) Person --> Generate Clean Engineering Model
+### (S) Person --> Generate Code
+## (E) Generate BDD Output
+* one story for each of the practice's fidelities
+### (S) Person --> Generate Behavior
+### (S) Person --> Generate Realization
+### (S) Person --> Generate BDD Development
+### (S) Person --> Generate BDD Hardening
 
 # (E) Edit Knowledge Graph Nodes
 ## (E) Edit Generic Nodes

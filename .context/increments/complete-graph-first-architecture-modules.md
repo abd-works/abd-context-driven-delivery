@@ -34,18 +34,18 @@ Names, seams and one-way dependencies only. Two mechanisms sit side by side in e
 - **Dependencies (one-way):** harness/guidance
 
 # harness/graph
-*Knowledge Graph*, *Node*, *Edge*, *Default Component*, *Graph Tools*, *Graph Change*, *Saved Graph*
+*Knowledge Graph*, *Node*, *Edge*, *Default Component*, *Generators*, *Graph Tools*, *Graph Change*, *Saved Graph*
 
 - **Purpose:** join the node kinds the practice structures define into one graph; render any node with the default component; create, edit, record and save each change through the graph tools
-- **Seam (terms):** Knowledge Graph, Node, Edge, Default Component, Graph Tools, Graph Change, Saved Graph
+- **Seam (terms):** Knowledge Graph, Node, Edge, Default Component, Generators (type-safe wrappers and views), Graph Tools, Graph Change, Saved Graph
 - **Constraint:** every change to a node goes through the Graph Tools, so each one is recorded and saved
 - **Dependencies (one-way):** harness/guidance
 
 # cdd_guidance/practices
-*Practice*, *Node Kind*, *View Component*
+*Practice*, *Type Safe Wrappers*, *Model*, *View Component*
 
 - **Purpose:** each practice declares its structure, subtypes or decorates its node kinds, and keeps each node kind's view component beside it
-- **Seam (terms):** Practice, Node Kind, View Component
+- **Seam (terms):** Practice, Type Safe Wrappers, Model, View Component
 - **Constraint:** a node kind's view component sits beside the node kind it renders; apps never define a practice's components
 - **Dependencies (one-way):** harness/graph, harness/guidance
 
