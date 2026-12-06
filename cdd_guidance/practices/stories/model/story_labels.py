@@ -5,7 +5,7 @@ by its name, and a person's comment on the page is anchored to that label."""
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Callable, Generic, List, Optional, Sequence, Tuple, TypeVar
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, KEY_SEPARATOR, LINKED_TYPES, STEP_TYPES
@@ -25,6 +25,7 @@ _PAGE_PLACE = re.compile(r"^(story explorer|row \d+ of \d+|text\b.*|.*\{\{.*\}\}
 _LOCATION_SEPARATOR = "›"
 # The node types a label can name besides the steps, in the order a label is matched against them.
 _NAMED_TYPES = ("Story", *LINKED_TYPES["Scenario"], *EPIC_TYPES, EXAMPLE_TYPE)
+_Step = TypeVar("_Step")
 
 
 class StoryLabels:
@@ -44,33 +45,23 @@ class StoryLabels:
         if keyed:
             return keyed
         found: List["Node"] = []
-        for label in self._labels_in(anchor):
+        for label in labels_in(anchor):
             for node in self.labelled(label):
                 if not any(node is held for held in found):
                     found.append(node)
         return found
 
     def labelled(self, label: str) -> List["Node"]:
-        """The nodes shown with label: the steps whose words it says, after its keyword, of the keyword's phase when it
-        names Given, When or Then and a step of that phase says them; a step whose words hold an outline's placeholder
-        only when no step says the label outright; else the stories, scenarios, epics and examples named so."""
-        shown = plain_words(label).strip()
-        keyword = _KEYWORD.match(shown)
-        words = shown[keyword.end():] if keyword else shown
-        cut = next((mark for mark in _CUT_SHORT if words.endswith(mark)), "")
-        words = words[: len(words) - len(cut)].strip() if cut else words
-        if not words:
-            return []
-        every = self._tree.every_step()
-        steps = [step for step in every if _says_outright(self._words_of(step), words, bool(cut))]
-        steps = steps or [step for step in every if _says(self._words_of(step), words, bool(cut))]
-        phase = keyword.group(1).lower() if keyword else ""
-        if phase in ("given", "when", "then"):
-            steps = [step for step in steps if self._tree.step_phase(step) == phase] or steps
+        """The nodes shown with label: the steps whose words it says (*ShownSteps*), else the stories, scenarios, epics
+        and examples named so."""
+        steps = ShownSteps(self._tree.every_step(), self._words_of, self._tree.step_phase).labelled(label)
         if steps:
             return steps
+        _, words, cut = _shown(label)
+        if not words:
+            return []
         nodes = (node for node_type in _NAMED_TYPES for node in self._tree.stories.in_graph.nodes(node_type))
-        return [node for node in nodes if _says(plain_words(node.name), words, bool(cut))]
+        return [node for node in nodes if _says(plain_words(node.name), words, cut)]
 
     def _keyed(self, anchor: str) -> List["Node"]:
         if KEY_SEPARATOR.strip() not in anchor:
@@ -82,16 +73,58 @@ class StoryLabels:
                 return found
         return []
 
-    def _labels_in(self, anchor: str) -> List[str]:
-        """Each line of anchor, and each part of a line written with ``›`` that names no place on the page."""
-        labels: List[str] = []
-        for line in (line.strip() for line in anchor.splitlines()):
-            parts = [part.strip() for part in line.split(_LOCATION_SEPARATOR)] if _LOCATION_SEPARATOR in line else [line]
-            labels.extend(part for part in parts if part and not _PAGE_PLACE.match(part))
-        return labels
-
     def _words_of(self, step: "Node") -> str:
         return plain_words(self._tree.step_text(step)).strip()
+
+
+class ShownSteps(Generic[_Step]):
+    """Steps by the label a page shows each with, its keyword and its words: the steps of the graph, or the steps a
+    published page was drawn with, which the graph may no longer hold (words_of and phase_of read each)."""
+
+    def __init__(self, steps: Sequence[_Step], words_of: Callable[[_Step], str], phase_of: Callable[[_Step], str]) -> None:
+        self._steps = list(steps)
+        self._words_of = words_of
+        self._phase_of = phase_of
+
+    def named_by(self, anchor: str) -> List[_Step]:
+        """The steps each label in anchor names (*labels_in*), each once."""
+        found: List[_Step] = []
+        for label in labels_in(anchor):
+            found.extend(step for step in self.labelled(label) if not any(step is held for held in found))
+        return found
+
+    def labelled(self, label: str) -> List[_Step]:
+        """The steps whose words label says, after its keyword, of the keyword's phase when it names Given, When or Then
+        and a step of that phase says them; a step whose words hold an outline's placeholder only when no step says the
+        label outright."""
+        phase, words, cut = _shown(label)
+        if not words:
+            return []
+        steps = [step for step in self._steps if _says_outright(self._words_of(step), words, cut)]
+        steps = steps or [step for step in self._steps if _says(self._words_of(step), words, cut)]
+        if phase in ("given", "when", "then"):
+            steps = [step for step in steps if self._phase_of(step) == phase] or steps
+        return steps
+
+
+def labels_in(anchor: str) -> List[str]:
+    """Each line of anchor, and each part of a line written with ``›`` that names no place on the page."""
+    labels: List[str] = []
+    for line in (line.strip() for line in anchor.splitlines()):
+        parts = [part.strip() for part in line.split(_LOCATION_SEPARATOR)] if _LOCATION_SEPARATOR in line else [line]
+        labels.extend(part for part in parts if part and not _PAGE_PLACE.match(part))
+    return labels
+
+
+def _shown(label: str) -> Tuple[str, str, bool]:
+    """label as a page shows it: the phase its keyword names (empty when none), its plain words after the keyword, and
+    whether the page cut it short."""
+    shown = plain_words(label).strip()
+    keyword = _KEYWORD.match(shown)
+    words = shown[keyword.end():] if keyword else shown
+    cut = next((mark for mark in _CUT_SHORT if words.endswith(mark)), "")
+    words = words[: len(words) - len(cut)].strip() if cut else words
+    return (keyword.group(1).lower() if keyword else ""), words, bool(cut)
 
 
 def _says_outright(words: str, shown: str, cut_short: bool) -> bool:

@@ -83,6 +83,49 @@ class SliceLinks:
         root.set_fact(SLICE_LINKS_FACT, held)
 
 
+class StepMatch:
+    """The step the graph holds now for a step it held once, named by its old id (*StepId*), the identity it carried and
+    its place among its scenario's steps: the step carrying that identity, else the step of the scenario its old id
+    names still written with its old words, whatever its keyword and place are now, else the step at its old place in
+    that scenario. The words come before the place, so a step written above the one meant does not take its place. A
+    story file moved to another folder still finds its steps: by their words in the one scenario of the same name
+    another file holds. A link of the UX map kept under an old id, and the anchor of a comment on a design canvas
+    published before its step was reworded, are both matched so."""
+
+    def __init__(self, tree: StoryTree) -> None:
+        self.tree = tree
+
+    def step_for(self, address: StepId, identity: str = "", place: Optional[int] = None) -> tuple[Optional["Node"], str]:
+        """The step matched for address, with how it was matched; none, with no reason, when no step is."""
+        same = next((step for step in self.tree.every_step() if identity and step.identity == identity), None)
+        if same is not None:
+            return same, f"the identity {identity} it carries"
+        written = self._written_with_its_words(address)
+        if written is not None:
+            return written, f"its words, unchanged in scenario {address.scenario!r} in {written.source.file}"
+        scenario = self.tree.scenario_written(address.file, address.scenario)
+        lines = self.tree.step_lines(scenario) if scenario is not None else []
+        if place is not None and place < len(lines):
+            return lines[place], f"its place, step {place + 1} of scenario {address.scenario!r} in {address.file}"
+        return None, ""
+
+    def _written_with_its_words(self, address: StepId) -> Optional["Node"]:
+        """The step of the scenario address names still written with the words address's step was written with,
+        whatever keyword starts it now (``StepId.written_as``): in the file address names, or, when the graph holds
+        nothing read from that file any more, in the one scenario of that name another file holds, as when the story
+        file moved to another folder. None when no step is, or when several files hold such a step. A step written above
+        it moves it down a place, so its words find it where its place would not."""
+        scenario = self.tree.scenario_written(address.file, address.scenario)
+        moved = [] if scenario is not None or self.tree.holds_file(address.file) else self.tree.scenarios_named(address.scenario)
+        found = [step for written in ([scenario] if scenario is not None else moved) if (step := self._step_with_words(written, address))]
+        return found[0] if len(found) == 1 else None
+
+    def _step_with_words(self, scenario: "Node", address: StepId) -> Optional["Node"]:
+        """The step of scenario written with address's words, as many before it sharing them as before address's."""
+        same = [step for step in self.tree.step_lines(scenario) if address.written_as(step.name)]
+        return same[address.written_before] if address.written_before < len(same) else None
+
+
 class SliceLinkRead:
     """One read of the slice in file settling each link whose other end graph no longer holds."""
 
@@ -114,34 +157,8 @@ class SliceLinkRead:
         if kept.type.kind != _SHOWS_STEPS or self.tree is None or address is None:
             return None, ""
         identity = (kept.facts.get(STEP_IDENTITY_FACT) or [""])[0]
-        same = next((step for step in self.tree.every_step() if identity and step.identity == identity), None)
-        if same is not None:
-            return same, f"the identity {identity} it carries"
-        written = self._written_with_its_words(address)
-        if written is not None:
-            return written, f"its words, unchanged in scenario {address.scenario!r} in {written.source.file}"
         place = (kept.facts.get(STEP_PLACE_FACT) or [""])[0]
-        scenario = self.tree.scenario_written(address.file, address.scenario)
-        lines = self.tree.step_lines(scenario) if scenario is not None else []
-        if place.isdigit() and int(place) < len(lines):
-            return lines[int(place)], f"its place, step {int(place) + 1} of scenario {address.scenario!r} in {address.file}"
-        return None, ""
-
-    def _written_with_its_words(self, address: StepId) -> Optional["Node"]:
-        """The step of the scenario address names still written with the words address's step was written with,
-        whatever keyword starts it now (``StepId.written_as``): in the file address names, or, when the graph holds
-        nothing read from that file any more, in the one scenario of that name another file holds, as when the story
-        file moved to another folder. None when no step is, or when several files hold such a step. A step written above
-        it moves it down a place, so its words find it where its place would not."""
-        scenario = self.tree.scenario_written(address.file, address.scenario)
-        moved = [] if scenario is not None or self.tree.holds_file(address.file) else self.tree.scenarios_named(address.scenario)
-        found = [step for written in ([scenario] if scenario is not None else moved) if (step := self._step_with_words(written, address))]
-        return found[0] if len(found) == 1 else None
-
-    def _step_with_words(self, scenario: "Node", address: StepId) -> Optional["Node"]:
-        """The step of scenario written with address's words, as many before it sharing them as before address's."""
-        same = [step for step in self.tree.step_lines(scenario) if address.written_as(step.name)]
-        return same[address.written_before] if address.written_before < len(same) else None
+        return StepMatch(self.tree).step_for(address, identity, int(place) if place.isdigit() else None)
 
     def _deleted_story_file(self, child: str) -> str:
         """The story file the step child names, when Stories is read and the file is not there; empty otherwise."""
