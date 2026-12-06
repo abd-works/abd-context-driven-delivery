@@ -73,7 +73,7 @@ with description("A story map edit called through a cdd server, saved through th
             chat = SpecChat(self.server, self.project.root)
             chat.answer("sessions.switch", name="checkout-flow", create=True)
             chat.answer("fidelity-session-output.choose_format", session=_SESSION, practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
-            chat.answer("story-map.show", file=_SCENARIOS)
+            chat.answer("story-map.give_identities", file=_SCENARIOS)
             self.renamed, self.error = chat.call("story.rename", **_part(chat.answer("story-map.show", file=_MAP), "Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
         with it("should answer the rename"):
