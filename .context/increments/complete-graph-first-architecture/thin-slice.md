@@ -26,6 +26,11 @@
 - *Publish Fidelity Skills*
 - *Publish Fidelity Rules Files*
 - *Publish Fidelity MCP Tools*
+- *Publish Stories Practice Skills*
+- *Add Edit Delete And Move Node*
+- *Invoke Guideline UI*
+- *Add Edit Delete And Move Practice Node*
+- *Edit Stories Nodes*
 - *Generate Structure Using Node Tools*
 - *Generate Content With AI*
 - *Generate Structure From Fidelity Schema*
@@ -35,26 +40,6 @@
 - *Generate Scenarios*
 - *Generate Acceptance Tests*
 - *Generate Stories Hardening*
-- *Generate Bounded Context*
-- *Generate DDD Model*
-- *Generate DDD Tactics*
-- *Generate Information Architecture*
-- *Generate Mockup*
-- *Generate Front End Code*
-- *Generate Modules*
-- *Generate Clean Engineering Model*
-- *Generate Code*
-- *Generate Behavior*
-- *Generate Realization*
-- *Generate BDD Development*
-- *Generate BDD Hardening*
-- *Add Edit Delete And Move Node*
-- *Add Edit Delete And Move Practice Node*
-- *Edit Stories Nodes*
-- *Edit DDD Nodes*
-- *Edit UX Nodes*
-- *Edit Clean Engineering Nodes*
-- *Edit BDD Nodes*
 - *Show Nodes With Edges And Facts*
 - *Filter Nodes*
 - *Search Nodes*
@@ -71,14 +56,36 @@
 - *Show File In Content Viewer*
 - *Show File's Nodes In UI View*
 - *Interact With Story Nodes In Practice Explorer*
+- *Interact With Story Nodes In Graph Explorer*
+- *Interact With Story Nodes In Content Explorer*
+
+### Increment 2: Other Practices
+
+**Stories in this increment:**
+
+- *Edit DDD Nodes*
+- *Edit UX Nodes*
+- *Edit Clean Engineering Nodes*
+- *Edit BDD Nodes*
+- *Generate Bounded Context*
+- *Generate DDD Model*
+- *Generate DDD Tactics*
+- *Generate Information Architecture*
+- *Generate Mockup*
+- *Generate Front End Code*
+- *Generate Modules*
+- *Generate Clean Engineering Model*
+- *Generate Code*
+- *Generate Behavior*
+- *Generate Realization*
+- *Generate BDD Development*
+- *Generate BDD Hardening*
 - *Interact With Class Nodes In Practice Explorer*
 - *Interact With DDD Nodes In Practice Explorer*
 - *Interact With UX Nodes In Practice Explorer*
-- *Interact With Story Nodes In Graph Explorer*
 - *Interact With Class Nodes In Graph Explorer*
 - *Interact With DDD Nodes In Graph Explorer*
 - *Interact With UX Nodes In Graph Explorer*
-- *Interact With Story Nodes In Content Explorer*
 - *Interact With Class Nodes In Content Explorer*
 - *Interact With DDD Nodes In Content Explorer*
 - *Interact With UX Nodes In Content Explorer*

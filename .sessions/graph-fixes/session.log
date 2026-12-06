@@ -214,3 +214,6 @@
 2026-12-06T02:05:11Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8267
 2026-12-06T02:05:15Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8268
 - board comment 9698d0ff: Edit Knowledge Graph Nodes gets one story per practice; board publish still held
+2026-12-06T02:05:39Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8292
+2026-12-06T02:09:03Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-8293
+2026-12-06T02:13:39Z board comment b7ec77a0: Publish Stories Practice Skills added; Stories-specific stories in increment 1, other practices moved to Increment 2 Other Practices; board redrawn

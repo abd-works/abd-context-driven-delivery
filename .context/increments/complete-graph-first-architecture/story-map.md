@@ -36,6 +36,23 @@
 * the practice's shared rules and each fidelity's rules, scoped by paths, such as `rules/practices/stories/stories-story-map.md` (`RulesInstallation`)
 ### (S) Installer --> Publish Fidelity MCP Tools
 * one MCP tool for each fidelity, such as `stories-story-map` (`McpInstallation`)
+### (S) Installer --> Publish Stories Practice Skills
+* the Stories practice's own skills: the practice skill and one skill for each of its fidelities, `practices-stories-stories-story-map` and the rest
+
+# (E) Edit Knowledge Graph Nodes Using Tools
+## (E) Edit Nodes
+* the basic case: the same edits for a node of any kind
+### (S) Person --> Add Edit Delete And Move Node
+### (S) Person --> Invoke Guideline UI
+### (S) Person --> Add Edit Delete And Move Practice Node
+* a node of a practice's own kind, through its practice guideline
+## (E) Edit Practice Nodes
+* one story for each practice, with the edits its own node kinds need
+### (S) Person --> Edit Stories Nodes
+### (S) Person --> Edit DDD Nodes
+### (S) Person --> Edit UX Nodes
+### (S) Person --> Edit Clean Engineering Nodes
+### (S) Person --> Edit BDD Nodes
 
 # (E) Generate Output
 ## (E) Generate Output
@@ -75,24 +92,9 @@
 ### (S) Person --> Generate BDD Development
 ### (S) Person --> Generate BDD Hardening
 
-# (E) Edit Knowledge Graph Nodes
-## (E) Edit Generic Nodes
-* the basic case: the same edits for a node of any kind
-### (S) Person --> Add Edit Delete And Move Node
-### (S) Person --> Add Edit Delete And Move Practice Node
-* a node of a practice's own kind, through its practice guideline
-## (E) Edit Practice Nodes
-* one story for each practice, with the edits its own node kinds need
-### (S) Person --> Edit Stories Nodes
-### (S) Person --> Edit DDD Nodes
-### (S) Person --> Edit UX Nodes
-### (S) Person --> Edit Clean Engineering Nodes
-### (S) Person --> Edit BDD Nodes
-
 # (E) Interact With Nodes Using UI Component
-## (E) Show Knowledge Tree
-### (S) Person --> Show Nodes With Edges And Facts
 ## (E) Navigate Knowledge Tree
+### (S) Person --> Show Nodes With Edges And Facts
 ### (S) Person --> Filter Nodes
 ### (S) Person --> Search Nodes
 ### (S) Person --> Expand And Collapse Nodes
