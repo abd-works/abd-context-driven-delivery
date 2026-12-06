@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 # an area a model is written for.
 _EXAMPLE_MODEL_RELATIONSHIPS = ["demonstrates", "retrievedUsing"]
 MODEL_WRITTEN_FACT = "model_written"
+# The fact an ``observes`` edge keeps when a Then observes its example through the Givens of its scenario or of its
+# story's Background rather than by its own text: the name of each Given that names the example.
+THROUGH_GIVENS_FACT = "through_givens"
 """The fact on a Then that says a model is written for its area of the story map, which the rule
 then-observes-an-example reads: only there must the Then observe an Example."""
 
@@ -85,14 +88,19 @@ class ExampleObservations:
         return self.tree.examples()
 
     def link(self) -> None:
+        """Relate each step to the examples it observes. An example a Then observes through its Givens alone keeps on
+        its edge the name of each Given that names it (``through_givens``); one the step's own text names keeps none."""
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
-            for example in self._observed_by(step):
-                self.graph.edges.relate("observes", step, example, self.lines.named_on(step, example))
+            givens = self._givens_of(step) if self.tree.step_phase(step) == "then" else []
+            body, given_bodies = self.tree.step_body(step), [(given.name, self.tree.step_body(given)) for given in givens]
+            for example in self._observed_by(step, [body, *(text for _, text in given_bodies)]):
+                own = self._names(body, example, step)
+                through = [] if own else [name for name, text in given_bodies if self._names(text, example, step)]
+                facts = {**self.lines.named_on(step, example), **({THROUGH_GIVENS_FACT: through} if through else {})}
+                self.graph.edges.relate("observes", step, example, facts)
 
-    def _observed_by(self, step: "Node") -> list["Node"]:
-        texts = [self.tree.step_body(step)]
-        if self.tree.step_phase(step) == "then":
-            texts.extend(self.tree.step_body(given) for given in self._givens_of(step))
+    def _observed_by(self, step: "Node", texts: list[str]) -> list["Node"]:
+        """The examples texts name: step's own body and, for a Then, the bodies of its Givens."""
         candidates = self._example_words.candidates({word.lower() for text in texts for word in _WORDS.findall(text or "")})
         named = [example for example in candidates if any(self._names(text, example, step) for text in texts)]
         return self._of_story_file(step, named)

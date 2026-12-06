@@ -165,7 +165,7 @@ class ScenarioFileReading:
             return
         kind, match = _heading_of(self.raw)
         is_step = _ITALIC_STEP.match(self.raw) or _BULLET_STEP.match(self.raw)
-        ends_notes = is_step or kind not in ("", "heading") or (kind == "heading" and self._level()[1].lower() == _BEHAVIORS)
+        ends_notes = is_step or kind not in ("", "heading") or (kind == "heading" and strip_markup(self._level()[1]).lower() == _BEHAVIORS)
         section.is_taking_notes = not ends_notes
         if section.is_taking_notes:
             section.notes.append(self.raw)
@@ -245,9 +245,10 @@ class ScenarioFileReading:
         self.container.append(KeptLine(self.kept))
 
     def _level(self) -> tuple:
-        """The line's heading level and its text, as a heading of one to six marks gives them; (0, "") otherwise."""
+        """The line's heading level and its text as written, its links and marks kept, as a heading of one to six marks
+        gives them; (0, "") otherwise."""
         heading = HEADING_PATTERN.match(self.raw)
-        return (len(heading.group(1)), strip_markup(heading.group(2))) if heading else (0, "")
+        return (len(heading.group(1)), heading.group(2)) if heading else (0, "")
 
     def _read_text(self) -> None:
         """A line that is no heading: a step, taken by the background or scenario it belongs to, or text kept as
@@ -291,12 +292,12 @@ class ScenarioFileReading:
 
     def _record_example(self, fields: Dict[str, str]) -> MarkdownExample:
         """An example row: the scenario's, else the story background's while it is read, else the shared one's. The
-        example keeps the row's line and its table's headers, and stands where the line did."""
+        example keeps the row's line, its table's headers and the links they write, and stands where the line did."""
         value = fields["example"] if set(fields) <= {"example"} else fields
         owner = self.scenario if self.scenario is not None else self.backgrounds.example_owner()
         shared = owner is self.backgrounds.shared
         name = self.examples.label(fields, len(owner.examples) + 1, shared=shared)
-        example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers)))
+        example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers), self.examples.heading_links))
         example.sequential_order = len(owner.examples) + 1
         example.identity = self.identity
         owner.examples[name] = example
