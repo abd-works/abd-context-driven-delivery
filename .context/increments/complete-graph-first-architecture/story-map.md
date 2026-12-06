@@ -139,12 +139,12 @@
 ### (S) Person --> Interact With UX Nodes In Practice Explorer
 ## (E) Interact In Knowledge Graph Explorer
 * the same node kinds, for every practice, in the knowledge graph explorer
-### (S) Person --> Interact With Story Nodes In Graph Explorer
+### (S) Person --> Interact With Story Nodes In Graph Viewer
 ### (S) Person --> Interact With Class Nodes In Graph Explorer
 ### (S) Person --> Interact With DDD Nodes In Graph Explorer
 ### (S) Person --> Interact With UX Nodes In Graph Explorer
-## (E) Interact In Content Explorer
+## (E) Interact In Content Viewer
 * the same node kinds again, in the content explorer
-### (S) Person --> Interact With Class Nodes In Content Explorer
-### (S) Person --> Interact With DDD Nodes In Content Explorer
-### (S) Person --> Interact With UX Nodes In Content Explorer
+### (S) Person --> Interact With Class Nodes In Content Viewer
+### (S) Person --> Interact With DDD Nodes In Content Viewer
+### (S) Person --> Interact With UX Nodes In Content Viewer

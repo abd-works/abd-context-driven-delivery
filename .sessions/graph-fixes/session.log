@@ -245,3 +245,6 @@
 2026-12-06T02:59:24Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9516
 2026-12-06T02:59:34Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9517
 2026-12-06T03:00:17Z board comment 578af01b: View Files And Folders Of Selected Node and Filter Details UI On Selected File Or Folder under Interact In File Explorer, increment 1
+2026-12-06T03:00:25Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9594
+2026-12-06T03:06:02Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-9602
+2026-12-06T03:06:23Z board comment c0757881: Content Explorer and Graph Explorer stories renamed to Viewer

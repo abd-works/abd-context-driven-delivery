@@ -69,7 +69,7 @@
 - *View Files And Folders Of Selected Node*
 - *Filter Details UI On Selected File Or Folder*
 - *Interact With Story Nodes In Practice Explorer*
-- *Interact With Story Nodes In Graph Explorer*
+- *Interact With Story Nodes In Graph Viewer*
 
 ### Increment 2: Other Practices
 
@@ -85,9 +85,9 @@
 - *Interact With Class Nodes In Graph Explorer*
 - *Interact With DDD Nodes In Graph Explorer*
 - *Interact With UX Nodes In Graph Explorer*
-- *Interact With Class Nodes In Content Explorer*
-- *Interact With DDD Nodes In Content Explorer*
-- *Interact With UX Nodes In Content Explorer*
+- *Interact With Class Nodes In Content Viewer*
+- *Interact With DDD Nodes In Content Viewer*
+- *Interact With UX Nodes In Content Viewer*
 - *Navigate Stories Nodes In Explorer UI*
 - *Edit Stories Nodes In Explorer UI*
 - *Edit Stories Node In Details UI*
