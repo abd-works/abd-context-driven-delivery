@@ -98,6 +98,7 @@ function serverAnswering(answers: Record<string, unknown>, posted: Posted[] = []
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.localStorage.clear()
 })
 
 describe('the story map the Story UI draws', () => {
@@ -598,6 +599,57 @@ describe('a story map folded on the page', () => {
       dragEdgeOf('Integrate Practice Content Editor Apps In Chat Bar', 120)
       fireEvent.click(screen.getByRole('button', { name: 'Unfold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
       expect(columns()).toBe(open)
+    })
+  })
+
+  // The page remembers what the person folded on each story map, by each node's identity, so a refresh shows the map
+  // folded as they left it, and a node renamed since keeps its fold.
+  describe('with the page refreshed', () => {
+    const EPIC = 'Move Work Forward From Chat Bar'
+    const SUB = 'Integrate Practice Content Editor Apps In Chat Bar'
+    // The page shown again from nothing, as a refresh does, once the map's epic is drawn.
+    const shownAgain = async (answer: StoryMapData = WITH_EXAMPLES, epicName = EPIC) => {
+      cleanup()
+      vi.stubGlobal('fetch', serverAnswering({ '/show': answer }))
+      render(<StoryMapWorkspaceView file={answer.file} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      await screen.findAllByDisplayValue(epicName)
+    }
+
+    it('should keep a folded epic folded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      await shownAgain()
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold epic ${EPIC}` }).length]).toEqual([[], 1])
+    })
+
+    it('should keep a folded sub-epic folded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${SUB}` }))
+      await shownAgain()
+      expect(screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB}` }).length).toBe(1)
+    })
+
+    it('should keep an epic unfolded again unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      fireEvent.click(screen.getByRole('button', { name: `Unfold epic ${EPIC}` }))
+      await shownAgain()
+      expect(screen.getAllByRole('button', { name: `Fold epic ${EPIC}` }).length).toBe(1)
+    })
+
+    it('should keep the fold of an epic renamed since', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      const renamed: StoryMapData = { ...WITH_EXAMPLES, epics: [{ ...WITH_EXAMPLES.epics[0]!, name: 'Advance Work From Chat Bar' }] }
+      await shownAgain(renamed, 'Advance Work From Chat Bar')
+      expect(screen.getAllByRole('button', { name: 'Unfold epic Advance Work From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should leave another story map unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      await shownAgain({ ...WITH_EXAMPLES, file: 'other/.context/story-map.md' })
+      expect(screen.getAllByRole('button', { name: `Fold epic ${EPIC}` }).length).toBe(1)
     })
   })
 

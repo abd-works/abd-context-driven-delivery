@@ -699,11 +699,39 @@ function useStickySubEpicRow() {
   return gridRef;
 }
 
+// The browser keeps what was folded on each story map file, by each node's identity, so a refresh shows the map
+// folded as the person left it and a node renamed since keeps its fold.
+const foldsStorageKey = (file: string) => `story-map-folds:${file}`;
+
+function foldsKeptFor(file: string): ReadonlySet<string> {
+  const kept = window.localStorage.getItem(foldsStorageKey(file));
+  if (kept === null) return new Set();
+  const identities: unknown = JSON.parse(kept);
+  if (!Array.isArray(identities) || !identities.every((identity) => typeof identity === 'string')) {
+    throw new Error(`The folds kept in the browser as ${foldsStorageKey(file)} are not a list of node identities: ${kept}`);
+  }
+  return new Set(identities);
+}
+
+// What is folded on the map in file, read from the browser when the page opens or turns to another file, and kept
+// there after each change.
+function useFoldsKept(file: string) {
+  const [held, setHeld] = useState(() => ({ file, folded: foldsKeptFor(file) }));
+  if (held.file !== file) setHeld({ file, folded: foldsKeptFor(file) });
+  useEffect(() => {
+    window.localStorage.setItem(foldsStorageKey(held.file), JSON.stringify([...held.folded]));
+  }, [held]);
+  const setFolded = useCallback((change: (was: ReadonlySet<string>) => ReadonlySet<string>) => (
+    setHeld((was) => ({ file: was.file, folded: change(was.folded) }))
+  ), []);
+  return [held.folded, setFolded] as const;
+}
+
 // The epics, sub-epics and increments the person folded, and the widths they dragged nodes to: how the page is
 // looked at, never part of the map. A width dragged while a node is folded is its folded width, kept apart from its
 // open width, so unfolding it spreads it over its stories again rather than squeezing them into the folded column.
-function useFoldsAndWidths() {
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+function useFoldsAndWidths(file: string) {
+  const [folded, setFolded] = useFoldsKept(file);
   const [openWidths, setOpenWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const [foldedWidths, setFoldedWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const toggleFold = useCallback((id: string) => setFolded((was) => {
@@ -722,7 +750,7 @@ function useFoldsAndWidths() {
     return drawn;
   }, [folded, openWidths, foldedWidths]);
   // Fold exactly these, unfolding everything else: how an increment is focused.
-  const foldOnly = useCallback((ids: Iterable<string>) => setFolded(new Set(ids)), []);
+  const foldOnly = useCallback((ids: Iterable<string>) => setFolded(() => new Set(ids)), [setFolded]);
   // Fold these too, leaving folded whatever already was: how a whole row of epics or sub-epics folds.
   const fold = useCallback((ids: Iterable<string>) => setFolded((was) => new Set([...was, ...ids])), []);
   const unfold = useCallback((ids: Iterable<string>) => setFolded((was) => {
@@ -2110,7 +2138,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
   const handleExpand = (id: string, descendants: string[]) => (expandedNodeIds.has(id) ? collapseNode(id) : expandDescendants(id, descendants));
-  const folds = useFoldsAndWidths();
+  const folds = useFoldsAndWidths(map.file);
 
   return (
     <main className="story-map-workspace">
