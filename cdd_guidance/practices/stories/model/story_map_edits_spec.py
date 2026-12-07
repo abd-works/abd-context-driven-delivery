@@ -24,7 +24,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapEditRefused  # noqa: E402
+from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapChangedSinceShown, StoryMapEditRefused  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
@@ -993,6 +993,10 @@ with description("a story map edited through its tools") as self:
 
         with it("should refuse the edit, saying another edit changed the file since the map was shown"):
             expect(lambda: _again(self.refused)).to(raise_error(StoryMapEditRefused, contain("another edit changed .context/story-map.md since it was shown")))
+
+        # The Story UI shows the map again and repeats an edit refused only for this, so the refusal is named for it.
+        with it("should refuse it as changed since it was shown, which showing the map again and repeating it saves"):
+            expect(lambda: _again(self.refused)).to(raise_error(StoryMapChangedSinceShown))
 
     # Scout-10 (card 6b4bfbcece20): a story map file holding headings the knowledge graph did not read, as the graph did
     # that placed two sub-epics in the board's story ui spec files. Showing the map, or editing it, must not drop them.

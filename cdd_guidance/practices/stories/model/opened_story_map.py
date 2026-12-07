@@ -54,6 +54,12 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
+class StoryMapChangedSinceShown(StoryMapEditRefused):
+    """An edit refused only because another call saved its own edit to the file since this map was shown: showing the
+    map again and repeating the edit saves it, since an edit names its nodes by identity. The Story UI does that by
+    this name."""
+
+
 class MapFileEdits:
     """One lock for the story files of each project this process edits, so two calls, the Story UI's and an agent's,
     take turns: a call shows the map, then saves its edit, and no other call reads a file while it is half written or
@@ -418,7 +424,7 @@ class OpenedStoryMap:
         """Refuse the edit when another call saved an edit to the file since this map was shown from it: the map does not
         hold that edit, so writing it would undo it."""
         if self._shown_text is not None and self._text_now() != self._shown_text:
-            raise StoryMapEditRefused(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
+            raise StoryMapChangedSinceShown(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
 
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""

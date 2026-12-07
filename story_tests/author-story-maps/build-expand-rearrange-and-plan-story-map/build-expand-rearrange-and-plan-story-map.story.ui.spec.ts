@@ -108,8 +108,9 @@ const incrementRow = (page: Page, name: string) => named(page, '.increment-row',
 const failureShown = (page: Page) => page.locator('.edit-failure')
 
 // Drag by the handle of from and release on the left edge of onto, so it lands before onto, as a person drags with the
-// mouse: the page starts a drag on the task after dragstart, so the pointer moves in steps rather than jumping.
-async function drag(page: Page, from: Locator, onto: Locator): Promise<void> {
+// mouse: the page starts a drag on the task after dragstart, so the pointer moves in steps rather than jumping. What
+// happens while the pointer is held over onto, such as another edit of the file, happens just before the release.
+async function drag(page: Page, from: Locator, onto: Locator, whileHeld: () => void = () => {}): Promise<void> {
   const handle = from.locator('.drag-handle').first()
   const start = (await handle.boundingBox())!
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
@@ -118,6 +119,7 @@ async function drag(page: Page, from: Locator, onto: Locator): Promise<void> {
   await page.mouse.move(end.x + 6, end.y + Math.min(end.height / 2, 20), { steps: DRAG_STEPS })
   await page.mouse.move(end.x + 4, end.y + Math.min(end.height / 2, 20), { steps: 2 })
   await page.mouse.up()
+  whileHeld()
 }
 
 // Drop a story card on an increment's name bar, which takes the story into that increment.
@@ -189,6 +191,23 @@ test.describe('Rearrange Map Nodes By Dragging', () => {
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
 })
+
+  // A move made after another edit changed the file since the page showed it keeps both: the move names its nodes by
+  // identity. When the other edit lands inside the move's own call, the move is refused as changed since it was shown,
+  // and the page shows the map again and repeats it by itself (story-map-client.spec.tsx); no browser run can time
+  // that, so this run shows the edit written before the move's call.
+  test('Move a story while another edit changes the story map file', async ({ page }) => {
+    await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
+    // The other edit is written while the Story Designer holds the card over its place, so no read of the page's shows it.
+    await step(page, 'When another edit adds Gift Wrap Order to the story map file while the Story Designer drags Filter Books before Search Books', () => drag(page, storyCard(page, 'Filter Books'), storyCard(page, 'Search Books'), () => {
+      writeInto(join(fixtureRoot, MAP_FILE), `${fileText(MAP_FILE)}\n### (S) Shopper --> Gift Wrap Order\n`)
+    }))
+    await step(page, 'Then the story map file holds Filter Books before Search Books', async () => {
+      await expect.poll(() => storiesInFile().slice(0, 3), { timeout: SAVED_MILLISECONDS }).toEqual(['Filter Books', 'Search Books', 'View Book'])
+    })
+    await step(page, 'And the story map file still holds Gift Wrap Order', () => expect(storiesInFile()).toContain('Gift Wrap Order'))
+    await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
+  })
 
 test.describe('Assign Stories To Increments', () => {
   test.setTimeout(SCENARIO_MILLISECONDS)

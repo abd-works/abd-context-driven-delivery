@@ -812,6 +812,9 @@ describe('an epic dragged onto another epic on the page', () => {
     epics: [{ ...node('ep-subep2', 'Show CDD Version In Chat Bar', 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
   }] }
   const laneOf = (name: string) => screen.getByDisplayValue(name).closest('.epic-lane') as HTMLElement
+  const epicsInOrder = () => [...document.querySelectorAll<HTMLElement>('.epic-lane')]
+    .sort((one, other) => Number.parseInt(one.style.gridColumn) - Number.parseInt(other.style.gridColumn))
+    .map(lane => (lane.querySelector('.node-label') as HTMLTextAreaElement).value)
   const opened = async (posted: Posted[]) => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_TWO_EPICS, '/move-before': WITH_TWO_EPICS }, posted))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
@@ -836,9 +839,6 @@ describe('an epic dragged onto another epic on the page', () => {
   // until it answers, and the map's answer draws it from then on; a refused save keeps it there, marked unsaved.
   describe('with the move still saving', () => {
     const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
-    const epicsInOrder = () => [...document.querySelectorAll<HTMLElement>('.epic-lane')]
-      .sort((one, other) => Number.parseInt(one.style.gridColumn) - Number.parseInt(other.style.gridColumn))
-      .map(lane => (lane.querySelector('.node-label') as HTMLTextAreaElement).value)
     const savingUntilAnswered = async (answer: StoryMapData | null) => {
       let answerNow = () => {}
       const answered = new Promise<void>(resolve => { answerNow = resolve })
@@ -897,6 +897,69 @@ describe('an epic dragged onto another epic on the page', () => {
         await refused()
         fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
         await waitFor(() => expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar']))
+      })
+    })
+  })
+
+  // A move refused only because another edit changed the story map's file since the page showed it names its nodes by
+  // identity, so the page shows the map again and repeats it once by itself; refused again, the failure offers Retry,
+  // which does the same.
+  describe('with the move refused because another edit changed the story map since it was shown', () => {
+    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
+    const CHANGED_SINCE_SHOWN = { error: 'cdd epic.move_before failed: StoryMapChangedSinceShown: save on StoryMap refused: another edit changed .context/story-map.md since it was shown: show the map again and repeat the edit' }
+    // The board's server answering each move from moves in turn, the map from the show, and recording each call.
+    const answeringMovesInTurn = async (moves: (StoryMapData | typeof CHANGED_SINCE_SHOWN)[], posted: Posted[]) => {
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        if (!path.endsWith('/move-before')) return show(path, init)
+        posted.push({ path, body: JSON.parse(String(init.body)) })
+        const answer = moves.shift()!
+        return new Response(JSON.stringify(answer), { status: 'error' in answer ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      })
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+    }
+    const callsAfterTheDrop = (posted: Posted[]) => posted.map(each => each.path.split('/').at(-1)).slice(posted.findIndex(each => each.path.endsWith('/move-before')))
+
+    it('should show the map again and repeat the move', async () => {
+      const posted: Posted[] = []
+      await answeringMovesInTurn([CHANGED_SINCE_SHOWN, MOVED_FIRST], posted)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(callsAfterTheDrop(posted).slice(0, 3)).toEqual(['move-before', 'show', 'move-before']))
+    })
+
+    it('should show no failure once the repeated move saves', async () => {
+      const posted: Posted[] = []
+      await answeringMovesInTurn([CHANGED_SINCE_SHOWN, MOVED_FIRST], posted)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      expect(screen.queryAllByRole('alert')).toEqual([])
+    })
+
+    describe('and refused again', () => {
+      const refusedTwice = async (posted: Posted[], moves: (StoryMapData | typeof CHANGED_SINCE_SHOWN)[] = []) => {
+        await answeringMovesInTurn([CHANGED_SINCE_SHOWN, CHANGED_SINCE_SHOWN, ...moves], posted)
+        dropVersionEpicOnFirst()
+        return screen.findByRole('button', { name: 'Retry' })
+      }
+
+      it('should show the failure with a Retry button', async () => {
+        expect(await refusedTwice([])).toBeTruthy()
+      })
+
+      it('should show the map again and repeat the move from Retry', async () => {
+        const posted: Posted[] = []
+        const retry = await refusedTwice(posted, [MOVED_FIRST])
+        const before = posted.length
+        fireEvent.click(retry)
+        await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
+      })
+
+      it('should take the failure away once the move from Retry saves', async () => {
+        const retry = await refusedTwice([], [MOVED_FIRST])
+        fireEvent.click(retry)
+        await waitFor(() => expect(screen.queryAllByRole('alert')).toEqual([]))
       })
     })
   })
