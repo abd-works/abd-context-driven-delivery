@@ -1,21 +1,31 @@
 """ContextSetup as the cdd server makes it, and the live-app capture each of its tools runs for one call.
 
-These examples start no server and no browser; ``context_setup_heavy_spec.py`` drives a real app."""
+These examples start no server, no browser, and no worker process: a scripted Playwright stands in for the browser, and
+a worker's order is carried out in this process. ``context_setup_heavy_spec.py`` drives a real app, and
+``context_setup_e2e_spec.py`` a real browser in a real worker process."""
+import contextlib
+import io
 import socket
 import tempfile
 from pathlib import Path
+from typing import IO
 from unittest.mock import patch
 
-from expects import be_a, be_false, contain, equal, expect, have_len, raise_error
+from expects import be_a, be_false, be_true, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.worker_process import WorkerProcess
 from harness.guidance_actions import ActionWorksInNoSession
 from space.session.spec_support.throwaway_project import ThrowawayProject
+from cdd_guidance.context_setup import capture_worker
 from cdd_guidance.context_setup.context_index import ContextIndex
 from cdd_guidance.context_setup.context_setup import ContextSetup
 from cdd_guidance.context_setup.live_app_capture import CaptureFailed, LiveAppCapture
+
+# The characters Windows refuses in a folder name, besides the control characters.
+_FORBIDDEN_IN_FOLDER_NAMES = '<>:"/\\|?*'
 
 
 def _closed_port_url() -> str:
@@ -25,6 +35,83 @@ def _closed_port_url() -> str:
         probe.bind(("localhost", 0))
         port = probe.getsockname()[1]
     return f"http://localhost:{port}"
+
+
+class _ScriptedPage:
+    """A browser page that loads every URL at once and shows one heading naming it."""
+
+    def goto(self, url: str, **_options: object) -> None:
+        self.url = url
+
+    def wait_for_function(self, *_arguments: object, **_options: object) -> bool:
+        return True
+
+    def screenshot(self, path: str, **_options: object) -> None:
+        Path(path).write_bytes(b"")
+
+    def aria_snapshot(self) -> str:
+        return f'- heading "{self.url}"'
+
+
+class _ScriptedPlaywright:
+    """Playwright as a capture opens it (``with sync_playwright() as playwright``), whose chromium launches a browser
+    with one _ScriptedPage. It counts the browsers launched outside a worker, which the process answering the call must
+    never launch."""
+
+    def __init__(self) -> None:
+        self.in_worker = False
+        self.launched_outside_a_worker = 0
+
+    def __call__(self) -> "_ScriptedPlaywright":
+        return self
+
+    def __enter__(self) -> "_ScriptedPlaywright":
+        return self
+
+    def __exit__(self, *_exception: object) -> None:
+        return None
+
+    @property
+    def chromium(self) -> "_ScriptedPlaywright":
+        return self
+
+    def launch(self, **_options: object) -> "_ScriptedPlaywright":
+        if not self.in_worker:
+            self.launched_outside_a_worker += 1
+        return self
+
+    def new_page(self) -> _ScriptedPage:
+        return _ScriptedPage()
+
+    def close(self) -> None:
+        return None
+
+
+class _WorkersInThisProcess:
+    """WorkerProcess.run as these examples run it: each worker's module is recorded, and the capture worker's order is
+    carried out in this process, with the scripted browser, its printed progress kept as a real worker's stdout is."""
+
+    def __init__(self, browser: _ScriptedPlaywright) -> None:
+        self.browser = browser
+        self.modules: list[str] = []
+        self.progress = ""
+
+    def run(self, worker: WorkerProcess, arguments: list[str], errors: IO[str]) -> int:
+        self.modules.append(worker.module)
+        self.browser.in_worker = True
+        printed = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(printed):
+                capture_worker.main(arguments)
+        finally:
+            self.browser.in_worker = False
+            self.progress += printed.getvalue()
+        return 0
+
+
+def _failing_worker(worker: WorkerProcess, arguments: list[str], errors: IO[str]) -> int:
+    errors.write("Traceback (most recent call last):\nOSError: no browser on this computer\n")
+    return 1
 
 
 with description("a ContextSetup"):
@@ -102,6 +189,77 @@ with description("a ContextSetup"):
         with it("should record the refused request as status 0"):
             expect(self.result.screen_results[0].status_code).to(equal(0))
 
+    with context("whose scout_app captures an application in a folder named from the project's root"):
+        # The browser holds the process that drives it for the whole capture, so the cdd server, whose one interpreter
+        # answers every chat, hands the capture to a worker process and only waits for its answer.
+        with before.all:
+            self.throwaway = ThrowawayProject()
+            self.browser = _ScriptedPlaywright()
+            self.workers = _WorkersInThisProcess(self.browser)
+            setup = ContextSetup().for_call(ToolCall(project=self.throwaway.root))
+            with patch("playwright.sync_api.sync_playwright", self.browser), patch.object(
+                WorkerProcess, "run", lambda worker, arguments, errors: self.workers.run(worker, arguments, errors)
+            ):
+                self.result = setup.scout_app(repo_path="shop", base_url=_closed_port_url(), entry_paths=["/", "/login"])
+
+        with after.all:
+            self.throwaway.close()
+
+        with it("should hand the capture to a worker process running the capture worker"):
+            expect(self.workers.modules).to(equal(["cdd_guidance.context_setup.capture_worker"]))
+
+        with it("should launch no browser in the process answering the call"):
+            expect(self.browser.launched_outside_a_worker).to(equal(0))
+
+        with it("should answer the pages the worker captured"):
+            expect(self.result.page_slugs).to(equal(["01-home", "02-login"]))
+
+        with it("should write the capture in that folder of the session's project"):
+            shop = (self.throwaway.root / "shop").resolve()
+            expect(Path(self.result.overview_path).resolve().is_relative_to(shop)).to(be_true)
+
+        with it("should report each page as the worker captures it"):
+            expect(self.workers.progress).to(contain("Capturing page 1 of 2"))
+
+    with context("whose complete_capture captures the pages a scout missed"):
+        with before.all:
+            self.throwaway = ThrowawayProject()
+            self.browser = _ScriptedPlaywright()
+            self.workers = _WorkersInThisProcess(self.browser)
+            setup = ContextSetup().for_call(ToolCall(project=self.throwaway.root))
+            with patch("playwright.sync_api.sync_playwright", self.browser), patch.object(
+                WorkerProcess, "run", lambda worker, arguments, errors: self.workers.run(worker, arguments, errors)
+            ):
+                setup.scout_app(repo_path="shop", base_url=_closed_port_url(), entry_paths=["/"])
+                self.result = setup.complete_capture(repo_path="shop", missing_pages=["/login"], base_url=_closed_port_url())
+
+        with after.all:
+            self.throwaway.close()
+
+        with it("should hand each capture to a worker process"):
+            expect(self.workers.modules).to(have_len(2))
+
+        with it("should launch no browser in the process answering the call"):
+            expect(self.browser.launched_outside_a_worker).to(equal(0))
+
+        with it("should answer the pages the worker added"):
+            expect([capture.url.rsplit("/", 1)[-1] for capture in self.result.added_captures]).to(equal(["login"]))
+
+        with it("should count the pages the scout captured with the ones it added"):
+            expect(self.result.total_page_count).to(equal(2))
+
+    with context("whose scout_app is answered by a worker that fails"):
+        with it("should refuse, naming the error the worker wrote"):
+            throwaway = ThrowawayProject()
+            setup = ContextSetup().for_call(ToolCall(project=throwaway.root))
+            try:
+                with patch.object(WorkerProcess, "run", _failing_worker):
+                    expect(lambda: setup.scout_app(repo_path="shop", base_url=_closed_port_url())).to(
+                        raise_error(CaptureFailed, contain("OSError: no browser on this computer"))
+                    )
+            finally:
+                throwaway.close()
+
 
 with description("a LiveAppCapture"):
     with context("that is given no capture repository"):
@@ -115,6 +273,42 @@ with description("a LiveAppCapture"):
             app, other = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
             capture = LiveAppCapture(repo_path=str(app), capture_repo=str(other))
             expect(capture.scout_root().resolve().as_posix()).to(contain(other.resolve().as_posix()))
+
+    with context("that scouts pages whose paths are not folder names Windows accepts"):
+        # Each page is written to a folder named from its path, so a path's query string, fragment, and the characters
+        # Windows refuses in a folder name must not reach that name: mkdir would refuse it and stop the capture there.
+        with before.all:
+            self.app = Path(tempfile.mkdtemp())
+            self.long_path = "/reports/" + "quarterly-sales-" * 20
+            capture = LiveAppCapture(
+                repo_path=str(self.app),
+                base_url=_closed_port_url(),
+                entry_paths=["/", "/voucher/validate?code=WELCOME10&plan=family", "/help#billing", '/files/a:b*c|d"e<f>g', self.long_path, "/login"],
+            )
+            with patch("playwright.sync_api.sync_playwright", _ScriptedPlaywright()):
+                self.result = capture.scout()
+
+        with it("should name a page's folder from its path without the query string"):
+            expect(self.result.page_slugs[1]).to(equal("02-voucher-validate"))
+
+        with it("should name a page's folder from its path without the fragment"):
+            expect(self.result.page_slugs[2]).to(equal("03-help"))
+
+        with it("should replace each run of characters Windows refuses in a folder name with a hyphen"):
+            expect(self.result.page_slugs[3]).to(equal("04-files-a-b-c-d-e-f-g"))
+
+        with it("should keep a long path's folder name short enough for Windows' path limit"):
+            expect(len(self.result.page_slugs[4]) <= 64).to(be_true)
+
+        with it("should make a folder for every page"):
+            expect(all(Path(page.screenshot_path).parent.is_dir() for page in self.result.page_captures)).to(be_true)
+
+        with it("should leave no character Windows refuses in any folder name"):
+            names = "".join(self.result.page_slugs)
+            expect([character for character in names if character in _FORBIDDEN_IN_FOLDER_NAMES or ord(character) < 32]).to(equal([]))
+
+        with it("should go on to capture the pages after it"):
+            expect(self.result.page_slugs[-1]).to(equal("06-login"))
 
     with context("that smoke tests a desktop app on a computer whose process list cannot be read"):
         with it("should refuse, naming the command it listed processes with"):

@@ -13,6 +13,7 @@ from harness.installation.files import skill
 from harness.guidance_actions import ActionWorksInNoSession
 from harness.mcp.mcp_annotations import mcp
 from harness.installation.data_class import data_fields
+from cdd_guidance.context_setup.capture_order import WorkerCapture
 from cdd_guidance.context_setup.context_index import ContextIndex
 from cdd_guidance.context_setup.live_app_capture import (
     CaptureResult,
@@ -189,8 +190,9 @@ class ContextSetup:  # id:cl-n0xdse
         Writes extraction-overview.md at
             sandbox/extracted-context/app-extraction/extraction-overview.md.
         Returns ScoutResult with overview_path, pages_dir, page_captures, and failed_pages (each page the browser
-        could not load, with its reason)."""
-        return self._in_project(LiveAppCapture(repo_path, capture_repo, surface, base_url, entry_paths)).scout()
+        could not load, with its reason).
+        The browser runs in a worker process, so the capture never holds the server every chat shares."""
+        return WorkerCapture(self._in_project(LiveAppCapture(repo_path, capture_repo, surface, base_url, entry_paths))).scout()
 
     @mcp
     @skill
@@ -209,8 +211,9 @@ class ContextSetup:  # id:cl-n0xdse
         Writes screenshot.png and aria.yaml for each page under
             sandbox/extracted-context/app-extraction/pages/<slug>/.
         Updates extraction-overview.md with the new page sections.
-        Returns CaptureResult with added_captures, failed_pages, and the updated overview path."""
-        return self._in_project(LiveAppCapture(repo_path, capture_repo, surface, base_url, missing_pages)).complete()
+        Returns CaptureResult with added_captures, failed_pages, and the updated overview path.
+        The browser runs in a worker process, so the capture never holds the server every chat shares."""
+        return WorkerCapture(self._in_project(LiveAppCapture(repo_path, capture_repo, surface, base_url, missing_pages))).complete()
 
     # ── @agent_instructions — AI reads recipe; owns judgment; calls @tools + collaborators ─
 

@@ -1,5 +1,5 @@
-"""E2E spec for ContextSetup's live-app tools that drive a real browser: Playwright scouts and re-captures the
-pages of a test app served on localhost. ``context_setup_heavy_spec.py`` covers the rest without a browser."""
+"""E2E spec for ContextSetup's live-app tools that drive a real browser: Playwright, in the worker process each
+capture runs in, scouts and re-captures the pages of a test app served on localhost. ``context_setup_heavy_spec.py`` covers the rest without a browser."""
 import sys
 import tempfile
 import threading
@@ -175,6 +175,30 @@ with description("a ContextSetup driving a real browser"):
 
         with it("should list both page slugs via page_slugs property"):
             expect(self._result.page_slugs).to(have_len(2))
+
+    with context("whose scout_app captures a page whose path has a query string"):
+        # The browser runs in a worker process; the page's folder is named from its path alone, so Windows accepts it.
+        with before.all:
+            self._folder = str(fixture.temporary_folder())
+            port = fixture.start_test_server()
+            self._result = fixture.context_setup_for_a_call().scout_app(
+                repo_path=self._folder,
+                surface="web",
+                base_url=f"http://localhost:{port}",
+                entry_paths=["/voucher/validate?code=WELCOME10", "/login"],
+            )
+
+        with after.all:
+            fixture.release()
+
+        with it("should capture the page in a folder named from its path without the query string"):
+            expect(self._result.page_slugs[0]).to(equal("01-voucher-validate"))
+
+        with it("should write the page's screenshot in that folder"):
+            expect(Path(self._result.page_captures[0].screenshot_path).exists()).to(be_true)
+
+        with it("should go on to capture the page after it"):
+            expect(self._result.page_slugs).to(equal(["01-voucher-validate", "02-login"]))
 
     # ── Tool: complete_capture ───────────────────────────────────────────────
 
