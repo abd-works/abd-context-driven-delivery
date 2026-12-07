@@ -28,7 +28,7 @@ from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
-from cdd_guidance.practices.stories.model.term_links import ModelHeadings
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
@@ -48,8 +48,6 @@ UNREAD_FILES_FACT = "unread_files"
 _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"text": "{}"', '"text": "**{}**')
 # An aggregate groups the classes it holds and is named for its root, so a domain term names the root, not the group.
 _GROUP_TYPES = frozenset({"Aggregate"})
-# What joins the parts of a bound field's path: `order.shippingAddress.city`.
-_PATH_SEPARATOR = "."
 # The kind of story node a screen or a control serves under each of its edges, and the fact that keeps what it serves
 # as its file writes it.
 _SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"), ("Step", "showsSteps", "step_keys"))
@@ -457,27 +455,19 @@ class _ServedStoryLinks(_LinksAcrossPractices):
         return [folder, folder.parent] if folder.name == _CONTEXT_FOLDER else [folder]
 
 
-class _DomainTermLinks(_LinksAcrossPractices):
-    """The edges from UX's screens to the domain model: a screen's domain term, written as a link to a class's heading
-    in a model document (``[Book](../.context/domain-model.md#book-entity)``), leads to the class read from that heading
-    (*ModelHeadings*), as a step's terms do. A term written without a link leads to no class, though a class has its
-    name. They are read from the facts every screen saves with the graph, as what it serves is."""
+class _LinksToModelHeadings(_LinksAcrossPractices):
+    """Edges from UX nodes to the domain model that follow a link written to a class's heading in a model document
+    (``[Book](../.context/domain-model.md#book-entity)``) to the class read from that heading (*ModelHeadings*), as a
+    step's terms do. Text written without a link leads to no class, though a class has its name."""
 
-    def link(self) -> None:
-        for screen in self._reading.in_graph.nodes("Screen"):
-            for term in screen.get_fact("domain_terms") or []:
-                for linked in self._classes_linked(screen, term):
-                    self._graph.edges.relate("domainTerms", screen, linked)
-                    self._graph.edges.relate("domainTerms", linked, screen)
-
-    def _classes_linked(self, screen: Node, term: str) -> list[Node]:
-        """The classes the links term writes lead to: of the first practice, DDD then Clean Engineering, whose
-        documents hold the heading each link names."""
+    def _classes_linked(self, node: Node, written: str) -> list[tuple[TermLink, Node]]:
+        """Each link written, text of node's file, with the class it leads to: of the first practice, DDD then Clean
+        Engineering, whose documents hold the heading a link names."""
         for practice in self._domain_practices():
             reading = practice.reading
             kinds = {kind for kind in reading.class_types if kind not in _GROUP_TYPES}
             headings = ModelHeadings(Path(self._reading.root), reading)
-            found = [node for link in headings.links_in(screen, term) for node in headings.nodes_at(link) if node.type in kinds]
+            found = [(link, linked) for link in headings.links_in(node, written) for linked in headings.nodes_at(link) if linked.type in kinds]
             if found:
                 return found
         return []
@@ -489,9 +479,24 @@ class _DomainTermLinks(_LinksAcrossPractices):
         return [practice for practice in loaded if practice is not None]
 
 
-class _StoryDemoControlLinks(_LinksAcrossPractices):
+class _DomainTermLinks(_LinksToModelHeadings):
+    """The edges from UX's screens to the domain model: a screen's domain term, written as a link to a class's heading,
+    leads to the class read from that heading. They are read from the facts every screen saves with the graph, as what
+    it serves is."""
+
+    def link(self) -> None:
+        for screen in self._reading.in_graph.nodes("Screen"):
+            for term in screen.get_fact("domain_terms") or []:
+                for _, linked in self._classes_linked(screen, term):
+                    self._graph.edges.relate("domainTerms", screen, linked)
+                    self._graph.edges.relate("domainTerms", linked, screen)
+
+
+class _StoryDemoControlLinks(_LinksToModelHeadings):
     """The edges from UX's Story Demo controls to the other practices: a control runs the story steps whose text it
-    holds, each of which records ``runBy`` the control back, and shows the property its bound field names. They are read from the facts every control saves with the
+    holds, each of which records ``runBy`` the control back, and shows the property its bound property links: the
+    property, named by the link's term, of the class read from the heading the link names. The bound field is only the
+    expose() path the Story Demo reads and links nothing. They are read from the facts every control saves with the
     graph, as a screen's links are."""
 
     def link(self) -> None:
@@ -500,8 +505,7 @@ class _StoryDemoControlLinks(_LinksAcrossPractices):
                 for step in self._steps_reading(label, control):
                     self._graph.edges.relate("storySteps", control, step)
                     self._graph.edges.relate(RUN_BY, step, control)
-            bound = self._property_at(control.get_fact("bound_field") or "")
-            if bound is not None:
+            for bound in self._properties_linked(control):
                 self._graph.edges.relate("boundField", control, bound)
 
     def _steps_reading(self, label: str, control: Node) -> list[Node]:
@@ -519,19 +523,12 @@ class _StoryDemoControlLinks(_LinksAcrossPractices):
         """The screen whose region holds control."""
         return self._graph.edges.nearest_of_type(control, "Screen") or control
 
-    def _property_at(self, path: str) -> Node | None:
-        """The property a bound field's path ends on: the Clean Engineering property called by the path's last part on
-        the class called by the part before it, as ``book.title`` is ``title`` on ``Book``. A path of one part, or one
-        no single property answers, leads to none."""
-
-        clean = self._graph.practices.loaded(CleanEngineering)
-        parts = [part for part in path.split(_PATH_SEPARATOR) if part]
-        if clean is None or len(parts) < 2:
-            return None
-        owner, name = parts[-2].replace("_", "").casefold(), parts[-1]
-        found = [
+    def _properties_linked(self, control: Node) -> list[Node]:
+        """The properties control's bound property links: on the class each link leads to, its property the link's
+        term names."""
+        return [
             member
-            for member in clean.reading.in_graph.nodes("Property")
-            if member.name == name and str(member.get_fact("owner") or "").replace("_", "").casefold() == owner
+            for link, owner in self._classes_linked(control, control.get_fact("bound_property") or "")
+            for member in owner.practice.reading.in_graph.nodes("Property")
+            if member.name == link.term and self._graph.edges.direct_parent(member) is owner
         ]
-        return found[0] if len(found) == 1 else None

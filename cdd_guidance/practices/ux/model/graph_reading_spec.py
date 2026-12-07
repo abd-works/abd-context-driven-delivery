@@ -39,6 +39,8 @@ _LINK_FROM_PROJECT = f"[Browse Book List]({_STORY_FILE}#story-browse-book-list)"
 _LINK_TO_FILE = f"[Browse Book List › List every book](../{_STORY_FILE})"
 # A domain term as a mockup writes it: a link to the class's heading in the domain model.
 _BOOK_TERM = "[Book](../.context/domain-model.md#book-aggregate-root-entity)"
+# The property a Story Demo control shows, as a mockup writes it: a link to its class's heading, the term its name.
+_BOOK_TITLE = "[title](../.context/domain-model.md#book-aggregate-root-entity)"
 
 _UX_MAP = {
     "name": "Bookshop",
@@ -70,6 +72,7 @@ _UX_MAP = {
                             "type": "StoryDemoControl",
                             "control_type": "bound-list",
                             "bound_field": "book.title",
+                            "bound_property": _BOOK_TITLE,
                             "story_steps": [
                                 {"kind": "when", "label": "the Customer opens the book list"},
                                 {"kind": "then", "label": "a step no story holds"},
@@ -344,9 +347,9 @@ with description("a UX map read into the graph") as self:
             expect(sorted(node.get_fact("text") for node in shown if node.type in ("Given", "When", "Then"))).to(
                 equal(["a Customer", "every book is listed", "the Customer opens the book list"]))
 
-        with it("should join a Story Demo control to the property its bound field names on that property's class"):
+        with it("should join a Story Demo control to the property its bound property links, and never to one its bound field's path names"):
             bound = self.shop.graph.edges.from_parent("boundField", self.shop.node("StoryDemoControl", "Titles"))
-            expect([(edge.child.get_fact("owner"), edge.child.name) for edge in bound]).to(equal([("Book", "title")]))
+            expect([edge.child.node_id for edge in bound]).to(equal(["ddd:Property:.context/domain-model.md:title:Book"]))
 
     with context("from a project whose map keeps a screen's state at the steps it shows"):
         with before.all:

@@ -110,6 +110,10 @@ with description("UX's formats") as self:
             expect(RenderRequest(Format("whiteboard"), previous="{}").written.held).to(be_none)
 
 
+# The property Quantity shows, as a mockup links it: the term its name, the link its class's heading.
+_QUANTITY_PROPERTY = "[quantity](../.context/domain-model.md#line-entity)"
+
+
 def canvas_map() -> str:
     """ux.json of a map that names what the story canvas draws its screens with: its theme, its prototype screen and its
     production views, and Cart's view, state, prototype and image, with Cart's description and a control's states."""
@@ -125,6 +129,7 @@ def canvas_map() -> str:
     region = Region("Lines", 0)
     quantity = Control("Quantity", 0)
     quantity.control_type, quantity.states, quantity.bound_field = "number", ["empty", "full"], "line.quantity"
+    quantity.bound_property = _QUANTITY_PROPERTY
     region.append_control(quantity)
     cart.append_region(region)
     ux_map.append_screen(cart)
@@ -151,7 +156,7 @@ def _screen_facts_of(ux_map: UxMap, name: str) -> tuple:
 
 def _control_facts(ux_map: UxMap) -> tuple:
     quantity = ux_map.find_screen("Cart").regions[0].controls[0]
-    return quantity.states, quantity.bound_field
+    return quantity.states, quantity.bound_field, quantity.bound_property
 
 
 with description("UX's formats rendering a drawn map back over its ux.json") as self:
@@ -176,8 +181,8 @@ with description("UX's formats rendering a drawn map back over its ux.json") as 
         with it("should keep each screen's view, state, prototype, image and description"):
             expect(_screen_facts(self.back["drawio"])).to(equal(_SCREEN_FACTS))
 
-        with it("should keep each control's states and the field it is bound to"):
-            expect(_control_facts(self.back["drawio"])).to(equal((["empty", "full"], "line.quantity")))
+        with it("should keep each control's states, the field it is bound to and the property it shows"):
+            expect(_control_facts(self.back["drawio"])).to(equal((["empty", "full"], "line.quantity", _QUANTITY_PROPERTY)))
 
     with context("drawn in whiteboard"):
         with it("should keep the map's theme, prototype screen and production views"):
@@ -189,8 +194,8 @@ with description("UX's formats rendering a drawn map back over its ux.json") as 
         with it("should keep each screen's view, state, prototype, image and description"):
             expect(_screen_facts(self.back["whiteboard"])).to(equal(_SCREEN_FACTS))
 
-        with it("should keep each control's states and the field it is bound to"):
-            expect(_control_facts(self.back["whiteboard"])).to(equal((["empty", "full"], "line.quantity")))
+        with it("should keep each control's states, the field it is bound to and the property it shows"):
+            expect(_control_facts(self.back["whiteboard"])).to(equal((["empty", "full"], "line.quantity", _QUANTITY_PROPERTY)))
 
     with context("drawn in markdown"):
         with it("should keep the map's theme, prototype screen and production views"):
@@ -202,8 +207,8 @@ with description("UX's formats rendering a drawn map back over its ux.json") as 
         with it("should keep each screen's view, state, prototype, image and description"):
             expect(_screen_facts(self.back["markdown"])).to(equal(_SCREEN_FACTS))
 
-        with it("should keep each control's states and the field it is bound to"):
-            expect(_control_facts(self.back["markdown"])).to(equal((["empty", "full"], "line.quantity")))
+        with it("should keep each control's states, the field it is bound to and the property it shows"):
+            expect(_control_facts(self.back["markdown"])).to(equal((["empty", "full"], "line.quantity", _QUANTITY_PROPERTY)))
 
 
 def _renamed_and_back(formats, drawn_in: str, json_text: str, renamed) -> UxMap:

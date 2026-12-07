@@ -215,7 +215,7 @@ class FollowedMap:
         control_type = ux_map.story_demo_control_type if node.type == StoryDemoControl._semantic_type_name else ux_map.control_type
         control = self._made(control_type, node, order)
         control.control_type, control.label = node.get_fact("control_type") or "", node.get_fact("label") or ""
-        control.bound_field = node.get_fact("bound_field") or ""
+        control.bound_field, control.bound_property = node.get_fact("bound_field") or "", node.get_fact("bound_property") or ""
         control.states = list(node.get_fact("states") or [])
         self._show(control, node)
         for interaction_order, interaction_node in enumerate(self._children("interactions", node)):

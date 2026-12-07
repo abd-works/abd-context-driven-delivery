@@ -175,6 +175,7 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
         copy = (self.story_demo_control_type if demo else self.control_type)(control.name, control.sequential_order)
         copy.identity = control.identity
         copy.control_type, copy.label, copy.bound_field = control.control_type, control.label, control.bound_field
+        copy.bound_property = control.bound_property
         if demo:
             copy.take_story_fields(control)
         copy.states = list(control.states)
@@ -303,7 +304,7 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def _take_screen_facts_lacked(mine: Screen, theirs: Screen) -> None:
         """Each fact of theirs that mine, the screen drawn again, lacks: its slug, layout and description, what the
         story canvas draws it with (its view, state, prototype and image), and, for each of its controls theirs holds
-        too, in whichever region, its type, states and the field it is bound to. Each is found by the identity it
+        too, in whichever region, its type, states, the field it is bound to and the property it shows. Each is found by the identity it
         carries (``SameIdentities``): one drawn with none is a new node and takes nothing."""
         mine.slug, mine.layout = mine.slug or theirs.slug, mine.layout or theirs.layout
         mine.description = mine.description or theirs.description
@@ -315,6 +316,7 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
                 control.control_type = control.control_type or found.control_type
                 control.states = control.states or list(found.states)
                 control.bound_field = control.bound_field or found.bound_field
+                control.bound_property = control.bound_property or found.bound_property
 
     def _screens_also_in(self, held: "UxMap") -> list[tuple[Screen, Screen]]:
         """Each screen of this map with the screen held holds that it draws again (``SameIdentities``)."""
