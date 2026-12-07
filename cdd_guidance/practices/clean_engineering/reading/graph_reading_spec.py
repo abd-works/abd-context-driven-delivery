@@ -592,8 +592,8 @@ with description("Clean Engineering linking a call on a receiver whose class its
             expect(_invoked_by(self.fixture, "delete")).to(equal(["space/kanban/board.py:Board.reread"]))
 
     with context("with a parameter that has no annotation, and one class of the file's package that declares the operation"):
-        with it("should invoke that class's operation"):
-            expect(_invoked_by(self.fixture, "close")).to(equal(["space/kanban/board.py:Board.reread"]))
+        with it("should invoke no operation, since the name alone does not say the class"):
+            expect(_invoked_by(self.fixture, "close")).to(equal([]))
 
     with context("with a parameter that has no annotation, and two classes of the file's package that declare the operation"):
         with it("should invoke neither"):
