@@ -565,11 +565,39 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  // A person drags a node's right edge by the given pixels; jsdom lays nothing out, so the node starts at no width.
+  const dragEdgeOf = (name: string, by: number) => {
+    const edge = screen.getByRole('separator', { name: `Resize ${name}` })
+    fireEvent.mouseDown(edge, { clientX: 300 })
+    fireEvent.mouseMove(window, { clientX: 300 + by })
+    fireEvent.mouseUp(window, { clientX: 300 + by })
+  }
+
   describe('with a sub-epic folded sideways', () => {
     it('should hide the stories under it and keep its name', async () => {
       await opened()
       fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
       expect([screen.queryAllByText(STORY), screen.getAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar').length]).toEqual([[], 1])
+    })
+
+    // A folded sub-epic is one column as wide as its name; a person drags its right edge to make it narrower, and its
+    // name wraps onto more lines.
+    it('should set its column to the width its edge is dragged to', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      dragEdgeOf('Integrate Practice Content Editor Apps In Chat Bar', 120)
+      expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')).toContain('120px')
+    })
+
+    // The width set while it is folded is its folded width: unfolded, it spans its stories again, each as wide as before.
+    it('should span its stories at their own widths again once unfolded', async () => {
+      await opened()
+      const columns = () => (document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns
+      const open = columns()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      dragEdgeOf('Integrate Practice Content Editor Apps In Chat Bar', 120)
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      expect(columns()).toBe(open)
     })
   })
 
@@ -717,10 +745,7 @@ describe('a story map folded on the page', () => {
   describe("with a story's column dragged wider", () => {
     it('should set that column to the width it was dragged to', async () => {
       await opened()
-      const handle = screen.getByRole('separator', { name: `Resize ${STORY}` })
-      fireEvent.mouseDown(handle, { clientX: 100 })
-      fireEvent.mouseMove(window, { clientX: 260 })
-      fireEvent.mouseUp(window, { clientX: 260 })
+      dragEdgeOf(STORY, 160)
       expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')).toContain('160px')
     })
   })
@@ -761,7 +786,7 @@ describe('an epic dragged onto another epic on the page', () => {
     const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
     const epicsInOrder = () => [...document.querySelectorAll<HTMLElement>('.epic-lane')]
       .sort((one, other) => Number.parseInt(one.style.gridColumn) - Number.parseInt(other.style.gridColumn))
-      .map(lane => (lane.querySelector('.node-label') as HTMLInputElement).value)
+      .map(lane => (lane.querySelector('.node-label') as HTMLTextAreaElement).value)
     const savingUntilAnswered = async (answer: StoryMapData | null) => {
       let answerNow = () => {}
       const answered = new Promise<void>(resolve => { answerNow = resolve })

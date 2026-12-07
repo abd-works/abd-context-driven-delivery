@@ -888,9 +888,15 @@ body {
   color: inherit;
   text-transform: inherit;
   letter-spacing: inherit;
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
+  /* The name is a text area sized to what it holds, so a name longer than its lane is wide wraps onto more lines
+     instead of being cut off, as when a person drags a folded sub-epic narrower than its name. */
+  field-sizing: content;
+  display: block;
+  padding: 0;
+  resize: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
   /* Same drag-source reasoning as .story-name-input above. */
   pointer-events: none;
   cursor: grab;

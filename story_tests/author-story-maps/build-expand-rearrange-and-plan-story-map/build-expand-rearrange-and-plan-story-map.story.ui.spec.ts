@@ -95,7 +95,7 @@ const deliveredBy = (increment: string) => {
 // the page sets, so they are found by what each field holds.
 const storyCard = (page: Page, name: string) => page.locator('.story-card').filter({ has: page.locator('.story-name-input', { hasText: new RegExp(`^${name}$`) }) }).first()
 async function named(page: Page, selector: string, name: string): Promise<Locator> {
-  const values = await page.locator(selector).evaluateAll(found => found.map(each => (each.querySelector('input') as HTMLInputElement | null)?.value ?? ''))
+  const values = await page.locator(selector).evaluateAll(found => found.map(each => (each.querySelector('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? ''))
   expect(values).toContain(name)
   return page.locator(selector).nth(values.indexOf(name))
 }

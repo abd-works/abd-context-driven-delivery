@@ -700,16 +700,27 @@ function useStickySubEpicRow() {
 }
 
 // The epics, sub-epics and increments the person folded, and the widths they dragged nodes to: how the page is
-// looked at, never part of the map.
+// looked at, never part of the map. A width dragged while a node is folded is its folded width, kept apart from its
+// open width, so unfolding it spreads it over its stories again rather than squeezing them into the folded column.
 function useFoldsAndWidths() {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const [openWidths, setOpenWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const [foldedWidths, setFoldedWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const toggleFold = useCallback((id: string) => setFolded((was) => {
     const next = new Set(was);
     if (!next.delete(id)) next.add(id);
     return next;
   }), []);
-  const setWidth = useCallback((id: string, width: number) => setWidths((was) => new Map(was).set(id, width)), []);
+  const setWidth = useCallback((id: string, width: number) => {
+    const setWidths = folded.has(id) ? setFoldedWidths : setOpenWidths;
+    setWidths((was) => new Map(was).set(id, width));
+  }, [folded]);
+  // Each node's width as it is drawn now: its folded width while folded, its open width otherwise.
+  const widths = useMemo<ReadonlyMap<string, number>>(() => {
+    const drawn = new Map([...openWidths].filter(([id]) => !folded.has(id)));
+    for (const [id, width] of foldedWidths) if (folded.has(id)) drawn.set(id, width);
+    return drawn;
+  }, [folded, openWidths, foldedWidths]);
   // Fold exactly these, unfolding everything else: how an increment is focused.
   const foldOnly = useCallback((ids: Iterable<string>) => setFolded(new Set(ids)), []);
   // Fold these too, leaving folded whatever already was: how a whole row of epics or sub-epics folds.
@@ -1445,7 +1456,8 @@ export function StoryHierarchyView({
 
 // ---------------------------------------------------------------------------
 // NodeNameInput — shared inline-rename control for Epic/SubEpic lane labels;
-// saves through the node's own rename, as a story card's name does.
+// saves through the node's own rename, as a story card's name does. A text area,
+// so a name longer than its lane is wide wraps onto more lines rather than being cut off.
 // ---------------------------------------------------------------------------
 
 function NodeNameInput({
@@ -1461,13 +1473,13 @@ function NodeNameInput({
   const save = () => { if (editName && editName !== node.name) edit(() => node.rename(editName)); };
   return (
     <>
-      <input
+      <textarea
         className={className}
-        size={Math.max(1, editName.length)}
+        rows={1}
         value={editName}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
-        onChange={(e) => setEditName(e.target.value)}
+        onChange={(e) => setEditName(e.target.value.replace(/\s*\n\s*/g, ' '))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); save(); }
           if (e.key === 'Escape') { e.stopPropagation(); setEditName(node.name); }
