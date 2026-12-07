@@ -42,6 +42,14 @@ The person names one pane as the parent; the panes that follow it show what is s
 | pane layout | explorer not following | Knowledge Graph app 0.5, Story Explorer 0.5 | board, Story UI, File Explorer, Content Viewer | none | Knowledge Graph app | none | <!-- id:ex-qw9bl7 -->
 | pane layout | graph leads alone | board 0.4, Story UI 0.3, Knowledge Graph app 0.3 | File Explorer, Content Viewer, Story Explorer | none | Knowledge Graph app | none | <!-- id:ex-obhtt0 -->
 | pane layout | no parent | board 0.4, Story UI 0.3, Knowledge Graph app 0.3 | File Explorer, Content Viewer, Story Explorer | none | none | none | <!-- id:ex-83gtwd -->
+| pane layout | graph leads every pane | Knowledge Graph app 0.4, Story UI 0.3, File Explorer 0.15, Content Viewer 0.15 | board, Story Explorer | none | Knowledge Graph app | Story UI, File Explorer, Content Viewer | <!-- id:ex-2q4ve3 -->
+
+#### [session](../../../space/session/.context/session-model.md#session)
+
+| session | example | selection |
+| --- | --- | --- |
+| session | Toggle Stages selected | st-d34dn6, the story Toggle Stages | <!-- id:ex-sj9ljy -->
+| session | Toggle Formats selected | st-5f55wl, the story Toggle Formats | <!-- id:ex-7c6rsd -->
 
 ### Behaviors
 
@@ -61,6 +69,19 @@ The person names one pane as the parent; the panes that follow it show what is s
 *When* the Person selects the story Toggle Stages in the Knowledge Graph app <!-- id:st-n07xnt -->
 *Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds Toggle Stages <!-- id:st-xe8ccf -->
 *And* the Story Explorer moves to Toggle Stages <!-- id:st-mnti1r -->
+
+
+#### Scenario: Children show what the parent selected <!-- id:sc-37o11y -->
+
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads every pane](#ex-2q4ve3) has the Knowledge Graph app as the parent and the Story UI, the File Explorer and the Content Viewer following it <!-- id:st-l9hgaq -->
+*And* the [session](../../../space/session/.context/session-model.md#session) [Toggle Stages selected](#ex-sj9ljy) has the story Toggle Stages selected, so the Story UI shows the epic Filter All UIs By Stage And Fidelity and the Content Viewer shows line 1759 of `.context/story-map.md` <!-- id:st-l7kzvo -->
+*When* the Person selects the story Toggle Formats in the Knowledge Graph app <!-- id:st-m85ctr -->
+*Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds [Toggle Formats selected](#ex-7c6rsd) <!-- id:st-kp8z63 -->
+*And* the Knowledge Graph app shows Toggle Formats with its edges: in the epic Filter All UIs By Format, replacing Choose Format <!-- id:st-xrat50 -->
+*And* the Story UI opens the epic Filter All UIs By Format at Toggle Formats, beside Keep Chosen Formats Across Actions and Show Only Chosen Formats In Every Open UI <!-- id:st-xia3lz -->
+*And* the File Explorer marks `.context/story-map.md`, the file that holds Toggle Formats, at line 1785 <!-- id:st-xfafae -->
+*And* the Content Viewer shows that file at the heading Toggle Formats <!-- id:st-ovv18v -->
+*But* no pane still shows Toggle Stages <!-- id:st-vkbw5d -->
 
 
 ## Story: Enable Or Disable Synchronization Across UIs <!-- id:st-lvsxbi -->

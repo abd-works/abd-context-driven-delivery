@@ -109,6 +109,26 @@ const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer'];
 const only = (panes, on) => panes.map(p => Object.assign({}, p, { on: on.includes(p.kind), stackedOn: null }));
 const set = (panes, kind, fields) => panes.map(p => (p.kind === kind ? Object.assign({}, p, fields) : p));
 const order = (panes, kinds) => kinds.map(k => panes.find(p => p.kind === k)).concat(panes.filter(p => !kinds.includes(p.kind)));
+// What each pane shows for a story the session's selection holds: two canned examples, read from .context/story-map.md
+const STORIES = ['Toggle Stages', 'Toggle Formats'];
+const CONTENT = {
+  'Toggle Stages': {
+    board: ['ticket graph-fixes · Discovery', '▸ Toggle Stages is in its scope', 'next: clean-engineering-modules'],
+    'story-ui': ['Filter All UIs By Stage And Fidelity', '▸ Toggle Stages', '   Toggle Fidelities', '   Show Only Chosen Stages And Fidelities In Every Open UI'],
+    kg: ['story Toggle Stages · st-d34dn6', '← in epic Filter All UIs By Stage And Fidelity', '→ replaces Display Stage Strip', '→ replaces Display Stage Fidelities'],
+    files: ['.context/', '   ▸ story-map.md · line 1759', '   thin-slice.md', 'story_tests/'],
+    content: ['.context/story-map.md · line 1759', '### (S) Person --> Toggle Stages', 'Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.'],
+    explorer: ['Filter All UIs By Stage And Fidelity', '▸ Toggle Stages', '   no scenarios yet'],
+  },
+  'Toggle Formats': {
+    board: ['ticket graph-fixes · Discovery', '▸ Toggle Formats is in its scope', 'next: clean-engineering-modules'],
+    'story-ui': ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions', '   Show Only Chosen Formats In Every Open UI'],
+    kg: ['story Toggle Formats · st-5f55wl', '← in epic Filter All UIs By Format', '→ replaces Choose Format', '→ replaces Choose Action And Formats'],
+    files: ['.context/', '   ▸ story-map.md · line 1785', '   thin-slice.md', 'story_tests/'],
+    content: ['.context/story-map.md · line 1785', '### (S) Person --> Toggle Formats', 'Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.'],
+    explorer: ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions · 2 scenarios'],
+  },
+};
 const PLAYS = {
   'Open the page with the panel above every pane': {},
   'Keep the panel when every pane is off': { given: s => ({ panes: only(s.panes, []) }) },
@@ -149,8 +169,15 @@ const PLAYS = {
     given: s => ({ panes: set(set(s.panes, 'kg', { parent: false }), 'board', { parent: true }) }),
     act: s => ({ panes: set(set(s.panes, 'board', { parent: false }), 'kg', { parent: true }) }) },
   "Follow the parent's selection": {
-    given: s => ({ selection: 'Stack Panes', panes: set(s.panes, 'explorer', { on: true, synced: true }) }),
+    given: s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { on: true, synced: true }) }),
     act: () => ({ selection: 'Toggle Stages' }) },
+  'Children show what the parent selected': {
+    given: s => {
+      let panes = order(only(s.panes, ['kg', 'story-ui', 'files', 'content']), ['kg', 'story-ui', 'files', 'content']);
+      panes = panes.map(p => Object.assign({}, p, { parent: p.kind === 'kg', synced: p.kind !== 'kg', width: { kg: 0.4, 'story-ui': 0.3, files: 0.15, content: 0.15 }[p.kind] || p.width }));
+      return { selection: 'Toggle Stages', panes };
+    },
+    act: () => ({ selection: 'Toggle Formats' }) },
   'Stop a pane following the parent': {
     given: s => ({ selection: 'Toggle Stages', panes: set(s.panes, 'explorer', { on: true, synced: true }) }),
     act: s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { synced: false, shown: 'Toggle Stages' }) }) },
@@ -292,13 +319,13 @@ class Component extends DCLogic {
     const paneColor = p => p.practices.length ? colors[p.practices[0]] : '#9B9BA8';
     const chip = 'border-radius: 3px; padding: 2px 8px; ';
     const btn = 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 5px; font-size: 11px;';
-    const stories = ['Toggle Stages', 'Toggle Formats', 'Show Panes Left To Right', 'Stack Panes'];
     const visible = s.panes.filter(p => p.on && !p.stackedOn);
     const total = visible.reduce((t, p) => t + p.width, 0) || 1;
     const parent = s.panes.find(p => p.on && p.parent);
     const paneVals = p => {
       const follows = p.synced && parent && !p.parent;
       const shown = p.parent || follows ? s.selection : (p.shown || 'Toggle Stages');
+      const line = 'text-align: left; border: 0; border-radius: 3px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ';
       return {
         title: p.title,
         app: p.app + (p.parent ? ' · parent' : follows ? ' · follows ' + parent.title : ' · on its own'),
@@ -323,11 +350,13 @@ class Component extends DCLogic {
         left: () => this.move(p.kind, -1),
         right: () => this.move(p.kind, 1),
         close: () => this.turn(p.kind),
-        items: stories.map(label => ({
-          label: (label === shown ? '▸ ' : '  ') + label,
-          pick: () => this.select(label, p.kind),
-          style: 'text-align: left; background: ' + (label === shown ? 'rgba(229,83,26,0.16)' : 'transparent') + '; color: ' + (label === shown ? '#E8E8ED' : '#9B9BA8') + '; border: 0; border-radius: 3px; padding: 2px 6px;',
-        })),
+        items: (p.parent
+          ? STORIES.map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + label, pick: () => this.select(label, p.kind),
+              style: line + 'cursor: pointer; background: ' + (label === shown ? 'rgba(229,83,26,0.22)' : '#1B1B20') + '; color: #E8E8ED; border: 1px solid ' + (label === shown ? '#E5531A' : '#2A2A2A') + ';' }))
+          : []).concat((CONTENT[shown] || CONTENT['Toggle Stages'])[p.kind].map((text, i) => ({
+            label: text, pick: () => null,
+            style: line + 'background: ' + (text.indexOf('▸') >= 0 || (p.kind === 'kg' && i === 0) ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: ' + (i === 0 ? '#E8E8ED' : '#9B9BA8') + ';' + (i === 0 ? ' font-weight: 600;' : ''),
+          }))),
         changed: p.changed ? 'told: session changed · read version ' + p.changed : 'drawn at session version ' + s.version,
         changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.changed === s.version ? '#5BD08A' : '#6B6B78') + ';',
       };
