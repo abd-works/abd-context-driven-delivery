@@ -130,6 +130,13 @@ class StoryTree:
         """The scenario's own steps, without the steps chained onto them, in order."""
         return [edge.child for edge in self._edges.from_parent("steps", scenario)]
 
+    def step_lines(self, scenario: Node) -> list[Node]:
+        """The scenario's steps and every step chained onto each, in the order they are written."""
+        return [line for step in self.steps(scenario) for line in (step, *self._chained(step))]
+
+    def _chained(self, step: Node) -> list[Node]:
+        return [line for edge in self._edges.from_parent("ands", step) for line in (edge.child, *self._chained(edge.child))]
+
     def holds_file(self, file: str) -> bool:
         """Whether the graph holds a node Stories read from file, named from the practice's root."""
         return any(node.source is not None and node.source.file == file for node in self.stories.in_graph.nodes())
