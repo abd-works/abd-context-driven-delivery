@@ -34,10 +34,10 @@ if TYPE_CHECKING:
 _ABSTRACT_MARK = re.compile(r"@abstractmethod|^\s*(?:public\s+|protected\s+)?abstract\s", re.MULTILINE)
 _DOCSTRING = re.compile(r'(?s)\A\s*(?:"""|\'\'\').*?(?:"""|\'\'\')')
 _NO_BODY = {"", "...", "pass", "raise NotImplementedError", "raise NotImplementedError()"}
-# A call a model document writes under an operation: on another class, a link to that class's heading and then its
-# operation, `[Class](model.md#class).operation(...)`; on the caller's own class, `operation(...)`. A call that names a
-# class in plain words, `Class.operation(...)`, says by no link which class it means, and matches neither.
-_MODEL_CALL = re.compile(r"^\s*(?:\[[^\]]*\]\((?P<file>[^)#\s]*)#(?P<anchor>[^)\s]+)\)\.)?(?P<member>[A-Za-z_$][\w$]*)\s*\(")
+# A call a model document writes under an operation on the caller's own class, `operation(...)`. A call on another
+# class links to that class's heading (LINKED_MEMBER); one that names a class in plain words, `Class.operation(...)`,
+# says by no link which class it means, and matches neither.
+_OWN_CLASS_CALL = re.compile(r"^\s*(?P<member>[A-Za-z_$][\w$]*)\s*\(")
 # A member on another class as a model document links it, its arguments written or not: `[Class](model.md#class).member`.
 LINKED_MEMBER = re.compile(r"^\s*\[[^\]]*\]\((?P<file>[^)#\s]*)#(?P<anchor>[^)\s]+)\)\.(?P<member>[A-Za-z_$][\w$]*)")
 # The files a model document is written in: their operations have no body, only the calls written under them.
@@ -222,13 +222,14 @@ class CallLinks:
                     self._link_model_call(caller, callee, headings)
 
     def _link_model_call(self, caller: "Node", callee: str, headings: "ModelHeadings") -> None:
-        """Join one call written under caller, `[Class](model.md#class).operation(...)` or `operation(...)`, to the
-        operation of that name its class owns."""
-        written = _MODEL_CALL.match(callee)
+        """Join one call written under caller, `[Class](model.md#class).operation`, with or without its arguments, or
+        `operation(...)`, to the operation of that name its class owns."""
+        written = LINKED_MEMBER.match(callee) or _OWN_CLASS_CALL.match(callee)
         own_class = self._graph.edges.direct_parent(caller)
         if written is None or own_class is None:
             return
-        owner = headings.class_at(caller.source.file, written.group("file"), written.group("anchor")) if written.group("anchor") else own_class
+        anchor = written.groupdict().get("anchor")
+        owner = headings.class_at(caller.source.file, written.group("file"), anchor) if anchor else own_class
         if owner is None:
             return
         for edge in self._graph.edges.from_parent("owns", owner):
