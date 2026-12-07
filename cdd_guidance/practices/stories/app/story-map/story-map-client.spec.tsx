@@ -4,7 +4,7 @@
 // the board's server answers.
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
@@ -1212,7 +1212,7 @@ describe('with the cdd server not answering', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000)
     })
-    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}Dismiss`, true])
+    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}RetryDismiss`, true])
     vi.useRealTimers()
   })
 
@@ -1226,6 +1226,108 @@ describe('with the cdd server not answering', () => {
     })
     expect(asked.filter(path => path.endsWith('/show'))).toHaveLength(1)
     vi.useRealTimers()
+  })
+})
+
+// Card ca5a02099a41: every failure the page meets is handled as a refused save is, a server down or restarting as a
+// repin restarts it included: the band offers Retry and Fix with AI Chat, the chat is sent it, and once the server
+// answers again the page reads the map again and saves the edit the server never got, by itself.
+describe('a Story UI page a chat opened that meets the cdd server down', () => {
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)).failure)
+  const EPIC_NAME = 'Move Work Forward From Chat Bar'
+  // The board's server, answering from answers while server.up, else answering nothing at all, as while a repin
+  // restarts the cdd server; posted holds only the calls it answered.
+  const restartable = (posted: Posted[], answers: Record<string, unknown> = {}) => {
+    const server = { up: true }
+    const answering = serverAnswering({ '/show': WITH_EXAMPLES, '/send': CHAT_ANSWER, ...answers }, posted)
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (server.up ? answering(path, init) : Promise.reject(new TypeError('fetch failed'))))
+    return server
+  }
+  const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+  const opened = async (posted: Posted[], answers: Record<string, unknown> = {}) => {
+    const server = restartable(posted, answers)
+    render_()
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    return server
+  }
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const aReadLater = () => later(READ_EVERY_MS + 100)
+  const READ_EVERY_MS = 2_000
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('should show the failure a read meets with Retry and Fix with AI Chat', async () => {
+    const server = await opened([])
+    server.up = false
+    await aReadLater()
+    const band = screen.getByRole('alert')
+    expect([band.textContent?.startsWith(SERVER_DOWN), within(band).getAllByRole('button').map(button => button.textContent)]).toEqual([true, ['Retry', 'Fix with AI Chat', 'Dismiss']])
+  })
+
+  it('should send it to the chat once the server answers again', async () => {
+    const posted: Posted[] = []
+    const server = await opened(posted)
+    server.up = false
+    await aReadLater()
+    server.up = true
+    await afterCallingAgain()
+    expect(failuresSent(posted)).toEqual([SERVER_DOWN])
+  })
+
+  it('should take the failure away by itself once the server answers again', async () => {
+    const server = await opened([])
+    server.up = false
+    await aReadLater()
+    server.up = true
+    await aReadLater()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('should read the map again from Retry', async () => {
+    const server = await opened([])
+    server.up = false
+    await aReadLater()
+    server.up = true
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('should open the map by itself once the server answers, when it was down as the page opened', async () => {
+    const server = restartable([])
+    server.up = false
+    render_()
+    await aReadLater()
+    expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' })).toBeTruthy()
+    server.up = true
+    await aReadLater()
+    expect([screen.getAllByText('Open Story UI Side Panel From Chat Bar').length > 0, screen.queryByRole('alert')]).toEqual([true, null])
+  })
+
+  it('should save an edit the server never got by itself once it answers again', async () => {
+    const posted: Posted[] = []
+    const server = await opened(posted, { '/rename': WITH_EXAMPLES })
+    server.up = false
+    const field = screen.getByDisplayValue(EPIC_NAME)
+    fireEvent.change(field, { target: { value: `${EPIC_NAME} Now` } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(SERVER_DOWN))
+    server.up = true
+    await aReadLater()
+    await waitFor(() => expect([posted.filter(each => each.path.endsWith('/rename')), screen.queryByRole('alert')]).toEqual([[{ path: toolPath('epic', 'ep-epic01', 'rename'), body: { name: `${EPIC_NAME} Now` } }], null]))
+  })
+
+  it('should send it to the chat again when the server goes down again after it was back', async () => {
+    const posted: Posted[] = []
+    const server = await opened(posted)
+    for (const _restart of [1, 2]) {
+      server.up = false
+      await aReadLater()
+      server.up = true
+      await afterCallingAgain()
+      await aReadLater()
+    }
+    expect(failuresSent(posted)).toEqual([SERVER_DOWN, SERVER_DOWN])
   })
 })
 

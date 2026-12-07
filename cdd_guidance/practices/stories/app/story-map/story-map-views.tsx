@@ -7,7 +7,7 @@ import React, { Component, useCallback, useEffect, useMemo, useRef, useState, us
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
-import { ChangedSinceShown, StoryMapApi } from './story-map-api';
+import { ChangedSinceShown, StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
@@ -35,27 +35,42 @@ type Change = () => Answer;
 // change has answered, true when the map's file kept it.
 type Edit = (change: Change) => Promise<boolean> | void;
 
-// What a page's reads and edits share, made once for its failures: the calls it makes, where their failures go, and
-// whether an edit is under way.
+// What a page's reads and edits share, made once for its failures: the calls it makes, where their failures go,
+// whether an edit is under way, the refusal the api met last, and what the page repeats once the server answers again.
 interface StoryMapPageCalls {
   api: StoryMapApi;
   failures: StoryMapFailures;
   editing: React.MutableRefObject<boolean>;
+  refusal: React.MutableRefObject<string | null>;
+  serverAnswered: React.MutableRefObject<() => void>;
 }
 
 // The map the page shows, read when the page opens and again every READ_EVERY_MILLISECONDS, except while an edit is
 // under way or the last read has not answered: a slow read is never joined by another, which would only wait behind it.
-// A read of the file already shown is taken on by the client the views hold.
+// A read of the file already shown is taken on by the client the views hold. A read that fails shows its failure, which
+// Retry reads again for; the next read that answers takes it away and tells the page the server answers again.
 function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
   const [client, setClient] = useState<StoryMapClient | null>(null);
+  const [failedRead, setFailedRead] = useState<string | null>(null);
+  const readAgain = useRef<() => void>(() => {});
   useEffect(() => {
-    const { api, failures, editing } = calls;
+    const { api, failures, editing, refusal, serverAnswered } = calls;
     let stopped = false;
     let reading = false;
     let held: StoryMapClient | null = null;
+    let failed: string | null = null;
+    const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
+    const answered = () => {
+      if (failed && failures.shown === failed) failures.dismiss();
+      if (failed) failedWith(null);
+      serverAnswered.current();
+    };
     const readOnce = async () => {
+      refusal.current = null;
       const next = file ? await (held ?? new StoryMapClient(api, null, file)).show() : await StoryMapClient.inOpenSession(api);
-      if (stopped || !next) return;
+      if (stopped) return;
+      if (!next) return void (refusal.current && failedWith(refusal.current));
+      answered();
       if (held && held.file === next.file) return void (next !== held && held.takeOn(next));
       held = next;
       setClient(next);
@@ -65,12 +80,16 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
       reading = true;
       try { await readOnce(); } finally { reading = false; }
     };
-    const readReporting = (context: string) => read().catch((thrown: unknown) => failures.failWith(thrown, context));
+    const readReporting = (context: string) => read().catch((thrown: unknown) => {
+      failures.failWith(thrown, context);
+      failedWith(failures.shown);
+    });
     void readReporting('Opening the story map in the Story UI');
+    readAgain.current = () => void readReporting('Reading the story map again from Retry');
     const timer = setInterval(() => void readReporting('Reading the story map again every two seconds'), READ_EVERY_MILLISECONDS);
     return () => { stopped = true; clearInterval(timer); };
   }, [calls, file]);
-  return client;
+  return { client, failedRead, readAgain: () => readAgain.current() };
 }
 
 // The change saved on the map as its file now holds it: shown again first when showFirst, as a Retry asks, else once
@@ -126,13 +145,16 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
   }, [client, calls, keptWithItsFailure]);
   const edit = useCallback((change: Change) => save(change, false), [save]);
   // The failure stays shown while Retry saves, so the node dropped stays where it was dropped until the map shows it.
-  const retryOf = (failure: string | null) => (refused && refused.failure === failure ? async () => {
-    if (await save(refused.change, true)) {
+  const repeat = async (change: Change) => {
+    if (await save(change, true)) {
       setRefused(null);
       calls.failures.dismiss();
     }
-  } : null);
-  return { status, edit, retryOf };
+  };
+  const retryOf = (failure: string | null) => (refused && refused.failure === failure ? () => repeat(refused.change) : null);
+  // A save refused only because the server was away is saved again by itself once the server answers again.
+  const repeatOnceServerAnswers = refused && isServerAway(refused.failure) ? () => void repeat(refused.change) : null;
+  return { status, edit, retryOf, repeatOnceServerAnswers };
 }
 
 // The story map a page shows: the file its link names, else the story map of the session open in the project. Every
@@ -141,10 +163,21 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   const failure = useSyncExternalStore(failures.subscribe, () => failures.shown);
   const fix = useSyncExternalStore(failures.subscribe, () => failures.fix);
   const editing = useRef(false);
-  const calls = useMemo<StoryMapPageCalls>(() => ({ api: new StoryMapApi(failures.fail), failures, editing }), [failures]);
+  const refusal = useRef<string | null>(null);
+  const serverAnswered = useRef<() => void>(() => {});
+  const calls = useMemo<StoryMapPageCalls>(() => {
+    const refused = (message: string, context: string) => {
+      refusal.current = message;
+      failures.fail(message, context);
+    };
+    return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered };
+  }, [failures]);
   const { api } = calls;
-  const client = useStoryMapReading(file, calls);
-  const { status, edit, retryOf } = useStoryMapEdit(client, calls);
+  const { client, failedRead, readAgain } = useStoryMapReading(file, calls);
+  const { status, edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
+  useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
+  // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
+  const retry = retryOf(failure) ?? (failure !== null && failure === failedRead ? readAgain : null);
 
   // A story's acceptance-test file is read in the chat bar's file viewer of the chat this page was opened beside, never
   // here: the chat takes it at its next check-in.
@@ -157,7 +190,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   // A page a chat opened sends the failure it shows to that chat again from the failure band.
   const sendToChat = failures.chat ? () => void failures.sendShownToChat() : null;
 
-  return { client, failure, fix, status, edit, retry: retryOf(failure), sendToChat, sentToChat, showInChat, dismissFailure: () => failures.dismiss() };
+  return { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure: () => failures.dismiss() };
 }
 
 // Which nodes the person has opened, by id.
@@ -2187,7 +2220,7 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
 
   if (!client) {
     return failure
-      ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onSendToChat={sendToChat} sentToChat={sentToChat} />
+      ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />
       : <div className="loading"><span className="status-dot pending" />Loading story map…</div>;
   }
   return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;

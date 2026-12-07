@@ -10,6 +10,8 @@ export class StoryMapFailures extends ChatToldFailures {
   // Whether the person has sent the shown failure to the chat again from the page, and the chat has it.
   private sentByHand = false
   private reportedFix: FailureFixData | null = null
+  // The failures shown and ended since the chat was told them.
+  private readonly endedSinceTold = new Set<string>()
   private readonly listeners = new Set<() => void>()
 
   get shown(): string | null {
@@ -40,9 +42,17 @@ export class StoryMapFailures extends ChatToldFailures {
     return () => this.listeners.delete(listener)
   }
 
+  // The failure shown ends, dismissed by the person or gone once what failed answered; met again, it is a failure of
+  // its own, which the chat is told again.
   dismiss(): void {
+    if (this.shownFailure) this.endedSinceTold.add(this.shownFailure)
     this.stopWatchingFix()
     this.showOnly(null)
+  }
+
+  protected tellChat(failure: string, context: string): void {
+    if (this.chat && this.endedSinceTold.delete(failure)) return void this.sendToChat(failure, context)
+    super.tellChat(failure, context)
   }
 
   protected fixReported(fix: FailureFixData): void {

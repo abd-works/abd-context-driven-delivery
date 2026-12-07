@@ -13,6 +13,10 @@ export const SERVER_DOWN = 'The cdd server is not answering, so nothing was save
 // (ServerStopping in restart_gate.py) or cut off before it finished, keeping nothing (ToolCallStopped in tool_calls.py).
 // Neither call ran, so the page calls it again once the server is back.
 const RESTARTING = ['ServerStopping', 'ToolCallStopped']
+const isRestarting = (refusal: string): boolean => RESTARTING.some(kind => refusal.includes(kind))
+// Whether a call was refused only because the cdd server was away, down or restarting: the page repeats what failed so
+// once the server answers again.
+export const isServerAway = (refusal: string): boolean => isRestarting(refusal) || refusal === SERVER_DOWN
 // How long the page waits before calling again a call refused while the server restarts.
 export const CALL_AGAIN_MS = 5_000
 // How long a restart for a repin or an install takes at most; an edit still refused after it shows its refusal.
@@ -29,7 +33,7 @@ export class CallingAgain {
 
   isCalledAgain(refusal: string, waitedMs: number): boolean {
     if (waitedMs >= this.forMs) return false
-    return RESTARTING.some(kind => refusal.includes(kind)) || (this.whileUnreachable && refusal === SERVER_DOWN)
+    return isRestarting(refusal) || (this.whileUnreachable && refusal === SERVER_DOWN)
   }
 }
 
