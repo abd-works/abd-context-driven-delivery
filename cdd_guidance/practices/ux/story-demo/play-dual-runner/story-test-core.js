@@ -30,26 +30,47 @@ export function sameStep(a, b) {
   return Boolean(a.scenarioIdentity && a.place && a.scenarioIdentity === b.scenarioIdentity && a.place === b.place);
 }
 
+/** A story or scenario call's line and the identity comment it carries, `story('Pay', () => {  // id:st-pay000`. */
+const STORY_LINE = /\b(?:story|shareStory)\s*\(/;
+const SCENARIO_LINE = /\bscenario\s*\(/;
+// The identity's shape is the one every practice writes (`IDENTITY_SHAPE`, harness/markdown/identity_mark.py).
+const IDENTITY_COMMENT = /\/\/\s*id:([0-9a-z]{2}-[0-9a-z]{6})\s*$/;
+
 /**
- * The identities the story map gives a story's scenarios and steps, which a running story test does not carry: each
- * scenario's by its index in its story, and a step's own by its place in its scenario. Each record is
- * `{ storyName, scenarioIndex, identity, steps: [{ place, identity }] }`, as the explorer tree lists them.
+ * The identities a story module's source carries in its `// id:` comments: each story, by its place in the module, with
+ * its identity and each of its scenarios' by their place in it, `[{ identity, scenarios: ["sc-…", …] }]`. A running
+ * story test is given these (*collect*), so the explorer plays a story and a scenario by identity, never by its name.
+ * A line with no identity comment gives an empty identity in its place.
+ */
+export function storyIdentitiesIn(source) {
+  const stories = [];
+  for (const line of String(source ?? "").split(/\r?\n/)) {
+    const identity = IDENTITY_COMMENT.exec(line)?.[1] ?? "";
+    if (STORY_LINE.test(line)) stories.push({ identity, scenarios: [] });
+    else if (SCENARIO_LINE.test(line) && stories.length) stories.at(-1).scenarios.push(identity);
+  }
+  return stories;
+}
+
+/**
+ * The identities the story map gives each step of a scenario, which a running story test does not carry: a step's own,
+ * by its place in the scenario of an identity. Each record is `{ identity, steps: [{ place, identity }] }`, the
+ * scenario's identity with its steps', as the explorer tree lists them. A scenario is found by identity, never by its
+ * story's name or its index.
  */
 export class StepIdentities {
   constructor(records = []) {
     this._records = records;
   }
 
-  /** Give each scenario of the collected story, and each of its steps, the identity the story map gives it. */
+  /** Give each step of each identified scenario of the collected story the identity the story map gives it. */
   identify(collectedStory) {
-    (collectedStory?.scenarios ?? []).forEach((collected, scenarioIndex) => {
-      const record = this._records.find((r) => r.storyName === collectedStory.name && r.scenarioIndex === scenarioIndex);
-      if (!record) return;
-      collected.identity = record.identity || "";
+    for (const collected of collectedStory?.scenarios ?? []) {
+      const record = collected.identity ? this._records.find((r) => r.identity === collected.identity) : null;
       for (const step of collected.steps ?? []) {
-        step.identity = (record.steps ?? []).find((s) => s.place === step.place)?.identity || "";
+        step.identity = (record?.steps ?? []).find((s) => s.place === step.place)?.identity || "";
       }
-    });
+    }
     return collectedStory;
   }
 }
@@ -70,7 +91,7 @@ export function setTestBackend(backend) {
  * @param {string} mode
  * @returns {{ name: string, scenarios: object[] }}
  */
-export function collect(createStory, mode) {
+export function collect(createStory, mode, storyIdentities = { identity: "", scenarios: [] }) {
   const scenarios = [];
   let storyName = "";
   activeCollector = {
@@ -81,12 +102,14 @@ export function collect(createStory, mode) {
       return storyName;
     },
     addScenario(scenario) {
+      // Each scenario takes the identity its module's source gives it at its place in the story (*storyIdentitiesIn*).
+      scenario.identity = storyIdentities?.scenarios?.[scenarios.length] || "";
       scenarios.push(scenario);
     },
   };
   try {
     createStory(mode);
-    return { name: storyName, scenarios };
+    return { name: storyName, identity: storyIdentities?.identity || "", scenarios };
   } finally {
     activeCollector = null;
   }
@@ -114,7 +137,7 @@ class CollectedScenario {
   constructor(name, build, storyName = "") {
     this.name = name;
     this.storyName = storyName;
-    /** The identity the story map gives this scenario (*StepIdentities*); empty until it is identified. */
+    /** The identity its module's source gives this scenario (*collect*); empty for a line that carries none. */
     this.identity = "";
     this.steps = [];
     this.index = 0;

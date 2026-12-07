@@ -12,7 +12,7 @@ import { describe, it } from "node:test";
 import { createRequire } from "node:module";
 import { PlayDualRunner } from "./play-dual-runner.js";
 import { scenario, story } from "./story-test-node.js";
-import { namesStep, StepIdentities } from "./story-test-core.js";
+import { namesStep, StepIdentities, storyIdentitiesIn } from "./story-test-core.js";
 
 const require = createRequire(import.meta.url);
 
@@ -91,11 +91,21 @@ describe("a scenario told with given when and then", () => {
     });
   });
 
+  describe("that is collected with the identities its module's source carries", () => {
+    const collected = new PlayDualRunner().collect(createSampleStory, "fake", { identity: "st-crt000", scenarios: ["sc-crt001"] });
+
+    it("should carry its story's identity", () => {
+      assert.equal(collected.identity, "st-crt000");
+    });
+
+    it("should give each scenario the identity at its place in the story", () => {
+      assert.equal(collected.scenarios[0].identity, "sc-crt001");
+    });
+  });
+
   describe("that the story map identifies", () => {
-    const collected = new PlayDualRunner().collect(createSampleStory, "fake");
-    new StepIdentities([
-      { storyName: "Create Character", scenarioIndex: 0, identity: "sc-crt001", steps: [{ place: 3, identity: "st-thn001" }] },
-    ]).identify(collected);
+    const collected = new PlayDualRunner().collect(createSampleStory, "fake", { identity: "st-crt000", scenarios: ["sc-crt001"] });
+    new StepIdentities([{ identity: "sc-crt001", steps: [{ place: 3, identity: "st-thn001" }] }]).identify(collected);
     const [given, when, then] = collected.scenarios[0].steps;
 
     it("should name a step by its scenario's identity and its place", () => {
@@ -169,5 +179,37 @@ describe("a scenario told with given when and then", () => {
       assert.equal(/from\s+["']node:test["']/.test(source), false);
       assert.equal(/import\s+.*["']node:test["']/.test(source), false);
     });
+  });
+});
+
+describe("the identities a story module's source carries", () => {
+  const source = [
+    "export function createPayStory(mode) {",
+    "  story('Pay', () => {  // id:st-pay000",
+    "    scenario('Pay by card', ({ given, when, then }) => {  // id:sc-card01",
+    "      when('the Customer pays', () => {});",
+    "    });",
+    "    scenario(\"Pay in cash\", ({ given }) => { // id:sc-cash01",
+    "    });",
+    "  });",
+    "}",
+    "export function createRefundStory(mode) {",
+    "  shareStory('Refund', () => { // id:st-rfd000",
+    "    scenario('Refund in full', () => {});",
+    "  });",
+    "}",
+  ].join("\n");
+  const identities = storyIdentitiesIn(source);
+
+  it("should list each story by its place in the module with the identity its line carries", () => {
+    assert.deepEqual(identities.map((s) => s.identity), ["st-pay000", "st-rfd000"]);
+  });
+
+  it("should list each scenario of a story by its place with the identity its line carries", () => {
+    assert.deepEqual(identities[0].scenarios, ["sc-card01", "sc-cash01"]);
+  });
+
+  it("should leave a scenario whose line carries no identity without one", () => {
+    assert.deepEqual(identities[1].scenarios, [""]);
   });
 });

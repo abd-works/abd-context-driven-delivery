@@ -6,15 +6,15 @@
  *
  * Mount PlayDualRunner + explorer onto a UX-generated mockup shell.
  * Expects: #story-demo-frame (product), #explorer-frame chrome, [data-ux-story-ref] modules.
- * Multiple create{Story}Story exports → story picker (#story-list) + screens with data-for-story.
+ * Multiple create{Story}Story exports → story picker (#story-list) + the screens the explorer tree shows each story on.
  * Serve from repo root so /practices/... imports resolve.
  */
 
 import { StoryDemoControl } from "./control.js";
 import { StoryDemoFrame } from "./story-demo-frame.js";
 import { StoryDemoPage } from "./story-demo-page.js";
-import { readExplorerTree, ScreenTree, ScreenTreeExpansion, stepIdentitiesOf } from "./screen-tree.js";
-import { STEP_PLACE_MARK, StepIdentities } from "./play-dual-runner/story-test-core.js";
+import { readExplorerTree, ScreenTree, ScreenTreeExpansion, screensShowingStory, stepIdentitiesOf } from "./screen-tree.js";
+import { STEP_PLACE_MARK, StepIdentities, storyIdentitiesIn } from "./play-dual-runner/story-test-core.js";
 
 /** How long the mount waits for composed fragments (`[data-include]`) to be inlined before it reads the page. */
 const INCLUDE_WAIT_MILLISECONDS = 3000;
@@ -51,10 +51,14 @@ function isBoundListHost(element) {
   return element.hasAttribute("data-bound-list") || element.getAttribute("data-type") === "bound-list";
 }
 
-function storyFunctionsIn(storyModule) {
+/**
+ * The module's story functions in the order it exports them, each with the identities the module's source gives its
+ * story and scenarios at the same place (*storyIdentitiesIn*), so the explorer plays a story by identity.
+ */
+function storyFunctionsIn(storyModule, identities = []) {
   return Object.entries(storyModule)
     .filter(([exportName, exported]) => typeof exported === "function" && /^create.+Story$/.test(exportName))
-    .map(([exportName, exported]) => ({ name: exportName, fn: exported }));
+    .map(([exportName, exported], place) => ({ name: exportName, fn: exported, storyIdentities: identities[place] ?? { identity: "", scenarios: [] } }));
 }
 
 async function loadCreateStoryFns() {
@@ -63,8 +67,11 @@ async function loadCreateStoryFns() {
     const src = script.getAttribute("src");
     if (!src) continue;
     try {
-      const storyModule = await import(new URL(src, document.baseURI).href);
-      fns.push(...storyFunctionsIn(storyModule));
+      const url = new URL(src, document.baseURI).href;
+      const storyModule = await import(url);
+      // The module's own source carries its stories' and scenarios' identities in their `// id:` comments.
+      const source = await fetch(url).then((response) => response.text());
+      fns.push(...storyFunctionsIn(storyModule, storyIdentitiesIn(source)));
     } catch (err) {
       console.warn(`[story-demo] failed to load ${src}:`, err);
     }
@@ -251,9 +258,9 @@ class StoryCatalog {
   }
 
   static fromStoryFunctions(createStories, identities = new StepIdentities()) {
-    return new StoryCatalog(createStories.map(({ name, fn }) => {
-      const story = StoryDemoPage.load(fn, COLLECT_MODE, { identities }).story;
-      return { createName: name, fn, title: story.name, story };
+    return new StoryCatalog(createStories.map(({ name, fn, storyIdentities }) => {
+      const story = StoryDemoPage.load(fn, COLLECT_MODE, { storyIdentities, identities }).story;
+      return { createName: name, fn, storyIdentities, title: story.name, story };
     }), identities);
   }
 
@@ -269,9 +276,19 @@ class StoryCatalog {
     return this.entries[storyIndex];
   }
 
-  /** The index of the story the explorer names: the loaded story function of that title. */
-  indexNamed(name) {
-    return this.entries.findIndex((entry) => entry.title === name || entry.story?.name === name);
+  /** The index of the story of that identity; -1 for none or for no identity. A story is never found by its name. */
+  indexWithIdentity(identity) {
+    return identity ? this.entries.findIndex((entry) => entry.story?.identity === identity) : -1;
+  }
+
+  /** The story and the scenario index of the scenario of that identity, or null. */
+  scenarioWithIdentity(identity) {
+    if (!identity) return null;
+    for (const [storyIndex, entry] of this.entries.entries()) {
+      const scenarioIndex = (entry.story?.scenarios ?? []).findIndex((scenario) => scenario.identity === identity);
+      if (scenarioIndex >= 0) return { storyIndex, scenarioIndex };
+    }
+    return null;
   }
 
   /** The index of the story whose When target names: its identity, or its scenario's identity and place. */
@@ -313,18 +330,13 @@ class ProductScreens {
     return [...this.root.querySelectorAll(".screen")];
   }
 
-  /** The screens a story names (`data-for-story`), the first of them shown; a page whose screens name no story is left as it is. */
-  showScreensForStory(storyTitle) {
-    const screens = [...this.root.querySelectorAll(".screen[data-for-story]")];
-    if (!screens.length) return;
+  /** The screens named (by slug) that show a story, the first of them shown; with none named the page is left as it is. */
+  showScreensForStory(screenNames) {
+    if (!screenNames.length) return;
     let shownFirst = false;
-    for (const screen of screens) {
-      const allowed = screen
-        .getAttribute("data-for-story")
-        .split(",")
-        .map((s) => s.trim());
+    for (const screen of this.all) {
       screen.classList.remove("current");
-      if (!allowed.includes(storyTitle)) {
+      if (!screenNames.includes(this._nameOf(screen))) {
         screen.hidden = true;
         continue;
       }
@@ -415,8 +427,8 @@ class ExplorerPanel {
       nodes: this.explorerTree.nodes,
       expansion: this.expansion,
       currentScreen: currentName,
-      currentStory: this.mockup.page.story?.name ?? null,
-      currentScenario: scenario?.name ?? null,
+      currentStory: this.mockup.page.story?.identity || null,
+      currentScenario: scenario?.identity || null,
       currentStep: scenario?.currentStep ?? null,
       scrollToCurrentScreen: this.expansion.takeScrollRequest(),
     };
@@ -434,13 +446,14 @@ class ExplorerPanel {
         this.expansion.forgetOpenScreen().requestScroll();
         this.mockup.repaint();
       },
-      onStory: (storyName) => {
-        const storyIndex = this.mockup.catalog.indexNamed(storyName);
+      onStory: (storyIdentity) => {
+        const storyIndex = this.mockup.catalog.indexWithIdentity(storyIdentity);
         if (storyIndex >= 0) this.mockup.activateStory(storyIndex);
       },
-      onScenario: (storyName, scenarioIndex, key) => {
+      onScenario: (scenarioIdentity, key) => {
         this.expansion.open(key);
-        this.mockup.openScenario(this.mockup.catalog.indexNamed(storyName), scenarioIndex);
+        const found = this.mockup.catalog.scenarioWithIdentity(scenarioIdentity);
+        if (found) this.mockup.openScenario(found.storyIndex, found.scenarioIndex);
       },
     };
   }
@@ -694,13 +707,15 @@ class GeneratedMockup {
     this._applyCarried(carryInputs);
     this._ensureInteractiveGivens();
     this.captureSession();
-    this.screens.showScreensForStory(entry.title);
+    this.screens.showScreensForStory(screensShowingStory(this.explorer.explorerTree, entry.story?.identity));
     this.repaint();
     return this.page;
   }
 
   _loadPage(entry) {
-    const page = StoryDemoPage.load(entry.fn, COLLECT_MODE, { mode: this.mode, storyDemoFrame: this.frame, identities: this.catalog.identities });
+    const page = StoryDemoPage.load(entry.fn, COLLECT_MODE, {
+      mode: this.mode, storyDemoFrame: this.frame, storyIdentities: entry.storyIdentities, identities: this.catalog.identities,
+    });
     page.explorerFrame.storyMap.show(this.catalog.titles, entry.title);
     return page;
   }

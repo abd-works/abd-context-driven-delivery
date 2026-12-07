@@ -50,7 +50,9 @@ class ExplorerScreen:
     def _story_entry(self, name: str, story: Optional["Node"]) -> dict:
         key = f"story:{self.name}/{name}"
         scenarios = [self._scenario_entry(name, index, scenario) for index, scenario in enumerate(self.story_tree.scenarios(story))] if story is not None else []
-        return {"kind": "story", "name": name, "screenName": self.name, "key": key, "children": scenarios}
+        # The story's identity, which the explorer opens it and finds the screens it is shown on by, never its name.
+        return {"kind": "story", "name": name, "screenName": self.name, "key": key, "identity": (story.identity or "") if story is not None else "",
+                "children": scenarios}
 
     def _scenario_entry(self, story_name: str, index: int, scenario: "Node") -> dict:
         key = f"scenario:{self.name}/{story_name}/{scenario.name}"

@@ -74,7 +74,7 @@ with description("a UX map written as an HTML mockup"):
         expect(explorer_tree_in(self.rendered)["nodes"]).to(equal([
             {"kind": "screen", "name": "catalog", "key": "screen:catalog", "children": [
                 {"kind": "story", "name": "Browse Product Catalog", "screenName": "catalog",
-                 "key": "story:catalog/Browse Product Catalog", "children": []},
+                 "key": "story:catalog/Browse Product Catalog", "identity": "", "children": []},
             ]},
             {"kind": "screen", "name": "cart", "key": "screen:cart", "children": []},
             {"kind": "screen", "name": "cart-saved", "key": "screen:cart-saved", "children": []},
@@ -89,7 +89,8 @@ with description("a UX map written as an HTML mockup"):
 
             self.source = OrderingMap().build(UxMap.create(Graph()))
             story_map = ordering_story_map(self.source.graph)
-            self.pay = story_map.epics[0].stories[0].scenarios[0]
+            self.check_out = story_map.epics[0].stories[0]
+            self.pay = self.check_out.scenarios[0]
             self.source.find_screen("Catalog").show_story(story_map.epics[0].epics[0].stories[0])
             self.source.find_screen("Cart").show_story(story_map.epics[0].stories[0])
             self.rendered = HtmlUxMap.create().render(self.source)
@@ -121,6 +122,10 @@ with description("a UX map written as an HTML mockup"):
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
                 ],
             }]))
+
+        with it("should give each story on the tree the identity the story map gives it, which the explorer plays it by"):
+            cart = explorer_tree_in(self.rendered)["nodes"][0]["children"][1]
+            expect(cart["children"][0]["identity"]).to(equal(self.check_out.identity))
 
         with it("should give each scenario and step on the tree the identity the story map gives it"):
             expect(bool(self.pay.identity)).to(equal(True))

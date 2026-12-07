@@ -239,15 +239,11 @@ class HtmlUxMap(JsonUxMap):  # id:cl-8yigdv
     def _screen_html(self, screen: Screen, index: int) -> str:
         hidden = " hidden" if index else ""
         regions = "".join(self._region_html(region) for region in screen.regions)
-        stories_attr = ""
         stories = [link.key for link in screen.story_links]
-        if stories:
-            joined = _text(", ".join(stories))
-            stories_attr = f' data-for-story="{joined}"'
         layout_attr = f' data-layout="{_text(screen.layout)}"' if screen.layout else ""
         return (
             f'<article class="screen" data-slug="{_text(screen.slug)}"'
-            f"{stories_attr}{layout_attr}{hidden}>"
+            f"{layout_attr}{hidden}>"
             f"<h2>{_text(screen.name)}</h2>"
             f'<p class="layout">{_text(screen.layout) or "-"}</p>'
             f'<div class="regions">{regions}</div>'

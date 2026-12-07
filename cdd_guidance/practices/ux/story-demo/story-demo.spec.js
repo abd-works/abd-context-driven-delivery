@@ -17,9 +17,8 @@ import { StepIdentities } from "./play-dual-runner/story-test-core.js";
 
 const WHEN_CREATE = "the Player creates a Character";
 // The identities the story map gives the sample story's scenario and its Then; the running story test carries none.
-const CREATE_IDENTITIES = new StepIdentities([
-  { storyName: "Create Character", scenarioIndex: 0, identity: "sc-crt001", steps: [{ place: 3, identity: "st-thn001" }] },
-]);
+const CREATE_STORY_IDENTITIES = { identity: "st-crt000", scenarios: ["sc-crt001"] };
+const CREATE_IDENTITIES = new StepIdentities([{ identity: "sc-crt001", steps: [{ place: 3, identity: "st-thn001" }] }]);
 // The When as a UX map names the step a control runs: its scenario's identity and its place there.
 const WHEN_CREATE_STEP = "sc-crt001/step-2";
 
@@ -83,6 +82,7 @@ function pageWithCreateControl(mode = "Play") {
   const page = StoryDemoPage.load(createSampleStory, "fake", {
     mode,
     storyDemoFrame: frame,
+    storyIdentities: CREATE_STORY_IDENTITIES,
     identities: CREATE_IDENTITIES,
   });
   createBtn.appendInteraction({
@@ -364,7 +364,7 @@ describe("scenario input values", () => {
     });
     const page = StoryDemoPage.load(createQtyStory, "fake", {
       mode: "Interactive",
-      identities: new StepIdentities([{ storyName: "Add with quantity", scenarioIndex: 0, identity: "sc-qty001" }]),
+      storyIdentities: { identity: "st-qty000", scenarios: ["sc-qty001"] },
       storyDemoFrame: new StoryDemoFrame([btn]),
     });
     page.selectScenario(0);
@@ -387,7 +387,7 @@ describe("scenario input values", () => {
     });
     const page = StoryDemoPage.load(createParameterizedStory, "fake", {
       mode: "Interactive",
-      identities: new StepIdentities([{ storyName: "Pick and quantity", scenarioIndex: 0, identity: "sc-prm001" }]),
+      storyIdentities: { identity: "st-prm000", scenarios: ["sc-prm001"] },
       storyDemoFrame: new StoryDemoFrame([row]),
     });
     page.selectScenario(0);
