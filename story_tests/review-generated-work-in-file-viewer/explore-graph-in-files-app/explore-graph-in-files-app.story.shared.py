@@ -27,7 +27,7 @@ from space.kanban.graph_view_rule_examples import (
     OPERATIONS,
     OPERATIONS_ON_INVOKES,
     TICKET_DOMAIN_TIER,
-    names_of,
+    names_read_from,
     rule_slugs_on,
     seed_checkout_flow_with_both_tickets,
 )
@@ -109,8 +109,8 @@ def _(s):
 
     @s.when("the Person filters the graph to operations")
     def _(world):
-        world.operations = names_of(world, "Operation", LISTED, OPERATIONS)
-        world.parameters = names_of(world, "Parameter", LISTED, OPERATIONS)
+        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS)
+        world.parameters = names_read_from(world, "Parameter", LISTED, OPERATIONS)
         world.choices = world.data_of(session_of(world).graph_filter_choices(practices=[], node_types=OPERATIONS["types"]))
 
     @s.then("the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread")
@@ -122,7 +122,7 @@ def _(s):
     @s.then("the connectors and rules offered narrow to the ones operations carry")
     def _(world):
         operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
-        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy"], True)))
+        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy", "returns"], True)))
 
 
 @shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a connector keeps the nodes on that edge")  # id:st-pupww7 id:sc-whpnf2
@@ -133,7 +133,7 @@ def _(s):
 
     @s.when("the Person filters the graph to the invokes connector")
     def _(world):
-        world.operations = names_of(world, "Operation", LISTED, OPERATIONS_ON_INVOKES)
+        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS_ON_INVOKES)
 
     @s.then("the tree holds Ticket.delete and Board.reread, but not Ticket.activate or Ticket.close")
     def _(world):
@@ -148,7 +148,7 @@ def _(s):
 
     @s.when("the Person filters the graph to operations")
     def _(world):
-        world.operations = names_of(world, "Operation", TICKET_LISTED, OPERATIONS)
+        world.operations = names_read_from(world, "Operation", TICKET_LISTED, OPERATIONS)
 
     @s.then("the Clean Engineering tree holds Ticket.activate, Ticket.close and Ticket.delete, but not Board.reread")
     def _(world):
@@ -160,12 +160,12 @@ def _(s):
     @s.given("the graph is filtered to operations and the Files app lists ticket.py alone")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        names_of(world, "Operation", TICKET_LISTED, OPERATIONS)
+        names_read_from(world, "Operation", TICKET_LISTED, OPERATIONS)
 
     @s.when("the Person lists board.py too")
     def _(world):
-        world.operations = names_of(world, "Operation", LISTED, OPERATIONS)
-        world.parameters = names_of(world, "Parameter", LISTED, OPERATIONS)
+        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS)
+        world.parameters = names_read_from(world, "Parameter", LISTED, OPERATIONS)
 
     @s.then("Board.reread joins the Clean Engineering tree, and the graph stays filtered to operations")
     def _(world):
@@ -177,12 +177,12 @@ def _(s):
     @s.given("the graph is filtered to operations")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        names_of(world, "Operation", LISTED, OPERATIONS)
+        names_read_from(world, "Operation", LISTED, OPERATIONS)
 
     @s.when("the Person clears the node types with None")
     def _(world):
-        world.classes = names_of(world, "OoadClass", LISTED, NO_NODE_FILTER)
-        world.parameters = names_of(world, "Parameter", LISTED, NO_NODE_FILTER)
+        world.classes = names_read_from(world, "OoadClass", LISTED, NO_NODE_FILTER)
+        world.parameters = names_read_from(world, "Parameter", LISTED, NO_NODE_FILTER)
 
     @s.then("the graph view holds every node of the files listed again")
     def _(world):

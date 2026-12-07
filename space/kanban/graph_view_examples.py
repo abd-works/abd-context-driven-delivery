@@ -136,9 +136,10 @@ STORY_MAP_DRAWIO = ".context/story-map.drawio"
 # Seed: the scenarios of Delete Ticket that only its story tests in code hold, none of them in its markdown.
 CODE_ONLY_SCENARIOS = ("a ticket on the board is deleted", "a deleted ticket is looked up", "a deleted ticket leaves the board")
 # Seed: the examples the story test below takes its ticket from, a function of its module, not a class's operation,
-# and the constant its Then observes, CHECKOUT_TICKET on line 5.
+# answering a Ticket, so a step's call on the ticket it keeps reaches Ticket's operation, and the constant its Then
+# observes, CHECKOUT_TICKET on line 5.
 TICKET_EXAMPLES = "space/kanban/ticket_story_examples.py"
-TICKET_EXAMPLES_TEXT = 'def ticket_on_board(world) -> str:\n    return "checkout"\n\n\nCHECKOUT_TICKET = "checkout"\n'
+TICKET_EXAMPLES_TEXT = 'from space.kanban.ticket import Ticket\ndef ticket_on_board(world) -> Ticket:\n    return Ticket()\n\nCHECKOUT_TICKET = "checkout"\n'
 TICKET_EXAMPLES_CONSTANT_LINE = 5
 # Seed: Delete Ticket's Python shared story test, its docstring naming the class Ticket on line 1, its Given on line 9
 # calling the seed ticket_on_board, its When on line 13 calling Ticket.delete, its Then on line 17 observing the example
@@ -201,7 +202,7 @@ WITH_STORY_TEXT = (
     'with story("Archive Ticket"):  # id:st-arctkt\n'
     '    with scenario("a ticket on the board is archived"):  # id:sc-tktarc\n'
     '        with given("a ticket on the board"):\n'
-    '            self.ticket = "checkout"\n'
+    '            self.ticket = Ticket()\n'
     '        with when("the Person archives it"):\n'
     "            # Person -> Ticket.delete(board)\n"
     "            self.ticket.delete(self.board)\n"
