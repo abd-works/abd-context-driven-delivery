@@ -283,6 +283,8 @@ class StoryNode(ModelNode, ABC):
         target = self.story_map.part_with(other.identity)
         if target.semantic_type() != self.semantic_type():
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
+        if target is not self and self._holds(target):
+            raise StoryMapEditRefused(self, "move_before", f"{target.name} is under {self.name}, so {self.name} cannot go before it")
         self.leave()
         siblings = target.parent.holding(target)
         siblings.insert(siblings.index(target), self)
@@ -305,6 +307,14 @@ class StoryNode(ModelNode, ABC):
         siblings = parent.holding(self)
         siblings.pop(siblings.index(self))
         _renumber(siblings)
+
+    def _holds(self, node: "StoryNode") -> bool:
+        """Whether node is this node or sits anywhere under it."""
+        while node is not None:
+            if node is self:
+                return True
+            node = getattr(node, "parent", None)
+        return False
 
 
 class CodeHeld(StoryNode):

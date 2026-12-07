@@ -587,6 +587,21 @@ with description("a story map edited through its tools") as self:
             with it("should refuse to move a story before an epic"):
                 expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("not a Story")))
 
+        # Card 9374603a6c8e: an epic moved before a sub-epic of its own would go inside itself, which once took it and
+        # every node under it off the file.
+        with context("that moves an epic before a sub-epic of its own"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.was = self.project.text(MAP_FILE)
+                epic, sub_epic = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.moving = _failure(lambda: self.project.call("epic.move_before", **epic, other=sub_epic))
+
+            with it("should refuse, naming the sub-epic under it"):
+                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("Integrate Practice Content Editor Apps In Chat Bar is under Move Work Forward From Chat Bar")))
+
+            with it("should leave the file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.was))
+
         with context("that renames a story the map does not hold"):
             with before.all:
                 project = self.read_only.project
