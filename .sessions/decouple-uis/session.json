@@ -3,5 +3,7 @@
   "title": "Decouple UIs",
   "scope": "slice",
   "parent": "graph-fixes",
-  "pulled_out": false
+  "pulled_out": false,
+  "branch": "decouple-uis",
+  "worktree": "C:\\dev\\abd-cdd-decouple-uis"
 }
