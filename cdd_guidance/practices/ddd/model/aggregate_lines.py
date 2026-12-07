@@ -13,7 +13,7 @@ _EMITS = "emits events:"
 _CONSUMES = "consumes events:"
 
 
-class AggregateLines:
+class AggregateLines:  # id:cl-8wksv9
     """The lines of one aggregate that are its own, read into it and written from it."""
 
     def __init__(self, aggregate: Aggregate) -> None:

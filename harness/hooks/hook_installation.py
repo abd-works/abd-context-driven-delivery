@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 _HOOK_COMMAND_TIMEOUT_SECONDS = 30
 
 
-class HookInstallation(RegisteredChannel):
+class HookInstallation(RegisteredChannel):  # id:cl-ml6p8r
     """Write the IDE's ``hooks.json``, which runs the hook command for each event a hook operation serves, and
     ``hook-handlers.json``, which lists those operations for the hook server. The hook command starts that server on the
     first event, so the channel holds no server. An IDE whose layout runs no hooks gets none."""

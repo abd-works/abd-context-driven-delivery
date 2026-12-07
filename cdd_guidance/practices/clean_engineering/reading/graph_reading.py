@@ -51,7 +51,7 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 
 
-class GraphReading(HoldsProjectTestCode, PracticeReading):
+class GraphReading(HoldsProjectTestCode, PracticeReading):  # id:cl-cj4p0k
     """How Clean Engineering takes part in the graph: it reads the model documents, then the code, and holds a class a
     document describes and code declares as one node, written in both. Its classes are the classes the source view
     opens and folds, their operations and properties the members it opens a call to, and its checks run on each class

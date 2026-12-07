@@ -81,7 +81,7 @@ class RefreshedFiles:
         return self.states_of(files) == self._states
 
 
-class GraphReads:
+class GraphReads:  # id:cl-py0dth
     """The reads a call asks of one graph, which the graph makes once and keeps (``graph.reads``): open it on a folder,
     with or without its saved graph; load the practices chosen, from the saved graph when it holds them; read only the
     files being edited; load its practices' session roots; refresh the files an action wrote; make sure it holds the

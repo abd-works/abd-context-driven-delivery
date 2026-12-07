@@ -72,7 +72,7 @@ def _heading_words(heading: str) -> str:
 
 
 @dataclass
-class ClassHeading:
+class ClassHeading:  # id:cl-pf2gto
     """A class heading as written: `Cart <<Aggregate Root>> : Basket, Auditable`, or a card's
     `**Cart** <<Entity>> — *Access Selfcare*`.
 
@@ -121,7 +121,7 @@ class ClassHeading:
         return f"{marks}{bases}"
 
 
-class MarkdownOoadClass(OoadClass):
+class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)
@@ -193,7 +193,7 @@ class MarkdownOoadClass(OoadClass):
         ClassCard(body.splitlines()).read_into(self)
 
 
-class MarkdownModule(Module):
+class MarkdownModule(Module):  # id:cl-2kb1ai
     """A module as a markdown model document writes it: its heading, the prose and bullets that describe it, and its
     class cards. Read from a card document, it keeps its own lines and each card where it stood, so it writes itself
     back as it was read."""
@@ -405,7 +405,7 @@ class MarkdownModule(Module):
             self.dependencies = meta.dependencies
 
 
-class CardDocument:
+class CardDocument:  # id:cl-z4afwv
     """A model document of class cards under modules and resource groups, each one level deeper (`#` title, `##`
     module, `###` group, `####` card), as it was read: its lines in place, with each module where it stood, so the
     model writes it back as it was. A card's heading names its class in bold, or plainly with its stereotypes as the
@@ -503,7 +503,7 @@ class CardDocument:
         return starts
 
 
-class MarkdownCleanEngineeringModel(CleanEngineeringModel):
+class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
     module_type = MarkdownModule
 
     def __init__(self, name: str = "", sequential_order: int = 1, graph: Optional["Graph"] = None) -> None:

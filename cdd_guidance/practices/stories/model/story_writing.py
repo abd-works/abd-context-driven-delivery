@@ -133,7 +133,7 @@ def _step_texts(background: Background) -> List[tuple]:
     return [(step.keyword.lower(), step.text) for step in background.steps]
 
 
-class StoryWriting:
+class StoryWriting:  # id:cl-vle54l
     """How one language writes stories: the generic render, and the spelling the language gives as data."""
 
     file_name_template = "{snake}"

@@ -169,7 +169,7 @@ class FileViolation:
 VIEWER_SHOWS_LINES = 30_000
 
 
-class FileTooLongToShowError(ValueError):
+class FileTooLongToShowError(ValueError):  # id:cl-iq4wty
     """Raised when the viewer asks for a file longer than it shows: drawing it would freeze or crash the page, and with
     it every other open file and comment not yet sent. It carries the file, its lines and the most the viewer shows."""
 

@@ -67,7 +67,7 @@ class AggregateViewBoard(ClassBoard):
         return " · ".join(label.partition("|")[0].strip() for label in module_path_in(module.name)[:-1])
 
 
-class WhiteboardBoundedContextMap(DrawnBoundedContextMap, WhiteboardCleanEngineeringModel):
+class WhiteboardBoundedContextMap(DrawnBoundedContextMap, WhiteboardCleanEngineeringModel):  # id:cl-2gus1o
     """The ``whiteboard`` format: the map as a Clean Engineering board. Its contexts and aggregates are drawn as its
     own modules, which it renders as itself."""
 

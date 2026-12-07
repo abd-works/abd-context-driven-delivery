@@ -183,7 +183,7 @@ class StepNotPlanned(LookupError):
         self.planned = planned
 
 
-class StepStateUnknown(ValueError):
+class StepStateUnknown(ValueError):  # id:cl-y4n497
     """A call gave a step a state that is none of the states a step has."""
 
     def __init__(self, state: str) -> None:
@@ -191,7 +191,7 @@ class StepStateUnknown(ValueError):
         self.state = state
 
 
-class PromptSteps:
+class PromptSteps:  # id:cl-1iucci
     """*PromptSteps* are the steps the agent planned for one queued prompt, in order, and their pointer: the first step
     not done, which the agent works next. Each change moves a step or its state; steps are numbered from 1, as a person
     counts them."""
@@ -280,7 +280,7 @@ class PromptSteps:
 
 
 @identity("id")
-class QueuedPrompt:
+class QueuedPrompt:  # id:cl-q71oyb
     """*QueuedPrompt* is one prompt on a chat's queue: its own id, which stays when the prompt moves or is edited, its
     text, the steps the agent planned for it, the files queued with it, the robot it is given to in sub-agent mode, and
     whether its work is done; a finished prompt stays on the queue, drawn dim, until the queue is cleared. It changes
@@ -482,7 +482,7 @@ class QueuedPrompt:
         return kept
 
 
-class ChatIdNotAnId(ValueError):
+class ChatIdNotAnId(ValueError):  # id:cl-8ubgb4
     """A call named a chat by something that is not a chat id: empty, or a path that leads out of the chat's own folder."""
 
     def __init__(self, chat: str) -> None:
@@ -525,7 +525,7 @@ class RobotNotNamed(ValueError):
         self.theme = theme
 
 
-class QueueFileUnreadable(JsonFileUnreadable):
+class QueueFileUnreadable(JsonFileUnreadable):  # id:cl-f2i3oh
     """A chat's queue file does not hold a prompt queue: it is damaged, cut off, empty, or holds something other than
     cards that each have an id of their own and a text. Nothing is written over it, so what it holds stays for a person
     to repair."""

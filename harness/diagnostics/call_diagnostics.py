@@ -16,7 +16,7 @@ class DiagnosticsNeedACall(Exception):
         super().__init__(f"{type(toolset).__name__} probes only for a call; the MCP server makes it with for_call(call)")
 
 
-class CallDiagnostics:
+class CallDiagnostics:  # id:cl-8pniao
     """A diagnostics toolset made for one call: it holds the call, so it probes through the MCP host answering it, and
     the install of the project the call names, made once, whose published files the probe reads and whose diagnostics
     it writes its section into. The toolset an install publishes is made with no call; it answers each call with

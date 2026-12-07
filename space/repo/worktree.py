@@ -27,7 +27,7 @@ _TICKET_NUMBER = re.compile(r"-(\d+)$")
 _SECOND_FOLDER_NUMBER = 2
 
 
-class WorktreeNotRemovedError(RuntimeError):
+class WorktreeNotRemovedError(RuntimeError):  # id:cl-dnh754
     """Raised when a worktree's folder is still there after git, a forced delete, and the Windows fallbacks each tried
     to remove it, such as a checkout a running program holds open. It names the folder left behind. The branch's work
     was committed and pushed before the removal, and git no longer lists the folder as a checkout."""
@@ -37,7 +37,7 @@ class WorktreeNotRemovedError(RuntimeError):
         self.folder = folder
 
 
-class WorktreeFolderTakenError(RuntimeError):
+class WorktreeFolderTakenError(RuntimeError):  # id:cl-67gbnk
     """Raised when a branch is to be opened in a worktree whose folder is already there and is not that branch's
     checkout: a checkout left on no branch, or a folder holding files that git lists as no checkout. It names the
     branch and the folder, so a person moves or removes the folder and opens the branch again."""
@@ -48,7 +48,7 @@ class WorktreeFolderTakenError(RuntimeError):
         self.folder = folder
 
 
-class Worktrees:
+class Worktrees:  # id:cl-52xcmh
     """The checkouts of one repository, as ``git worktree`` lists them: the main clone and each linked worktree, each the
     *Repo* this process holds for its folder. A branch is opened in a sibling folder of the main clone. Which branch each
     checkout has out is read from the listing, so asking which checkout has a branch starts no git for each of them."""

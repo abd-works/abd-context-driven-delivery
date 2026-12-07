@@ -54,7 +54,7 @@ class LernNodeTypes(PracticeNodeTypes):
     }
 
 
-class LernOverlay(GraphOverlay):
+class LernOverlay(GraphOverlay):  # id:cl-7gd6ef
     # The LERN and DDD schema kinds that place a node as a child in the explorer tree.
     direct_kinds = frozenset(
         {

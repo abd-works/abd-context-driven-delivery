@@ -73,7 +73,7 @@ _HORIZONTAL_SIDES = ("right", "left")
 _ANCHOR_DIGITS = 4
 
 @dataclass
-class DiagramArrow:
+class DiagramArrow:  # id:cl-6z9ytk
     """The line drawn between two cards for every relationship one class has to another.
 
     Several properties can stand behind one arrow, so it carries their names as its label, not one Relationship.
@@ -126,7 +126,7 @@ class DiagramArrow:
 
 
 
-class CardPlacement:
+class CardPlacement:  # id:cl-kvxujw
     """Lays the cards out in layers: a base above the classes that derive from it, an owner above what it owns, so
     inheritance fans out downwards and most arrows run down the page.
 
@@ -665,7 +665,7 @@ class _InheritanceFan:
         return cells
 
 
-class ArrowRouter:
+class ArrowRouter:  # id:cl-g03vgb
     """Routes every arrow, retrying the ones that crossed until a pass finds nothing better."""
 
     def __init__(self, cards: List[DiagramNode], arrows: List[DiagramArrow], kept_paths: Iterable[List[Point]] = ()) -> None:

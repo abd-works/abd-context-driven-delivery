@@ -117,7 +117,7 @@ class CanvasProject:
         return found
 
 
-class DesignCanvas:
+class DesignCanvas:  # id:cl-tvdr9l
     """The pages, boards and artboard files of one Claude Design canvas, with the files its project folder already
     holds (``project``, a *CanvasProject*). Drawn again over a project whose canvas.json people arranged, it keeps their
     arrangement: each board stays where they moved it, and the boards, pages, notes and design systems they added stay."""

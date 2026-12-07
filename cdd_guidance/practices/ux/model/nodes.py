@@ -21,7 +21,7 @@ from .ux_node import UxNode
 
 
 @dataclass(frozen=True)
-class StoryStep:
+class StoryStep:  # id:cl-x9hceh
     """A story step a control runs in the mockup: its kind (given, when, then) and the step text Stories wrote."""
 
     kind: str = ""
@@ -43,7 +43,7 @@ class StoryStep:
         return {"kind": self.kind, "label": self.label}
 
 
-class Interaction(UxNode):
+class Interaction(UxNode):  # id:cl-qnlgac
     """What a control does when it is triggered: the trigger, its effect, and the screen it goes to. Each is set on
     the interaction once it is made."""
 
@@ -182,7 +182,7 @@ class ServesStories(UxNode):
         return [link.written for link in self.links_of(kind)]
 
 
-class Control(ServesStories):
+class Control(ServesStories):  # id:cl-6or6pn
     """A control on a region: its type, the label it shows, the field it shows the value of, and the stories,
     scenarios, and steps it serves. Each is set on the control once it is made."""
 
@@ -211,7 +211,7 @@ class Control(ServesStories):
         self._renumber(self.interactions)
 
 
-class StoryDemoControl(Control):
+class StoryDemoControl(Control):  # id:cl-4zphxd
     """A control that runs story steps in the Story Demo's Play and Interactive modes.
 
     Interactive extras (domain-agnostic, not catalog or cart specific):
@@ -245,7 +245,7 @@ class StoryDemoControl(Control):
         self.item_label = source.item_label
 
 
-class Region(UxNode):
+class Region(UxNode):  # id:cl-43pnvt
     _semantic_type_name = "Region"
     graph_facts = ("area",)
 
@@ -259,7 +259,7 @@ class Region(UxNode):
         self._renumber(self.controls)
 
 
-class Screen(ServesStories):
+class Screen(ServesStories):  # id:cl-wa24zl
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
     _semantic_type_name = "Screen"
@@ -328,13 +328,13 @@ def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
     return {"identity": screen.identity}
 
 
-class UxComponent(UxNode):
+class UxComponent(UxNode):  # id:cl-sy1jrg
     """A structural peer of the screens on the map: a transition, a content type, or a nav component."""
 
     _semantic_type_name = "UxComponent"
 
 
-class Transition(UxComponent):
+class Transition(UxComponent):  # id:cl-hitkh6
     _semantic_type_name = "Transition"
     graph_facts = ("trigger", "nav_type")
 
@@ -382,7 +382,7 @@ class Transition(UxComponent):
         self._trigger = trigger
 
 
-class ContentType(UxComponent):
+class ContentType(UxComponent):  # id:cl-gfs6k7
     _semantic_type_name = "ContentType"
     graph_facts = ("hierarchy", "key_actions")
 
@@ -392,7 +392,7 @@ class ContentType(UxComponent):
         self.key_actions: List[str] = []
 
 
-class NavComponent(UxComponent):
+class NavComponent(UxComponent):  # id:cl-a80413
     _semantic_type_name = "NavComponent"
     graph_facts = ("ux_type",)
 
@@ -402,7 +402,7 @@ class NavComponent(UxComponent):
         self.destinations: List[Screen] = []
 
 
-class UxContext(UxNode):
+class UxContext(UxNode):  # id:cl-5xyjnm
     """Optional notes - invariants / thinking not on screens."""
 
     _semantic_type_name = "UxContext"

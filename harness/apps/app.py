@@ -136,7 +136,7 @@ class NodeScript:
         return ["node", *loader, self.script]
 
 
-class AppServer:
+class AppServer:  # id:cl-67xrip
     """The server an app answers from: the script node runs in its folder, and the ports it tries in turn, which are its
     ports file's in the stable lane and lie one offset above them in the dev lane, the lane the cdd server running here
     serves. The chat that opens an app starts it, as long as that chat lasts, so this says how; two apps the same server
@@ -303,7 +303,7 @@ class PackageNotInstalled(Exception):
         self.reason = reason
 
 
-class AppPackage:
+class AppPackage:  # id:cl-6nqk1j
     """The npm package an app installs from: its folder, its ``package.json``, what its install reads (*AppSources*:
     its own folder and the folders outside it its build imports, such as the language adapters), and npm, which
     installs it and builds its page. It installs itself, and keeps the fingerprint of what each install read beside what
@@ -482,7 +482,7 @@ APPS = Apps()
 @identity("label")
 @language_adapter(language="typescript")
 @agent_toolset
-class App:
+class App:  # id:cl-uo28u3
     """*App* is one CDD web app a person opens beside the chat: the Story UI editor, the Graph app, or the CDD Kanban.
     The module that owns each app makes it once, keeps it, and registers it; *App* keeps the one registry of them."""
 

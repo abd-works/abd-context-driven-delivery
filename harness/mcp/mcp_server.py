@@ -272,7 +272,7 @@ class CddEntry:
         return path.parent if path.name == self._layout.folder_name else path
 
 
-class McpChannelServer(ChannelServer):
+class McpChannelServer(ChannelServer):  # id:cl-26rn95
     """The one cdd server as an install handles it: stood up in the install's process over every toolset of the served
     checkout, to check it loads, then started from ``~/.cdd``, and, for Claude Code, the cdd plugin, which declares the
     server to every chat, and the mods of the code the server runs installed from the home's marketplace. Inside the cdd
@@ -330,7 +330,7 @@ class McpChannelServer(ChannelServer):
         return lines + marketplace.not_published + self._claude_plugins.withdraw_all_but([marketplace.cdd_plugin, *mods])
 
 
-class McpInstallation(RegisteredChannel):
+class McpInstallation(RegisteredChannel):  # id:cl-eo0vxp
     """Record ``@mcp`` operations and write each IDE's ``cdd`` entry; its server is the one cdd server
     (*McpChannelServer*). Every install also publishes the hooks that start that server (*CddServerHooks*)."""
 
@@ -379,7 +379,7 @@ class McpInstallation(RegisteredChannel):
         return [f"cdd server: {'running' if self.cdd_entry.names_running_server else 'not running'}"]
 
 
-class ProjectToolsets:
+class ProjectToolsets:  # id:cl-8qpuah
     """The toolsets one project's calls are answered by: every ``@mcp`` operation of the toolsets it was started with,
     published under its MCP name, made for that project."""
 
@@ -669,7 +669,7 @@ def _held_key(kind: str, held_id: str) -> str:
     return f"{kind}{held_id}" if held_id else ""
 
 
-class ChatRequest:
+class ChatRequest:  # id:cl-cplaga
     """One request a chat sent the cdd server, made by *McpHost* for each request: its headers and the port the caller's
     end of its connection uses. It answers which Claude Code process sent it (`process`), the chat it comes from
     (`chat`), the project a tool it calls works on (`project_for`), and the *ToolRequest* a call it makes answers
@@ -775,7 +775,7 @@ class _LaneCallFailed(Exception):
         self.failure = failure
 
 
-class McpHost:
+class McpHost:  # id:cl-6o12tu
     """The cdd server's MCP side: one *ProjectToolsets* for each project a chat works on, answering every chat. The
     toolsets of the checkout it serves from answer the tool list, which every project shares, and give each new project
     its toolsets. Chats reach it over HTTP through *HttpEndpoints*, which speak MCP to them through a *ChatProtocol*. A
@@ -980,7 +980,7 @@ class McpHost:
         return cls(ProjectToolsets.of_refs(toolset_refs, repo=repo, project=project), lanes, home)
 
 
-class ChatProtocol:
+class ChatProtocol:  # id:cl-2r4f81
     """The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time
     the host speaks MCP, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each request a
     chat sends is one *ChatRequest*; each call runs on a worker thread, and one still running at its time limit is
@@ -1161,7 +1161,7 @@ class ChatProtocol:
         return ThrottledReporter(report)
 
 
-class HttpEndpoints:
+class HttpEndpoints:  # id:cl-7erdt5
     """Where a host answers over HTTP: MCP over Streamable HTTP at ``/mcp``, a ``/ping`` that says which pid and checkout
     are serving, and ``/lane-call``, where the other lane's server hands over a chat's call. Only this machine's own
     clients get in: the Host must name the port, and a browser page's Origin is refused. They speak MCP to chats through

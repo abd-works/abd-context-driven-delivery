@@ -17,7 +17,7 @@ _WRITTEN_LINK = re.compile(r"^\[(?P<key>[^\]]+)\]\((?P<target>[^)\s]+)\)$")
 _HEADING_MARK = "#"
 
 
-class StoryLinkWithoutTarget(ValueError):
+class StoryLinkWithoutTarget(ValueError):  # id:cl-hvs6fs
     """A link to a story, a scenario or a step that names neither a file and heading nor the node's identity: a key
     alone, ``Story › Scenario``, or a markdown link to a file with no ``#heading``. No link between knowledge graph
     nodes is made by matching names, so such a link reaches no node and is refused, naming it."""
@@ -32,7 +32,7 @@ class StoryLinkWithoutTarget(ValueError):
         self.written = written
 
 
-class StoryLink:
+class StoryLink:  # id:cl-71g3kv
     """A story, scenario, or step a screen or a control serves.
 
     Once that Stories node is on the graph of the screen or control the link holds the node itself, so a story renamed

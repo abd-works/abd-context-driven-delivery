@@ -66,7 +66,7 @@ _MAP_LESS_TESTS_FOLDER = "tests"
 _NO_BODY = re.compile(r"^(?:pass|\.\.\.)?$")
 
 
-class StoriesReading(PracticeReading):
+class StoriesReading(PracticeReading):  # id:cl-b84syu
     """How Stories takes part in the graph: it reads the story tests under its root, through the TypeScript or
     JavaScript format Stories holds, or the story maps there when there are none, with edited files only what they
     touch; writes the story map onto its graph; links each Then to the examples it observes

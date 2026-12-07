@@ -135,7 +135,7 @@ class NamedGuidance:
 ArgumentEntry = NamedGuidance | GuidanceEntry
 
 
-class UnknownGuidance(ValueError):
+class UnknownGuidance(ValueError):  # id:cl-6pflac
     """A listed guidance word that no practice or fidelity of the action's set has as its slug, such as
     ``clean_engineering`` for ``clean-engineering``. The message lists the slugs there are, so the caller can send one."""
 
@@ -155,7 +155,7 @@ class GuidanceMappingUnreadable(ValueError):
         self.text = text
 
 
-class GuidanceMappingNamesNoToolset(ValueError):
+class GuidanceMappingNamesNoToolset(ValueError):  # id:cl-ttg6kl
     """A guidance mapping with no ``toolset``, which is where a mapping names its practice. The message says what a
     toolset holds and lists the slugs there are."""
 
@@ -510,7 +510,7 @@ class WorkList:
 
 
 @dataclass
-class GuidanceAgentOperation(AgentOperation):
+class GuidanceAgentOperation(AgentOperation):  # id:cl-wxyu5g
     """An ``@agent_tool`` on a guidance action: its call is logged as the action, such as ``render``, rather than as a
     ``tool …`` line."""
 
@@ -521,7 +521,7 @@ class GuidanceAgentOperation(AgentOperation):
         self.toolset.log_running(self.name)
 
 
-class ActionWorksInNoSession(Exception):
+class ActionWorksInNoSession(Exception):  # id:cl-9x7i3w
     """An action made for no session, such as one listed for install, was asked for the session it works in."""
 
     def __init__(self, action: str) -> None:
@@ -537,7 +537,7 @@ def source_label(content: str = "", paths: list[str] | str | None = None) -> str
     return paths if isinstance(paths, str) else "\n".join(str(entry) for entry in paths)
 
 
-class ActionFiles:
+class ActionFiles:  # id:cl-zem3di
     """The files one guidance action names and writes in the session it works in: a path a call names, read from the
     session's project; the document a call names, read from there; and the files the action just wrote, which the
     session's graph is refreshed with. The action holds one (``action.files``), made with it."""
@@ -693,7 +693,7 @@ class SessionBrief:
 
 
 @agent_toolset
-class GuidanceAction:
+class GuidanceAction:  # id:cl-w7ybdi
     """An action, such as generate, on the guidance a call names, such as stories-story-map, made for the session that
     call works in.
 

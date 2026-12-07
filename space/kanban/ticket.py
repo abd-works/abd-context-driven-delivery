@@ -53,7 +53,7 @@ GRAPH_RULE_VIOLATION = "graph-rule"
 MOVED_INTO = "move"
 
 
-class StageMark(Enum):
+class StageMark(Enum):  # id:cl-qmkd9h
     """The mark a person gives a ticket in a stage: done, or in progress. Its value is the word its session's log and
     session.json keep."""
 
@@ -163,7 +163,7 @@ class TicketPrompts:
         return CommentSubject(f"ticket {ticket.name}", _LINE.join(about))
 
 
-class StagePlace:
+class StagePlace:  # id:cl-76ktwa
     """*StagePlace* is where a move puts a ticket that stays on a stage: the stage, and whether in its Done or its In
     progress. The board sends it on each ticket for Move next and Move previous, so the page can show the card there
     the moment either is pressed, and the move itself goes where it says."""
@@ -437,7 +437,7 @@ class TicketTextTools:
 @identity("name")
 @language_adapter(language="typescript")
 @agent_toolset
-class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTools, TicketEnding, TicketTextTools, Card):
+class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTools, TicketEnding, TicketTextTools, Card):  # id:cl-dr81zo
     """Show one work session as a unit of delivery and move it through the stages."""
 
     # It works with its session, which holds its folders, practices, and files, and the board it sits on, and holds
@@ -943,7 +943,7 @@ class PracticeProgress:
         return next((each for each in self._fidelities if each.violation_count > 0), None) if self._is_on else None
 
 
-class TicketMoves:
+class TicketMoves:  # id:cl-3pcg8k
     """*TicketMoves* are the moves a person makes with one ticket: Move next and Move previous, where each puts a ticket
     that stays on a stage, and a drag straight into a stage or the Backlog. A parent moves only with its children, so
     each move refuses one; each move is a mark in the ticket's *StageMarks*."""
@@ -1139,7 +1139,7 @@ class TicketWork:
         self._ticket.forget_reads()
 
 
-class StageMarks:
+class StageMarks:  # id:cl-d3zkwu
     """*StageMarks* are the moves and marks a person made on one ticket's stages: the stage it was last moved into, and
     in that stage whether it was last marked done or in progress. They are the board's own fields in the ticket's
     session.json (``stage``, ``stage_mark``, through ``record.extra("ticket")``), so the stage never depends on which
@@ -1211,7 +1211,7 @@ class NoReportToAcceptInError(LookupError):
         super().__init__(f"{fidelity} has no validation report, so it lists no violation of {rule} at {location}; validate it first")
 
 
-class LoggedWork:
+class LoggedWork:  # id:cl-n73sgt
     """What a ticket's session log says was done on one fidelity: the actions done, whether its latest validate left
     violations, and how many lines name the fidelity. Generate and Validate each write one, so a change in that count
     means the fidelity's files may have changed since they were last looked for."""
@@ -1234,7 +1234,7 @@ class LoggedWork:
         return LoggedWork([action for action in steps if action in (*self.done_actions, _validate())], False, self.lines_logged)
 
 
-class Work(ABC):
+class Work(ABC):  # id:cl-kmkads
     """*Work* is a ticket's work on some fidelities of one stage: one fidelity's progress (*FidelityProgress*) or a
     stage's work taken together (*StageWork*). Each answers the command a chat runs for every action of its stage on its
     fidelities, which the ticket's session's guidance selection writes (``GuidanceSelection.command``): the one place a
@@ -1267,7 +1267,7 @@ class Work(ABC):
 @identity("ticket", "fidelity")
 @language_adapter(language="typescript")
 @agent_toolset
-class FidelityProgress(Work):
+class FidelityProgress(Work):  # id:cl-t7no86
     """*FidelityProgress* is how far one fidelity has got through its stage's actions on one ticket."""
 
     # Validate is done when its latest line names no graph-rule violations and the latest report's judgment fails no
@@ -1547,7 +1547,7 @@ class FidelityProgress(Work):
         return latest is not None and latest.is_judged_failing
 
 
-class ActionStates:
+class ActionStates:  # id:cl-8s7thb
     """Where each of a stage's actions stands on one fidelity: to_do, in_progress, or done."""
 
     def __init__(self, states: dict[str, str]) -> None:
@@ -1586,7 +1586,7 @@ class ActionStates:
         return self._states[_validate()]
 
 
-class StageWork(Work):
+class StageWork(Work):  # id:cl-fwaxvn
     """*StageWork* is a ticket's work in one stage taken together: the progress of each fidelity the stage requires
     whose practice the ticket's session works on. A stage head's action bar shows how far it has got and acts on all of
     it at once."""

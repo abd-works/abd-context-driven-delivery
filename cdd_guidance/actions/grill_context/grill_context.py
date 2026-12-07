@@ -16,7 +16,7 @@ _NEVER_WALKED = frozenset({".git", ".venv", "node_modules"})
 
 
 @agent_toolset
-class GrillContext(GuidanceAction):
+class GrillContext(GuidanceAction):  # id:cl-csw1fp
     """Interview a plan relentlessly against the codebase context until reaching shared understanding."""
 
     @property

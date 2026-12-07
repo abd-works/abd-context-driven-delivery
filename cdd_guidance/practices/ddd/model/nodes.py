@@ -74,7 +74,7 @@ def _drawn_name(line: str) -> str:
     return line.split(" - ", 1)[0].strip().lower()
 
 
-class Integration:
+class Integration:  # id:cl-2amp5o
     """An arrow from an aggregate to another class: the context, aggregate, and entity it reaches, the identity it holds
     that class by, and its fields. A target that names one class names only its entity. Every text format writes an
     arc the same way, a `- target` line, then a `key: value` line for each field, so the arc reads and writes those
@@ -184,7 +184,7 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
-class Aggregate(DomainNode, Module):
+class Aggregate(DomainNode, Module):  # id:cl-3xv62j
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
@@ -452,7 +452,7 @@ class Aggregate(DomainNode, Module):
         return prop.stereotype
 
 
-class ContextMapping(DomainNode):
+class ContextMapping(DomainNode):  # id:cl-eir9ku
     """How one bounded context maps to another: a `Local → Remote` line its `.context/bounded-context.md` lists, on
     the line it sits on (its sequential order). Each side names an aggregate, alone or after the context that holds it
     (`Sales · cart`); the two sides are saved with the graph, so a reader of a graph opened from its save has them."""
@@ -546,7 +546,7 @@ class ContextFile:
         return next((index for index, line in enumerate(self._lines) if _CONTEXT_ARROW.match(line.strip())), len(self._lines))
 
 
-class BoundedContext(DomainNode, Module):
+class BoundedContext(DomainNode, Module):  # id:cl-qp726r
     """A module of aggregates. A nested context is a context whose parent is a context."""
 
     _semantic_type_name = "BoundedContext"
@@ -657,7 +657,7 @@ class BoundedContext(DomainNode, Module):
         return outer + [self]
 
 
-class BoundedContextMap(MintedIdentities, FormatAdapter):
+class BoundedContextMap(MintedIdentities, FormatAdapter):  # id:cl-tus6rl
     """The bounded contexts of a domain, each holding its aggregates and the contexts nested in it. Each format
     subclasses the map and names the context type it reads and writes, which names its own aggregate type; each
     context loads its own children."""

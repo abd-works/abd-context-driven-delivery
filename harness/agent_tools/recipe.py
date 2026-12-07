@@ -61,7 +61,7 @@ class ExpandedRecipe(Protocol):
     def provider_of(self, owner: RecipeTarget, provider_name: str) -> Any: ...
 
 
-class RecipeLineFailed(Exception):
+class RecipeLineFailed(Exception):  # id:cl-3rwjgi
     """A line of an ``@agent_instructions`` recipe raised while the recipe was expanded into instructions.
 
     The message names the recipe, its file and line, and the line's source, so the broken line is found without
@@ -98,7 +98,7 @@ class RecipeCallsItself(Exception):
 
 
 @dataclass(frozen=True)
-class ExpansionMode:
+class ExpansionMode:  # id:cl-d8eqjb
     """How a toolset's recipes expand when another recipe names them: ``instructions`` expands them inline, ``tool``
     lists them as tools for the agent to call."""
 
@@ -120,13 +120,13 @@ class ExpansionMode:
 
 
 @dataclass(frozen=True)
-class ExpansionResult:
+class ExpansionResult:  # id:cl-zm4pcq
     instructions: str
     tools: list[str]
     result: str
 
 
-class RecipePlaceholders:
+class RecipePlaceholders:  # id:cl-1dggu4
     """One call's values for a recipe's placeholders: ``{{name}}`` takes the argument of a parameter the recipe
     declares, and ``{{self.attribute}}`` takes the attribute of the toolset the call runs on."""
 
@@ -155,7 +155,7 @@ class RecipePlaceholders:
         return str(self._arguments[name])
 
 
-class RecipeSource:
+class RecipeSource:  # id:cl-3qt3xb
     """What a recipe's source says, read without running it."""
 
     def __init__(self, recipe: Callable[..., Any]) -> None:
@@ -253,7 +253,7 @@ class _LoopItem:
     item: Any
 
 
-class RecipeExpansion:
+class RecipeExpansion:  # id:cl-nqttw9
     """One expansion of one recipe: it runs the body for one call's arguments and collects the prompt lines and the tool
     names the body gives. A recipe it names expands in an expansion of its own, which shares the recipes already being
     expanded so a recipe that names itself fails rather than recursing forever."""

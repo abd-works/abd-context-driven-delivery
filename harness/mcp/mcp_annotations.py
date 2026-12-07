@@ -8,7 +8,7 @@ from __future__ import annotations
 from harness.annotations.annotation import Annotation, Destination
 
 
-class Mcp(Destination):
+class Mcp(Destination):  # id:cl-s7u5zl
     flag = "_mcp"
     channel = "mcp"
     answers_calls = True
@@ -17,7 +17,7 @@ class Mcp(Destination):
 mcp = Mcp
 
 
-class LongCall(Annotation):
+class LongCall(Annotation):  # id:cl-vs24d1
     """Annotate an MCP operation whose call may take minutes, such as one that walks the repository, waits on git over the
     network, or probes every other tool. The cdd server waits ``LONG_CALL_SECONDS`` for its answer, not
     ``CALL_SECONDS``, before telling the chat it is still running."""
@@ -28,7 +28,7 @@ class LongCall(Annotation):
 long_call = LongCall
 
 
-class WaitsForNews(Annotation):
+class WaitsForNews(Annotation):  # id:cl-ohthe1
     """Annotate an MCP operation that holds its call open only to wait for news, until something changes or its wait
     runs out, such as the long-poll a page keeps open for the session's guidance selection. A cdd server restart does
     not wait for such a call to end: a page holds one open all the time, so waiting would hold up every restart, and

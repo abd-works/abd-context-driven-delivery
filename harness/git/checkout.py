@@ -7,7 +7,7 @@ from harness.git.git import Git
 from harness.git.git_facts import AskedOfGit, GitFacts, GitFolder, NoGitFacts
 
 
-class Checkout:
+class Checkout:  # id:cl-w5okoe
     """*Checkout* is one checkout of a repository, known by its top folder: whether it is the main clone or a linked
     worktree, the branch it has out, and the facts its git holds (*GitFacts*). Every part of the framework and of
     space/repo that asks which checkout holds a folder, or what a checkout's git holds, asks one of these, so the answer

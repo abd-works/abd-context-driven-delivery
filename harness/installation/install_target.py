@@ -28,7 +28,7 @@ def _resolved_temp() -> Path:
     return Path(tempfile.gettempdir()).resolve()
 
 
-class NotAnInstallFolder(ValueError):
+class NotAnInstallFolder(ValueError):  # id:cl-m4q05h
     """An install was told to write into something that cannot be an IDE folder: an empty path, which would be whatever
     directory the command runs in, a file, or a folder whose parent does not exist. Nothing is written."""
 
