@@ -60,11 +60,11 @@ _SCENARIOS = f"""## Story: Upgrade Device
 
 *Given* the Customer holds a {_DEVICE_TERM} ++old phone++
 *When* the Customer upgrades the {_DEVICE_TERM}
-*Then* the {_DEVICE_TERM} is a ++new phone++
+*Then* the Customer holds a {_DEVICE_TERM} ++new phone++
 """
 
 
-with description("the examples of a class whose story names one of its table's rows away from a linked term") as self:
+with description("the examples of a class whose steps name its table's rows straight after a linked term") as self:
     with before.all:
         self.fixture = RuleFixture(Stories, {".context/domain-model.md": _DOMAIN_MODEL, ".context/story-map.md": _STORY_MAP,
                                              "story_tests/upgrade_device_story.test.md": _SCENARIOS}, beside=(Ddd,))
@@ -73,10 +73,10 @@ with description("the examples of a class whose story names one of its table's r
         self.tables = ExampleTables(ClassCards(graph).read(self.steps))
         self.rows = self.tables.shown()[_DEVICE]
 
-    with it("should hold every row of the table whose heading links the class, the one written beside its term and the one written apart, and none of a table whose heading only says its name"):
+    with it("should hold every row of the table whose heading links the class, and none of a table whose heading only says its name"):
         expect([row["n"] for row in self.rows]).to(equal(["old phone", "new phone"]))
 
-    with it("should name the row a Then writes away from its term among the rows that Then names"):
+    with it("should name the row a Then writes straight after the term it links among the rows that Then names"):
         then = [step for step in self.steps if "new phone" in step.name]
         places = self.tables.named_by(then).get(_DEVICE, [])
         expect([self.rows[place]["n"] for place in places]).to(contain("new phone"))
