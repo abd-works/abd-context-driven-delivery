@@ -187,6 +187,8 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   // Each tool the mod called, with its arguments, and the tools the server refuses, as a test sets them.
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const refused = new Set<string>()
+  // The tools that answer something other than a queue, as a test sets them.
+  const garbled = new Set<string>()
   on('mcp.call', (_, e) => {
     const { server: called, tool, args } = e as { server: string; tool: string; args: Record<string, unknown> }
     if (!servers.includes(called)) {
@@ -195,6 +197,9 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     calls.push({ tool, args })
     if (refused.has(tool)) {
       return { deny: `${tool} could not answer` }
+    }
+    if (garbled.has(tool)) {
+      return { value: { content: [{ type: 'text', text: '{"error": "no queue"}' }], isError: false } }
     }
     return { value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }
   })
@@ -223,7 +228,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: { chat: CHAT, prompts: server.prompts.map(answered), is_on: false }, version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), switchOff }
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -272,14 +277,27 @@ for (const surface of ['desktop', 'terminal'] as const) {
 }
 
 // Reported 2026-11-19: after a repin and /reload-plugins neither the queue nor the chat bar showed above the prompt.
-// A queue an earlier version stored with no prompts makes the draw throw; the queue's row says so instead of vanishing.
-test('a queue whose draw throws shows why in red, in place of the queue', async ($, on) => {
-  const seeded = seedQueue(on, true)
+// Seen again 2026-12-07: "prompt queue failed to draw: goals.flatMap". A queue an earlier version stored with no prompts
+// draws as a queue with none, so the queue stays usable.
+test('a queue stored with no prompts draws as a queue with none', async ($, on) => {
+  const seeded = seedQueue(on, false)
   seeded.stored.queue = { value: { chat: CHAT }, version: 2 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
-  expect((await ui.find({ type: 'Text', text: /^prompt queue failed to draw: / }))?.text).toContain('flatMap')
+  expect(await ui.find({ type: 'Button', key: 'queue-power' })).toBeDefined()
+  await ui.unmount()
+})
+
+// An answer that is not a queue leaves the queue as the server last answered it, rather than storing what cannot draw.
+test('an answer that is not a queue leaves the queue as it was', async ($, on) => {
+  const seeded = seedQueue(on, true)
+  seeded.garble('prompt-queue.clear')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-clear' })
+
+  expect((seeded.stored.queue?.value as { prompts?: unknown[] }).prompts).toHaveLength(2)
   await ui.unmount()
 })
 
