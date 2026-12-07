@@ -60,11 +60,11 @@ DOMAIN_MODEL = f"""# Domain Model - Plans
 
 STORY_MAP = f"""# Story Map - Plans
 
-# (E) Onboard A Customer
+# (E) Onboard A Customer <!-- id:ep-onbcst -->
 
-## (E) Select Plan
+## (E) Select Plan <!-- id:ep-slpln1 -->
 
-### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE})
+### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE}) <!-- id:st-chspln -->
 """
 
 _CART = "++[cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++"
@@ -72,7 +72,7 @@ _LINE = "++[line](../../../.context/domain-model.md#line-entity)++"
 # The term cart linked to Line once, so cart links to Cart more often than to Line.
 _LINE_AS_CART = "++[cart](../../../.context/domain-model.md#line-entity)++"
 
-SCENARIOS = f"""## Story: Choose Plan
+SCENARIOS = f"""## Story: Choose Plan <!-- id:st-chspln -->
 
 ### Examples
 

@@ -19,7 +19,10 @@ import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
 
-_STORY_MAP = "# (E) Sell Books\n## (E) Browse Books\n### (S) Customer --> Browse Book List\n### (S) Customer --> View Book\n"
+_STORY_MAP = (
+    "# (E) Sell Books <!-- id:ep-slbks1 -->\n## (E) Browse Books <!-- id:ep-brwbks -->\n"
+    "### (S) Customer --> Browse Book List <!-- id:st-brwbkl -->\n### (S) Customer --> View Book <!-- id:st-vwbk01 -->\n"
+)
 
 _DOMAIN_MODEL = (
     "# Domain Model — Bookshop\n\n## Catalog | custom\n\n### Book\n\n"
@@ -102,7 +105,7 @@ _STORY_MAP_DRAWING = (
 )
 
 _SCENARIOS = (
-    "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: List every book\n\n"
+    "# Sub-epic: Browse Books <!-- id:ep-brwbks -->\n\n## Story: Browse Book List <!-- id:st-brwbkl -->\n\n#### Scenario: List every book\n\n"
     "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
 )
 

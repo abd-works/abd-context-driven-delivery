@@ -70,4 +70,4 @@ with description("the story explorer drawn from the bookshop's story tests in co
 
     with it("should open a story a shared story file writes at its story call"):
         file, line = _place(self.stories["Cancel Order"], self.root)
-        expect(_line_of(self.root, file, line).strip()).to(equal('story("Cancel Order", () => {'))
+        expect(_line_of(self.root, file, line).strip()).to(equal('story("Cancel Order", () => {  // id:st-amzqhi'))

@@ -29,11 +29,11 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 
-STORY_MAP = """# (E) Place Order
-## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
+STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
+## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
 """
 
-SCENARIOS = """# Story: Order Plan
+SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 
 #### Scenario: Customer orders the Ace plan
 
@@ -402,7 +402,7 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(ProjectRootNotAbsolute, contain("work")))
 
 
-PLACED_SCENARIOS = """# Story: Order Plan
+PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 
 #### Scenario: Customer orders two plans
 
