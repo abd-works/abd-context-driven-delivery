@@ -65,6 +65,7 @@ function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer, periodsToRun
       checkIns += 1
       return answer
     }
+    if (tool === 'chat.confirm') return { value: { content: [{ type: 'text', text: 'null' }], isError: false } }
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('tool.list', () => ({ value: [] }))
@@ -90,7 +91,12 @@ function chatWhoseCheckInAnswers(on: TestOn, answer: CheckInAnswer, periodsToRun
   on('fs.exists', () => ({ value: true }))
   on('fs.read', () => ({ value: '{}' }))
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' } }))
-  return { shown, periodsPassed: () => periods, checkInsMade: () => checkIns }
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push(`${(e as { command: string }).command} ${(e as { args: string }).args}`)
+    return {}
+  })
+  return { shown, ran, periodsPassed: () => periods, checkInsMade: () => checkIns }
 }
 
 const start = ($: { session: { start: (e: object) => Promise<unknown> } }) => $.session.start({ cwd: FOLDER, surface: 'desktop', isInteractive: true })
@@ -176,4 +182,18 @@ test('an idle chat whose check-in failed checks in again at the next tick', asyn
   await new Promise(resolve => setTimeout(resolve, WAIT_MS))
 
   expect(checkInsMade()).toBe(IDLE_PERIODS)
+})
+
+// Seed: a failure the Story UI sent the chat that opened it, as its check-in answers it.
+const PAGE_FAILURE = { failure: 'cdd epic.move_before failed: StoryMapEditRefused', context: 'Dragging an epic in the Story UI' }
+const PAGE_FAILURE_SENT = { content: [{ type: 'text', text: JSON.stringify([{ message: 'm-1', kind: 'failure', text: JSON.stringify(PAGE_FAILURE) }]) }], isError: false }
+
+// Requested 2026-12-06: a failure a page sends its chat is fixed by the chat at once, without the person pressing Fix.
+test('a failure a page sends the chat goes to the chat to fix, without the person pressing Fix', async ($, on) => {
+  const { ran } = chatWhoseCheckInAnswers(on, { value: PAGE_FAILURE_SENT }, 1)
+
+  await start($)
+  for (let tries = 0; tries < WAITS && !ran.length; tries += 1) await new Promise(resolve => setTimeout(resolve, WAIT_MS))
+
+  expect(ran.join(' ')).toContain(PAGE_FAILURE.failure)
 })

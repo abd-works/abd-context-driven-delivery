@@ -1,0 +1,90 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T07:09:15.897508+00:00",
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "One edit path for every Story UI edit (add, delete, move, rename, description, any node): show it on the page at once, then save; a refused save goes to this chat to fix the code",
+      "steps": [
+        {
+          "text": "Read the per-kind edit holders, Bolt's failure path (5084708dd) and Sparky's findings",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: every edit shows at once, stays while the map is read again, put back only when refused (24 examples, 10 red)",
+          "state": "done"
+        },
+        {
+          "text": "One path: StoryMapClient.edited + story-map-shown-edits.ts; per-kind copies and held drops removed; 221/221, tsc clean (054b40092)",
+          "state": "done"
+        },
+        {
+          "text": "Zip's finding: a drop where the node already is moved it last (insertBeforeId, moveInto); 3 specs red, fixed, 229/229, tsc clean (6abdf5abf)",
+          "state": "done"
+        },
+        {
+          "text": "epic.move_under through the one path: Zip's EpicOnPage.moveUnder uses edited + movedUnder (38c193217)",
+          "state": "done"
+        },
+        {
+          "text": "Real page check: Playwright build-expand-rearrange folder and type-map-node-names (running); report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "e6a161f30471",
+      "text": "Let an epic or sub-epic be dragged into another epic in the Story UI, including an epic with no sub-epics yet such as Customize Board, so it becomes a sub-epic there",
+      "steps": [
+        {
+          "text": "Reproduce: an epic drags only among top epics (EPIC_LIST_KEY), a lane holds no drop place inside it, a sub-epic dropped last in another epic sends nothing (moveInto finds no next), and epic.move_before refuses Epic vs SubEpic and cannot name a parent with no sub-epics",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: epic.move_under(parent) puts an epic or sub-epic last among parent's sub-epics, its lines moved with every heading and id kept, levels shifted; refuses a parent under itself and leaves the file",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: an epic or sub-epic dropped on a lane's drop-inside place, empty or not, shows there at once as its last sub-epic with its children, and sends one epic.move_under naming the new parent",
+          "state": "done"
+        },
+        {
+          "text": "Fix page (drop-inside place, one move) and tool (Epic.move_under, MovedLines.moved_under, OpenedStoryMap.save_moved_under), reinstall for the generated client; green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Zip)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Zip"
+    },
+    {
+      "id": "4e8b08c5fa71",
+      "text": "Keep two sibling nodes with the same name on the story map as two nodes in the knowledge graph, so a save never refuses or drops one (two sub-epics named \"ew\" under Customize Board refuse every save now)",
+      "steps": [
+        {
+          "text": "Reproduce on a copy of the real map: two sibling sub-epics named \"ew\" (ep-tbxf9g, ep-5wq3eq) get one graph id and every whole save refuses.",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: two sibling epics, sub-epics or stories with one name read as two nodes, each by its own id mark; a save keeps both.",
+          "state": "done"
+        },
+        {
+          "text": "Fix the stories reading so a node's graph identity comes from its id mark, not its name; green.",
+          "state": "done"
+        },
+        {
+          "text": "Check the real map saves again with both \"ew\" sub-epics kept; commit own hunks and report (Sparky) - 92cb790e3",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

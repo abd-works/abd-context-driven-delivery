@@ -132,7 +132,7 @@ class SavedGraphOutdated(Exception):  # id:cl-98h2t0
 class SavedGraphUnusable(Exception):
     """A saved graph a load cannot use, with the reason (``rebuilt``) the whole graph is read from the working copy
     instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is
-    missing, or it was made from other code, practices, roots or overlays. The reason goes into the progress, the answer
+    missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer
     and the session's log, so a rebuild is never silent."""
 
     def __init__(self, path: Path, rebuilt: GraphRebuilt) -> None:
@@ -585,7 +585,7 @@ class SavedGraphFile:
         try:
             return SavedGraph.from_document(self._file.read(), str(self.path))
         except JsonFileUnreadable as unreadable:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph cannot be read: {unreadable.cause}")) from unreadable
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable.cause}")) from unreadable
         except SavedGraphOutdated as outdated:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
         except GraphManifestUnreadable as unreadable:
@@ -664,14 +664,13 @@ class PracticeChanges:
         a story renamed between two others stays between them."""
         nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
         edges = RecordChanges({edge.key: edge for edge in before.edges}, {edge.key: edge for edge in after.edges})
-        reordered = _parents_whose_edges_changed(before.edges, after.edges)
         changed = {edge.key for edge in edges.changed}
-        kept_again = [edge.key for edge in before.edges if edge.parent in reordered and edge.key not in changed and edge.key not in edges.gone]
+        reordered = EdgeOrder(before.edges).reordered_in(after.edges) - changed
         return cls.from_fields(
             nodes.gone,
             nodes.changed,
-            [*edges.gone, *edges.replaced, *kept_again],
-            [edge for edge in after.edges if edge.key in changed or edge.parent in reordered],
+            [*edges.gone, *edges.replaced, *[edge.key for edge in after.edges if edge.key in reordered]],
+            [edge for edge in after.edges if edge.key in reordered or edge.key in changed],
             after.violations_changed_since(before, nodes),
             after.root_facts if after.root_facts != before.root_facts else None,
         )
@@ -703,15 +702,6 @@ class PracticeChanges:
         return not (self.dropped_nodes or self.nodes or self.dropped_edges or self.edges or self.violations_by_node or self.root_facts is not None)
 
 
-def _parents_whose_edges_changed(before: list[Edge[str]], after: list[Edge[str]]) -> set[str]:
-    """The ids of the nodes whose edges leaving them, in order, are not the same after as before."""
-    leaving: dict[str, list[list[tuple]]] = {}
-    for side, edges in enumerate((before, after)):
-        for edge in edges:
-            leaving.setdefault(edge.parent, [[], []])[side].append((edge.key, edge.record))
-    return {parent for parent, (was, now) in leaving.items() if was != now}
-
-
 class RecordChanges:
     """How saved records, each by the key that tells it apart, changed between two builds: the keys gone, the records new
     or different, and the keys of those different."""
@@ -731,6 +721,34 @@ class RecordChanges:
     @property
     def replaced(self) -> list[Any]:
         return [key for key, item in self.after.items() if key in self._before and self._before[key] != item.record]
+
+
+class EdgeOrder:
+    """The order a build holds a practice's edges in under each parent, kind by kind: what a reader such as the story
+    map reads an epic's stories in. A refresh that only moves a node, such as a story dragged before another, changes
+    no edge, only their order, so a graph taking the changes must be told the edges whose order changed."""
+
+    def __init__(self, edges: list[Edge[str]]) -> None:
+        self._order = self._grouped(edges)
+
+    def reordered_in(self, edges: list[Edge[str]]) -> set[tuple[str, str, str]]:
+        """The keys of every edge of edges under a parent whose edges of one kind sit in another order than a graph
+        holding this order would hold them once it took the changes: the edges it keeps, in this order, then the new
+        ones after them, as it records them."""
+        reordered: set[tuple[str, str, str]] = set()
+        for group, keys in self._grouped(edges).items():
+            held = self._order.get(group, [])
+            wanted, kept = set(keys), set(held)
+            if keys != [key for key in held if key in wanted] + [key for key in keys if key not in kept]:
+                reordered.update(keys)
+        return reordered
+
+    @staticmethod
+    def _grouped(edges: list[Edge[str]]) -> dict[tuple[str, str], list[tuple[str, str, str]]]:
+        grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+        for edge in edges:
+            grouped.setdefault((edge.key[0], edge.key[1]), []).append(edge.key)
+        return grouped
 
 
 class GraphChanges:

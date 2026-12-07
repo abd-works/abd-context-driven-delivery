@@ -1,0 +1,32 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T07:03:05.385998+00:00",
+  "prompts": [
+    {
+      "id": "d7e7e3813267",
+      "text": "Make the Story UI load and save its edits in structured JSON: read again only the pieces of the one chosen format that are newer than the JSON, save each edit to the JSON, then publish to the chosen format, and mark other formats out of date with the graph",
+      "steps": [
+        {
+          "text": "Split the ~3 s floor of each save from the before timings: markdown parse, render, graph refresh with the story files read with it, graph.json write",
+          "state": "pending"
+        },
+        {
+          "text": "Design: story-graph.json as what the Story UI reads and edits; the one chosen format checked for being newer, and only its newer pieces read in",
+          "state": "pending"
+        },
+        {
+          "text": "Spec red, then fix: each edit saves to the JSON in place and answers in about 1 s",
+          "state": "pending"
+        },
+        {
+          "text": "Publish the chosen format after the save without the page waiting; each other format marked out of date with the graph",
+          "state": "pending"
+        },
+        {
+          "text": "Time every save kind again against before.txt; commit own hunks and report (Nova)",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

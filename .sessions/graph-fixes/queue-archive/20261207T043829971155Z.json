@@ -1,0 +1,75 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T04:38:29.971155+00:00",
+  "prompts": [
+    {
+      "id": "686a14be037c",
+      "text": "Make the Story width box change the width of the story cards",
+      "steps": [
+        {
+          "text": "Find why the width does not reach the cards",
+          "state": "done"
+        },
+        {
+          "text": "Fix it with a spec",
+          "state": "done"
+        },
+        {
+          "text": "Ship to the dev lane and rebuild the Story UI",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "6c17b8741f52",
+      "text": "Stop story map moves being refused with \"markdown does not read it back\"",
+      "steps": [
+        {
+          "text": "Reproduce the refused story move on the real story map",
+          "state": "done"
+        },
+        {
+          "text": "Find which part of story-map.md does not read back",
+          "state": "done"
+        },
+        {
+          "text": "Fix it: the save reads its written files into the graph again before reading them back",
+          "state": "done"
+        },
+        {
+          "text": "Ship to the dev lane and move a story twice live",
+          "state": "done"
+        },
+        {
+          "text": "Run the story map save specs",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "801fe5d0870d",
+      "text": "Send Story UI save failures to the session chat with the edit attempted, and keep the change on the page",
+      "steps": [
+        {
+          "text": "See how the Kanban and chat UI send a failure to the session chat",
+          "state": "done"
+        },
+        {
+          "text": "Send a refused Story UI save there with the edit it tried, so the chat can fix the error and save the change",
+          "state": "done"
+        },
+        {
+          "text": "Keep the edit showing on the page while the chat fixes it",
+          "state": "done"
+        },
+        {
+          "text": "Ship to the dev lane and rebuild the Story UI",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

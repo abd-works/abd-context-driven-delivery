@@ -7,7 +7,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.graph_manifest import CodeFingerprint, GraphKey
+from harness.graph.graph_manifest import GraphKey
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION
 
 if TYPE_CHECKING:
@@ -31,20 +31,41 @@ class GraphSources:
 
     @cached_property
     def key(self) -> GraphKey:
-        """The key of the graph a full read makes now: the shape it is saved in, the fingerprint of the code that reads
-        it, each chosen practice on its root and the folders it reads under, and the overlays applied."""
+        """The key of the graph a full read makes now: the shape it is saved in, each chosen practice on its root and
+        the folders it reads under, and the overlays applied."""
         graph = self._graph
-        code = CodeFingerprint.of_code(graph.practices.chosen, [overlay.pattern for overlay in self.overlays])
-        return GraphKey.now(SAVED_SHAPE_VERSION, graph.practices.roots_by_key, graph.overlays, code, graph.practices.folders_read_by_key)
+        return GraphKey.now(SAVED_SHAPE_VERSION, graph.practices.roots_by_key, graph.overlays, graph.practices.folders_read_by_key)
 
     @cached_property
     def files(self) -> list[Path]:
         """Every file a full read of the graph reads, once each, sorted: each chosen practice's candidate files under its
         root, and each overlay's under the graph's folder. None when no folder is open."""
-        graph = self._graph
-        folder = graph.scope.folder
+        folder = self._graph.scope.folder
         if folder is None:
             return []
-        found = {path for practice in graph.practices.chosen for path in practice.reading.files_read(practice.reading.in_graph.source_root_path or folder)}
+        found = {path for practice in self._graph.practices.chosen for path in self._candidates_of(practice, folder)}
         found.update(path for overlay in self.overlays for path in overlay.candidate_files(folder))
         return sorted(found)
+
+    def files_of(self, practices: list[str]) -> list[Path]:
+        """Every candidate file of the chosen practices keyed practices under their roots, once each, sorted. None when
+        no folder is open."""
+        folder = self._graph.scope.folder
+        if folder is None:
+            return []
+        return sorted({path for practice in self._chosen(practices) for path in self._candidates_of(practice, folder)})
+
+    def read_by(self, practices: list[str], files: list[Path]) -> list[Path]:
+        """Those of files the chosen practices keyed practices may read (``PracticeReading.may_read``): Stories lists
+        every code file a story test could be written in, and reads only the story tests among them. Asked only of
+        files that changed, since asking costs a resolve of the practice's folders for each file."""
+        chosen = self._chosen(practices)
+        return [path for path in files if any(practice.reading.may_read([path]) for practice in chosen)]
+
+    def _chosen(self, practices: list[str]) -> list:
+        return [practice for practice in self._graph.practices.chosen if practice.key in practices]
+
+    def _candidates_of(self, practice, folder: Path) -> list[Path]:
+        """Every file a full read of practice reads under its root, or folder when it names none."""
+        reading = practice.reading
+        return reading.files_read(reading.in_graph.source_root_path or folder)

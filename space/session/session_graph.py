@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.graph import Graph
 from harness.graph.lines_reached import LinesReached, ReachedOn
@@ -127,12 +127,14 @@ class SessionGraph:
             return self._graph
 
     def stop_reads_put_off(self) -> None:
-        """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), so a session
-        let go of, such as a spec's project being removed, has no read left of a folder that is going."""
+        """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), and wait for
+        the save a call put off (``PutOffSave``), so a session let go of, such as a spec's project being removed, has no
+        read or write left of a folder that is going."""
         with self._practices.lock:
             graph = self._graph
         if graph is not None:
             graph.reads.put_off.stop()
+            graph.reads.saving.wait_until_saved()
 
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
@@ -166,13 +168,38 @@ class SessionGraph:
             self._placements = {}
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
-        """Make the session's graph hold its working copy as it is now before it is read (``Graph.current``): only the
-        files changed since it was read are read again. When the whole graph had to be read again, write a ``graph`` line
-        in the session log, pointing at the chat whose call read it, so a rebuild is never silent, and answer why."""
-        rebuilt = self.graph.current(call)
+        """Make the session's graph hold its working copy as it is now before it is read (``Graph.load_json``): held from
+        the JSON file it was saved in, as after a restart of the cdd server, with only the files changed since it was
+        read read again. When the whole graph had to be read again, write a ``graph`` line in the session log, pointing
+        at the chat whose call read it, so a rebuild is never silent, and answer why."""
+        return self._made_current(call, None)
+
+    def current_of(self, practice_key: str, call: ToolCall | None = None) -> GraphRebuilt | None:
+        """Make the session's graph hold the files of the practice keyed practice_key as they are now, as a view drawing
+        that practice alone needs, such as the Story UI: only its changed files are read again, never the code a repin
+        brought, which the next *current* reads. The whole graph is read again only when it cannot be trusted, logged
+        as *current* logs it."""
+        return self._made_current(call, [practice_key])
+
+    def _made_current(self, call: ToolCall | None, practices: list[str] | None) -> GraphRebuilt | None:
+        rebuilt = self.graph.load_json(self._session.work_root, call, practices)
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt
+
+    def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
+        """Make change on the session's graph in place of reading again files, which the call has just written, as a
+        story map move moves the nodes it read from them (``GraphReads.changed_in_place``); whether change was made. Each
+        file stays placed at the fidelity it was, since change moves what the files hold, not the files."""
+        return self.graph.reads.changed_in_place(files, change)
+
+    def read_again(self, files: list[Path]) -> None:
+        """Read again exactly files, which the call has just written, into the session's graph (``Graph.refresh``),
+        waiting while another call changes the graph. *current* reads the graph as last held while another call changes
+        it, such as the Story UI's read every two seconds or the check after an edit, so a call that reads back what
+        it wrote reads these first, or it is answered the files as they were before it wrote them. No rule runs on
+        them: the call that wrote them shows no violations, and a validate runs the rules when a person asks."""
+        self.graph.reads.refresh([str(file) for file in files], apart=False, checks=False)
 
     def viewed(self, listed: list[str], node_filter: FilterRequest | None = None) -> FilterRequest | None:
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
@@ -185,7 +212,7 @@ class SessionGraph:
         if not listed or not practices:
             return None
         folder = self.graph.folder
-        paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
+        paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
         return {**chosen, "practices": practices, "paths": paths, "formats": formats}

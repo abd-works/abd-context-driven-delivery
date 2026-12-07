@@ -34,6 +34,9 @@ with description("a session's debug instructions, which the chat bar's debug but
     with it("should capture the server's health and the session's log first"):
         expect(self.prompt).to(contain("server-health.report"))
 
+    with it("should tell the page that showed the failure each stage of its fix"):
+        expect([stage in self.prompt for stage in ("failure-fix.report", "state fixing", "root_cause", "fixed", "reload", "reinstall")]).to(equal([True] * 6))
+
     with it("should write what it captured to a debug report in the session's folder"):
         expect(self.prompt).to(contain("session.write_file"))
 

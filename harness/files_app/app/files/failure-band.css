@@ -16,3 +16,9 @@
 .failure-fix-note { margin-top: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); }
 .failure-fix.is-sent .failure-fix-note { color: var(--success); }
 .failure-fix.is-not_sent .failure-fix-note { color: var(--warning); }
+/* Once the chat has it: yellow while it fixes, green once fixed, with the root cause it found. */
+.failure-fix.is-fix-fixing { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.failure-fix.is-fix-fixed { border-color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.failure-fix-stage { margin-top: var(--space-xs); display: flex; flex-direction: column; gap: var(--space-2xs); align-items: flex-start; }
+.failure-fix-stage-said { font-weight: 600; }
+.failure-fix-root-cause, .failure-fix-stage-note { font-size: var(--text-xs); }

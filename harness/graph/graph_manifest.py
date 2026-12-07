@@ -1,8 +1,10 @@
 """GraphManifest. What a saved graph was made from, kept inside its ``graph.json`` beside the practices so the two can
 never disagree (CDR 0005 §2): the graph key, the file key, and the git key.
 
-- The **graph key** names the saved shape, a fingerprint of the code that made the graph, each practice with the folder
-  it was read from, and the pattern overlays applied. Any difference means the whole graph is made again, and says why.
+- The **graph key** names the saved shape, each practice with the folder it was read from, and the pattern overlays
+  applied. Any difference means the whole graph is made again, and says why. The code that made the graph is not in it:
+  a cdd server restarted onto other code, as a repin restarts it, holds the saved graph as it is, its rule results with
+  it, and reads again only the files whose content changed on disk.
 - The **file key** keeps, for every file a full read of the graph reads (each practice's ``candidate_files``), its path
   from the project, its size, its modification time in nanoseconds, and a blake2b-128 hash of its bytes.
 - The **git key** keeps the hashes of the checkout's ``HEAD`` and ``index``, and the commit HEAD names, so a checkout,
@@ -18,36 +20,18 @@ from __future__ import annotations
 
 import hashlib
 import os
-import sys
-import threading
 import time
-from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import Any, Iterable
 
 from harness.git.git_facts import GitFolder
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
-from harness.graph.imported_modules import ImportedModules
-
-if TYPE_CHECKING:
-    from harness.guidance.guidance import PracticeGuidance
 
 # A content hash is blake2b with a 16-byte (128-bit) digest, written as hex.
 _HASH_DIGEST_BYTES = 16
 # A file whose modification time falls within this of the last check is hashed again whatever its size and time say:
 # it may have changed again within the same clock tick the check read it in.
 RACY_WINDOW_NS = 2_000_000_000
-# Folders of a code package that hold nothing a graph build runs or reads: caches, installed packages, the inputs specs
-# read, the examples story tests import (with the session and app code those examples import in turn), and the web app
-# a package serves, its pages, styles and built bundle, which a repin rebuilds though the graph never reads them.
-_UNBUILT_CODE_FOLDERS = frozenset({"__pycache__", "node_modules", "_examples", "fixtures", "examples", "app", "dist"})
-# Files of a code package a graph build never runs: compiled caches and specs.
-_UNBUILT_CODE_ENDINGS = (".pyc", "_spec.py")
-# The folder Python finds this project's own packages in (``harness``, ``cdd_guidance``, ``space``, ``tools``).
-_CODE_ROOT = Path(__file__).resolve().parents[2]
-# The fingerprint this process took of each set of code folders, taken once (``CodeFingerprint.of_code``).
-_TAKEN: dict[tuple[Path, ...], CodeFingerprint] = {}
-_TAKEN_LOCK = threading.Lock()
 
 
 class GraphManifestUnreadable(ValueError):
@@ -171,6 +155,19 @@ class FileKey:
         removed = [name for name in self._states if name not in states]
         return FileCheck(changed, added, removed, FileKey(self._project, states, checked_ns))
 
+    def changed_among(self, files: Iterable[Path]) -> list[str]:
+        """Each of files, by its path from the project, whose content is not what this key keeps, or that the key does
+        not keep, hashing only those whose size or time changed: what a graph reading only files must read again. A file
+        the key keeps outside files is not looked at, so it stays as kept until a check of every file."""
+        found: list[str] = []
+        for path in files:
+            name = self._name_of(Path(path))
+            kept = self._states.get(name)
+            state = self._state_now(Path(path), kept, every=False)
+            if state is not None and (kept is None or state.content_hash != kept.content_hash):
+                found.append(name)
+        return sorted(set(found))
+
     def read_again(self, files: Iterable[Path]) -> FileKey:
         """This key after the graph read files again outside a check, as a refresh of the files an action wrote reads
         them: each file it keeps that is still there hashed now, before the read, and each that is gone left out. A file
@@ -247,66 +244,6 @@ class GitKey:
         return hash(tuple(self.record.values()))
 
 
-class CodeFingerprint:
-    """The code a graph is made with, as one content hash: every file of the folders that hold it (the graph's own code,
-    each held practice's package, and the package of each overlay it reads: each applied pattern, and each supplement
-    its practices hold, such as TDD, which applies whatever patterns are chosen), and every module of the project's own
-    packages those folders' code imports, followed through what each of those imports in turn, such as the shared
-    source readers and the guidance code. Every file a build may run or read is in it, the prose its violations are
-    written from among them; caches, installed packages, specs, the inputs and examples tests read, and the web apps the
-    packages serve are not, so a repin that changes only a page, a style or a bundle keeps the saved graph. A process takes the
-    fingerprint of its code once (``of_code``): the code it runs does not change while it runs."""
-
-    def __init__(self, folders: list[Path], code_root: Path) -> None:
-        self._folders = sorted({Path(folder).resolve() for folder in folders})
-        self._code_root = Path(code_root).resolve()
-
-    @classmethod
-    def of_code(cls, practices: Iterable[PracticeGuidance], overlays: Iterable[PracticeGuidance]) -> CodeFingerprint:
-        """The fingerprint of the graph's code, its practices' packages, the packages of the patterns and supplements
-        whose overlays it reads, and the code they import: taken once in this process for each set of packages."""
-        packages = [Path(sys.modules[type(guidance).__module__].__file__).parent for guidance in [*practices, *overlays]]
-        folders = tuple(sorted({Path(folder).resolve() for folder in [Path(__file__).parent, *packages]}))
-        with _TAKEN_LOCK:
-            taken = _TAKEN.get(folders)
-            if taken is None:
-                taken = _TAKEN[folders] = cls(list(folders), _CODE_ROOT)
-            return taken
-
-    @property
-    def folders(self) -> list[Path]:
-        return list(self._folders)
-
-    @cached_property
-    def files(self) -> list[Path]:
-        """Every file in the fingerprint: each built file of its folders, and each module their code imports."""
-        built = [path for folder in self._folders for path in self._built_files(folder)]
-        imported = ImportedModules(self._code_root).of_files(path for path in built if path.suffix == ".py")
-        return sorted({*built, *(path for path in imported if not path.name.endswith(_UNBUILT_CODE_ENDINGS))})
-
-    @cached_property
-    def digest(self) -> str:
-        """The hash of every file's path, from the code's root, and its content, in a fixed order."""
-        digest = hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)
-        for path in self.files:
-            digest.update(f"{self._name_of(path)}\0{content_hash(path)}\n".encode("utf-8"))
-        return digest.hexdigest()
-
-    def _name_of(self, path: Path) -> str:
-        """path from the code's root, so the same code checked out in another folder has the same fingerprint."""
-        try:
-            return path.relative_to(self._code_root).as_posix()
-        except ValueError:
-            return path.as_posix()
-
-    def _built_files(self, folder: Path) -> list[Path]:
-        found: list[Path] = []
-        for dirpath, dirnames, filenames in os.walk(folder):
-            dirnames[:] = [name for name in dirnames if name not in _UNBUILT_CODE_FOLDERS and not name.startswith(".")]
-            found.extend(Path(dirpath) / name for name in filenames if not name.endswith(_UNBUILT_CODE_ENDINGS))
-        return found
-
-
 def _read_from(root: Path, folders: list[Path]) -> str:
     """Where a practice is read from, as a graph's key names it: its root, and the folders under it the read keeps to."""
     named = Path(root).resolve().as_posix()
@@ -314,40 +251,39 @@ def _read_from(root: Path, folders: list[Path]) -> str:
 
 
 class GraphKey:
-    """What makes a saved graph the graph this code would make: the shape it was saved in, the
-    fingerprint of the code that made it, each practice by key with the folder it was read from, and the overlays
-    applied. A key that differs gives the reasons the whole graph is made again."""
+    """What makes a saved graph the graph a full read would make now: the shape it was saved in, each practice by key
+    with the folder it was read from, and the overlays applied. A key whose shape, practices, roots or overlays differ
+    gives the reasons the whole graph is made again. The code that made the graph is not part of it: a saved graph and
+    the rule results in it stand after a repin onto other code, and a reader change every saved node must meet raises
+    the saved shape instead."""
 
-    def __init__(self, shape: int, code: str, practices: dict[str, str], overlays: list[str]) -> None:
+    def __init__(self, shape: int, practices: dict[str, str], overlays: list[str]) -> None:
         self.shape = shape
-        self.code = code
         self.practices = dict(practices)
         self.overlays = list(overlays)
 
     @classmethod
-    def now(cls, shape: int, practice_roots: dict[str, Path], overlays: list[str], code: CodeFingerprint, folders_read: dict[str, list[Path]] | None = None) -> GraphKey:
-        """The key of a graph made now in shape, of the practices read from practice_roots, with overlays, by code; a
+    def now(cls, shape: int, practice_roots: dict[str, Path], overlays: list[str], folders_read: dict[str, list[Path]] | None = None) -> GraphKey:
+        """The key of a graph made now in shape, of the practices read from practice_roots, with overlays; a
         practice of folders_read is read only under its folders there, so a graph read under others is another graph."""
         under = folders_read or {}
         roots = {key: _read_from(root, under.get(key, [])) for key, root in practice_roots.items()}
-        return cls(shape, code.digest, roots, overlays)
+        return cls(shape, roots, overlays)
 
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> GraphKey:
         practices = {str(key): str(root) for key, root in dict(record["practices"]).items()}
-        return cls(int(record["shape"]), str(record["code"]), practices, [str(overlay) for overlay in record["overlays"]])
+        return cls(int(record["shape"]), practices, [str(overlay) for overlay in record["overlays"]])
 
     @property
     def record(self) -> dict[str, Any]:
-        return {"shape": self.shape, "code": self.code, "practices": dict(sorted(self.practices.items())), "overlays": list(self.overlays)}
+        return {"shape": self.shape, "practices": dict(sorted(self.practices.items())), "overlays": list(self.overlays)}
 
     def differences_from(self, saved: GraphKey) -> list[str]:
         """Each reason the graph saved under saved is not the graph this key names; none when the two agree."""
         reasons = []
         if saved.shape != self.shape:
             reasons.append(f"the saved graph is in shape {saved.shape}, not {self.shape}")
-        if saved.code != self.code:
-            reasons.append("the saved graph was made by other code")
         if set(saved.practices) != set(self.practices):
             reasons.append(f"the saved graph holds {self._listed(sorted(saved.practices), 'practice')}, not {self._listed(sorted(self.practices), 'practice')}")
         reasons.extend(
@@ -365,8 +301,8 @@ class GraphKey:
 
 class ManifestCheck:
     """What a check of a manifest found: why the whole graph is made again (``rebuilt``), when it is; the files changed,
-    added and removed, unless the graph keys differ and no file was checked; and the manifest as the files are now, which
-    the graph saves once it has read them."""
+    added and removed, unless the graph keys differ and no file was checked; and the manifest as the files are now,
+    which the graph saves once it has read them."""
 
     def __init__(self, rebuilt: GraphRebuilt | None, files: FileCheck | None, manifest: GraphManifest | None) -> None:
         self.rebuilt = rebuilt
@@ -429,7 +365,8 @@ class GraphManifest:
         git_key = GitKey.of_checkout(self.project)
         every = not self._hashed_since_open or git_key != self.git_key
         found = self.file_key.checked(files, every)
-        return ManifestCheck(self._rebuilt_for(found), found, GraphManifest(self.project, graph_key, found.key, git_key, True))
+        manifest = GraphManifest(self.project, graph_key, found.key, git_key, True)
+        return ManifestCheck(self._rebuilt_for(found), found, manifest)
 
     def _rebuilt_for(self, found: FileCheck) -> GraphRebuilt | None:
         """A whole rebuild when more than a quarter of the files the graph reads now changed, were added or were

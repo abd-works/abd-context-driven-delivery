@@ -1,0 +1,33 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T04:32:08.478276+00:00",
+  "prompts": [
+    {
+      "id": "7aae992413a6",
+      "text": "Stories story map fidelity in Discovery for graph-fixes",
+      "steps": [
+        {
+          "text": "Run Generate for stories-story-map in session graph-fixes and read its rules",
+          "state": "done"
+        },
+        {
+          "text": "Find the stories this ticket added or changed from graph-fixes commits and queue cards",
+          "state": "done"
+        },
+        {
+          "text": "Write them into .context/story-map.md with the story map edit tools, keeping the user's moves",
+          "state": "pending"
+        },
+        {
+          "text": "Validate the story map and fix findings until it passes",
+          "state": "pending"
+        },
+        {
+          "text": "Commit only my hunks and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ]
+}

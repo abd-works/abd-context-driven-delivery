@@ -1,0 +1,56 @@
+{
+  "chat": "ab679c82-9535-4498-8f6d-40c6c663797b",
+  "taken_off": "2026-12-07T02:22:45.957909+00:00",
+  "prompts": [
+    {
+      "id": "8b1bb8632ddb",
+      "text": "Story map v2 review done: copy v2 over the originals (story-map and thin-slice, md and drawio), remove the v2 files",
+      "steps": [
+        {
+          "text": "Copy v2 over the originals",
+          "state": "done"
+        },
+        {
+          "text": "Point links back, remove version notes",
+          "state": "done"
+        },
+        {
+          "text": "Remove the v2 files",
+          "state": "done"
+        },
+        {
+          "text": "Check Story UI, commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "fc96d615525f",
+      "text": "Story UI: dragging a story from Unassigned onto an increment adds it to that increment on release",
+      "steps": [
+        {
+          "text": "Reproduce the drop doing nothing",
+          "state": "done"
+        },
+        {
+          "text": "Find the slow-save cause and fix",
+          "state": "done"
+        },
+        {
+          "text": "Spec, commit, push, repin",
+          "state": "done"
+        },
+        {
+          "text": "Check the drop in the browser",
+          "state": "done"
+        },
+        {
+          "text": "Chat bar failure line goes yellow and green",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

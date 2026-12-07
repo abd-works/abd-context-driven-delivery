@@ -1,0 +1,151 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "23f3d91c4a2e",
+      "text": "Story UI: moving a story to an increment fails with StoryMapEditRefused (\"saving would rewrite .context/story-map.md beyond the edit: the edit changes more than its nodes' own lines\", shown after epic.remove); make the edit save.",
+      "steps": [
+        {
+          "text": "Moves, removes and adds save on a file its format does not write back (merged)",
+          "state": "done"
+        },
+        {
+          "text": "An edit right after another keeps both; epic moves save",
+          "state": "done"
+        },
+        {
+          "text": "Redo the person's refused edits and delete List Nodes By Folder",
+          "state": "done"
+        },
+        {
+          "text": "A page's failure goes to its chat to fix without a Fix press; commit, push, repin",
+          "state": "done"
+        },
+        {
+          "text": "app.open answers a Story UI link naming the chat that asked, so its failures reach that chat",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "c536b1b314ab",
+      "text": "Story map: move the stories for filtering and grouping graph elements in a file into Content Viewer (Read Files In Content Viewer); List Nodes By Folder stays in File Explorer. Move them in .context/story-map.md, re-render and re-outline story-map.drawio and thin-slice.drawio, commit and push.",
+      "steps": [
+        {
+          "text": "Get the person's choice of epic",
+          "state": "done"
+        },
+        {
+          "text": "Find filtering and folding stories under List Files In File Explorer (none remain)",
+          "state": "done"
+        },
+        {
+          "text": "Report: nothing to move, no drawings re-rendered",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "b519bfcd0175",
+      "text": "Story UI: buttons at the left of each row of epics or sub-epics fold, unfold, expand and collapse that whole row",
+      "steps": [
+        {
+          "text": "Find how a row of epics is drawn and how a card folds and expands",
+          "state": "done"
+        },
+        {
+          "text": "Write the failing spec for the row buttons",
+          "state": "done"
+        },
+        {
+          "text": "Add the row buttons at the left of each row, reusing the card fold state",
+          "state": "done"
+        },
+        {
+          "text": "Run the app specs and tsc",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "781b570148b4",
+      "text": "Story UI saves fast: a thin-slice-only edit (increment add/remove story) refreshes only the increments, not every Stories file; a story-map edit only that map's nodes after. Today each edit takes about 60 s because the save reads the map back through the graph and StoriesReading.read_with re-reads every Stories file, plus the TDD overlay and rule checks.",
+      "steps": [
+        {
+          "text": "Profile a thin-slice edit save on a copy of this repo's story map, thin slice and story_tests",
+          "state": "in_progress"
+        },
+        {
+          "text": "Write the failing spec: a thin-slice edit refreshes only the increments, still refused when not read back",
+          "state": "pending"
+        },
+        {
+          "text": "Refresh only what the edit changed (increments for a thin-slice edit, the map's nodes for a map edit)",
+          "state": "pending"
+        },
+        {
+          "text": "Run story_map_edits_spec, graph specs and the heavy through-graph spec",
+          "state": "pending"
+        },
+        {
+          "text": "Time add-story again and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "e36b6ff8c69b",
+      "text": "Story UI: a story width box sets the width of every story card, and the width shown now becomes the default",
+      "steps": [
+        {
+          "text": "Find the story card's width now",
+          "state": "done"
+        },
+        {
+          "text": "Write the failing spec for the story width box",
+          "state": "done"
+        },
+        {
+          "text": "Add the story width box, its default the width cards show now",
+          "state": "done"
+        },
+        {
+          "text": "Run the app specs and tsc",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "167f0af41d40",
+      "text": "Story UI: adding a story with the story + button saves the new story",
+      "steps": [
+        {
+          "text": "Find the failure the + button gives (no StoryNode ep-r6f5n9: identities given in memory, lost when a repin restarted the server)",
+          "state": "done"
+        },
+        {
+          "text": "Write a failing spec: a restarted server gives the identities a page already shows",
+          "state": "done"
+        },
+        {
+          "text": "Keep the given identities in the cdd home's unsaved-identities.json",
+          "state": "done"
+        },
+        {
+          "text": "Commit c4b5a396b, push, repin (live on dev with 1e70233d3)",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 // Send A Failure To Be Fixed, as the page shows it: what Python answers for a failure (its causes and its fix command)
 // is proved by tools/error_display/failure_spec.py, and the page on its real server by
 // story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/send-failure-to-be-fixed.story.ui_e2e_spec.py.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { SessionFileData } from '@cdd/space/session/session'
@@ -22,10 +24,13 @@ const NO_HEADING = '.context/domain-model.md has no heading #cart'
 class FakeFilesServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = []
   isChatConnected = true
+  // The stage the chat has reported of its fix, as failure-fix.of answers it; none until the chat reports one.
+  reportedFix: Record<string, string> = { state: '', root_cause: '', note: '' }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
     if (path === '/failure/describe') return { failure: body.failure, context: body.context, kind: body.kind, causes: body.kind ? CAUSES : [], fix_command: FIX_COMMAND } as Result
+    if (path === '/failure-fix/of') return { failure: body.failure, ...this.reportedFix } as Result
     if (path.endsWith('/send') && !this.isChatConnected) throw new Error(`the chat ${CHECKOUT_CHAT} is not connected`)
     return null
   }
@@ -92,6 +97,40 @@ describe('a failure the Files app shows', () => {
 
     it('should say the fix was sent', async () => {
       expect((await fixed()).shown.fix).toBe('sent')
+    })
+
+    describe('that the chat reports fixing, with the root cause it found', () => {
+      afterEach(() => vi.useRealTimers())
+
+      async function reported(fix: Record<string, string>) {
+        vi.useFakeTimers()
+        const opened = await fixed()
+        opened.server.reportedFix = fix
+        await vi.advanceTimersByTimeAsync(FIX_READ_MS)
+        return opened.store.state.failures[0]!.reported
+      }
+
+      it('should show the chat is fixing it', async () => {
+        expect((await reported({ state: 'fixing', root_cause: 'The file was renamed', note: '' }))?.state).toBe('fixing')
+      })
+
+      it('should show the root cause the chat found', async () => {
+        expect((await reported({ state: 'fixing', root_cause: 'The file was renamed', note: '' }))?.root_cause).toBe('The file was renamed')
+      })
+
+      describe('and then reports the page must be reloaded', () => {
+        it('should show the page must be reloaded to get the fix', async () => {
+          expect((await reported({ state: 'reload', root_cause: 'The file was renamed', note: '' }))?.state).toBe('reload')
+        })
+
+        it('should stop reading how the fix has come', async () => {
+          vi.useFakeTimers()
+          const opened = await fixed()
+          opened.server.reportedFix = { state: 'reload', root_cause: '', note: '' }
+          await vi.advanceTimersByTimeAsync(FIX_READ_MS * 3)
+          expect(opened.server.posts.filter(post => post.path === '/failure-fix/of')).toHaveLength(1)
+        })
+      })
     })
 
     describe('while the repository puts fixes in the prompt to edit', () => {

@@ -70,6 +70,9 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
     # How long a start waits for the server to answer, and a stop for its process to end.
     START_SECONDS: float = 60
     STOP_SECONDS: float = 10
+    # How long a process holding the port, which did not answer the first ask, is given to answer before it is taken
+    # for hung and stopped: a server busy on a long call answers late, and stopping it loses all it holds.
+    BUSY_SECONDS: float = 15
 
     def __init__(self, port: ExclusivePort, log: CappedLogFile) -> None:
         self._port = port
@@ -135,10 +138,21 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
         running = self.running()
         return running.process if running is not None else self._port.holder()
 
+    def _answering_when_waited_for(self) -> RunningServer | None:
+        """The server answering on the port when given ``BUSY_SECONDS`` to answer; none when it does not, or when this
+        kind of server is not asked again."""
+        return None
+
     def _started(self) -> RunningServer:
-        """Start the server, holding the start lock, once nothing answers: a process still holding the port without
-        answering, such as a hung server, is stopped first, since the new server could never claim the port past it."""
+        """Start the server, holding the start lock, once nothing answers: a process still holding the port is given
+        ``BUSY_SECONDS`` to answer, since a server busy on a long call answers late, and left running when it does; one
+        that still does not answer, such as a hung server, is stopped first, since the new server could never claim
+        the port past it."""
         holder = self._port.holder()
+        busy = self._answering_when_waited_for() if holder is not None else None
+        if busy is not None:
+            self.log.write_line(f"left {self}, pid {busy.pid} on port {self.port}, running: it answered once given {self.BUSY_SECONDS:g} seconds")
+            return busy
         if holder is not None:
             self._stopped(holder, "it held the port without answering")
         why = "nothing answered on its port" if holder is None else "the process holding its port did not answer"

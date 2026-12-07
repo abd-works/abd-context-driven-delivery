@@ -1,0 +1,58 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:40:55.038728+00:00",
+  "prompts": [
+    {
+      "id": "9374603a6c8e",
+      "text": "Make a sub-epic move in the Story UI keep every heading: moving Arrange Swim Lanes under Customize Board deleted two sub-epic trees from story-map.md",
+      "steps": [
+        {
+          "text": "Read what went (git show e937a1501^ vs e937a1501) and the server log's epic.move_before failure: Customize Board Workflow and Work Tickets In Swim Lanes were lost before the logged call, which failed because ep-tmcpl7 was already gone",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced on a copy of the restored map: moving Work Tickets In Swim Lanes (ep-tmcpl7) before its own Arrange Swim Lanes (ep-yikkbj) answered and took 14 headings off the file; Arrange Swim Lanes moved under Customize Board Workflow keeps them all",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: an epic moved before a sub-epic of its own is refused, naming both, and the file stays as it was",
+          "state": "done"
+        },
+        {
+          "text": "StoryNode.move_before refuses a node under the node moved; green, story_map_edits_spec 183/183; copy of the real map keeps every heading",
+          "state": "done"
+        },
+        {
+          "text": "Committed 1905129f6 and reported (Sparky)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "ca5a02099a41",
+      "text": "Treat every Story UI failure the same way, server down included: show Retry and Fix with AI Chat, send it to this chat, and recover on its own once the server is back",
+      "steps": [
+        {
+          "text": "List every way the Story UI can fail: a failed load or two-second read (server down or restarting) shows only Dismiss, no Retry, and stays after the server is back; a save refused because no server answered has Retry but is never repeated by itself; a failure told the chat once is never sent again in the page's life, so a later server-down never reaches the chat; the Story UI makes no window-sync call of its own (its two-second read keeps it current)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a server-down load and read show Retry and Fix with AI Chat, go to the chat, and clear by themselves once the server answers; a save refused while the server was down is saved by itself once it answers; a server-down met again after recovering is sent to the chat again",
+          "state": "done"
+        },
+        {
+          "text": "One failure path for every failure (the band and StoryMapApi.post's resend from c4942323f); green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt): 5084708dd",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    }
+  ]
+}

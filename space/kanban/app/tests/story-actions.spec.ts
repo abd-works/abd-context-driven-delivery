@@ -43,7 +43,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
 })
 
 test.afterAll(() => {
-  chat.stop()
+  chat.close()
 })
 
 test.beforeEach(async ({ page }) => {

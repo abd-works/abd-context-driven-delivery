@@ -1,0 +1,122 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:17:06.018003+00:00",
+  "prompts": [
+    {
+      "id": "37b1f6022747",
+      "text": "Keep every dropped node in the Story UI where it was dropped until its own save answers, even while another is dragged, and make a story move save in seconds on the real map",
+      "steps": [
+        {
+          "text": "Run the moves end-to-end test again and find why each scenario fails",
+          "state": "done"
+        },
+        {
+          "text": "Fix the test or the code until two quick moves both save, each in seconds",
+          "state": "done"
+        },
+        {
+          "text": "Find what still makes a move slow on the real stack and cut it (drawings, story file reads, first show)",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs, the unit tier in the background, and the e2e test again; commit my own changes",
+          "state": "done"
+        },
+        {
+          "text": "Make every story map edit tool (new story, edit description) write only the node changed, answer fast, and return the edited node, after checking what the Story UI needs",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] [interruption] An epic move saves slowly: it changes only story-map.md, so it should write just the epic's lines (MovedLines.moved) and save in seconds, like a story move; find what else it reads or writes and cut it",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Every move (epic, sub-epic, story, increment, a story to another increment) shows on the page at once and writes only its own lines; description edits moved to Nova",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "5e539c2c092d",
+      "text": "Write an end-to-end test of moving epics, sub-epics and stories in the Story UI, through the real cdd server to the story map files",
+      "steps": [
+        {
+          "text": "Find the Story UI's e2e test setup",
+          "state": "done"
+        },
+        {
+          "text": "Write the e2e test: drag an epic, a sub-epic, a story within a row, a story to another row, and a story to another increment, two in a row each",
+          "state": "done"
+        },
+        {
+          "text": "Run it against a throwaway project and fix what fails",
+          "state": "done"
+        },
+        {
+          "text": "Commit, ship to the dev lane",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "ee6cc57e175f",
+      "text": "Show a Retry button on every refused Story UI save, not only one refused because the map changed since it was shown",
+      "steps": [
+        {
+          "text": "Read how the page decides when the failure band offers Retry (StoryMapChangedSinceShown) and what retry repeats",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first: a move, rename, create, delete and description edit refused for another reason shows Retry, and Retry reads the map again and repeats the edit (red)",
+          "state": "done"
+        },
+        {
+          "text": "Offer Retry for every refused save (green), keeping the one automatic repeat for StoryMapChangedSinceShown",
+          "state": "done"
+        },
+        {
+          "text": "Run the story-map client specs and tsc",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card ee6cc57e175f)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "8eac84bb5863",
+      "text": "Draw a sub-epic's own sub-epics under it in the Story UI: Steer Ticket Sessions shows as an empty column while its sub-epics (Open Ticket Sessions and the rest) sit beside it in the same row",
+      "steps": [
+        {
+          "text": "Find why: EpicOnPage.lanes flattens every nested sub-epic into one row, so Steer Ticket Sessions got 2 empty columns with its sub-epics beside it",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: its sub-epics in the row under it, it spans their columns, their stories under them, folding it hides them (3 of 4 failed for the right reason)",
+          "state": "done"
+        },
+        {
+          "text": "Fix the layout: a parent sub-epic spans its sub-epics; one row of sub-epics per level, rows below moved down; folded parent hides its sub-epics; nested lanes scroll with the cards",
+          "state": "done"
+        },
+        {
+          "text": "4 of 4 green; tsc clean; all 144 client specs pass",
+          "state": "done"
+        },
+        {
+          "text": "Committed 64030c5c6 and reported (Rivet)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    }
+  ]
+}

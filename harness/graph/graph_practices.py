@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -47,6 +48,11 @@ class GraphPractices:  # id:cl-t1ropl
         # What switches the practices on for the graph's views: the session the graph works for, which holds every
         # practice it has in the graph and shows those switched on; none for a graph no session holds, which shows all.
         self.switched_on_by: SwitchedOn | None = None
+        # The practices whose explorer trees are rebuilt but not yet placed (``rebuild_trees``), placed when a node's
+        # place is read; a call reading one waits while another places them.
+        self._trees_to_place: dict[str, PracticeGuidance] = {}
+        self._placing_trees = False
+        self._trees_lock = threading.RLock()
         # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
         # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).
         self.places_trees = True
@@ -153,12 +159,33 @@ class GraphPractices:  # id:cl-t1ropl
 
     def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:
         """Rebuild the explorer tree of each open practice, or of those of changed only, as a refresh names those whose
-        nodes or edges it changed: a tree is placed from its practice's nodes and edges alone. A graph that places no
-        trees rebuilds none."""
+        nodes or edges it changed: a tree is placed from its practice's nodes and edges alone. The trees are placed the
+        first time a node's place in one is read (``place_trees``), not now: a graph held from its saved file answers
+        the Story UI's first show, which reads no tree, without placing every practice's tree first. A graph that places
+        no trees rebuilds none."""
         if not self.places_trees:
             return
-        for practice in self.opened.values() if changed is None else changed:
-            practice.reading.in_graph.root.tree.rebuild()
+        with self._trees_lock:
+            for practice in self.opened.values() if changed is None else changed:
+                self._trees_to_place[practice.key] = practice
+
+    def place_trees(self) -> None:
+        """Place the explorer tree of each practice rebuilt since the trees were last placed, in the order they were
+        rebuilt, while no node is read from them: a call reading a node's place waits for the trees another call is
+        placing. A practice closed since is left, since no node of it is read."""
+        if not self._trees_to_place and not self._placing_trees:
+            return
+        with self._trees_lock:
+            pending, self._trees_to_place = self._trees_to_place, {}
+            if not pending:
+                return
+            self._placing_trees = True
+            try:
+                for key, practice in pending.items():
+                    if self.opened.get(key) is practice:
+                        practice.reading.in_graph.root.tree.rebuild()
+            finally:
+                self._placing_trees = False
 
     def _opened(self, practice: PracticeGuidance) -> PracticeGuidance:
         """practice, opened in the graph on the folder it last loaded the first time it is asked for: the practice whose

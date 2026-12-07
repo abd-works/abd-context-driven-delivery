@@ -464,6 +464,11 @@ with description("a call that holds its server thread past the budget"):
             async def both():
                 await self.calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")), STARTED_SECONDS, None)
                 await self.calls.run(_chat_call(), BUDGET_SECONDS, None)
+                # The budget is counted from when the chat's call starts on its thread, which a loaded machine may
+                # start late, so the spec waits for both calls to start first.
+                with anyio.fail_after(LONG_SECONDS):
+                    while self.work.starts < 2:
+                        await anyio.sleep(0.001)
                 await anyio.sleep(BUDGET_SECONDS * 3)
                 self.work.released.set()
                 await _until_every_run_ended(self.calls)

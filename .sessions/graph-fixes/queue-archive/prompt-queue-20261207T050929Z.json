@@ -1,0 +1,340 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "37b1f6022747",
+      "text": "Keep every dropped node in the Story UI where it was dropped until its own save answers, even while another is dragged, and make a story move save in seconds on the real map",
+      "steps": [
+        {
+          "text": "Run the moves end-to-end test again and find why each scenario fails",
+          "state": "done"
+        },
+        {
+          "text": "Fix the test or the code until two quick moves both save, each in seconds",
+          "state": "done"
+        },
+        {
+          "text": "Find what still makes a move slow on the real stack and cut it (drawings, story file reads, first show)",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs, the unit tier in the background, and the e2e test again; commit my own changes",
+          "state": "pending"
+        },
+        {
+          "text": "Make every story map edit tool (new story, edit description) write only the node changed, answer fast, and return the edited node, after checking what the Story UI needs",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "5e539c2c092d",
+      "text": "Write an end-to-end test of moving epics, sub-epics and stories in the Story UI, through the real cdd server to the story map files",
+      "steps": [
+        {
+          "text": "Find the Story UI's e2e test setup",
+          "state": "done"
+        },
+        {
+          "text": "Write the e2e test: drag an epic, a sub-epic, a story within a row, a story to another row, and a story to another increment, two in a row each",
+          "state": "done"
+        },
+        {
+          "text": "Run it against a throwaway project and fix what fails",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit, ship to the dev lane",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "8c4f4cd7570e",
+      "text": "Finish the increments-only save for thin slice edits",
+      "steps": [
+        {
+          "text": "Read the increment save path (add_story/remove_story, write_increments) and the failed e2e run",
+          "state": "done"
+        },
+        {
+          "text": "Find why View Book dropped back on Browse is not in the thin slice again (a call shown before the first drop saved edits a stale map and writes nothing)",
+          "state": "done"
+        },
+        {
+          "text": "Make the increment save write only the changed bullet lines of the thin slice as it is now (DeliveredLines), test first",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs and the 'another increment' e2e scenario (passes three times)",
+          "state": "done"
+        },
+        {
+          "text": "Commit my own changes (1d1031ed0) and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "6a41e2fdfc0b",
+      "text": "Keep the knowledge graph cached when the Files app switches to the knowledge graph view, instead of reloading it",
+      "steps": [
+        {
+          "text": "Compare origin/main with graph-fixes for Files app and graph cache commits",
+          "state": "done"
+        },
+        {
+          "text": "Find what reads the graph again on a view switch: the page asks once; the server's node filter checked every node against every listed file (98 s on the held graph)",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec red (2.3 s for 400 files), then the filter holds the listed files as a set, and the checkout's root is found once per list (paths_named): passes 3 of 3",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the change pass; the unit tier's 24 over-budget files go to Bolt's 21cb17ccfa9b",
+          "state": "done"
+        },
+        {
+          "text": "Committed 5c1a2a647 (Rivet)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "a21609dfffc1",
+      "text": "Wrap sub-epic names in the Story UI, and let a person set the width of a collapsed sub-epic",
+      "steps": [
+        {
+          "text": "Read the Story UI page, its width handle and the sub-epic rendering",
+          "state": "done"
+        },
+        {
+          "text": "Client specs: a folded sub-epic's edge sets its width (already worked), and unfolding spreads it over its stories again (failed first)",
+          "state": "done"
+        },
+        {
+          "text": "Keep folded widths apart from open widths in useFoldsAndWidths; epic and sub-epic names in a text area that wraps (workspace.css)",
+          "state": "done"
+        },
+        {
+          "text": "Check both in the real Story UI page; run the client specs, the Story UI Playwright spec and the unit tier",
+          "state": "done"
+        },
+        {
+          "text": "Commit my own hunks and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "730125bcb345",
+      "text": "Stop a story renamed right after a save missing its scenarios file: the map is shown before the graph holds the identities just written, so the story gets a new identity",
+      "steps": [
+        {
+          "text": "Make the failure happen on demand: 9 of 9 on a copy of 1d1031ed0",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause: the server took a worker's changed node without its new identity (PracticeRestore._take)",
+          "state": "done"
+        },
+        {
+          "text": "Fixed by Sparky's 229e189f4 (_take takes a changed identity, saved_graph_spec examples); no second fix",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec 8 of 8 on current HEAD; shipped to the dev lane in 5746d6282",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "7e16f4a9b6ef",
+      "text": "Give a refused Story UI save a Retry option: a move refused because another edit changed the story map since it was shown is shown again and repeated",
+      "steps": [
+        {
+          "text": "Find where the Story UI draws a refused save's failure band and what it knows of the edit it tried",
+          "state": "done"
+        },
+        {
+          "text": "Python: the refusal is its own declared failure, StoryMapChangedSinceShown (a StoryMapEditRefused), so the page tells it apart by name, spec first",
+          "state": "done"
+        },
+        {
+          "text": "Client specs first: such a refused edit is shown again and repeated once by itself; refused again, the band offers Retry, which reads the map again and repeats it",
+          "state": "done"
+        },
+        {
+          "text": "Check it in the real Story UI (Playwright scenario: a move while another edit changes the file); run the client specs, the stories Python specs and the Story UI Playwright spec",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit my own hunks and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    },
+    {
+      "id": "a962304144bd",
+      "text": "Keep the knowledge graph in a file, so a cdd server that restarts loads it from the file and reads again only the files changed since, instead of reading the whole working copy",
+      "steps": [
+        {
+          "text": "Read graph_reads, session_graph, the graph's JSON save/load and their .context cards; time the first Story UI show after a restart (before)",
+          "state": "done"
+        },
+        {
+          "text": "Keep the graph in a cache file: load it on start, read again only files changed since, write it after each read or change; refuse an unparseable file by name and read whole",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec: restart on an unchanged copy answers from the file; a changed file is read again; a broken cache file is refused and the graph read whole",
+          "state": "done"
+        },
+        {
+          "text": "Real run after: restart the server and time the first show; unit tier in the background; fix what fails",
+          "state": "pending"
+        },
+        {
+          "text": "Update the module .context cards, commit (no push), report with times and guardrail answers",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Put the file cache on the base knowledge graph class itself (its own cache and load methods), so every graph and every view gets it, not one reader or one app",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Never throw the graph file away after a repin: a server on new code keeps the saved graph and reads again only the files changed since",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Cog"
+    },
+    {
+      "id": "21cb17ccfa9b",
+      "text": "Get the unit tier passing on graph-fixes: fix every failing example, the over-budget ones made fast or moved to a heavy spec",
+      "steps": [
+        {
+          "text": "Run scripts/test.ps1 -Suite unit in the foreground and list every failing file (16: 15 over budget, 1 fold wait at 150.4 ms of 150)",
+          "state": "done"
+        },
+        {
+          "text": "Run each failing file alone with the budget guard: all pass; only two examples over the budget on every run, the rest shift from run to run with the machine's load",
+          "state": "done"
+        },
+        {
+          "text": "Fix the two: session file managers resolve roots only when they change; the copy rename moved to its own context (d5c2487cd)",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier again until it passes; commit only my own hunks, no push",
+          "state": "in_progress"
+        },
+        {
+          "text": "Report to main with SendMessage: commits, fixes, final unit result, guardrails",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "359712e8a55f",
+      "text": "Make the Story UI's Delete button remove the node: today pressing it does nothing",
+      "steps": [
+        {
+          "text": "Reproduce the Delete press and find where it stops (view, client api, server route, domain remove)",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing test first at the layer that owns the break",
+          "state": "pending"
+        },
+        {
+          "text": "Fix: Delete removes the node from the map and its files; a refused delete shows its failure band",
+          "state": "pending"
+        },
+        {
+          "text": "Check in the real Story UI (Playwright, port 8809); run the change's specs, unit tier in background",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "cbee88f647b2",
+      "text": "Stop a name typed into a story card in the Story UI coming out backwards: each key goes in before the last one instead of after it",
+      "steps": [
+        {
+          "text": "Reproduce it in the real Story UI: type a new name into a story card and watch where the cursor lands after each key",
+          "state": "pending"
+        },
+        {
+          "text": "Client spec first: typing a name into a story card, an epic and a sub-epic keeps every key in the order typed (fails today)",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the name field so the cursor stays where the person is typing (check 6efeb8eb0's name text area and the save on each key)",
+          "state": "pending"
+        },
+        {
+          "text": "Check it in the real Story UI; run the client specs and the Story UI Playwright spec",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The cause the person sees: the cursor keeps jumping to the start of the line after each key",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Pixel"
+    },
+    {
+      "id": "dc329f474284",
+      "text": "Remember which epics and sub-epics are collapsed or expanded in the Story UI when the page is refreshed",
+      "steps": [
+        {
+          "text": "Read how useFoldsAndWidths holds folds and widths (React state only; the theme is the one setting kept in the browser's local storage)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first: folds survive a refresh, per story map file, keyed by id mark (3 failed for the right reason)",
+          "state": "done"
+        },
+        {
+          "text": "Keep folds per story map file in the browser's local storage inside useFoldsAndWidths (useFoldsKept); 112 client specs pass, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Check in the real Story UI with a real refresh; run the Story UI Playwright spec",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card dc329f474284)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    }
+  ]
+}

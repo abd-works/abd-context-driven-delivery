@@ -1,0 +1,29 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:55:01.534906+00:00",
+  "prompts": [
+    {
+      "id": "0df98913ad37",
+      "text": "Open the Story UI after a repin from the saved graph, reading again only the story practice's own files that changed (story map, thin slice, story tests), never the code a repin brings",
+      "steps": [
+        {
+          "text": "Time a Story UI reload after a repin that changed only code (Python, TypeScript) on a copy of this repository; list every file the show reads again and every rule it runs",
+          "state": "pending"
+        },
+        {
+          "text": "Spec red: a show after code-only changes reads no file again and saves no graph; a changed story-map.md or thin-slice.md is read again alone",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the show so it refreshes only the files of the practice it draws; code files are read when a code view or validate asks for them; green",
+          "state": "pending"
+        },
+        {
+          "text": "Time again; commit own hunks and report (Dash)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    }
+  ]
+}

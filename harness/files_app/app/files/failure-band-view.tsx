@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+import { FIX_STAGES_SAID } from '@cdd/cdd-page-failures'
+
 import type { ShownFailure } from './failure-fixes'
 import type { FilesPage } from './files-page'
 import './failure-band.css'
@@ -22,11 +24,13 @@ export function FailureBandView({ page }: { page: FilesPage }) {
 const FIX_LABELS: Record<ShownFailure['fix'], string> = { not_asked: 'Fix', asking: 'Sending…', sent: 'Sent to fix', not_sent: 'Fix again' }
 
 // One failure with its Fix: what failed, unless the page's problem line already says it, the context it failed in, and,
-// once Fix is pressed, the causes to check first and whether the fix reached the chat.
+// once Fix is pressed, the causes to check first and whether the fix reached the chat; once it did, yellow while the chat
+// fixes it, with the root cause it found, and green once fixed, saying to reload or install again when that is needed.
 function FailureFixView({ page, shown }: { page: FilesPage; shown: ShownFailure }) {
   const fixes = page.notices.fixes
+  const stage = shown.reported?.state ?? ''
   return (
-    <li className={`failure-fix is-${shown.fix}`}>
+    <li className={`failure-fix is-${shown.fix}${stage ? ` is-fix-${stage === 'fixing' ? 'fixing' : 'fixed'}` : ''}`} data-fix={stage || 'none'}>
       <div className="failure-fix-line">
         <span className="failure-fix-said">
           {shown.isOnProblemLine ? null : <span className="failure-fix-failure">{shown.failure}</span>}
@@ -41,6 +45,7 @@ function FailureFixView({ page, shown }: { page: FilesPage; shown: ShownFailure 
       </div>
       {shown.described ? <FailureCausesView shown={shown} /> : null}
       {shown.note ? <p className="failure-fix-note" role="status">{shown.note}</p> : null}
+      {shown.reported ? <FixStageView shown={shown} /> : null}
     </li>
   )
 }
@@ -61,6 +66,20 @@ function FailureCausesView({ shown }: { shown: ShownFailure }) {
         <summary>{shown.fix === 'sent' ? 'What was sent to the chat' : 'What goes to the chat'}</summary>
         <pre>{described.fix_command}</pre>
       </details>
+    </div>
+  )
+}
+
+// The stage the chat reports of its fix: what it is doing or what the person does to get the fix, the root cause it
+// found, and anything else it said, such as the command to install with.
+function FixStageView({ shown }: { shown: ShownFailure }) {
+  const reported = shown.reported!
+  return (
+    <div className="failure-fix-stage" role="status">
+      <p className="failure-fix-stage-said">{FIX_STAGES_SAID[reported.state]}</p>
+      {reported.root_cause ? <p className="failure-fix-root-cause">Root cause: {reported.root_cause}</p> : null}
+      {reported.note ? <p className="failure-fix-stage-note">{reported.note}</p> : null}
+      {reported.state === 'reload' ? <button type="button" className="failure-fix-button" onClick={() => location.reload()}>Reload</button> : null}
     </div>
   )
 }

@@ -62,11 +62,11 @@ Pass the file under repair and the violation (a rule name or a report path) by p
 
 ## `actions/iterate`
 
-*Iterate* builds the formal artifacts in short cycles: a few grill questions, then only the slice of the deliverable those answers unlocked, validated, with one fix pass and the person's feedback before the next questions. `iterate.iterate(guidance)` (slash `/iterate`) runs the cycles for each listed Guidance; `iterate.mark_iterate_round` records that a round's generate-validate-fix step is due.
+*Iterate* builds the formal artifacts by the same process as *Sketch*, and runs the sketch's own recipe to do it: a shell at the Scaffold's detail in every listed Guidance at once, then one theme at a time, three or four grill questions, those answers written in, validated with one fix pass, and the sketch's review gate before the next theme. The one difference is where the work is written: each fidelity's own output files in the session's format, not a sketch file. `iterate.iterate(guidance)` (slash `/iterate`) runs it for each listed Guidance.
 
 - **Purpose:** Deliver a large artifact in small agreed slices instead of one unreviewed dump.
-- **Seam (terms):** Iterate, `iterate.iterate`, `iterate.mark_iterate_round`
-- **Uses:** `cdd_guidance/actions/grill_context` (*GrillContext*, which generates each slice), `harness/guidance_actions` (*GuidanceAction*, *GuidanceArg*), `harness/agent_tools`, `harness/installation`, `harness/mcp`
+- **Seam (terms):** Iterate, `iterate.iterate`
+- **Uses:** `cdd_guidance/actions/sketch` (*Sketch*, whose recipe each round follows), `harness/guidance_actions` (*GuidanceAction*, *GuidanceArg*), `harness/agent_tools`, `harness/installation`, `harness/mcp`
 
 **Constraint.**
 

@@ -15,6 +15,9 @@ const RUN_FOLDER = process.env.BOARD_SURFACE_TMP ?? tmpdir()
 const CHATS_FOLDER = join(RUN_FOLDER, 'cdd-board-surface-chats')
 // The chats' transcripts are read from <CLAUDE_CONFIG_DIR>/projects, so the specs' Claude folder is a folder of their own.
 const CLAUDE_CONFIG = join(RUN_FOLDER, 'cdd-board-surface-claude')
+// The chats open in Claude Code are read from <CLAUDE_CONFIG_DIR>/sessions, where a spec's fake chat records itself as
+// open (FakeChat), so the cdd server the run installs and the specs' workers name the same folder.
+process.env.CLAUDE_CONFIG_DIR = CLAUDE_CONFIG
 // A command left waiting by an earlier run would reach this run's chat, so each run starts with no chats.
 rmSync(CHATS_FOLDER, { recursive: true, force: true })
 // The run's cdd server keeps each new chat's link in this file instead of opening the Claude app, which would start a real
@@ -41,7 +44,9 @@ export default defineConfig({
   globalTeardown: './test-utils/behavior-test/stop-run-cdd-home.ts',
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 900 } },
   webServer: {
-    command: 'npx tsx test-utils/fixture-repo.ts && npm run build && npx tsx packages/session-board/serve.ts',
+    // The board serves the Story UI from the stories app's own build, so it is built too: else every story-ui run tests
+    // whichever Story UI was last built by hand.
+    command: 'npx tsx test-utils/fixture-repo.ts && npm run build && npm --prefix ../../../cdd_guidance/practices/stories/app run build && npx tsx packages/session-board/serve.ts',
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
     timeout: 120_000,

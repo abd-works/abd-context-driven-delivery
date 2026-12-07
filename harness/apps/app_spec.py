@@ -8,11 +8,14 @@ import shutil
 import socket
 import tempfile
 from pathlib import Path
+from urllib.parse import urlencode
 
 from expects import be_a, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe
+from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
 
 
@@ -176,12 +179,30 @@ with description("an app installed again") as self:
             expect(self.npm_calls()).to(equal([]))
 
         with it("should open without running npm"):
-            self.app.open()
+            self.app.open(call=ToolCall())
             expect(self.npm_calls()).to(equal([]))
 
         with it("should leave its running server running when opened, starting no other"):
-            self.app.open()
+            self.app.open(call=ToolCall())
             expect(self.server.starts).to(equal(0))
+
+        # A page sends its failures only to the chat its link names, so an app an agent opens for the person links that
+        # chat and the project it works on, as the chat bar's own link does.
+        with context("by a chat"):
+            with before.each:
+                self.chat = "ab679c82-9535-4498-8f6d-40c6c663797b"
+                self.call = ToolCall(project=self.folder, request=ToolRequest(ChatPointer(self.chat)))
+
+            with it("should answer a link naming the chat and the project"):
+                expect(self.app.open(call=self.call).url).to(equal(f"http://127.0.0.1:{self.server.ports[0]}/?{urlencode({'project': str(self.folder.resolve()), 'chat': self.chat})}"))
+
+            with it("should leave the registered app's own link naming no chat"):
+                self.app.open(call=self.call)
+                expect(self.app.url).to(equal(f"http://127.0.0.1:{self.server.ports[0]}/"))
+
+        with context("by a call that names no chat or project"):
+            with it("should answer the page's own link"):
+                expect(self.app.open(call=ToolCall()).url).to(equal(f"http://127.0.0.1:{self.server.ports[0]}/"))
 
         # An agent that opens the app through MCP has no chat bar to start its server, so a board an install or a
         # restart left stopped would stay down.
@@ -190,7 +211,7 @@ with description("an app installed again") as self:
                 self.server.is_running = False
 
             with it("should start its server when opened"):
-                self.app.open()
+                self.app.open(call=ToolCall())
                 expect(self.app.status).to(equal(AppStatus.RUNNING))
 
     with context("whose package file changed"):
@@ -207,7 +228,7 @@ with description("an app installed again") as self:
     with context("whose source changed"):
         with it("should build its page again when it is opened"):
             (self.folder / "main.tsx").write_text("export const changed = 1", encoding="utf-8")
-            self.app.open()
+            self.app.open(call=ToolCall())
             expect(self.npm_calls()).to(equal(["run", "build"]))
 
         with it("should build its page again without installing its packages"):

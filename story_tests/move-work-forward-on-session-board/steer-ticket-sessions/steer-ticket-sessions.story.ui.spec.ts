@@ -258,7 +258,7 @@ test.describe('with a chat connected', () => {
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
   test.beforeEach(async ({ page }) => {
     chat.isBusy = false

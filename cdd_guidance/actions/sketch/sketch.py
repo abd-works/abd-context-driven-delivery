@@ -39,6 +39,14 @@ class Sketch(GuidanceAction):  # id:cl-cj77qs
         """The generate the agreed sketch becomes the formal artifact through, working on what this sketch lists."""
         return self._inside(Generate)
 
+    def _scope_text(self, guidance: WorkedGuidance) -> str:
+        """The scoping questions of one listed guidance, read from the Scope section of the fidelity this sketch works at
+        on it, which are asked and confirmed before its shell is written; empty for text guidance and a fidelity with
+        none. The recipe reads the text returned."""
+        if isinstance(guidance, str) or not guidance.scope:
+            return ""
+        return guidance.scope
+
     def _sketch_text(self, guidance: WorkedGuidance) -> str:
         """What sketching one listed guidance asks for, read from the fidelity this sketch works at on it: its Scaffold
         section, which is the shell's level of detail, and its practice's sketch template, which is the notation; text
@@ -114,8 +122,9 @@ class Sketch(GuidanceAction):  # id:cl-cj77qs
     @skill
     @agent_instructions
     def sketch(self, guidance: GuidanceArg) -> str:
-        """Confirm views only when the user did not already name them. Write a high-level shell in one integrated sketch file, one section per practice. The shell's level of detail is that fidelity's Scaffold section; the notation is the practice sketch template. Then ask which theme to start. Ask three or four questions from that fidelity's Sketch section, then sketch those answers into the existing sections. Practice Rules apply after those answers, not to the shell. The reply includes these sketch instructions, each practice's sketch template, and each practice's rules."""
+        """Ask the scoping questions first: each listed guidance's Scope section, a few at a time, until you know what the work is trying to accomplish, where it starts, from whose point of view, what is new against what already exists, and which areas it touches. Then say back in plain English what you understood, in a few sentences with no names you invented, and wait for the person's yes before writing anything, because a shell written without that context has to be thrown away. Confirm views only when the user did not already name them. Write a high-level shell in one integrated sketch file, one section per practice. The shell's level of detail is that fidelity's Scaffold section; the notation is the practice sketch template. Then ask which theme to start. Ask three or four questions from that fidelity's Sketch section, then sketch those answers into the existing sections. Practice Rules apply after those answers, not to the shell. The reply includes these sketch instructions, each practice's sketch template, and each practice's rules."""
         self._work_on(guidance)
+        self.work.each(self._scope_text)
         "save_sketch the shell in the same turn it is written. After three or four grill answers, sketch the theme into that same file, save_sketch again, then review_sketch. Do not ask the next theme until that review confirms the sketch."
         "Carry forward every mistake named in review. Correct the sketch. Do not regenerate as if those mistakes never happened."
         "hurry-keeps-the-questions: when the person asks to hurry, to go faster, or to just proceed with the sketch, ask fewer, sharper questions, one or two per theme with your recommendation first, never none, because their answers are what make the sketch better than a guess. Stop asking only when they say plainly to stop and decide for them, and then mark each line you decided alone as `? assumed`, so the next review sees what nobody agreed."

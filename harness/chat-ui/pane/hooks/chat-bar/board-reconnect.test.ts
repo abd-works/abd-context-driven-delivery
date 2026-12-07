@@ -1,7 +1,8 @@
 // (S) Claude Code --> Ask The Chat To Reconnect To CDD
 // When the chat bar's board read keeps failing after a chat opens, the bar sends the chat a prompt of its own with the
-// steps to reconnect to cdd, so nobody has to notice the red line and press Fix. It sends one prompt for each outage:
-// the reads that follow the prompt's own turn fail too, and must not send another.
+// steps to reconnect to cdd, so nobody has to notice the red line and press Fix. It sends one prompt at most every ten
+// minutes: the reads that follow the prompt's own turn fail too, and must not send another, even when a read in between
+// answers.
 import { expect, test } from 'claude-code/testing'
 
 // Seed: the folder the chat works in.
@@ -15,7 +16,7 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 
 /** A chat in FOLDER whose board.overview fails until answersFrom reads have been made, and then answers; every other cdd
  * tool fails. The opening retries run at once. Answers the prompts the bar sent. */
-function chatWhoseBoardFails(on: TestOn, answersFrom = Infinity, failure = NO_SERVER) {
+function chatWhoseBoardFails(on: TestOn, answersFrom = Infinity, failure = NO_SERVER, answersAt: number[] = []) {
   const submitted: string[] = []
   const stored: Record<string, { value: unknown; version: number }> = {}
   let boardReads = 0
@@ -32,7 +33,7 @@ function chatWhoseBoardFails(on: TestOn, answersFrom = Infinity, failure = NO_SE
     const tool = (e as { tool: string }).tool
     if (tool === 'board.overview') {
       boardReads += 1
-      if (boardReads >= answersFrom) return { value: { content: [{ type: 'text', text: JSON.stringify({ sessions: [] }) }] } }
+      if (boardReads >= answersFrom || answersAt.includes(boardReads)) return { value: { content: [{ type: 'text', text: JSON.stringify({ sessions: [] }) }] } }
       return { value: { content: [{ type: 'text', text: failure }], isError: true } }
     }
     return { value: { content: [{ type: 'text', text: NO_SERVER }], isError: true } }
@@ -109,4 +110,23 @@ test('a board the server will not read while it waits to restart sends no prompt
   await readsMade(boardReadCount, OPENING_READS)
 
   expect(submitted).toEqual([])
+})
+
+// Seed: the reads of a cdd server that answers some calls and not others (chat bar, 2026-12-07): the bar asked the chat to
+// reconnect after every turn, each read that answered between them clearing the mark that it had asked, so the chat ran
+// one reconnect turn after another and never stopped.
+const FINISHED_TURN = { answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as const
+
+test('a board that answers once between failing turns does not ask the chat to reconnect again', async ($, on) => {
+  const { submitted, boardReadCount } = chatWhoseBoardFails(on, Infinity, NO_SERVER, [OPENING_READS + 1])
+  on('turn.complete', () => ({ text: 'Done.' }))
+
+  await start($)
+  await readsMade(boardReadCount, OPENING_READS)
+  for (const turn of [1, 2, 3]) {
+    await $.turn.complete({ ...FINISHED_TURN, turnId: `t${turn}` })
+    await readsMade(boardReadCount, OPENING_READS + turn)
+  }
+
+  expect(submitted.length).toBe(1)
 })

@@ -12,10 +12,12 @@ import time
 from enum import Enum
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlencode
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import long_call, mcp
@@ -23,6 +25,10 @@ from harness.mcp.server_lanes import ServerLane
 from harness.process.process import ExclusivePort, ProcessNotStopped
 
 _HOST = "127.0.0.1"
+# What a page's link names the project it shows and the chat it sends its failures to by, as every page reads them
+# (PROJECT_QUERY and CHAT_QUERY in harness/installation/templates/typescript/cdd-shared.ts).
+PROJECT_QUERY = "project"
+CHAT_QUERY = "chat"
 # A server listening on this machine takes a connection at once: the system completes it, not the server.
 PROBE_SECONDS = 0.05
 # npm install fetches packages, so it gets most of the ten minutes a call may take; a build takes the same.
@@ -413,6 +419,13 @@ class AppPage:
         self.server = server
         self.path = path
 
+    def linked_for(self, call: ToolCall) -> AppPage:
+        """This page as a link for the chat that made call: naming the project it works on (``project``) and the chat
+        itself (``chat``), so the page shows that project and sends its failures to that chat; this page itself for a
+        call that names neither. The chat bar sets both again in the link it builds from it, replacing, not adding."""
+        query = {name: value for name, value in ((PROJECT_QUERY, str(call.project or "")), (CHAT_QUERY, call.chat_id)) if value}
+        return AppPage(self.server, f"{self.path}?{urlencode(query)}") if query else self
+
 
 class StoppedAppServers:
     """The app servers an install stopped so it could replace the code they serve, each with the labels of the apps it
@@ -494,6 +507,7 @@ class App:  # id:cl-uo28u3
         self.package = package
         self.folder = package.folder
         self._server = page.server
+        self._page = page
         self.page = page.path
 
     def register(self) -> App:
@@ -538,16 +552,18 @@ class App:  # id:cl-uo28u3
 
     @mcp
     @agent_tool
-    def open(self) -> App:
+    def open(self, *, call: ToolCall) -> App:
         """Ready the app to open beside the chat: install it again when anything its install reads has changed, and
         restart its server when one runs, so it serves the new code; start its server when none runs, so an app an
-        install or a restart left stopped answers whoever opens it, a chat bar or an agent; then answer it with its url
-        and its server. An unchanged app opens with no npm."""
+        install or a restart left stopped answers whoever opens it, a chat bar or an agent; then answer it with its
+        server and a url naming the chat that called and the project it works on, so the page sends its failures to that
+        chat. The registered app keeps its own url: the answer is this app on the call's page. An unchanged app opens
+        with no npm."""
         if not self.package.is_current:
             self.install()
             self._server.restart()
         self._server.start()
-        return self
+        return App(self.label, self.package, self._page.linked_for(call))
 
     @long_call
     @mcp

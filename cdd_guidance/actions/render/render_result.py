@@ -42,11 +42,13 @@ DECIDE_EACH = (
 # both, and db_write refuses an op on a document the store holds without the version it was read at.
 SEND_BATCHES = (
     "Send each batch as one db_write call of the claude-artifacts tools, in order, one call at a time: a batch holds at "
-    "most 50 ops, each already in db_write's shape, op, path and data. Before each call, read the version of every "
-    "document its ops name with db_get, the op's path on the board's slug (get_artifact gives the slug from the "
-    "board's address), or with db_list of the board and elements collections, which gives every version in fewer "
-    "calls; give each op on a document that exists that version as ifVersion, and leave ifVersion out for a document "
-    "that does not exist. A call refused for a changed version writes nothing: read its documents again and resend it."
+    "most 50 ops, each already in db_write's shape, op, path, data and ifVersion. When the board holds documents a "
+    "batch pins no version to, or people may have changed it since the file was published, read the board instead: "
+    "db_list its board and elements collections, save what db_list answered as it came to a file in the session's "
+    "folder, and call board_writes with this file and that one; it answers the batches against the board as it is, "
+    "each write to a document the board holds pinned with its ifVersion and a moved element updated with its x and y "
+    "alone. Send those, never ops you build yourself. A call refused for a changed version writes nothing: read the "
+    "board again, call board_writes again and resend."
 )
 # What a whiteboard render whose file was never published tells the agent: the render ends with the board in Claude.
 PUBLISH_NEW_BOARD = (

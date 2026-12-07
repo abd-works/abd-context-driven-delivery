@@ -1,42 +1,34 @@
-"""Iterate on formal generate output through a grill loop with validate + one fix pass.
+"""Iterate the formal artifacts through the same process as sketch.
 
-Iterate is a standalone action: for each listed guidance it grills, then generates the slice the answers unlocked.
+Iterate is a standalone action: it runs the sketch's recipe for each listed guidance, writing each round in the
+fidelity's own format rather than in a sketch file.
 """
 from __future__ import annotations
 
-from cdd_guidance.actions.grill_context.grill_context import GrillContext
+from cdd_guidance.actions.sketch.sketch import Sketch
 from harness.guidance_actions import GuidanceArg, GuidanceAction
 from harness.guidance.action_catalogue import TAKES_FORMATS, on_stage
-from harness.agent_tools import agent_instructions, agent_toolset, instructions, tools
-from harness.agent_tools.agent_tools import agent_tool
+from harness.agent_tools import agent_instructions, agent_toolset, instructions
 from harness.installation.files import skill
 from harness.mcp.mcp_annotations import mcp
 
 @agent_toolset
 class Iterate(GuidanceAction):  # id:cl-jbvdty
-    """Iterate formal generate output with scanners - tiny grilled slices only; never dump a whole artifact in one cycle."""
-
-    @mcp
-    @agent_tool
-    def mark_iterate_round(self) -> str:
-        """Record that an iterate round's show/validate/fix step is due (no I/O).
-        Call only after 2-3 grill answers that unlock ONE small slice - never as a prelude to dumping the whole artifact."""
-        return "iterate-round"
+    """Iterate the formal artifacts through the same process as sketch, one theme at a time."""
 
     @on_stage(3, TAKES_FORMATS)
     @mcp
     @skill
     @agent_instructions
     def iterate(self, guidance: GuidanceArg) -> str:
-        """Grill the plan with grill: ask short framed questions and wait for answers. After each small batch of answers, generate or revise only the final deliverable slice those answers unlocked, validate it, apply one fix pass, and get user feedback before asking more. Work in short cycles until the deliverables are agreed. Do not dump the whole product in one cycle, and do not sketch — iterate the formal artifacts."""
+        """Iterate runs the same process as sketch, written in the fidelity's own format instead of a sketch file: the shell at the detail of each listed guidance's Scaffold section, written in every listed guidance in the same turn (the story map and the module map together) into the whole artifact the person is iterating, such as the project's story map, not a separate file, then rendered and published to that artifact's board so the person sees the shell where they already look, then the question of which theme to start, then three or four grill questions on that theme, then those answers written into the same artifacts, which are validated with one fix pass before the review gate. Do not dump the whole product in one cycle. Where the sketch instructions below say the sketch file, save_sketch or the sketch template, read: each listed guidance's own output files, written with generate at the session's format, and that fidelity's template."""
         self._work_on(guidance)
         self.log_running("iterate")
-        instructions(self._grill().grill)
-        "After each slice is generated, validated and fixed once, call mark_iterate_round, show the slice, and get feedback before the next grill question."
-        tools(self.mark_iterate_round)
-        return "Iterate complete; generate instructions applied."
+        instructions(self._sketch().sketch)
+        "After each theme is written, validate each listed guidance on the files it changed and apply one fix pass, then review_sketch on those files before the next theme."
+        return "Iterate complete; sketch process applied to the formal artifacts."
 
-    def _grill(self) -> GrillContext:
-        """The grill each cycle runs, which ends in the generate of the slice its answers unlocked: started inside this
-        iterate, so it works on what the iterate lists."""
-        return self._inside(GrillContext)
+    def _sketch(self) -> Sketch:
+        """The sketch whose process each round follows: started inside this iterate, so it works on what the iterate
+        lists."""
+        return self._inside(Sketch)

@@ -69,3 +69,21 @@ class HostingDemo:
         """Keep a call running long enough for a client to cancel it."""
         time.sleep(seconds)
         return seconds
+
+
+@agent_toolset
+class SlowToMake:
+    """A toolset that takes seconds to make, as one that reads a large project does, so a spec can ask the server
+    something while a chat's first call makes its project's toolsets."""
+
+    MAKE_SECONDS = 5
+
+    def __init__(self) -> None:
+        time.sleep(self.MAKE_SECONDS)
+        super().__init__()
+
+    @mcp
+    @agent_tool
+    def is_made(self) -> bool:
+        """Say the toolset was made."""
+        return True

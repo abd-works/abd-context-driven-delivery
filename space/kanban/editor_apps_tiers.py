@@ -92,7 +92,7 @@ class DomainTier:
             ports=ports,
             apps=apps,
             chat=chat,
-            open_app=lambda label: chat.opened(data_of(App.load(label).open()), report),
+            open_app=lambda label: chat.opened(data_of(App.load(label).open(call=ToolCall(project=project))), report),
             report=report,
         )
 

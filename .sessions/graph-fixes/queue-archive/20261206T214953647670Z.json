@@ -1,0 +1,52 @@
+{
+  "chat": "ab679c82-9535-4498-8f6d-40c6c663797b",
+  "taken_off": "2026-12-06T21:49:53.647670+00:00",
+  "prompts": [
+    {
+      "id": "738671b1bdac",
+      "text": "Failure bands show the AI's fix as it happens: yellow while the AI diagnoses and fixes, with the root cause it found; green once working, or a message to reload or reinstall when needed; in the Story UI and the Files app",
+      "steps": [
+        {
+          "text": "Record the chat's fix stages through failure-fix.report",
+          "state": "done"
+        },
+        {
+          "text": "Yellow fixing band with the root cause",
+          "state": "done"
+        },
+        {
+          "text": "Green fixed band, with reload or reinstall",
+          "state": "done"
+        },
+        {
+          "text": "Same states on the Files app page",
+          "state": "done"
+        },
+        {
+          "text": "Specs, browser check, commit, push, repin dev",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "790277b8f5f4",
+      "text": "Story UI: increment names stay at the left edge while scrolling sideways, shown whole",
+      "steps": [
+        {
+          "text": "Keep increment names sticky at the left edge",
+          "state": "done"
+        },
+        {
+          "text": "Show each increment name whole",
+          "state": "done"
+        },
+        {
+          "text": "Specs, browser check, commit, push, repin",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -17,9 +17,10 @@ from expects import equal, have_len, be_true, be_false, expect, raise_error
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryType
 from cdd_guidance.practices.stories.model.story_map import Increment
 from cdd_guidance.practices.stories.model.story_map import Scenario
-from cdd_guidance.practices.stories.model.diagram_story_map import DiagramEpic, DiagramEpic
+from cdd_guidance.practices.stories.model.diagram_story_map import DiagramEpic, DiagramStory
 from cdd_guidance.practices.stories.model.drawio.nodes import (
     DrawIOEpic,
+    DrawIOIncrement,
     DrawIOStory,
     DrawIOStoryMap,
     DrawIOEpic,
@@ -156,6 +157,24 @@ with description("a DrawIO Story Map") as self:
 
         with it("should place the story in its epic's column"):
             expect(self.stories).to(have_len(1))
+
+    with context("rendering the thin-slice view with a later increment that retires a story the first one delivers"):
+        with before.each:
+            self.source = DrawIOStoryMapFixture().with_4_epics_and_3_epics_and_1_story()
+            stories = {story.name: story for story in self.source.descendants.stories()}
+            self.source.increments.append(Increment("Built", 1, [stories["Story 1.1.1"], stories["Story 1.2.1"]]))
+            change = Increment("Change", 2, [stories["Story 1.3.1"]])
+            change.retires = [stories["Story 1.1.1"]]
+            self.source.increments.append(change)
+            cells = ET.fromstring(self.source.save_thin_slice()).findall(".//mxCell")
+            self.fills = {c.attrib["value"]: c.attrib["style"].split("fillColor=")[1].split(";")[0]
+                          for c in cells if c.attrib.get("style", "").startswith("increment-story;")}
+
+        with it("should fill the retired story's card in the retired colour"):
+            expect(self.fills["Story 1.1.1"]).to(equal(DrawIOIncrement.retired_fill))
+
+        with it("should fill every other card as a story"):
+            expect({self.fills["Story 1.2.1"], self.fills["Story 1.3.1"]}).to(equal({DiagramStory.fill}))
 
     with context("rendering the thin-slice view with one story name in two sub-epics"):
         with before.each:

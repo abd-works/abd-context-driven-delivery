@@ -26,6 +26,8 @@ export const LINE_QUERY = 'line'
 export const ANCHOR_QUERY = 'anchor'
 export const FILES_QUERY = 'files'
 export const FIDELITY_QUERY = 'fidelity'
+// Which window of the Files app the link opens: the File Explorer alone, the Content Viewer alone, or both, as one page.
+export const WINDOW_QUERY = 'window'
 
 export const isDrawio = (path: string): boolean => path.toLowerCase().endsWith('.drawio')
 // A whiteboard file, which the page draws on a canvas rather than showing its text.

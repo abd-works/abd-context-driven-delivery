@@ -182,6 +182,30 @@ with description("a whiteboard") as self:
         with it("should write nothing for an element that did not change"):
             expect("elements/story.a1" in self.by_key).to(equal(False))
 
+    with context("with the board read from its store as db_list answers it"):
+        with before.each:
+            on_board = board_of_two_cards()
+            lines = ['<untrusted-document-ab12>', json.dumps({"data": {"v": 1, "title": "Orders", "order": on_board.order}, "id": "meta", "version": 2})]
+            lines += [json.dumps({"data": element.record, "id": element.id, "version": 5}) for element in on_board.elements]
+            lines += ['</untrusted-document-ab12>']
+            self.read = Whiteboard.from_store_read("\n".join(lines))
+
+        with it("should hold every element the store holds, as its record"):
+            expect([element.id for element in self.read.elements]).to(equal(["story.a1", "story.b2", "arrow.ab"]))
+
+        with it("should pin a write to a document the store holds with the version it was read at"):
+            moved = board_of_two_cards(first_box=(300, 40, 60, 50))
+            expect(moved.batches(self.read)[0][1]).to(equal({"op": "update", "path": "elements/story.a1", "data": {"x": 300}, "ifVersion": 5}))
+
+        with it("should pin the meta to the version it was read at"):
+            expect(board_of_two_cards().batches(self.read)[0][0]["ifVersion"]).to(equal(2))
+
+        with it("should write nothing but the meta for a board that did not change"):
+            expect([entry["path"] for entry in board_of_two_cards().batches(self.read)[0]]).to(equal(["board/meta"]))
+
+        with it("should refuse a line that looks like a document and does not parse"):
+            expect(lambda: Whiteboard.from_store_read('{"data": {"x": ')).to(raise_error(UnreadableBoard))
+
     with context("with more writes than one store batch takes"):
         with it("should split the writes into batches of at most fifty"):
             board = Whiteboard("Orders")

@@ -1,0 +1,28 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T07:10:03.381214+00:00",
+  "prompts": [
+    {
+      "id": "e5a31b3c0cc7",
+      "text": "Open the Story UI after a repin from the saved graph, reading again only the story practice's own files that changed (story map, thin slice, story tests), never the code a repin brings",
+      "steps": [
+        {
+          "text": "Find why a reload reads code: the story map tools made the whole graph current, reading every changed file of every practice",
+          "state": "done"
+        },
+        {
+          "text": "Spec red, then fix: the story map makes current only the stories practice (current_of); 38/38, related specs green (95cabf376, pushed, repinned)",
+          "state": "done"
+        },
+        {
+          "text": "A warm open still takes over 10 s: find what it spends that on and cut it",
+          "state": "in_progress"
+        },
+        {
+          "text": "Time a reload after a code-only repin on the real map; mark done (lead)",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

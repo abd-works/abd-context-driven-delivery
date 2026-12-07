@@ -1,0 +1,29 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:46:04.853298+00:00",
+  "prompts": [
+    {
+      "id": "ae99143a2626",
+      "text": "Make the Story UI reload after a repin use the saved knowledge graph again: today it rebuilds instead of loading the cached graph",
+      "steps": [
+        {
+          "text": "Reproduce on the dev lane: repin, reload the Story UI, time the first show and read the server log for what was built or read again",
+          "state": "pending"
+        },
+        {
+          "text": "Find why the saved graph.json is not used (key changed, file left as .tmp, a commit marking files changed, the rules run again)",
+          "state": "pending"
+        },
+        {
+          "text": "Spec red, then fix so a reload after a repin loads the saved graph and reads only files whose content changed; green",
+          "state": "pending"
+        },
+        {
+          "text": "Time it again on the real repository; commit own hunks and report (Dash)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    }
+  ]
+}

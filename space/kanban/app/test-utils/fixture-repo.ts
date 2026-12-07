@@ -95,11 +95,14 @@ function commitAll(root: string): void {
 }
 
 // The sessions a run of specs changes go back to how they started, with no worktree or branch a click opened for a
-// ticket, and no violation a spec accepted on a report. The .git folder and the committed files stay.
+// ticket, and no violation a spec accepted on a report. The .git folder and the committed files stay. The story tests a
+// scenario copied in with this repository's real story map go too: the fixture holds none, and left there they make
+// the next scenario's first show read hundreds of files into the graph.
 export function resetSessions(root: string): void {
   removeWorktrees(root)
   removeTicketBranches(root)
   rmSync(join(root, '.context', ACCEPTED_VIOLATIONS_FILE), { force: true })
+  rmSync(join(root, 'story_tests'), { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_MILLISECONDS })
   rmSync(join(root, '.sessions'), { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_MILLISECONDS })
   writeSessions(root)
 }

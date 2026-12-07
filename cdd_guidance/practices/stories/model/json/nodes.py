@@ -30,12 +30,12 @@ nested, has the same shape; nested epics sit under ``epics``, as ``Epic.epics`` 
       ],
       "increments": [
         {"type": "Increment", "identity": "...", "name": "...", "sequential_order": 1, "outcome": "...",
-         "stories": [{"identity": "..."}], "decision_prompt": "...", "slicing_notes": "..."}
+         "stories": [{"identity": "..."}], "retires": [{"identity": "..."}], "decision_prompt": "...", "slicing_notes": "..."}
       ]
     }
 
 A step is ``{"type": "Step", "identity": "...", "keyword": "Given", "text": "...", "step_type": "given", "ands": [...]}``.
-An increment names each story it delivers by the story's identity; a story that carries none yet is named by its name
+An increment names each story it delivers, and each it retires, by the story's identity; a story that carries none yet is named by its name
 (``{"name": "..."}``), the only name a map whose identities were never given has. An epic or a story drawn from the
 knowledge graph keeps the links its node gave it under ``links`` (*NodeLinks*): ``{"entry": {"path": "...", "anchor":
 "...", "line": 3}, "file": {...}, "screens": [{"name": "...", "path": "..."}]}``.
@@ -161,13 +161,29 @@ class JsonBackground(Background):
         return background
 
 
+def _named(story: "Story") -> Dict[str, Any]:
+    """A story as an increment names it: by its identity, else by its name."""
+    return {"identity": story.identity} if story.identity else {"name": story.name}
+
+
+def _named_in(stories: List["Story"], items: List[Dict[str, Any]]) -> List["Story"]:
+    """The stories of stories each item names, by identity or by name; an item naming none is left out."""
+    found = [
+        next((story for story in stories if (story.identity == item["identity"] if item.get("identity") else story.name == item.get("name"))), None)
+        for item in items
+    ]
+    return [story for story in found if story is not None]
+
+
 class JsonIncrement(Increment):
     def as_record(self) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
             "name": self.name,
             "sequential_order": self.sequential_order,
-            "stories": [{"identity": story.identity} if story.identity else {"name": story.name} for story in self.stories],
+            "stories": [_named(story) for story in self.stories],
         }
+        if self.retires:
+            payload["retires"] = [_named(story) for story in self.retires]
         if self.outcome:
             payload["outcome"] = self.outcome
         if self.decision_prompt:
@@ -181,15 +197,12 @@ class JsonIncrement(Increment):
         """The increment a record lists, delivering story_map's own story for each identity it gives, or each name a
         story that carries no identity is given by."""
         stories = story_map.descendants.stories()
-        delivered = [
-            next((story for story in stories if (story.identity == item["identity"] if item.get("identity") else story.name == item.get("name"))), None)
-            for item in record.get("stories", [])
-        ]
         increment = cls(
             name=record["name"],
             sequential_order=int(record.get("sequential_order", 0)),
-            stories=[story for story in delivered if story is not None],
+            stories=_named_in(stories, record.get("stories", [])),
         )
+        increment.retires = _named_in(stories, record.get("retires", []))
         increment.outcome = str(record.get("outcome", "") or "")
         increment.decision_prompt = str(record.get("decision_prompt", "") or "")
         increment.slicing_notes = str(record.get("slicing_notes", "") or "")

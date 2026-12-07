@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Callable, Iterable, Iterator, Optio
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
+from harness.annotations.name import Name
 from harness.agent_tools.progress import report_progress
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
@@ -19,6 +20,7 @@ from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
+from harness.graph.file_texts import FileTexts
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -346,10 +348,36 @@ class Node:  # id:cl-kzcc2q
         self.source = source
         self.stage = ""
         self.data: NodeFacts = {}
-        self.children: list[Node] = []
-        self.parent: Node | None = None
+        # The node's place in its practice's explorer tree, placed when it is first read (``children``, ``parent``).
+        self._children: list[Node] = []
+        self._parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    @property
+    def children(self) -> list[Node]:
+        """The nodes the explorer tree places under the node, its practice's tree placed first when it is still to be."""
+        self._trees_placed()
+        return self._children
+
+    @children.setter
+    def children(self, children: list[Node]) -> None:
+        self._children = children
+
+    @property
+    def parent(self) -> Node | None:
+        """The node the explorer tree places the node under, its practice's tree placed first when it is still to be."""
+        self._trees_placed()
+        return self._parent
+
+    @parent.setter
+    def parent(self, parent: Node | None) -> None:
+        self._parent = parent
+
+    def _trees_placed(self) -> None:
+        graph = self.practice.reading.graph if self.practice is not None else None
+        if graph is not None:
+            graph.practices.place_trees()
 
     @property
     @data_field
@@ -377,6 +405,40 @@ class Node:  # id:cl-kzcc2q
         self.identity = identity
         if self.practice is not None and self.practice.reading.in_graph is not None:
             self.practice.reading.in_graph.hold_identity(self)
+
+    @property
+    def local_name(self) -> str:
+        """What names the node among its siblings: the kebab case of its name (``place-order``), else, when its schema
+        type says its nodes are named by their place (``named_by: place``), that type and its place among the
+        children its parent holds by the same kind of edge, counted from 1 (``step-2``), since a step's words change far
+        more often than it moves. The schema says so, not the parsed object, so a graph read back from ``graph.json``
+        names its nodes the same way."""
+        named_by = self.schema.declaring(self.type, "named_by") if self.practice is not None else None
+        if named_by is None or named_by.field("named_by") != "place":
+            return Name(self.name).kebab
+        edge = self.graph.edges.direct_edge(self)
+        siblings = [] if edge is None else [held.child for held in self.graph.edges.from_parent(edge.kind, edge.parent)]
+        place = next((index for index, sibling in enumerate(siblings, 1) if sibling is self), 1)
+        return f"{named_by.key}-{place}"
+
+    @property
+    def path(self) -> str:
+        """The node's full identity: the local name of each node from the top of its practice down to it, joined by
+        slashes (``sell-books/take-orders/place-order``), each level under the node its direct edge hangs it under, and
+        each in the folder its schema type names (``path: increments``). Worked out each time from the edges, so a
+        node renamed or moved is at its new path, and every node under it follows. The practice's root, and a node no
+        direct edge hangs under anything, start the path."""
+        levels: list[str] = []
+        node: Node | None = self
+        seen: set[int] = set()
+        while node is not None and id(node) not in seen:
+            seen.add(id(node))
+            folder = node.schema.declaring(node.type, "path") if node.practice is not None else None
+            levels.append(f"{folder.field('path')}/{node.local_name}" if folder is not None else node.local_name)
+            node = node.graph.edges.direct_parent(node) if node.practice is not None else None
+            if node is not None and node is node.practice.reading.in_graph.root:
+                break
+        return "/".join(reversed(levels))
 
     def set_fact(self, key: str, fact: FactValue) -> None:
         """Record one fact on this node for rules to read; facts save with the graph."""
@@ -555,6 +617,12 @@ class Node:  # id:cl-kzcc2q
         practice's reader found by a nearby line, such as a story's step, moves onto the lines that declare it."""
         self.source = Source.from_root(self.practice.reading.in_graph.source_root, location)
 
+    def written_span(self, lines: list[str]) -> tuple[int, int]:
+        """The first and last line it is written on in lines, its file's lines: its source's. A format whose node is
+        written on more lines than its reader names, such as a markdown heading with its description under it, says
+        so."""
+        return self.source.start_line, self.source.end_line
+
 class RelationshipGroup(Node):
     """The child the explorer tree makes under a node to hold the nodes its grouped and relationship edges of one kind
     lead to, named and typed for that kind, such as ``invokes``. It is told from a node its practice read by what it is,
@@ -590,8 +658,8 @@ class NodeTree:  # id:cl-um4cul
 
     def leave(self) -> None:
         """Take the node out of the explorer tree, so the next populate places it again from its practice's edges."""
-        self._node.children = []
-        self._node.parent = None
+        self._node._children = []
+        self._node._parent = None
         self._populated = False
 
     def rebuild(self) -> None:
@@ -625,9 +693,9 @@ class NodeTree:  # id:cl-um4cul
         children are still to place, which is true only the first time."""
         node = self._node
         if parent is not None:
-            parent.children.append(node)
-            if node.parent is None or (node.parent.is_group and not parent.is_group):
-                node.parent = parent
+            parent._children.append(node)
+            if node._parent is None or (node._parent.is_group and not parent.is_group):
+                node._parent = parent
         if self._populated:
             return False
         self._populated = True
@@ -680,8 +748,8 @@ class NodeTree:  # id:cl-um4cul
         holder = self._holder_named(kind)
         if holder is None:
             holder = RelationshipGroup(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
-            holder.parent = node
-            node.children.append(holder)
+            holder._parent = node
+            node._children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)
         return holder
 
@@ -1078,16 +1146,52 @@ class PracticeNodes:  # id:cl-0gopbs
             if node not in held:
                 held.append(node)
 
+    def node_at_path(self, path: str) -> Node | None:
+        """The practice's node at path (``Node.path``), matched exactly: the first held of those read from each file it
+        is written in, as ``node_with_identity`` answers; none when no node is there, or when two in one file are, since
+        two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
+        held = self.nodes_at_path(path)
+        files = [node.source.file if node.source is not None else "" for node in held]
+        return held[0] if held and len(files) == len(set(files)) else None
+
+    def nodes_at_path(self, path: str) -> list[Node]:
+        """Every node of the practice at path, in the order they were held: one node as each file it is written in reads
+        it, such as a story on the story map and in its scenarios file; none for a path no node is at."""
+        return list(self._by_path().get(path, []))
+
+    def duplicate_paths(self) -> dict[str, list[Node]]:
+        """Each path two or more of the practice's nodes read from one file are at, with those nodes in the order they
+        were held: siblings whose names have one kebab case, which nothing can tell apart by path. One node read from
+        two files is one node written twice, not a duplicate."""
+        found: dict[str, list[Node]] = {}
+        for path, held in self._by_path().items():
+            by_file: dict[str, list[Node]] = {}
+            for node in held:
+                by_file.setdefault(node.source.file if node.source is not None else "", []).append(node)
+            twins = [node for nodes in by_file.values() if len(nodes) > 1 for node in nodes]
+            if twins:
+                found[path] = twins
+        return found
+
+    def _by_path(self) -> dict[str, list[Node]]:
+        """The practice's nodes by path; a File node stands for a whole file, not a part of the model, so it has none."""
+        found: dict[str, list[Node]] = {}
+        for node in self.nodes():
+            if node.type != FILE_NODE_TYPE:
+                found.setdefault(node.path, []).append(node)
+        return found
+
     def node_with_identity(self, identity: str) -> Node | None:
         """The practice's node that carries identity, the first held of those read from each format it is written in;
         none when no node does."""
-        held = self._by_identity.get(identity)
+        held = self.nodes_with_identity(identity)
         return held[0] if held else None
 
     def nodes_with_identity(self, identity: str) -> list[Node]:
         """Every node of the practice that carries identity, in the order they were held: the node as each format it
-        is written in reads it; none for an identity no node carries."""
-        return list(self._by_identity.get(identity, []))
+        is written in reads it; none for an identity no node carries. A node another node of its id has taken the
+        place of, as a file read again makes its nodes anew, is no longer one of them."""
+        return [node for node in self._by_identity.get(identity, []) if self._by_id.get(node.node_id) is node]
 
     def release(self, node: Node) -> None:
         """Let go of node when the practice holds it, so another practice can take it; nothing when another node holds
@@ -1486,6 +1590,10 @@ class GraphEdges:
         ``parent``."""
         return self._graph.practices.part_of(child.practice).edge_index.direct_parent(child)
 
+    def direct_edge(self, child: Node) -> Edge | None:
+        """The direct edge of the child's practice that hangs the child under its parent; none when none does."""
+        return self._graph.practices.part_of(child.practice).edge_index.direct_edge(child)
+
     def nearest_of_type(self, node: Node, node_type: str) -> Node | None:
         """node when it is of node_type, else the nearest node of node_type its direct edges hang it under, as a
         control's screen; none when no node above it is of that type."""
@@ -1554,6 +1662,8 @@ class Graph(GraphExplorer):  # id:cl-rixr7y
         self.schema_edges = SchemaEdges(self)
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
+        # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
+        self.file_texts = FileTexts()
 
     def for_call(self, call: ToolCall) -> Graph:
         """The graph call works on: its session's, which the server holds between calls; this graph for a call that
@@ -1661,6 +1771,15 @@ class Graph(GraphExplorer):  # id:cl-rixr7y
         from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
         saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
         return self.reads.current(_builds_apart(call))
+
+    def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None) -> GraphRebuilt | None:
+        """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
+        changed, added, or removed since it was written; a graph open on folder already is only made current. The whole
+        working copy is read instead, answering why, when the file is missing, cannot be read, is in another shape, or
+        was read from other practices, roots, or overlays. The file is held as saved, with its rule results, whatever
+        code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds.
+        With practices named, only the files they read are checked and read again (``GraphReads.current``)."""
+        return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
 
     @mcp
     @agent_tool

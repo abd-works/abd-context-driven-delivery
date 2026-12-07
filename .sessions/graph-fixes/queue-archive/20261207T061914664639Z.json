@@ -1,0 +1,34 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:19:14.664639+00:00",
+  "prompts": [
+    {
+      "id": "c2d99a0ce156",
+      "text": "Make renames and description edits in the Story UI show at once and save in seconds",
+      "steps": [
+        {
+          "text": "Read how moves and deletes write in place; time one rename on a copy of the real map (before: epic 25.6 s, sub-epic 24.5 s, story 26.0 s)",
+          "state": "done"
+        },
+        {
+          "text": "Rename (epic, sub-epic, story, increment): Python spec red, then write only the heading line (and the thin slice and scenarios file lines that name it), graph node renamed in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Description edit (epic, sub-epic, story, increment): Python spec red, then write only the lines under the heading, graph in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Page: a rename or description edit shows at once, before its save answers, and comes back with the failure band only when refused; client spec red then green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Time the rename and description edit again on the copy of the real map; report (Nova)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    }
+  ]
+}

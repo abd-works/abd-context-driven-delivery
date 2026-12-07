@@ -3,14 +3,15 @@
 // cdd_guidance/practices/stories/model/story_map_edits_spec.py; here the page's server is the only seam, answered as
 // the board's server answers.
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 import type { StepData } from '@cdd/practices/stories/model/step'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
-import { SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
+import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
@@ -94,9 +95,23 @@ function serverAnswering(answers: Record<string, unknown>, posted: Posted[] = []
   }
 }
 
+// A server that answers every call only once the spec lets it, as a save reading the map back does; null answers a
+// refusal.
+function savingUntilAnswered(answer: unknown) {
+  let answerNow: () => void = () => {}
+  const answered = new Promise<void>(resolve => { answerNow = resolve })
+  const send = async (): Promise<Response> => {
+    await answered
+    return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+  }
+  return { send, answerNow }
+}
+
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
+  window.localStorage.clear()
 })
 
 describe('the story map the Story UI draws', () => {
@@ -187,6 +202,43 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/add-story': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
     expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, identity: TRACE_STORY } } }])
+  })
+
+  describe('that a drop on an increment is still saving', () => {
+
+    it('should show the story in the increment it was dropped on before the save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
+    })
+
+    it('should mark the story as saving until the save answers', async () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSaving
+      server.answerNow()
+      await saved
+      expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSaving]).toEqual([true, false])
+    })
+
+    it('should show the story where it was again when the save fails', async () => {
+      const server = savingUntilAnswered(null)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      server.answerNow()
+      await saved
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment).toBeUndefined()
+    })
+
+    it('should show a story taken out of its increment as delivered by none before the save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const story = rowsOf(client)[0]!.stories.find(each => each.id === OPEN_STORY_UI)!
+      void client.incrementsOnPage[0]!.stopDelivering(story)
+      expect(story.increment).toBeUndefined()
+    })
   })
 
   it('should rename the story through its own tool', async () => {
@@ -282,7 +334,7 @@ describe('a Story UI opened on a repository', () => {
 })
 
 // The api a page's failures tell its chat through, sending each call with send, else the page's fetch.
-const apiSending = (send?: Send) => (notTold: (reason: string) => void) => new StoryMapApi(notTold, send)
+const apiSending = (send?: Send) => (notTold: (reason: string) => void) => new StoryMapApi(notTold, send, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
 
 // The Story UI page opened on story-map.md, its story expanded, with its server answering as the board's does.
 async function openedPage(answers: Record<string, unknown>, chat: string, posted: Posted[] = []): Promise<Posted[]> {
@@ -353,6 +405,68 @@ describe("an epic's description on the page", () => {
   })
 })
 
+// Every edit the story map tools refuse shows its failure with Retry, whatever the reason, such as a save the markdown
+// does not read back: Retry shows the map again and repeats the edit, which names its nodes by identity.
+describe('an edit the story map tools refuse', () => {
+  const REFUSED = { error: 'cdd story_map.save failed: the markdown does not read it back: Open Story UI Side Panel From Chat Bar' }
+  // The board's server refusing the first call to the tool path ends with, then answering it with the map; the map from
+  // the show; recording each call.
+  const openedRefusingOnce = async (tool: string, posted: Posted[]) => {
+    let refusals = 1
+    const show = serverAnswering({ '/show': WITH_EXAMPLES }, posted)
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (!path.endsWith(tool)) return show(path, init)
+      posted.push({ path, body: JSON.parse(String(init.body)) })
+      const refused = refusals-- > 0
+      return new Response(JSON.stringify(refused ? REFUSED : WITH_EXAMPLES), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
+    })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
+  }
+  const renameEpic = () => {
+    const name = screen.getByDisplayValue('Move Work Forward From Chat Bar')
+    fireEvent.change(name, { target: { value: 'Move Work Forward From The Chat Bar' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+  }
+  const editDescription = () => {
+    fireEvent.click(screen.getAllByText('SUB-EPIC')[0]!)
+    const description = screen.getByRole('textbox', { name: 'Description of Integrate Practice Content Editor Apps In Chat Bar' })
+    fireEvent.change(description, { target: { value: 'Requested: the editor apps open from the chat bar.' } })
+    fireEvent.blur(description)
+  }
+  const addScenario = () => fireEvent.click(screen.getByTitle('Add Scenario'))
+  const deleteScenario = () => {
+    fireEvent.click(screen.getByTitle('Delete Scenario'))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Scenario dialog' })).getByRole('button', { name: 'Delete' }))
+  }
+  const edits: [string, string, () => void][] = [
+    ['a rename', '/rename', renameEpic],
+    ['a description edit', '/edit-description', editDescription],
+    ['a new scenario', '/new-scenario', addScenario],
+    ['a delete', '/remove', deleteScenario],
+  ]
+
+  for (const [edit, tool, made] of edits) {
+    describe(`that is ${edit} refused for a reason other than another edit`, () => {
+      it('should show the failure with a Retry button', async () => {
+        await openedRefusingOnce(tool, [])
+        made()
+        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+      })
+
+      it(`should show the map again and repeat ${edit} from Retry`, async () => {
+        const posted: Posted[] = []
+        await openedRefusingOnce(tool, posted)
+        made()
+        const retry = await screen.findByRole('button', { name: 'Retry' })
+        const before = posted.length
+        fireEvent.click(retry)
+        await waitFor(() => expect(posted.slice(before).map(each => `/${each.path.split('/').at(-1)}`).slice(0, 2)).toEqual(['/show', tool]))
+      })
+    })
+  }
+})
+
 // A story's name is a field edited in place, so double-clicking its card puts the caret in that name with all of it
 // selected, as double-clicking an epic's or an increment's name does.
 describe('a story card double-clicked on the page', () => {
@@ -366,6 +480,712 @@ describe('a story card double-clicked on the page', () => {
     window.removeEventListener('error', recordFailure)
     const name = header.querySelector('.story-name-input')!
     expect([failures, document.activeElement === name, window.getSelection()?.toString()]).toEqual([[], true, 'Open Story UI Side Panel From Chat Bar'])
+  })
+})
+
+// A person types a name key by key: the browser puts each key in at the cursor and moves the cursor after it, and the
+// page draws the name again after each key without moving the cursor, so the next key goes in after the last one.
+describe('a name typed key by key on the page', () => {
+  const STORY_NAME = 'Open Story UI Side Panel From Chat Bar'
+  // A key typed at the end of a story's name, as the browser types it into the text the name field shows.
+  const typedAtEndOfStory = (field: HTMLElement, key: string) => {
+    const text = field.firstChild as Text
+    text.appendData(key)
+    window.getSelection()!.collapse(text, text.length)
+    fireEvent.input(field)
+  }
+  // A key typed at the end of an epic's or a sub-epic's name, as the browser types it into the text area.
+  const typedAtEndOfLane = (field: HTMLTextAreaElement, key: string) => {
+    const typed = field.value + key
+    fireEvent.change(field, { target: { value: typed } })
+    field.setSelectionRange(typed.length, typed.length)
+  }
+
+  it("should keep the cursor after the last key typed into a story's name", async () => {
+    await openedPage({}, CHAT)
+    const field = screen.getAllByText(STORY_NAME)[0]!.closest('.story-name-input') as HTMLElement
+    field.focus()
+    typedAtEndOfStory(field, ' N')
+    typedAtEndOfStory(field, 'o')
+    typedAtEndOfStory(field, 'w')
+    expect([field.textContent, window.getSelection()!.focusOffset]).toEqual([`${STORY_NAME} Now`, STORY_NAME.length + 4])
+  })
+
+  // A content-editable field gives back a space typed at its end, or beside another, as a non-breaking space.
+  it("should save a story's name typed with non-breaking and trailing spaces as plain text", async () => {
+    const posted = await openedPage({ '/rename': WITH_EXAMPLES }, CHAT)
+    const field = screen.getAllByText(STORY_NAME)[0]!.closest('.story-name-input') as HTMLElement
+    field.focus()
+    typedAtEndOfStory(field, '\u00a0Now\u00a0 \u00a0')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/rename')).map(each => each.body)).toEqual([{ name: `${STORY_NAME} Now` }]))
+  })
+
+  it("should keep the cursor after the last key typed into an epic's name", async () => {
+    await openedPage({}, CHAT)
+    const field = screen.getByDisplayValue('Move Work Forward From Chat Bar') as HTMLTextAreaElement
+    field.focus()
+    for (const key of [' N', 'o', 'w']) typedAtEndOfLane(field, key)
+    expect([field.value, field.selectionStart]).toEqual(['Move Work Forward From Chat Bar Now', 'Move Work Forward From Chat Bar Now'.length])
+  })
+
+  it("should keep the cursor after the last key typed into a sub-epic's name", async () => {
+    await openedPage({}, CHAT)
+    const field = screen.getByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar') as HTMLTextAreaElement
+    field.focus()
+    for (const key of [' N', 'o', 'w']) typedAtEndOfLane(field, key)
+    expect([field.value, field.selectionStart]).toEqual(['Integrate Practice Content Editor Apps In Chat Bar Now', 'Integrate Practice Content Editor Apps In Chat Bar Now'.length])
+  })
+})
+
+// A big map is read by folding what the person is not looking at: an increment folds up to its name bar, and an epic or
+// sub-epic folds sideways to the width of its name, its stories hidden. Folding changes the page only, never the map.
+describe('a story map folded on the page', () => {
+  const STORY = 'Open Story UI Side Panel From Chat Bar'
+  const opened = async () => { await openedPage({}, CHAT) }
+  const openedOnIncrements = async () => {
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+  // The checkout flow, one of whose stories no increment delivers, shown by increments.
+  const openedWithUnassigned = async () => {
+    await openedPage({ '/show': CHECKOUT_FLOW }, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+
+  describe('with an increment folded up', () => {
+    it('should hide the stories the increment delivers', async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Open Story UI Side Panel From Chat Bar')).toEqual([])
+    })
+
+    it('should show them again when the increment is unfolded', async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should leave the other increments unfolded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Trace Story Through Artifacts').length).toBe(1)
+    })
+  })
+
+  // The checkout flow with a second epic none of whose stories the increment delivers.
+  const VERSION_EPIC = 'Keep CDD Version Current In Chat Bar'
+  const openedToFocus = async () => {
+    const withVersions: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, {
+      ...node('ep-epic02', VERSION_EPIC, 'Epic'), stories: [],
+      epics: [{ ...node('ep-subep2', 'Show CDD Version In Chat Bar', 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+    }] }
+    await openedPage({ '/show': withVersions }, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+
+  describe('with an increment focused', () => {
+    it('should fold the epics that hold no story the increment delivers', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: `Unfold epic ${VERSION_EPIC}` }).length).toBe(1)
+    })
+
+    it('should fold the sub-epics that hold no story the increment delivers', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Display CDD Version Badge')).toEqual([])
+    })
+
+    it('should leave unfolded the epics that hold its stories', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should fold every other increment, Unassigned among them', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: 'Unfold increment Unassigned' }).length).toBe(1)
+    })
+
+    it('should unfold the increment when it was folded', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with an increment unfolded again', () => {
+    it('should show its stories when unfolded under a folded epic', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should show its stories when unfolded under a folded sub-epic', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with stories no increment delivers', () => {
+    it('should show them as the Unassigned increment, its name bar above them', async () => {
+      await openedWithUnassigned()
+      const bar = screen.getByRole('button', { name: 'Fold increment Unassigned' }).closest('.increment-row') as HTMLElement
+      const card = screen.getByText('Trace Story Through Artifacts').closest('[style*="grid-row"]') as HTMLElement
+      expect(Number(bar.style.gridRow) < Number(card.style.gridRow)).toBe(true)
+    })
+  })
+
+  describe('with the unassigned stories folded up', () => {
+    it('should hide the stories no increment delivers', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      expect(screen.queryAllByText('Trace Story Through Artifacts')).toEqual([])
+    })
+
+    it('should keep showing the stories an increment delivers', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should show them again when unfolded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Unassigned' }))
+      expect(screen.getAllByText('Trace Story Through Artifacts').length).toBe(1)
+    })
+  })
+
+  describe('with an epic folded sideways', () => {
+    it('should hide the stories under it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.queryAllByText(STORY)).toEqual([])
+    })
+
+    it('should hide the sub-epics under it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.queryAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar')).toEqual([])
+    })
+
+    it('should still show its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.getAllByDisplayValue('Move Work Forward From Chat Bar').length).toBe(1)
+    })
+  })
+
+  // A person drags a node's right edge by the given pixels; jsdom lays nothing out, so the node starts at no width.
+  const dragEdgeOf = (name: string, by: number) => {
+    const edge = screen.getByRole('separator', { name: `Resize ${name}` })
+    fireEvent.mouseDown(edge, { clientX: 300 })
+    fireEvent.mouseMove(window, { clientX: 300 + by })
+    fireEvent.mouseUp(window, { clientX: 300 + by })
+  }
+
+  describe('with a sub-epic folded sideways', () => {
+    it('should hide the stories under it and keep its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar').length]).toEqual([[], 1])
+    })
+
+    // A folded sub-epic is one column as wide as its name; a person drags its right edge to make it narrower, and its
+    // name wraps onto more lines.
+    it('should set its column to the width its edge is dragged to', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      dragEdgeOf('Integrate Practice Content Editor Apps In Chat Bar', 120)
+      expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')).toContain('120px')
+    })
+
+    // The width set while it is folded is its folded width: unfolded, it spans its stories again, each as wide as before.
+    it('should span its stories at their own widths again once unfolded', async () => {
+      await opened()
+      const columns = () => (document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns
+      const open = columns()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      dragEdgeOf('Integrate Practice Content Editor Apps In Chat Bar', 120)
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      expect(columns()).toBe(open)
+    })
+  })
+
+  // The page remembers what the person folded on each story map, by each node's identity, so a refresh shows the map
+  // folded as they left it, and a node renamed since keeps its fold.
+  describe('with the page refreshed', () => {
+    const EPIC = 'Move Work Forward From Chat Bar'
+    const SUB = 'Integrate Practice Content Editor Apps In Chat Bar'
+    // The page shown again from nothing, as a refresh does, once the map's epic is drawn.
+    const shownAgain = async (answer: StoryMapData = WITH_EXAMPLES, epicName = EPIC) => {
+      cleanup()
+      vi.stubGlobal('fetch', serverAnswering({ '/show': answer }))
+      render(<StoryMapWorkspaceView file={answer.file} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      await screen.findAllByDisplayValue(epicName)
+    }
+
+    it('should keep a folded epic folded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      await shownAgain()
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold epic ${EPIC}` }).length]).toEqual([[], 1])
+    })
+
+    it('should keep a folded sub-epic folded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${SUB}` }))
+      await shownAgain()
+      expect(screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB}` }).length).toBe(1)
+    })
+
+    it('should keep an epic unfolded again unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      fireEvent.click(screen.getByRole('button', { name: `Unfold epic ${EPIC}` }))
+      await shownAgain()
+      expect(screen.getAllByRole('button', { name: `Fold epic ${EPIC}` }).length).toBe(1)
+    })
+
+    it('should keep the fold of an epic renamed since', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      const renamed: StoryMapData = { ...WITH_EXAMPLES, epics: [{ ...WITH_EXAMPLES.epics[0]!, name: 'Advance Work From Chat Bar' }] }
+      await shownAgain(renamed, 'Advance Work From Chat Bar')
+      expect(screen.getAllByRole('button', { name: 'Unfold epic Advance Work From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should leave another story map unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      await shownAgain({ ...WITH_EXAMPLES, file: 'other/.context/story-map.md' })
+      expect(screen.getAllByRole('button', { name: `Fold epic ${EPIC}` }).length).toBe(1)
+    })
+  })
+
+  // The buttons at the left of the epic row and of the sub-epic row act on every card in that row at once: collapse
+  // folds each card, expand unfolds it, and the pencil shows each card's description to edit.
+  const SUB_EPIC = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const EPIC_DESCRIPTION = 'Description of Move Work Forward From Chat Bar'
+  describe('with the epic row collapsed', () => {
+    it('should fold every epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: 'Unfold epic Move Work Forward From Chat Bar' }).length]).toEqual([[], 1])
+    })
+
+    it('should show every epic again when the row is expanded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with the sub-epic row collapsed', () => {
+    it('should fold every sub-epic in the row, keeping its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB_EPIC}` }).length]).toEqual([[], 1])
+    })
+
+    it('should show every sub-epic again when the row is expanded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with the epic row expanded', () => {
+    it('should open no story while scenarios are not shown', async () => {
+      await opened()
+      const openBefore = document.querySelectorAll('.story-card.expanded').length
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(openBefore)
+    })
+
+    it("should open every story's scenarios while scenarios are shown", async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Show Scenarios' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(document.querySelectorAll('.story-card').length)
+    })
+  })
+
+  describe("with the epic row's descriptions shown", () => {
+    it("should show every epic's description to edit", async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit the description of every epic' }))
+      expect(screen.getAllByRole('textbox', { name: EPIC_DESCRIPTION }).length).toBe(1)
+    })
+
+    it('should hide them again from the same button', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit the description of every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Hide the description of every epic' }))
+      expect(screen.queryAllByRole('textbox', { name: EPIC_DESCRIPTION })).toEqual([])
+    })
+  })
+
+  describe("with the sub-epic row's descriptions shown", () => {
+    it("should show every sub-epic's description to edit", async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit the description of every sub-epic' }))
+      expect(screen.getAllByRole('textbox', { name: `Description of ${SUB_EPIC}` }).length).toBe(1)
+    })
+  })
+
+  // The row of story cards, and in Increment View each increment's row, has its own collapse and expand buttons, which
+  // close and open every story card in that row.
+  describe('with the story row expanded', () => {
+    it('should open every story card in it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every story' }))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(document.querySelectorAll('.story-card').length)
+    })
+
+    it('should close them again when the row is collapsed', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every story' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every story' }))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(0)
+    })
+  })
+
+  describe("with an increment's story row expanded in Increment View", () => {
+    it('should open the story cards the increment delivers', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      const delivered = [...screen.getAllByRole('button', { name: /^Expand every story in (?!Unassigned)/ })]
+      delivered.forEach(button => fireEvent.click(button))
+      expect(document.querySelectorAll('[data-row-type^="increment-"] .story-card.expanded').length).toBe(document.querySelectorAll('[data-row-type^="increment-"] .story-card').length)
+    })
+  })
+
+  // The toolbar's Expand All and Collapse All do for the whole map what the row buttons do for a row.
+  describe('with the whole map collapsed from the toolbar', () => {
+    it('should fold every epic', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse All' }))
+      expect(screen.queryAllByText(STORY)).toEqual([])
+    })
+
+    it('should show every epic again from Expand All', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse All' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand All' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with titles hugged', () => {
+    it('should size the columns to the epic and sub-epic names, cutting the story cards off', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Hug Titles' }))
+      expect(document.querySelector('.story-hierarchy-view')!.classList.contains('hug-titles')).toBe(true)
+    })
+  })
+
+  // The story width box in the header sets the width of every story card at once, starting from the widest a card's
+  // name wrapped at before the box was there.
+  describe('with the story width set', () => {
+    const storyWidthOnCards = () => (document.querySelector('.story-hierarchy-view') as HTMLElement).style.getPropertyValue('--story-width')
+
+    it('should start every story card at 280 pixels', async () => {
+      await opened()
+      expect([(screen.getByRole('spinbutton', { name: 'Story width' }) as HTMLInputElement).value, storyWidthOnCards()]).toEqual(['280', '280px'])
+    })
+
+    it('should set every story card to the width typed', async () => {
+      await opened()
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Story width' }), { target: { value: '200' } })
+      expect(storyWidthOnCards()).toBe('200px')
+    })
+  })
+
+  describe("with a story's column dragged wider", () => {
+    it('should set that column to the width it was dragged to', async () => {
+      await opened()
+      dragEdgeOf(STORY, 160)
+      expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')).toContain('160px')
+    })
+  })
+})
+
+// An epic is dragged by its lane and dropped on another epic's lane, in the plain view and in Increment View alike: it
+// moves before the epic it was dropped on, through its own move_before.
+describe('an epic dragged onto another epic on the page', () => {
+  const VERSION_EPIC = 'ep-epic02'
+  const WITH_TWO_EPICS: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, {
+    ...node(VERSION_EPIC, 'Keep CDD Version Current In Chat Bar', 'Epic'), stories: [],
+    epics: [{ ...node('ep-subep2', 'Show CDD Version In Chat Bar', 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+  }] }
+  const laneOf = (name: string) => screen.getByDisplayValue(name).closest('.epic-lane') as HTMLElement
+  const epicsInOrder = () => [...document.querySelectorAll<HTMLElement>('.epic-lane')]
+    .sort((one, other) => Number.parseInt(one.style.gridColumn) - Number.parseInt(other.style.gridColumn))
+    .map(lane => (lane.querySelector('.node-label') as HTMLTextAreaElement).value)
+  const opened = async (posted: Posted[]) => {
+    vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_TWO_EPICS, '/move-before': WITH_TWO_EPICS }, posted))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Display CDD Version Badge')
+  }
+  const dropVersionEpicOnFirst = () => {
+    fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+    fireEvent.dragOver(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
+    fireEvent.drop(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
+  }
+  const movesSent = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/move-before')).map(each => [each.path, each.body])
+  const MOVED = [[toolPath('epic', VERSION_EPIC, 'move-before'), { other: { file: FILE, identity: 'ep-epic01' } }]]
+
+  it('should move it before that epic on the story map', async () => {
+    const posted: Posted[] = []
+    await opened(posted)
+    dropVersionEpicOnFirst()
+    await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+  })
+
+  // An unfolded epic is often far wider than the canvas shows of it, so a person can only drop on the part they see:
+  // the half of that part the release is in says whether the epic lands before or after it.
+  describe('with the epic dropped on far wider than the canvas shows', () => {
+    const CANVAS_SHOWS = { left: 0, right: 1000 }
+    const LANE_SPANS = { left: 0, right: 20_000 }
+    const spanning = (element: Element, span: { left: number; right: number }) =>
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ ...span, x: span.left, y: 0, top: 0, bottom: 80, width: span.right - span.left, height: 80, toJSON: () => ({}) } as DOMRect)
+    const dropFirstOnRightOfWhatShows = () => {
+      spanning(document.querySelector('.story-map-canvas')!, CANVAS_SHOWS)
+      spanning(laneOf('Keep CDD Version Current In Chat Bar'), LANE_SPANS)
+      fireEvent.dragStart(laneOf('Move Work Forward From Chat Bar'))
+      releasedAt(createEvent.dragOver, laneOf('Keep CDD Version Current In Chat Bar'))
+      releasedAt(createEvent.drop, laneOf('Keep CDD Version Current In Chat Bar'))
+    }
+    // jsdom's drag events carry no pointer position, so the release's is set on the event itself.
+    const releasedAt = (made: (on: Element) => Event, lane: Element) => {
+      const release = made(lane)
+      Object.defineProperty(release, 'clientX', { value: 800 })
+      fireEvent(lane, release)
+    }
+
+    it('should draw it after that epic at once', async () => {
+      await opened([])
+      dropFirstOnRightOfWhatShows()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+    })
+
+    it('should send one move of it', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      dropFirstOnRightOfWhatShows()
+      await waitFor(() => expect(movesSent(posted)).toHaveLength(1))
+    })
+  })
+
+  // The save answers after the drop, so the epic is drawn where it was dropped at once, outlined
+  // until it answers, and the map's answer draws it from then on; a refused save puts it back.
+  describe('with the move still saving', () => {
+    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
+    const savingUntilAnswered = async (answer: StoryMapData | null) => {
+      let answerNow = () => {}
+      const answered = new Promise<void>(resolve => { answerNow = resolve })
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS })
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        if (!path.endsWith('/move-before')) return show(path, init)
+        await answered
+        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      })
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+      return () => answerNow()
+    }
+
+    it('should draw it where it was dropped before the save answers', async () => {
+      await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+    })
+
+    it('should mark it as saving until the save answers', async () => {
+      const answerNow = await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
+      answerNow()
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+    })
+
+    it('should keep it where it was dropped while another drag starts before the save answers', async () => {
+      await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+      fireEvent.dragStart(screen.getAllByText('Display CDD Version Badge')[0]!.closest('.story-card')!)
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+    })
+
+    // The page does not move a node a drag starts on: Chrome lets go of a drag whose source is drawn elsewhere as it
+    // starts, so the person's second drag of a node still saving would put it back and drop nothing.
+    it('should keep it where it was dropped while it is dragged again before the save answers', async () => {
+      await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+      fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+    })
+
+    // A refused save puts the epic back where the map holds it, and the failure is shown with Retry, which moves it
+    // again.
+    describe('with the save refused', () => {
+      const refused = async () => {
+        const answerNow = await savingUntilAnswered(null)
+        dropVersionEpicOnFirst()
+        await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
+        answerNow()
+        await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      }
+
+      it('should draw it where it was again', async () => {
+        await refused()
+        expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar'])
+      })
+
+      it('should show the failure with Retry', async () => {
+        await refused()
+        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+      })
+    })
+  })
+
+  // A move refused only because another edit changed the story map's file since the page showed it names its nodes by
+  // identity, so the page shows the map again and repeats it once by itself; refused again, the failure offers Retry,
+  // which does the same.
+  describe('with the move refused because another edit changed the story map since it was shown', () => {
+    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
+    const CHANGED_SINCE_SHOWN = { error: 'cdd epic.move_before failed: StoryMapChangedSinceShown: save on StoryMap refused: another edit changed .context/story-map.md since it was shown: show the map again and repeat the edit' }
+    // The board's server answering each move from moves in turn, the map from the show, and recording each call.
+    const answeringMovesInTurn = async (moves: (StoryMapData | typeof CHANGED_SINCE_SHOWN)[], posted: Posted[]) => {
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        if (!path.endsWith('/move-before')) return show(path, init)
+        posted.push({ path, body: JSON.parse(String(init.body)) })
+        const answer = moves.shift()!
+        return new Response(JSON.stringify(answer), { status: 'error' in answer ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      })
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+    }
+    const callsAfterTheDrop = (posted: Posted[]) => posted.map(each => each.path.split('/').at(-1)).slice(posted.findIndex(each => each.path.endsWith('/move-before')))
+
+    it('should show the map again and repeat the move', async () => {
+      const posted: Posted[] = []
+      await answeringMovesInTurn([CHANGED_SINCE_SHOWN, MOVED_FIRST], posted)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(callsAfterTheDrop(posted).slice(0, 3)).toEqual(['move-before', 'show', 'move-before']))
+    })
+
+    it('should show no failure once the repeated move saves', async () => {
+      const posted: Posted[] = []
+      await answeringMovesInTurn([CHANGED_SINCE_SHOWN, MOVED_FIRST], posted)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      expect(screen.queryAllByRole('alert')).toEqual([])
+    })
+
+    describe('and refused again', () => {
+      const refusedTwice = async (posted: Posted[], moves: (StoryMapData | typeof CHANGED_SINCE_SHOWN)[] = []) => {
+        await answeringMovesInTurn([CHANGED_SINCE_SHOWN, CHANGED_SINCE_SHOWN, ...moves], posted)
+        dropVersionEpicOnFirst()
+        return screen.findByRole('button', { name: 'Retry' })
+      }
+
+      it('should show the failure with a Retry button', async () => {
+        expect(await refusedTwice([])).toBeTruthy()
+      })
+
+      it('should show the map again and repeat the move from Retry', async () => {
+        const posted: Posted[] = []
+        const retry = await refusedTwice(posted, [MOVED_FIRST])
+        const before = posted.length
+        fireEvent.click(retry)
+        await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
+      })
+
+      it('should take the failure away once the move from Retry saves', async () => {
+        const retry = await refusedTwice([], [MOVED_FIRST])
+        fireEvent.click(retry)
+        await waitFor(() => expect(screen.queryAllByRole('alert')).toEqual([]))
+      })
+    })
+
+    // Any other refusal, such as a save the markdown does not read back, is not repeated by itself, but its failure
+    // offers Retry all the same.
+    describe('and refused for another reason', () => {
+      const NOT_READ_BACK = { error: 'cdd epic.move_before failed: the markdown does not read it back: Keep CDD Version Current In Chat Bar' } as typeof CHANGED_SINCE_SHOWN
+
+      it('should show the failure with a Retry button', async () => {
+        await answeringMovesInTurn([NOT_READ_BACK], [])
+        dropVersionEpicOnFirst()
+        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+      })
+
+      it('should show the map again and repeat the move from Retry', async () => {
+        const posted: Posted[] = []
+        await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
+        dropVersionEpicOnFirst()
+        const retry = await screen.findByRole('button', { name: 'Retry' })
+        const before = posted.length
+        fireEvent.click(retry)
+        await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
+      })
+    })
+  })
+
+  describe('in Increment View', () => {
+    it('should move it before that epic on the story map', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+    })
+
+    // The dragged epic's own lane lets the pointer through while it is dragged, and the epic row stays at the top of a
+    // scrolled canvas, so the release can land on the increment scrolled under it: the epic still lands where its lane
+    // showed it would.
+    it('should move it there though released over an increment under the epic row', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+      fireEvent.dragOver(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
+      const increment = screen.getByDisplayValue('Integrate Practice Content Editor Apps').closest('.increment-row') as HTMLElement
+      fireEvent.dragEnter(increment)
+      fireEvent.dragOver(increment)
+      fireEvent.drop(increment)
+      await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+    })
+
+    it('should still give a story dropped on an increment to that increment', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      fireEvent.dragStart(screen.getByText('Trace Story Through Artifacts').closest('.story-card')!)
+      const increment = screen.getByDisplayValue('Integrate Practice Content Editor Apps').closest('.increment-row') as HTMLElement
+      fireEvent.dragOver(increment)
+      fireEvent.drop(increment)
+      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/add-story')).map(each => each.path)).toEqual([toolPath('increment', INCREMENT, 'add-story')]))
+    })
   })
 })
 
@@ -391,8 +1211,122 @@ describe('with the cdd server not answering', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000)
     })
-    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}Dismiss`, true])
+    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}RetryDismiss`, true])
     vi.useRealTimers()
+  })
+
+  it('should ask for the map again only once the last read has answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const asked: string[] = []
+    vi.stubGlobal('fetch', (path: string) => { asked.push(path); return new Promise<Response>(() => {}) })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(asked.filter(path => path.endsWith('/show'))).toHaveLength(1)
+    vi.useRealTimers()
+  })
+})
+
+// Card ca5a02099a41: every failure the page meets is handled as a refused save is, a server down or restarting as a
+// repin restarts it included: the band offers Retry and Fix with AI Chat, the chat is sent it, and once the server
+// answers again the page reads the map again and saves the edit the server never got, by itself.
+describe('a Story UI page a chat opened that meets the cdd server down', () => {
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)).failure)
+  const EPIC_NAME = 'Move Work Forward From Chat Bar'
+  // The board's server, answering from answers while server.up, else answering nothing at all, as while a repin
+  // restarts the cdd server; posted holds only the calls it answered.
+  const restartable = (posted: Posted[], answers: Record<string, unknown> = {}) => {
+    const server = { up: true }
+    const answering = serverAnswering({ '/show': WITH_EXAMPLES, '/send': CHAT_ANSWER, ...answers }, posted)
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (server.up ? answering(path, init) : Promise.reject(new TypeError('fetch failed'))))
+    return server
+  }
+  const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+  const opened = async (posted: Posted[], answers: Record<string, unknown> = {}) => {
+    const server = restartable(posted, answers)
+    render_()
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    return server
+  }
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const aReadLater = () => later(READ_EVERY_MS + 100)
+  const READ_EVERY_MS = 2_000
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('should show the failure a read meets with Retry and Fix with AI Chat', async () => {
+    const server = await opened([])
+    server.up = false
+    await aReadLater()
+    const band = screen.getByRole('alert')
+    expect([band.textContent?.startsWith(SERVER_DOWN), within(band).getAllByRole('button').map(button => button.textContent)]).toEqual([true, ['Retry', 'Fix with AI Chat', 'Dismiss']])
+  })
+
+  it('should send it to the chat once the server answers again', async () => {
+    const posted: Posted[] = []
+    const server = await opened(posted)
+    server.up = false
+    await aReadLater()
+    server.up = true
+    await afterCallingAgain()
+    expect(failuresSent(posted)).toEqual([SERVER_DOWN])
+  })
+
+  it('should take the failure away by itself once the server answers again', async () => {
+    const server = await opened([])
+    server.up = false
+    await aReadLater()
+    server.up = true
+    await aReadLater()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('should read the map again from Retry', async () => {
+    const server = await opened([])
+    server.up = false
+    await aReadLater()
+    server.up = true
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('should open the map by itself once the server answers, when it was down as the page opened', async () => {
+    const server = restartable([])
+    server.up = false
+    render_()
+    await aReadLater()
+    expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' })).toBeTruthy()
+    server.up = true
+    await aReadLater()
+    expect([screen.getAllByText('Open Story UI Side Panel From Chat Bar').length > 0, screen.queryByRole('alert')]).toEqual([true, null])
+  })
+
+  it('should save an edit the server never got by itself once it answers again', async () => {
+    const posted: Posted[] = []
+    const server = await opened(posted, { '/rename': WITH_EXAMPLES })
+    server.up = false
+    const field = screen.getByDisplayValue(EPIC_NAME)
+    fireEvent.change(field, { target: { value: `${EPIC_NAME} Now` } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(SERVER_DOWN))
+    server.up = true
+    await aReadLater()
+    await waitFor(() => expect([posted.filter(each => each.path.endsWith('/rename')), screen.queryByRole('alert')]).toEqual([[{ path: toolPath('epic', 'ep-epic01', 'rename'), body: { name: `${EPIC_NAME} Now` } }], null]))
+  })
+
+  it('should send it to the chat again when the server goes down again after it was back', async () => {
+    const posted: Posted[] = []
+    const server = await opened(posted)
+    for (const _restart of [1, 2]) {
+      server.up = false
+      await aReadLater()
+      server.up = true
+      await afterCallingAgain()
+      await aReadLater()
+    }
+    expect(failuresSent(posted)).toEqual([SERVER_DOWN, SERVER_DOWN])
   })
 })
 
@@ -400,17 +1334,76 @@ describe('with the cdd server not answering', () => {
 describe('a failure on a Story UI page a chat opened', () => {
   const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
 
-  it('should send the failure and where it happened to that chat', async () => {
+  // The chat is told the call itself, so it can fix the cause and make the call again, saving the person's edit.
+  it('should send the failure and the call that failed, with what it sent, to that chat', async () => {
     const posted: Posted[] = []
     const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, posted)))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-    await waitFor(() => expect(failuresSent(posted)).toEqual([{ failure: SERVER_DOWN, context: 'Calling /story/x/rename from the Story UI' }]))
+    await waitFor(() => expect(failuresSent(posted)).toEqual([{ failure: SERVER_DOWN, context: `Calling /story/x/rename with {"name":"Trace"} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.` }]))
   })
 
   it('should show the failure on the page', async () => {
     const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } })))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
     expect(failures.shown).toBe(SERVER_DOWN)
+  })
+
+  describe('that the chat reports fixing', () => {
+    const FIXING = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
+
+    async function bandOnceChatReports(fix: Record<string, string>): Promise<HTMLElement> {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }, '/failure-fix/of': fix })))
+      vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+      render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+      await screen.findAllByText('Trace Story Through Artifacts')
+      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIX_READ_MS + 100)
+      })
+      vi.useRealTimers()
+      return screen.getByRole('alert')
+    }
+
+    it('should turn the failure band yellow', async () => {
+      expect((await bandOnceChatReports(FIXING)).className).toContain('fixing')
+    })
+
+    it('should say the chat is fixing it', async () => {
+      expect((await bandOnceChatReports(FIXING)).textContent).toContain('The chat is fixing this.')
+    })
+
+    it('should show the root cause the chat found', async () => {
+      expect((await bandOnceChatReports(FIXING)).textContent).toContain('Root cause: The board server stopped after the repin')
+    })
+
+    describe('and then reports it fixed', () => {
+      it('should turn the failure band green', async () => {
+        expect((await bandOnceChatReports({ ...FIXING, state: 'fixed' })).className).toContain('fixed')
+      })
+    })
+
+    describe('and then reports the page must be reloaded', () => {
+      it('should say to reload the page to get the fix', async () => {
+        expect((await bandOnceChatReports({ ...FIXING, state: 'reload' })).textContent).toContain('reload the page to get the fix')
+      })
+
+      it('should offer to reload the page', async () => {
+        expect(within(await bandOnceChatReports({ ...FIXING, state: 'reload' })).getByRole('button', { name: 'Reload' })).toBeTruthy()
+      })
+    })
+
+    describe('and then reports CDD must be installed again', () => {
+      const REINSTALL = { ...FIXING, state: 'reinstall', note: 'Run python scripts/install.py --ide Claude' }
+
+      it('should say to install CDD again to get the fix', async () => {
+        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('install CDD again to get the fix.')
+      })
+
+      it('should show the command the chat gave', async () => {
+        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('Run python scripts/install.py --ide Claude')
+      })
+    })
   })
 
   describe('that the read every two seconds meets again', () => {
@@ -441,5 +1434,786 @@ describe('a failure on a Story UI page a chat opened', () => {
       render(<StoryMapFailureView failures={failures}><Broken /></StoryMapFailureView>)
       await waitFor(() => expect(failuresSent(posted).map(sent => sent.failure)).toEqual(['a view broke']))
     })
+  })
+})
+
+// Card 359712e8a55f: Delete asks whether the person is sure, naming the node and what goes with it, and deletes only on
+// yes; the node deleted leaves the page at once and comes back if its save fails.
+// Every edit the person makes on the page, whatever node and whatever kind, shows the moment it is made, stays shown
+// while the page reads the map again before the save answers, and is put back only when the save is refused.
+describe('an edit on the page that is still saving', () => {
+  const CLOSE_SUB_EPIC = 'ep-subep2'
+  const CLOSE_STORY = 'st-close1'
+  const TWO_SUB_EPICS: StoryMapData = {
+    ...CHECKOUT_FLOW,
+    epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(CLOSE_SUB_EPIC, 'Close Editor Apps In Chat Bar', 'Epic'), epics: [], stories: [story(CLOSE_STORY, 'Close Story UI Side Panel')] }] }],
+  }
+  // What the page draws: each sub-epic with its stories, and each increment with the stories it delivers.
+  const drawn = (client: StoryMapClient) => ({
+    lanes: rowsOf(client).map(lane => [lane.name, lane.description, ...lane.stories.map(each => each.name)]),
+    increments: client.incrementsOnPage.map(increment => [increment.name, ...rowsOf(client).flatMap(lane => lane.stories).filter(each => increment.delivers(each)).map(each => each.name)]),
+  })
+  const lane = (client: StoryMapClient, name: string) => rowsOf(client).find(each => each.name === name)!
+  const EDITS: [string, (client: StoryMapClient) => Promise<unknown>][] = [
+    ['a story renamed', client => storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')],
+    ['a sub-epic described', client => lane(client, 'Close Editor Apps In Chat Bar').describe('Requested: close the editor apps.')],
+    ['a story deleted', client => storyNamed(client, 'Trace Story Through Artifacts').remove()],
+    ['a story added', client => lane(client, 'Close Editor Apps In Chat Bar').newStory('Reopen Story UI Side Panel')],
+    ['a story moved before a story of another sub-epic', client => storyNamed(client, 'Trace Story Through Artifacts').moveBefore(storyNamed(client, 'Close Story UI Side Panel'))],
+    ['a story dropped last in another sub-epic', client => storyNamed(client, 'Trace Story Through Artifacts').moveInto(lane(client, 'Close Editor Apps In Chat Bar').stories)],
+    ['a sub-epic dropped last among its sub-epics', client => lane(client, 'Integrate Practice Content Editor Apps In Chat Bar').moveInto(client.epicsOnPage[0]!.epics)],
+    ['a story taken into an increment', client => client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Close Story UI Side Panel'))],
+  ]
+
+  // A drop where the node already is, before the node that already follows it or last where it is already last,
+  // moves nothing.
+  describe('with a story dropped where it already is', () => {
+    const droppedInPlace = (drop: (client: StoryMapClient) => Promise<unknown>) => {
+      const posted: Posted[] = []
+      const client = mapOf(TWO_SUB_EPICS, serverAnswering({}, posted))
+      void drop(client)
+      return { client, posted }
+    }
+
+    it('should keep it where it is, dropped before the story that follows it', () => {
+      const { client } = droppedInPlace(client => storyNamed(client, 'Open Story UI Side Panel From Chat Bar').moveInto(rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
+      expect(drawn(client)).toEqual(drawn(mapOf(TWO_SUB_EPICS)))
+    })
+
+    it('should send no move, dropped before the story that follows it', () => {
+      const { posted } = droppedInPlace(client => storyNamed(client, 'Open Story UI Side Panel From Chat Bar').moveInto(rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
+      expect(posted).toEqual([])
+    })
+
+    it('should send no move, dropped last where it is already last', () => {
+      const { posted } = droppedInPlace(client => storyNamed(client, 'Trace Story Through Artifacts').moveInto(rowsOf(client)[0]!.stories))
+      expect(posted).toEqual([])
+    })
+  })
+
+  for (const [edit, made] of EDITS) {
+    describe(`with ${edit}`, () => {
+      // The page with the edit made and its save not yet answered, and what it drew the moment the edit was made.
+      const editedOnce = () => {
+        const client = new StoryMapClient(new StoryMapApi(() => {}, savingUntilAnswered(TWO_SUB_EPICS).send), TWO_SUB_EPICS)
+        void made(client)
+        return { client, shown: drawn(client) }
+      }
+
+      it('should show it the moment it is made', () => {
+        expect(editedOnce().shown).not.toEqual(drawn(mapOf(TWO_SUB_EPICS)))
+      })
+
+      it('should keep showing it while the map is read again before the save answers', () => {
+        const { client, shown } = editedOnce()
+        client.takeOn(new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), { ...TWO_SUB_EPICS, refusal: ' ' }))
+        expect(drawn(client)).toEqual(shown)
+      })
+
+      it('should show the map as it was once the save is refused', async () => {
+        const server = savingUntilAnswered(null)
+        const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), TWO_SUB_EPICS)
+        const saving = made(client)
+        server.answerNow()
+        await saving
+        expect(drawn(client)).toEqual(drawn(mapOf(TWO_SUB_EPICS)))
+      })
+    })
+  }
+})
+
+describe('a node deleted on the page', () => {
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const pressDelete = async (title: string) => {
+    fireEvent.click(screen.getAllByTitle(title)[0]!)
+    return screen.findByRole('dialog', { name: `${title} dialog` })
+  }
+
+  it('should ask whether the person is sure, naming the sub-epic and the sub-epics and stories that go with it', async () => {
+    await openedPage({}, CHAT)
+    const asked = await pressDelete('Delete SubEpic')
+    expect(asked.textContent).toContain(`Delete the sub-epic "${SUB_EPIC_NAME}", with 0 sub-epics and 1 story? Are you sure?`)
+  })
+
+  it('should ask about an epic naming every sub-epic and story under it', async () => {
+    await openedPage({}, CHAT)
+    const asked = await pressDelete('Delete Epic')
+    expect(asked.textContent).toContain('Delete the epic "Move Work Forward From Chat Bar", with 1 sub-epic and 1 story? Are you sure?')
+  })
+
+  it('should delete the node through its own tool once the person says yes', async () => {
+    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const asked = await pressDelete('Delete SubEpic')
+    fireEvent.click(within(asked).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'remove'), body: {} }))
+  })
+
+  it('should leave everything as it was when the person cancels', async () => {
+    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const asked = await pressDelete('Delete Story')
+    fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
+    expect([posted.some(each => each.path.endsWith('/remove')), screen.queryByRole('dialog')]).toEqual([false, null])
+  })
+
+  describe('that is still saving', () => {
+
+    it('should no longer show the story before its save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void storyNamed(client, 'Trace Story Through Artifacts').remove()
+      expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar'])
+    })
+
+    it('should show the story again when its save fails', async () => {
+      const server = savingUntilAnswered(null)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = storyNamed(client, 'Trace Story Through Artifacts').remove()
+      server.answerNow()
+      await saved
+      expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
+    })
+
+    // The page's own Delete, answered yes: the story leaves the page as the yes is clicked, as a dropped node shows
+    // where it was dropped, while the page keeps reading the map every two seconds.
+    async function deletedOnThePage(answer: unknown) {
+      const removing = savingUntilAnswered(answer)
+      const answering = serverAnswering({ '/show': WITH_EXAMPLES })
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/remove') ? removing.send() : answering(path, init)))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      await screen.findAllByText(STORY_NAME_DELETED)
+      fireEvent.click(screen.getAllByTitle('Delete Story')[0]!)
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Story dialog' })).getByRole('button', { name: 'Delete' }))
+      return removing
+    }
+    const STORY_NAME_DELETED = 'Open Story UI Side Panel From Chat Bar'
+    const storiesShown = () => [...document.querySelectorAll('.story-name-input')].map(each => each.textContent)
+
+    it('should take the story off the page as soon as the person says yes', async () => {
+      await deletedOnThePage(WITH_EXAMPLES)
+      await waitFor(() => expect(storiesShown()).not.toContain(STORY_NAME_DELETED), { timeout: 100 })
+    })
+
+    it('should keep the story off the page while the map is read again before the save answers', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        await deletedOnThePage(WITH_EXAMPLES)
+        await vi.advanceTimersByTimeAsync(4_500)
+        expect(storiesShown()).not.toContain(STORY_NAME_DELETED)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('should show the story again, with the failed save, when the save is refused', async () => {
+      const removing = await deletedOnThePage(null)
+      removing.answerNow()
+      await waitFor(() => expect([storiesShown().includes(STORY_NAME_DELETED), document.querySelector('.edit-failure') !== null]).toEqual([true, true]))
+    })
+  })
+})
+
+// Card 359712e8a55f: a node added on the page shows where it was added the moment it is made, as a dropped node shows
+// where it was dropped, and goes again only when its save is refused.
+describe('a node added on the page that is still saving', () => {
+  const savingClient = (answer: unknown) => {
+    const server = savingUntilAnswered(answer)
+    return { server, client: new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW) }
+  }
+
+  it('should show a new story before its save answers, ahead of the story it was added ahead of', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    const row = rowsOf(client)[0]!
+    void row.newStory('New Story', row.stories[1])
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'New Story', 'Trace Story Through Artifacts'])
+  })
+
+  it('should show a new sub-epic last under its epic before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+    expect(rowsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar', 'New Sub-Epic'])
+  })
+
+  it('should show a new epic last before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.addEpic('New Epic')
+    expect(client.epicsOnPage.map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'New Epic'])
+  })
+
+  it('should show a new scenario last under its story before its save answers', () => {
+    const server = savingUntilAnswered(WITH_EXAMPLES)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
+    void rowsOf(client)[0]!.stories[0]!.newScenario('A second press closes the editor')
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios.map(each => each.name)).toEqual(['A press opens the editor', 'A second press closes the editor'])
+  })
+
+  it('should show a new increment last before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.addIncrement('Later Still')
+    expect(client.incrementsOnPage.map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps', 'Later Still'])
+  })
+
+  it('should no longer show the new story once its save is refused', async () => {
+    const { server, client } = savingClient(null)
+    const saved = rowsOf(client)[0]!.newStory('New Story')
+    server.answerNow()
+    await saved
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
+  })
+
+  // The person renames or deletes a sub-epic the page shows while its add still saves: the edit waits for the add's
+  // answer and goes out under the identity the file gave the sub-epic, since the page's own identity names nothing.
+  describe('with the node edited before its add answers', () => {
+    const ADDED = 'ep-new001'
+    const WITH_ADDED: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(ADDED, 'New Sub-Epic', 'Epic'), epics: [], stories: [] }] }] }
+    // A server that answers the add only once the spec lets it, with the map holding the new sub-epic or a refusal,
+    // and every other call at once.
+    const addingClient = (added: StoryMapData | null) => {
+      const posted: Posted[] = []
+      const adding = savingUntilAnswered(added)
+      const send = async (path: string, init: RequestInit): Promise<Response> => {
+        posted.push({ path, body: JSON.parse(String(init.body)) })
+        if (path.endsWith('new-epic')) return adding.send()
+        return new Response(JSON.stringify(WITH_ADDED), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      const client = new StoryMapClient(new StoryMapApi(() => {}, send), CHECKOUT_FLOW)
+      const saved = client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+      return { client, posted, saved, answerNow: adding.answerNow, added: () => rowsOf(client).at(-1)! }
+    }
+
+    it('should show the rename at once', () => {
+      const { client, added } = addingClient(WITH_ADDED)
+      void added().rename('Renamed Sub-Epic')
+      expect(rowsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar', 'Renamed Sub-Epic'])
+    })
+
+    it('should send nothing but the add before the add answers', async () => {
+      const { posted, added } = addingClient(WITH_ADDED)
+      void added().rename('Renamed Sub-Epic')
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic')])
+    })
+
+    it('should send the rename once, under the identity the file gave the sub-epic', async () => {
+      const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const renamed = added().rename('Renamed Sub-Epic')
+      answerNow()
+      await Promise.all([saved, renamed])
+      expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('epic', 'ep-epic01', 'new-epic'), { name: 'New Sub-Epic' }], [toolPath('epic', ADDED, 'rename'), { name: 'Renamed Sub-Epic' }]])
+    })
+
+    it('should send the removal under the identity the file gave the sub-epic', async () => {
+      const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const removed = added().remove()
+      answerNow()
+      await Promise.all([saved, removed])
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic'), toolPath('epic', ADDED, 'remove')])
+    })
+
+    it('should send no edit once the add is refused', async () => {
+      const { posted, saved, answerNow, added } = addingClient(null)
+      const renamed = added().rename('Renamed Sub-Epic')
+      answerNow()
+      await Promise.all([saved, renamed])
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic')])
+    })
+  })
+})
+
+// A scenario or an increment deleted is taken off the page while its save runs, as an epic, sub-epic or story is.
+describe('a scenario or an increment deleted on the page that is still saving', () => {
+  it('should take the scenario off its story at once', () => {
+    const server = savingUntilAnswered(WITH_EXAMPLES)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
+    void rowsOf(client)[0]!.stories[0]!.scenarios[0]!.remove()
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios).toEqual([])
+  })
+
+  it('should take the increment off at once', () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    void client.incrementsOnPage[0]!.remove()
+    expect(client.incrementsOnPage).toEqual([])
+  })
+})
+
+// A sub-epic can hold sub-epics of its own, as Steer Ticket Sessions holds Open Ticket Sessions and the rest: the page
+// draws it spanning them, with them in the row under it and their stories under them.
+describe('a sub-epic holding sub-epics on the page', () => {
+  const STEER = 'Steer Ticket Sessions'
+  const OPEN = 'Open Ticket Sessions'
+  const CLOSE = 'Close And Hand Off Ticket Sessions'
+  const NESTED: StoryMapData = {
+    ...CHECKOUT_FLOW,
+    epics: [{
+      ...CHECKOUT_FLOW.epics[0]!,
+      epics: [{
+        ...node(SUB_EPIC, STEER, 'Epic'),
+        stories: [],
+        epics: [
+          { ...node('ep-open001', OPEN, 'Epic'), epics: [], stories: [story(OPEN_STORY_UI, 'Open Story UI Side Panel From Chat Bar'), story('st-choose1', 'Choose Ticket Workpath')] },
+          { ...node('ep-close01', CLOSE, 'Epic'), epics: [], stories: [story(TRACE_STORY, 'Trace Story Through Artifacts')] },
+        ],
+      }],
+    }],
+  }
+  // Where a node's lane or card is drawn on the page's grid: its row, and the first column and how many it spans.
+  const placeOf = (element: HTMLElement) => {
+    const [start, span] = element.style.gridColumn.split('/').map(part => Number.parseInt(part.replace('span', '')))
+    return { row: Number(element.style.gridRow), start, span: span ?? 1 }
+  }
+  const laneElementOf = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
+  const laneOf = (name: string) => placeOf(laneElementOf(name))
+  const cardOf = (name: string) => placeOf(screen.getAllByText(name)[0]!.closest('.story-cell') as HTMLElement)
+  const opened = async () => { await openedPage({ '/show': NESTED }, CHAT) }
+
+  it('should draw its sub-epics in the row under it', async () => {
+    await opened()
+    expect([laneOf(OPEN).row, laneOf(CLOSE).row]).toEqual([laneOf(STEER).row + 1, laneOf(STEER).row + 1])
+  })
+
+  it('should span the columns of its sub-epics', async () => {
+    await opened()
+    expect(laneOf(STEER)).toEqual({ row: laneOf(STEER).row, start: laneOf(OPEN).start, span: laneOf(OPEN).span + laneOf(CLOSE).span })
+  })
+
+  it('should draw the stories of its sub-epics in the story row under them', async () => {
+    await opened()
+    expect(cardOf('Trace Story Through Artifacts').row).toBe(laneOf(CLOSE).row + 1)
+  })
+
+  describe('with it folded sideways', () => {
+    it('should hide its sub-epics and their stories', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
+      expect([screen.queryAllByDisplayValue(OPEN), screen.queryAllByText('Trace Story Through Artifacts')]).toEqual([[], []])
+    })
+
+    // Card a3080f5741ea: a folded lane says what it holds, so folding never looks like its content was deleted.
+    it('should say how many sub-epics and stories it holds', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
+      expect(laneElementOf(STEER).textContent).toContain('2 sub-epics and 3 stories')
+    })
+
+    it('should show its sub-epics and their stories again once unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
+      fireEvent.click(screen.getByRole('button', { name: `Unfold sub-epic ${STEER}` }))
+      expect([screen.getAllByDisplayValue(OPEN).length, screen.getAllByText('Trace Story Through Artifacts').length]).toEqual([1, 1])
+    })
+  })
+
+  // Card a3080f5741ea: a node the map moves or adds into a folded lane, by a tool or another page, unfolds that lane and
+  // every folded lane above it, so it never vanishes from view as if deleted.
+  describe('folded when the map next answers with a story moved into it', () => {
+    const MOVED_INTO_OPEN: StoryMapData = { ...NESTED, epics: [{ ...NESTED.epics[0]!, epics: [{ ...NESTED.epics[0]!.epics[0]!, epics: [
+      { ...NESTED.epics[0]!.epics[0]!.epics[0]!, stories: [...NESTED.epics[0]!.epics[0]!.epics[0]!.stories, story(TRACE_STORY, 'Trace Story Through Artifacts')] },
+      { ...NESTED.epics[0]!.epics[0]!.epics[1]!, stories: [] },
+    ] }] }] }
+    const isFolded = (name: string) => screen.queryByRole('button', { name: `Unfold sub-epic ${name}` }) !== null
+    const foldedThenMoved = async (...folding: string[]) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const answers: Record<string, unknown> = { '/show': NESTED }
+      vi.stubGlobal('fetch', serverAnswering(answers))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Trace Story Through Artifacts')
+      for (const name of folding) fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${name}` }))
+      answers['/show'] = MOVED_INTO_OPEN
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
+    }
+    afterEach(() => { vi.useRealTimers() })
+
+    it('should unfold the sub-epic the story lands in', async () => {
+      await foldedThenMoved(OPEN)
+      expect([isFolded(OPEN), screen.getAllByText('Trace Story Through Artifacts').length]).toEqual([false, 1])
+    })
+
+    it('should unfold the folded sub-epics above it too', async () => {
+      await foldedThenMoved(OPEN, STEER)
+      expect([isFolded(STEER), isFolded(OPEN)]).toEqual([false, false])
+    })
+
+    it('should leave folded a sub-epic that gained nothing', async () => {
+      await foldedThenMoved(CLOSE)
+      expect(isFolded(CLOSE)).toBe(true)
+    })
+  })
+
+  // Card 747b3110d154: a sub-epic holding sub-epics dragged to another epic takes them with it, drawn under it where it
+  // was dropped while its save runs, rather than leaving them under the epic it left with no lane above them.
+  describe('dragged onto a sub-epic of another epic while its save runs', () => {
+    const VERSION = 'Show CDD Version In Chat Bar'
+    const WITH_TWO_EPICS: StoryMapData = { ...NESTED, epics: [...NESTED.epics, {
+      ...node('ep-epic02', 'Keep CDD Version Current In Chat Bar', 'Epic'), stories: [],
+      epics: [{ ...node('ep-subep2', VERSION, 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+    }] }
+    const otherEpic = () => placeOf(screen.getByDisplayValue('Keep CDD Version Current In Chat Bar').closest('.epic-lane') as HTMLElement)
+    const droppedWhileSaving = async (posted: Posted[]) => {
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/move-before') ? (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {})) : show(path, init)))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+      const lane = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
+      fireEvent.dragStart(lane(STEER))
+      fireEvent.dragOver(lane(VERSION), { clientX: 0 })
+      fireEvent.drop(lane(VERSION), { clientX: 0 })
+    }
+
+    it('should move it before that sub-epic through its own tool', async () => {
+      const posted: Posted[] = []
+      await droppedWhileSaving(posted)
+      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/move-before'))).toEqual([{ path: toolPath('epic', SUB_EPIC, 'move-before'), body: { other: { file: FILE, identity: 'ep-subep2' } } }]))
+    })
+
+    it('should draw its sub-epics in the row under it, its lane spanning them', async () => {
+      await droppedWhileSaving([])
+      await waitFor(() => expect(laneOf(STEER).start).toBe(otherEpic().start))
+      expect([laneOf(OPEN).row, laneOf(CLOSE).row, laneOf(STEER)]).toEqual([laneOf(STEER).row + 1, laneOf(STEER).row + 1, { row: laneOf(STEER).row, start: laneOf(OPEN).start, span: laneOf(OPEN).span + laneOf(CLOSE).span }])
+    })
+
+    it('should draw it before that sub-epic under the other epic, its sub-epics with it', async () => {
+      await droppedWhileSaving([])
+      await waitFor(() => expect([laneOf(OPEN).start, laneOf(CLOSE).start + laneOf(CLOSE).span]).toEqual([otherEpic().start, laneOf(VERSION).start]))
+    })
+  })
+
+  // Card 747b3110d154: every sub-epic lane, one holding sub-epics or one nested in another, has the controls an epic's
+  // lane has, each editing through the sub-epic's own tool.
+  describe('with its controls used as an epic lane is used', () => {
+    const laneElement = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
+    const added = async (posted: Posted[], lane: string, title: string) => {
+      fireEvent.click(within(laneElement(lane)).getByTitle(title))
+      const asked = screen.getByRole('dialog', { name: `${title} dialog` })
+      fireEvent.change(within(asked).getByPlaceholderText('SubEpic title (optional)'), { target: { value: 'Pause Ticket Sessions' } })
+      fireEvent.click(within(asked).getByRole('button', { name: 'Add' }))
+      await waitFor(() => expect(posted.some(each => each.path.endsWith('/new-epic'))).toBe(true))
+      return posted.find(each => each.path.endsWith('/new-epic'))
+    }
+
+    it("should save its notes through the sub-epic's own tool", async () => {
+      const posted = await openedPage({ '/show': NESTED, '/edit-description': NESTED }, CHAT)
+      fireEvent.click(within(laneElement(STEER)).getByText('SUB-EPIC'))
+      const description = screen.getByRole('textbox', { name: `Description of ${STEER}` })
+      fireEvent.change(description, { target: { value: 'Requested: a ticket session is steered from the chat.' } })
+      fireEvent.blur(description)
+      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: a ticket session is steered from the chat.' } }))
+    })
+
+    it("should rename it through the sub-epic's own tool", async () => {
+      const posted = await openedPage({ '/show': NESTED, '/rename': NESTED }, CHAT)
+      const field = screen.getByDisplayValue(STEER)
+      fireEvent.change(field, { target: { value: `${STEER} Now` } })
+      fireEvent.blur(field)
+      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'rename'), body: { name: `${STEER} Now` } }))
+    })
+
+    it('should open every story under its sub-epics from its expand button', async () => {
+      await opened()
+      fireEvent.click(within(laneElement(STEER)).getByTitle('Expand descendants'))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(3)
+    })
+
+    it('should add a sub-epic after a sub-epic nested in it, under it rather than under the top epic', async () => {
+      const posted = await openedPage({ '/show': NESTED, '/new-epic': NESTED, '/move-before': NESTED }, CHAT)
+      expect(await added(posted, OPEN, 'Add SubEpic')).toEqual({ path: toolPath('epic', SUB_EPIC, 'new-epic'), body: { name: 'Pause Ticket Sessions' } })
+    })
+
+    it('should add a sub-epic at the head of the row of sub-epics nested in it, under it', async () => {
+      const posted = await openedPage({ '/show': NESTED, '/new-epic': NESTED, '/move-before': NESTED }, CHAT)
+      expect(await added(posted, OPEN, 'Add SubEpic at beginning')).toEqual({ path: toolPath('epic', SUB_EPIC, 'new-epic'), body: { name: 'Pause Ticket Sessions' } })
+    })
+
+    it('should ask before deleting it, naming the sub-epics and stories that go with it, and delete it through its own tool', async () => {
+      const posted = await openedPage({ '/show': NESTED, '/remove': NESTED }, CHAT)
+      fireEvent.click(within(laneElement(STEER)).getByTitle('Delete SubEpic'))
+      const asked = screen.getByRole('dialog', { name: 'Delete SubEpic dialog' })
+      expect(asked.textContent).toContain(`Delete the sub-epic "${STEER}", with 2 sub-epics and 3 stories? Are you sure?`)
+      fireEvent.click(within(asked).getByRole('button', { name: 'Delete' }))
+      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'remove'), body: {} }))
+    })
+  })
+})
+
+// Card e6a161f30471: every epic and sub-epic lane has a place to drop an epic or sub-epic inside it, an epic holding no
+// sub-epics yet such as Customize Board included; the node dropped there becomes its last sub-epic, drawn there at once
+// with every node under it, through one move naming the epic it went under.
+describe('an epic or sub-epic dropped inside another epic on the page', () => {
+  const VERSION_EPIC = 'ep-epic02'
+  const VERSION = 'Keep CDD Version Current In Chat Bar'
+  const SHOW_VERSION = 'Show CDD Version In Chat Bar'
+  const CUSTOMIZE = 'ep-custom1'
+  const CUSTOMIZE_BOARD = 'Customize Board'
+  const WITH_CUSTOMIZE_BOARD: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics,
+    { ...node(VERSION_EPIC, VERSION, 'Epic'), stories: [], epics: [{ ...node('ep-subep2', SHOW_VERSION, 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }] },
+    { ...node(CUSTOMIZE, CUSTOMIZE_BOARD, 'Epic'), epics: [], stories: [story('st-column', 'Choose Board Columns')] },
+  ] }
+  const laneOf = (name: string) => screen.getByDisplayValue(name).closest('.epic-lane, .sub-epic-lane') as HTMLElement
+  const rowOf = (name: string) => Number(laneOf(name).style.gridRow)
+  const epicLaneOf = (name: string) => screen.getAllByDisplayValue(name).map(field => field.closest('.epic-lane')).find(lane => lane !== null) as HTMLElement
+  const insideOf = (name: string) => screen.getByLabelText(`Drop inside ${name}`)
+  const droppedInside = async (posted: Posted[], dragged: string, holder: string) => {
+    const show = serverAnswering({ '/show': WITH_CUSTOMIZE_BOARD }, posted)
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/show') ? show(path, init) : (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {}))))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Choose Board Columns')
+    fireEvent.dragStart(laneOf(dragged))
+    fireEvent.dragOver(insideOf(holder))
+    fireEvent.drop(insideOf(holder))
+  }
+  const movesSent = (posted: Posted[]) => posted.filter(each => /\/move-(under|before)$/.test(each.path))
+
+  describe('with an epic dropped inside an epic holding no sub-epics', () => {
+    it('should send one move of it naming the epic it went under', async () => {
+      const posted: Posted[] = []
+      await droppedInside(posted, VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', VERSION_EPIC, 'move-under'), body: { parent: { file: FILE, identity: CUSTOMIZE } } }]))
+    })
+
+    it('should draw it at once as a sub-epic of that epic, its sub-epic in the row under it', async () => {
+      await droppedInside([], VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect([laneOf(VERSION).className.includes('sub-epic-lane'), rowOf(SHOW_VERSION)]).toEqual([true, rowOf(VERSION) + 1]))
+    })
+  })
+
+  describe('with a sub-epic dropped inside an epic holding no sub-epics', () => {
+    it('should send one move of it naming the epic it went under', async () => {
+      const posted: Posted[] = []
+      await droppedInside(posted, SHOW_VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', 'ep-subep2', 'move-under'), body: { parent: { file: FILE, identity: CUSTOMIZE } } }]))
+    })
+
+    it('should draw it at once under that epic, with its stories', async () => {
+      await droppedInside([], SHOW_VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect(Number.parseInt(laneOf(SHOW_VERSION).style.gridColumn)).toBeGreaterThan(Number.parseInt(epicLaneOf(CUSTOMIZE_BOARD).style.gridColumn)))
+      expect(screen.getAllByText('Display CDD Version Badge')).toHaveLength(1)
+    })
+  })
+
+  describe('with an epic dropped inside a sub-epic of its own', () => {
+    it('should send no move', async () => {
+      const posted: Posted[] = []
+      await droppedInside(posted, 'Move Work Forward From Chat Bar', 'Integrate Practice Content Editor Apps In Chat Bar')
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(movesSent(posted)).toEqual([])
+    })
+  })
+})
+
+// Card 37b1f6022747: an increment dragged before another shows there the moment it is dropped, as a dropped epic or story
+// does, while its save runs, and goes back only when the save is refused.
+describe('increments reordered on the page that are still saving', () => {
+  const LATER = 'in-later1'
+  const TWO_INCREMENTS: StoryMapData = { ...CHECKOUT_FLOW, increments: [...CHECKOUT_FLOW.increments, { ...node(LATER, 'Maybe Later', 'Increment'), stories: [] }] }
+  const savingClient = (answer: unknown) => {
+    let answerNow: () => void = () => {}
+    const answered = new Promise<void>(resolve => { answerNow = resolve })
+    const send = async (): Promise<Response> => {
+      await answered
+      return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+    }
+    return { answerNow, client: new StoryMapClient(new StoryMapApi(() => {}, send), TWO_INCREMENTS) }
+  }
+  const incrementsOf = (client: StoryMapClient) => client.incrementsOnPage.map(each => each.name)
+
+  it('should show the increment before the other before its save answers', () => {
+    const { client } = savingClient(TWO_INCREMENTS)
+    void client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
+    expect(incrementsOf(client)).toEqual(['Maybe Later', 'Integrate Practice Content Editor Apps'])
+  })
+
+  it('should show the increments as they were when its save fails', async () => {
+    const { answerNow, client } = savingClient(null)
+    const saved = client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
+    answerNow()
+    await saved.catch(() => null)
+    expect(incrementsOf(client)).toEqual(['Integrate Practice Content Editor Apps', 'Maybe Later'])
+  })
+})
+
+// Card c2d99a0ce156: a rename or a description edit shows on the page the moment it is made, while its save runs, and
+// the node is shown as it was again only when the save is refused.
+describe('a node renamed or described on the page that is still saving', () => {
+  const savingClient = (answer: unknown) => {
+    const server = savingUntilAnswered(answer)
+    return { server, client: new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW) }
+  }
+
+  it('should show the story under its new name before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Across Artifacts')
+  })
+
+  it('should show the story under its old name again when its save fails', async () => {
+    const { server, client } = savingClient(null)
+    const saved = storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+    server.answerNow()
+    await saved
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Through Artifacts')
+  })
+
+  it('should show the epic under its new name before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.epicsOnPage[0]!.rename('Advance Work From Chat Bar')
+    expect(client.epicsOnPage[0]!.name).toBe('Advance Work From Chat Bar')
+  })
+
+  it("should show the story's new description before its save answers", () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void storyNamed(client, 'Trace Story Through Artifacts').describe('Requested: one trace view.')
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe('Requested: one trace view.')
+  })
+
+  it("should show the story's old description again when its save fails", async () => {
+    const { server, client } = savingClient(null)
+    const was = storyNamed(client, 'Trace Story Through Artifacts').description
+    const saved = storyNamed(client, 'Trace Story Through Artifacts').describe('Requested: one trace view.')
+    server.answerNow()
+    await saved
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe(was)
+  })
+})
+
+// Card 5485de0db479: a repin or an install restarts the cdd server, which refuses every call that comes while it waits
+// to stop (ServerStopping) and cuts off one still running when it stops (ToolCallStopped); neither ran, so the page
+// sends it again once the server is back. Every failure goes to the chat that opened the page, whatever the server is
+// doing, and the person can send the one shown again by hand.
+const STOPPING = 'cdd story.rename failed: ServerStopping: The cdd server is about to restart for a repin or an install, once the calls it is running end, so this call was not started. Call it again in a minute, once the server is back.'
+const CUT_OFF = 'cdd story.rename failed: ToolCallStopped: story.rename was cut off before it finished, because the cdd server restarted for a repin or an install. Nothing of it was kept: call it again once the server is back, in a minute.'
+const CHAT_ANSWER = { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }
+
+// The board's server refusing the first calls to the path ending with tool, each as refusal says (null: no server
+// answered at all), then answering them with answer; every other path answered from answers.
+function refusingWhileRestarting(tool: string, refusals: (string | null)[], answer: unknown, posted: Posted[] = [], answers: Record<string, unknown> = {}) {
+  const others = serverAnswering(answers, posted)
+  return async (path: string, init: RequestInit): Promise<Response> => {
+    if (!path.endsWith(tool)) return others(path, init)
+    posted.push({ path, body: JSON.parse(String(init.body)) })
+    if (!refusals.length) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+    const refusal = refusals.shift()
+    if (refusal === null) throw new TypeError('fetch failed')
+    return new Response(JSON.stringify({ error: refusal }), { status: 502, headers: { 'content-type': 'application/json' } })
+  }
+}
+
+const afterCallingAgain = async (times = 1) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(CALL_AGAIN_MS * times + 100)
+  })
+}
+
+describe('an edit the cdd server refuses while it restarts', () => {
+  const refusals: [string, string][] = [['ServerStopping', STOPPING], ['ToolCallStopped', CUT_OFF]]
+  for (const [kind, refusal] of refusals) {
+    describe(`with ${kind}`, () => {
+      it('should send the edit again once the server is back', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const posted: Posted[] = []
+        const saved = new StoryMapApi(() => {}, refusingWhileRestarting('/rename', [refusal], CHECKOUT_FLOW, posted)).post('/story/x/rename', { name: 'Trace' })
+        await afterCallingAgain()
+        expect([await saved, posted.length]).toEqual([CHECKOUT_FLOW, 2])
+        vi.useRealTimers()
+      })
+
+      it('should not show the refusal', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const failures: string[] = []
+        const saved = new StoryMapApi(message => failures.push(message), refusingWhileRestarting('/rename', [refusal], CHECKOUT_FLOW)).post('/story/x/rename', { name: 'Trace' })
+        await afterCallingAgain()
+        await saved
+        expect(failures).toEqual([])
+        vi.useRealTimers()
+      })
+    })
+  }
+
+  it('should show the refusal once the server has been away longer than a restart takes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const failures: string[] = []
+    const saved = new StoryMapApi(message => failures.push(message), refusingWhileRestarting('/rename', Array(1_000).fill(STOPPING), CHECKOUT_FLOW)).post('/story/x/rename', { name: 'Trace' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RESTART_MS + CALL_AGAIN_MS)
+    })
+    await saved
+    expect(failures).toEqual([STOPPING])
+    vi.useRealTimers()
+  })
+})
+
+describe('a failure sent to the chat while the cdd server restarts', () => {
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure')
+  const refusals: [string, string | null][] = [['ServerStopping', STOPPING], ['ToolCallStopped', CUT_OFF], ['no server answering', null]]
+  for (const [kind, refusal] of refusals) {
+    it(`should send it again until the chat has it, through ${kind}`, async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const posted: Posted[] = []
+      const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/send', [refusal, refusal, refusal], CHAT_ANSWER, posted)))
+      failures.fail('the rename was not saved', 'Calling /story/x/rename')
+      await afterCallingAgain(3)
+      expect(failuresSent(posted)).toHaveLength(4)
+      vi.useRealTimers()
+    })
+  }
+
+  it('should send a failure the chat refused again the next time the page meets it', async () => {
+    const posted: Posted[] = []
+    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/send', ['cdd chat.send failed: ChatNotFound: no chat ad6c04ab-chat'], CHAT_ANSWER, posted)))
+    failures.fail('the rename was not saved', 'Calling /story/x/rename')
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
+    failures.fail('the rename was not saved', 'Calling /story/x/rename')
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
+  })
+
+  it("should read how the chat's fix has come along again once the server is back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const fixing = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
+    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/failure-fix/of', [STOPPING], fixing, [], { '/send': CHAT_ANSWER })))
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+    render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+    await screen.findAllByText('Trace Story Through Artifacts')
+    await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FIX_READ_MS + CALL_AGAIN_MS + 100)
+    })
+    expect(screen.getByRole('alert').className).toContain('fixing')
+    vi.useRealTimers()
+  })
+})
+
+describe('a failure band on a page a chat opened', () => {
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
+  const bandShowing = async (posted: Posted[], chat = CHAT): Promise<HTMLElement> => {
+    const failures = new StoryMapFailures(chat, apiSending(serverAnswering({ '/send': CHAT_ANSWER }, posted)))
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+    render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+    await screen.findAllByText('Trace Story Through Artifacts')
+    await act(async () => {
+      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+    })
+    return screen.getByRole('alert')
+  }
+
+  it('should offer Fix with AI Chat beside Dismiss', async () => {
+    const band = await bandShowing([])
+    expect(within(band).getAllByRole('button').map(button => button.textContent)).toEqual(['Fix with AI Chat', 'Dismiss'])
+  })
+
+  it('should send the failure and the call that failed to that chat again from Fix with AI Chat', async () => {
+    const posted: Posted[] = []
+    const band = await bandShowing(posted)
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
+    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
+    await waitFor(() => expect(failuresSent(posted)).toEqual([failuresSent(posted)[0], failuresSent(posted)[0]]))
+  })
+
+  it('should say the failure was sent to the chat', async () => {
+    const band = await bandShowing([])
+    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
+    expect(await within(band).findByText('Sent to the chat.')).toBeTruthy()
+  })
+
+  it('should offer no Fix with AI Chat on a page no chat opened', async () => {
+    const band = await bandShowing([], '')
+    expect(within(band).queryByRole('button', { name: 'Fix with AI Chat' })).toBeNull()
   })
 })

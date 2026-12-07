@@ -19,9 +19,11 @@ from harness.markdown.format import Format
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
+from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
+from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
@@ -174,13 +176,30 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
         the map, so a refresh of one of them reads them all, as the load did. A story map reads with it, too, the story
         files its stories are written in (``_story_files_of``), so a graph that held none of them, such as one a render
         of the map refreshes with only the map, links its stories to their files; and a thin slice reads with it the
-        story map beside it, whose stories its increments deliver, and that map's story files. A refresh of any other
-        file reads none."""
+        story map beside it, whose stories its increments deliver, and that map's story files, unless the graph holds
+        that map already: thin slices alone then read only their increments (``_increments_alone``), so a Story UI edit
+        that moves a story between increments reads no story test again. A refresh of any other file reads none."""
         held = self._files_held()
-        if not any(path in held or self._is_story_file(path) for path in files):
+        if not any(path in held or self._is_story_file(path) for path in files) or self._increments_alone(files, held):
             return []
         maps = {path for path in files if is_story_map_file(path)} | {found for found in map(self._map_beside, files) if found is not None}
         return sorted(held.union(maps, *(self._story_files_of(path) for path in maps)))
+
+    def _increments_alone(self, files: list[Path], held: set[Path]) -> bool:
+        """Whether files are thin slices only, each beside a story map the graph holds: what they change is the
+        increments, which a read of them writes onto the story nodes the graph holds (``_read_increments``)."""
+        maps = [self._map_beside(Path(path)) for path in files]
+        return bool(maps) and all(found is not None and found.resolve() in held for found in maps)
+
+    def _read_increments(self, thin_slices: list[Path]) -> None:
+        """Write the increments of each thin slice onto the graph, each delivering the story nodes the graph holds for
+        the map beside it: the map made from the graph (*GraphStoryMap*), the thin slice read onto it, as a read of the
+        map reads it, and only its increments recorded."""
+        for path in thin_slices:
+            held = GraphStoryMap(self.story_tree, [self._map_beside(path)], self.root)
+            story_map = held.story_map()
+            ThinSlice.from_folder(path.parent, story_map, self.root)
+            story_map.record_increments(self.practice, held.node_of)
 
     def _map_beside(self, path: Path) -> Path | None:
         """The story map nearest the thin slice at path; none when path is no thin slice, or no map is beside it."""
@@ -196,7 +215,8 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
     def _files_held(self) -> set[Path]:
         """The files Stories' nodes in the graph were read from, a file that is gone since among them."""
         root = self.root.resolve()
-        files = {(root / file).resolve() for node in self.in_graph.nodes() for file in _files_of(node)}
+        named = {file for node in self.in_graph.nodes() for file in _files_of(node)}
+        files = {(root / file).resolve() for file in named}
         return {path for path in files if not path.is_dir()}
 
     def _is_story_file(self, path: Path) -> bool:
@@ -237,7 +257,12 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
 
     def read_working_copy(self) -> None:
         """Read the story tests, or the story maps when there are none, write the story map onto its graph, and link
-        each step to the operations it calls and each example to the classes and properties it shows."""
+        each step to the operations it calls and each example to the classes and properties it shows. A refresh of thin
+        slices alone, beside a story map the graph holds, reads only their increments (``_increments_alone``)."""
+        edited = self.scope.edited_files
+        if edited and self._increments_alone(edited, self._files_held()):
+            self._read_increments(edited)
+            return
         self._realizations = None
         self._realization_headings = None
         story_map = self._story_map()

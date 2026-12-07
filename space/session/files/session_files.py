@@ -67,7 +67,10 @@ class SessionFiles:
     def __init__(self, session: Session) -> None:
         self._session = session
         self._file_manager: FileManager | None = None
+        # The roots, as the practices name them, the held file manager was made for.
+        self._roots_named: frozenset[Path] = frozenset()
         self._project_files: FileManager | None = None
+        self._project_roots_named: tuple[Path | str, ...] = ()
         # The files of the working copies the session reads, listed once for every search and listing of its files.
         self._listing = WORKING_COPY_FILES
         # The files the session's branch changed, which the board's changed-files filter reads.
@@ -80,14 +83,17 @@ class SessionFiles:
         each file or folder a person added to its fidelities as a root, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories root's ``.context``. A
         new one when those roots change."""
         practices = self._session.own_practices.values()
-        roots = tuple(sorted(
+        named = frozenset(
             {practice.folder for practice in practices}
             | {practice.output_root for practice in practices}
-            | {folder.resolve() for practice in practices for folder in practice.output_folders}
+            | {folder for practice in practices for folder in practice.output_folders}
             | {root for practice in practices for root in practice.kept_roots}
-        ))
-        if self._file_manager is None or self._file_manager.roots != roots:
+        )
+        if self._file_manager is None or self._roots_named != named:
+            # Resolving a path asks the file system, so the roots are resolved only when the roots named change.
+            roots = tuple(sorted({Path(root).resolve() for root in named}))
             self._file_manager = FileManager(self._session.work_root, roots, self._session.record, self._listing)
+            self._roots_named = named
         return self._file_manager
 
     @property
@@ -99,8 +105,9 @@ class SessionFiles:
         held, and a new one when those change."""
         repo_root = self._session.repo.root
         roots = (repo_root, Path(self._session.checkout.root), *self.file_manager.roots, *self._own_folders)
-        if self._project_files is None or self._project_files.roots != tuple(Path(root).resolve() for root in roots):
+        if self._project_files is None or self._project_roots_named != roots:
             self._project_files = FileManager(repo_root, roots, self._session.record, self._listing)
+            self._project_roots_named = roots
         return self._project_files
 
     def find(self, pattern: str) -> list[Path]:
@@ -283,7 +290,7 @@ class SessionFiles:
     @property
     def _roots(self) -> tuple[Path, ...]:
         """The session's roots, resolved: the folder it works in and each folder its file manager reads."""
-        return tuple(Path(root).resolve() for root in (self._session.work_root, *self.file_manager.roots))
+        return (Path(self._session.work_root).resolve(), *self.file_manager.roots)
 
 
 def _folders_between(root: Path, path: Path) -> Iterable[Path]:

@@ -238,7 +238,7 @@ test.describe('with a chat connected', () => {
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
   test.describe('Send Action To Stage Practices', () => {  // id:st-wvoyaj
     test.describe('Sketch every fidelity of a stage in one command', () => {  // id:sc-hbtl1l

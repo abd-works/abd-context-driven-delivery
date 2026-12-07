@@ -100,11 +100,11 @@ Evidence still missing: the chat bar's TypeScript story tests were removed in co
 
 Intended (pip-2, 2026-11-26): as `ticket.choose_formats` refuses a label no chip has; a stage pressed by its title (Discovery) or a practice by any name but its key (Stories) is refused the same way.
 
-#### Scenario: Refuse a format press that would leave a fidelity no format <!-- id:sc-ttb5iw -->
+#### Scenario: Turn off a format chip that holds a fidelity's only format <!-- id:sc-ttb5iw -->
 
 *Given* checkout-flow's session works on Stories in Discovery, with markdown the only format chosen for the story map <!-- id:st-aptyks -->  
 *When* the Person presses the markdown chip off on the chat bar <!-- id:st-xuu9ts -->  
-*Then* the press is refused, saying markdown is the only format chosen for the story map <!-- id:st-kv98vv -->  
-  *But* the story map keeps markdown chosen, and the markdown chip stays chosen <!-- id:st-7skr24 -->
+*Then* the markdown chip shows not chosen, the story map keeps markdown chosen, and the generate command the play button runs names no markdown <!-- id:st-kv98vv -->  
+  *And* pressing the markdown chip again shows it chosen, and the generate command names markdown again <!-- id:st-7skr24 -->
 
-Intended (pip-4, 2026-11-26): as `FidelitySessionOutput.choose_format` refuses leaving out a fidelity's last format (*LastFormatLeftOut*), so a fidelity writes in at least one format whichever control the person presses.
+Intended (issue #144, 2026-12-06; issue #146, 2026-12-07): a chat bar chip, stage or practice always switches when pressed. The session records the chip as pressed, and the play button's command runs on the chips that are on. Each fidelity's formats then follow the chip where they can: a fidelity whose only format is in the group keeps it, since a fidelity always writes in at least one format, and a failure to change a fidelity's formats is logged in session.err and never undoes the press. Leaving out one fidelity's last format by itself, through `FidelitySessionOutput.choose_format` or a board tile's chip, is still refused (*LastFormatLeftOut*).

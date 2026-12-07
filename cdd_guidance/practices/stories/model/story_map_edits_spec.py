@@ -13,7 +13,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect, have_length, match, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -24,15 +24,17 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused  # noqa: E402
+from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapChangedSinceShown, StoryMapEditRefused  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
+from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 
 TOOLSETS = (
@@ -57,6 +59,8 @@ CHAT_BAR_FOLDER = "move-work-forward-from-chat-bar/integrate-practice-content-ed
 # The snapshot of the chat bar's scenarios file, kept under a short name: its path in story_tests, under this folder,
 # is longer than Windows opens a file by.
 CHAT_BAR_SCENARIOS = STORIES / "chat-bar-scenarios.md"
+# The description under the chat bar epic in the snapshot of this repository's story map.
+CHAT_BAR_EPIC_DESCRIPTION = 'The Chat Bar is the line above the chat prompt for the one session the chat works in, so where the board says ticket it says session (CDR `harness/chat-ui/.context/cdr/0001-stage-strip-band.md`). Acceptance tests are under `harness/chat-ui/pane/test/move-work-forward-from-chat-bar/`.'
 SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
@@ -108,6 +112,17 @@ SPACED_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
 ### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->
 
 ### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
+"""
+# The spaced checkout-flow story map with two sub-epics of one name after its first, each with its own identity, as the
+# Story UI adds them.
+TWIN_SUB_EPICS_MAP = SPACED_MAP + """
+## (E) ew <!-- id:ep-ew0001 -->
+
+## (E) ew <!-- id:ep-ew0002 -->
+"""
+# The spaced checkout-flow story map with its last story written twice, each with its own identity.
+TWIN_STORIES_MAP = SPACED_MAP + """
+### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta02 -->
 """
 # A thin slice of the checkout-flow story map, laid out as this repository's thin slice is.
 THIN_SLICE = """# Thin slicing
@@ -245,13 +260,23 @@ def _sliced_project() -> StoryMapProject:
 
 
 def _snapshot_project() -> StoryMapProject:
-    """A project holding the snapshot of this repository's story map and its thin slice, shown once, so each of its
-    parts carries an identity; written and sliced keep the two files as that left them."""
+    """A project holding the snapshot of this repository's story map and its thin slice, given identities once, so each
+    of its parts carries one; written and sliced keep the two files as that left them."""
     project = StoryMapProject()
     project.copy(STORIES / "story-map.md", MAP_FILE)
     project.copy(STORIES / "thin-slice.md", THIN_SLICE_FILE)
-    project.call("story-map.show", file=MAP_FILE)
+    project.call("story-map.give_identities", file=MAP_FILE)
     project.written, project.sliced = project.text(MAP_FILE), project.text(THIN_SLICE_FILE)
+    return project
+
+
+def _scenarios_snapshot_project() -> StoryMapProject:
+    """The snapshot project with the chat bar's scenarios file beside it, given identities once; scenarios_given keeps
+    that file as that left it."""
+    project = _snapshot_project()
+    project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+    project.call("story-map.give_identities", file=SCENARIO_FILE)
+    project.scenarios_given = project.text(SCENARIO_FILE)
     return project
 
 
@@ -330,7 +355,7 @@ def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
 def _identified(text: str) -> str:
     """text, a story map with no identity, as the tools write it once they have given its parts identities."""
     project = StoryMapProject(_laid_out(text))
-    project.call("story-map.show", file=MAP_FILE)
+    project.call("story-map.give_identities", file=MAP_FILE)
     return project.text(MAP_FILE)
 
 
@@ -420,6 +445,36 @@ with description("a story map edited through its tools") as self:
 
         with it("should take edits"):
             expect(self.shown["refusal"]).to(equal(""))
+
+    # Card 5fc0a8decc59: showing a map only reads it; its parts' identities are written by the first edit saved.
+    with context("opened on a story map whose parts carry no identity"):
+        with before.all:
+            self.unmarked = StoryMapProject()
+            self.written = self.unmarked.text(MAP_FILE)
+            self.first = self.unmarked.call("story-map.show", file=MAP_FILE)
+            self.second = self.unmarked.call("story-map.show", file=MAP_FILE)
+
+        with it("should write nothing to story-map.md"):
+            expect(self.unmarked.text(MAP_FILE)).to(equal(self.written))
+
+        with it("should show every epic and story with an identity"):
+            parts = [part for epic in self.first["epics"] for part in [epic, *epic["epics"], *(story for sub in epic["epics"] for story in sub["stories"])]]
+            expect([part["name"] for part in parts if not part["identity"]]).to(equal([]))
+
+        with it("should show each part with the identity it was shown with before"):
+            expect(self.second["epics"][0]["identity"]).to(equal(self.first["epics"][0]["identity"]))
+
+    with context("edited after it was shown with no identity on its parts"):
+        with before.all:
+            self.marked_by_edit = StoryMapProject()
+            self.marked_by_edit.call("story.rename", **self.marked_by_edit.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
+            self.headings = [line for line in self.marked_by_edit.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
+
+        with it("should save the edit"):
+            expect(self.marked_by_edit.text(MAP_FILE)).to(contain("Open Board Side Panel From Chat Bar"))
+
+        with it("should write the identity each part was shown with on every epic and story heading"):
+            expect([heading for heading in self.headings if "<!-- id:" not in heading]).to(equal([]))
 
     # Card 9661029b0912: a map is given identities once, the migration every format's identity starts from.
     with context("that is given identities"):
@@ -533,10 +588,23 @@ with description("a story map edited through its tools") as self:
         with context("that moves a story"):
             with before.all:
                 self.project = StoryMapProject()
-                self.story_map = self.project.call("story.move_before", **self.project.named("Trace Story Through Artifacts"), other=self.project.named("Open Story UI Side Panel From Chat Bar"))
+                self.was = self.project.text(MAP_FILE)
+                moved, other = self.project.named("Trace Story Through Artifacts"), self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.story_map = self.project.call("story.move_before", **moved, other=other)
 
             with it("should move a story before another under the same sub-epic"):
                 expect(self.project.story_names(self.story_map)[0]).to(equal("Trace Story Through Artifacts"))
+
+            # Card d18804959547: a move moves only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should keep every line of the file, only the story's lines moved"):
+                expect(sorted(self.project.text(MAP_FILE).splitlines())).to(equal(sorted(self.was.splitlines())))
 
         with context("that removes a story"):
             with before.all:
@@ -553,6 +621,84 @@ with description("a story map edited through its tools") as self:
 
             with it("should refuse to move a story before an epic"):
                 expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("not a Story")))
+
+        # Card 9374603a6c8e: an epic moved before a sub-epic of its own would go inside itself, which once took it and
+        # every node under it off the file.
+        with context("that moves an epic before a sub-epic of its own"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.was = self.project.text(MAP_FILE)
+                epic, sub_epic = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.moving = _failure(lambda: self.project.call("epic.move_before", **epic, other=sub_epic))
+
+            with it("should refuse, naming the sub-epic under it"):
+                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("Integrate Practice Content Editor Apps In Chat Bar is under Move Work Forward From Chat Bar")))
+
+            with it("should leave the file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.was))
+
+        # Card e6a161f30471: an epic dragged into another epic in the Story UI, one holding no sub-epics included,
+        # becomes its last sub-epic, every node under it going with it.
+        with context("that moves an epic under an epic holding no sub-epics"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.was = self.project.text(MAP_FILE)
+                epic, parent = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Deploy Story UI App")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.story_map = self.project.call("epic.move_under", **epic, parent=parent)
+
+            # Card d18804959547: a move under another epic moves only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should show the epic as the last sub-epic of the epic it went under"):
+                deploy = self.story_map["epics"][0]
+                expect(([epic["name"] for epic in self.story_map["epics"]], [epic["name"] for epic in deploy["epics"]])).to(equal((["Deploy Story UI App"], ["Move Work Forward From Chat Bar"])))
+
+            with it("should write every heading it held one level deeper under that epic, each keeping its identity"):
+                headings = [line for line in self.project.text(MAP_FILE).splitlines() if line.startswith("#") and "<!-- id:" in line]
+                expect(headings).to(equal([
+                    f"# (E) Deploy Story UI App <!-- id:{_identity_on(self.was, 'Deploy Story UI App')} -->",
+                    f"## (E) Move Work Forward From Chat Bar <!-- id:{_identity_on(self.was, 'Move Work Forward From Chat Bar')} -->",
+                    f"### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:{_identity_on(self.was, 'Integrate Practice Content Editor Apps In Chat Bar')} -->",
+                    f"#### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:{_identity_on(self.was, 'Open Story UI Side Panel From Chat Bar')} -->",
+                    f"#### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:{_identity_on(self.was, 'Open Kanban Side Panel From Chat Bar')} -->",
+                    f"#### (S) Person --> Trace Story Through Artifacts <!-- id:{_identity_on(self.was, 'Trace Story Through Artifacts')} -->",
+                ]))
+
+            with it("should keep the lines below the map's epics after them"):
+                expect(self.project.text(MAP_FILE).index("## Scope boundary") > self.project.text(MAP_FILE).index("Trace Story Through Artifacts")).to(equal(True))
+
+            with it("should show the map as the file now reads"):
+                expect(self.project.call("story-map.show", file=MAP_FILE)).to(equal(self.story_map))
+
+        with context("that moves a sub-epic under another epic"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.story_map = self.project.call("epic.move_under", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), parent=self.project.named("Deploy Story UI App"))
+
+            with it("should show it as that epic's last sub-epic, with its stories, the epic it left holding none"):
+                left, deploy = self.story_map["epics"]
+                moved = deploy["epics"][0]
+                expect((left["epics"], moved["name"], [story["name"] for story in moved["stories"]])).to(equal(([], "Integrate Practice Content Editor Apps In Chat Bar", ["Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar", "Trace Story Through Artifacts"])))
+
+        with context("that moves an epic under a sub-epic of its own"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.was = self.project.text(MAP_FILE)
+                epic, sub_epic = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.moving = _failure(lambda: self.project.call("epic.move_under", **epic, parent=sub_epic))
+
+            with it("should refuse, naming the sub-epic under it"):
+                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("Integrate Practice Content Editor Apps In Chat Bar is under Move Work Forward From Chat Bar")))
+
+            with it("should leave the file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.was))
 
         with context("that renames a story the map does not hold"):
             with before.all:
@@ -583,6 +729,24 @@ with description("a story map edited through its tools") as self:
         with it("should keep the lines written by hand above the map"):
             expect(self.project.text(MAP_FILE)).to(contain("# Checkout notes\n\nWritten by hand above the map.\n\n# (E) Move Work Forward From Chat Bar"))
 
+    # Card cbee88f647b2: a name typed into a content-editable field arrives with non-breaking spaces and spaces at its
+    # ends, which markdown reads back trimmed, so a rename saves the name as plain text, never refused for its spaces.
+    with context("with a story, an epic and a sub-epic renamed to names typed with non-breaking and trailing spaces"):
+        with before.all:
+            self.project = StoryMapProject()
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="\xa0Trace Story Across\xa0Artifacts\xa0 \xa0")
+            self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name=" Open Editor Apps\xa0In Chat Bar\xa0")
+            self.project.call("epic.rename", **self.project.named("Move Work Forward From Chat Bar"), name="Move Work\xa0Forward \xa0")
+
+        with it("should save the story's name as plain text"):
+            expect(self.project.text(MAP_FILE)).to(match(r"### \(S\) Person --> Trace Story Across Artifacts( <!--|\n)"))
+
+        with it("should save the sub-epic's name as plain text"):
+            expect(self.project.text(MAP_FILE)).to(match(r"## \(E\) Open Editor Apps In Chat Bar( <!--|\n)"))
+
+        with it("should save the epic's name as plain text"):
+            expect(self.project.text(MAP_FILE)).to(match(r"(?m)^# \(E\) Move Work Forward( <!--|\n)"))
+
     # Card f8d2afb1682c: an edit is saved at the lines of the nodes it changed, which the knowledge graph gives each node,
     # so a map whose lines are spaced as no format writes them is edited too, and keeps its spacing.
     with context("opened on a story map whose lines are spaced as no format writes them, its nodes carrying identities"):
@@ -599,17 +763,21 @@ with description("a story map edited through its tools") as self:
             renamed = self.spaced_map.replace("Trace Story Through Artifacts", "Trace Story Across Artifacts")
             expect(self.spaced.text(MAP_FILE)).to(equal(renamed))
 
+        # Card 23f3d91c4a2e: an edit that adds, moves or removes a node is merged into the file where the file holds
+        # the lines it changes, so it saves too, where it had been refused.
         with context("that has a story added, which changes lines no node owns"):
             with before.all:
                 self.before_adding = self.spaced.text(MAP_FILE)
                 sub_epic = self.spaced.named("Integrate Practice Content Editor Apps In Chat Bar")
-                self.adding = lambda: self.spaced.call("epic.new_story", **sub_epic, name="Close Side Panel")
+                self.spaced.call("epic.new_story", **sub_epic, name="Close Side Panel")
+                self.after_adding = self.spaced.text(MAP_FILE)
 
-            with it("should refuse, saying the edit changes more than its nodes' own lines"):
-                expect(self.adding).to(raise_error(StoryMapEditRefused, contain("more than its nodes' own lines")))
+            with it("should save the story"):
+                expect(self.after_adding).to(contain("Close Side Panel"))
 
-            with it("should leave the file as it was"):
-                expect(self.spaced.text(MAP_FILE)).to(equal(self.before_adding))
+            with it("should keep every line the file held, spaced as it was"):
+                added = [line for line in self.after_adding.splitlines() if "Close Side Panel" not in line]
+                expect([line for line in added if line.strip()]).to(equal([line for line in self.before_adding.splitlines() if line.strip()]))
 
     # This repository's own story map, laid out by hand, read and saved through the tools.
     with context("opened on a snapshot of this repository's story map"):
@@ -632,7 +800,16 @@ with description("a story map edited through its tools") as self:
         with context("with a story renamed"):
             with before.all:
                 self.project = _snapshot_project()
-                self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.project.call("story.rename", **story, name="Open Story UI Beside The Chat")
+
+            # Card d18804959547: an edit writes only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should change only that story's heading"):
                 expect(_changed(self.project.written, self.project.text(MAP_FILE))).to(equal((
@@ -643,7 +820,15 @@ with description("a story map edited through its tools") as self:
         with context("with a story's description edited"):
             with before.all:
                 self.project = _snapshot_project()
-                self.project.call("story.edit_description", **self.project.named("Open Story UI Side Panel From Chat Bar"), description="Requested (2026-11-12): the chat bar opens the Story UI editor beside the chat.")
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.project.call("story.edit_description", **story, description="Requested (2026-11-12): the chat bar opens the Story UI editor beside the chat.")
+
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should change only the paragraph under that story's heading"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
@@ -705,6 +890,89 @@ with description("a story map edited through its tools") as self:
                 removed, _ = _changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))
                 expect(removed).to(equal(["- *Open Story UI Side Panel From Chat Bar*"]))
 
+        # Card 8c4f4cd7570e: the Story UI drops a story on another increment and straight back, as a person does. An
+        # increment edit writes only the story's bullet lines in the thin slice, never the whole map and thin slice.
+        with context("with a story moved to another increment and straight back"):
+            with before.all:
+                self.project = _sliced_project()
+                self.written = self.project.text(MAP_FILE)
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.project.call("increment.add_story", **self.project.named("Maybe Later"), story=story)
+                    self.moved = self.project.text(THIN_SLICE_FILE)
+                    self.back = self.project.call("increment.add_story", **self.project.named("Integrate Practice Content Editor Apps"), story=story)
+
+            with it("should write the story's line under the increment it was dropped on, taking it from the one that delivered it"):
+                expect(_changed(THIN_SLICE, self.moved)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], ["- *Open Story UI Side Panel From Chat Bar*"])))
+
+            # Card d18804959547: an increment edit is taken onto the knowledge graph's nodes.
+            with it("should take each drop onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write the thin slice as it was once the story is back"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(equal(THIN_SLICE))
+
+            with it("should leave story-map.md as it was written"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+            with it("should answer the map with the story delivered by the increment it is back in"):
+                expect(self.back["increments"][1]["stories"]).to(contain(_subject(_part_named(self.back, "Open Story UI Side Panel From Chat Bar"))))
+
+        with context("with a story taken out of its increment"):
+            with before.all:
+                self.project = _sliced_project()
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.shown = self.project.call("increment.remove_story", **self.project.named("Maybe Later"), story=self.project.named("Trace Story Through Artifacts"))
+
+            with it("should take only that story's line out of thin-slice.md"):
+                expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Trace Story Through Artifacts*"], [])))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should answer the map with the increment delivering no story"):
+                expect(self.shown["increments"][2]["stories"]).to(equal([]))
+
+        # Card 37b1f6022747: the Story UI drags an increment before another. The move writes only the increments' lines in
+        # the thin slice, each heading numbered again in order, never the whole map and thin slice.
+        with context("with an increment moved before another"):
+            with before.all:
+                self.project = _sliced_project()
+                self.project.call("story-map.give_identities", file=MAP_FILE)
+                moved, other = self.project.named("Maybe Later"), self.project.named("Integrate Practice Content Editor Apps")
+                self.written = self.project.text(MAP_FILE)
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.moved = self.project.call("increment.move_before", **moved, other=other)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should answer the map with the increment before the other"):
+                expect([increment["name"] for increment in self.moved["increments"]]).to(equal(["Built Today", "Maybe Later", "Integrate Practice Content Editor Apps"]))
+
+            with it("should write the increment's lines before the other's in thin-slice.md"):
+                expect(_unmarked(self.project.text(THIN_SLICE_FILE))).to(contain("### Increment 1: Maybe Later\n\n**Stories in this increment:**\n\n- *Trace Story Through Artifacts*\n\n### Increment 2: Integrate Practice Content Editor Apps\n"))
+
+            with it("should number each increment's heading in order"):
+                expect([line for line in _unmarked(self.project.text(THIN_SLICE_FILE)).splitlines() if line.startswith("### ")]).to(equal(["### Increment 0: Built Today", "### Increment 1: Maybe Later", "### Increment 2: Integrate Practice Content Editor Apps"]))
+
+            with it("should leave story-map.md as it was written"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+        # Two drops at once: the second call shows the map before the first call's increment edit is saved, so the map
+        # it edits still has the story where it was. Its edit is made on the thin slice as the first call left it.
+        with context("with a story given to an increment by a call shown before another call's increment edit saved"):
+            with before.all:
+                self.project = _sliced_project()
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                stale = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root))
+                staying = next(increment for increment in stale.increments if increment.name == "Integrate Practice Content Editor Apps")
+                self.project.call("increment.add_story", **self.project.named("Maybe Later"), story=story)
+                staying.add_story(stale.part_with(story["identity"]))
+
+            with it("should deliver the story in the increment the later call gave it to"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(equal(THIN_SLICE))
+
         with context("with an increment renamed"):
             with before.all:
                 self.project = _sliced_project()
@@ -715,6 +983,30 @@ with description("a story map edited through its tools") as self:
                     ["### Increment 2: Maybe Later"],
                     ["### Increment 2: Later"],
                 )))
+
+        with context("with an increment renamed to a name typed with non-breaking and trailing spaces"):
+            with before.all:
+                self.project = _sliced_project()
+                self.project.call("increment.rename", **self.project.named("Maybe Later"), name="\xa0Much\xa0Later \xa0")
+
+            with it("should save its name as plain text in thin-slice.md"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(match(r"### Increment 2: Much Later( <!--|\n)"))
+
+        # A save reads the thin slice back from the graph too, so an increment edit its file does not keep is refused.
+        # Its parts are given identities first, which a save keeps apart from the edit, so the thin slice put back is
+        # the one those identities left.
+        with context("with an increment renamed to a name that writes another increment's heading"):
+            with before.all:
+                self.project = _sliced_project()
+                self.project.call("story-map.give_identities", file=MAP_FILE)
+                self.identified = self.project.text(THIN_SLICE_FILE)
+                self.renaming = _failure(lambda: self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later\n\n### Increment 9: Split Off"))
+
+            with it("should refuse the edit, its thin slice not reading it back"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would not keep the edit")))
+
+            with it("should put the thin slice back as it was"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(equal(self.identified))
 
     # (S) Refactor Story UI App To Web Domain Access: a scenario file is edited through the story model too.
     with context("opened on a scenario file"):
@@ -897,6 +1189,10 @@ with description("a story map edited through its tools") as self:
         with it("should refuse the edit, saying another edit changed the file since the map was shown"):
             expect(lambda: _again(self.refused)).to(raise_error(StoryMapEditRefused, contain("another edit changed .context/story-map.md since it was shown")))
 
+        # The Story UI shows the map again and repeats an edit refused only for this, so the refusal is named for it.
+        with it("should refuse it as changed since it was shown, which showing the map again and repeating it saves"):
+            expect(lambda: _again(self.refused)).to(raise_error(StoryMapChangedSinceShown))
+
     # Scout-10 (card 6b4bfbcece20): a story map file holding headings the knowledge graph did not read, as the graph did
     # that placed two sub-epics in the board's story ui spec files. Showing the map, or editing it, must not drop them.
     with context("holding an epic the knowledge graph did not read, whose parts carry no identity yet"):
@@ -917,11 +1213,15 @@ with description("a story map edited through its tools") as self:
                 trace = self.project.named("Trace Story Through Artifacts")
                 self.renaming = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
 
-        with it("should refuse the edit, saying it would drop headings the knowledge graph did not read"):
-            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would drop 3 epic and story headings")))
+        # Card d18804959547: a rename writes only the heading of the node renamed, so it drops no line of the file.
+        with it("should rename the story"):
+            expect(lambda: _again(self.renaming)).not_to(raise_error(StoryMapEditRefused))
 
-        with it("should leave the file as it was"):
-            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+        with it("should change only the renamed story's heading, keeping the headings the knowledge graph did not read"):
+            expect(_changed(self.written, self.project.text(MAP_FILE))).to(equal((
+                ["### (S) Person --> Trace Story Through Artifacts"],
+                ["### (S) Person --> Trace A Story"],
+            )))
 
     with context("whose scenario file declares named example tables, shown for the first time"):
         with before.all:
@@ -937,24 +1237,31 @@ with description("a story map edited through its tools") as self:
     with context("holding a story heading copied with its identity mark, shown"):
         with before.all:
             self.project = StoryMapProject(_pay_by_card_copied())
-            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
-            self.project.call("story-map.show", file=MAP_FILE)
             self.written = self.project.text(MAP_FILE)
+            self.original = _identity_of(self.written, "Pay By Card")
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
 
-        with it("should leave the original story its identity"):
-            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
+        with it("should write nothing to the file"):
+            expect(self.project.text(MAP_FILE)).to(equal(self.written))
 
-        with it("should give the copy an identity of its own"):
-            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
+        with it("should show the original story with its identity"):
+            expect(_part_named(self.shown, "Pay By Card")["identity"]).to(equal(self.original))
 
-    with context("holding a story heading copied with its identity mark, shown, then the copy renamed"):
+        with it("should show the copy with an identity of its own"):
+            expect(_part_named(self.shown, "Pay By Card Copy")["identity"]).not_to(equal(self.original))
+
+    with context("holding a story heading copied with its identity mark, the copy renamed by its own identity"):
         with before.all:
             self.project = StoryMapProject(_pay_by_card_copied())
-            self.project.call("story-map.show", file=MAP_FILE)
+            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
             self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
+            self.written = self.project.text(MAP_FILE)
 
-        with it("should let the copy be renamed by its own identity"):
-            expect(self.project.text(MAP_FILE)).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
+        with it("should write the copy with its new name"):
+            expect(self.written).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
+
+        with it("should leave the story above with its identity"):
+            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
 
     with context("holding a story heading copied with its identity mark, given identities"):
         with before.all:
@@ -966,38 +1273,75 @@ with description("a story map edited through its tools") as self:
         with it("should give the copy an identity of its own"):
             expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
 
-    with context("holding a story heading copied with its identity mark, edited before it is shown"):
+    with context("holding a story heading copied with its identity mark, edited by the identity both carry"):
         with before.all:
             self.project = StoryMapProject(_pay_by_card_copied())
+            self.identity = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
+            self.project.call("story.rename", file=MAP_FILE, identity=self.identity, name="Pay By Phone")
             self.written = self.project.text(MAP_FILE)
-            identity = _identity_of(self.written, "Pay By Card")
-            self.renaming = _failure(lambda: self.project.call("story.rename", file=MAP_FILE, identity=identity, name="Pay By Phone"))
-            self.identity = identity
 
-        with it("should refuse the edit, naming the identity two parts carry"):
-            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain(f"{self.identity} is on two parts of .context/story-map.md", "Pay By Card Copy: show the map")))
+        with it("should rename the story above, which keeps the identity"):
+            expect(_identity_of(self.written, "Pay By Phone")).to(equal(self.identity))
 
-        with it("should leave the file as it was"):
-            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+        with it("should write the copy with an identity of its own"):
+            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.identity))
+
+    # Card 4e8b08c5fa71 (Sparky): two sub-epics of one name added from the Story UI under one epic, as two "ew" were
+    # under Customize Board. The graph knows each by its identity mark, so both are read and an edit saves both.
+    with context("holding two sibling sub-epics of one name, each with its own identity, shown"):
+        with before.all:
+            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
+
+        with it("should show both sub-epics, each with its own identity"):
+            twins = [sub["identity"] for sub in self.shown["epics"][0]["epics"] if sub["name"] == "ew"]
+            expect(twins).to(equal(["ep-ew0001", "ep-ew0002"]))
+
+    with context("holding two sibling sub-epics of one name, a story beside them renamed"):
+        with before.all:
+            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
+            trace = self.project.named("Trace Story Through Artifacts")
+            self.refused = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should save the rename"):
+            expect(self.refused).to(equal(None))
+
+        with it("should keep both sub-epics in the file"):
+            expect(_lines_starting(self.written, "## (E) ew <!-- id:ep-ew")).to(equal(2))
+
+    with context("holding two sibling stories of one name, each with its own identity, shown"):
+        with before.all:
+            self.project = StoryMapProject(TWIN_STORIES_MAP)
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
+
+        with it("should show both stories, each with its own identity"):
+            twins = [story["identity"] for story in self.shown["epics"][0]["epics"][0]["stories"] if story["name"] == "Trace Story Through Artifacts"]
+            expect(twins).to(equal(["st-tsta01", "st-tsta02"]))
 
     # Exploratory testing, quill-03: a person gave a story, by hand, the name of a story under another sub-epic; the
-    # graph read the two as one, so show answered both with the first's identity and the edit refused with advice to
-    # show the map, which could not help.
+    # graph read the two as one, so show answered both with the first's identity and refused the edit. Card
+    # 4e8b08c5fa71 makes two stories of one name that carry different identity marks two nodes, so show answers both
+    # with their own identities and the edit is saved.
     with context("holding two stories a person gave one name by hand, under two sub-epics"):
         with before.all:
             self.project = StoryMapProject(ORDERS_MAP.replace("Refund Card Payment <!-- id:st-aaaa08", "Submit Order 1 <!-- id:st-aaaa08"))
-            self.written = self.project.text(MAP_FILE)
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
             self.editing = _failure(lambda: self.project.call("story.edit_description", file=MAP_FILE, identity="st-aaaa03", description="Desc for submit."))
 
-        with it("should say on show that an edit is not saved, naming the name the two stories share and the two sub-epics"):
-            expect(self.shown["refusal"]).to(contain("two stories of .context/story-map.md are called Submit Order 1, under Take Orders and Pay For Orders", "rename one of them in the file"))
+        with it("should say on show that an edit is saved"):
+            expect(self.shown["refusal"]).to(equal(""))
 
-        with it("should refuse an edit for the same reason"):
-            expect(lambda: _again(self.editing)).to(raise_error(StoryMapEditRefused, contain("two stories of .context/story-map.md are called Submit Order 1")))
+        with it("should show both stories, each with its own identity"):
+            twins = [story["identity"] for sub in self.shown["epics"][0]["epics"] for story in sub["stories"] if story["name"] == "Submit Order 1"]
+            expect(twins).to(equal(["st-aaaa03", "st-aaaa08"]))
 
-        with it("should leave the file as it was"):
-            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+        with it("should save the edit"):
+            _again(self.editing)
+            expect(self.project.text(MAP_FILE)).to(contain("Submit Order 1 <!-- id:st-aaaa03 -->\n\nDesc for submit."))
+
+        with it("should keep both stories in the file"):
+            expect(_lines_starting(self.project.text(MAP_FILE), "### (S) Customer --> Submit Order 1 <!-- id:st-aaaa0")).to(equal(2))
 
     # Card e605f0e0bcc3: an edit changes the knowledge graph's nodes, and the save writes every file holding a changed
     # node. Scout-6 (94024ddb31e4): a story's name across the story map and its scenarios file.
@@ -1064,6 +1408,472 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep no line of the story under a heading of lines kept from the file"):
             expect(self.project.text(MAP_FILE)).not_to(contain("Kept from this file"))
+
+    # Card 359712e8a55f: the Story UI's Delete on this repository's map, each story's scenarios file beside it, was
+    # refused, since the save wrote the scenarios file too and read it back holding the story; it now writes only the
+    # removed node's lines.
+    with context("opened on a snapshot of this repository's story map, its scenarios file beside it"):
+        with context("with a story removed that an increment delivers"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.removing = _failure(lambda: setattr(self, "shown", self.project.call("story.remove", **story)))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            # Card d18804959547: a removal takes out only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it off the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should take out only the story's heading and the paragraph under it"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([line for line in removed if line], added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar", 'Requested (2026-11-06, "chat band -> story UI side panel"): the chat bar opens the Story UI editor in a side panel on the active session\'s story map. Also Intended (the chat bar, as the CDD Kanban).'], [])))
+
+            with it("should take only the story's line out of the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect(([line for line in removed if line], added)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], [])))
+
+            with it("should leave the story's scenarios file as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(self.scenarios))
+
+            with it("should answer the map without the story"):
+                expect(lambda: self.project.story_at(self.shown, "Open Story UI Side Panel From Chat Bar")).to(raise_error(LookupError))
+
+        with context("with a story added to a sub-epic"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_story", **sub_epic, name="Close Story UI Side Panel")))
+
+            with it("should save the new story"):
+                _again(self.adding)
+
+            # Card d18804959547: an addition puts in only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take the new story onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should add only the story's heading, after the sub-epic's last story"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["#### (S) --> Close Story UI Side Panel"])))
+
+            with it("should give the new story its identity in the file"):
+                expect(_identity_on(self.project.text(MAP_FILE), "Close Story UI Side Panel")).to(equal(self.project.story_at(self.shown, "Close Story UI Side Panel")["identity"]))
+
+            with it("should leave the scenarios file as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(self.scenarios))
+
+        with context("with a sub-epic added to an epic"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_epic", **self.project.named("Move Work Forward From Chat Bar"), name="Close Editor Apps")))
+
+            with it("should add only the sub-epic's heading"):
+                _again(self.adding)
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["## (E) Close Editor Apps"])))
+
+            with it("should answer the map with the new sub-epic last under its epic"):
+                expect(_part_named(self.shown, "Move Work Forward From Chat Bar")["epics"][-1]["name"]).to(equal("Close Editor Apps"))
+
+        with context("with an epic added to the map"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
+
+            with it("should add only the epic's heading, at the end of the map"):
+                _again(self.adding)
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["# (E) Retire Old Boards"])))
+
+            with it("should answer the map with the new epic last"):
+                expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
+
+        # The person restored a sub-epic, with its identities, into the file by hand while another call held the knowledge
+        # graph, so the graph read the file as it was before: the edit is made on the file as it is now and keeps them.
+        with context("with an epic added while the file holds a sub-epic the knowledge graph has not read"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.call("story-map.show", file=MAP_FILE)
+                self.restored = "## (E) Archive Finished Boards <!-- id:ep-afb001 -->\n\n### (S) Person --> Archive A Finished Board <!-- id:st-aafb01 -->\n\n### (S) Person --> Restore A Finished Board <!-- id:st-rafb01 -->\n\n"
+                self.project.write(MAP_FILE, self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1))
+                with patch.object(GraphReads, "current", return_value=None):
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
+
+            with it("should save the new epic"):
+                _again(self.adding)
+
+            with it("should keep the restored sub-epic and its stories in the file"):
+                expect([line for line in self.project.text(MAP_FILE).splitlines() if "Finished Board" in line]).to(have_length(3))
+
+            with it("should answer the map with the restored sub-epic and the new epic"):
+                expect([_part_named(self.shown, name)["name"] for name in ("Archive Finished Boards", "Retire Old Boards")]).to(equal(["Archive Finished Boards", "Retire Old Boards"]))
+
+        with context("with an increment added"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_increment", file=MAP_FILE, name="Retire Old Boards")))
+
+            with it("should save the new increment"):
+                _again(self.adding)
+
+            with it("should leave the story map file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.project.written))
+
+            with it("should add only the increment's lines to the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect((removed, [line for line in added if line.startswith("#")])).to(equal(([], ["### Increment 18: Retire Old Boards"])))
+
+            with it("should take the increment onto the knowledge graph without reading any file again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should give the new increment its identity in the thin slice, so it is removed the same way"):
+                expect(_identity_on(self.project.text(THIN_SLICE_FILE), "Retire Old Boards")).to(equal(_part_named(self.shown, "Retire Old Boards")["identity"]))
+
+        with context("with an increment removed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.removing = _failure(lambda: setattr(self, "shown", self.project.call("increment.remove", **self.project.named("Maybe Later"))))
+
+            with it("should take the removal onto the knowledge graph without reading any file again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should answer the map without the increment"):
+                expect([increment["name"] for increment in self.shown["increments"]]).not_to(contain("Maybe Later"))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should leave the story map file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.project.written))
+
+            with it("should take only the increment's lines out of the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
+
+        with context("with an increment renamed on a map given identities"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should change only its heading in the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect(([line[:29] for line in removed], [line[:23] for line in added])).to(equal((["### Increment 17: Maybe Later"], ["### Increment 17: Later"])))
+
+            with it("should take the new name onto the knowledge graph without reading any file again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+        with context("with a sub-epic removed"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.removing = _failure(lambda: self.project.call("epic.remove", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar")))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should take out the sub-epic's heading and every story heading under it"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([line for line in removed if line.startswith("#")][:2], added)).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar", "#### (S) Person --> Open Story UI Side Panel From Chat Bar"], [])))
+
+        # Card c2d99a0ce156: a rename on this repository's map went through the whole save, about 25 s; it now writes
+        # only the heading lines that name the node, in the map and each file beside it, and the graph takes the new
+        # name on its nodes.
+        with context("with a story renamed that an increment delivers"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should take the new name onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the story's heading on the map"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
+
+            with it("should keep the story's identity on its heading"):
+                expect(_identity_on(self.project.text(MAP_FILE), "Open Story UI Beside The Chat")).to(equal(_identity_on(self.project.written, "Open Story UI Side Panel From Chat Bar")))
+
+            with it("should change only the story's line in the thin slice"):
+                expect(_changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], ["- *Open Story UI Beside The Chat*"])))
+
+            with it("should change only the story's heading in its scenarios file"):
+                removed, added = _changed(self.scenarios, self.project.text(SCENARIO_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["## Story: Open Story UI Side Panel From Chat Bar"], ["## Story: Open Story UI Beside The Chat"])))
+
+            with it("should answer the map with the story renamed"):
+                expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["identity"]).to(equal(_identity_on(self.project.written, "Open Story UI Side Panel From Chat Bar")))
+
+        with context("with a sub-epic renamed, its scenarios file beside it"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps In Chat Bar")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should take the new name onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the sub-epic's heading on the map"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
+
+            with it("should change only the sub-epic's heading in its scenarios file"):
+                removed, added = _changed(self.scenarios, self.project.text(SCENARIO_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
+
+            with it("should answer the map with the sub-epic renamed"):
+                expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Integrate Practice Content Editor Apps In Chat Bar")))
+
+        with context("with an epic renamed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Move Work Forward From Chat Bar"), name="Advance Work From Chat Bar")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should take the new name onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the epic's heading on the map"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# (E) Move Work Forward From Chat Bar"], ["# (E) Advance Work From Chat Bar"])))
+
+            with it("should answer the map with the epic renamed"):
+                expect(_part_named(self.shown, "Advance Work From Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Move Work Forward From Chat Bar")))
+
+        # A description edit writes only the lines under the node's heading, and the graph takes it, moving the lines of
+        # every node below, so the next edit is written at the right lines.
+        with context("with an epic's description edited, then a story below it renamed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.describing = _failure(lambda: setattr(self, "described", self.project.call("epic.edit_description", **self.project.named("Move Work Forward From Chat Bar"), description="Work moves forward from the chat bar.\n\nIt opens the board and the Story UI beside the chat.")))
+                    self.described_text = self.project.text(MAP_FILE)
+                    self.renaming = _failure(lambda: self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat"))
+
+            with it("should save the description"):
+                _again(self.describing)
+
+            with it("should take the description onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the lines under the epic's heading"):
+                removed, added = _changed(self.project.written, self.described_text)
+                expect(([line for line in removed if line], [line for line in added if line])).to(equal(([CHAT_BAR_EPIC_DESCRIPTION], ["Work moves forward from the chat bar.", "It opens the board and the Story UI beside the chat."])))
+
+            with it("should answer the map with the new description"):
+                expect(_part_named(self.described, "Move Work Forward From Chat Bar")["description_text"]).to(equal("Work moves forward from the chat bar.\n\nIt opens the board and the Story UI beside the chat."))
+
+            with it("should rename the story below at its own heading"):
+                _again(self.renaming)
+                removed, added = _changed(self.described_text, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
+
+        # An increment's description is written in the thin slice: only the lines under its heading there change, and
+        # the graph takes it, moving the lines of every increment below, so the next edit there is written at the right
+        # lines.
+        with context("with an increment's description edited, then an increment below it removed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.describing = _failure(lambda: setattr(self, "described", self.project.call("increment.edit_description", **self.project.named("Suggest The Next Step"), description="The chat proposes the next command.\n\nIt captures handoffs, corrections and decisions.\n\nNo slicing notes yet.")))
+                    self.read_while_describing = self.read_again.call_count
+                    self.described_slice = self.project.text(THIN_SLICE_FILE)
+                self.removing = _failure(lambda: self.project.call("increment.remove", **self.project.named("Maybe Later")))
+
+            with it("should save the description"):
+                _again(self.describing)
+
+            with it("should take the description onto the knowledge graph without reading any file again"):
+                expect(self.read_while_describing).to(equal(0))
+
+            with it("should leave the story map file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.project.written))
+
+            with it("should change only the lines under the increment's heading in the thin slice"):
+                removed, added = _changed(self.project.sliced, self.described_slice)
+                expect(([line[:14] for line in removed if line], [line for line in added if line])).to(equal((["**Outcome:** t", "**Slicing note"], ["The chat proposes the next command.", "It captures handoffs, corrections and decisions.", "No slicing notes yet."])))
+
+            with it("should answer the map with the new description"):
+                expect(_part_named(self.described, "Suggest The Next Step")["description_text"]).to(equal("The chat proposes the next command.\n\nIt captures handoffs, corrections and decisions.\n\nNo slicing notes yet."))
+
+            with it("should remove the increment below at its own lines"):
+                _again(self.removing)
+                removed, added = _changed(self.described_slice, self.project.text(THIN_SLICE_FILE))
+                expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
+
+        # Card d18804959547: a scenarios file read by itself sits under a "Stories" epic the file never writes, so it
+        # carries no identity; every edit of the file is still written at its own lines and taken onto the knowledge
+        # graph in place, without reading the files again.
+        with context("with its scenarios file given identities, then a scenario described"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                failing = self.project.named("An install that fails says what failed and how to fix it", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: self.project.call("scenario.edit_description", **failing, description="The install says what failed."))
+
+            with it("should save the description"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the description under the scenario's heading"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["The install says what failed."])))
+
+        with context("with its scenarios file given identities, then a step added to a scenario"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                failing = self.project.named("An install that fails says what failed and how to fix it", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: self.project.call("scenario.new_step", **failing, step_type="then", text="the app status row says what failed"))
+
+            with it("should save the step"):
+                _again(self.adding)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the step's line"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, [line.rstrip() for line in added])).to(equal(([], ["*Then* the app status row says what failed"])))
+
+        with context("with its scenarios file given identities, then a step's text edited"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+                step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("step.edit_text", **_subject(step), text="the Person clicks the app status row")))
+
+            with it("should save the step"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the step's line"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect(([line.rstrip() for line in removed], [line.rstrip() for line in added])).to(equal((["*When* the Person opens the ++Story UI editor++ from the app status row"], ["*When* the Person clicks the app status row"])))
+
+            with it("should answer the scenario with the step as it now says"):
+                scenario = _part_named(self.edited, "An install that fails says what failed and how to fix it")
+                expect(scenario["steps"][1]["text"]).to(equal("the Person clicks the app status row"))
+
+        with context("with its scenarios file given identities, then an And chained onto a step"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+                step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.chaining = _failure(lambda: setattr(self, "chained", self.project.call("step.new_continuation", **_subject(step), keyword="and", text="the chat bar shows the install")))
+
+            with it("should save the And"):
+                _again(self.chaining)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the And's line, indented under the step"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, added)).to(equal(([], ["  *And* the chat bar shows the install  "])))
+
+            with it("should answer the step with the And chained onto it"):
+                scenario = _part_named(self.chained, "An install that fails says what failed and how to fix it")
+                expect([chained["text"] for chained in scenario["steps"][1]["ands"]]).to(equal(["the chat bar shows the install"]))
+
+        with context("with its scenarios file given identities, then an example's field edited"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+                example = _part_named(shown, "A Stories file's editor tile opens that file in the Story UI editor")["examples"][0]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("example.edit_field", **_subject(example), field="what it shows", text="the epics story-map.md holds")))
+
+            with it("should save the field"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the example's row"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, added)).to(equal((["| story-map.md | the epics, sub-epics and stories story-map.md holds |"], ["| story-map.md | the epics story-map.md holds |"])))
+
+            with it("should answer the example with its row as it now reads"):
+                example = _part_named(self.edited, "A Stories file's editor tile opens that file in the Story UI editor")["examples"][0]
+                expect(example["row"]["what it shows"]).to(equal("the epics story-map.md holds"))
+
+        with context("with its scenarios file given identities, then a scenario added to a story"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                story = self.project.named("Open Story UI Side Panel From Chat Bar", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: self.project.call("story.new_scenario", **story, name="Closing the side panel keeps the editor ready"))
+
+            with it("should save the scenario"):
+                _again(self.adding)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the scenario's heading, at the level of the story's other scenarios"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, [line.split(" <!--")[0] for line in added if line])).to(equal(([], ["#### Scenario: Closing the side panel keeps the editor ready"])))
+
+        with context("with its scenarios file given identities, then a scenario removed"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                tile = self.project.named("A file of another practice has no story-map editor tile", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.removing = _failure(lambda: self.project.call("scenario.remove", **tile))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should take out only the scenario's lines"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect(([line for line in removed if line][:1], added)).to(equal((["#### Scenario: A file of another practice has no story-map editor tile"], [])))
 
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):

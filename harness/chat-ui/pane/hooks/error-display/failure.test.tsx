@@ -112,3 +112,92 @@ test("a newer failure from the queue shows again after an older one was hidden",
   expect(await textOf(ui)).toContain('Not sent: the chat is closed')
   await ui.unmount()
 })
+
+// Seed: a failure the board showed itself, as a button's call that threw leaves it.
+const BOARD_FAILURE = {
+  failure: 'cdd increment.add_story failed: StoryMapEditRefused',
+  context: 'Dropping a story on an increment in the Story UI',
+}
+
+/** A chat whose board shows its own failure; failure-fix.of answers each stage of stages in turn, the last for every
+ * read after, and the clock runs each read at once. */
+function chatWithBoardFailure(on: TestOn, stages: object[]) {
+  const stored: Record<string, { value: unknown; version: number }> = {
+    'cdd-board:failure': { value: BOARD_FAILURE, version: 1 },
+  }
+  const keyOf = (e: unknown) => {
+    const { plugin, key } = e as { plugin: string; key: string }
+    return `${plugin}:${key}`
+  }
+  let reads = 0
+  on('session.root', () => ({ value: 'C:/work' }))
+  on('session.id', () => ({ value: 'chat-1' }))
+  on('mcp.call', (_, e) => {
+    if ((e as { tool: string }).tool !== 'failure-fix.of') return { deny: 'no MCP server cdd' }
+    const stage = stages[Math.min(reads, stages.length - 1)]
+    reads += 1
+    return { value: { content: [{ type: 'text', text: JSON.stringify({ failure: BOARD_FAILURE.failure, ...stage }) }], isError: false } }
+  })
+  on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' } }))
+  on('clock.after', () => new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1)))
+  on('clock.every', () => new Promise(() => undefined))
+  on('state.get', (_, e) => ({ value: stored[keyOf(e)] ?? { value: undefined, version: 0 } }))
+  on('state.set', (_, e) => {
+    const key = keyOf(e)
+    const version = (stored[key]?.version ?? 0) + 1
+    stored[key] = { value: (e as { value: unknown }).value, version }
+    return { value: { isSet: true, version } }
+  })
+  on('command.run', () => ({}))
+  return { stored, readCount: () => reads }
+}
+
+async function readsMade(count: () => number, atLeast: number): Promise<void> {
+  for (let tries = 0; tries < 100 && count() < atLeast; tries += 1) await new Promise(resolve => setTimeout(resolve, 20))
+  await new Promise(resolve => setTimeout(resolve, 50))
+}
+
+const FIXING = { state: 'fixing', root_cause: 'the whiteboard named the stories as the old map did', note: '' }
+const RELOAD = { state: 'reload', root_cause: 'the whiteboard named the stories as the old map did', note: '' }
+
+test("Fix on the board's own failure keeps it on the line, yellow, with the root cause the chat reports", async ($, on) => {
+  const { readCount } = chatWithBoardFailure(on, [FIXING])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 1)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await textOf(ui)).toContain('The chat is fixing this.')
+  expect(await textOf(ui)).toContain(`Root cause: ${FIXING.root_cause}`)
+  expect(await textOf(ui)).toContain('#F59E0B')
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test("the board's own failure turns green once the chat reports it fixed, saying to reload", async ($, on) => {
+  const { readCount } = chatWithBoardFailure(on, [FIXING, RELOAD])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 2)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await textOf(ui)).toContain('Fixed by the chat: reload the page to get the fix.')
+  expect(await textOf(ui)).toContain('#22C55E')
+  await ui.unmount()
+})
+
+test('the line stops reading the fix once the chat reports it fixed', async ($, on) => {
+  const { readCount } = chatWithBoardFailure(on, [RELOAD])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 1)
+  await new Promise(resolve => setTimeout(resolve, 100))
+
+  expect(readCount()).toBe(1)
+})

@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, NodeTree
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
@@ -32,6 +32,13 @@ def _nodes(graph: Graph) -> list[tuple]:
 def _edges(graph: Graph) -> list[tuple]:
     practice = graph.practices.named("clean_engineering")
     return sorted((edge.parent.node_id, edge.child.node_id, edge.kind, edge.type.order, edge.display) for edge in practice.reading.in_graph.edge_index.of())
+
+
+def _parents(graph: Graph) -> list[tuple]:
+    """Each node of Clean Engineering with the node its explorer tree places it under, and the nodes under it."""
+    practice = graph.practices.named("clean_engineering")
+    found = practice.reading.in_graph.nodes()
+    return sorted((node.node_id, node.parent.node_id if node.parent else "", tuple(child.node_id for child in node.children)) for node in found)
 
 
 def _dependency_facts(graph: Graph) -> dict:
@@ -79,6 +86,31 @@ with description("a saved graph"):
                 equal(self.graph.practices.named("clean_engineering").reading.in_graph.root.facts)
             )
 
+    # A cdd server restarted holds its graph from the file before it answers the first show, which reads no explorer
+    # tree: each practice's tree is placed the first time a node's place in it is read, not while the file is held.
+    with context("that is read back and not yet asked where any node sits in its explorer tree"):
+        with before.all:
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                self.held = Graph()
+                self.held.practices.restore(SavedGraph.from_text(self.text))
+                self.placed_while_held = list(self.placed)
+            finally:
+                NodeTree.populate = populate
+
+        with it("should have placed no node in its explorer tree"):
+            expect(self.placed_while_held).to(equal([]))
+
+        with it("should place each node under the parent the graph it was saved from places it under, once asked"):
+            expect(_parents(self.held)).to(equal(_parents(self.graph)))
+
     with context("as its document"):
         with it("should name each node's fields"):
             node = json.loads(self.text)["practices"]["clean_engineering"]["nodes"][0]
@@ -100,7 +132,7 @@ with description("a saved graph"):
     with context("saved with the manifest of what it was made from"):
         with before.all:
             files = [self.root / "src" / "cart.ts", self.root / "src" / "till.ts"]
-            self.manifest = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, "code", {"clean_engineering": self.root.as_posix()}, []), files)
+            self.manifest = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, []), files)
             self.saved = SavedGraph.from_graph(self.graph).with_manifest(self.manifest)
             self.file = SavedGraphFile(self.root / "kept", lambda message: None)
             self.file.save(self.saved)
@@ -115,9 +147,9 @@ with description("a saved graph"):
             expect(self.file.read().manifest.record).to(equal(self.manifest.record))
 
         with it("should keep the manifest it is saved with over the one an older save kept"):
-            newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, "newer code", {"clean_engineering": self.root.as_posix()}, []), [])
+            newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, ["lern_domain_driven"]), [])
             self.file.save(SavedGraph.from_graph(self.graph).with_manifest(newer))
-            expect(self.file.read().manifest.graph_key.code).to(equal("newer code"))
+            expect(self.file.read().manifest.graph_key.overlays).to(equal(["lern_domain_driven"]))
 
     with context("saved with no manifest"):
         with it("should read back with none"):
@@ -188,8 +220,8 @@ with description("a saved graph"):
             self.unreadable.write_text("{ not json", encoding="utf-8")
             self.file = SavedGraphFile(self.root / "not-json", lambda message: None)
 
-        with it("should refuse to be read, saying it cannot be read"):
-            expect(self.file.read).to(raise_error(SavedGraphUnusable, contain("the saved graph cannot be read")))
+        with it("should refuse to be read, naming the file that cannot be read"):
+            expect(self.file.read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph {self.unreadable} cannot be read")))
 
         with it("should be written over by the next save, which holds the graph made from the folder"):
             self.file.save(SavedGraph.from_graph(self.graph))
@@ -220,18 +252,26 @@ with description("a saved graph"):
 
     with context("asked whether it was made for a graph key"):
         with before.all:
-            self.key = GraphKey(SAVED_SHAPE_VERSION, "code", {"clean_engineering": self.root.as_posix()}, [])
+            self.key = GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, [])
             self.kept = SavedGraphFile(self.root / "keyed", lambda message: None)
             self.kept.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
             self.unkept = SavedGraphFile(self.root / "unkeyed", lambda message: None)
             self.unkept.save(SavedGraph.from_graph(self.graph))
 
         with it("should answer the saved graph made under the same key"):
-            expect(self.kept.kept_for(self.key).manifest.graph_key.code).to(equal("code"))
+            expect(self.kept.kept_for(self.key).manifest.graph_key.record).to(equal(self.key.record))
 
-        with it("should refuse a graph made by other code, saying so"):
-            other = GraphKey(SAVED_SHAPE_VERSION, "other code", {"clean_engineering": self.root.as_posix()}, [])
-            expect(lambda: self.kept.kept_for(other)).to(raise_error(SavedGraphUnusable, contain("the saved graph was made by other code")))
+        with it("should answer a graph saved by a cdd server since repinned onto other code, whose record names that code"):
+            document = json.loads(self.kept.path.read_text(encoding="utf-8"))
+            document["manifest"]["graph"]["code"] = "the code before a repin"
+            repinned = SavedGraphFile(self.root / "repinned", lambda message: None)
+            repinned.path.parent.mkdir(parents=True, exist_ok=True)
+            repinned.path.write_text(json.dumps(document), encoding="utf-8")
+            expect(repinned.kept_for(self.key).manifest.graph_key.record).to(equal(self.key.record))
+
+        with it("should refuse a graph saved in another shape, saying so"):
+            other = GraphKey(SAVED_SHAPE_VERSION + 1, {"clean_engineering": self.root.as_posix()}, [])
+            expect(lambda: self.kept.kept_for(other)).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape {SAVED_SHAPE_VERSION}")))
 
         with it("should refuse a graph saved with no manifest, saying so"):
             expect(lambda: self.unkept.kept_for(self.key)).to(raise_error(SavedGraphUnusable, contain("the saved graph keeps no manifest of the files it was made from")))
@@ -314,6 +354,70 @@ with description("a saved graph scoping a practice to the work some story identi
         expect(self.outside).not_to(contain("f"))
 
 
+def _practice_holding(stories: list[str]) -> object:
+    """The Stories practice saved holding an epic with stories in the order given, and an epic of its own beside it."""
+    from harness.graph.saved_graph import SAVED_SHAPE_VERSION
+    nodes = [_node("e", "Shop For Books", "Epic"), _node("other", "Buy Books", "Epic"), _node("cart", "Fill Cart", "Story"),
+             *[_node(story, story, "Story") for story in stories]]
+    edges = [*[_edge("e", story) for story in stories], _edge("other", "cart")]
+    document = {"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": edges}}}
+    return SavedGraph.from_document(document).practices["stories"]
+
+
+with description("a practice's changes between two builds"):
+    with context("that put the stories under an epic in another order, with the same nodes and edges"):
+        with before.all:
+            from harness.graph.saved_graph import PracticeChanges
+            self.changes = PracticeChanges.between(_practice_holding(["search", "view", "filter"]), _practice_holding(["filter", "search", "view"]))
+
+        with it("should hold the epic's edges again in their new order, so a graph taking the changes lists its stories so"):
+            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "filter"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
+
+        with it("should drop the epic's edges it held in the old order first"):
+            expect(sorted(self.changes.dropped_edges)).to(equal([("decomposedInto", "e", "filter"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
+
+    with context("that put a story under the epic before the stories it held, as a story moved from another epic"):
+        with before.all:
+            from harness.graph.saved_graph import PracticeChanges
+            self.changes = PracticeChanges.between(_practice_holding(["search", "view"]), _practice_holding(["share", "search", "view"]))
+
+        with it("should hold the epic's edges again with the new one first, where a graph appending it would put it last"):
+            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "share"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
+
+    with context("that put a story under the epic after the stories it held"):
+        with before.all:
+            from harness.graph.saved_graph import PracticeChanges
+            self.changes = PracticeChanges.between(_practice_holding(["search", "view"]), _practice_holding(["search", "view", "share"]))
+
+        with it("should hold only the new edge, which a graph appending it puts last"):
+            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "share")]))
+
+
+def _saved_with(identity: str) -> SavedGraph:
+    """The Stories practice saved holding one story, written with identity, or none when empty."""
+    from harness.graph.saved_graph import SAVED_SHAPE_VERSION
+    nodes = [_node("e", "Shop For Books", "Epic"), _node("search", "Search Books", "Story", identity)]
+    document = {"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": [_edge("e", "search")]}}}
+    return SavedGraph.from_document(document)
+
+
+with description("a graph taking a practice's changes between two builds"):
+    with context("that gave a node it holds an identity, as a story map given identities is read again"):
+        with before.all:
+            from harness.graph.saved_graph import GraphChanges
+            before_save, after_save = _saved_with(""), _saved_with("st-4k2p9x")
+            self.graph = Graph()
+            self.graph.practices.restore(before_save)
+            self.stories = self.graph.practices.named("stories").reading.in_graph
+            self.stories.restore.changes(GraphChanges.between(before_save, after_save).practices["stories"])
+
+        with it("should hold the node with that identity"):
+            expect(self.stories.node("search").identity).to(equal("st-4k2p9x"))
+
+        with it("should find the node by that identity"):
+            expect(self.stories.node_with_identity("st-4k2p9x").name).to(equal("Search Books"))
+
+
 def _sub_epic_with(*stories: str) -> SavedPractice:
     """A stories practice holding the sub-epic Place Orders with stories as its parts, in that order."""
     decomposed = EdgeType("decomposedInto", 1, "direct")
@@ -335,8 +439,8 @@ with description("the changes a build made to a practice, whose sub-epic's story
         expect([edge.child for edge in self.changes.edges]).to(equal(["Place Order", "Cancel Order By Hand", "Follow Order"]))
 
     with context("whose other nodes' edges did not change"):
-        with it("should hold no edge of theirs"):
+        with it("should hold no edge of theirs, only the sub-epic's new edge, which a graph appending it puts last"):
             unchanged = SavedPractice.from_fields("stories", ".", {}, [], [Edge(EdgeType("decomposedInto", 1, "direct"), "Pay For Orders", "Pay By Card")], [])
             both = lambda practice: SavedPractice.from_fields("stories", ".", {}, [], [*practice.edges, *unchanged.edges], [])
             changes = PracticeChanges.between(both(_sub_epic_with("Place Order")), both(_sub_epic_with("Place Order", "Cancel Order")))
-            expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders", "Place Orders"]))
+            expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders"]))

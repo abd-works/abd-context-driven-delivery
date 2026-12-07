@@ -431,7 +431,7 @@ test.describe('Comment On Ticket', () => {  // id:st-cssxmb
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
 
   test('Comment on a ticket and send it to the chat', async ({ page }) => {  // id:sc-4c54sg
@@ -489,7 +489,7 @@ test.describe('Comment On Ticket', () => {  // id:st-cssxmb
         await expect(card(page, 'billing-report').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
       })
     } finally {
-      sessionChat.stop()
+      sessionChat.close()
     }
   })
 

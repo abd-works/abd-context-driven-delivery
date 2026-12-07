@@ -1,0 +1,184 @@
+"""NodeLines. The lines one node of the knowledge graph is written on in its file, which it writes over, takes out,
+moves, or puts lines in after, changing only those lines of the file and moving the places of the other nodes of the
+file as a read of it would name them."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable
+
+from harness.graph.file_texts import FileTexts
+from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.markdown.identity_mark import IdentityMark
+from harness.markdown.markdown import MarkdownText
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node, PracticeNodes
+
+# The fact a markdown file's File node keeps the lines of each of its headings in, read again after each write.
+_SECTIONS_FACT = "sections"
+
+
+class NodeLines:
+    """*NodeLines* are the lines node is written on in its file: the span the node names (``node.written_span``, its
+    source's first to last line unless its format says more, such as a markdown heading's description under it), in
+    the text *FileTexts* keeps of the file. Each write changes that text and the file, then moves the lines of every
+    other node of the practice read from the file by as many lines as it added or took out, so the graph names their
+    places as a read of the file would, and keeps the file's heading sections as the file now reads."""
+
+    def __init__(self, node: Node, texts: FileTexts) -> None:
+        self._node = node
+        self._texts = texts
+
+    @property
+    def text(self) -> list[str]:
+        """Its lines as the file now holds them, without their line endings."""
+        start, end = self._span
+        return [line.rstrip("\r\n") for line in self._file_lines[start - 1:end]]
+
+    def renamed(self, old: str, new: str) -> bool:
+        """Write new in place of old in its first line, such as a markdown heading, the last place the line writes it
+        before its identity mark, every link and mark around it kept; whether the line wrote old, and so was written."""
+        start, _ = self._span
+        heading = self.text[0]
+        at = IdentityMark(heading).words.rfind(old)
+        if at < 0:
+            return False
+        self._replace(start, start, [heading[:at] + new + heading[at + len(old):]])
+        return True
+
+    def write_over(self, lines: list[str]) -> None:
+        """Write lines in place of its own, every line after them moved by as many as lines adds or takes out."""
+        start, end = self._span
+        self._replace(start, end, lines)
+
+    def take_out(self) -> None:
+        """Take its lines out of the file, every line after them moved up."""
+        start, end = self._span
+        self._replace(start, end, [])
+
+    def put_after(self, above: NodeLines | None, lines: list[str]) -> None:
+        """Put lines in just after above's lines, or at the top of the file when none, and place the node on the first
+        of them; every line after them moved down."""
+        at = above._span[1] + 1 if above is not None else 1
+        self._replace(at, at - 1, lines)
+        self._node.source.file, self._node.source.start_line, self._node.source.end_line = self._file, at, at
+
+    def rewrite_file(self, text: str) -> None:
+        """Write its file as text, as a format writes a change it makes in it, such as a thin slice's bullet taken out:
+        only the lines between those both texts start and end with, line endings and all, are written over, so every
+        node below them moves by as many lines as the change added or took out."""
+        held, lines = self._file_lines, text.splitlines(keepends=True)
+        same = min(len(held), len(lines))
+        start = next((at for at in range(same) if held[at] != lines[at]), same)
+        tail = next((back for back in range(same - start) if held[-1 - back] != lines[-1 - back]), same - start)
+        end = len(held) - tail
+        self._write(held[:start] + lines[start:len(lines) - tail] + held[end:], _replaced(start + 1, end, len(lines) - tail - start))
+
+    def move_before(self, other: NodeLines) -> None:
+        """Move its block of lines to just before other's, every node of the file between them moved with the block."""
+        start, end = self._span
+        target = other._span[0]
+        if start <= target <= end + 1:
+            return
+        self._move_block(start, end, target, self._file_lines[start - 1:end])
+
+    def _move_block(self, start: int, end: int, target: int, block: list[str]) -> None:
+        """Lines start to end taken out and block, those lines as the move writes them, put just before line target,
+        every node between moved with them."""
+        lines = self._file_lines
+        rest = lines[:start - 1] + lines[end:]
+        place = target - 1 if target < start else target - 1 - len(block)
+        self._write(rest[:place] + block + rest[place:], _block_moved(start, end, target))
+
+    @property
+    def _file(self) -> str:
+        return self._node.source.file
+
+    @property
+    def _path(self) -> Path:
+        return Path(self._in_graph.source_root) / self._file
+
+    @property
+    def _in_graph(self) -> PracticeNodes:
+        return self._node.practice.reading.in_graph
+
+    @property
+    def _file_lines(self) -> list[str]:
+        return self._texts.of(self._path)
+
+    @property
+    def _span(self) -> tuple[int, int]:
+        return self._node.written_span(self._stripped)
+
+    @property
+    def _stripped(self) -> list[str]:
+        """The file's lines without their line endings."""
+        return [line.rstrip("\r\n") for line in self._file_lines]
+
+    def _replace(self, start: int, end: int, lines: list[str]) -> None:
+        """Lines start to end replaced by lines, each given the file's line ending."""
+        ending = self._texts.new_line(self._path)
+        held = self._file_lines
+        self._write(held[:start - 1] + [f"{line}{ending}" for line in lines] + held[end:], _replaced(start, end, len(lines)))
+
+    def _write(self, lines: list[str], line_after: Callable[[int], int]) -> None:
+        self._texts.write(self._path, lines)
+        self._moved(line_after)
+
+    def _moved(self, line_after: Callable[[int], int]) -> None:
+        """Every node the graph read from this file: its source and each other place it is written in this file moved
+        as line_after moves a line; and the file's heading sections read again."""
+        for node in self._in_graph.nodes():
+            self._move_source(node, line_after)
+            written = node.data.get(WRITTEN_IN_FACT)
+            if written:
+                node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
+        held = self._in_graph.file_node(self._file)
+        if held is not None and held.has_fact(_SECTIONS_FACT):
+            text = "".join(self._file_lines)
+            held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
+            held.source.end_line = max(1, len(self._file_lines))
+
+    def _move_source(self, node: Node, line_after: Callable[[int], int]) -> None:
+        source = node.source
+        if source is None or source.file != self._file or not source.start_line or node is self._in_graph.file_node(self._file):
+            return
+        source.start_line, source.end_line = line_after(source.start_line), line_after(source.end_line) if source.end_line else source.end_line
+        source.end_line = max(source.end_line or 0, source.start_line) if source.end_line else source.end_line
+
+    def _place_moved(self, place: list, line_after: Callable[[int], int]) -> list:
+        if not place or place[0] != self._file or len(place) < 3 or not place[1]:
+            return place
+        return [place[0], line_after(place[1]), line_after(place[2]) if place[2] else place[2], *place[3:]]
+
+
+def _replaced(start: int, end: int, added: int) -> Callable[[int], int]:
+    """Where a line goes once lines start to end are replaced by added lines: a line above stays, a line below moves by
+    the difference, and a line inside stays inside the new lines, on their last when it was past them."""
+    removed = end - start + 1
+
+    def line_after(line: int) -> int:
+        if line < start:
+            return line
+        if line > end:
+            return line + added - removed
+        return min(line, start + max(added, 1) - 1)
+
+    return line_after
+
+
+def _block_moved(start: int, end: int, target: int) -> Callable[[int], int]:
+    """Where a line goes once lines start to end are moved to just before line target."""
+    size = end - start + 1
+
+    def line_after(line: int) -> int:
+        if start <= line <= end:
+            return line - start + (target if target < start else target - size)
+        if target < start and target <= line < start:
+            return line + size
+        if target > end and end < line < target:
+            return line - size
+        return line
+
+    return line_after

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
-from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryType
+from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryNode, StoryType
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
@@ -62,6 +62,10 @@ class GraphStoryMap:  # id:cl-vfvcg6
             shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
         return shown
 
+    def node_of(self, part: StoryNode) -> Node | None:
+        """The node part, an epic or story of a map this made, was made from; none for a part it did not make."""
+        return self._parts.node_of(part)
+
     def on_their_map(self) -> StoryMap:
         """The stories the files write, each under every epic above it on the story map, up to the map's own epics: the
         map a render from story tests in code, or of scenarios files to code, draws, which names each story test's
@@ -105,6 +109,7 @@ class GraphStoryMap:  # id:cl-vfvcg6
         if not sub_epics:
             return tops
         holder = Epic(_SCENARIOS_FILE_EPIC)
+        holder.written = False
         holder.epics.extend(sub_epics)
         return [holder, *(top for top in tops if top not in sub_epics)]
 
@@ -186,7 +191,7 @@ class GraphStoryMap:  # id:cl-vfvcg6
 
     def _increments(self) -> list[Increment]:
         """The increments read from the thin slice beside each story map held, each delivering the stories made for the
-        map."""
+        map and retiring those it names."""
         folders = {PurePosixPath(file).parent for file in self._held if is_story_map_file(file)}
         made = []
         for edge in self._edges.from_parent("increments", self._tree.stories.in_graph.root):
@@ -194,9 +199,14 @@ class GraphStoryMap:  # id:cl-vfvcg6
             if PurePosixPath(_posix(node.source.file)).parent not in folders:
                 continue
             increment = self._parts.made(Increment(node.name), node)
-            increment.stories = [self._stories[delivered.child.node_id] for delivered in self._edges.from_parent("stories", node) if delivered.child.node_id in self._stories]
+            increment.stories = self._related(node, "stories")
+            increment.retires = self._related(node, "retires")
             made.append(increment)
         return made
+
+    def _related(self, increment: "Node", edge: str) -> list:
+        """The stories made for the map that the increment's node relates to by edge."""
+        return [self._stories[related.child.node_id] for related in self._edges.from_parent(edge, increment) if related.child.node_id in self._stories]
 
     def _from_project(self, file: str) -> str:
         """file, named as the graph names it, named from the project."""

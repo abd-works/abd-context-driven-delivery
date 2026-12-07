@@ -1,0 +1,114 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T05:09:29.698059+00:00",
+  "prompts": [
+    {
+      "id": "8c4f4cd7570e",
+      "text": "Finish the increments-only save for thin slice edits",
+      "steps": [
+        {
+          "text": "Read the increment save path (add_story/remove_story, write_increments) and the failed e2e run",
+          "state": "done"
+        },
+        {
+          "text": "Find why View Book dropped back on Browse is not in the thin slice again (a call shown before the first drop saved edits a stale map and writes nothing)",
+          "state": "done"
+        },
+        {
+          "text": "Make the increment save write only the changed bullet lines of the thin slice as it is now (DeliveredLines), test first",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs and the 'another increment' e2e scenario (passes three times)",
+          "state": "done"
+        },
+        {
+          "text": "Commit my own changes (1d1031ed0) and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "6a41e2fdfc0b",
+      "text": "Keep the knowledge graph cached when the Files app switches to the knowledge graph view, instead of reloading it",
+      "steps": [
+        {
+          "text": "Compare origin/main with graph-fixes for Files app and graph cache commits",
+          "state": "done"
+        },
+        {
+          "text": "Find what reads the graph again on a view switch: the page asks once; the server's node filter checked every node against every listed file (98 s on the held graph)",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec red (2.3 s for 400 files), then the filter holds the listed files as a set, and the checkout's root is found once per list (paths_named): passes 3 of 3",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the change pass; the unit tier's 24 over-budget files go to Bolt's 21cb17ccfa9b",
+          "state": "done"
+        },
+        {
+          "text": "Committed 5c1a2a647 (Rivet)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "a21609dfffc1",
+      "text": "Wrap sub-epic names in the Story UI, and let a person set the width of a collapsed sub-epic",
+      "steps": [
+        {
+          "text": "Read the Story UI page, its width handle and the sub-epic rendering",
+          "state": "done"
+        },
+        {
+          "text": "Client specs: a folded sub-epic's edge sets its width (already worked), and unfolding spreads it over its stories again (failed first)",
+          "state": "done"
+        },
+        {
+          "text": "Keep folded widths apart from open widths in useFoldsAndWidths; epic and sub-epic names in a text area that wraps (workspace.css)",
+          "state": "done"
+        },
+        {
+          "text": "Check both in the real Story UI page; run the client specs, the Story UI Playwright spec and the unit tier",
+          "state": "done"
+        },
+        {
+          "text": "Commit my own hunks and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "730125bcb345",
+      "text": "Stop a story renamed right after a save missing its scenarios file: the map is shown before the graph holds the identities just written, so the story gets a new identity",
+      "steps": [
+        {
+          "text": "Make the failure happen on demand: 9 of 9 on a copy of 1d1031ed0",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause: the server took a worker's changed node without its new identity (PracticeRestore._take)",
+          "state": "done"
+        },
+        {
+          "text": "Fixed by Sparky's 229e189f4 (_take takes a changed identity, saved_graph_spec examples); no second fix",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec 8 of 8 on current HEAD; shipped to the dev lane in 5746d6282",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    }
+  ]
+}

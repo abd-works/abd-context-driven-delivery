@@ -239,6 +239,8 @@ with description("GrillContext toolset"):
                 expect(content).to(contain("Exploration precedes questions."))
                 expect(content).to(contain("Answers are accumulated incrementally."))
 
+        # A session whose graph holds the whole working copy is in grill_context_heavy_spec.py: it builds the graph.
+
     with context("grill action body"):
         with before.each:
             self.gc = GrillContext()

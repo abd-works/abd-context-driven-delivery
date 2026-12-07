@@ -53,8 +53,8 @@ def fixed(within, test_id: str) -> None:
 
 
 def markdown_shown(page) -> None:
-    """The markdown chip pressed on beside the chosen code, so the story map's markdown is listed: pressing off a
-    fidelity's only chosen format is refused (LastFormatLeftOut). A session that has it on already keeps it."""
+    """The markdown chip pressed on beside the chosen code, so the story map's markdown is listed. A session that has
+    it on already keeps it, since pressing a chip always flips it."""
     markdown = page.locator('.format-toggle[title^="markdown:"]')
     markdown.wait_for(timeout=SHOWN_MILLISECONDS)
     if markdown.get_attribute("aria-pressed") != "true":

@@ -430,9 +430,9 @@ with description("Render publishing a whiteboard file to its board in Claude") a
             expect(text).to(contain("batches"))
 
         # A robot has the claude-artifacts tools but not ArtifactData, so every agent sends a board the same way.
-        with it("should tell the agent, robot or chat, to read each document's version with db_get and send each batch with db_write"):
+        with it("should tell the agent, robot or chat, to read the board with db_list and send what board_writes answers with db_write"):
             text = AgentInstructions.for_callable(Render.publish_board, Render()).expand({}).instructions
-            expect(text).to(contain("db_get", "ifVersion", "db_write", "at most 50"))
+            expect(text).to(contain("db_list", "board_writes", "ifVersion", "db_write", "at most 50"))
             expect(text).not_to(contain("ArtifactData"))
 
 
@@ -636,8 +636,8 @@ with description("Render saving what it makes beside its source") as self:
         with it("should tell the agent to write the batches to that board"):
             expect(self.results[0].publish).to(contain("write each batch to the store of the board"))
 
-        with it("should tell the agent to read each document's version with db_get and send each batch as one db_write call"):
-            expect(self.results[0].publish).to(contain("db_get", "ifVersion", "one db_write call"))
+        with it("should tell the agent to read the board with db_list, ask board_writes for the batches and send each as one db_write call"):
+            expect(self.results[0].publish).to(contain("db_list", "board_writes", "ifVersion", "one db_write call"))
 
         with it("should write none of the elements the render left as they were"):
             expect(_written_ids(self.results[0])).to(equal(["meta"]))

@@ -1,0 +1,29 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:30:07.377285+00:00",
+  "prompts": [
+    {
+      "id": "7846f147e20e",
+      "text": "Make epics draggable again in the Story UI: dragging an epic does nothing today",
+      "steps": [
+        {
+          "text": "Reproduce on the dev lane's Story UI: find why an epic's drag handle no longer starts a drag (look at Rivet's nested layout 64030c5c6 and Sparky's held drops)",
+          "state": "pending"
+        },
+        {
+          "text": "Client spec red: dragging an epic before another moves it there at once and sends one move",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it; green, tsc clean, the moves e2e still passes for epics",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Zip)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Zip"
+    }
+  ]
+}

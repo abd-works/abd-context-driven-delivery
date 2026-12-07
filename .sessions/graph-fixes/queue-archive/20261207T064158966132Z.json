@@ -1,0 +1,33 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:41:58.966132+00:00",
+  "prompts": [
+    {
+      "id": "7e1e129df9bd",
+      "text": "Show a sub-epic move in the Story UI the moment it is dropped, with all its children, and keep it there while the save runs; today the page only shows the move once the save answers",
+      "steps": [
+        {
+          "text": "Read how a dropped sub-epic is drawn while its save runs (held drops, Bolt's f01a9af94 layout) and find why the page waits for the save",
+          "state": "in_progress"
+        },
+        {
+          "text": "Client spec red: a sub-epic dropped before another (same holder and nested) shows at its new place with its stories before the save answers",
+          "state": "pending"
+        },
+        {
+          "text": "Fix; green, all client specs, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Check on a real page (moves e2e or a probe against the board) that the sub-epic moves the moment it is dropped",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report with SendMessage (Sparky)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    }
+  ]
+}

@@ -195,7 +195,7 @@ function GraphNodeFilterView({ page }: { page: FilesPage }) {
             nodeTypes={graph.choices.offered_node_types}
             relationships={graph.choices.relationships}
             rules={graph.choices.rules}
-            onChange={next => void page.graph.filterTo(next)}
+            onChange={next => void page.filterGraph(next)}
           />
         </div>
       ) : null}

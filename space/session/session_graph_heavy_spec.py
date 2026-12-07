@@ -1,15 +1,18 @@
 """Specs for the session's graph operations as the cdd server answers them for a chat's page, where the graph is built
 in a worker process: what session.graph_trees answers the Files app's graph view for a session whose practices are all
-turned off. The same operations in process are in session_graph_spec.py."""
+turned off, and how soon it answers the trees of every file a large project lists once its graph is held. The same
+operations in process are in session_graph_spec.py."""
+import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -53,3 +56,56 @@ with description("a session's graph, read for a chat's page"):
 
         with it("should answer no tree for the files listed, since no practice reads them"):
             expect(self.session.graph_trees([TICKET_FILE], call=FROM_A_CHAT).trees).to(equal([]))
+
+
+# Seed: a project of many code files, each of several classes with two operations, so the session's graph holds tens of
+# thousands of nodes, as this repository's does, and the Files app's All files lists every one of them.
+MANY_FILES = 400
+CLASSES_IN_A_FILE = 10
+# The most a person waits for the graph view of every file listed once the session's graph holds the whole working copy:
+# switching to the graph view reads nothing again, so it answers from the graph as held.
+TREES_ON_A_HELD_GRAPH_SECONDS = 1.0
+
+
+def _code_of(number: int) -> str:
+    return "".join(f"class Thing{number}x{each}:\n    def open(self) -> None:\n        return None\n\n    def close(self) -> None:\n        return None\n\n" for each in range(CLASSES_IN_A_FILE))
+
+
+def _session_of_many_files():
+    """A session working in work/, whose code folder holds many code files, with only Clean Engineering on."""
+    repo = Path(tempfile.mkdtemp(prefix="cdd-many-trees-"))
+    (repo / ".git").mkdir()
+    code = repo / "work" / "code"
+    code.mkdir(parents=True)
+    for number in range(MANY_FILES):
+        (code / f"module_{number}.py").write_text(_code_of(number), encoding="utf-8")
+    Sessions(repo).switch("many-files", repo / "work", create=True)
+    session = Sessions(repo).current()
+    for key, practice in session.own_practices.items():
+        if key != "clean_engineering":
+            practice.enable(False)
+    return session
+
+
+with description("the graph view of a large project's files, read for a chat's page") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.session = _session_of_many_files()
+        self.listed = [f"work/code/module_{number}.py" for number in range(MANY_FILES)]
+
+    with after.all:
+        shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
+        self.home.close()
+
+    with context("once the session's graph holds the whole working copy"):
+        with before.all:
+            self.session.session_graph.current()
+            started = time.perf_counter()
+            self.trees = self.session.graph_trees(self.listed).trees
+            self.seconds = time.perf_counter() - started
+
+        with it("should answer Clean Engineering's tree"):
+            expect([tree.node.practice.key for tree in self.trees]).to(equal(["clean_engineering"]))
+
+        with it("should answer the trees of every file listed within the time a person waits"):
+            expect(self.seconds).to(be_below(TREES_ON_A_HELD_GRAPH_SECONDS))

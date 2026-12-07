@@ -190,8 +190,14 @@ with description("an action that writes a practice's artifacts") as self:
         with it("should give the fidelity's rules"):
             expect(self.prose).to(contain(_rule(self.story_map)))
 
-        with it("should list mark_iterate_round and validate as tools"):
-            expect(self.expansion.tools).to(contain("mark_iterate_round", "validate"))
+        with it("should give the sketch's process: a shell first, then a few questions per theme"):
+            expect(self.prose).to(contain("Ask three or four questions"))
+
+        with it("should write the shell in the fidelity's own format"):
+            expect(self.prose).to(contain("in the fidelity's own format"))
+
+        with it("should list review_sketch and validate as tools"):
+            expect(self.expansion.tools).to(contain("review_sketch", "validate"))
 
     with context("that iterates in no session"):
         with before.all:

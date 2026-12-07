@@ -4,15 +4,16 @@ import { createRoot } from 'react-dom/client'
 import { chatOfPage } from '@cdd/cdd-shared'
 
 import './workspace.css'
-import { StoryMapApi } from './story-map/story-map-api'
+import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi } from './story-map/story-map-api'
 import { StoryMapFailures } from './story-map/story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map/story-map-views'
 
 // The page opens the Stories file its ?file= link names, as the chat bar's file viewer links it; with none it follows
 // the story map of the session open in the project. Its ?chat= link names the chat it was opened beside, whose file
-// viewer shows a story's acceptance tests, and which is told every failure the page meets.
+// viewer shows a story's acceptance tests, and which is told every failure the page meets, sent again until it has it,
+// even while the cdd server restarts.
 const file = new URLSearchParams(window.location.search).get('file')
-const failures = new StoryMapFailures(chatOfPage(), notTold => new StoryMapApi(notTold))
+const failures = new StoryMapFailures(chatOfPage(), notTold => new StoryMapApi(notTold, undefined, undefined, CALLED_AGAIN_UNTIL_DELIVERED))
 
 // A failure nothing on the page caught still reaches the page and the chat that opened it.
 const UNCAUGHT = 'An uncaught failure in the Story UI page'

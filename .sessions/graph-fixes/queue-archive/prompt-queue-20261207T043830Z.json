@@ -1,0 +1,137 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "37b1f6022747",
+      "text": "Keep every dropped node in the Story UI where it was dropped until its own save answers, even while another is dragged, and make a story move save in seconds on the real map",
+      "steps": [
+        {
+          "text": "Run the moves end-to-end test again and find why each scenario fails",
+          "state": "done"
+        },
+        {
+          "text": "Fix the test or the code until two quick moves both save, each in seconds",
+          "state": "in_progress"
+        },
+        {
+          "text": "Find what still makes a move slow on the real stack and cut it (drawings, story file reads, first show)",
+          "state": "pending"
+        },
+        {
+          "text": "Run the change's specs, the unit tier in the background, and the e2e test again; commit my own changes",
+          "state": "pending"
+        },
+        {
+          "text": "Make every story map edit tool (new story, edit description) write only the node changed, answer fast, and return the edited node, after checking what the Story UI needs",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "5e539c2c092d",
+      "text": "Write an end-to-end test of moving epics, sub-epics and stories in the Story UI, through the real cdd server to the story map files",
+      "steps": [
+        {
+          "text": "Find the Story UI's e2e test setup",
+          "state": "done"
+        },
+        {
+          "text": "Write the e2e test: drag an epic, a sub-epic, a story within a row, a story to another row, and a story to another increment, two in a row each",
+          "state": "done"
+        },
+        {
+          "text": "Run it against a throwaway project and fix what fails",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit, ship to the dev lane",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "8c4f4cd7570e",
+      "text": "Finish the increments-only save for thin slice edits",
+      "steps": [
+        {
+          "text": "Read the increment save path (add_story/remove_story, write_increments) and the failed e2e run",
+          "state": "done"
+        },
+        {
+          "text": "Find why View Book dropped back on Browse is not in the thin slice again (a call shown before the first drop saved edits a stale map and writes nothing)",
+          "state": "done"
+        },
+        {
+          "text": "Make the increment save write only the changed bullet lines of the thin slice as it is now (DeliveredLines), test first",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs, the unit tier in the background, and the 'another increment' e2e scenario",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit my own changes (no push) and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "6a41e2fdfc0b",
+      "text": "Keep the knowledge graph cached when the Files app switches to the knowledge graph view, instead of reloading it",
+      "steps": [
+        {
+          "text": "Compare origin/main with graph-fixes for Files app and graph cache commits",
+          "state": "done"
+        },
+        {
+          "text": "Find where the Files app's knowledge graph view reads the graph (page, windows hub, graph_reads, explorer tools) and what reads it again on a view switch",
+          "state": "pending"
+        },
+        {
+          "text": "Write a failing test at the owning tier, then keep what was read and read again only what changed",
+          "state": "pending"
+        },
+        {
+          "text": "Prove it with a real run in the Files app; run the change's specs and the unit tier",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own changes and report (Rivet)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "a21609dfffc1",
+      "text": "Wrap sub-epic names in the Story UI, and let a person set the width of a collapsed sub-epic",
+      "steps": [
+        {
+          "text": "Read the Story UI page, its width handle and the sub-epic rendering",
+          "state": "done"
+        },
+        {
+          "text": "Client specs: a folded sub-epic's edge sets its width (already worked), and unfolding spreads it over its stories again (failed first)",
+          "state": "done"
+        },
+        {
+          "text": "Keep folded widths apart from open widths in useFoldsAndWidths; epic and sub-epic names in a text area that wraps (workspace.css)",
+          "state": "done"
+        },
+        {
+          "text": "Check both in the real Story UI page; run the client specs, the Story UI Playwright spec and the unit tier",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit my own hunks and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    }
+  ]
+}

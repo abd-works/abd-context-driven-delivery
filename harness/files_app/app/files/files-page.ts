@@ -4,6 +4,8 @@ import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
 import { SessionClientGenerated, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '@source-view/source-callouts'
+import type { FilterSelection } from '@graph-app/filter/filter-selection'
+import { WindowSync, type SyncedSelection } from '@graph-app/sync/window-sync'
 
 import { ChatContext } from './chat-context'
 import { FixSending } from './fix-sending'
@@ -55,6 +57,9 @@ export class FilesPage {
   readonly linkedFile: LinkedFile
   // The repository's Send fixes directly, which the page's header turns and every fix and comment it sends follows.
   readonly fixSending: FixSending
+  // The page as one of the project's windows: it says what a person selects and filters in it, and follows the window
+  // that drives it.
+  readonly sync: WindowSync
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
@@ -77,6 +82,17 @@ export class FilesPage {
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, selected => this.showNodes(selected), link.chat)
     this.guidance = new GuidanceSelector(this)
     this.fixSending = new FixSending(this.store, api, this.notices)
+    this.sync = new WindowSync(api, link.windowKind, link.windowTitle, reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
+  }
+
+  // Whether the page shows the file list and graph view, and whether it shows the open files: the File Explorer shows
+  // only the first, the Content Viewer only the second, a page of both shows both.
+  get showsFileBar(): boolean {
+    return this.link.window !== 'viewer'
+  }
+
+  get showsFiles(): boolean {
+    return this.link.window !== 'explorer'
   }
 
   get state() {
@@ -101,6 +117,7 @@ export class FilesPage {
     if (this.link.namesFiles) void this.fixSending.read()
     if (this.link.namesFiles && !this.link.isFolder) void this.readRootFiles()
     const stopFollowing = this.follow()
+    const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
     window.addEventListener('focus', reread)
     return () => {
@@ -108,8 +125,38 @@ export class FilesPage {
       window.removeEventListener('unhandledrejection', onRejection)
       window.removeEventListener('focus', reread)
       stopFollowing()
+      stopSyncing()
       this.stopRefreshing()
     }
+  }
+
+  // Joins the project's windows and follows the one driving this page: a selection opens its files at the nodes'
+  // lines, or the first file it names, and a filter narrows the graph view as this page's own filter does.
+  private followWindows(): () => void {
+    const stopSelection = this.sync.onSelection(selection => this.followSelection(selection))
+    const stopFilter = this.sync.onFilter(next => this.graph.filterTo(next))
+    const leave = this.sync.start()
+    return () => {
+      stopSelection()
+      stopFilter()
+      leave()
+    }
+  }
+
+  private async followSelection(selection: SyncedSelection): Promise<void> {
+    const nodes: SelectedNode[] = selection.files.filter(file => file.nodeId && file.start !== undefined).map(file => ({ nodeId: file.nodeId ?? '', lines: { path: file.path, start_line: file.start ?? 1, end_line: file.end ?? file.start ?? 1, content: '', anchor: '' } }))
+    if (nodes.length) {
+      this.store.change(({ graph }) => ({ graph: { ...graph, selected: nodes } }))
+      return this.showNodes(nodes)
+    }
+    const first = selection.files[0]
+    if (first) await this.open(first.path)
+  }
+
+  // A person's change of the graph view's node filter, which every other window follows.
+  async filterGraph(next: FilterSelection): Promise<void> {
+    this.sync.filtered(next)
+    await this.graph.filterTo(next)
   }
 
   // Follows the session's guidance selection, which a link naming a ticket's files shows, reads the graph view again
@@ -337,6 +384,7 @@ export class FilesPage {
   async open(path: string): Promise<void> {
     this.showsLinkedLine = false
     this.store.change(({ graph }) => ({ moreFiles: [], graph: { ...graph, selected: [] } }))
+    this.sync.selected({ nodeIds: [], files: [{ path }] })
     await this.openAt(path)
   }
 
@@ -367,9 +415,11 @@ export class FilesPage {
   async showNodes(selected: SelectedNode[]): Promise<void> {
     const [first, ...others] = [...new Set(selected.map(node => node.lines.path))]
     if (!first) return
+    this.sync.selected({ nodeIds: [...new Set(selected.map(node => node.nodeId))], files: selected.map(node => ({ path: node.lines.path, start: node.lines.start_line, end: node.lines.end_line, nodeId: node.nodeId })) })
     this.showsLinkedLine = false
     if (this.state.openPath === first && this.state.file) await this.refreshOpen()
     else await this.openAt(first)
+    if (!this.showsFiles) return
     const read = await Promise.all(others.map(path => this.readBeside(path)))
     this.store.change(() => ({ moreFiles: read.filter((file): file is SessionFileData => file !== null) }))
   }
@@ -403,6 +453,8 @@ export class FilesPage {
     this.store.change(() => ({ openPath: path, file: null, openAnchor: anchor }))
     // A .drawio file shows in the draw.io editor beside the file list, which reads the file itself.
     if (isDrawio(path)) return this.stopRefreshing()
+    // The File Explorer marks the file open and leaves reading it to the Content Viewer that follows it.
+    if (!this.showsFiles) return
     if (!isWhiteboard(path)) await this.showSource(path)
     await this.refreshOpen()
   }

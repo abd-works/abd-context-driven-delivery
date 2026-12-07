@@ -5,12 +5,14 @@ import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/lo
 import { useOverlays, type Overlays } from './explorer/overlays';
 import { usePageFolder, type PageFolder } from './explorer/page-folder';
 import { useSourcePane, type SourcePane } from './explorer/source-pane';
+import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { FilterView } from './filter/FilterView';
 import { FolderBar } from './graph/FolderBar';
 import { GraphView } from './graph/GraphView';
 import { SiteNav } from './SiteNav';
 import { SourceView } from './source/SourceView';
-import { failures } from './graph/graph-page';
+import { WindowSyncBar } from './sync/WindowSyncBar';
+import { failures, sync } from './graph/graph-page';
 
 // The Graph app's page: the folder its graph is read from, the filter, the tree, and the chosen node's source. Every
 // failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
@@ -22,19 +24,21 @@ export function App() {
   const overlays = useOverlays(filter, folder, status);
   const graph = useGraphLoad(filter, overlays, status);
   const pane = useSourcePane();
+  const following = useWindowFollowing(filter, pane);
   return (
     <main className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
         <SiteNav canReload={!status.loading && folder.chosen} onReload={() => void graph.load(folder.value, true)} />
-        <ExplorerToolbar folder={folder} filter={filter} overlays={overlays} graph={graph} />
-        <ExplorerSplit status={status} filter={filter} pane={pane} />
+        <WindowSyncBar sync={sync} />
+        <ExplorerToolbar folder={folder} filter={filter} overlays={overlays} graph={graph} following={following} />
+        <ExplorerSplit status={status} filter={filter} pane={pane} following={following} />
       </div>
     </main>
   );
 }
 
 // The bar above the tree: the folder the graph is read from, and the filter, which the person can fold away.
-function ExplorerToolbar({ folder, filter, overlays, graph }: { folder: PageFolder; filter: ExplorerFilter; overlays: Overlays; graph: GraphLoad }) {
+function ExplorerToolbar({ folder, filter, overlays, graph, following }: { folder: PageFolder; filter: ExplorerFilter; overlays: Overlays; graph: GraphLoad; following: WindowFollowing }) {
   const [filtersOpen, setFiltersOpen] = useState(true);
   return (
     <div className="toolbar">
@@ -54,7 +58,7 @@ function ExplorerToolbar({ folder, filter, overlays, graph }: { folder: PageFold
         nodeTypes={filter.offered.offered_node_types}
         relationships={filter.offered.relationships}
         rules={filter.offered.rules}
-        onChange={(next) => void filter.apply(next)}
+        onChange={(next) => void following.filter(next)}
         availableOverlays={overlays.available}
         overlayApplying={overlays.applying}
         onAddOverlay={() => void overlays.addFolder()}
@@ -66,7 +70,7 @@ function ExplorerToolbar({ folder, filter, overlays, graph }: { folder: PageFold
 }
 
 // The tree of the graph beside the source of the node chosen in it.
-function ExplorerSplit({ status, filter, pane }: { status: LoadStatus; filter: ExplorerFilter; pane: SourcePane }) {
+function ExplorerSplit({ status, filter, pane, following }: { status: LoadStatus; filter: ExplorerFilter; pane: SourcePane; following: WindowFollowing }) {
   return (
     <div className="split">
       <GraphView
@@ -77,7 +81,7 @@ function ExplorerSplit({ status, filter, pane }: { status: LoadStatus; filter: E
         error={status.error}
         selectedId={pane.selectedId}
         activeRule={pane.activeRule}
-        onSelect={(selection) => void pane.choose(selection)}
+        onSelect={(selection) => void following.choose(selection)}
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
       />
       <SourceView

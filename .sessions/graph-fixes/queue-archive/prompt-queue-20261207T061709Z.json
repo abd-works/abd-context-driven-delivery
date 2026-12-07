@@ -1,0 +1,127 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "Make the Story UI's Delete button remove the node: today pressing it does nothing",
+      "steps": [
+        {
+          "text": "Delete writes only the node's lines (caae10bec)",
+          "state": "done"
+        },
+        {
+          "text": "Ask \"Are you sure?\" before a delete (d7beb91b1)",
+          "state": "done"
+        },
+        {
+          "text": "Create writes in place like moves and deletes",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Take a deleted node off the page the moment \"yes\" is clicked, without waiting for the save, the same way moves are shown at once; bring it back with the failure band only if the save is refused",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Every create and delete (epic, sub-epic, story, increment, scenario, a story added to or taken off an increment) shows on the page at once and writes only its own lines; create saves in about 2 s (f59a3b105)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] A new epic was refused with \"saving would drop N headings the knowledge graph did not read\" because story-map.md changed on disk first: read the changed file into the graph and apply the edit again so it lands, and send any refusal that still remains to the chat that owns the page to fix",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Renaming a new epic before its add answered failed with \"epic.rename: StoryNodeNotFound: no StoryNode 'adding-1'\": an edit on a node still saving waits for the add's answer and then goes out under the real identity; this refusal also never reached the chat",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Give the Story UI failure band a \"Send to chat\" button that sends the failure to the chat again by hand, beside Retry and Dismiss",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Adding a sub-epic to an epic is still slow: time it on the real map and cut it to about 2 s; send an edit again on its own when a repin cut it off",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "c76b932a1f98",
+      "text": "Run the whole unit tier on graph-fixes once the other robots have finished, and fix every example that fails",
+      "steps": [
+        {
+          "text": "Run scripts/test.ps1 -Suite unit and list every failing file: held by the lead until Nova, Gizmo and Sparky commit (first run stopped before any spec ran)",
+          "state": "pending"
+        },
+        {
+          "text": "Run each failing file alone with the budget guard: tell real failures and over-budget-alone examples from ones that only fail under load",
+          "state": "pending"
+        },
+        {
+          "text": "Fix every example that fails alone (real, or over budget alone: make it fast or move it to a heavy spec), leaving Nova's, Gizmo's and Sparky's files alone",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report with SendMessage, naming the files that failed only under load (Rivet); this run also covers d94304de7 of card 737b5b946553",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "c2d99a0ce156",
+      "text": "Make renaming an epic, sub-epic or story in the Story UI save in seconds: write only the renamed heading's line in story-map.md, like moves and deletes do",
+      "steps": [
+        {
+          "text": "Read how moves and deletes write in place; time one rename on a copy of the real map (before: epic 25.6 s, sub-epic 24.5 s, story 26.0 s)",
+          "state": "done"
+        },
+        {
+          "text": "Rename (epic, sub-epic, story, increment): Python spec red, then write only the heading line (and the thin slice and scenarios file lines that name it), graph node renamed in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Description edit (epic, sub-epic, story, increment): Python spec red, then write only the lines under the heading, graph in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Page: a rename or description edit shows at once, before its save answers, and comes back with the failure band only when refused; client spec red then green, commit",
+          "state": "pending"
+        },
+        {
+          "text": "Time the rename and description edit again on the copy of the real map; report (Nova)",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Nova"
+    },
+    {
+      "id": "5620658abf2e",
+      "text": "Make the Story UI load in seconds after any cdd server restart, repin included: load the saved graph.json as it is, with its rule results, and read again only files whose content changed on disk",
+      "steps": [
+        {
+          "text": "Time the first show after a restart on a copy of this repository, split into graph load, rules, changed files and the show",
+          "state": "in_progress"
+        },
+        {
+          "text": "Find what in Graph.load_json / the first show runs the rules again or reads files again after a restart (graph key from the code, runs_rules_again)",
+          "state": "done"
+        },
+        {
+          "text": "Spec first (red): a saved graph made by other code is held with its rule results; only files whose content changed are read again",
+          "state": "done"
+        },
+        {
+          "text": "Remove the code-key staleness and the rules re-run (green); fix the specs that expected it; time the restart again",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card 5620658abf2e)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    }
+  ]
+}

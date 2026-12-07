@@ -189,6 +189,8 @@ with description("a graph built for a chat's call"):
                     return 1
 
                 KeptWorkerProcess.run = failing
+                # Written again, so the refresh has a change to read: a file held as it is now is not read again.
+                (self.root / "src" / "wallet.ts").write_text(_WALLET + "export const spent = 0;\n", encoding="utf-8")
                 try:
                     self.apart.refresh(["src/wallet.ts"], _FROM_A_CHAT)
                 except GraphBuildFailed as failure:

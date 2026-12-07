@@ -18,7 +18,7 @@ from harness.graph.schema_conformance import FRAMEWORK_RULES, RequiredRelationsh
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.rule import RulesCollection
-from harness.guidance.schema import Schema
+from harness.guidance.schema import Schema, SchemaType
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -92,6 +92,19 @@ class PracticeSchema:
         anchors = extended.reading.anchor_types
         last = self._supertype_chain(node_type)[-1]
         return anchors.get(self._supertypes.get(last, ""))
+
+    def declaring(self, node_type: str, field: str) -> SchemaType | None:
+        """The schema type that writes field for a node of node_type: its own type, else the nearest type its ``is:``
+        chain in this practice reaches, in the practice's schema or a pattern's; none when none writes it. A step is
+        named by its place because ``step`` says so, and a Given is a step."""
+        key, seen = SchemaKey.from_node_type(node_type).key, set()
+        while key and key not in seen:
+            kind = next((schema.types[key] for schema in (self._base, *self._added.schemas) if key in schema.types and schema.types[key].field(field)), None)
+            if kind is not None:
+                return kind
+            seen.add(key)
+            key = self._local_supertypes.get(key, "")
+        return None
 
     def fidelities_for(self, node_type: str) -> list[str]:
         """The fidelity that creates this node type and every higher one; empty when the schema gives none."""

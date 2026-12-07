@@ -855,7 +855,7 @@ it('should put the chosen folder on the page and show its classes', async () => 
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress')).toEqual([
+  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
     'choose_folder',
     'practice_names',
     'load_working_copy',
@@ -1269,7 +1269,16 @@ function operationOf(url: string, init?: RequestInit): string {
   return last.replace(/-/g, '_');
 }
 
+// The project's windows, which the page joins and asks what to follow (harness/windows): alone here, so nothing.
+const WINDOW_OPERATIONS = ['join', 'leave', 'turn', 'choose_parent', 'publish'];
+
 function answer(operation: string, body: Record<string, unknown>): unknown {
+  if (WINDOW_OPERATIONS.includes(operation)) {
+    return { is_on: true, parent: '', version: 0, windows: [] };
+  }
+  if (operation === 'since') {
+    return [];
+  }
   if (operation === 'choose_folder') {
     return { folder: String(body.title).includes('overlay') ? overlayFolder : folder };
   }

@@ -26,6 +26,8 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 	// pattern overlay roots, each a folder holding practices/; setting them holds the pattern each one is and asks it for its GraphOverlay
 + folder: str
 	// the loaded folder; graph.json lives in its .context
++ << composition >> file_texts: FileTexts
+	// the text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines)
 ----
 + Graph(practices=None)
 	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
@@ -247,6 +249,16 @@ its `parent` and `children`; this part keeps whether its children are placed yet
 
 Extends `Node`. A model object that is its own node in the graph it was made on (`model_node.py`). Appending a child to one of its `ModelChildren` lists records the edge.
 
+A practice's model is a wrapper over the graph: given the graph, the practice's root model object is loaded on it, and
+each model object stands on one graph node, itself when the graph holds it as a reader made it, else the plain node a
+saved graph restored, whose name, source, facts and edges it reads and changes. A model is never a detached copy of the
+graph's nodes, saved by rendering its files and reading them back.
+
+Its edits are the ones every practice's model shares; a practice's node class builds its type-safe operations on them,
+such as `Epic.add_sub_epic(sub_epic)` on `add`, and a format's node class says how its lines are written
+(`written_lines`). Each edit changes the graph node it stands on, then writes the node's own lines in its file
+(`lines`), and answers; no file is rendered whole or read back, and no rule runs.
+
 + practice_class: type | None
 	// class attribute: a practice's module sets itself on its model's base class when it is imported (`StoryNode.practice_class = Stories`), so the model never imports its practice
 + practice_kind: type
@@ -262,6 +274,65 @@ Extends `Node`. A model object that is its own node in the graph it was made on 
 	// holds schema-edge rebuilds until a batch of links is done
 - _link(child, kind): None
 	// -> practice.record(kind, direct), belongsTo when the pair is listed, -> graph.schema_edges.sync()
+	// each edit is made on the graph node, then written through lines, before it answers
+	// a node no format writes (no source file) changes the graph only
++ rename(name: str): None
+	// its name, and its graph id, which ends in its name; refused when another node already holds that id
+	-> lines.write_over(written_lines())
++ change(fact: str, value: FactValue): None
+	// one of its facts, such as a description
+	-> lines.write_over(written_lines())
++ remove(): None
+	// off its parent, with every node under it; every edge joining one of them dropped; its parent's child count counted again
+	-> lines.take_out()
++ move_before(sibling: ModelNode): None
+	// just before sibling, a node of its own type under the same parent or another; never before a node under itself
+	-> lines.move_before(sibling.lines)
++ add(child: ModelNode, kind: str, before: ModelNode | None = None): None
+	// child one of its parts under an edge of kind, last or just before before; child joins its practice
+	-> child.lines.put_after(<the lines of the node written just before child>, child.written_lines())
++ << composition >> lines: NodeLines
+	// its lines in its file, made once from its source
++ written_lines(): list[str]
+	// the lines its format writes it on; none on the base node, so a node no format writes writes nothing
+
+## NodeLines
+
+The lines one node is written on in its file (`node_lines.py`): its source's first to last line, in the text the graph
+keeps of that file (*FileTexts*). Every write changes that kept text and the file, then moves the lines of every other
+node of the file by as many lines as it added or took out, so the graph names their places as a read of the file would.
+
++ NodeLines(node: Node, texts: FileTexts)
+------
++ text: list[str]
+	// its lines as the file now holds them
+----
++ write_over(lines: list[str]): None
++ take_out(): None
++ put_after(above: NodeLines | None, lines: list[str]): None
+	// just after above's lines, or at the top of the file when none
++ move_before(other: NodeLines): None
+	// its block of lines put just before other's
+- _moved(start: int, removed: int, added: int): None
+	// every node the graph read from this file: its source and each place it is written in moved past the change
+	-> texts.write(file, text)
+---<<writes the file through>>--> FileTexts
+
+## FileTexts
+
+The text of each file the graph's nodes are written in, kept once (`file_texts.py`), so a node edits its lines without
+reading or rendering its whole file. Before a write it compares the file's modification time and size with what it
+kept, and reads that one file again when another hand changed it; it never reads the files related to it.
+
++ FileTexts()
+----
++ of(path: Path): list[str]
+	// the file's lines, read the first time it is asked for
++ write(path: Path, lines: list[str]): None
+	// the file written, and its modification time and size kept with its lines
+	// refused (FileChangedOutside) when the file changed since it was kept and the lines given were edited from the old text
++ new_line(path: Path): str
+	// the line ending its first line ends with, which a line written into it ends with too
 
 ## ModelChildren <!-- id:cl-u464bg -->
 

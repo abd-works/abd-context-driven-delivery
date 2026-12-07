@@ -46,7 +46,7 @@ A one-file refresh parses one file, yet it costs 25 s. Almost all of that is out
 
 - **The graph:** in memory in the server for the life of the session, and on disk as `graph.json` in the session's work folder, as today. Each saved node keeps its source file, so the nodes of a file can be dropped (`PracticeLoading.forget_files`).
 - **The manifest** (`GraphManifest`, new, saved inside `graph.json` beside the practices so the two can never disagree):
-  - *Graph key*: the saved shape version (`SAVED_SHAPE_VERSION`), a code fingerprint (a content hash of `harness/graph/`, each held practice's package, and each applied pattern's package), each practice's key and roots, and the overlays.
+  - *Graph key*: the saved shape version (`SAVED_SHAPE_VERSION`), each practice's key and roots, and the overlays. It names no code: see the second amendment below.
   - *File key*, for every file a full build would read: its path from the project, size, `mtime_ns`, and a content hash (blake2b-128 of its bytes). Each `PracticeReading` gains `candidate_files(root)`, the files a full read reads, including the `.context/*-model.md`, `story-map.md`, and bounded-context documents. `scanned_files` skips dot folders, and a refresh reads `.context` (`_REFRESH_SKIPPED_FOLDERS`), so the candidate list must name those files itself.
   - *Git key*: the content hashes of `.git/HEAD` and `.git/index`, and the commit HEAD names.
 
@@ -79,14 +79,18 @@ Unchanged files are never parsed again. **One gap to close first** (build step 1
 `current()` throws the graph away and runs a full `load_working_copy(force=True)` in a worker, never serving the old or a partial graph, when any of these holds:
 
 - `graph.json` is missing, cannot be read, or is in another shape. Today `SavedGraphFile.read` gives `None` silently; it will give the reason instead;
-- the manifest is missing or cannot be read, or its graph key differs: code fingerprint, roots, practices, or overlays;
+- the manifest is missing or cannot be read, or its graph key differs: saved shape, roots, practices, or overlays;
+
+  **Amended 2026-12-07 (card a962304144bd):** a graph saved by other code is no longer read whole. Every repin changed the code fingerprint, so the first Story UI show after it read the whole working copy (78 s in one process on this repository, minutes on the dev lane). The person asked that the file be kept: a server on new code holds the saved graph, runs every rule on it again (`BuildStep.CHECK`, about 9 s here), reads again only the files changed since, and saves it under the new code's key. A node read by the old code's readers stays as read until its file changes; a reader change that every saved node must meet raises `SAVED_SHAPE_VERSION`, which reads the graph whole once.
+
+  **Amended again 2026-12-07 (card 5620658abf2e):** a repin has no bearing on the saved graph. The graph key no longer holds a code fingerprint (`CodeFingerprint` is gone), and a saved graph is held as it was saved, its rule results with it: no rule runs on it after a restart, whatever code saved it, and only the files whose content changed on disk are read again. Running every rule again kept the first Story UI show after each repin waiting on the rules, and taking the fingerprint hashed every file of the code the graph imports. A reader or rule change that every saved node must meet raises `SAVED_SHAPE_VERSION`. Holding the saved graph no longer places each practice's explorer tree either: `GraphPractices.rebuild_trees` marks the trees to place, and they are placed the first time a node's `parent` or `children` is read, or before the next build or in-place change, so the first show, which reads no tree, does not wait about 4 s for them. On a copy of this repository the first show after a repin went from 59.6 s (saved graph read twice, every rule run again in 45 s) to 7.5 s (read 2.7 s, nodes and edges held about 3 s, files checked 1.6 s, map shown 0.2 s).
 - a refresh fails (`GraphBuildFailed`). Today the old graph is kept. The graph is now marked stale and rebuilt whole;
 - the changed files are more than a quarter of the candidates. A full read is then as cheap and simpler;
 - verification mode (below) finds a difference.
 
 Each fallback:
 
-- reports progress, for example "Rebuilding the whole graph: the saved graph was made by other code";
+- reports progress, for example "Rebuilding the whole graph: the saved graph cannot be read";
 - writes a `graph` line to the session log;
 - puts the reason in the answer (`GraphLoaded.message`, and a `rebuilt_because` field on what `graph_trees` answers), which the Files app shows as a notice.
 
@@ -101,7 +105,7 @@ Unit tier (fakes, each example under 100 ms):
 | Spec | What it proves |
 |---|---|
 | `harness/graph/graph_manifest_spec.py` | A changed, added, removed, or renamed file is found by its hash. A file touched with no content change is not changed. A change of the same size within the 2 s window is found. Every file is hashed after the git key changes, and after an open. |
-| `harness/graph/graph_manifest_spec.py` (graph key) | Each kind of key difference (shape, code fingerprint, roots, practices, overlays) gives a full rebuild with its reason. |
+| `harness/graph/graph_manifest_spec.py` (graph key) | Each kind of key difference (shape, roots, practices, overlays) gives a full rebuild with its reason. |
 | `space/session/session_graph_spec.py` | With a counting fake `GraphBuild`, a format chip, practice chip, stage, node filter, or file-list change runs no build and opens no saved graph. `current()` with nothing changed runs no build. One changed file runs one refresh naming exactly that file (plus `read_with`). |
 | `space/session/files/session_explorer_spec.py` | `graph_trees` for a file list holds exactly the nodes of those files from the whole graph, and never calls `load_files`. |
 | `harness/graph/saved_graph_spec.py` | An unreadable or outdated `graph.json` gives a reason, never a silent `None`. A failed refresh leaves the graph marked stale, and the next read rebuilds it whole. |
@@ -114,7 +118,7 @@ Heavy tier (real parses, real workers, real git):
 | Same file, a fixed-seed **sequence** of 30 random edits drawn from those kinds | Compared with a fresh build after every edit, so edits that build on earlier ones are covered too. |
 | Same file, **same findings** | `validate` with `graph: true` on the refreshed graph and on a fresh build gives the same report (rules, nodes, messages) for each practice. |
 | `space/session/session_graph_heavy_spec.py`, **never stale** | In a temp git repository, a session graph is built. Then `git checkout` of a branch that changes a scenario file and a model document, done in a subprocess outside CDD, is held by the next `graph_trees`. So are a file written with its old `mtime` restored (`os.utime`) and an edit of the same size within the same second. |
-| Same file, **loud fallback** | A corrupt `graph.json`, an old shape, a changed code fingerprint, and a worker that fails each give a full rebuild with the reason in the answer and the session log. |
+| Same file, **loud fallback** | A corrupt `graph.json`, an old shape, and a worker that fails each give a full rebuild with the reason in the answer and the session log. |
 | Same file, **timing** | On this repository's whole session graph held in memory: a format toggle answers `graph_trees` under the target below, and a one-file refresh finishes under its target. |
 
 E2E tier (one example): in the Files app, switching a format chip redraws the graph view without the reading progress, measured with Playwright against a server of the spec's own.
