@@ -16,7 +16,6 @@ from pathlib import Path
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
-from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.graph.graph import Graph
 
 CART_LANGUAGE = "A cart holds the lines a Customer picks."
@@ -159,9 +158,8 @@ class LinkedTermsProject:
         self._folder.cleanup()
 
     def canvas(self) -> ClaudeDesignStoryMap:
-        """The story canvas drawn from the graph, with the UX map read from ``ux/ux.json``."""
-        ux_map = JsonUxMap().parse(json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8")))
-        return GraphCanvas(self.graph, ux_map).canvas()
+        """The story canvas drawn from the graph, with the UX map the graph read from ``ux/ux.json``."""
+        return GraphCanvas.of_graph(self.graph).canvas()
 
     def explorer(self) -> str:
         """The explorer page: its screen shows Choose Plan and names none of its steps, so each action and its outcome is

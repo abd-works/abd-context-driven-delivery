@@ -28,6 +28,7 @@ from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
@@ -307,15 +308,9 @@ class _RecordedMap:
         self._ids: set[str] = set()
 
     def record(self) -> None:
-        ux_map = self._file.parsed()
+        ux_map = self.parsed()
         self._reading.maps.hold(self._file.relative, ux_map)
         nodes = ux_map.subtree()
-        paths = {id(ux_map): ""}
-        for node in nodes[1:]:
-            paths[id(node)] = ".".join(part for part in (paths.get(id(node.parent), ""), node.name) if part)
-            node.node_id = self._unused_id(node, paths[id(node)])
-        ux_map.node_id = self._unused_id(ux_map, ux_map.name)
-        ux_map.context.node_id = self._unused_id(ux_map.context, ux_map.context.name)
         ux_map.join(self._reading.practice)
         if not self._file.format.holds_screens:
             ux_map.set_fact(EXEMPT_FACT, ["screens"])
@@ -325,6 +320,19 @@ class _RecordedMap:
         for node in nodes:
             for kind, target in self._links_of(node):
                 graph.edges.relate(kind, node, target)
+
+    def parsed(self) -> UxMap:
+        """The file's map, each of its nodes given the node id its node on the graph has, so a map read again after the
+        graph was read knows each screen as the same node."""
+        ux_map = self._file.parsed()
+        nodes = ux_map.subtree()
+        paths = {id(ux_map): ""}
+        for node in nodes[1:]:
+            paths[id(node)] = ".".join(part for part in (paths.get(id(node.parent), ""), node.name) if part)
+            node.node_id = self._unused_id(node, paths[id(node)])
+        ux_map.node_id = self._unused_id(ux_map, ux_map.name)
+        ux_map.context.node_id = self._unused_id(ux_map.context, ux_map.context.name)
+        return ux_map
 
     def _unused_id(self, node: UxNode, path: str) -> str:
         """The id of node in this file's map: its type, the file, and its place in the map, numbered when two nodes of
@@ -385,7 +393,7 @@ class UxMapsRead:
             if file.is_file():
                 self.hold(relative, None)
             return self._held.get(relative)
-        self.hold(relative, found.parsed())
+        self.hold(relative, _RecordedMap(self._reading, found).parsed())
         return self._held[relative]
 
 
@@ -431,11 +439,11 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                     self._graph.edges.relate("shownOn", shown, node, facts)
 
     def _state_facts(self, step: Node, kept: dict) -> dict:
-        """The facts a step's edges keep of the state kept for it: its own, and each example row's, the row found by its
-        name among the examples of the step's scenario, so the edge holds the row's node."""
+        """The facts a step's edges keep of the state kept for it: its own, and each example row's, kept by the row's node
+        id, for a row among the examples of the step's scenario; a row is never found by its name."""
         scenario = self._story_tree.scenario_of(step)
-        rows = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else {}
-        examples = {rows[name].node_id: state for name, state in (kept.get("examples") or {}).items() if name in rows}
+        rows = {edge.child.node_id for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else set()
+        examples = {row: state for row, state in (kept.get("examples") or {}).items() if row in rows}
         return step_state_facts(kept.get("state"), examples)
 
 
@@ -450,28 +458,29 @@ class _ServedStoryLinks(_LinksAcrossPractices):
 
 
 class _DomainTermLinks(_LinksAcrossPractices):
-    """The edges from UX's screens to the domain model: a screen's domain terms lead to the domain class each names.
-    They are read from the facts every screen saves with the graph, as what it serves is."""
+    """The edges from UX's screens to the domain model: a screen's domain term, written as a link to a class's heading
+    in a model document (``[Book](../.context/domain-model.md#book-entity)``), leads to the class read from that heading
+    (*ModelHeadings*), as a step's terms do. A term written without a link leads to no class, though a class has its
+    name. They are read from the facts every screen saves with the graph, as what it serves is."""
 
     def link(self) -> None:
         for screen in self._reading.in_graph.nodes("Screen"):
             for term in screen.get_fact("domain_terms") or []:
-                named = self._class_named(term)
-                if named is not None:
-                    self._graph.edges.relate("domainTerms", screen, named)
-                    self._graph.edges.relate("domainTerms", named, screen)
+                for linked in self._classes_linked(screen, term):
+                    self._graph.edges.relate("domainTerms", screen, linked)
+                    self._graph.edges.relate("domainTerms", linked, screen)
 
-    def _class_named(self, term: str) -> Node | None:
-        """The one class a domain term names: the DDD class of that name when the graph reads DDD and holds one, else
-        the Clean Engineering class of that name. A name several classes share says which of them to nobody, so it
-        leads to none."""
+    def _classes_linked(self, screen: Node, term: str) -> list[Node]:
+        """The classes the links term writes lead to: of the first practice, DDD then Clean Engineering, whose
+        documents hold the heading each link names."""
         for practice in self._domain_practices():
             reading = practice.reading
-            kinds = [kind for kind in reading.class_types if kind not in _GROUP_TYPES]
-            named = [node for kind in kinds for node in reading.in_graph.nodes(kind) if node.name == term]
-            if named:
-                return named[0] if len(named) == 1 else None
-        return None
+            kinds = {kind for kind in reading.class_types if kind not in _GROUP_TYPES}
+            headings = ModelHeadings(Path(self._reading.root), reading)
+            found = [node for link in headings.links_in(screen, term) for node in headings.nodes_at(link) if node.type in kinds]
+            if found:
+                return found
+        return []
 
     def _domain_practices(self) -> list[PracticeGuidance]:
         """The practices open in the graph whose classes a domain term can name: DDD first, then Clean Engineering."""

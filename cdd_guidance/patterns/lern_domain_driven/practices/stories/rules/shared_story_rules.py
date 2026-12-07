@@ -69,9 +69,9 @@ class OutlineEntriesLoopOverExamples(PracticeGraphRule):
 
 
 class PlaywrightTestsBrowserInteraction(PracticeGraphRule):
-    """Every story has a screen story: a Playwright file whose describe names it drives the page the domain and server
-    specs cannot see. Validate keeps only the stories the session's ticket names. The overlay's read keeps on each story
-    whether one names it (``has_screen_story``)."""
+    """Every story has a screen story: a Playwright file, in the folder that holds the story's scenarios, drives the page
+    the domain and server specs cannot see. Validate keeps only the stories the session's ticket names. The overlay's
+    read keeps on each story whether one drives it (``has_screen_story``)."""
 
     slug = "playwright-tests-browser-interaction"
     node_types = ("Story",)
@@ -80,7 +80,7 @@ class PlaywrightTestsBrowserInteraction(PracticeGraphRule):
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [
             Finding(story, f"{story.source.file}: story `{story.name}` has no screen story: no Playwright file "
-                            f"(`*.story.ui.spec.ts`) has a describe named for it; write one that drives its screen.")
+                            f"(`*.story.ui.spec.ts`) sits in the folder that holds its scenarios; write one there that drives its screen.")
             for story in context.nodes("Story")
             if not story.get_fact(fact_names.HAS_SCREEN_STORY)
         ]

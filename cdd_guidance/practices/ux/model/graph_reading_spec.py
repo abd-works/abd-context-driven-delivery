@@ -37,6 +37,8 @@ _LINK_TO_NO_HEADING = f"[Browse Book List › List every book](../{_STORY_FILE}#
 # A target written from the project's folder, and one that names the story's file with no heading.
 _LINK_FROM_PROJECT = f"[Browse Book List]({_STORY_FILE}#story-browse-book-list)"
 _LINK_TO_FILE = f"[Browse Book List › List every book](../{_STORY_FILE})"
+# A domain term as a mockup writes it: a link to the class's heading in the domain model.
+_BOOK_TERM = "[Book](../.context/domain-model.md#book-aggregate-root-entity)"
 
 _UX_MAP = {
     "name": "Bookshop",
@@ -48,7 +50,7 @@ _UX_MAP = {
             "name": "Book List",
             "layout": "list",
             "story_keys": ["Browse Book List"],
-            "domain_terms": ["Book"],
+            "domain_terms": [_BOOK_TERM],
             "regions": [
                 {
                     "name": "Books",
@@ -77,7 +79,7 @@ _UX_MAP = {
                 }
             ],
         },
-        {"identity": "sc-ho0002", "name": "Home", "layout": "stack", "story_keys": ["View Book", "Wish For Book"], "domain_terms": ["Shelf"], "regions": []},
+        {"identity": "sc-ho0002", "name": "Home", "layout": "stack", "story_keys": ["View Book", "Wish For Book"], "domain_terms": ["Book"], "regions": []},
         {"identity": "sc-bd0003", "name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_LINK_TO_FILE], "regions": []},
     ],
     "transitions": [{"name": "Open book", "from_screen": {"identity": "sc-bl0001"}, "to_screen": {"identity": "sc-bd0003"}, "trigger": "Open book", "nav_type": "action"}],
@@ -310,10 +312,10 @@ with description("a UX map read into the graph") as self:
         with it("should follow a link in a board saved in the epic's .context from the epic's folder, where the mockup it was drawn from wrote it"):
             expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Search", _SAVED_BOARD_FILE))).to(equal([("Scenario", "List every book")]))
 
-        with it("should join a screen to the domain class each of its domain terms names"):
+        with it("should join a screen to the domain class each of its domain terms links to by its heading"):
             expect([name for _kind, name in self.shop.linked("domainTerms", self.shop.node("Screen", "Book List"))]).to(equal(["Book"]))
 
-        with it("should join no screen to a domain term no class is named for"):
+        with it("should join no screen to a domain term written without a link, though a class has its name"):
             expect(self.shop.linked("domainTerms", self.shop.node("Screen", "Home"))).to(equal([]))
 
         with it("should join a Story Demo control to the story step it runs, of a story its screen shows"):

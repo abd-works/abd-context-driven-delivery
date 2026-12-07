@@ -98,7 +98,7 @@ class ServesStories(UxNode):
                   example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
         """A step this node serves: the Step, or its key ``Story › Scenario › Step``, with the state the node is in for
         the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
-        its own, by the row's name."""
+        its own, by the row's node id."""
         self.show("Step", step, state, example_states)
 
     @property

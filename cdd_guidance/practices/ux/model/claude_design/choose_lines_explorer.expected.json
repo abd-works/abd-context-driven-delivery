@@ -8,6 +8,7 @@
    "c": [
     {
      "n": "See the plan catalog",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:See the plan catalog",
      "b": false,
      "p": "display-plans",
      "t": [
@@ -73,6 +74,7 @@
     },
     {
      "n": "Continue with no line in the cart",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:Continue with no line in the cart",
      "b": false,
      "p": "display-plans",
      "t": [
@@ -102,6 +104,7 @@
    "c": [
     {
      "n": "Add the first line",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add the first line",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -154,6 +157,7 @@
     },
     {
      "n": "Add one more line",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add one more line",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -204,6 +208,7 @@
     },
     {
      "n": "Add a line from the order checklist",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add a line from the order checklist",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -300,6 +305,7 @@
    "c": [
     {
      "n": "View the cart with a voucher",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart with a voucher",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -344,6 +350,7 @@
     },
     {
      "n": "View the cart with several lines",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart with several lines",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -376,6 +383,7 @@
     },
     {
      "n": "View the cart from the order checklist",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart from the order checklist",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -446,6 +454,7 @@
    "c": [
     {
      "n": "Remove a line from the cart",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Remove a line from the cart",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -487,6 +496,7 @@
     },
     {
      "n": "Remove a set-up line from the order",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Remove a set-up line from the order",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -573,6 +583,7 @@
     },
     {
      "n": "Removing a line releases its number",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Removing a line releases its number",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -658,6 +669,7 @@
     },
     {
      "n": "Keep the line",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Keep the line",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -743,6 +755,7 @@
    "c": [
     {
      "n": "A third line earns the family discount",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:A third line earns the family discount",
      "b": false,
      "p": "apply-family-discount",
      "t": [
@@ -791,6 +804,7 @@
     },
     {
      "n": "Fewer than three lines get a nudge, not a discount",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:Fewer than three lines get a nudge, not a discount",
      "b": false,
      "p": "apply-family-discount",
      "t": [
@@ -868,6 +882,7 @@
    "c": [
     {
      "n": "Apply a voucher to one line",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:Apply a voucher to one line",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -956,6 +971,7 @@
     },
     {
      "n": "A voucher stacks with the family discount",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:A voucher stacks with the family discount",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1032,6 +1048,7 @@
     },
     {
      "n": "An unknown code is refused",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:An unknown code is refused",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1088,6 +1105,7 @@
     },
     {
      "n": "Remove an applied voucher",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:Remove an applied voucher",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1161,6 +1179,7 @@
    "c": [
     {
      "n": "PROMO30 unlocks the Promo plan",
+     "id": "stories:Scenario:tests/story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md:PROMO30 unlocks the Promo plan",
      "b": false,
      "p": "unlock-promo-plan",
      "t": [
