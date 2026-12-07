@@ -238,6 +238,17 @@ class StoryRecording:
         for increment in self.story_map.increments:
             increment.record(self, self._in_graph.root)
 
+    def write_increments(self, node_of: Callable[["StoryNode"], Optional[Node]]) -> None:
+        """Write only the map's increments, each related to the nodes the graph already holds for the stories it
+        delivers and retires (node_of), so a change to a thin slice alone writes its increments again and leaves every
+        epic, story and scenario node as the graph read it."""
+        for story in self.story_map.descendants.stories():
+            held = node_of(story)
+            if held is not None:
+                self._nodes[id(story)] = held
+        for increment in self.story_map.increments:
+            increment.record(self, self._in_graph.root)
+
     def announce(self, story: "Story") -> None:
         self.story_at += 1
         if self.on_node is not None:

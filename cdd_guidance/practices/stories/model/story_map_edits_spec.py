@@ -750,6 +750,22 @@ with description("a story map edited through its tools") as self:
                     ["### Increment 2: Later"],
                 )))
 
+        # A save reads the thin slice back from the graph too, so an increment edit its file does not keep is refused.
+        # Its parts are given identities first, which a save keeps apart from the edit, so the thin slice put back is
+        # the one those identities left.
+        with context("with an increment renamed to a name that writes another increment's heading"):
+            with before.all:
+                self.project = _sliced_project()
+                self.project.call("story-map.give_identities", file=MAP_FILE)
+                self.identified = self.project.text(THIN_SLICE_FILE)
+                self.renaming = _failure(lambda: self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later\n\n### Increment 9: Split Off"))
+
+            with it("should refuse the edit, its thin slice not reading it back"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would not keep the edit")))
+
+            with it("should put the thin slice back as it was"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(equal(self.identified))
+
     # (S) Refactor Story UI App To Web Domain Access: a scenario file is edited through the story model too.
     with context("opened on a scenario file"):
         with before.all:

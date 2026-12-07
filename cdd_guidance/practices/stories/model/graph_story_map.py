@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
-from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryType
+from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryNode, StoryType
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
@@ -61,6 +61,10 @@ class GraphStoryMap:
         else:
             shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
         return shown
+
+    def node_of(self, part: StoryNode) -> Node | None:
+        """The node part, an epic or story of a map this made, was made from; none for a part it did not make."""
+        return self._parts.node_of(part)
 
     def on_their_map(self) -> StoryMap:
         """The stories the files write, each under every epic above it on the story map, up to the map's own epics: the

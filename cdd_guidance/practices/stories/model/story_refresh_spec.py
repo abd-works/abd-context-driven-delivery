@@ -93,3 +93,32 @@ with description("a graph that holds a story map with its scenarios and story te
         with context("that is refreshed with the story map, which nobody changed"):
             with it("should hold the edges it held"):
                 expect(self.held_after[1] ^ self.held_before[1]).to(equal(set()))
+
+        # A Story UI edit that moves a story to another increment changes the thin slice alone, so its save reads the
+        # increments again from it and nothing else: the story map and every story test stay as the graph holds them.
+        with context("that is refreshed with the thin slice after an edit moved a story to another increment"):
+            with before.all:
+                project = _SlicedBookshop()
+                self.held_before = project.held()
+                self.stories_before = {node.node_id: node for node in project.stories.nodes("Story")}
+                thin_slice = project.root / ".context" / "thin-slice.md"
+                moved = _THIN_SLICE.replace("- *View Book*\n", "").replace("- *Add Book To Cart*\n", "- *Add Book To Cart*\n- *View Book*\n")
+                thin_slice.write_text(moved, encoding="utf-8")
+                project.graph.refresh([".context/thin-slice.md"])
+                self.held_after = project.held()
+                self.stories_after = {node.node_id: node for node in project.stories.nodes("Story")}
+
+            with it("should hold each increment with the stories it delivers now"):
+                expect(_deliveries(self.held_after)).to(
+                    equal({("Browse", "Search Books"), ("Buy", "Add Book To Cart"), ("Buy", "View Book")})
+                )
+
+            with it("should hold the nodes it held"):
+                expect(self.held_after[0] ^ self.held_before[0]).to(equal(set()))
+
+            with it("should change no edge but the deliveries of the story moved"):
+                changed = {(parent.rsplit(":", 1)[-1], kind, child.rsplit(":", 1)[-1]) for parent, kind, child in self.held_after[1] ^ self.held_before[1]}
+                expect(changed).to(equal({("Browse", "stories", "View Book"), ("Buy", "stories", "View Book")}))
+
+            with it("should read no story file again, keeping each story's node as it was"):
+                expect(all(self.stories_after[key] is node for key, node in self.stories_before.items())).to(equal(True))

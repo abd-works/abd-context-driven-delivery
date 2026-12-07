@@ -524,14 +524,19 @@ class OpenedStoryMap:
         return self._stories.formats.render(RenderRequest(format, story_map, previous=previous))
 
     def _nodes_held(self, story_map: StoryMap) -> list[tuple]:
-        """Every epic, story, scenario and step under story_map's epics, as its kind and name, in map order: what a
-        file must read back as for an edit to be kept."""
+        """Every epic, story, scenario and step under story_map's epics, as its kind and name, in map order, then each
+        increment with the stories it delivers and retires: what a file and its thin slice must read back as for an edit
+        to be kept. An increment's stories are compared by name alone, in no order: a story moved on the map changes
+        its place among its increment's stories in the map edited, while the thin slice keeps listing them in its own
+        order, and no edit orders the stories of an increment."""
         held: list[tuple] = []
         pending = list(reversed(story_map.epics))
         while pending:
             node = pending.pop()
             held.append((node.semantic_type(), node.name))
             pending.extend(reversed(node.parts))
+        for increment in story_map.increments:
+            held.append((increment.semantic_type(), increment.name, sorted(story.name for story in increment.stories), sorted(story.name for story in increment.retires)))
         return held
 
 
