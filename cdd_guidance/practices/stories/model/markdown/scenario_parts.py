@@ -73,11 +73,12 @@ class StorySection:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: it is at the story's path (``path``), its heading carries the
-        story's identity (``same_node``), or the story was read from this section's heading, its own place; never its
-        words alone."""
+        """Whether this section holds story's scenarios: it is at the story's path (``path``) where either carries no
+        identity mark, its heading carries the story's identity (``same_node``), or the story was read from this
+        section's heading, its own place; never its words alone. Two marks that differ keep the two apart until the marks
+        come out of the files."""
         read_at = story.source
-        if self.path and self.path == story.tree_path:
+        if self.path and self.path == story.tree_path and not (self.identity and story.identity):
             return True
         return same_node(self, story) or (read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line))
 
