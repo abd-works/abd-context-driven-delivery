@@ -145,6 +145,27 @@ class _IncrementPlace:
         return increment.name == self.name
 
 
+class NumberedIncrements:
+    """*NumberedIncrements* is the text of a thin slice with each increment's heading numbered in the order the headings
+    are written, from the lowest number they carry, every other line as it was: an increment moved by moving its lines
+    leaves its number behind, and the thin slice reads its increments in the order they are written."""
+
+    _NUMBER = re.compile(r"(Increment\s+)\d+", re.IGNORECASE)
+
+    def __init__(self, text: str) -> None:
+        self._lines = text.splitlines(keepends=True)
+
+    def numbered(self) -> str:
+        headed = [at for at, line in enumerate(self._lines) if _INCREMENT_H3.match(IdentityMark(line.strip()).words)]
+        if not headed:
+            return "".join(self._lines)
+        first = min(int(_INCREMENT_H3.match(IdentityMark(self._lines[at].strip()).words).group(1)) for at in headed)
+        lines = list(self._lines)
+        for count, at in enumerate(headed):
+            lines[at] = self._NUMBER.sub(lambda found: f"{found.group(1)}{first + count}", lines[at], count=1)
+        return "".join(lines)
+
+
 class DeliveredLines:
     """*DeliveredLines* is the text of a thin slice with one story's delivery changed by writing only its bullet lines:
     the story's bullet taken out of each increment that no longer delivers it, and one added after the last story

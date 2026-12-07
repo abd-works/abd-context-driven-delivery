@@ -791,6 +791,29 @@ with description("a story map edited through its tools") as self:
             with it("should take only that story's line out of thin-slice.md"):
                 expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Trace Story Through Artifacts*"], [])))
 
+        # Card 37b1f6022747: the Story UI drags an increment before another. The move writes only the increments' lines in
+        # the thin slice, each heading numbered again in order, never the whole map and thin slice.
+        with context("with an increment moved before another"):
+            with before.all:
+                self.project = _sliced_project()
+                self.project.call("story-map.give_identities", file=MAP_FILE)
+                moved, other = self.project.named("Maybe Later"), self.project.named("Integrate Practice Content Editor Apps")
+                self.written = self.project.text(MAP_FILE)
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")):
+                    self.moved = self.project.call("increment.move_before", **moved, other=other)
+
+            with it("should answer the map with the increment before the other"):
+                expect([increment["name"] for increment in self.moved["increments"]]).to(equal(["Built Today", "Maybe Later", "Integrate Practice Content Editor Apps"]))
+
+            with it("should write the increment's lines before the other's in thin-slice.md"):
+                expect(_unmarked(self.project.text(THIN_SLICE_FILE))).to(contain("### Increment 1: Maybe Later\n\n**Stories in this increment:**\n\n- *Trace Story Through Artifacts*\n\n### Increment 2: Integrate Practice Content Editor Apps\n"))
+
+            with it("should number each increment's heading in order"):
+                expect([line for line in _unmarked(self.project.text(THIN_SLICE_FILE)).splitlines() if line.startswith("### ")]).to(equal(["### Increment 0: Built Today", "### Increment 1: Maybe Later", "### Increment 2: Integrate Practice Content Editor Apps"]))
+
+            with it("should leave story-map.md as it was written"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
         # Two drops at once: the second call shows the map before the first call's increment edit is saved, so the map
         # it edits still has the story where it was. Its edit is made on the thin slice as the first call left it.
         with context("with a story given to an increment by a call shown before another call's increment edit saved"):

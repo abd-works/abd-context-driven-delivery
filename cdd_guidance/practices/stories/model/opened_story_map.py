@@ -290,9 +290,11 @@ class OpenedStoryMap:
         map and every story file with it again, and answers the map as it then holds it. A move leaves
         every increment as it was, so the thin slice is not written. Saved as any other edit (``save``) when the file is
         not markdown, a part of the map carries no identity yet, or the file with the lines moved does not read as the
-        map edited."""
+        map edited. An increment is moved in the thin slice beside the file (``_save_increment_moved``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        if any(moved is increment for increment in self._story_map.increments):
+            return self._save_increment_moved(moved, before)
         with self._edits:
             self._refuse_when_changed_since_shown()
             lines = MovedLines(self._text_now())
@@ -445,6 +447,35 @@ class OpenedStoryMap:
     def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         """Save story no longer delivered by increment, as ``save_delivered`` saves a story delivered."""
         return self._save_delivery(story, increment, lambda lines: lines.undelivered(story.name, increment))
+
+    def _save_increment_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
+        """Save the move of the increment moved to just before the increment before by moving the lines it is written on
+        in the thin slice (*MovedLines*), each increment's heading numbered again in order (*NumberedIncrements*), and
+        reading only the thin slice into the session's knowledge graph again; refused, putting it back, when the map read
+        then does not hold the increments in the order of the map last shown. Saved as any other edit (``save``) when
+        the thin slice does not write both increments with their identities."""
+        # The thin slice's markdown imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.thin_slice import NumberedIncrements
+
+        with self._edits:
+            path = StoryMapFiles(self._path.parent).thin_slicing() if self.keeps_increments else None
+            text = path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
+            moved_text = MovedLines(text).moved(moved.identity, before.identity) if text is not None else None
+            if moved_text is None:
+                return self.save()
+            wanted = [increment.name for increment in self._story_map.increments]
+            written = FilesWritten()
+            try:
+                written.save(path, Format("markdown"), Rendered(Format("markdown"), NumberedIncrements(moved_text).numbered()), as_read=True)
+                self._session.session_graph.read_again(written.paths)
+                shown = self.shown()
+                if [increment.name for increment in shown.increments] != wanted:
+                    raise StoryMapEditRefused(moved, "move_before", f"{path.name} would not keep the move: it reads the increments back as {[increment.name for increment in shown.increments]}")
+                self._drawn(self._as_read(shown), NodeChanges(self._parts_shown, shown), written)
+            except StoryMapEditRefused:
+                written.put_back()
+                raise
+            return shown
 
     def _save_delivery(self, story: StoryNode, increment: Increment, edit: Callable[[DeliveredLines], str | None]) -> StoryMap:
         """Write the thin slice as edit writes its lines, read it into the session's knowledge graph again, and refuse,
