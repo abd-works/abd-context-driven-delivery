@@ -26,26 +26,29 @@ The person names one pane as the parent; the panes that follow it show what is s
 | The person, 2026-12-07 | "the panel is its own pane across the top of the UI, not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs; messaging across should be a simple notify on change"; "all panes show up below top panel one after the other left to right" |
 | The person, 2026-12-07 | "the panel needs the ability to toggle any other window on or off; think how to align with selected practices where it makes sense"; "panel needs active pane, parent type button to control sync, as well as sync all panes"; "panes can be sized, changed in order and be on top of each other by dragging or a button, whatever is easier" |
 
-In every scenario, the project is *abd-cdd*, its open [session](../../../space/session/.context/session-model.md#session) is *graph-fixes*, and its [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) holds, left to right:
-
-| pane | is on | share of the row | shows practices |
-| --- | --- | --- | --- |
-| board | yes | 0.4 | every practice |
-| Story UI | yes | 0.3 | Stories |
-| Knowledge Graph app | yes | 0.3 | Clean Engineering, DDD |
-| File Explorer | no | - | every practice |
-| Content Viewer | no | - | every practice |
-| Story Explorer | no | - | Stories, UX |
-
 ---
 
 
 ## Story: Select Parent UI To Drive Synchronization <!-- id:st-01apm0 -->
 
+### Examples
+
+#### [pane layout](../../../harness/panes/.context/panes-model.md#panelayout)
+
+| pane layout | example | panes on, left to right, with their share of the row | panes off | stacked | parent | following the parent |
+| --- | --- | --- | --- | --- | --- | --- |
+| pane layout | board leads | board 0.4, Story UI 0.3, Knowledge Graph app 0.3 | File Explorer, Content Viewer, Story Explorer | none | board | Story UI, Knowledge Graph app | <!-- id:ex-tm7trr -->
+| pane layout | graph leads the explorer | Knowledge Graph app 0.5, Story Explorer 0.5 | board, Story UI, File Explorer, Content Viewer | none | Knowledge Graph app | Story Explorer | <!-- id:ex-oepwxk -->
+| pane layout | explorer not following | Knowledge Graph app 0.5, Story Explorer 0.5 | board, Story UI, File Explorer, Content Viewer | none | Knowledge Graph app | none | <!-- id:ex-qw9bl7 -->
+| pane layout | graph leads alone | board 0.4, Story UI 0.3, Knowledge Graph app 0.3 | File Explorer, Content Viewer, Story Explorer | none | Knowledge Graph app | none | <!-- id:ex-obhtt0 -->
+| pane layout | no parent | board 0.4, Story UI 0.3, Knowledge Graph app 0.3 | File Explorer, Content Viewer, Story Explorer | none | none | none | <!-- id:ex-83gtwd -->
+
+### Behaviors
+
 
 #### Scenario: Make a pane the parent <!-- id:sc-d3eom7 -->
 
-*Given* the board is the parent [pane](../../../harness/panes/.context/panes-model.md#pane) <!-- id:st-oonavm -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [board leads](#ex-tm7trr) has the board as the parent pane <!-- id:st-oonavm -->
 *When* the Person makes the Knowledge Graph app the parent <!-- id:st-dez8nq -->
 *Then* the Knowledge Graph app is the parent, marked on its title <!-- id:st-60a2jz -->
 *And* the board is a child, and no other pane is marked <!-- id:st-h9pxz7 -->
@@ -53,7 +56,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 
 #### Scenario: Follow the parent's selection <!-- id:sc-07e623 -->
 
-*Given* the Knowledge Graph app is the parent and the Story Explorer follows it <!-- id:st-oteugy -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#ex-oepwxk) has the Knowledge Graph app as the parent and the Story Explorer following it <!-- id:st-oteugy -->
 *When* the Person selects the story Toggle Stages in the Knowledge Graph app <!-- id:st-n07xnt -->
 *Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds Toggle Stages <!-- id:st-xe8ccf -->
 *And* the Story Explorer moves to Toggle Stages <!-- id:st-mnti1r -->
@@ -64,7 +67,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 
 #### Scenario: Stop a pane following the parent <!-- id:sc-vmyg5t -->
 
-*Given* the Knowledge Graph app is the parent and the Story Explorer follows it, showing Toggle Stages <!-- id:st-fhnqwp -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#ex-oepwxk) has the Knowledge Graph app as the parent and the Story Explorer following it, showing Toggle Stages <!-- id:st-fhnqwp -->
 *When* the Person turns the Story Explorer's sync switch off <!-- id:st-4p5brv -->
 *And* selects the story Toggle Formats in the Knowledge Graph app <!-- id:st-z4nnbk -->
 *Then* the Story Explorer still shows Toggle Stages <!-- id:st-5sbit7 -->
@@ -72,7 +75,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 
 #### Scenario: Start a pane following the parent <!-- id:sc-3kzrfq -->
 
-*Given* the Knowledge Graph app is the parent with Toggle Formats selected, and the Story Explorer does not follow it <!-- id:st-kvsr0u -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#ex-qw9bl7) has the Knowledge Graph app as the parent with Toggle Formats selected, and the Story Explorer not following it <!-- id:st-kvsr0u -->
 *When* the Person turns the Story Explorer's sync switch on <!-- id:st-sk76j6 -->
 *Then* the Story Explorer moves to Toggle Formats <!-- id:st-drnxgq -->
 
@@ -82,7 +85,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 
 #### Scenario: Make every pane follow the parent at once <!-- id:sc-dbww2x -->
 
-*Given* the Knowledge Graph app is the parent, and the board and the Story UI do not follow it <!-- id:st-kjvyok -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads alone](#ex-obhtt0) has the Knowledge Graph app as the parent, and the board and the Story UI not following it <!-- id:st-kjvyok -->
 *When* the Person syncs every pane with the parent from the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-k9qv49 -->
 *Then* the board and the Story UI follow the Knowledge Graph app <!-- id:st-0kudey -->
 *And* the Knowledge Graph app stays the parent <!-- id:st-ro5tf5 -->
@@ -90,7 +93,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 
 #### Scenario: Offer no Sync all while no pane is the parent <!-- id:sc-fc3hk0 -->
 
-*Given* no [pane](../../../harness/panes/.context/panes-model.md#pane) is the parent <!-- id:st-y1ldhu -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [no parent](#ex-83gtwd) has no pane as the parent <!-- id:st-y1ldhu -->
 *When* the Person looks at the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-hwmcs0 -->
 *Then* Sync all is not offered, and each pane's ◆ Parent is <!-- id:st-uefg3e -->
 
