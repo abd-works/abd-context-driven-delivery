@@ -1,0 +1,38 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-07T23:29:28.207368+00:00",
+  "prompts": [
+    {
+      "id": "f62462c147d0",
+      "text": "Root-cause every install, connectivity and shared-server failure across all session files, and make both the dev and the stable cdd server always reachable: chats never lose their connection, a lost connection is repaired automatically, and each cause found is fixed so it does not happen again.",
+      "steps": [
+        {
+          "text": "Themed root-cause report, committed (b0e483d15)",
+          "state": "done"
+        },
+        {
+          "text": "Four theme cards, one robot each: Widget, Cog, Zap, Bolt",
+          "state": "done"
+        },
+        {
+          "text": "Diagnostics always write a themed report (b0e483d15, on stable)",
+          "state": "done"
+        },
+        {
+          "text": "Check, unit-test and pin each theme as its robot reports",
+          "state": "done"
+        },
+        {
+          "text": "When all four are in: Clean Engineering modules and model validate, fix findings, then heavy once",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Find why the dev lane server keeps old graph workers and grows to 6 GB, and fix it",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Pixel"
+    }
+  ]
+}

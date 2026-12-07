@@ -1,0 +1,25 @@
+2026-12-05T23:58:39Z ticket.close WorktreeNotRemovedError: could not remove the worktree at C:\dev\abd-cdd-every-view-reads-the-kno; close what holds it open and close it again
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\mcp\mcp_server.py", line 909, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\mcp\mcp_server.py", line 577, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\kanban\ticket.py", line 365, in close
+    self.board_fields.save(**{_DROPPED_WORK_FIELD: checkout.leave_branch(chosen)})
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\kanban\ticket_checkout.py", line 237, in leave_branch
+    dropped = self._remove_worktree(own) if leaving.removes_worktree else []
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\kanban\ticket_checkout.py", line 260, in _remove_worktree
+    worktree.worktrees.remove(worktree)
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\repo\worktree.py", line 201, in remove
+    raise WorktreeNotRemovedError(dest)
+space.repo.worktree.WorktreeNotRemovedError: could not remove the worktree at C:\dev\abd-cdd-every-view-reads-the-kno; close what holds it open and close it again

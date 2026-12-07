@@ -1,0 +1,586 @@
+2026-12-02T22:21:36Z render.render NamedPathNotFoundError: nothing under the session's root C:\dev\abd-cdd-group-members-by-concept\cdd_guidance\practices\clean_engineering at C:\dev\abd-cdd-group-members-by-concept\.context\story-map.md, read from C:\dev\abd-cdd-group-members-by-concept; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 104, in render
+    converted = self.work.each(on)
+                ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 443, in each
+    return [operation(self.at_fidelity(self._entry(index))) for index in range(len(self.listed()))]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 100, in on
+    return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 129, in _render_files
+    sources = self.files.paths_to_read(paths)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 557, in paths_to_read
+    return [session.work_root / session.session_files.from_root(entry) for entry in entries]
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\files\session_files.py", line 256, in from_root
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root, self._session.work_root)
+space.session.files.session_files.NamedPathNotFoundError: nothing under the session's root C:\dev\abd-cdd-group-members-by-concept\cdd_guidance\practices\clean_engineering at C:\dev\abd-cdd-group-members-by-concept\.context\story-map.md, read from C:\dev\abd-cdd-group-members-by-concept; name paths from the project's root, or absolute
+2026-12-02T22:21:42Z render.render NamedPathNotFoundError: nothing under the session's root C:\dev\abd-cdd-group-members-by-concept\cdd_guidance\practices\clean_engineering at C:\dev\abd-cdd-group-members-by-concept\.context\story-map.md, read from C:\dev\abd-cdd-group-members-by-concept; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 104, in render
+    converted = self.work.each(on)
+                ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 443, in each
+    return [operation(self.at_fidelity(self._entry(index))) for index in range(len(self.listed()))]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 100, in on
+    return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 129, in _render_files
+    sources = self.files.paths_to_read(paths)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 557, in paths_to_read
+    return [session.work_root / session.session_files.from_root(entry) for entry in entries]
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\files\session_files.py", line 256, in from_root
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root, self._session.work_root)
+space.session.files.session_files.NamedPathNotFoundError: nothing under the session's root C:\dev\abd-cdd-group-members-by-concept\cdd_guidance\practices\clean_engineering at C:\dev\abd-cdd-group-members-by-concept\.context\story-map.md, read from C:\dev\abd-cdd-group-members-by-concept; name paths from the project's root, or absolute
+2026-12-02T22:44:24Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py:79 `self._check(NamedToCheck(paths, graph, self.call, judge_all))` failed: GraphBuildFailed: the graph build's worker process exited with 4294967295:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 28, in <module>
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 55, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 230, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 279, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 241, in refreshed
+    self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 276, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1169, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1173, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1191, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py:79 `self._check(NamedToCheck(paths, graph, self.call, judge_all))` failed: GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+2026-12-02T23:02:48Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 4294967295:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 882, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\session.py", line 147, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\validation\changed_artifact.py", line 51, in check
+    fidelity.actions.validate(paths=[self._path], call=self._call)
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 920, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 79, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all))
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 55, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 230, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 279, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 241, in refreshed
+    self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 276, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+2026-12-02T23:03:27Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 4294967295:
+<unknown>:65: SyntaxWarning: invalid escape sequence '\d'
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 92, in load
+    saved = self._saved_to_load()
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 113, in _saved_to_load
+    raise SavedGraphUnusable(graph.saved_file.path, self._stale_because)
+harness.graph.saved_graph.SavedGraphUnusable: The saved graph at C:\dev\abd-cdd-group-members-by-concept\.sessions\group-members-by-concept-in-the-knowledge-graph\graph.json cannot be used: the last refresh failed: the graph build's worker process exited with 4294967295:.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 882, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\session.py", line 147, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\validation\changed_artifact.py", line 51, in check
+    fidelity.actions.validate(paths=[self._path], call=self._call)
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 920, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 79, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all))
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 55, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 230, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 278, in _built_at
+    self._session.graph.reads.hold_whole(apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 233, in hold_whole
+    self.load(False, apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 95, in load
+    return self._read_whole(unusable.rebuilt, apart, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 123, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+<unknown>:65: SyntaxWarning: invalid escape sequence '\d'
+
+2026-12-02T23:03:32Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 4294967295:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 92, in load
+    saved = self._saved_to_load()
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 113, in _saved_to_load
+    raise SavedGraphUnusable(graph.saved_file.path, self._stale_because)
+harness.graph.saved_graph.SavedGraphUnusable: The saved graph at C:\dev\abd-cdd-group-members-by-concept\.sessions\group-members-by-concept-in-the-knowledge-graph\graph.json cannot be used: the last refresh failed: the graph build's worker process exited with 4294967295:.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 882, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\session.py", line 147, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\validation\changed_artifact.py", line 51, in check
+    fidelity.actions.validate(paths=[self._path], call=self._call)
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 920, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 79, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all))
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 55, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 230, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 278, in _built_at
+    self._session.graph.reads.hold_whole(apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 233, in hold_whole
+    self.load(False, apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 95, in load
+    return self._read_whole(unusable.rebuilt, apart, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 123, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+2026-12-02T23:03:38Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 4294967295:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 92, in load
+    saved = self._saved_to_load()
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 113, in _saved_to_load
+    raise SavedGraphUnusable(graph.saved_file.path, self._stale_because)
+harness.graph.saved_graph.SavedGraphUnusable: The saved graph at C:\dev\abd-cdd-group-members-by-concept\.sessions\group-members-by-concept-in-the-knowledge-graph\graph.json cannot be used: the last refresh failed: the graph build's worker process exited with 4294967295:.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 882, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\session.py", line 147, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\space\session\validation\changed_artifact.py", line 51, in check
+    fidelity.actions.validate(paths=[self._path], call=self._call)
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 920, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 79, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all))
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\validate.py", line 105, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 55, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 230, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\validate\checked_graph.py", line 278, in _built_at
+    self._session.graph.reads.hold_whole(apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 233, in hold_whole
+    self.load(False, apart)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 95, in load
+    return self._read_whole(unusable.rebuilt, apart, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 123, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+2026-12-02T23:03:43Z render.render GraphBuildFailed: the graph build's worker process exited with 4294967295:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 104, in render
+    converted = self.work.each(on)
+                ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 443, in each
+    return [operation(self.at_fidelity(self._entry(index))) for index in range(len(self.listed()))]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 100, in on
+    return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 142, in _render_files
+    return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous)))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\practice_formats.py", line 349, in from_files
+    return replace(read, drawn=formats.drawn_from_graph(paths, read))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\practice_formats.py", line 484, in drawn_from_graph
+    session.graph.refresh([str(file) for file in files], CALLS_BEING_ANSWERED.current)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph.py", line 1511, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 222, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 271, in _refresh
+    return self._rebuild_stale(scope, task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 300, in _rebuild_stale
+    loaded = self._read_whole(rebuilt, task.apart, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 123, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+2026-12-02T23:19:02Z render.render GraphBuildFailed: the graph build's worker process exited with 4294967295:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 104, in render
+    converted = self.work.each(on)
+                ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 443, in each
+    return [operation(self.at_fidelity(self._entry(index))) for index in range(len(self.listed()))]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 100, in on
+    return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 142, in _render_files
+    return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous)))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\practice_formats.py", line 349, in from_files
+    return replace(read, drawn=formats.drawn_from_graph(paths, read))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\practice_formats.py", line 484, in drawn_from_graph
+    session.graph.refresh([str(file) for file in files], CALLS_BEING_ANSWERED.current)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph.py", line 1511, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 222, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 276, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 377, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 389, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 323, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 4294967295:
+
+2026-12-03T00:31:28Z render.render GraphBuildFailed: the graph build's worker process was ended before it finished (exit 4294967295), with no error of its own, as a stop of the cdd server for a repin or an install ends it; run the call again once the server is back
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 104, in render
+    converted = self.work.each(on)
+                ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance_actions\guidance_actions.py", line 443, in each
+    return [operation(self.at_fidelity(self._entry(index))) for index in range(len(self.listed()))]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 100, in on
+    return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\cdd_guidance\actions\render\render.py", line 142, in _render_files
+    return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous)))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\practice_formats.py", line 349, in from_files
+    return replace(read, drawn=formats.drawn_from_graph(paths, read))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\guidance\practice_formats.py", line 484, in drawn_from_graph
+    session.graph.refresh([str(file) for file in files], CALLS_BEING_ANSWERED.current)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph.py", line 1511, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 222, in refresh
+    with self.changing:
+               ^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 276, in _refresh
+    graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_reads.py", line 288, in _build_or_mark_stale
+    try:
+        ^
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 390, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 402, in _run_apart
+    WorkerBuild(self.graph).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime\harness\graph\graph_build.py", line 336, in carry_out
+    raise GraphBuildFailed(exit_code, errors_file.read_text(encoding="utf-8", errors="replace"))
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process was ended before it finished (exit 4294967295), with no error of its own, as a stop of the cdd server for a repin or an install ends it; run the call again once the server is back
+2026-12-03T16:54:41Z session.toggle_guidance LastFormatLeftOut: python is the only format chosen for acceptance_tests; choose another format before leaving it out
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\agent_tools\agent_tools.py", line 882, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\session.py", line 186, in toggle_guidance
+    return self.guidance.toggle(part, name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\practices\guidance_selection.py", line 292, in toggle
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\practices\guidance_selection.py", line 334, in _select_while_held
+    self._session.record.update(selected, said)
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\session_record.py", line 365, in update
+    change(fields)
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\practices\guidance_selection.py", line 325, in selected
+    chosen_formats = self._format_fields(groups, formats or [])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\practices\guidance_selection.py", line 354, in _format_fields
+    raise LastFormatLeftOut(fidelity, kept)
+space.session.practices.practice_session_output.LastFormatLeftOut: python is the only format chosen for acceptance_tests; choose another format before leaving it out
+2026-12-03T17:02:36Z session.file NamedPathNotFoundError: nothing at cdd_guidance/practices/clean_engineering/model/bookshop/.context/bookshop-model.md, read from C:\dev\abd-cdd-group-members-by-concept; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\mcp\mcp_server.py", line 903, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\mcp\mcp_server.py", line 571, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\agent_tools\agent_tools.py", line 1033, in answer
+    return tool.callable(**self.parameter_schema.coerced(call.arguments), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\harness\agent_tools\agent_tools.py", line 882, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\session.py", line 155, in file
+    return SessionFile(self, path, RuleReads(rules, cross_file, folds), FileViewFilter(self, paths, node_filter))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\dev\runtime\space\session\files\session_file.py", line 236, in __init__
+    raise NamedPathNotFoundError(path, session.checkout.root)
+space.session.files.session_files.NamedPathNotFoundError: nothing at cdd_guidance/practices/clean_engineering/model/bookshop/.context/bookshop-model.md, read from C:\dev\abd-cdd-group-members-by-concept; name paths from the project's root, or absolute
