@@ -5,7 +5,7 @@
  *
  * Story: Add, Remove And Rename Map Nodes (.context/story-map.md).
  */
-import { cpSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, cpSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -92,12 +92,25 @@ const unmarked = (text: string) => text.split(/\r?\n/).map(line => line.replace(
 const epicsInFile = () => headed('E')
 
 const storyCard = (page: Page, name: string) => page.locator('.story-card').filter({ has: page.locator('.story-name-input', { hasText: new RegExp(`^${name}$`) }) }).first()
-async function subEpicLane(page: Page, name: string): Promise<Locator> {
-  const values = await page.locator('.sub-epic-lane').evaluateAll(found => found.map(each => (each.querySelector('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? ''))
+const subEpicLane = (page: Page, name: string) => lane(page, '.sub-epic-lane', name)
+const epicLane = (page: Page, name: string) => lane(page, '.epic-lane', name)
+// An epic's or a sub-epic's lane, found by the name its field holds, whose value the page sets.
+async function lane(page: Page, selector: string, name: string): Promise<Locator> {
+  const values = await page.locator(selector).evaluateAll(found => found.map(each => (each.querySelector('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? ''))
   expect(values).toContain(name)
-  return page.locator('.sub-epic-lane').nth(values.indexOf(name))
+  return page.locator(selector).nth(values.indexOf(name))
 }
 const failureShown = (page: Page) => page.locator('.edit-failure')
+
+// Delete asks whether the person is sure: press the node's Delete, and answer its question with answer.
+async function pressDelete(page: Page, node: Locator, title: string, answer: 'Delete' | 'Cancel' = 'Delete'): Promise<string> {
+  await node.getByTitle(title).first().click()
+  const asked = page.getByRole('dialog', { name: `${title} dialog` })
+  await expect(asked).toBeVisible({ timeout: 10_000 })
+  const question = (await asked.textContent()) ?? ''
+  await asked.getByRole('button', { name: answer }).click()
+  return question
+}
 
 async function openStoryUi(page: Page): Promise<void> {
   await page.goto(`/story-map?project=${encodeURIComponent(fixtureRoot)}&file=${encodeURIComponent(MAP_FILE)}`)
@@ -118,15 +131,42 @@ test.afterAll(() => resetSessions(fixtureRoot))
 test.describe('Add, Remove And Rename Map Nodes', () => {
   test.setTimeout(SCENARIO_MILLISECONDS)
 
-  test('Delete a story', async ({ page }) => {
+  test('Delete two stories, one straight after the other', async ({ page }) => {
     await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
-    await step(page, 'When the Story Designer deletes View Book', () => storyCard(page, 'View Book').getByTitle('Delete Story').click())
-    await step(page, 'Then the Story UI no longer shows View Book', () => expect(storyCard(page, 'View Book')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
-    await step(page, 'And the story map file no longer holds View Book', async () => {
-      await expect.poll(storiesInFile, { timeout: SAVED_MILLISECONDS }).toEqual(['Search Books', 'Add Book To Wishlist', 'Share Wishlist', 'Add Book To Cart', 'Empty Cart', 'Enter Card Details', 'Print Receipt'])
+    await step(page, 'When the Story Designer deletes View Book, sure of it', async () => {
+      expect(await pressDelete(page, storyCard(page, 'View Book'), 'Delete Story')).toContain('Delete the story "View Book", with 0 scenarios? Are you sure?')
     })
-    await step(page, 'And the story map file keeps every other line as it was', () => expect(unmarked(fileText(MAP_FILE))).toEqual(unmarked(STORY_MAP.replace('### (S) Shopper --> View Book\n', ''))))
+    await step(page, 'Then the Story UI no longer shows View Book', () => expect(storyCard(page, 'View Book')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
+    await step(page, 'When the Story Designer at once deletes Empty Cart, sure of it', () => pressDelete(page, storyCard(page, 'Empty Cart'), 'Delete Story'))
+    await step(page, 'Then the story map file no longer holds View Book nor Empty Cart', async () => {
+      await expect.poll(storiesInFile, { timeout: SAVED_MILLISECONDS }).toEqual(['Search Books', 'Add Book To Wishlist', 'Share Wishlist', 'Add Book To Cart', 'Enter Card Details', 'Print Receipt'])
+    })
+    await step(page, 'And the story map file keeps every other line as it was', () => expect(unmarked(fileText(MAP_FILE))).toEqual(unmarked(STORY_MAP.replace('### (S) Shopper --> View Book\n\n', '').replace('### (S) Shopper --> Empty Cart\n\n', ''))))
+    await step(page, 'And the Story UI no longer shows Empty Cart', () => expect(storyCard(page, 'Empty Cart')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
+  })
+
+  test('Cancel a delete', async ({ page }) => {
+    await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
+    await step(page, 'When the Story Designer presses Delete on View Book, then cancels', () => pressDelete(page, storyCard(page, 'View Book'), 'Delete Story', 'Cancel'))
+    await step(page, 'Then the Story UI still shows View Book', async () => {
+      await page.waitForTimeout(2_500)
+      await expect(storyCard(page, 'View Book')).toBeVisible()
+    })
+    await step(page, 'And the story map file is as it was', () => expect(unmarked(fileText(MAP_FILE))).toEqual(unmarked(STORY_MAP)))
+  })
+
+  test('A delete the story map file refuses', async ({ page }) => {
+    await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
+    await step(page, 'And the story map file can no longer be written', () => chmodSync(join(fixtureRoot, MAP_FILE), 0o444))
+    try {
+      await step(page, 'When the Story Designer deletes View Book, sure of it', () => pressDelete(page, storyCard(page, 'View Book'), 'Delete Story'))
+      await step(page, 'Then the Story UI shows the failed save', () => expect(failureShown(page)).toHaveCount(1, { timeout: SAVED_MILLISECONDS }))
+      await step(page, 'And the Story UI shows View Book again', () => expect(storyCard(page, 'View Book')).toBeVisible())
+      await step(page, 'And the story map file still holds View Book', () => expect(storiesInFile()).toContain('View Book'))
+    } finally {
+      chmodSync(join(fixtureRoot, MAP_FILE), 0o666)
+    }
   })
 
   // A story's scenarios are kept in its scenarios file, which the story map's graph reads with the map.
@@ -135,7 +175,7 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
       writeInto(join(fixtureRoot, SCENARIOS_FILE), SCENARIOS)
     })
     await step(page, 'And the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
-    await step(page, 'When the Story Designer deletes View Book', () => storyCard(page, 'View Book').getByTitle('Delete Story').click())
+    await step(page, 'When the Story Designer deletes View Book, sure of it', () => pressDelete(page, storyCard(page, 'View Book'), 'Delete Story'))
     await step(page, 'Then the Story UI no longer shows View Book', () => expect(storyCard(page, 'View Book')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
     await step(page, 'And the story map file no longer holds View Book', async () => {
       await expect.poll(storiesInFile, { timeout: SAVED_MILLISECONDS }).not.toContain('View Book')
@@ -144,14 +184,20 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
 
-  test('Delete a sub-epic with its stories', async ({ page }) => {
+  test('Delete a sub-epic with its stories, then an epic, one straight after the other', async ({ page }) => {
     await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
-    await step(page, 'When the Story Designer deletes Keep Wishlist', async () => (await subEpicLane(page, 'Keep Wishlist')).getByTitle('Delete SubEpic').first().click())
-    await step(page, 'Then the Story UI no longer shows Share Wishlist', () => expect(storyCard(page, 'Share Wishlist')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
-    await step(page, 'And the story map file holds no Keep Wishlist nor its stories', async () => {
-      await expect.poll(epicsInFile, { timeout: SAVED_MILLISECONDS }).toEqual(['Shop For Books', 'Browse Catalogue', 'Buy Books', 'Fill Cart', 'Pay For Order'])
-      expect(storiesInFile()).not.toContain('Add Book To Wishlist')
+    await step(page, 'When the Story Designer deletes Keep Wishlist, sure of it', async () => {
+      expect(await pressDelete(page, await subEpicLane(page, 'Keep Wishlist'), 'Delete SubEpic')).toContain('Delete the sub-epic "Keep Wishlist", with 0 sub-epics and 2 stories? Are you sure?')
     })
+    await step(page, 'Then the Story UI no longer shows Share Wishlist', () => expect(storyCard(page, 'Share Wishlist')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
+    await step(page, 'When the Story Designer at once deletes Buy Books, sure of it', async () => {
+      expect(await pressDelete(page, await epicLane(page, 'Buy Books'), 'Delete Epic')).toContain('Delete the epic "Buy Books", with 2 sub-epics and 4 stories? Are you sure?')
+    })
+    await step(page, 'Then the story map file holds no Keep Wishlist nor Buy Books, nor their stories', async () => {
+      await expect.poll(epicsInFile, { timeout: SAVED_MILLISECONDS }).toEqual(['Shop For Books', 'Browse Catalogue'])
+      expect(storiesInFile()).toEqual(['Search Books', 'View Book'])
+    })
+    await step(page, 'And the Story UI no longer shows Print Receipt', () => expect(storyCard(page, 'Print Receipt')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
 })
@@ -184,22 +230,28 @@ test.describe("Add, Remove And Rename Map Nodes, on this repository's real story
     cpSync(join(REPOSITORY, 'story_tests'), join(fixtureRoot, 'story_tests'), { recursive: true, filter: source => !source.endsWith('.png') })
   })
 
-  test('Delete a story whose sub-epic has a scenarios file', async ({ page }) => {
+  test('Delete two stories whose sub-epic has a scenarios file, one straight after the other', async ({ page }) => {
     const [first] = subEpicsInFile().filter(each => each.stories.length >= 3)
-    const deleted = first.stories[1]
+    const [, deleted, next] = first.stories
+    const storiesOfFirst = () => subEpicsInFile().find(each => each.name === first.name)?.stories ?? []
     await step(page, "Given the Story Designer has this repository's story map open in the Story UI", async () => {
       await page.goto(`/story-map?project=${encodeURIComponent(fixtureRoot)}&file=${encodeURIComponent(MAP_FILE)}`)
       await expect(storyCard(page, deleted)).toBeVisible({ timeout: REAL_OPENED_MILLISECONDS })
     })
     const before = unmarked(fileText(MAP_FILE))
-    await step(page, `When the Story Designer deletes ${deleted}`, () => storyCard(page, deleted).getByTitle('Delete Story').click())
-    await step(page, `Then the story map file no longer holds ${deleted}`, async () => {
-      await expect.poll(() => subEpicsInFile().find(each => each.name === first.name)?.stories ?? [], { timeout: SAVED_MILLISECONDS }).not.toContain(deleted)
+    await step(page, `When the Story Designer deletes ${deleted}, sure of it`, () => pressDelete(page, storyCard(page, deleted), 'Delete Story'))
+    await step(page, `Then the Story UI no longer shows ${deleted}`, () => expect(storyCard(page, deleted)).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
+    await step(page, `And the story map file no longer holds ${deleted}, saved in seconds`, async () => {
+      await expect.poll(storiesOfFirst, { timeout: SAVED_MILLISECONDS }).not.toContain(deleted)
     })
-    await step(page, `And the Story UI no longer shows ${deleted}`, () => expect(storyCard(page, deleted)).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
+    await step(page, `When the Story Designer at once deletes ${next}, sure of it`, () => pressDelete(page, storyCard(page, next), 'Delete Story'))
+    await step(page, `Then the story map file no longer holds ${next}, saved in seconds`, async () => {
+      await expect.poll(storiesOfFirst, { timeout: SAVED_MILLISECONDS }).not.toContain(next)
+    })
+    await step(page, `And the Story UI no longer shows ${next}`, () => expect(storyCard(page, next)).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
     await step(page, 'And the story map file keeps every other line as it was', () => {
       const after = unmarked(fileText(MAP_FILE))
-      expect(before.filter(line => !after.includes(line)).every(line => line.includes(deleted) || !/^#/.test(line))).toBe(true)
+      expect(before.filter(line => !after.includes(line)).every(line => line.includes(deleted) || line.includes(next) || !/^#/.test(line))).toBe(true)
       expect(after.filter(line => !before.includes(line))).toEqual([])
     })
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))

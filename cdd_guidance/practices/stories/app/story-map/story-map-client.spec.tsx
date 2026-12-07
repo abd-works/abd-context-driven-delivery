@@ -1147,3 +1147,67 @@ describe('a failure on a Story UI page a chat opened', () => {
     })
   })
 })
+
+// Card 359712e8a55f: Delete asks whether the person is sure, naming the node and what goes with it, and deletes only on
+// yes; the node deleted leaves the page at once and comes back if its save fails.
+describe('a node deleted on the page', () => {
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const pressDelete = async (title: string) => {
+    fireEvent.click(screen.getAllByTitle(title)[0]!)
+    return screen.findByRole('dialog', { name: `${title} dialog` })
+  }
+
+  it('should ask whether the person is sure, naming the sub-epic and the sub-epics and stories that go with it', async () => {
+    await openedPage({}, CHAT)
+    const asked = await pressDelete('Delete SubEpic')
+    expect(asked.textContent).toContain(`Delete the sub-epic "${SUB_EPIC_NAME}", with 0 sub-epics and 1 story? Are you sure?`)
+  })
+
+  it('should ask about an epic naming every sub-epic and story under it', async () => {
+    await openedPage({}, CHAT)
+    const asked = await pressDelete('Delete Epic')
+    expect(asked.textContent).toContain('Delete the epic "Move Work Forward From Chat Bar", with 1 sub-epic and 1 story? Are you sure?')
+  })
+
+  it('should delete the node through its own tool once the person says yes', async () => {
+    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const asked = await pressDelete('Delete SubEpic')
+    fireEvent.click(within(asked).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'remove'), body: {} }))
+  })
+
+  it('should leave everything as it was when the person cancels', async () => {
+    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const asked = await pressDelete('Delete Story')
+    fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
+    expect([posted.some(each => each.path.endsWith('/remove')), screen.queryByRole('dialog')]).toEqual([false, null])
+  })
+
+  describe('that is still saving', () => {
+    function savingUntilAnswered(answer: unknown) {
+      let answerNow: () => void = () => {}
+      const answered = new Promise<void>(resolve => { answerNow = resolve })
+      const send = async (): Promise<Response> => {
+        await answered
+        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      }
+      return { send, answerNow }
+    }
+
+    it('should no longer show the story before its save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void storyNamed(client, 'Trace Story Through Artifacts').remove()
+      expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar'])
+    })
+
+    it('should show the story again when its save fails', async () => {
+      const server = savingUntilAnswered(null)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = storyNamed(client, 'Trace Story Through Artifacts').remove()
+      server.answerNow()
+      await saved
+      expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
+    })
+  })
+})

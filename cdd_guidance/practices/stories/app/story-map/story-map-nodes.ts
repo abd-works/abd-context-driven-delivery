@@ -16,6 +16,9 @@ import type { StoryMapClient } from './story-map-client'
 type Edit = Promise<StoryMapData | null>
 export type Answer = Promise<StoryMapClient | null>
 
+// "1 story", "2 stories": a count and what it counts, as a question about a deletion names them.
+export const counted = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
+
 export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 export const STEP_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then', 'and', 'but']
 
@@ -85,8 +88,22 @@ export abstract class StoryNodeOnPage {
     return this.map.answerTo(this.tools.editDescription(description))
   }
 
+  // Taken off the page at once, and shown again when its save fails.
   remove(): Answer {
-    return this.map.answerTo(this.tools.remove())
+    return this.map.removed(this.id, this.tools.remove())
+  }
+
+  // What Delete asks before it removes the node: its kind, its name, and what goes with it.
+  get removalQuestion(): string {
+    return `Delete the ${this.kind} "${this.name}"${this.removedWith ? `, with ${this.removedWith}` : ''}? Are you sure?`
+  }
+
+  // The kind of node a person reads it as.
+  protected abstract get kind(): string
+
+  // What goes with the node when it is removed, as the question names it; empty when nothing does.
+  protected get removedWith(): string {
+    return ''
   }
 
   // Moving a node under another parent drops it before the node that follows it there.
@@ -109,8 +126,23 @@ export class EpicOnPage extends StoryNodeOnPage {
     super(map, epic)
   }
 
+  // The epic with the epics and stories under it that no save is removing.
   static of(map: StoryMapClient, epic: EpicData, depth = 0): EpicOnPage {
-    return new EpicOnPage(map, epic, epic.epics.map(nested => EpicOnPage.of(map, nested, depth + 1)), epic.stories.map(story => StoryOnPage.of(map, story)), depth)
+    const shown = <Sent extends { identity: string }>(nodes: Sent[]) => nodes.filter(each => !map.isRemoving(each.identity))
+    return new EpicOnPage(map, epic, shown(epic.epics).map(nested => EpicOnPage.of(map, nested, depth + 1)), shown(epic.stories).map(story => StoryOnPage.of(map, story)), depth)
+  }
+
+  protected get kind(): string {
+    return this.depth ? 'sub-epic' : 'epic'
+  }
+
+  protected get removedWith(): string {
+    return `${counted(this.epicsWithin.length, 'sub-epic', 'sub-epics')} and ${counted(this.storiesShown.length, 'story', 'stories')}`
+  }
+
+  // Every epic nested under this one, at any depth.
+  private get epicsWithin(): EpicOnPage[] {
+    return this.epics.flatMap(nested => [nested, ...nested.epicsWithin])
   }
 
   // The lanes a top epic's stories are drawn in: the epic itself while it holds stories of its own, then each epic
@@ -164,6 +196,14 @@ export class StoryOnPage extends StoryNodeOnPage {
     return new StoryOnPage(map, story, story.scenarios.map(scenario => ScenarioOnPage.of(map, scenario)))
   }
 
+  protected get kind(): string {
+    return 'story'
+  }
+
+  protected get removedWith(): string {
+    return counted(this.scenarios.length, 'scenario', 'scenarios')
+  }
+
   get storyType(): string {
     return this.story.story_type
   }
@@ -212,6 +252,14 @@ export class ScenarioOnPage extends StoryNodeOnPage {
     return new ScenarioOnPage(map, scenario, scenario.steps.map(step => StepOnPage.of(map, step)), scenario.examples.map(example => new ExampleOnPage(map, example)))
   }
 
+  protected get kind(): string {
+    return 'scenario'
+  }
+
+  protected get removedWith(): string {
+    return `${counted(this.steps.length, 'step', 'steps')} and ${counted(this.examples.length, 'example', 'examples')}`
+  }
+
   // The columns of the scenario's one table of examples: every field any example has, in the order they first appear.
   get exampleColumns(): string[] {
     return [...new Set(this.examples.flatMap(example => Object.keys(example.row)))]
@@ -245,6 +293,14 @@ export class StepOnPage extends StoryNodeOnPage {
 
   static of(map: StoryMapClient, step: StepData): StepOnPage {
     return new StepOnPage(map, step, step.ands.map(chained => StepOnPage.of(map, chained)))
+  }
+
+  protected get kind(): string {
+    return 'step'
+  }
+
+  protected get removedWith(): string {
+    return this.ands.length ? counted(this.ands.length, 'step chained onto it', 'steps chained onto it') : ''
   }
 
   // An And or But line chained onto this step, after the ones chained onto it already.
@@ -305,6 +361,10 @@ export class ExampleOnPage {
     return this.map.answerTo(this.tools.remove())
   }
 
+  get removalQuestion(): string {
+    return `Delete the example "${this.name}"? Are you sure?`
+  }
+
   private get tools(): ExampleClientGenerated {
     return ExampleClientGenerated.named(this.map.api, this.example.file, this.example.identity)
   }
@@ -317,6 +377,15 @@ export class IncrementOnPage extends StoryNodeOnPage {
     private readonly increment: IncrementData,
   ) {
     super(map, increment)
+  }
+
+  protected get kind(): string {
+    return 'increment'
+  }
+
+  // What Delete asks: an increment's stories stay on the map.
+  get removalQuestion(): string {
+    return `Delete the increment "${this.name}"? Its stories stay on the map. Are you sure?`
   }
 
   // Whether the increment delivers story: the one a drop's save is moving it to, while that save runs.

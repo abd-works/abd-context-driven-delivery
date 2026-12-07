@@ -17,6 +17,8 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // identity, or null for a story taken out of every increment. A save reads the whole map back before it answers, so
   // the drop shows at once instead of when the answer arrives.
   private readonly delivering = new Map<string, string | null>()
+  // The identity of each node a Delete's save is removing, shown off the page until the save answers.
+  private readonly removing = new Set<string>()
 
   // The increment a story is shown in while a drop's save runs: its identity, null for none, undefined for a story
   // no save is moving.
@@ -36,6 +38,23 @@ export class StoryMapClient extends StoryMapClientGenerated {
       return await this.answerTo(edit)
     } finally {
       this.delivering.delete(story)
+    }
+  }
+
+  // Whether a Delete's save is removing the node carrying identity, so the page no longer shows it.
+  isRemoving(identity: string): boolean {
+    return this.removing.has(identity)
+  }
+
+  // A node removed, taken off the page until edit answers; a failed edit shows it again.
+  async removed(identity: string, edit: Edit): Answer {
+    this.removing.add(identity)
+    this.made = null
+    try {
+      return await this.answerTo(edit)
+    } finally {
+      this.removing.delete(identity)
+      this.made = null
     }
   }
 
@@ -105,7 +124,8 @@ export class StoryMapClient extends StoryMapClientGenerated {
   private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
     const state = this.toJSON()
     if (this.made?.state !== state) {
-      this.made = { state, epics: state.epics.map(epic => EpicOnPage.of(this, epic)), increments: state.increments.map(increment => new IncrementOnPage(this, increment)) }
+      const shown = state.epics.filter(epic => !this.isRemoving(epic.identity))
+      this.made = { state, epics: shown.map(epic => EpicOnPage.of(this, epic)), increments: state.increments.map(increment => new IncrementOnPage(this, increment)) }
     }
     return this.made
   }

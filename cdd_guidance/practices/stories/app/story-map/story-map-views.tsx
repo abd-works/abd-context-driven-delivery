@@ -1267,7 +1267,7 @@ export function StoryHierarchyView({
                         placeholder="Epic title (optional)"
                         onAdd={(name) => edit(() => map.addEpic(named(name, NEW_NAMES.epic), epics[epicIdx + 1]))}
                       />
-                      <button className="node-btn minus-btn" title="Delete Epic" onClick={(e) => { e.stopPropagation(); edit(() => epic.remove()); }}>−</button>
+                      <RemoveNodeButton title="Delete Epic" node={epic} edit={edit} />
                     </span>
                   </div>
                 </div>
@@ -1371,7 +1371,7 @@ export function StoryHierarchyView({
                       placeholder="SubEpic title (optional)"
                       onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.lanes[subIdx + 1]))}
                     />
-                    <button className="node-btn minus-btn" title="Delete SubEpic" onClick={(e) => { e.stopPropagation(); edit(() => sub.remove()); }}>−</button>
+                    <RemoveNodeButton title="Delete SubEpic" node={sub} edit={edit} />
                   </span>
                 </div>
               </div>
@@ -1591,7 +1591,7 @@ function IncrementLabel({
         }}
         onBlur={save}
       />
-      <button className="node-btn minus-btn" title="Delete Increment" onClick={() => edit(() => increment.remove())}>−</button>
+      <RemoveNodeButton title="Delete Increment" node={increment} edit={edit} />
     </div>
   );
 }
@@ -1652,7 +1652,7 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
               {isExpanded ? '▲' : '▼'}
             </button>
             <AddNodePopoverButton className="node-btn plus-btn" title="Add Story" buttonLabel="+" placeholder="Story title (optional)" onAdd={(name) => edit(() => row.newStory(named(name, NEW_NAMES.story), following))} />
-            <button className="node-btn minus-btn" title="Delete Story" onClick={(e) => { e.stopPropagation(); edit(() => story.remove()); }}>−</button>
+            <RemoveNodeButton title="Delete Story" node={story} edit={edit} />
           </span>
         </div>
       </div>
@@ -1772,6 +1772,24 @@ function AddNodePopoverButton({
   );
 }
 
+// A node's Delete: it asks whether the person is sure, naming the node and what goes with it, and removes the node only
+// on yes, so one stray press never takes a sub-epic and its stories off the map.
+function RemoveNodeButton({ title, node, edit }: { title: string; node: { removalQuestion: string; remove(): Answer }; edit: Edit }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <span className="add-node-popover" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <button className="node-btn minus-btn" title={title} onClick={(e) => { e.stopPropagation(); setAsking((shown) => !shown); }}>−</button>
+      {asking && (
+        <span className="add-node-popover-card remove-node-question" role="dialog" aria-label={`${title} dialog`}>
+          <span>{node.removalQuestion}</span>
+          <button className="save-inline-btn" type="button" autoFocus onClick={() => { setAsking(false); edit(() => node.remove()); }}>Delete</button>
+          <button className="cancel-inline-btn" type="button" onClick={() => setAsking(false)}>Cancel</button>
+        </span>
+      )}
+    </span>
+  );
+}
+
 function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edit }) {
   const stepDragRef = useRef<string | null>(null);
   // An And or But step is dragged among the steps chained onto its own step only, so it keeps a ref of its own.
@@ -1796,7 +1814,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
           }}
           onBlur={saveScenarioName}
         />
-        <button className="node-btn minus-btn" title="Delete Scenario" onClick={() => edit(() => scenario.remove())}>−</button>
+        <RemoveNodeButton title="Delete Scenario" node={scenario} edit={edit} />
       </div>
 
       <div className="steps-section">
@@ -1813,7 +1831,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
             >
               <span className="drag-handle" aria-hidden="true">⠿</span>
               <StepEditor key={`${step.id}-${step.keyword}-${step.text}`} step={step} edit={edit} />
-              <button className="node-btn minus-btn" title="Delete Step" onClick={() => edit(() => step.remove())}>−</button>
+              <RemoveNodeButton title="Delete Step" node={step} edit={edit} />
               {step.ands.length > 0 && (
                 <ol className="step-list step-ands">
                   {step.ands.map((chained) => (
@@ -1824,7 +1842,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
                     >
                       <span className="drag-handle" aria-hidden="true">⠿</span>
                       <StepEditor key={`${chained.id}-${chained.keyword}-${chained.text}`} step={chained} edit={edit} />
-                      <button className="node-btn minus-btn" title="Delete Step" onClick={() => edit(() => chained.remove())}>−</button>
+                      <RemoveNodeButton title="Delete Step" node={chained} edit={edit} />
                     </li>
                   ))}
                 </ol>
@@ -1890,7 +1908,7 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
                     : null}
                 </td>
               ))}
-              <td><button className="node-btn minus-btn" title="Delete Example" onClick={() => edit(() => example.remove())}>−</button></td>
+              <td><RemoveNodeButton title="Delete Example" node={example} edit={edit} /></td>
             </tr>
           ))}
         </tbody>

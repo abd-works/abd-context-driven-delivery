@@ -944,6 +944,23 @@ body {
   box-shadow: 0 6px 18px rgba(0,0,0,0.18);
 }
 
+/* Delete's question: written as plain text whatever lane it opens in, and opened leftwards from the button, which sits
+   at the right end of its card or lane. */
+.remove-node-question {
+  left: auto;
+  right: 0;
+  width: max-content;
+  max-width: 36ch;
+  flex-wrap: wrap;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  cursor: default;
+}
+
 .add-node-popover-input {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
