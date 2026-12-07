@@ -57,8 +57,8 @@ BOARD_TEXT = "class Board:\n    def reread(self) -> None:\n        return None\n
 STORY_MAP = ".context/story-map.md"
 # Its Delete Ticket, on line 5, links to the Story: Delete Ticket heading of its scenarios, as the project's own map does.
 STORY_MAP_TEXT = (
-    "# Story Map\n\n(E) Manage Tickets\n    (E) Remove Tickets\n"
-    "        (S) Person --> [Delete Ticket](../story_tests/manage-tickets/remove-tickets/remove_tickets_story.test.md#story-delete-ticket)\n"
+    "# Story Map\n\n(E) Manage Tickets <!-- id:ep-mngtkt -->\n    (E) Remove Tickets <!-- id:ep-rmvtkt -->\n"
+    "        (S) Person --> [Delete Ticket](../story_tests/manage-tickets/remove-tickets/remove_tickets_story.test.md#story-delete-ticket) <!-- id:st-dlttkt -->\n"
 )
 STORY_MAP_DELETE_LINE = 5
 # Seed: a story map left in a folder's .context from before maps moved to the project's .context.
@@ -69,8 +69,8 @@ STORY_TEST = "story_tests/manage-tickets/remove-tickets/delete-ticket/delete_tic
 STORY_TEST_TEXT = (
     "from story_test import given, scenario, story\n"
     "\n"
-    'with story("Delete Ticket"):\n'
-    '    with scenario("a ticket is deleted"):\n'
+    'with story("Delete Ticket"):  # id:st-dlttkt\n'
+    '    with scenario("a ticket is deleted"):  # id:sc-tktdel\n'
     '        with given("a ticket"):\n'
     "            pass\n"
 )
@@ -78,11 +78,11 @@ STORY_TEST_TEXT = (
 # 3, its scenario on lines 5 to 9, its Given on line 7, and its Then on line 9 naming the board, linked to the model.
 SCENARIOS = "story_tests/manage-tickets/remove-tickets/remove_tickets_story.test.md"
 SCENARIOS_TEXT = (
-    "# Sub-epic: Remove Tickets\n"
+    "# Sub-epic: Remove Tickets <!-- id:ep-rmvtkt -->\n"
     "\n"
-    "## Story: Delete Ticket\n"
+    "## Story: Delete Ticket <!-- id:st-dlttkt -->\n"
     "\n"
-    "#### Scenario: a ticket is deleted\n"
+    "#### Scenario: a ticket is deleted <!-- id:sc-tktdel -->\n"
     "\n"
     "*Given* a [ticket](../../../space/kanban/ticket.py) on the board  \n"
     "*When* the Person deletes the ticket's card  \n"
@@ -99,7 +99,10 @@ KANBAN_MODEL = "space/kanban/.context/kanban-model.md"
 KANBAN_MODEL_TEXT = "# Kanban Model\n\n### Board\n\n- The board shows every ticket not yet deleted.\n\n### Ticket\n\n- A ticket moves through the stages.\n"
 # Seed: Restore Ticket's story test, in code, for a story the markdown map does not have yet.
 RESTORE_TEST = "story_tests/manage-tickets/remove-tickets/restore-ticket/restore_ticket_story.test.py"
-RESTORE_TEST_TEXT = STORY_TEST_TEXT.replace("Delete Ticket", "Restore Ticket").replace("deleted", "restored")
+RESTORE_TEST_TEXT = (
+    STORY_TEST_TEXT.replace("Delete Ticket", "Restore Ticket").replace("deleted", "restored")
+    .replace("st-dlttkt", "st-rsttkt").replace("sc-tktdel", "sc-tktrst")
+)
 # Seed: Remove Tickets' shared story test, in Python, its scenarios and steps decorated functions: Delete Ticket's
 # first scenario on lines 7 to 15, its Given on lines 9 to 11, its second scenario on lines 18 to 22.
 SHARED_STORY = "story_tests/manage-tickets/remove-tickets/remove-tickets.story.shared.py"
@@ -110,7 +113,7 @@ SHARED_STORY_TEXT = (
     'shared_stories = SharedStories("Remove Tickets")\n'
     '\n'
     '\n'
-    '@shared_stories.scenario("Delete Ticket", "a ticket is deleted")\n'
+    '@shared_stories.scenario("Delete Ticket", "a ticket is deleted")  # id:st-dlttkt id:sc-tktdel\n'
     'def _(s):\n'
     '    @s.given("a ticket on the board")\n'
     '    def _(world):\n'
@@ -121,7 +124,7 @@ SHARED_STORY_TEXT = (
     '        world.deleted = True\n'
     '\n'
     '\n'
-    '@shared_stories.scenario("Delete Ticket", "a deleted ticket leaves the board")\n'
+    '@shared_stories.scenario("Delete Ticket", "a deleted ticket leaves the board")  # id:st-dlttkt id:sc-tktlvs\n'
     'def _(s):\n'
     '    @s.then("the board no longer shows it")\n'
     '    def _(world):\n'
@@ -153,7 +156,7 @@ STEP_STORY_TEXT = (
     "\n"
     'shared_stories = SharedStories("Remove Tickets")\n'
     "\n"
-    '@shared_stories.scenario("Delete Ticket", "a ticket on the board is deleted")\n'
+    '@shared_stories.scenario("Delete Ticket", "a ticket on the board is deleted")  # id:st-dlttkt id:sc-tktonb\n'
     "def _(s):\n"
     '    @s.given("a ticket on the board")\n'
     "    def _(world):\n"
@@ -172,7 +175,7 @@ STEP_STORY_TEXT = (
     "    return world.ticket\n"
     "\n"
     "\n"
-    '@shared_stories.scenario("Delete Ticket", "a deleted ticket is looked up")\n'
+    '@shared_stories.scenario("Delete Ticket", "a deleted ticket is looked up")  # id:st-dlttkt id:sc-tktlkd\n'
     "def _(s):\n"
     '    @s.when("the Person looks up the deleted ticket")\n'
     "    def _(world):\n"
@@ -195,8 +198,8 @@ WITH_STORY_TEXT = (
     "from space.kanban.ticket import Ticket\n"
     "from story_test import given, scenario, story, when\n"
     "\n"
-    'with story("Archive Ticket"):\n'
-    '    with scenario("a ticket on the board is archived"):\n'
+    'with story("Archive Ticket"):  # id:st-arctkt\n'
+    '    with scenario("a ticket on the board is archived"):  # id:sc-tktarc\n'
     '        with given("a ticket on the board"):\n'
     '            self.ticket = "checkout"\n'
     '        with when("the Person archives it"):\n'
@@ -208,7 +211,7 @@ WITH_LISTED = [WITH_STORY, TICKET_CODE, BOARD_CODE]
 # examples on lines 9 and 10, its first scenario on lines 14 to 18 and its second on lines 20 to 24.
 EXAMPLES_SCENARIOS = "story_tests/manage-tickets/reopen-tickets/reopen_ticket_story.test.md"
 EXAMPLES_SCENARIOS_TEXT = (
-    "## Story: Reopen Ticket\n"
+    "## Story: Reopen Ticket <!-- id:st-rpntkt -->\n"
     "\n"
     "### Examples\n"
     "\n"
@@ -221,13 +224,13 @@ EXAMPLES_SCENARIOS_TEXT = (
     "\n"
     "### Behaviors\n"
     "\n"
-    "#### Scenario: Reopen a closed ticket\n"
+    "#### Scenario: Reopen a closed ticket <!-- id:sc-rpnclo -->\n"
     "\n"
     "*Given* the board holds ++closed ticket++  \n"
     "*When* the Person reopens it  \n"
     "*Then* the ticket is back in doing\n"
     "\n"
-    "#### Scenario: Refuse a ticket still open\n"
+    "#### Scenario: Refuse a ticket still open <!-- id:sc-rfsopn -->\n"
     "\n"
     "*Given* the board holds ++open ticket++  \n"
     "*When* the Person reopens it  \n"
@@ -235,7 +238,7 @@ EXAMPLES_SCENARIOS_TEXT = (
 )
 EXAMPLES_SCENARIOS_SECOND_LINES = (20, 24)
 # Seed: checkout-flow's story map with Reopen Ticket on it, linked to those scenarios, so the graph places them.
-STORY_MAP_WITH_REOPEN_TEXT = STORY_MAP_TEXT + f"        (S) Person --> [Reopen Ticket](../{EXAMPLES_SCENARIOS}#story-reopen-ticket)\n"
+STORY_MAP_WITH_REOPEN_TEXT = STORY_MAP_TEXT + f"        (S) Person --> [Reopen Ticket](../{EXAMPLES_SCENARIOS}#story-reopen-ticket) <!-- id:st-rpntkt -->\n"
 
 
 def seed_checkout_flow_with_graph_files(world, seed: SessionSeed = CHECKOUT_FLOW) -> None:
