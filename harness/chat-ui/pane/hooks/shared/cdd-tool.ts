@@ -4,6 +4,11 @@ import { reasonOf } from './reason'
 
 // The cdd plugin declares the server, and Claude Code names a plugin's server plugin:{plugin}:{server}.
 export const SERVER = 'plugin:cdd:cdd'
+// The chat's own cdd entry, from the project's .mcp.json, which /mcp lists as cdd beside the plugin's server. Both reach
+// the one cdd server; the bar calls it only when the plugin's server holds no tools, as after a restart (chat a2fe5559).
+export const PROJECT_SERVER = 'cdd'
+// What Claude Code answers a call to a server that holds no such tool, connected or not.
+export const NO_TOOL = 'no connected MCP tool'
 
 // The arguments a cdd tool takes, each by the name its Python operation gives it.
 export type ToolArguments = { readonly [argument: string]: unknown }
@@ -66,14 +71,40 @@ export function listReplyOf<T>(tool: string, text: string): T[] {
 // Claude Code failed before cdd answered is a CddNotAnswering.
 export async function callToolText($: EngineInterface, tool: string, args: ToolArguments): Promise<string> {
   const sent = { ...args, chat_folder: await $.session.root(), conversation_id: await $.session.id() }
-  const result = await $.mcp.call(SERVER, tool, sent).catch((failure: unknown) => {
-    throw new CddNotAnswering(SERVER, reasonOf(failure))
-  })
+  const result = await answerOf($, tool, sent)
   const text = result.content[0]?.text ?? ''
   if (result.isError) throw new CddToolFailed(tool, text || `${tool} failed`)
   const stillRunning = stillRunningOf(result as { structuredContent?: StillRunningData }, text)
   if (stillRunning) throw new CddToolStillRunning(tool, stillRunning.message ?? text)
   return text
+}
+
+type McpResult = Awaited<ReturnType<EngineInterface['mcp']['call']>>
+
+// The plugin's server's answer to tool, or, when it holds no such tool and the chat's project cdd entry does, that
+// entry's answer; otherwise the plugin's server's own failure, so the bar says what Claude Code said.
+async function answerOf($: EngineInterface, tool: string, sent: ToolArguments): Promise<McpResult> {
+  let failure: unknown = null
+  const result = await $.mcp.call(SERVER, tool, sent).catch((thrown: unknown) => {
+    failure = thrown
+    return null
+  })
+  const said = result === null ? reasonOf(failure) : result.isError ? result.content[0]?.text ?? '' : ''
+  if (said.includes(NO_TOOL) && (await projectServerHolds($, tool))) {
+    return $.mcp.call(PROJECT_SERVER, tool, sent).catch((thrown: unknown) => {
+      throw new CddNotAnswering(PROJECT_SERVER, reasonOf(thrown))
+    })
+  }
+  if (result === null) throw new CddNotAnswering(SERVER, said)
+  return result
+}
+
+// Whether the chat's project cdd entry holds tool, as Claude Code lists its tools: mcp__cdd__ and the tool's name, with
+// each character an MCP tool name cannot carry, such as the dot, written as an underscore.
+async function projectServerHolds($: EngineInterface, tool: string): Promise<boolean> {
+  const named = (name: string) => name.replace(/[^A-Za-z0-9_-]/g, '_')
+  const wanted = named(`mcp__${PROJECT_SERVER}__${tool}`)
+  return (await $.tool.list()).some(listed => named(listed.name) === wanted)
 }
 
 type StillRunningData = { still_running?: { message?: string } }
