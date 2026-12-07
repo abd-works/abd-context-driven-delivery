@@ -65,6 +65,18 @@ shareStory('Place Order', () => {  // id:st-plcord
 });
 """
 
+# Another story written with the same name, registered after the first: the bundle plays a story by its identity.
+SAME_NAMED_STORY = """
+import { scenario, shareStory } from '../../test-utils/story-test/story-test';
+
+shareStory('Place Order', () => {  // id:st-plcor2
+  scenario('Customer cancels an order', ({ given, then }) => {  // id:sc-cancel
+    given('nothing is ordered', () => {});
+    then('nothing is cancelled', () => {});
+  });
+});
+"""
+
 RUN_BUNDLE = """
 const fs = require('fs');
 const vm = require('vm');
@@ -189,6 +201,7 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         write(root, "test-utils/story-test/story-test.ts", StoryRuntimeContract.template().read_text(encoding="utf-8"))
         write(root, "test-utils/story-test/repositories.ts", REPOSITORIES)
         write(root, "tests/order/order.story.shared.ts", SHARED_STORY)
+        write(root, "tests/order2/order_again.story.shared.ts", SAME_NAMED_STORY)
         bundle = LernCanvasFixtures(root).build(["st-plcord"], root / "out" / "canvas-fixtures.js")
         run = subprocess.run(["node", "-e", RUN_BUNDLE, str(bundle)], capture_output=True, text=True, check=True)
         self.result = json.loads(run.stdout.strip().splitlines()[-1])

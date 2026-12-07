@@ -63,15 +63,19 @@ with description("LERN canvas fixtures") as self:
             expect(entry).to(contain("from '../../test-utils/story-test/story-test'"))
             expect(entry).to(contain("from '../../test-utils/story-test/repositories'"))
 
-        with it("replays the stories it is given by identity, by the name their identified call registers"):
-            expect(self.fixtures.written(["st-chspln"])).to(equal({"st-chspln": {"name": "Choose Plan"}}))
+        with it("replays the stories it is given that a shared story file writes, by identity"):
+            expect(self.fixtures.written(["st-chspln", "st-nowher"])).to(equal(["st-chspln"]))
 
         with it("writes the stories it is given into the entry, by identity"):
-            expect(self.fixtures.entry(["st-chspln", "st-crcust"])).to(contain('{"st-chspln": {"name": "Choose Plan"}, "st-crcust": {"name": "Create Customer"}}'))
+            expect(self.fixtures.entry(["st-chspln", "st-crcust"])).to(contain('const STORIES: string[] = ["st-chspln", "st-crcust"];'))
 
         with it("has each scenario call that carries an identity register by it, read from its // id: comment"):
             source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
             expect(source).to(contain("  scenario.identified('sc-cheapp', false)('Pick the cheapest plan', ({ given }) => {  // id:sc-cheapp"))
+
+        with it("has each story call that carries an identity register by it"):
+            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain("shareStory.identified('st-chspln')('Choose Plan', () => {  // id:st-chspln"))
 
         with it("has an outline's call register as an outline, so each row it runs is known by its place"):
             source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]

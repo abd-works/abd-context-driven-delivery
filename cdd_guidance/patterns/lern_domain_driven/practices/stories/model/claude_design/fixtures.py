@@ -31,6 +31,8 @@ _BUILD_SCRIPT = _HERE / "build-canvas-fixtures.mjs"
 _REAL_EXPECT = _HERE / "canvas-expect.mjs"
 # The scenario call a line opens: the first ``scenario(`` on it that is not part of a longer name.
 _SCENARIO_CALL = re.compile(r"(?<![\w.$])scenario\(")
+# The story call a line opens: the first ``shareStory(`` on it.
+_STORY_CALL = re.compile(r"(?<![\w.$])shareStory\(")
 
 
 class LernCanvasFixtures:
@@ -79,33 +81,33 @@ class LernCanvasFixtures:
                 .replace("__RESETTABLES__", ", ".join(f"resettable{index}" for index in range(len(self.resettables))))
                 .replace("__STORIES__", json.dumps(self.written(story_identities), ensure_ascii=False)))
 
-    def written(self, story_identities: Iterable[str]) -> dict:
-        """Each story of story_identities a shared story file writes, by its identity: the name its call registers it
-        by. A story no shared file writes is left out."""
-        wanted = set(story_identities)
+    def written(self, story_identities: Iterable[str]) -> List[str]:
+        """Each identity of story_identities whose story a shared story file writes, in story_identities' order; the
+        bundle plays each by that identity. A story no shared file writes is left out."""
         reader = TypeScriptStoryMap()
-        found: dict = {}
-        for path in self.shared_story_files():
-            for story in reader.story_file(path.as_posix(), path.read_text(encoding="utf-8")).stories:
-                if story.identity in wanted:
-                    found[story.identity] = {"name": story.name}
-        return found
+        found = {story.identity for path in self.shared_story_files()
+                 for story in reader.story_file(path.as_posix(), path.read_text(encoding="utf-8")).stories if story.identity}
+        return [identity for identity in story_identities if identity in found]
 
     def identified_sources(self) -> Dict[Path, str]:
-        """Each shared story file's text with each scenario call whose line carries an identity comment written as
-        ``scenario.identified('<identity>', <outline>)(``, so the story runtime registers the call by that identity;
+        """Each shared story file's text with each story call whose line carries an identity comment written as
+        ``shareStory.identified('<identity>')(``, and each such scenario call as
+        ``scenario.identified('<identity>', <outline>)(``, so the story runtime registers each call by that identity;
         outline is true for a call the reader reads as an outline, which runs once for each of its rows. A call that
         carries no identity is left as it is written."""
         reader = TypeScriptStoryMap()
         sources: Dict[Path, str] = {}
         for path in self.shared_story_files():
             text = path.read_text(encoding="utf-8")
-            outlines = {scenario.identity: "${" in scenario.name
-                        for story in reader.story_file(path.as_posix(), text).stories for scenario in story.scenarios if scenario.identity}
+            stories = reader.story_file(path.as_posix(), text).stories
+            story_identities = {story.identity for story in stories if story.identity}
+            outlines = {scenario.identity: "${" in scenario.name for story in stories for scenario in story.scenarios if scenario.identity}
             lines = text.split("\n")
             for index, line in enumerate(lines):
                 identity = IdentityComment([line]).identity
-                if identity in outlines:
+                if identity in story_identities:
+                    lines[index] = _STORY_CALL.sub(f"shareStory.identified('{identity}')(", line, count=1)
+                elif identity in outlines:
                     outline = "true" if outlines[identity] else "false"
                     lines[index] = _SCENARIO_CALL.sub(f"scenario.identified('{identity}', {outline})(", line, count=1)
             sources[path] = "\n".join(lines)

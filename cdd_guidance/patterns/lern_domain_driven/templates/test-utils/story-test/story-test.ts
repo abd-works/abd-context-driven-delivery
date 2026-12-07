@@ -7,7 +7,8 @@
  * repositories it is given. The canvas also knows each scenario call by the identity its `// id:` comment carries: its
  * build writes `scenario.identified(identity, outline)(name, build)` in place of each identified call, and the host's
  * `describe` is given the call's place, its identity and, for an outline's row, the row's place among the rows that one
- * call ran (-1 for a scenario with no rows), so a scenario is never found by its name.
+ * call ran (-1 for a scenario with no rows), so a scenario is never found by its name. Each identified story call is
+ * written `shareStory.identified(identity)(name, build)`, and `withIdentifiedStory` plays it by that identity.
  *
  * A When names what the Customer enters as its third argument, `enters`: the objects it binds by name before its
  * action runs, such as `when('the Customer registers valid credentials', register, () => ({ credentials }))`. The
@@ -146,6 +147,8 @@ type RegisteredStory = {
 const registry = {
   scenarios: new Map<string, ScenarioBuild>(),
   stories: new Map<string, RegisteredStory>(),
+  /** Each story whose call carries an identity, by that identity, so two stories written with one name stay two. */
+  identifiedStories: new Map<string, { name: string; story: RegisteredStory }>(),
 };
 
 /** True while a `*.story.shared.ts` file loads — `shareStory` / `scenario` / `background` register only. */
@@ -157,6 +160,8 @@ let registeringStory: string | null = null;
 let storyContext: Record<string, unknown> = {};
 /** The identified scenario call registering now, set by `scenario.identified`. */
 let identifying: { identity: string; outline: boolean } | null = null;
+/** The identity of the story call registering now, set by `shareStory.identified`. */
+let identifyingStory: string | null = null;
 
 function storyScenarioKey(story: string, name: string): string {
   return `${story}::${name}`;
@@ -408,7 +413,7 @@ export function shareStory(name: string, build: () => void): void {
   try {
     build();
     const composition = [...composing];
-    registry.stories.set(name, {
+    const registered: RegisteredStory = {
       composition,
       play(extensions) {
         host.describe(name, () => {
@@ -418,7 +423,9 @@ export function shareStory(name: string, build: () => void): void {
           activeStory = previousActive;
         });
       },
-    });
+    };
+    registry.stories.set(name, registered);
+    if (identifyingStory) registry.identifiedStories.set(identifyingStory, { name, story: registered });
   } finally {
     composing = null;
     registering = previousRegistering;
@@ -429,6 +436,33 @@ export function shareStory(name: string, build: () => void): void {
 export type StoryComposer = {
   run: () => void;
 };
+
+/**
+ * The story call whose `// id:` comment carries identity, as the canvas build writes it in place of `shareStory(`:
+ * `shareStory.identified('st-4k2p9x')('Place Order', build)`.
+ */
+shareStory.identified = (identity: string) => (name: string, build: () => void): void => {
+  const previous = identifyingStory;
+  identifyingStory = identity;
+  try {
+    shareStory(name, build);
+  } finally {
+    identifyingStory = previous;
+  }
+};
+
+/** Replay the shared story whose call carries identity, as `withStory(name, bindings).run()` replays one by its name. */
+export function withIdentifiedStory(identity: string, bindings: Record<string, unknown>): StoryComposer {
+  return {
+    run() {
+      const identified = registry.identifiedStories.get(identity);
+      if (!identified) throw new Error(`Story registry: no story with the identity "${identity}"`);
+      withStoryContext(identified.name, bindings, () => {
+        playStoryComposition(identified.story.composition);
+      });
+    },
+  };
+}
 
 function withStoryContext(name: string, bindings: Record<string, unknown>, run: () => void): void {
   host.describe(name, () => {
