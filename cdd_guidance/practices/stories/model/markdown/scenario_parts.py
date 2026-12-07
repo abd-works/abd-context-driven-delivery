@@ -67,9 +67,10 @@ class StorySection:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: its heading carries the story's identity (``same_node``),
-        never its name."""
-        return same_node(self, story)
+        """Whether this section holds story's scenarios: its heading carries the story's identity (``same_node``), or the
+        story was read from this section's heading, its own place; never its name."""
+        read_at = story.source
+        return same_node(self, story) or (read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line))
 
 
 class RealizationFence:
