@@ -14,6 +14,7 @@ class Page:
     def __init__(self, name, columns, lanes):
         self.name, self.columns, self.lanes = name, columns, lanes  # lanes: (title, note, fill, [columns])
         self.boxes, self.edges = {}, []
+        self.own_heights = False
 
     def box(self, key, col, row, name, stereo, fields, ops, fill):
         rows = ([f"<i>«{escape(stereo)}»</i>"] if stereo else []) + [f"<b>{escape(name)}</b>"]
@@ -54,7 +55,7 @@ class Page:
         for key, b in self.boxes.items():
             cells.append(f'<mxCell id="{key}" value="{escape(b["value"])}" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;'
                          f'spacingLeft=6;fontSize=11;fillColor={b["fill"]};strokeColor={STROKE[b["fill"]]};" vertex="1" parent="1">'
-                         f'<mxGeometry x="{xs[b["col"]]}" y="{ys[b["row"]]}" width="{widths[b["col"]]}" height="{heights[b["row"]]}" as="geometry"/></mxCell>')
+                         f'<mxGeometry x="{xs[b["col"]]}" y="{ys[b["row"]]}" width="{widths[b["col"]]}" height="{b["h"] if self.own_heights else heights[b["row"]]}" as="geometry"/></mxCell>')
         styles = {
             "call": "endArrow=open;endFill=0;dashed=1;",
             "extends": "endArrow=block;endFill=0;endSize=12;",
@@ -76,6 +77,11 @@ def across(y=0.5):
 
 def down(x=0.5):
     return f"exitX={x};exitY=1;entryX={x};entryY=0;"
+
+
+def at(dy=28):
+    """Across, a fixed distance below the top of both boxes, so boxes of different heights still join straight."""
+    return f"exitX=1;exitY=0;exitDy={dy};entryX=0;entryY=0;entryDy={dy};"
 
 
 def up(x=0.5):
@@ -125,60 +131,103 @@ page1 = p
 
 # ---------------------------------------------------------------- page 2: Guidance Panel (master)
 q = Page("Guidance Panel (master)", ["V0", "V1", "CP", "C", "P"], [
-    ("Application views", "space/guidance_panel/app/ and each package's app/ · written by hand once, kept", VIEW, ["V0", "V1", "CP"]),
+    ("Application views", "each package's app/ · written by hand once, started from the generated view, kept", VIEW, ["V0", "V1", "CP"]),
     ("Generated type-safe clients", "written by the installer from the Python, never edited", GEN, ["C"]),
-    ("Python domain", "space/session · space/session/practices · harness/guidance", PY, ["P"]),
+    ("Python domain", "one row for each object at the top of the panel, then the objects they hold", PY, ["P"]),
 ])
+q.own_heights = True
+R = iter(range(100))
+rows = {}
+
+
+def row(key, view, client, py, page=None):
+    """One domain object: its view in V1, a page-only class in CP when it has one, its generated client, its Python class."""
+    r = next(R)
+    rows[key] = r
+    if view:
+        q.box(f"{key}-view", "V1", r, view[0], "application view", view[1], view[2], VIEW)
+    if page:
+        q.box(f"{key}-page", "CP", r, page[0], "application · page-only subclass", page[1], page[2], PAGE)
+    q.box(f"{key}-client", "C", r, client[0], "generated client", client[1], client[2], GEN)
+    q.box(f"{key}-py", "P", r, py[0], py[1], py[2], py[3], PY)
+    if view and page:
+        q.edge(f"{key}-view", f"{key}-page", "holds", "holds", at())
+        q.edge(f"{key}-page", f"{key}-client", "", "extends", at())
+    elif view:
+        q.edge(f"{key}-view", f"{key}-client", "holds", "holds", at())
+    q.edge(f"{key}-client", f"{key}-py", "MCP " + py[4], "mcp", at())
+
+
 q.box("panelview", "V0", 0, "GuidancePanelView", "application view · the master panel", ["+ panel: GuidancePanel"],
-      ["+ render(): session, git, guidance selection,", "   chat, apps, version, then the failures"], VIEW)
+      ["+ render(): draws each view in", "   the next column, top to bottom", "   (the arrows on the left)"], VIEW)
 q.box("panel", "V1", 0, "GuidancePanel", "application · view model of GuidancePanelView",
-      ["+ window: PanelWindow (kind, title)", "+ sessions: SessionsClientGenerated", "+ session: SessionClientGenerated", "+ guidance: GuidanceSelectionClient",
-       "+ repo: RepoClientGenerated", "+ fixSending: FixSendingClientGenerated", "+ health: ServerHealthClientGenerated", "+ version: CddVersionClientGenerated",
-       "+ failures: FailureClient[]", "+ windows: WindowsClientGenerated"],
-      ["+ open(): joins the hub, starts following", "+ close(): leaves the hub"], PAGE)
-q.box("windows", "CP", 0, "WindowsClientGenerated", "generated client", [], ["+ join · leave  MCP windows.join / leave", "+ publish(topic, payload)  MCP windows.publish", "   selection: nodeIds, files", "   filter: node_types, relationships, overlays"], GEN)
-q.box("session-client", "C", 0, "SessionClientGenerated", "generated client", ["+ name · branch · worktree"], ["+ guidanceSelection(): GuidanceSelectionData"], GEN)
-q.box("session", "P", 0, "Session", "@language_adapter · @identity(session_file)", ["+ name · branch · worktree  @data_field"], ["+ guidance_selection()  @mcp"], PY)
+      ["+ window: PanelWindow (kind, title)", "+ one generated client for each", "   object in the rows below,", "   handed to its view", "+ failures: FailureClient[]"],
+      ["+ open(): windows.join, guidance.follow", "+ close(): windows.leave", "+ failed(failure, context, retry)", "   every failed call lands here"], PAGE)
+q.edge("panelview", "panel", "panel", "holds", at())
+q.box("windows-client", "C", 0, "WindowsClientGenerated", "generated client", ["+ windows · messages"], ["+ join · leave · publish · since"], GEN)
+q.box("windows-py", "P", 0, "Windows", "@language_adapter · harness/windows", ["+ open windows of the project"], ["+ join · leave · publish · since  @mcp"], PY)
+q.edge("panel", "windows-client", "windows", "holds", "exitX=1;exitY=0;exitDy=28;entryX=0;entryY=0;entryDy=28;")
+q.edge("windows-client", "windows-py", "MCP windows.join …", "mcp", at())
+next(R)
 
-q.box("sel-view", "V1", 1, "GuidanceSelectionView", "application view", ["+ selection: GuidanceSelectionClient"], ["+ render(): one view per practice", "   and pattern, stage, format group"], VIEW)
-q.box("sel-page", "CP", 1, "GuidanceSelectionClient", "application · page-only subclass", ["+ window: PanelWindow"], ["+ follow(): after(version) while the window is open", "   publishes nothing: every window reads", "   the selection from the session"], PAGE)
-q.box("sel-client", "C", 1, "GuidanceSelectionClientGenerated", "generated client", ["+ version", "+ stages · practices · formats"], ["+ after(version): this"], GEN)
-q.box("selection", "P", 1, "GuidanceSelection", "@language_adapter · @identity(session)", ["+ version  @data_field", "+ practices: list[PracticeSessionOutput]  @data_field"], ["+ after(version)  @mcp guidance-selection.after"], PY)
+row("repos", ("ReposView", ["+ repos: ReposClientGenerated"], ["+ render(): ⑂ list, new repository, folder"]),
+    ("ReposClientGenerated", ["+ folder · siblings"], ["+ open(name, …) · setFolder(path)"]),
+    ("Repos", "@language_adapter · space/repo", ["+ folder · siblings  @data_field"], ["+ open(name, …)  @mcp", "   a chat of its own, on main", "+ set_folder(path)  @mcp"], "repos.open"))
+row("sessions", ("SessionsView", ["+ sessions: SessionsClientGenerated"], ["+ render(): picker, Create, + Ticket,", "   Active session only", "   a session pressed → its ticket.activate"]),
+    ("SessionsClientGenerated", ["+ sessions · current · isActiveOnly"], ["+ switch(name, create)", "+ restrictToActive(isOn)"]),
+    ("Sessions", "@language_adapter · space/session", ["+ sessions · current  @data_field"], ["+ switch(name, create)  @mcp", "+ restrict_to_active(is_on)  @mcp"], "sessions.switch"))
+row("ticket", None,
+    ("TicketClientGenerated", ["+ name · branch · worktree"], ["+ named(api, name)", "+ activate(): this"]),
+    ("Ticket", "@language_adapter · @identity(name) · space/kanban", ["+ branch · worktree  @data_field"], ["+ activate()  @mcp", "   its worktree, its branch, its own chat"], "ticket.activate"))
+q.edge("sessions-view", "ticket-client", "a session pressed", "call", "exitX=0.9;exitY=1;entryX=0;entryY=0;entryDy=28;")
+row("session", ("SessionView", ["+ session: SessionClientGenerated"], ["+ render(): session · branch · worktree,", "   Hand off"]),
+    ("SessionClientGenerated", ["+ name · branch · worktree"], ["+ guidanceSelection()", "+ handoffSession(nextFocus)"]),
+    ("Session", "@language_adapter · @identity(session_file)", ["+ name · branch · worktree  @data_field"], ["+ guidance_selection()  @mcp", "+ handoff_session(next_focus)  @mcp"], "session.guidance_selection"))
+row("sel", ("GuidanceSelectionView", ["+ selection: GuidanceSelectionClient"], ["+ render(): one view per stage,", "   practice and pattern, format group"]),
+    ("GuidanceSelectionClientGenerated", ["+ version", "+ stages · practices · formats"], ["+ after(version): this"]),
+    ("GuidanceSelection", "@language_adapter · @identity(session)", ["+ version  @data_field", "+ practices: list[PracticeSessionOutput]"], ["+ after(version)  @mcp"], "guidance-selection.after"),
+    page=("GuidanceSelectionClient", ["+ window: PanelWindow"], ["+ follow(): after(version) while the", "   window is open; publishes nothing"]))
+row("pso", ("PracticeSessionOutputView", ["+ client: PracticeSessionOutputClientGenerated"], ["+ render(): dot → client.enable,", "   one FidelitySessionOutputView each,", "   RulesCollectionView (shared rules)"]),
+    ("PracticeSessionOutputClientGenerated", ["+ name · colour · enabled", "+ fidelityOutputs · rules"], ["+ enable(isEnabled): this"]),
+    ("PracticeSessionOutput", "@language_adapter · @identity(session_file, name)", ["+ enabled · fidelity_outputs · rules"], ["+ enable(is_enabled)  @mcp"], "practice-session-output.enable"))
+row("fso", ("FidelitySessionOutputView", ["+ client: FidelitySessionOutputClientGenerated"], ["+ render(): button → client.select,", "   RulesCollectionView (its own rules)"]),
+    ("FidelitySessionOutputClientGenerated", ["+ name · isEnabled · rules"], ["+ select(isSelected): this"]),
+    ("FidelitySessionOutput", "@language_adapter · @identity(…, name)", ["+ is_enabled · rules"], ["+ select(is_selected)  @mcp"], "fidelity-session-output.select"))
+row("rules", ("RulesCollectionView", ["+ client: RulesCollectionClientGenerated"], ["+ render(): switch, count,", "   one RuleView per rule (Rules page)"]),
+    ("RulesCollectionClientGenerated", ["+ rules · isOn · violationCount"], ["+ turnOn(isOn): this"]),
+    ("RulesCollection", "see the Rules page", ["+ rules: list[Rule]"], ["+ turn_on(is_on)  @mcp"], "rules-collection.turn_on"))
+row("repo", ("RepoView", ["+ repo: RepoClientGenerated"], ["+ render(): Commit, Push,", "   Push to main, Pull"]),
+    ("RepoClientGenerated", ["+ branch"], ["+ pushCommit · pushWork", "+ pushToMain · pull"]),
+    ("Repo", "@language_adapter · space/repo", ["+ branch  @data_field"], ["+ push_commit · push_work  @mcp", "+ push_to_main · pull  @mcp"], "repo.push_commit …"))
+row("fix", ("FixSendingView", ["+ fixSending: FixSendingClientGenerated"], ["+ render(): chat picker,", "   Send directly"]),
+    ("FixSendingClientGenerated", ["+ chat · sendsDirectly"], ["+ chooseChat · sendDirectly · send"]),
+    ("FixSending", "@language_adapter · space/session", ["+ chat · sends_directly  @data_field"], ["+ choose_chat · send_directly · send  @mcp"], "fix-sending.send …"))
+row("failure", ("FailureView", ["+ failure: FailureClient", "+ fixSending: FixSendingClientGenerated"], ["+ render(): Retry, Fix with AI Chat,", "   Dismiss, then its FailureFixView"]),
+    ("FailureClientGenerated", ["+ kind · causes · fixCommand"], ["+ describe(failure, context)"]),
+    ("Failure", "@language_adapter · tools/error_display", ["+ kind · causes · fix_command"], ["+ describe(failure, context)  @mcp"], "failure.describe"),
+    page=("FailureClient", ["+ retry: the call that failed", "+ isDismissed"], ["+ retry() · dismiss()"]))
+row("failfix", ("FailureFixView", ["+ fix: FailureFixClientGenerated"], ["+ render(): said and root cause,", "   read again until isFinal"]),
+    ("FailureFixClientGenerated", ["+ state · rootCause · said · isFinal"], ["+ of(failure): this"]),
+    ("FailureFix", "@language_adapter · tools/error_display", ["+ state · root_cause  @data_field", "+ said · is_final  @data_field (new)"], ["+ of(failure)  @mcp"], "failure-fix.of"))
+row("health", ("ServerHealthView", ["+ health: ServerHealthClientGenerated"], ["+ render(): Apps ▾, server state,", "   Restart"]),
+    ("ServerHealthClientGenerated", ["+ servers · apps"], ["+ report() · restart()"]),
+    ("ServerHealth", "@language_adapter · harness/diagnostics", ["+ servers · apps  @data_field"], ["+ report() · restart()  @mcp"], "server-health.report"))
+row("version", ("CddVersionView", ["+ version: CddVersionClientGenerated"], ["+ render(): version badge,", "   update when out of date"]),
+    ("CddVersionClientGenerated", ["+ version · latest"], ["+ check(): this"]),
+    ("CddVersion", "@language_adapter · harness/release", ["+ version · latest  @data_field"], ["+ check()  @mcp"], "cdd-version.check"))
 
-q.box("pso-view", "V1", 2, "PracticeSessionOutputView", "application view", ["+ client: PracticeSessionOutputClientGenerated"], ["+ render(): dot → client.enable", "   one FidelitySessionOutputView per fidelity", "   RulesCollectionView (shared rules)"], VIEW)
-q.box("pso-client", "C", 2, "PracticeSessionOutputClientGenerated", "generated client", ["+ name · colour · enabled", "+ fidelityOutputs · rules"], ["+ enable(isEnabled): this"], GEN)
-q.box("pso", "P", 2, "PracticeSessionOutput", "@language_adapter · @identity(session_file, name)", ["+ enabled  @data_field", "+ fidelity_outputs  @data_field", "+ rules: RulesCollection  @data_field"], ["+ enable(is_enabled)  @mcp practice-session-output.enable"], PY)
+# GuidancePanelView draws each top-level view: one arrow per view, down the left
+for key in ("repos", "sessions", "session", "sel", "repo", "fix", "failure", "health", "version"):
+    q.edge("panelview", f"{key}-view", "", "owns", "exitX=0.5;exitY=1;entryX=0;entryY=0;entryDy=20;")
+# containment inside a view, and inside the Python
+q.edge("session-py", "sel-py", "guidance", "owns", down(0.5))
+for top, below, label in (("sel", "pso", "one per practice"), ("pso", "fso", "one per fidelity"), ("fso", "rules", "its own rules"), ("failure", "failfix", "once sent")):
+    q.edge(f"{top}-view", f"{below}-view", label, "owns", down(0.5))
+for top, below, label in (("sel", "pso", "practices"), ("pso", "fso", "fidelity_outputs"), ("fso", "rules", "rules (its own)")):
+    q.edge(f"{top}-py", f"{below}-py", label, "owns", down(0.5))
+q.edge("pso-view", "rules-view", "shared rules", "owns", "exitX=1;exitY=1;exitDx=-10;entryX=1;entryY=0;entryDx=-10;")
+q.edge("pso-py", "rules-py", "rules (shared)", "holds", "exitX=1;exitY=0.7;entryX=1;entryY=0.3;")
 
-q.box("fso-view", "V1", 3, "FidelitySessionOutputView", "application view", ["+ client: FidelitySessionOutputClientGenerated"], ["+ render(): button → client.select", "   RulesCollectionView (its own rules)"], VIEW)
-q.box("fso-client", "C", 3, "FidelitySessionOutputClientGenerated", "generated client", ["+ name · isEnabled · rules"], ["+ select(isSelected): this"], GEN)
-q.box("fso", "P", 3, "FidelitySessionOutput", "@language_adapter · @identity(session_file, practice_name, name)", ["+ is_enabled  @data_field", "+ rules: RulesCollection  @data_field"], ["+ select(is_selected)  @mcp fidelity-session-output.select"], PY)
-
-q.box("rules-view", "V1", 4, "RulesCollectionView", "application view · see the Rules page", ["+ client: RulesCollectionClientGenerated"], ["+ render(): switch, count, one RuleView per rule"], VIEW)
-q.box("rules-client", "C", 4, "RulesCollectionClientGenerated", "generated client", ["+ rules · isOn · violationCount"], ["+ turnOn(isOn): this"], GEN)
-q.box("rules", "P", 4, "RulesCollection", "see the Rules page", ["+ rules: list[Rule]  @data_field"], ["+ turn_on(is_on)  @mcp rules-collection.turn_on"], PY)
-
-q.edge("panelview", "panel", "panel", "holds", across(0.3))
-q.edge("panel", "windows", "windows", "holds", across(0.3))
-q.edge("panel", "session-client", "session", "holds", "exitX=0.5;exitY=0;entryX=0.5;entryY=0;")
-q.edge("panel", "sel-page", "guidance", "holds", "exitX=1;exitY=0.85;entryX=0;entryY=0.2;")
-q.edge("panelview", "sel-view", "draws", "owns", "exitX=0.85;exitY=1;entryX=0;entryY=0.5;")
-q.edge("sel-view", "sel-page", "holds", "holds", across(0.6))
-q.edge("sel-page", "sel-client", "", "extends", across(0.5))
-q.edge("sel-view", "pso-view", "one per practice", "owns", down(0.3))
-q.edge("pso-view", "fso-view", "one per fidelity", "owns", down(0.3))
-q.edge("fso-view", "rules-view", "its own rules", "owns", down(0.3))
-q.edge("pso-view", "rules-view", "shared rules", "owns", "exitX=0;exitY=0.8;entryX=0;entryY=0.3;")
-for view, client in (("pso-view", "pso-client"), ("fso-view", "fso-client"), ("rules-view", "rules-client")):
-    q.edge(view, client, "holds", "holds", across(0.3))
-for client, obj, tool in (("session-client", "session", "MCP session.guidance_selection"), ("sel-client", "selection", "MCP guidance-selection.after"),
-                          ("pso-client", "pso", "MCP practice-session-output.enable"), ("fso-client", "fso", "MCP fidelity-session-output.select"),
-                          ("rules-client", "rules", "MCP rules-collection.turn_on")):
-    q.edge(client, obj, tool, "mcp", across(0.3))
-q.edge("session", "selection", "guidance", "owns", down(0.3))
-q.edge("selection", "pso", "practices", "owns", down(0.3))
-q.edge("pso", "fso", "fidelity_outputs", "owns", down(0.3))
-q.edge("fso", "rules", "rules (its own)", "holds", down(0.3))
-q.edge("pso", "rules", "rules (shared)", "holds", "exitX=1;exitY=0.8;entryX=1;entryY=0.3;")
 
 # ---------------------------------------------------------------- page 3: On screen
 class Wire:
