@@ -99,21 +99,13 @@ def _filling(match: re.Match, values: dict) -> Optional[str]:
 
 
 def _column_of(placeholder: str, values: dict) -> str:
-    """The column of values a placeholder names: itself, or, written as the story test's row (row.idNationality.example),
-    the column after ``row.``, without the ``.example`` its value is named by, matched to the table's heading by its
-    letters and digits whatever their case (idNationality is the column ID nationality)."""
+    """The column of values a placeholder names: itself, or, written as the story test's row (row.ICCID.example), the
+    column after ``row.``, without the ``.example`` its value is named by, as the table's heading writes it. A column is
+    never matched by its letters: a placeholder that names no heading is left as written."""
     if placeholder in values or not placeholder.startswith("row."):
         return placeholder
     field = placeholder[len("row."):]
-    for name in (field, field.removesuffix(".example")):
-        column = next((heading for heading in values if _letters(heading) == _letters(name)), None)
-        if column is not None:
-            return column
-    return placeholder
-
-
-def _letters(name: str) -> str:
-    return re.sub(r"[^0-9a-z]", "", name.lower())
+    return next((name for name in (field, field.removesuffix(".example")) if name in values), placeholder)
 
 
 class CanvasExplorer:

@@ -227,11 +227,16 @@ with description("an outline the explorer lists with its Examples table") as sel
     with it("should read a placeholder the story test writes as row.<column>, or row.<column>.example, as that column"):
         rows = (("short", {"example": "short", "ICCID": "too short ICCID"}), ("long", {"example": "long", "ICCID": "too long ICCID"}))
         by_example = ExplorerScenario("Enter Existing Sim", "Apply a voucher to one line: ${row.example}", False, "sim", (), (), rows)
-        by_column = ExplorerScenario("Enter Existing Sim", "ICCID is rejected: ${row.iccid.example}", False, "sim", (), (), rows)
+        by_column = ExplorerScenario("Enter Existing Sim", "ICCID is rejected: ${row.ICCID.example}", False, "sim", (), (), rows)
         expect([played.name for played in [*by_example.played(), *by_column.played()]]).to(equal([
             "Apply a voucher to one line: short", "Apply a voucher to one line: long",
             "ICCID is rejected: too short ICCID", "ICCID is rejected: too long ICCID",
         ]))
+
+    with it("should leave a placeholder that names no column as written, never matching a column by its letters"):
+        rows = (("short", {"example": "short", "ICCID": "too short ICCID"}),)
+        lettered = ExplorerScenario("Enter Existing Sim", "ICCID is rejected: ${row.iccid.example}", False, "sim", (), (), rows)
+        expect([played.name for played in lettered.played()]).to(equal(["ICCID is rejected: ${row.iccid.example}"]))
 
     with it("should play a scenario that is no outline as itself"):
         plain = ExplorerScenario("Add Line To Cart", "Add one more line", False, "cart", ("When the Customer adds Ace",))
