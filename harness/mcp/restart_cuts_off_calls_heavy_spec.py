@@ -12,7 +12,7 @@ from pathlib import Path
 from expects import be_false, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.mcp.mcp_address import PROJECT_HEADER
+from harness.mcp.mcp_address import PROJECT_HEADER, McpAddress
 from harness.mcp.spec_support import SpecServer, UserHome
 from harness.process.process import RunningProcess
 
@@ -57,21 +57,23 @@ def _has_ended(worker: RunningProcess) -> bool:
 
 
 def _restarted_with_calls_running(spec, tool: str) -> None:
-    """Call tool, which runs a worker process for minutes, then restart the server while it runs, as a restart does
-    (``McpDaemon.restart``) but waiting only ``_WAIT_SECONDS`` for its calls."""
+    """Call tool, which runs a worker process for minutes, then restart the lane while it runs, as a repin does
+    (``McpDaemon.restart``), letting the server it replaces wait only ``_WAIT_SECONDS`` for its calls."""
     spec.user_home = UserHome()
     spec.user_home.enter()
     spec.server = SpecServer((_CALL_OUTCOMES,))
     spec.server.start()
+    spec.server.daemon.servers.restart_wait_seconds = _WAIT_SECONDS
     spec.project = tempfile.mkdtemp(prefix="cdd-cut-off-project-")
     pid_file = Path(spec.project) / "worker.pid"
     spec.outcome = {}
     connection = spec.server.held_connection({PROJECT_HEADER: spec.project})
     calling = _called_on_a_thread(connection, tool, {"pid_file": str(pid_file)}, spec.outcome)
     spec.worker = _worker_started(pid_file)
-    spec.calls_left = spec.server.daemon.address.calls_left_after_waiting(_WAIT_SECONDS)
-    spec.server.daemon.stop("restarting it")
-    spec.server.daemon.ensure()
+    # Asked of the server behind the lane's front door, as the restart asks it once the door swapped away from it.
+    behind = McpAddress(spec.server.daemon.front_door.status().back.port)
+    spec.calls_left = behind.calls_left_after_waiting(_WAIT_SECONDS)
+    spec.server.daemon.restart()
     calling.join(_JOIN_SECONDS)
     spec.worker_ended = _has_ended(spec.worker)
 
