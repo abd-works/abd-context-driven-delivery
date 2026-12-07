@@ -1047,9 +1047,18 @@ with description("a story map edited through its tools") as self:
         with it("should show the copy with an identity of its own"):
             expect(_part_named(self.shown, "Pay By Card Copy")["identity"]).not_to(equal(self.original))
 
-        with it("should let the copy be renamed by its own identity"):
+    with context("holding a story heading copied with its identity mark, the copy renamed by its own identity"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
             self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
-            expect(self.project.text(MAP_FILE)).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should write the copy with its new name"):
+            expect(self.written).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
+
+        with it("should leave the story above with its identity"):
+            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
 
     with context("holding a story heading copied with its identity mark, given identities"):
         with before.all:
