@@ -425,13 +425,18 @@ class OpenedStoryMap:
         drawing the drawings chosen beside the file again; the session's knowledge graph reads only the thin slice again,
         onto the story nodes it holds, rather than the map and every story file with it, and answers the map as it then
         holds it. Refused, putting it back, when the map read then does not hold the map edited. Saved as any other edit
-        (``save``) when the file keeps no thin slice or a part of the map carries no identity yet."""
+        (``save``) when the file keeps no thin slice or a part of the map carries no identity yet; an increment added is
+        given one first, so it is written with it."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         with self._edits:
             self._refuse_when_changed_since_shown()
+            if self._unsaved or not self.keeps_increments:
+                return self.save()
+            for increment in self._story_map.increments:
+                increment.identity = increment.identity or minted_identity(increment.semantic_type())
             taken = self._as_read(self._story_map)
-            if self._unsaved or taken.slicing is None or not self.keeps_increments:
+            if taken.slicing is None:
                 return self.save()
             changes = NodeChanges(self._parts_shown, self._story_map)
             changes.made_on_increments(self._story_map)

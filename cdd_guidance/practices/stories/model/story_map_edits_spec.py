@@ -1292,6 +1292,9 @@ with description("a story map edited through its tools") as self:
             with it("should read only the thin slice into the knowledge graph again"):
                 expect([[path.name for path in call.args[1]] for call in self.read_again.call_args_list]).to(equal([["thin-slice.md"]]))
 
+            with it("should give the new increment its identity in the thin slice, so it is removed the same way"):
+                expect(_identity_on(self.project.text(THIN_SLICE_FILE), "Retire Old Boards")).to(equal(_part_named(self.shown, "Retire Old Boards")["identity"]))
+
         with context("with an increment removed"):
             with before.all:
                 self.project = _snapshot_project()
