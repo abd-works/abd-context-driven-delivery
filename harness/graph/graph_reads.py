@@ -17,6 +17,7 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.put_off_reads import PutOffReads
+from harness.graph.put_off_save import PutOffSave
 from harness.graph.saved_graph import SavedGraphUnusable
 
 if TYPE_CHECKING:
@@ -111,6 +112,8 @@ class GraphReads:
         self._refreshed = RefreshedFiles()
         # The files calls asked the graph to read after answering (``read_later``).
         self.put_off = PutOffReads(self)
+        # The save a chat's call asked for after changing the graph in place (``changed_in_place``).
+        self.saving = PutOffSave(self)
 
     @property
     def stale_because(self) -> GraphRebuilt | None:
@@ -146,6 +149,16 @@ class GraphReads:
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
+
+    def load_saved(self, folder: Path, apart: bool) -> GraphRebuilt | None:
+        """Hold the graph saved in its JSON file for folder, unless the graph is open on folder already, then read again
+        only the files changed since it was written (``current``); why the whole working copy was read instead, when
+        the file cannot be used. A graph open on folder is made current as ``current`` makes it, read as last held while
+        another call changes it."""
+        opened = self._graph.scope.folder
+        if opened is None or opened.resolve() != folder.resolve():
+            self.open_saved(folder)
+        return self.current(apart)
 
     def load(self, force: bool, apart: bool) -> GraphLoaded:
         """Read each chosen practice from its root, with the graph's overlays: from the saved graph when it holds every
@@ -224,7 +237,7 @@ class GraphReads:
         """Make the graph hold every practice it holds read from its folder as the working copy is now, before it is
         read (CDR 0005 §3-§5): hash the files a full read reads and compare them with the graph's manifest, or the saved
         graph's when the graph holds none, then read again only the files changed, added, or removed, in one refresh
-        that saves the graph with the new manifest. Read the whole working copy again instead when the graph is stale,
+        that saves the graph with the new manifest; a graph saved by other code first runs every rule again. Read the whole working copy again instead when the graph is stale,
         the saved graph cannot be used, its graph key differs, or more than a quarter of the files changed, and answer
         why; none when only the changed files were read, or none had changed. A graph open on no folder reads nothing.
 
@@ -248,9 +261,11 @@ class GraphReads:
                 rebuilt = check.rebuilt
             if rebuilt is not None:
                 self._rebuild(rebuilt, sources, check, apart)
-            else:
-                self._read_changed(check, apart)
-            return rebuilt
+                return rebuilt
+            if check.runs_rules_again:
+                self._check_again(check, apart)
+            self._read_changed(check, apart)
+            return None
 
     def _holds_whole_read(self) -> bool:
         """Whether the graph holds the whole working copy as some current read it, with the manifest of that read and
@@ -304,6 +319,16 @@ class GraphReads:
         project = check.manifest.project
         self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, saves=True, apart=apart), check.manifest)
 
+    def _check_again(self, check: ManifestCheck, apart: bool) -> None:
+        """Run every rule again on what the graph holds, which was saved by other code: the rules that judge it may have
+        changed, while the nodes it read from files unchanged since stand as they were read. With no file changed since,
+        save it with the manifest check made, under the code now; else the refresh of those files that follows saves it."""
+        report_progress("Running the rules again: the saved graph was made by other code")
+        saves = not check.files.files_to_read
+        if saves:
+            self._graph.manifest = check.manifest
+        self._build_or_mark_stale(BuildTask(BuildStep.CHECK, saves=saves, apart=apart))
+
     def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
         it, keep files, just written, as read as they are now, so the next current reads none of them again: change
@@ -314,7 +339,23 @@ class GraphReads:
             manifest = self._graph.manifest
             if manifest is not None:
                 self._graph.manifest = manifest.read_again(files)
+            self._save_after_answer()
             return True
+
+    def _save_after_answer(self) -> None:
+        """Write the graph to its JSON file once a chat's call has answered (``saving``), or now for a call answered for
+        no chat, such as a spec's: a cdd server restarted then holds the change from the file."""
+        if answers_a_chat():
+            self.saving.add()
+            return
+        self.save_whole()
+
+    def save_whole(self) -> None:
+        """Write the graph to its JSON file with its manifest when it holds the whole working copy as read, and nothing
+        when it holds less, or may hold half a failed refresh: a restarted server trusts what the file holds."""
+        with self.changing:
+            if self._holds_whole_read():
+                self._graph.save_json()
 
     def refresh(self, paths: list[str], apart: bool) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory."""
@@ -458,6 +499,8 @@ class GraphReads:
         (*RefreshedFiles*): the graph already holds them so. An overlay whose folder is gone, as a project's renamed
         pattern folder leaves it, is no longer applied, and its folder is read again with paths, so its nodes drop."""
         graph = self._graph
+        # A graph holding the whole working copy is saved with each refresh, so a restarted server finds the files read.
+        task = BuildTask(task.step, task.saves or self._holds_whole_read(), task.checked, task.apart)
         scope = graph.scope.refreshing([*paths, *graph.applied_patterns.drop_gone()])
         if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
             return self._rebuild_stale(scope, task)

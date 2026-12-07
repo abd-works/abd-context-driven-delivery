@@ -127,12 +127,14 @@ class SessionGraph:
             return self._graph
 
     def stop_reads_put_off(self) -> None:
-        """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), so a session
-        let go of, such as a spec's project being removed, has no read left of a folder that is going."""
+        """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), and wait for
+        the save a call put off (``PutOffSave``), so a session let go of, such as a spec's project being removed, has no
+        read or write left of a folder that is going."""
         with self._practices.lock:
             graph = self._graph
         if graph is not None:
             graph.reads.put_off.stop()
+            graph.reads.saving.wait_until_saved()
 
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
@@ -166,10 +168,11 @@ class SessionGraph:
             self._placements = {}
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
-        """Make the session's graph hold its working copy as it is now before it is read (``Graph.current``): only the
-        files changed since it was read are read again. When the whole graph had to be read again, write a ``graph`` line
-        in the session log, pointing at the chat whose call read it, so a rebuild is never silent, and answer why."""
-        rebuilt = self.graph.current(call)
+        """Make the session's graph hold its working copy as it is now before it is read (``Graph.load_json``): held from
+        the JSON file it was saved in, as after a restart of the cdd server, with only the files changed since it was
+        read read again. When the whole graph had to be read again, write a ``graph`` line in the session log, pointing
+        at the chat whose call read it, so a rebuild is never silent, and answer why."""
+        rebuilt = self.graph.load_json(self._session.work_root, call)
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt

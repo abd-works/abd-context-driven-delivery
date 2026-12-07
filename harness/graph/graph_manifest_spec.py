@@ -421,7 +421,7 @@ with description("the code a graph is made with"):
                 _write(self.page, "export const Page = () => null;\n")
 
             with it("should keep the saved graph, since no build reads a page"):
-                expect(_practice_key(self.code).differences_from(self.saved)).to(be_empty)
+                expect(_practice_key(self.code).code_differs_from(self.saved)).to(be_false)
 
         with context("that its web app was built again"):
             with before.all:
@@ -431,7 +431,7 @@ with description("the code a graph is made with"):
                 _write(self.built, "bundle 1\n")
 
             with it("should keep the saved graph, since no build reads a bundle"):
-                expect(_practice_key(self.code).differences_from(self.saved)).to(be_empty)
+                expect(_practice_key(self.code).code_differs_from(self.saved)).to(be_false)
 
         with context("that only code its story test examples import changed"):
             with before.all:
@@ -441,7 +441,7 @@ with description("the code a graph is made with"):
                 _write(self.session_files, "FILES = 1\n")
 
             with it("should keep the saved graph, since no build runs the examples"):
-                expect(_practice_key(self.code).differences_from(self.saved)).to(be_empty)
+                expect(_practice_key(self.code).code_differs_from(self.saved)).to(be_false)
 
         with context("that its reading changed"):
             with before.all:
@@ -450,8 +450,8 @@ with description("the code a graph is made with"):
             with after.all:
                 _write(self.reading, "class Reading:\n    pass\n")
 
-            with it("should rebuild the graph, saying it was made by other code"):
-                expect(_practice_key(self.code).differences_from(self.saved)).to(equal(["the saved graph was made by other code"]))
+            with it("should say the graph was made by other code"):
+                expect(_practice_key(self.code).code_differs_from(self.saved)).to(be_true)
 
     with context("of a graph's practices, patterns and supplements"):
         with before.all:
@@ -507,8 +507,11 @@ with description("a graph key"):
             expect(_graph_key().differences_from(_graph_key(shape=7))).to(equal(["the saved graph is in shape 7, not 8"]))
 
     with context("compared with a key made by other code"):
+        with it("should give no reason to make the graph again, since a restart after new code reads only the files changed"):
+            expect(_graph_key().differences_from(_graph_key(code="code-0"))).to(be_empty)
+
         with it("should say the graph was made by other code"):
-            expect(_graph_key().differences_from(_graph_key(code="code-0"))).to(equal(["the saved graph was made by other code"]))
+            expect(_graph_key().code_differs_from(_graph_key(code="code-0"))).to(be_true)
 
     with context("compared with a key that read a practice from another folder"):
         with it("should name the practice and both folders"):
@@ -574,19 +577,43 @@ with description("a graph manifest"):
             self.project = _project()
             _write(self.project / "src" / "cart.py", "class Cart:\n    pass\n")
             manifest = GraphManifest.made(self.project, _graph_key(), _files(self.project))
-            self.found = manifest.check(_graph_key(code="code-2"), _files(self.project))
+            self.found = manifest.check(_graph_key(shape=9), _files(self.project))
 
         with after.all:
             shutil.rmtree(self.project, ignore_errors=True)
 
         with it("should give the reason to make the graph again"):
-            expect(self.found.rebuilt.reason).to(equal("the saved graph was made by other code"))
+            expect(self.found.rebuilt.reason).to(equal("the saved graph is in shape 8, not 9"))
 
         with it("should say the whole graph is made again"):
             expect(self.found.needs_rebuild).to(be_true)
 
         with it("should check no file"):
             expect(self.found.files).to(be_none)
+
+    with context("checked with a graph key of other code"):
+        with before.all:
+            self.project = _project()
+            for name in ("cart", "shelf", "basket", "crate"):
+                _write(self.project / "src" / f"{name}.py", f"class {name.title()}:\n    pass\n")
+            manifest = GraphManifest.made(self.project, _graph_key(), _files(self.project))
+            _write(self.project / "src" / "till.py", "class Till:\n    pass\n")
+            self.found = manifest.check(_graph_key(code="code-2"), _files(self.project))
+
+        with after.all:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should not make the whole graph again"):
+            expect(self.found.needs_rebuild).to(be_false)
+
+        with it("should find only the files changed since to read again"):
+            expect(self.found.files.files_to_read).to(equal(["src/till.py"]))
+
+        with it("should say the rules run again, since the code that judges the graph changed"):
+            expect(self.found.runs_rules_again).to(be_true)
+
+        with it("should keep the manifest under the key of the code now"):
+            expect(self.found.manifest.graph_key.code).to(equal("code-2"))
 
     with context("of four files"):
         with before.each:

@@ -14,6 +14,7 @@ from pathlib import Path
 from expects import be_below, be_none, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask, GraphBuildFailed
 from harness.graph.graph_manifest import content_hash
@@ -198,6 +199,54 @@ with description("a graph made current before it is read"):
         with it("should run one refresh naming that file, since the graph read it as the action wrote it"):
             expect([run.named for run in self.build.runs]).to(equal([["src/item_4.py"]]))
 
+    with context("read whole, then refreshed with a file an action wrote"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder)
+            _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
+            self.graph.refresh([str(self.folder / "src" / "item_4.py")])
+
+        with it("should save the graph with the refresh, so a restarted server finds the file read"):
+            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_4.py"], True)]))
+
+    with context("narrowed to the files being edited, then refreshed with one of them"):
+
+        with before.each:
+            self.graph, self.build = _opened(self.folder)
+            self.graph.load_files(str(self.folder), ["clean_engineering"], ["src/item_0.py"])
+            self.build.runs.clear()
+            self.graph.refresh([str(self.folder / "src" / "item_0.py")])
+
+        with it("should not save the graph, which holds only part of the working copy"):
+            expect([run.saves for run in self.build.runs]).to(equal([False]))
+
+    with context("read whole, then changed in place of reading again a file a call wrote"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder)
+            self.written = self.folder / "src" / "item_7.py"
+            _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
+            self.graph.reads.changed_in_place([self.written], lambda: True)
+            self.graph.reads.saving.wait_until_saved()
+            self.saved = SavedGraph.from_document(json.loads((self.folder / ".context" / "graph.json").read_text(encoding="utf-8")))
+
+        with it("should save the graph, keeping the file as written, so a restarted server does not read it again"):
+            expect(self.saved.manifest.file_key.state_of("src/item_7.py").content_hash).to(equal(content_hash(self.written)))
+
+    with context("read whole, then changed in place by a chat's call"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder)
+            self.written = self.folder / "src" / "item_7.py"
+            _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
+            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                self.graph.reads.changed_in_place([self.written], lambda: True)
+            self.graph.reads.saving.wait_until_saved()
+            self.saved = SavedGraph.from_document(json.loads((self.folder / ".context" / "graph.json").read_text(encoding="utf-8")))
+
+        with it("should save the graph after the call answers, keeping the file as written"):
+            expect(self.saved.manifest.file_key.state_of("src/item_7.py").content_hash).to(equal(content_hash(self.written)))
+
     with context("read whole, with more than a quarter of its files changed since"):
 
         with before.each:
@@ -267,11 +316,29 @@ with description("a graph made current before it is read"):
             self.graph, self.build = _opened(self.folder)
             self.rebuilt = self.graph.current()
 
-        with it("should rebuild the whole graph, saying it was made by other code"):
-            expect(self.rebuilt).to(equal(GraphRebuilt("the saved graph was made by other code")))
+        with it("should answer that nothing was rebuilt"):
+            expect(self.rebuilt).to(be_none)
 
-        with it("should read the whole working copy once and save it"):
-            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.READ, None, True)]))
+        with it("should read no file, running its rules again with the code now and saving it"):
+            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.CHECK, None, True)]))
+
+        with it("should save it under the key of the code now"):
+            expect(self.build.runs[0].manifest.graph_key.code).to(equal(GraphSources(self.graph).key.code))
+
+        with context("and one file changed since"):
+
+            with before.each:
+                _saved_read_whole(self.folder)
+                saved = self.folder / ".context" / "graph.json"
+                document = json.loads(saved.read_text(encoding="utf-8"))
+                document["manifest"]["graph"]["code"] = "other code"
+                saved.write_text(json.dumps(document), encoding="utf-8")
+                _write(self.folder, "src/item_6.py", "class Item6:\n    total = 0\n")
+                self.graph, self.build = _opened(self.folder)
+                self.rebuilt = self.graph.current()
+
+            with it("should run every rule again, then read again only that file and save the graph"):
+                expect([(run.step, run.saves) for run in self.build.runs]).to(equal([(BuildStep.CHECK, False), (BuildStep.REFRESH, True)]))
 
     with context("opened on a folder whose graph was saved with no manifest"):
 

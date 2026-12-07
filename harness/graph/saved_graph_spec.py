@@ -187,8 +187,8 @@ with description("a saved graph"):
             self.unreadable.write_text("{ not json", encoding="utf-8")
             self.file = SavedGraphFile(self.root / "not-json", lambda message: None)
 
-        with it("should refuse to be read, saying it cannot be read"):
-            expect(self.file.read).to(raise_error(SavedGraphUnusable, contain("the saved graph cannot be read")))
+        with it("should refuse to be read, naming the file that cannot be read"):
+            expect(self.file.read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph {self.unreadable} cannot be read")))
 
         with it("should be written over by the next save, which holds the graph made from the folder"):
             self.file.save(SavedGraph.from_graph(self.graph))
@@ -228,9 +228,13 @@ with description("a saved graph"):
         with it("should answer the saved graph made under the same key"):
             expect(self.kept.kept_for(self.key).manifest.graph_key.code).to(equal("code"))
 
-        with it("should refuse a graph made by other code, saying so"):
+        with it("should answer a graph made by other code, whose files changed since are read again"):
             other = GraphKey(SAVED_SHAPE_VERSION, "other code", {"clean_engineering": self.root.as_posix()}, [])
-            expect(lambda: self.kept.kept_for(other)).to(raise_error(SavedGraphUnusable, contain("the saved graph was made by other code")))
+            expect(self.kept.kept_for(other).manifest.graph_key.code).to(equal("code"))
+
+        with it("should refuse a graph saved in another shape, saying so"):
+            other = GraphKey(SAVED_SHAPE_VERSION + 1, "code", {"clean_engineering": self.root.as_posix()}, [])
+            expect(lambda: self.kept.kept_for(other)).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape {SAVED_SHAPE_VERSION}")))
 
         with it("should refuse a graph saved with no manifest, saying so"):
             expect(lambda: self.unkept.kept_for(self.key)).to(raise_error(SavedGraphUnusable, contain("the saved graph keeps no manifest of the files it was made from")))

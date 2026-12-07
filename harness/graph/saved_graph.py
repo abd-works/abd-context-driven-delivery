@@ -585,7 +585,7 @@ class SavedGraphFile:
         try:
             return SavedGraph.from_document(self._file.read(), str(self.path))
         except JsonFileUnreadable as unreadable:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph cannot be read: {unreadable.cause}")) from unreadable
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable.cause}")) from unreadable
         except SavedGraphOutdated as outdated:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
         except GraphManifestUnreadable as unreadable:

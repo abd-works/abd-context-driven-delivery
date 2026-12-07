@@ -2,7 +2,8 @@
 never disagree (CDR 0005 §2): the graph key, the file key, and the git key.
 
 - The **graph key** names the saved shape, a fingerprint of the code that made the graph, each practice with the folder
-  it was read from, and the pattern overlays applied. Any difference means the whole graph is made again, and says why.
+  it was read from, and the pattern overlays applied. Any difference but the code's means the whole graph is made again,
+  and says why; a graph made by other code is kept, and its rules run again.
 - The **file key** keeps, for every file a full read of the graph reads (each practice's ``candidate_files``), its path
   from the project, its size, its modification time in nanoseconds, and a blake2b-128 hash of its bytes.
 - The **git key** keeps the hashes of the checkout's ``HEAD`` and ``index``, and the commit HEAD names, so a checkout,
@@ -316,7 +317,10 @@ def _read_from(root: Path, folders: list[Path]) -> str:
 class GraphKey:
     """What makes a saved graph the graph this code would make: the shape it was saved in, the
     fingerprint of the code that made it, each practice by key with the folder it was read from, and the overlays
-    applied. A key that differs gives the reasons the whole graph is made again."""
+    applied. A key whose shape, practices, roots or overlays differ gives the reasons the whole graph is made again; one
+    made by other code does not, since a cdd server restarted on new code holds the saved graph, reads again only the
+    files changed since and runs every rule again (``code_differs_from``): a reader change every saved node must meet
+    raises the saved shape instead."""
 
     def __init__(self, shape: int, code: str, practices: dict[str, str], overlays: list[str]) -> None:
         self.shape = shape
@@ -346,8 +350,6 @@ class GraphKey:
         reasons = []
         if saved.shape != self.shape:
             reasons.append(f"the saved graph is in shape {saved.shape}, not {self.shape}")
-        if saved.code != self.code:
-            reasons.append("the saved graph was made by other code")
         if set(saved.practices) != set(self.practices):
             reasons.append(f"the saved graph holds {self._listed(sorted(saved.practices), 'practice')}, not {self._listed(sorted(self.practices), 'practice')}")
         reasons.extend(
@@ -359,19 +361,25 @@ class GraphKey:
             reasons.append(f"the saved graph applied {self._listed(saved.overlays, 'overlay')}, not {self._listed(self.overlays, 'overlay')}")
         return reasons
 
+    def code_differs_from(self, saved: GraphKey) -> bool:
+        """Whether the graph saved under saved was made by other code than this key's, so its rules run again."""
+        return saved.code != self.code
+
     def _listed(self, names: list[str], kind: str) -> str:
         return ", ".join(names) if names else f"no {kind}"
 
 
 class ManifestCheck:
     """What a check of a manifest found: why the whole graph is made again (``rebuilt``), when it is; the files changed,
-    added and removed, unless the graph keys differ and no file was checked; and the manifest as the files are now, which
-    the graph saves once it has read them."""
+    added and removed, unless the graph keys differ and no file was checked; the manifest as the files are now, which
+    the graph saves once it has read them; and whether every rule runs again (``runs_rules_again``), as it does on a
+    graph made by other code."""
 
-    def __init__(self, rebuilt: GraphRebuilt | None, files: FileCheck | None, manifest: GraphManifest | None) -> None:
+    def __init__(self, rebuilt: GraphRebuilt | None, files: FileCheck | None, manifest: GraphManifest | None, runs_rules_again: bool = False) -> None:
         self.rebuilt = rebuilt
         self.files = files
         self.manifest = manifest
+        self.runs_rules_again = runs_rules_again
 
     @property
     def needs_rebuild(self) -> bool:
@@ -429,7 +437,8 @@ class GraphManifest:
         git_key = GitKey.of_checkout(self.project)
         every = not self._hashed_since_open or git_key != self.git_key
         found = self.file_key.checked(files, every)
-        return ManifestCheck(self._rebuilt_for(found), found, GraphManifest(self.project, graph_key, found.key, git_key, True))
+        manifest = GraphManifest(self.project, graph_key, found.key, git_key, True)
+        return ManifestCheck(self._rebuilt_for(found), found, manifest, graph_key.code_differs_from(self.graph_key))
 
     def _rebuilt_for(self, found: FileCheck) -> GraphRebuilt | None:
         """A whole rebuild when more than a quarter of the files the graph reads now changed, were added or were
