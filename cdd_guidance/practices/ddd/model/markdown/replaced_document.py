@@ -6,14 +6,14 @@ heading, a note, an invariant, the fields of an integration, the events, a call 
 hands the markdown adapter the file as it is before the render (`RenderedFile.previous`), or, with no file there, the
 document the drawing keeps hidden (`KeepsDocumentInDrawing`), and the adapter asks that
 file, read as the map it was, to give those words to everything still on the map: the node carrying the same identity,
-whatever the drawing names it, else the node of the same name, which takes the file's identity (``SameNodes``). What the drawing
+whatever the drawing names it, else the node at the same place under the same parent, which takes the file's identity (``SameNodes``). What the drawing
 does hold is the drawing's: a context, a class, a member or an arrow removed from it stays removed.
 """
 
 from __future__ import annotations
 
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap, Integration
-from harness.graph.same_nodes import SameNodes
+from harness.graph.same_nodes import SameNodes, tree_places
 
 
 class ReplacedDocument:
@@ -39,17 +39,18 @@ class ReplacedDocument:
         read.opening = read.opening or list(replaced.opening)
         read.description = read.description or list(replaced.description)
         read.rules_between_contexts = read.rules_between_contexts or replaced.rules_between_contexts
-        held = SameNodes(replaced.every_context)
-        for context in read.every_context:
-            if (was := held.of(context)) is not None:
+        contexts, places = tree_places(replaced.contexts, lambda context: context.contexts)
+        held = SameNodes(contexts, places)
+        for context, place in zip(*tree_places(read.contexts, lambda context: context.contexts)):
+            if (was := held.of(context, place)) is not None:
                 self._give_context(was, context)
 
     def _give_context(self, was: BoundedContext, context: BoundedContext) -> None:
         """The context's sentence, notes, module, and group notes, then each of its aggregates' words."""
         context.take_words_from(was)
         held = SameNodes(was.aggregates)
-        for aggregate in context.aggregates:
-            if (earlier := held.of(aggregate)) is not None:
+        for place, aggregate in enumerate(context.aggregates):
+            if (earlier := held.of(aggregate, place)) is not None:
                 _ReplacedAggregate(self, earlier, aggregate).give_its_words()
 
     def same_target(self, was: Integration, drawn: Integration) -> bool:

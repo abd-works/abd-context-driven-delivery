@@ -34,7 +34,7 @@ def guideline_name(toolset_class: type) -> str:
     return str(getattr(toolset_class, "pattern", "") or "").strip()
 
 
-class GuidelineUnloadable(Exception):
+class GuidelineUnloadable(Exception):  # id:cl-fonopw
     """A guideline in a project's guidelines folder whose module cannot be imported, such as one with a syntax error. It
     names the module's file, so the person sees which project and which guideline to repair."""
 
@@ -66,7 +66,7 @@ class GuidelineNotFound:
         return f"{self.config_path} lists the guideline {self.name}, which CDD does not have; correct or remove it"
 
 
-class GuidelinesFolder:
+class GuidelinesFolder:  # id:cl-9alvll
     """The folder a project keeps its own guidelines in, each a subfolder laid out like a pattern CDD ships
     (``<name>/<name>.py`` defining the class whose ``pattern`` is ``name``, ``<name>.md``, ``practices/``,
     ``templates/``). The folder is imported as a package of its own, named from its path, so two projects' guidelines
@@ -137,7 +137,7 @@ class GuidelinesFolder:
         return self.package
 
 
-class ProjectGuidelines:
+class ProjectGuidelines:  # id:cl-6m0app
     """The guidelines one project works with, as its ``.context/config.json`` says: ``guidelines`` lists the ones it
     uses, and ``guidelines_folder`` names a folder of the project holding guidelines of its own. Each listed guideline
     is read from that folder when the project keeps it there, else from CDD's; one the list leaves out is used nowhere,

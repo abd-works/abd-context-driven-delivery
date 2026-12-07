@@ -14,7 +14,7 @@ from harness.mcp.mcp_annotations import mcp
 
 @language_adapter(language="typescript")
 @agent_toolset
-class ServerHealth:
+class ServerHealth:  # id:cl-r5z57v
     """Report the parts of CDD that run outside this MCP host, so a person can see what is up without opening a terminal."""
 
     # The server health band reads this after every cdd call and every prompt, so its tool stays out of the session log.

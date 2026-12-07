@@ -83,7 +83,7 @@ Dependencies on other aggregates are properties held by identity, `<< associatio
 + {{field}}: {{Type}}
 
 Integrations:
-  - → {{OtherContext}} · {{OtherAggregate}} · {{OtherRoot}} (by {{IdType}})
+  - → [{{OtherContext}} · {{OtherAggregate}} · {{OtherRoot}}](#{{other aggregate heading anchor}}) (by {{IdType}})
     pattern: {{Shared Kernel | Customer/Supplier | Conformist | Anticorruption Layer | Open Host / Published Language | Separate Ways}}
     crosses: {{what crosses}}
     integration: {{the operation above that makes the call}}

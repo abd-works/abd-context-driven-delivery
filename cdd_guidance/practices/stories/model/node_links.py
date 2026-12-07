@@ -12,7 +12,7 @@ from harness.guidance.link_target import LinkTarget
 
 
 @dataclass(frozen=True)
-class NodeLinks:
+class NodeLinks:  # id:cl-48gu0j
     """The links a part's node gives it: its entry in the story map it was read from (``entry``), a story's own file,
     or the heading that names it in a file holding others, else its story test in code (``file``), and each screen the
     story is shown on with the prototype that screen is kept in (``screens``). A part no node made has none."""

@@ -85,7 +85,7 @@ def lines_of(world, name: str) -> list[tuple[str, int, int]]:
 # --- Switch Files App To Graph View -------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Switch Files App To Graph View", "The graph view shows the practice trees of the listed files")
+@shared_stories.scenario("Switch Files App To Graph View", "The graph view shows the practice trees of the listed files")  # id:st-7jtwfl id:sc-eo19y1
 def _(s):
     @s.given("the Files app lists checkout-flow's Stories and Clean Engineering files")
     def _(world):
@@ -103,7 +103,7 @@ def _(s):
 # --- Read Story Map Into Stories Tree -----------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "The Stories tree holds the project's story map")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "The Stories tree holds the project's story map")  # id:st-a3qaea id:sc-2m2qhe
 def _(s):
     @s.given("the project's .context holds checkout-flow's story map, and an old story map is left in harness/.context/stories")
     def _(world):
@@ -118,7 +118,7 @@ def _(s):
         expect(("Delete Ticket" in world.names, "Run Old Layout" in world.names)).to(equal((True, False)))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "The Stories tree holds a story listed only by its story test in code")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "The Stories tree holds a story listed only by its story test in code")  # id:st-a3qaea id:sc-ebb9az
 def _(s):
     @s.given("the Files app lists only the code formats, so of the Stories files only Delete Ticket's and Restore Ticket's story tests")
     def _(world):
@@ -139,7 +139,7 @@ def _(s):
         expect("Restore Ticket" in world.names).to(equal(True))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with a code story test keeps every epic of the map")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with a code story test keeps every epic of the map")  # id:st-a3qaea id:sc-jb896t
 def _(s):
     @s.given("checkout-flow's story map holds Manage Tickets and Plan Releases, with Plan Releases' story Cut Release")
     def _(world):
@@ -168,7 +168,7 @@ def _(s):
         expect((names_above(world, "Restore Ticket", world.listed), world.names.count("Restore Ticket"))).to(equal((["stories", "Manage Tickets", "Remove Tickets"], 1)))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed in markdown and drawio is read once, from its markdown")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed in markdown and drawio is read once, from its markdown")  # id:st-a3qaea id:sc-sd6uh3
 def _(s):
     @s.given("the Files app lists checkout-flow's story map in markdown and in drawio")
     def _(world):
@@ -184,7 +184,7 @@ def _(s):
         expect((world.names.count("Delete Ticket"), "Manage Tickets In Drawio" in world.names)).to(equal((1, False)))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "The Stories tree holds a story's scenarios listed in markdown")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "The Stories tree holds a story's scenarios listed in markdown")  # id:st-a3qaea id:sc-fvylh4
 def _(s):
     @s.given("the Files app lists only the markdown formats: checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -199,7 +199,7 @@ def _(s):
         expect(world.names).to(contain("Delete Ticket", "a ticket is deleted", "given a ticket on the board"))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with only markdown chosen holds no scenario only code holds")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with only markdown chosen holds no scenario only code holds")  # id:st-a3qaea id:sc-itphfl
 def _(s):
     @s.given("the Files app chooses only the markdown formats and lists checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -219,7 +219,7 @@ def _(s):
         expect([name for name in CODE_ONLY_SCENARIOS if name in world.names]).to(equal([]))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with only the diagram chosen holds the map alone")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with only the diagram chosen holds the map alone")  # id:st-a3qaea id:sc-5azgvp
 def _(s):
     @s.given("checkout-flow's story map is drawn in drawio beside its markdown")
     def _(world):
@@ -243,7 +243,7 @@ def _(s):
         expect([name for name in ("a ticket is deleted", *CODE_ONLY_SCENARIOS) if name in world.names]).to(equal([]))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with code chosen holds its scenarios and its story tests")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story map listed with code chosen holds its scenarios and its story tests")  # id:st-a3qaea id:sc-uc9fbg
 def _(s):
     @s.given("the Files app chooses the markdown and code formats and lists checkout-flow's story map, Delete Ticket's scenarios and its story tests in code")
     def _(world):
@@ -261,7 +261,7 @@ def _(s):
         expect(world.names).to(contain("Delete Ticket", "a ticket is deleted", *CODE_ONLY_SCENARIOS))
 
 
-@shared_stories.scenario("Read Story Map Into Stories Tree", "A story listed only by its story map holds its scenarios")
+@shared_stories.scenario("Read Story Map Into Stories Tree", "A story listed only by its story map holds its scenarios")  # id:st-a3qaea id:sc-62ywuw
 def _(s):
     @s.given("the Files app lists only checkout-flow's story map, .context/story-map.md")
     def _(world):
@@ -283,7 +283,7 @@ def _(s):
 # --- Filter Graph Like The File List ------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Filter Graph Like The File List", "The Changed button keeps only the nodes of changed files")
+@shared_stories.scenario("Filter Graph Like The File List", "The Changed button keeps only the nodes of changed files")  # id:st-vy5r3e id:sc-k5gyj0
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with Clean Engineering on")
     def _(world):
@@ -301,7 +301,7 @@ def _(s):
 # --- Open Several Files From Graph Nodes --------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")  # id:st-fofrnf id:sc-15dd0v
 def _(s):
     @s.given("the Files app shows checkout-flow's graph")
     def _(world):
@@ -316,7 +316,7 @@ def _(s):
         expect(world.lines).to(equal([(TICKET_CODE, 2, 3)]))
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")  # id:st-fofrnf id:sc-tompty
 def _(s):
     @s.given("the Files app shows checkout-flow's graph")
     def _(world):
@@ -339,7 +339,7 @@ def shared_story_lines(world, name: str) -> list[tuple[str, int, int]]:
 # --- Open Story Test Lines From Graph Nodes -----------------------------------------------------------------------
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a scenario in a Python story test spans its whole function")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a scenario in a Python story test spans its whole function")  # id:st-ya7ijb id:sc-ew7ksq
 def _(s):
     @s.given("the Files app shows the Stories tree of Remove Tickets' shared story test")
     def _(world):
@@ -354,7 +354,7 @@ def _(s):
         expect(world.lines).to(equal([(SHARED_STORY, 7, 15)]))
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step in a Python story test spans its whole function")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step in a Python story test spans its whole function")  # id:st-ya7ijb id:sc-b82e3x
 def _(s):
     @s.given("the Files app shows the Stories tree of Remove Tickets' shared story test")
     def _(world):
@@ -369,7 +369,7 @@ def _(s):
         expect(world.lines).to(equal([(SHARED_STORY, 9, 11)]))
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a scenario opens only its own lines, not the examples module its example comes from")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a scenario opens only its own lines, not the examples module its example comes from")  # id:st-ya7ijb id:sc-wtg4hn
 def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's story test, whose Then observes CHECKOUT_TICKET from the examples module")
     def _(world):
@@ -385,7 +385,7 @@ def _(s):
         expect(world.lines).to(equal([(STEP_STORY, 7, 19)]))
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step whose words its scenario's name holds opens only the step's function")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step whose words its scenario's name holds opens only the step's function")  # id:st-ya7ijb id:sc-pxs3tl
 def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's story test, whose scenario a ticket on the board is deleted holds the words of its Given a ticket on the board")
     def _(world):
@@ -401,7 +401,7 @@ def _(s):
         expect(world.lines).to(equal([(STEP_STORY, STEP_STORY_GIVEN_LINE, STEP_STORY_GIVEN_LINE + 2)]))
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a story in a Python story test spans its scenarios")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a story in a Python story test spans its scenarios")  # id:st-ya7ijb id:sc-l7qovj
 def _(s):
     @s.given("the Files app shows the Stories tree of Remove Tickets' shared story test")
     def _(world):
@@ -416,7 +416,7 @@ def _(s):
         expect(world.lines).to(equal([(SHARED_STORY, 7, 22)]))
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step opens its scenarios file at the step's line")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step opens its scenarios file at the step's line")  # id:st-ya7ijb id:sc-70tz95
 def _(s):
     @s.given("the Files app shows the Stories tree of checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -442,7 +442,7 @@ def story_map_lines(world, name: str) -> list[tuple[str, int, int]]:
     return [(found["path"], found["start_line"], found["end_line"]) for found in ranges]
 
 
-@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a story map story opens its scenarios file too")
+@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a story map story opens its scenarios file too")  # id:st-uedp4x id:sc-7ffph9
 def _(s):
     @s.given("the Files app shows the Stories tree of checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -457,7 +457,7 @@ def _(s):
         expect(world.lines).to(equal([(STORY_MAP, STORY_MAP_DELETE_LINE, STORY_MAP_DELETE_LINE), (SCENARIOS, SCENARIOS_STORY_LINE, SCENARIOS_THEN_LINE)]))
 
 
-@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a story map sub-epic opens its scenarios file from its heading")
+@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a story map sub-epic opens its scenarios file from its heading")  # id:st-uedp4x id:sc-3nd2ys
 def _(s):
     @s.given("the Files app shows the Stories tree of checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -473,7 +473,7 @@ def _(s):
         expect(scenarios).to(equal([(SCENARIOS, 1, SCENARIOS_THEN_LINE)]))
 
 
-@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a markdown scenario spans its heading through its last step")
+@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a markdown scenario spans its heading through its last step")  # id:st-uedp4x id:sc-k0j34l
 def _(s):
     @s.given("the Files app shows the Stories tree of checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -492,7 +492,7 @@ def _(s):
 REOPEN_LISTED = [STORY_MAP, EXAMPLES_SCENARIOS]
 
 
-@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a markdown story's second scenario spans its own lines, not the examples the story declares")
+@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a markdown story's second scenario spans its own lines, not the examples the story declares")  # id:st-uedp4x id:sc-98qiav
 def _(s):
     @s.given("the Files app shows the Stories tree of Reopen Ticket's scenarios, whose Examples table both of its scenarios use")
     def _(world):
@@ -554,7 +554,7 @@ def missing_of(world, path: str) -> list[tuple[int, str]]:
     return [(callout["line"], callout["missing"]) for callout in found if callout["missing"]]
 
 
-@shared_stories.scenario("Open Linked Sections In Place", "A story map story opens its scenarios in place")
+@shared_stories.scenario("Open Linked Sections In Place", "A story map story opens its scenarios in place")  # id:st-ht4x9d id:sc-9vn27g
 def _(s):
     @s.given("checkout-flow's story map links Delete Ticket to the Story: Delete Ticket heading of its scenarios")
     def _(world):
@@ -569,7 +569,7 @@ def _(s):
         expect(world.callouts).to(equal([(STORY_MAP_DELETE_LINE, SCENARIOS, SCENARIOS_STORY_LINE, SCENARIOS_THEN_LINE)]))
 
 
-@shared_stories.scenario("Open Linked Sections In Place", "A scenario's domain term opens its class in the markdown model")
+@shared_stories.scenario("Open Linked Sections In Place", "A scenario's domain term opens its class in the markdown model")  # id:st-ht4x9d id:sc-ix84p2
 def _(s):
     @s.given("Delete Ticket's Then links the board to the Board section of the kanban's class model")
     def _(world):
@@ -584,7 +584,7 @@ def _(s):
         expect([callout for callout in world.callouts if callout[0] == SCENARIOS_THEN_LINE]).to(equal([(SCENARIOS_THEN_LINE, KANBAN_MODEL, 3, 5)]))
 
 
-@shared_stories.scenario("Open Linked Sections In Place", "A link to a whole file opens the file in place")
+@shared_stories.scenario("Open Linked Sections In Place", "A link to a whole file opens the file in place")  # id:st-ht4x9d id:sc-9ina3r
 def _(s):
     @s.given("Delete Ticket's Given links the ticket to space/kanban/ticket.py, naming no heading")
     def _(world):
@@ -599,7 +599,7 @@ def _(s):
         expect([callout for callout in world.callouts if callout[0] == SCENARIOS_GIVEN_LINE]).to(equal([(SCENARIOS_GIVEN_LINE, TICKET_CODE, 1, 9)]))
 
 
-@shared_stories.scenario("Open Linked Sections In Place", "A link to a heading that holds a link opens the heading's section")
+@shared_stories.scenario("Open Linked Sections In Place", "A link to a heading that holds a link opens the heading's section")  # id:st-ht4x9d id:sc-2f5etb
 def _(s):
     @s.given("a story map's heading for Delete Ticket holds a link to its scenarios, and a markdown file links to that heading")
     def _(world):
@@ -616,7 +616,7 @@ def _(s):
         expect(world.callouts).to(equal([(1, HEADED_MAP, 3, 5)]))
 
 
-@shared_stories.scenario("Open Linked Sections In Place", "A link to a heading or a file not there says what is not there")
+@shared_stories.scenario("Open Linked Sections In Place", "A link to a heading or a file not there says what is not there")  # id:st-ht4x9d id:sc-pidgx5
 def _(s):
     @s.given("a markdown file links to a heading its target does not have, and to a file not there")
     def _(world):
@@ -632,7 +632,7 @@ def _(s):
         expect(world.missing).to(equal([(3, f"{KANBAN_MODEL} has no heading #no-such-heading"), (4, "nowhere/gone.md is not there")]))
 
 
-@shared_stories.scenario("Open Linked Sections In Place", "A story test in code opens the domain term a step links")
+@shared_stories.scenario("Open Linked Sections In Place", "A story test in code opens the domain term a step links")  # id:st-ht4x9d id:sc-quwglh
 def _(s):
     @s.given("a Python story test's Given links the board to the Board section of the kanban's class model, its When calls handlers[name](event), and its last line reads # Model: with the model's path")
     def _(world):
@@ -672,7 +672,7 @@ def related_under(world, step: str, kind: str, paths: list[str] = STEP_LISTED) -
     return [node_sent(child)["name"] for child in related_entries(world, step, kind, paths)]
 
 
-@shared_stories.scenario("Follow Story Steps To Code", "A step in a Python story test invokes only the code it tests, never the test's own functions")
+@shared_stories.scenario("Follow Story Steps To Code", "A step in a Python story test invokes only the code it tests, never the test's own functions")  # id:st-ckycct id:sc-doq0ew
 def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's Python shared story test, whose Given calls its seed ticket_on_board, whose When calls Ticket.delete, and whose Then calls the file's own helper ticket_left")
     def _(world):
@@ -693,7 +693,7 @@ def _(s):
         expect((world.given, world.then)).to(equal(([], [])))
 
 
-@shared_stories.scenario("Follow Story Steps To Code", "Selecting an operation a step invokes opens just that operation")
+@shared_stories.scenario("Follow Story Steps To Code", "Selecting an operation a step invokes opens just that operation")  # id:st-ckycct id:sc-ibfoxj
 def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's Python shared story test, its When opened to the invokes group holding delete")
     def _(world):
@@ -711,7 +711,7 @@ def _(s):
         expect(world.lines).to(equal([(TICKET_CODE, 8, 9)]))
 
 
-@shared_stories.scenario("Follow Story Steps To Code", "Selecting an example a step observes opens its definition")
+@shared_stories.scenario("Follow Story Steps To Code", "Selecting an example a step observes opens its definition")  # id:st-ckycct id:sc-ycdzzl
 def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET, imported from ticket_story_examples.py")
     def _(world):
@@ -728,7 +728,7 @@ def _(s):
         expect(world.lines).to(equal([(TICKET_EXAMPLES, TICKET_EXAMPLES_CONSTANT_LINE, TICKET_EXAMPLES_CONSTANT_LINE)]))
 
 
-@shared_stories.scenario("Follow Story Steps To Code", "A story test's callouts sit on the step that invokes them")
+@shared_stories.scenario("Follow Story Steps To Code", "A story test's callouts sit on the step that invokes them")  # id:st-ckycct id:sc-edq4tx
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose docstring names the class Ticket")
     def _(world):
@@ -745,7 +745,7 @@ def _(s):
         expect(found).to(equal([(STEP_STORY_WHEN_CALL_LINE, "Ticket.delete", TICKET_CODE)]))
 
 
-@shared_stories.scenario("Follow Story Steps To Code", "A step in a with-block Python story test invokes the operation its block calls")
+@shared_stories.scenario("Follow Story Steps To Code", "A step in a with-block Python story test invokes the operation its block calls")  # id:st-ckycct id:sc-a1ml09
 def _(s):
     @s.given("the Files app shows the Stories tree of Archive Ticket's Python story test, whose `with when` block calls Ticket.delete on an object it holds")
     def _(world):
@@ -760,7 +760,7 @@ def _(s):
         expect(world.when).to(equal(["delete"]))
 
 
-@shared_stories.scenario("Follow Story Steps To Code", "A step's invokes are not judged while the session reads no Clean Engineering")
+@shared_stories.scenario("Follow Story Steps To Code", "A step's invokes are not judged while the session reads no Clean Engineering")  # id:st-ckycct id:sc-53q4xp
 def _(s):
     @s.given("checkout-flow works with Clean Engineering off, and Archive Ticket's Python story test's `with when` block calls Ticket.delete")
     def _(world):
@@ -779,7 +779,7 @@ def _(s):
 # --- Show Rules Story Tests Break ---------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Show Rules Story Tests Break", "A markdown When is not asked to invoke code before a realization names it")
+@shared_stories.scenario("Show Rules Story Tests Break", "A markdown When is not asked to invoke code before a realization names it")  # id:st-lyld5w id:sc-tq5rqc
 def _(s):
     @s.given("checkout-flow's Delete Ticket scenarios in markdown, whose When the Person deletes the ticket's card names no code, and Clean Engineering read")
     def _(world):
@@ -795,7 +795,7 @@ def _(s):
         expect(found).to(equal([]))
 
 
-@shared_stories.scenario("Show Rules Story Tests Break", "A When in a story test that calls none of the code it tests is flagged")
+@shared_stories.scenario("Show Rules Story Tests Break", "A When in a story test that calls none of the code it tests is flagged")  # id:st-lyld5w id:sc-1psdxm
 def _(s):
     @s.given("Delete Ticket's Python shared story test, whose When the Person looks up the deleted ticket calls only the file's own helper ticket_left")
     def _(world):
@@ -811,7 +811,7 @@ def _(s):
         expect((len(flagged), any(STEP_STORY_HELPER_WHEN in message for message in flagged))).to(equal((1, True)))
 
 
-@shared_stories.scenario("Show Rules Story Tests Break", "A story test outside the session's folder shows the rules it breaks")
+@shared_stories.scenario("Show Rules Story Tests Break", "A story test outside the session's folder shows the rules it breaks")  # id:st-lyld5w id:sc-4w2pvo
 def _(s):
     @s.given("checkout-flow works in the folder space, and Delete Ticket's Python shared story test, under story_tests outside it, has a When that calls only the file's own helper ticket_left")
     def _(world):
@@ -827,7 +827,7 @@ def _(s):
         expect((bool(world.opened["folds"]), any(STEP_STORY_HELPER_WHEN in message for message in flagged))).to(equal((True, True)))
 
 
-@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a markdown step spans its own line, whatever its prose holds")
+@shared_stories.scenario("Open Story Scenarios Across Files", "Selecting a markdown step spans its own line, whatever its prose holds")  # id:st-uedp4x id:sc-ws63nj
 def _(s):
     @s.given("the Files app shows the Stories tree of checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
@@ -878,7 +878,7 @@ def seed_step_story_graph(world) -> None:
     session_of(world).graph_trees(paths=STEP_LISTED)
 
 
-@shared_stories.scenario("Filter Callouts Like The Graph", "A practice turned off leaves out the callouts into its files")
+@shared_stories.scenario("Filter Callouts Like The Graph", "A practice turned off leaves out the callouts into its files")  # id:st-fszg88 id:sc-5tug8d
 def _(s):
     @s.given("Delete Ticket's Given links the ticket to space/kanban/ticket.py and its Then links the board to the kanban's class model, both files of Clean Engineering")
     def _(world):
@@ -898,7 +898,7 @@ def _(s):
         expect(world.turned_on).to(equal([(SCENARIOS_GIVEN_LINE, TICKET_CODE), (SCENARIOS_THEN_LINE, KANBAN_MODEL)]))
 
 
-@shared_stories.scenario("Filter Callouts Like The Graph", "A callout into a file no practice declares shows whatever is turned off")
+@shared_stories.scenario("Filter Callouts Like The Graph", "A callout into a file no practice declares shows whatever is turned off")  # id:st-fszg88 id:sc-vpz2r8
 def _(s):
     @s.given("a note, notes/reading.md, links to notes/plain.md, and no fidelity declares either")
     def _(world):
@@ -915,7 +915,7 @@ def _(s):
         expect(world.callouts).to(equal([(1, PLAIN_NOTE)]))
 
 
-@shared_stories.scenario("Filter Callouts Like The Graph", "A link to a heading not there, in a file left out, says nothing")
+@shared_stories.scenario("Filter Callouts Like The Graph", "A link to a heading not there, in a file left out, says nothing")  # id:st-fszg88 id:sc-rg0w5x
 def _(s):
     @s.given("a markdown file of no practice links to a heading the kanban's class model does not have")
     def _(world):
@@ -937,7 +937,7 @@ def _(s):
         expect([callout["missing"] for callout in world.listed]).to(equal([f"{KANBAN_MODEL} has no heading #no-such-heading"]))
 
 
-@shared_stories.scenario("Filter Callouts Like The Graph", "A link to a file not there says so whatever is turned off")
+@shared_stories.scenario("Filter Callouts Like The Graph", "A link to a file not there says so whatever is turned off")  # id:st-fszg88 id:sc-k073o8
 def _(s):
     @s.given("a markdown file links to nowhere/gone.md, a file not there")
     def _(world):
@@ -956,7 +956,7 @@ def _(s):
 # --- Filter Step Callouts By Node Filter --------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Filter Step Callouts By Node Filter", "A connector left out of the node filter leaves out what a step reaches by it")
+@shared_stories.scenario("Filter Step Callouts By Node Filter", "A connector left out of the node filter leaves out what a step reaches by it")  # id:st-gkfpsy id:sc-piua0m
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET")
     def _(world):
@@ -976,7 +976,7 @@ def _(s):
         expect(world.without_invokes).to(equal({STEP_STORY_THEN_LINE: ["CHECKOUT_TICKET"]}))
 
 
-@shared_stories.scenario("Filter Step Callouts By Node Filter", "A node type left out of the node filter leaves out the nodes of that type a step reaches")
+@shared_stories.scenario("Filter Step Callouts By Node Filter", "A node type left out of the node filter leaves out the nodes of that type a step reaches")  # id:st-gkfpsy id:sc-j9dlba
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example")
     def _(world):
@@ -991,7 +991,7 @@ def _(s):
         expect(world.reached).to(equal({STEP_STORY_WHEN_LINE: ["delete"]}))
 
 
-@shared_stories.scenario("Filter Step Callouts By Node Filter", "A step keeps what it reaches in the files listed with it")
+@shared_stories.scenario("Filter Step Callouts By Node Filter", "A step keeps what it reaches in the files listed with it")  # id:st-gkfpsy id:sc-eg5xwr
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares")
     def _(world):
@@ -1006,7 +1006,7 @@ def _(s):
         expect(world.reached).to(equal({STEP_STORY_THEN_LINE: ["CHECKOUT_TICKET"]}))
 
 
-@shared_stories.scenario("Filter Callouts Like The Graph", "A read that sends no filter holds every callout")
+@shared_stories.scenario("Filter Callouts Like The Graph", "A read that sends no filter holds every callout")  # id:st-fszg88 id:sc-5yroqr
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test")
     def _(world):

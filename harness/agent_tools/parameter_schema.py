@@ -38,7 +38,7 @@ _SCALAR_SCHEMAS: dict[object, dict[str, Any]] = {
 }
 
 
-class ParameterSchema:
+class ParameterSchema:  # id:cl-mz5tnn
     """The parameters a caller passes to one callable, as their type hints declare them. Every reader of a tool's
     parameter types goes through here, so the schema MCP publishes and the arguments it hands on always agree."""
 

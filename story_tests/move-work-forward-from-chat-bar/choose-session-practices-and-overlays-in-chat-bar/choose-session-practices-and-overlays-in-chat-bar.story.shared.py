@@ -48,7 +48,7 @@ def overlays_kept_by(world, seed) -> list[str]:
     return json.loads((world.project.sessions / seed.name / "session.json").read_text(encoding="utf-8")).get("overlays", [])
 
 
-@shared_stories.scenario("List Available Patterns", "Offer every pattern the patterns folder holds")
+@shared_stories.scenario("List Available Patterns", "Offer every pattern the patterns folder holds")  # id:st-6few8s id:sc-cfv69w
 def _(s):
     @s.given("checkout-flow's session has chosen no overlays")
     def _(world):
@@ -68,7 +68,7 @@ def _(s):
         expect(chosen_in(world.choices)).to(equal([]))
 
 
-@shared_stories.scenario("List Available Patterns", "Leave out a folder that defines no pattern")
+@shared_stories.scenario("List Available Patterns", "Leave out a folder that defines no pattern")  # id:st-6few8s id:sc-2z6rya
 def _(s):
     @s.given("the patterns folder also holds domain_driven_stack, which defines no pattern of its own")
     def _(world):
@@ -83,7 +83,7 @@ def _(s):
         expect([choice["pattern"] for choice in world.choices]).not_to(contain("domain_driven_stack"))
 
 
-@shared_stories.scenario("Choose Graph Overlays", "Choose a pattern as the session's overlay")
+@shared_stories.scenario("Choose Graph Overlays", "Choose a pattern as the session's overlay")  # id:st-j4whq9 id:sc-nz9r3w
 def _(s):
     @s.given("checkout-flow's session has chosen no overlays")
     def _(world):
@@ -102,7 +102,7 @@ def _(s):
         expect(overlays_kept_by(world, CHECKOUT_FLOW)).to(equal([LERN]))
 
 
-@shared_stories.scenario("Choose Graph Overlays", "Choose a second pattern beside the first")
+@shared_stories.scenario("Choose Graph Overlays", "Choose a second pattern beside the first")  # id:st-j4whq9 id:sc-944qxp
 def _(s):
     @s.given("checkout-flow's session has chosen lern_domain_driven")
     def _(world):
@@ -118,7 +118,7 @@ def _(s):
         expect(chosen_in(world.choices)).to(equal([ARCHITECTURE, LERN]))
 
 
-@shared_stories.scenario("Choose Graph Overlays", "Take a chosen pattern out")
+@shared_stories.scenario("Choose Graph Overlays", "Take a chosen pattern out")  # id:st-j4whq9 id:sc-7n1fzf
 def _(s):
     @s.given("checkout-flow's session has chosen lern_domain_driven and cdd_architecture")
     def _(world):
@@ -134,7 +134,7 @@ def _(s):
         expect(chosen_in(world.choices)).to(equal([ARCHITECTURE]))
 
 
-@shared_stories.scenario("Choose Graph Overlays", "Apply the chosen overlays to the session's graph")
+@shared_stories.scenario("Choose Graph Overlays", "Apply the chosen overlays to the session's graph")  # id:st-j4whq9 id:sc-g7va9k
 def _(s):
     @s.given("checkout-flow's session has its graph open with no overlays")
     def _(world):
@@ -151,7 +151,7 @@ def _(s):
         expect([pattern.pattern for pattern in world.graph.applied_patterns.patterns]).to(equal([LERN]))
 
 
-@shared_stories.scenario("Choose Graph Overlays", "Refuse a name that is no pattern")
+@shared_stories.scenario("Choose Graph Overlays", "Refuse a name that is no pattern")  # id:st-j4whq9 id:sc-zl943u
 def _(s):
     @s.given("checkout-flow's session has chosen no overlays")
     def _(world):

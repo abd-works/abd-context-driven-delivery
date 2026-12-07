@@ -180,7 +180,7 @@ class PythonOperation(CodeOperation):
         return "cls" if self.is_classmethod else "self"
 
 
-class PythonClass(CodeClass):
+class PythonClass(CodeClass):  # id:cl-jx4ucp
     language = PYTHON
     property_type = PythonProperty
     operation_type = PythonOperation
@@ -212,7 +212,7 @@ class PythonClass(CodeClass):
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 
 
-class PythonModule(CodeModule):
+class PythonModule(CodeModule):  # id:cl-r98qin
     """A Python file's module. It keeps the syntax tree its file was read into, so its imports are read from that tree."""
 
     class_type = PythonClass
@@ -356,7 +356,7 @@ class PythonModule(CodeModule):
         return {function: next(iter(classes)) for function, classes in callers.items() if len(classes) == 1}
 
 
-class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
+class PythonCleanEngineeringModel(CodeCleanEngineeringModel):  # id:cl-2x20nv
     language = PYTHON
     module_type = PythonModule
     suffixes = language.suffixes

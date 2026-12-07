@@ -29,7 +29,11 @@ DECIDE_EACH = (
     "source's model_has is right, and bring the other up to date. An entry that names dropped is a cell of the drawing "
     "already there that the render left out, since it drew the same words under another name, or the cell has no words "
     "on a page whose cells the render named anew: open the drawing, check that the render drew what the cell showed, and "
-    "draw back by hand anything it did not. Decide each by reading both: who added it or who "
+    "draw back by hand anything it did not. An entry that names unjoined is a node the render wrote that carries no "
+    "identity and stands at no place of a node the file held, so it took none of the file's words, links or identity: "
+    "open the file, find the node the file held for it, if any, under another name or at another place, and give the "
+    "written node what that one held, then give the source the identity the file wrote it with, so the next render joins "
+    "them. Decide each by reading both: who added it or who "
     "removed it plays no part, and no rule decides it for you. Where reading both does not tell you, ask the person, "
     "naming the file, the leftover and what may have replaced it. Until you have decided an entry, it stays where it is."
 )
@@ -122,6 +126,25 @@ class DroppedCell(Migration):
         return self._dropped
 
 
+class UnjoinedNode(Migration):
+    """A node the render wrote that joined no node of the file it was written over: it carries no identity and stands at
+    no place of a node the file held, so it took none of the file's words, links or identity (``UnjoinedNodes``).
+    Named, so a node the file held under another name or at another place is not silently written without its words."""
+
+    def __init__(self, file: Path, unjoined: str) -> None:
+        super().__init__(file)
+        self._unjoined = unjoined
+
+    @property
+    @data_field
+    def unjoined(self) -> str:
+        return self._unjoined
+
+    @property
+    def member(self) -> str:
+        return self._unjoined
+
+
 class SignatureDiffers(Migration):
     """A member the file and the model both hold, whose opening line the model writes otherwise: the file kept its own
     line, and the model has model_has."""
@@ -162,8 +185,9 @@ class RenderResult:
     @property
     @data_field
     def unlinked(self) -> str:
-        """Why a render that draws links drew none, since the knowledge graph held no node of what it drew; empty for a
-        render that drew its links, or draws none."""
+        """Why a render that draws links drew none, or some, of them: the knowledge graph held no node of what it drew,
+        or no model document describes the class a call is made on; empty for a render that drew its links, or draws
+        none."""
         return self.rendered.unlinked
 
     @property

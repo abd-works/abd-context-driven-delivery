@@ -12,7 +12,7 @@ Order - what a Customer asked for
   OrderLine
 
 Integrations:
-  - Catalog (by BookId)
+  - [Catalog](#catalog) (by BookId)
     pattern: Customer/Supplier
     direction: downstream
     crosses: the book's title and price

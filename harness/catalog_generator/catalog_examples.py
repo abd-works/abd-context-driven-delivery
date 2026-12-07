@@ -254,7 +254,7 @@ class ExampleFile:
         )
 
 
-class CatalogFidelity:
+class CatalogFidelity:  # id:cl-trenql
     """A fidelity as the catalog shows it: its board column, its board label, the opening of its overview, and its
     example files, the files in its practice's ``catalog-examples`` folder named for the fidelity in any spelling or by
     its board label. Its practice in the catalog makes one for each fidelity it shows and keeps it, so every page, board

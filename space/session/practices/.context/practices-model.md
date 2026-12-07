@@ -6,7 +6,7 @@ What each practice and fidelity has in a session, and the guidance selection a p
 - **Seam (terms):** PracticeSessionOutput, FidelitySessionOutput, WrittenFiles, ProposedRoots, SessionPractices, GuidanceSelection, FileListing, OutputRootRefused, LastFormatLeftOut
 - **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
 
-## PracticeSessionOutput
+## PracticeSessionOutput <!-- id:cl-syiwkg -->
 
 What one practice has in one session: the session's one instance of the practice, whether it is on, and the folder it writes under.
 
@@ -44,7 +44,7 @@ What one practice has in one session: the session's one instance of the practice
 ---<<annotated with>>--> AgentToolSetAnnotation
 ---<<annotated with>>--> NoSessionLog
 
-## FidelitySessionOutput
+## FidelitySessionOutput <!-- id:cl-tn3knm -->
 
 Where one fidelity writes in one session: its output paths by format, the files it declares there, the format it last used, and its reports folder.
 
@@ -72,7 +72,7 @@ Where one fidelity writes in one session: its output paths by format, the files 
 ---<<raises>>--> LastFormatLeftOut
 ---<<holds>>--> WrittenFiles
 
-## WrittenFiles
+## WrittenFiles <!-- id:cl-gn2u15 -->
 
 The files one fidelity writes in a session (`session_output.written`): where it writes each format under its root, the files it declares there, whether any is there yet, and which the session's branch changed.
 
@@ -93,7 +93,7 @@ The files one fidelity writes in a session (`session_output.written`): where it 
 ---<<matches declared paths with>>--> DeclaredFile
 ---<<lists the declared files as>>--> FileEntry
 
-## LastFormatLeftOut : ValueError
+## LastFormatLeftOut : ValueError <!-- id:cl-u4e1i6 -->
 
 Every format chosen for a fidelity was left out, so it would write in no format.
 
@@ -103,7 +103,7 @@ Every format chosen for a fidelity was left out, so it would write in no format.
 + formats: list[str]
 ----
 
-## OutputRootRefused : ValueError
+## OutputRootRefused : ValueError <!-- id:cl-exriq4 -->
 
 A path was chosen as the root a practice or a fidelity writes under that names no folder of the project: an empty path, a file, or a folder outside the project.
 

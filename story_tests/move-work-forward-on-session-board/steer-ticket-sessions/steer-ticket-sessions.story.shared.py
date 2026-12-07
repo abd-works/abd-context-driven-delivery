@@ -81,7 +81,7 @@ def tickets_on(board: dict) -> list[str]:
     return [name for column in board["columns"] for name in names_in(column)]
 
 
-@shared_stories.scenario("Add Backlog Item", "Add an idea to the Backlog")
+@shared_stories.scenario("Add Backlog Item", "Add an idea to the Backlog")  # id:st-zop5l9 id:sc-oma2aj
 def _(s):
     @s.given("the Backlog column has no backlog item titled Gift cards")
     def _(world):
@@ -98,7 +98,7 @@ def _(s):
         expect([(item["title"], item["text"]) for item in items]).to(equal([(GIFT_CARDS_IDEA.title, GIFT_CARDS_IDEA.text)]))
 
 
-@shared_stories.scenario("Start Backlog Item", "Start a backlog item in a chosen folder")
+@shared_stories.scenario("Start Backlog Item", "Start a backlog item in a chosen folder")  # id:st-0wl58d id:sc-ijoqd5
 def _(s):
     @s.given("the backlog item Gift cards is in the Backlog")
     def _(world):
@@ -130,7 +130,7 @@ def _(s):
         expect(world.started["session"]["workpath"]).to(equal(VISITS_ROOT))
 
 
-@shared_stories.scenario("Start Backlog Item", "Keep the idea file with the new ticket")
+@shared_stories.scenario("Start Backlog Item", "Keep the idea file with the new ticket")  # id:st-0wl58d id:sc-7ru4in
 def _(s):
     @s.given("the backlog item Returns and refunds is the file .sessions/_backlog/returns-and-refunds.md")
     def _(world):
@@ -159,7 +159,7 @@ def _(s):
         expect_backlog(world.data_of(world.Board.load().show()), [])
 
 
-@shared_stories.scenario("Start Backlog Item", "Bring a ticket back from the Backlog with its work")
+@shared_stories.scenario("Start Backlog Item", "Bring a ticket back from the Backlog with its work")  # id:st-0wl58d id:sc-asprpv
 def _(s):
     @s.given("the ticket sign-up was moved back out of Discovery and waits in the Backlog as the backlog item Sign up")
     def _(world):
@@ -184,7 +184,7 @@ def _(s):
         expect(tickets_on(world.data_of(world.Board.load().show()))).to(equal(["main", SIGN_UP_HELD.name]))
 
 
-@shared_stories.scenario("Open Ticket Session", "Open a new ticket")
+@shared_stories.scenario("Open Ticket Session", "Open a new ticket")  # id:st-kq6tsc id:sc-kbl85q
 def _(s):
     @s.given("checkout-flow is the active ticket")
     def _(world):
@@ -209,7 +209,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().show()), CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Open Ticket Session", "Open a ticket on a folder of the repository")
+@shared_stories.scenario("Open Ticket Session", "Open a ticket on a folder of the repository")  # id:st-kq6tsc id:sc-8qppy6
 def _(s):
     @s.given("the repository has the folder src/billing")
     def _(world):
@@ -229,7 +229,7 @@ def _(s):
         expect(world.opened["session"]["workpath"]).to(equal(BILLING_ROOT))
 
 
-@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose a ticket's root")
+@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose a ticket's root")  # id:st-hbu9l7 id:sc-wep1nw
 def _(s):
     @s.given("checkout-flow works on the whole repository")
     def _(world):
@@ -260,7 +260,7 @@ def _(s):
         expect(all(entry["root"].startswith(VISITS_ROOT) for entry in world.chosen["practices"].values())).to(be_true)
 
 
-@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose one practice's root and go back to its default")
+@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose one practice's root and go back to its default")  # id:st-hbu9l7 id:sc-bhabmo
 def _(s):
     @s.given("checkout-flow's Stories practice writes under its default root")
     def _(world):
@@ -288,7 +288,7 @@ def _(s):
         expect(world.chosen["is_root_chosen"]).to(be_false)
 
 
-@shared_stories.scenario("Close Active Session", "Complete the active ticket with its work committed")
+@shared_stories.scenario("Close Active Session", "Complete the active ticket with its work committed")  # id:st-c4bybx id:sc-w68lyr
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -320,7 +320,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().show()), "main")
 
 
-@shared_stories.scenario("Close Active Session", "Commit the closed session's folder and return to main")
+@shared_stories.scenario("Close Active Session", "Commit the closed session's folder and return to main")  # id:st-c4bybx id:sc-2rte5b
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -339,7 +339,7 @@ def _(s):
         expect(world.project.current_branch()).to(equal("main"))
 
 
-@shared_stories.scenario("Protect Work When Closing Session", "Offer to commit a branch open in its worktree")
+@shared_stories.scenario("Protect Work When Closing Session", "Offer to commit a branch open in its worktree")  # id:st-bo1g2k id:sc-1ko6k7
 def _(s):
     @s.given("checkout-flow is the active ticket, its branch open in its own worktree")
     def _(world):
@@ -355,7 +355,7 @@ def _(s):
         expect((world.choices["branch"], world.choices["choices"][:3])).to(equal((CHECKOUT_FLOW.name, ["handoff", "commit", "push"])))
 
 
-@shared_stories.scenario("Close Active Session", "Close a session whose work is on main")
+@shared_stories.scenario("Close Active Session", "Close a session whose work is on main")  # id:st-c4bybx id:sc-720tj2
 def _(s):
     @s.given("checkout-flow is the active ticket, its work on main")
     def _(world):
@@ -387,7 +387,7 @@ def _(s):
         expect(world.closed["column"]["name"]).to(equal("Complete"))
 
 
-@shared_stories.scenario("Close Active Session", "Write a handoff for the session being closed")
+@shared_stories.scenario("Close Active Session", "Write a handoff for the session being closed")  # id:st-c4bybx id:sc-iiv0gn
 def _(s):
     @s.given("checkout-flow is the active ticket, its story map held on violations")
     def _(world):
@@ -407,7 +407,7 @@ def _(s):
         expect(world.handoffs[0].read_text(encoding="utf-8")).to(contain("stories-story-map"))
 
 
-@shared_stories.scenario("Close Active Session", "Complete a ticket that has no branch of its own")
+@shared_stories.scenario("Close Active Session", "Complete a ticket that has no branch of its own")  # id:st-c4bybx id:sc-wqvnm8
 def _(s):
     @s.given("checkout-flow is the active ticket")
     def _(world):
@@ -436,7 +436,7 @@ def _(s):
         expect(world.project.uncommitted("work.txt")).to(contain("work.txt"))
 
 
-@shared_stories.scenario("Move Ticket", "Move a ticket on to the next column")
+@shared_stories.scenario("Move Ticket", "Move a ticket on to the next column")  # id:st-gouvj8 id:sc-pi9yao
 def _(s):
     @s.given("the ticket ready-to-move is in Discovery's Done")
     def _(world):
@@ -456,7 +456,7 @@ def _(s):
         expect(log.splitlines()[-1]).to(end_with(" move Specification"))
 
 
-@shared_stories.scenario("Move Ticket", "Drag a ticket into a stage's Done whatever its work")
+@shared_stories.scenario("Move Ticket", "Drag a ticket into a stage's Done whatever its work")  # id:st-gouvj8 id:sc-pck16b
 def _(s):
     @s.given("the ticket move-me is In progress in Discovery with nothing done")
     def _(world):
@@ -471,7 +471,7 @@ def _(s):
         expect_placed(world.moved, "Implementation", is_done=True)
 
 
-@shared_stories.scenario("Move Ticket", "Move a ticket back to the previous column")
+@shared_stories.scenario("Move Ticket", "Move a ticket back to the previous column")  # id:st-gouvj8 id:sc-j6c2mh
 def _(s):
     @s.given("the ticket second-spec is In progress in Specification")
     def _(world):
@@ -486,7 +486,7 @@ def _(s):
         expect_placed(world.moved, "Discovery", is_done=True)
 
 
-@shared_stories.scenario("Move Ticket", "Move a ticket into the Backlog with its work")
+@shared_stories.scenario("Move Ticket", "Move a ticket into the Backlog with its work")  # id:st-gouvj8 id:sc-l5zsij
 def _(s):
     @s.given("the ticket back-to-backlog is In progress in Discovery with its story map generated")
     def _(world):
@@ -505,7 +505,7 @@ def _(s):
         expect(ticket_in(world.data_of(world.Board.load().show()), BACK_TO_BACKLOG.name)).to(be_none)
 
 
-@shared_stories.scenario("Move Ticket", "Close a ticket moved on past Hardening")
+@shared_stories.scenario("Move Ticket", "Close a ticket moved on past Hardening")  # id:st-gouvj8 id:sc-i8xjbe
 def _(s):
     @s.given("the ticket almost-shipped is in Hardening's Done")
     def _(world):
@@ -529,7 +529,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", ALMOST_SHIPPED.name)
 
 
-@shared_stories.scenario("Move Ticket", "Reopen a ticket moved back out of Complete")
+@shared_stories.scenario("Move Ticket", "Reopen a ticket moved back out of Complete")  # id:st-gouvj8 id:sc-q8rzbd
 def _(s):
     @s.given("the closed ticket shipped-work is in Complete")
     def _(world):
@@ -548,7 +548,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "", SHIPPED_WORK.name)
 
 
-@shared_stories.scenario("Move Ticket", "Refuse a move into a column that is not a stage")
+@shared_stories.scenario("Move Ticket", "Refuse a move into a column that is not a stage")  # id:st-gouvj8 id:sc-1njmji
 def _(s):
     @s.given("the ticket billing-report is In progress in Discovery")
     def _(world):
@@ -573,7 +573,7 @@ def _(s):
         expect_placed(world.data_of(world.ticket), "Discovery", is_done=False)
 
 
-@shared_stories.scenario("Activate Ticket", "Open a ticket in its own worktree")
+@shared_stories.scenario("Activate Ticket", "Open a ticket in its own worktree")  # id:st-utf848 id:sc-rmt3ug
 def _(s):
     @s.given("the git repository has no branch billing-report")
     def _(world):
@@ -598,7 +598,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().show()), "main")
 
 
-@shared_stories.scenario("Activate Ticket", "Save the session folders on main before opening")
+@shared_stories.scenario("Activate Ticket", "Save the session folders on main before opening")  # id:st-utf848 id:sc-40ba3u
 def _(s):
     @s.given("billing-report's session folder is not yet committed")
     def _(world):
@@ -622,7 +622,7 @@ def open_billing_report_in_its_worktree(world) -> Path:
     return Path(world.data_of(world.Ticket.load(BILLING_REPORT.name))["worktree"])
 
 
-@shared_stories.scenario("Activate Ticket", "Open a ticket again in the worktree it has")
+@shared_stories.scenario("Activate Ticket", "Open a ticket again in the worktree it has")  # id:st-utf848 id:sc-imwlug
 def _(s):
     @s.given("billing-report is open in its own worktree")
     def _(world):
@@ -638,7 +638,7 @@ def _(s):
         expect(worktree.resolve()).to(equal(world.worktree.resolve()))
 
 
-@shared_stories.scenario("Switch Session", "Work on the ticket from a chat in its worktree")
+@shared_stories.scenario("Switch Session", "Work on the ticket from a chat in its worktree")  # id:st-vpdxzc id:sc-cx7a61
 def _(s):
     @s.given("billing-report is open in its own worktree")
     def _(world):
@@ -671,7 +671,7 @@ def recorded_checkout(world) -> tuple[str, str]:
     return fields.get("branch", ""), str(Path(fields["worktree"]).resolve()) if fields.get("worktree") else ""
 
 
-@shared_stories.scenario("Find Ticket Branch And Worktree", "Find a branch and worktree made outside CDD")
+@shared_stories.scenario("Find Ticket Branch And Worktree", "Find a branch and worktree made outside CDD")  # id:st-8je3gv id:sc-5yy9bw
 def _(s):
     @s.given("checkout-flow's work is on claude/checkout-flow-cef4bc, open in its own worktree")
     def _(world):
@@ -695,7 +695,7 @@ def _(s):
         expect(recorded_checkout(world)).to(equal((OUTSIDE_BRANCH, str(world.worktree.resolve()))))
 
 
-@shared_stories.scenario("Find Ticket Branch And Worktree", "Correct a branch the session records wrongly")
+@shared_stories.scenario("Find Ticket Branch And Worktree", "Correct a branch the session records wrongly")  # id:st-8je3gv id:sc-lr96yt
 def _(s):
     @s.given("checkout-flow's work is on claude/checkout-flow-cef4bc, open in its own worktree")
     def _(world):
@@ -715,7 +715,7 @@ def _(s):
         expect(recorded_checkout(world)).to(equal((OUTSIDE_BRANCH, str(world.worktree.resolve()))))
 
 
-@shared_stories.scenario("Find Ticket Branch And Worktree", "Say which branches could be the session's rather than guess")
+@shared_stories.scenario("Find Ticket Branch And Worktree", "Say which branches could be the session's rather than guess")  # id:st-8je3gv id:sc-pyt56s
 def _(s):
     @s.given("the repository has the branches claude/checkout-flow-cef4bc and claude/checkout-flow-9a1b2c")
     def _(world):
@@ -736,7 +736,7 @@ def _(s):
         expect(recorded_checkout(world)[0]).to(equal(""))
 
 
-@shared_stories.scenario("Find Ticket Branch And Worktree", "Leave a branch named as another ticket to that ticket")
+@shared_stories.scenario("Find Ticket Branch And Worktree", "Leave a branch named as another ticket to that ticket")  # id:st-8je3gv id:sc-agxpfs
 def _(s):
     @s.given("checkout-flow-retry is a ticket whose work is on the branch checkout-flow-retry")
     def _(world):
@@ -773,7 +773,7 @@ def open_checkout_flow_in_its_worktree(world) -> Path:
     return worktree
 
 
-@shared_stories.scenario("Delete Ticket Branch", "Delete the branch on closing without merging it")
+@shared_stories.scenario("Delete Ticket Branch", "Delete the branch on closing without merging it")  # id:st-0g6a5e id:sc-hwzo2z
 def _(s):
     @s.given("checkout-flow is open in its own worktree, with work in it")
     def _(world):
@@ -796,7 +796,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Delete Ticket Branch", "Delete the branch and the worktree that has it")
+@shared_stories.scenario("Delete Ticket Branch", "Delete the branch and the worktree that has it")  # id:st-0g6a5e id:sc-db64el
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -819,7 +819,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Delete Ticket Branch", "Delete a branch checked out nowhere")
+@shared_stories.scenario("Delete Ticket Branch", "Delete a branch checked out nowhere")  # id:st-0g6a5e id:sc-i32ftn
 def _(s):
     @s.given("checkout-flow has a branch")
     def _(world):
@@ -858,7 +858,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Close Active Session", "Return to main whatever is chosen")
+@shared_stories.scenario("Close Active Session", "Return to main whatever is chosen")  # id:st-c4bybx id:sc-zq7p9r
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -877,7 +877,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().overview()), "main")
 
 
-@shared_stories.scenario("Split Ticket Into Child Tickets", "Ask the chat to split a ticket into child tickets")
+@shared_stories.scenario("Split Ticket Into Child Tickets", "Ask the chat to split a ticket into child tickets")  # id:st-q799sy id:sc-v8svpa
 def _(s):
     # The chat connected here, and the prompt the board app fills in it, are the board app's; this scenario starts
     # where the chat opens the child ticket through ticket.create.
@@ -899,7 +899,7 @@ def _(s):
         expect((world.opened["name"], world.opened["session"]["scope"], world.opened["session"]["parent"])).to(equal(("enter-card-details", "story", CHECKOUT_FLOW.name)))
 
 
-@shared_stories.scenario("Archive Ticket", "Archive a ticket off the board")
+@shared_stories.scenario("Archive Ticket", "Archive a ticket off the board")  # id:st-wbe7cd id:sc-rklae4
 def _(s):
     @s.given("the ticket pet-visits is In progress in Discovery with its story map generated")
     def _(world):
@@ -918,7 +918,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_archive", PET_VISITS.name)
 
 
-@shared_stories.scenario("Archive Ticket", "Refuse to archive a ticket the board does not have")
+@shared_stories.scenario("Archive Ticket", "Refuse to archive a ticket the board does not have")  # id:st-wbe7cd id:sc-dmtbeo
 def _(s):
     @s.given("the board shows no ticket named no-such-ticket")
     def _(world):
@@ -938,7 +938,7 @@ def _(s):
         expect((world.project.sessions / "_archive").exists()).to(be_false)
 
 
-@shared_stories.scenario("Display Latest Handoff", "Show the latest handoff")
+@shared_stories.scenario("Display Latest Handoff", "Show the latest handoff")  # id:st-oxjw2f id:sc-13a42i
 def _(s):
     @s.given("checkout-flow's session folder holds handoff-20261101T120000.md and an earlier handoff")
     def _(world):
@@ -964,7 +964,7 @@ def _(s):
         expect(world.opened["text"]).to(equal(HANDOFF_TEXT))
 
 
-@shared_stories.scenario("Display Latest Handoff", "Say a ticket has no handoff")
+@shared_stories.scenario("Display Latest Handoff", "Say a ticket has no handoff")  # id:st-oxjw2f id:sc-za88vx
 def _(s):
     @s.given("billing-report's session folder holds no handoff")
     def _(world):
@@ -979,7 +979,7 @@ def _(s):
         expect(world.selected["session"]["handoff"]).to(equal(""))
 
 
-@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title that gives a ticket no name")
+@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title that gives a ticket no name")  # id:st-arv507 id:sc-c7q71l
 def _(s):
     @s.given("the board shows checkout-flow")
     def _(world):
@@ -999,7 +999,7 @@ def _(s):
         expect((world.project.sessions / "session.json").exists()).to(be_false)
 
 
-@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title whose name a ticket already has")
+@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title whose name a ticket already has")  # id:st-arv507 id:sc-1ds9ms
 def _(s):
     @s.given("the ticket pet-visits is titled Pet visits")
     def _(world):
@@ -1027,7 +1027,7 @@ def _(s):
         expect_refused(world.refusal, TicketNameTakenError, "a ticket named main already exists; give 'main' another title")
 
 
-@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title too long for a name")
+@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title too long for a name")  # id:st-arv507 id:sc-6b1r9n
 def _(s):
     @s.given("the board shows checkout-flow")
     def _(world):

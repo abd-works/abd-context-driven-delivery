@@ -40,7 +40,7 @@ def at_work(world, relative: str) -> str:
     return (world.project.root / ALPHA.workpath / relative).resolve().as_posix()
 
 
-@shared_stories.scenario("Generate Fidelity Output", "Count a generate line as Generate done")
+@shared_stories.scenario("Generate Fidelity Output", "Count a generate line as Generate done")  # id:st-i4mud4 id:sc-115aoi
 def _(s):
     @s.given("the session log of pet-visits has no generate line for story_map")
     def _(world):
@@ -63,7 +63,7 @@ def _(s):
         expect_action(world.data_of(world.ticket), STORY_MAP, "generate", "done")
 
 
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Put a fidelity's files under its practice's root")
+@shared_stories.scenario("Resolve Fidelity Output Paths", "Put a fidelity's files under its practice's root")  # id:st-j16r7o id:sc-knovtc
 def _(s):
     @s.given("the session alpha works in /work")
     def _(world):
@@ -83,7 +83,7 @@ def _(s):
         expect(world.outputs["markdown"]).to(equal([at_work(world, ".context/story-map.md")]))
 
 
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Use the practice's root named in session.json")
+@shared_stories.scenario("Resolve Fidelity Output Paths", "Use the practice's root named in session.json")  # id:st-j16r7o id:sc-1j3pq9
 def _(s):
     @s.given("alpha's session.json names docs/stories as the stories root")
     def _(world):
@@ -99,7 +99,7 @@ def _(s):
         expect(world.outputs["markdown"]).to(equal([at_work(world, "docs/stories/.context/story-map.md")]))
 
 
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Prefer the fidelity's own root")
+@shared_stories.scenario("Resolve Fidelity Output Paths", "Prefer the fidelity's own root")  # id:st-j16r7o id:sc-0ya2ev
 def _(s):
     @s.given("alpha's session.json names docs/stories for stories and docs/map for story_map")
     def _(world):
@@ -115,7 +115,7 @@ def _(s):
         expect(world.outputs["drawio"]).to(equal([at_work(world, "docs/map/.context/story-map.drawio")]))
 
 
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Rename a single-file output and keep a pattern")
+@shared_stories.scenario("Resolve Fidelity Output Paths", "Rename a single-file output and keep a pattern")  # id:st-j16r7o id:sc-tf3s09
 def _(s):
     @s.given("alpha's session.json names our-map.md for story_map's markdown and one-file.py for scenarios' python")
     def _(world):

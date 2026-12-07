@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Iterator, NamedTuple
 from harness.graph.edge import EdgeFacts
 from harness.markdown.markdown import MarkdownText
 
+from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK, ExampleLinks, written_by
+
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
@@ -19,8 +21,9 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 # A term linked to a heading of a model document, `[Cart](../.context/domain-model.md#cart-aggregate-root-entity)`, and
-# the words written after it up to the next link, where the example of that term is named (`++Tiny Tales++`).
-_TERM_LINK = re.compile(r"\[(?P<term>[^\]\n]+)\]\((?P<file>[^)\s#]+\.md)#(?P<anchor>[^)\s]+)\)(?P<after>[^\[\n]*)")
+# the example of that term written straight after it as a link to the example's identity (`++[Tiny Tales](#ex-4k2p9x)++`),
+# with only underline marks and spaces between.
+_TERM_LINK = re.compile(r"\[(?P<term>[^\]\n]+)\]\((?P<file>[^)\s#]+\.md)#(?P<anchor>[^)\s]+)\)" + rf"(?:[+ ]*{EXAMPLE_LINK.pattern})?")
 # The fact a ``names`` edge keeps: each term, as the link writes it, the step names the class by, as a page that shows the
 # step, such as the story explorer, finds the term in the step's words.
 NAMED_TERMS = "terms"
@@ -29,12 +32,6 @@ NAMED_TERMS = "terms"
 HEADINGS_FACT = "headings"
 # A domain term a story's notes link, underlined, `++[Cart](../.context/domain-model.md#cart-entity)++`.
 _NOTED_TERM = re.compile(r"\+\+\[([^\]\n]+)\]\(([^)\n]*)\)\+\+")
-# What stands between a linked term and the example named after it: the underline marks around each, and spaces.
-_BEFORE_EXAMPLE = "+ "
-# Where a name written in code breaks into words: at an underscore, and before a capital that follows a small letter.
-_WORD_BREAK = re.compile(r"_+|(?<=[a-z0-9])(?=[A-Z])")
-
-
 def term_targets(notes: str) -> dict[str, str]:
     """The target each domain term a story's notes link names, by the term, as written
     (``../.context/domain-model.md#cart-entity``): what a story is read with, from whichever format holds its notes, so
@@ -42,37 +39,14 @@ def term_targets(notes: str) -> dict[str, str]:
     return {label.strip(): target for label, target in _NOTED_TERM.findall(notes)}
 
 
-def written_by(step: "Node") -> str:
-    """What a step writes its domain terms in: its words with the links they carry (``written_text``), which every
-    step saves with the graph; its name for a step read with none. Never the lines around it, which may hold the steps
-    after it."""
-    return step.get_fact("written_text") or step.name
-
-
-def examples_named_after_links(written: str, examples: list["Node"]) -> list["Node"]:
-    """The examples among examples that written names straight after a domain term it links to a model heading, in
-    the order it links them: the example a step shows of the class its link names. Words that spell an example's name
-    with no link before them name none."""
-    return [example for found in _TERM_LINK.finditer(written) for example in _named_after(found.group("after"), examples)]
-
-
-def _named_after(after: str, examples: list["Node"]) -> list["Node"]:
-    """The examples among examples whose name is written straight after a linked term, as words or as the name code
-    gives it (``paid order`` for ``paid_order`` or ``paidOrder``), ending where a word ends, so ``paid order 10`` does
-    not name ``paid order 1``."""
-    spoken = lambda name: _WORD_BREAK.sub(" ", name).casefold()  # noqa: E731
-    words = spoken(after.lstrip(_BEFORE_EXAMPLE))
-    return [example for example in examples if re.match(rf"{re.escape(spoken(example.name))}(?!\w)", words)]
-
-
 class TermLink(NamedTuple):
     """One domain term a step links to a heading of a model document: the term as the link writes it, the document,
-    the heading's anchor, and the words written after the link."""
+    the heading's anchor, and the identity of the example linked straight after it; empty when none is."""
 
     term: str
     document: Path
     anchor: str
-    after: str
+    example: str
 
 
 class ModelHeadings:
@@ -93,8 +67,13 @@ class ModelHeadings:
 
     def links_in(self, node: "Node", written: str) -> Iterator[TermLink]:
         """Each domain term written, text of node's file, links to a heading of a model document, in its order."""
+        return self.links_written_in(node.source.file or "", written)
+
+    def links_written_in(self, file: str, written: str) -> Iterator[TermLink]:
+        """Each link written, text of the file at file named from the stories root, makes to a heading of a document,
+        in its order."""
         for found in _TERM_LINK.finditer(written):
-            yield TermLink(found.group("term"), self._target(node, found.group("file")), found.group("anchor"), found.group("after"))
+            yield TermLink(found.group("term"), self._target(file, found.group("file")), found.group("anchor"), found.group("identity") or "")
 
     def nodes_at(self, link: TermLink) -> list["Node"]:
         """The model's nodes read from the heading the link names; none when its document has no such heading, or the
@@ -109,9 +88,9 @@ class ModelHeadings:
         """Every node the model read from document."""
         return self._nodes_by_file.get(document, [])
 
-    def _target(self, node: "Node", linked_file: str) -> Path:
-        """The file a link in node's file names, the link's path taken from the folder of that file."""
-        folder = posixpath.dirname(node.source.file or "")
+    def _target(self, file: str, linked_file: str) -> Path:
+        """The file a link in file names, the link's path taken from the folder of that file."""
+        folder = posixpath.dirname(file)
         return (self._stories_root / posixpath.normpath(posixpath.join(folder, linked_file))).resolve()
 
     def _document(self, document: Path) -> MarkdownText | None:
@@ -133,16 +112,17 @@ class ModelHeadings:
 
 class TermLinks:
     """The edges from the steps of the Stories practice to the domain model: a step ``names`` the class each of its
-    links names (*ModelHeadings*), keeping on the edge each term it names the class by (``terms``),
-    which is ``namedBy`` the step, and an example written straight after a linked term ``demonstrates`` that class, of
-    the examples its own story file holds. A row of an examples table ``demonstrates`` the class each link of its
-    table's group heading or of a column header names, and the class's ``demonstratedThrough`` edge to the row keeps
+    links names (*ModelHeadings*), keeping on the edge each term it names the class by (``terms``), which is
+    ``namedBy`` the step, and an example linked by its identity straight after a linked term
+    (``[Book](domain-model.md#book) [Grand Atlas](#ex-4k2p9x)``) ``demonstrates`` that class. A row of an examples
+    table ``demonstrates`` the class each link of its table's group heading or of a column header names, and the class's ``demonstratedThrough`` edge to the row keeps
     those headings (``headings``): the row follows the heading's own link, never its words."""
 
     def __init__(self, tree: StoryTree, model: PracticeReading) -> None:
         self.tree = tree
         self.graph = tree.stories.graph
         self.headings = ModelHeadings(Path(tree.stories.in_graph.source_root), model)
+        self.examples = ExampleLinks(tree)
 
     def link(self) -> None:
         for step in self.tree.every_step():
@@ -162,15 +142,9 @@ class TermLinks:
         self.graph.edges.relate("demonstratedThrough", named, example, facts)
 
     def _link_step(self, step: "Node") -> None:
-        examples = self._examples_by_file.get(step.source.file, [])
         for link in self.headings.links_of(step):
             for named in self.headings.nodes_at(link):
                 self.graph.edges.relate("names", step, named, {NAMED_TERMS: [link.term.strip()]})
                 self.graph.edges.relate("namedBy", named, step)
-                for example in _named_after(link.after, examples):
+                for example in self.examples.with_identity(link.example):
                     self._demonstrate(example, named)
-
-    @cached_property
-    def _examples_by_file(self) -> dict[str, list["Node"]]:
-        """The examples of the Stories graph by the story file each is recorded for, read once."""
-        return self.tree.examples_by_file()

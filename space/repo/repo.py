@@ -53,7 +53,7 @@ class NothingToCommitError(RuntimeError):
 
 
 
-class Commit:
+class Commit:  # id:cl-s76y0i
     """One git commit. Its data is its sha, subject, full message, and the trailers the message carries, which is what
     an MCP tool that makes a commit answers with."""
 
@@ -94,7 +94,7 @@ class Commit:
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Repo:
+class Repo:  # id:cl-uh6hnu
     """Local git clone: its branches and its commits. The checkouts beside it are its ``worktrees``."""
 
     def __init__(self, root: str | Path = ".") -> None:
@@ -473,7 +473,7 @@ class Publishing:
         return landed
 
 
-class Branch:
+class Branch:  # id:cl-0gwd8y
     """Named branch on a *Repo*: checkout, commit, merge, and delete."""
 
     __slots__ = ("_repo", "_name")
@@ -619,7 +619,7 @@ class Branch:
 
 
 
-class ServedCheckouts:
+class ServedCheckouts:  # id:cl-bfu4za
     """The repository of every checkout this process works in, each made once and held while it runs, so every tool
     call and every session of one checkout work on the same Repo, and two objects never read and write one
     the chat's open state under ``~/.cdd``."""

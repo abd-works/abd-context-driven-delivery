@@ -26,7 +26,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
 _WALLET = "export class Wallet {\n  pay(a, b, c, d, e) { return a; }\n}\n"
-_CART_REPOSITORY = "export class CartRepository {\n  find(id) { return id; }\n}\n"
+_CART_REPOSITORY = "import { Cart } from './cart';\nexport class CartRepository {\n  find(id): Cart { return new Cart(); }\n}\n"
 
 # A working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"

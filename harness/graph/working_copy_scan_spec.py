@@ -26,10 +26,10 @@ _WITHIN_LIMIT = "export class {name} {{\n  open(a: string): void {{}}\n}}\n"
 _CARD = "# {name}\n\n- **Purpose:** {name}.\n- **Seam (terms):** `{cls}`\n\n## Constraint\n\nCallers go through `{cls}`.\n"
 _STORY_MAP = (
     "# Story Map — Board\n\n"
-    "# (E) Move Work On Board\n\n"
-    "## (E) Display Board\n\n"
-    "### (S) Person --> Open Board\n\n"
-    "### (S) Board Pane --> Draw Columns\n"
+    "# (E) Move Work On Board <!-- id:ep-mvwrkb -->\n\n"
+    "## (E) Display Board <!-- id:ep-dsplbd -->\n\n"
+    "### (S) Person --> Open Board <!-- id:st-opnbrd -->\n\n"
+    "### (S) Board Pane --> Draw Columns <!-- id:st-drwcls -->\n"
 )
 _OTHER_STORY_MAP = "# (E) Ship Parcels\n\n## (E) Pack Parcels\n\n### (S) Packer --> Pack Parcel\n"
 # One sub-epic's story test, in its epic's folder below the story map: every Story of the sub-epic in one file.
@@ -39,7 +39,7 @@ _STORY_TEST = (
     "# Epic: Display Board\n"
     "\n"
     "# Story: Open Board\n"
-    'with story("Open Board"):\n'
+    'with story("Open Board"):  # id:st-opnbrd\n'
     '    with scenario("Open the board from a chat"):\n'
     '        with given("the board is running"):\n'
     "            pass\n"
@@ -49,7 +49,7 @@ _STORY_TEST = (
     "            pass\n"
     "\n"
     "# Story: Draw Columns\n"
-    'with story("Draw Columns"):\n'
+    'with story("Draw Columns"):  # id:st-drwcls\n'
     '    with scenario("Draw the five columns"):\n'
     '        with when("the Board Pane reads the board"):\n'
     "            pass\n"
@@ -60,9 +60,9 @@ _STORY_TEST_PATH = "board/.context/move-work-on-board/display_board_story.test.p
 _STORY_MAP_DIAGRAM = (
     '<mxfile><diagram name="Story Map"><mxGraphModel><root>\n'
     '<mxCell id="0"/>\n<mxCell id="1" parent="0"/>\n'
-    '<mxCell id="e1" value="Move Work On Board" style="epic;" parent="1" vertex="1"><mxGeometry x="0" y="0" width="200" height="60" as="geometry"/></mxCell>\n'
-    '<mxCell id="e2" value="Display Board" style="subepic:0;" parent="1" vertex="1"><mxGeometry x="0" y="80" width="200" height="60" as="geometry"/></mxCell>\n'
-    '<mxCell id="s1" value="Open Board" style="story:user;" parent="1" vertex="1"><mxGeometry x="0" y="160" width="50" height="50" as="geometry"/></mxCell>\n'
+    '<UserObject label="Move Work On Board" id="e1" cdd_id="ep-mvwrkb"><mxCell style="epic;" parent="1" vertex="1"><mxGeometry x="0" y="0" width="200" height="60" as="geometry"/></mxCell></UserObject>\n'
+    '<UserObject label="Display Board" id="e2" cdd_id="ep-dsplbd"><mxCell style="subepic:0;" parent="1" vertex="1"><mxGeometry x="0" y="80" width="200" height="60" as="geometry"/></mxCell></UserObject>\n'
+    '<UserObject label="Open Board" id="s1" cdd_id="st-opnbrd"><mxCell style="story:user;" parent="1" vertex="1"><mxGeometry x="0" y="160" width="50" height="50" as="geometry"/></mxCell></UserObject>\n'
     "</root></mxGraphModel></diagram></mxfile>\n"
 )
 

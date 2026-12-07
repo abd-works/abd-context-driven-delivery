@@ -608,7 +608,7 @@ class _ApproachHeading:
 
 
 @agent_toolset
-class Catalog:
+class Catalog:  # id:cl-e54tlx
     """The top-level entry point - the only class ``generate_cdd_catalog.py`` calls. Holds the project it is generated
     for, the repository citation, the brand it wears, the approach copy, and the practices, lifecycle actions, and
     utilities it renders; it writes every page under ``out_root``, a project's own approach page among them, and always

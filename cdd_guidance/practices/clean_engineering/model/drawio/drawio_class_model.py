@@ -82,7 +82,7 @@ _MODULE_CHILD_MARKER = 'fillColor=#dae8fc'
 
 
 
-class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, DiagramCleanEngineeringModel):
+class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, DiagramCleanEngineeringModel):  # id:cl-hnizl0
     module_type = DrawIOModule
 
     module_cell_types: Tuple[type, ...] = (DrawIOModule,)
@@ -421,7 +421,7 @@ class _ModulesDiagramWriter(ModulesView):
         }
 
 
-class ClassDiagramWriter(ClassView):
+class ClassDiagramWriter(ClassView):  # id:cl-kdlsat
     """Writes one class-view diagram as Draw.io pages, each drawn by its page_type."""
 
     # The name and id of the one page a diagram that fits on one page is drawn on; a view of its own names its own.
@@ -485,7 +485,7 @@ class ClassDiagramWriter(ClassView):
         return graph
 
 
-class ClassDiagramPageWriter(ClassViewPage):
+class ClassDiagramPageWriter(ClassViewPage):  # id:cl-if21wb
     """One Draw.io page of a class diagram."""
 
     def write(self, graph: ET.Element, positions: Dict[str, Tuple[float, float]], previous_edges: Dict[Tuple[str, str], ET.Element]) -> None:

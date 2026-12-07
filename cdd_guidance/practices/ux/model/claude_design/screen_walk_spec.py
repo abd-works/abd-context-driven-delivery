@@ -290,10 +290,12 @@ with description("a walk of an explorer listing a scenario of the same name as o
         version = CanvasVersions(Path(self.folder.name) / "design-canvas").start_next()
         screen = Screen("Cart", 1)
         screen.prototype = "cart.dc.html"
-        screen.show_story("Add Line To Cart")
+        listed = _cart_map("Choose Lines")
+        listed.mint_identities()
+        screen.show_story(listed.epics[0].stories[0])
         ux_map = UxMap.create()
         ux_map.append_screen(screen)
-        for name, text in GraphCanvas.of(_cart_map("Choose Lines"), ux_map).files().items():
+        for name, text in GraphCanvas.of(listed, ux_map).files().items():
             (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
             (version.folder / name).write_text(text, encoding="utf-8")
         walked = GraphCanvas.of(_cart_map("Review Lines")).canvas()

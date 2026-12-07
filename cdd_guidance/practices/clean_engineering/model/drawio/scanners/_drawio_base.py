@@ -22,7 +22,7 @@ _REPAIR_FIXTURE_NAMES = frozenset({'faultyasset', 'repairedasset'})
 _REPAIR_FIXTURE_DIRS = frozenset({'faultyassets', 'repairedassets'})
 
 
-class DrawioScanner:
+class DrawioScanner:  # id:cl-va6fv0
     """Scans `.drawio` files page by page. Each subclass names one layout RULE and checks it in `scan_page`."""
 
     def __init__(self, rule: str | None=None, explicit_paths: Iterable[Path]=(), scan_root: Path | str | None=None) -> None:

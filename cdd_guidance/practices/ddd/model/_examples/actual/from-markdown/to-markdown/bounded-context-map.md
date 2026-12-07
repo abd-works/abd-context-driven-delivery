@@ -9,7 +9,7 @@ ShoppingCart - the cart
   Discount
 
 Integrations:
-  - Product (by ProductId)
+  - [Product](#product) (by ProductId)
     pattern: Customer/Supplier
     direction: downstream
     crosses: unit price
@@ -26,4 +26,4 @@ Product - identity and price
 
 ## event map
 
-- CartCheckedOut: emitted by ShoppingCart; consumed by Product
+- CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Product](#product)

@@ -39,7 +39,7 @@ def _is_realization(graph: CallGraph) -> bool:
     return bool(calls) and all(_STATEMENT.match(entry.text) for entry in calls)
 
 
-class StoryBlock(ABC):
+class StoryBlock(ABC):  # id:cl-nfws3z
     """One block of a story file as its language finds it: a story, background, scenario, or step call. A node reads
     its own code from its block whichever language it was written in."""
 
@@ -144,7 +144,7 @@ def read_step_code(owner: "Scenario | Background", blocks: Sequence[StoryBlock])
         step.read_code(block)
 
 
-class StoryFile:
+class StoryFile:  # id:cl-m31q9u
     """One story file in code, read once: its stories, and the file's own code around them (``own_code``), none for a
     file whose code is not kept. This kind reads the stories from the text alone, as a language that reads no blocks
     does; the project is the folder the files it reads, such as an examples module, are found in."""
@@ -178,7 +178,7 @@ class StoryFile:
         return self.model.story_class.load_all(self.text)
 
 
-class BlockStoryFile(StoryFile, ABC):
+class BlockStoryFile(StoryFile, ABC):  # id:cl-ryaqf8
     """A story file whose language finds its blocks: each story is made from the block written for it and placed on its
     lines, and the file's own code above, between, and below them is kept to write back."""
 

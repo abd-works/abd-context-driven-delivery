@@ -6,14 +6,14 @@ from story_test import and_, given, scenario, story, then, when
 from src.bookshop.order import OrderNotPaid, OrderRepository
 from story_tests.fulfil_order.examples.order_examples import paid_order, unpaid_order
 
-# Epic: Fulfil Order
+# Epic: Fulfil Order <!-- id:ep-52daws -->
 # Map: ../../../.context/story-map.md#s-shop-clerk----pack-order
 # Model: ../../../.context/domain-model.md
 
-# Story: Pack Order
+# Story: Pack Order <!-- id:st-yn586k -->
 # Actor: Shop Clerk
-with story("Pack Order"):
-    with scenario("Pack a paid order"):
+with story("Pack Order"):  # id:st-yn586k
+    with scenario("Pack a paid order"):  # id:sc-lrtnlt
         with given("the Bookshop keeps [Order](../../../.context/domain-model.md#order-aggregate-root-entity) paid order"):
             orders = OrderRepository()
             orders.create(paid_order())
@@ -22,7 +22,7 @@ with story("Pack Order"):
             orders.load("1001").pack()
         with then("the [Order](../../../.context/domain-model.md#order-aggregate-root-entity) paid order has status packed"):
             expect(orders.load("1001").status).to(equal("packed"))
-    with scenario("Refuse to pack an unpaid order"):
+    with scenario("Refuse to pack an unpaid order"):  # id:sc-yqgy2e
         with given("the Bookshop keeps [Order](../../../.context/domain-model.md#order-aggregate-root-entity) unpaid order"):
             orders = OrderRepository()
             orders.create(unpaid_order())

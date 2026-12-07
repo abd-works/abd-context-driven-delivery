@@ -252,7 +252,7 @@ class JsonNavComponent(NavComponent):
         return _identified({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
-class JsonUxMap(UxMap):
+class JsonUxMap(UxMap):  # id:cl-ijb75k
     map_file_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
 

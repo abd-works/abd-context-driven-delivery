@@ -10,7 +10,7 @@ from cdd_guidance.patterns.pattern import Pattern
 
 
 @agent_toolset
-class CddClaudeMod(Pattern):
+class CddClaudeMod(Pattern):  # id:cl-chxd3k
     """A Claude Code mod that is a view of the CDD domain: each component runs view, client, MCP tool, domain."""
 
     default_workspace_folder = "harness"

@@ -56,7 +56,7 @@ with description("a class model written as JSON"):
     with it("should write an operation's invariants and the calls it makes"):
         search = _member(_class(self.record, "Catalogue"), "operations", "search")
         expect(search["invariants"]).to(equal(["an empty word finds every book"]))
-        expect(search["callees"]).to(equal(["Book.matches"]))
+        expect(search["callees"]).to(equal(["[Book](#book-entity).matches"]))
 
     with it("should write a property's relationship on the property, not on its class"):
         books = _member(_class(self.record, "Catalogue"), "properties", "books")
@@ -73,7 +73,7 @@ with description("a class model written as JSON"):
             expect(JsonCleanEngineeringModel().render(self.read_back)).to(equal(self.text))
 
         with it("should write the calls its operations make back to markdown"):
-            expect(self.practice.render("markdown", self.text, source="json").content).to(contain("\t-> Book.matches\n"))
+            expect(self.practice.render("markdown", self.text, source="json").content).to(contain("\t-> [Book](#book-entity).matches\n"))
 
     with context("whose module holds a module of its own"):
         with before.all:

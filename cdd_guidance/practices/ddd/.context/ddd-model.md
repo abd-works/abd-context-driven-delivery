@@ -6,7 +6,7 @@
 - **Seam (terms):** Ddd, DddReading
 - **Dependencies (one-way):** harness/agent_tools, harness/guidance, harness/graph, cdd_guidance/practices/sketch_document, cdd_guidance/practices/clean_engineering
 
-## Ddd : PracticeGuidance
+## Ddd : PracticeGuidance <!-- id:cl-w0ngtb -->
 
 The DDD practice: bounded context, model, and tactics. Its python and typescript formats are Clean Engineering's class models.
 
@@ -25,7 +25,7 @@ The DDD practice: bounded context, model, and tactics. Its python and typescript
 ---<<writes code with>>--> TypeScriptCleanEngineeringModel
 ---<<registers with>>--> DomainNode
 
-## DddReading : PracticeReading
+## DddReading : PracticeReading <!-- id:cl-wsawf5 -->
 
 DDD's nodes, read after Clean Engineering's classes, and its graph checks with Clean Engineering's.
 

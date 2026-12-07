@@ -41,7 +41,7 @@ from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIB
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
-from cdd_guidance.practices.clean_engineering.reading.node_evidence import CodeNodeTypes
+from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -51,7 +51,7 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 
 
-class GraphReading(HoldsProjectTestCode, PracticeReading):
+class GraphReading(HoldsProjectTestCode, PracticeReading):  # id:cl-cj4p0k
     """How Clean Engineering takes part in the graph: it reads the model documents, then the code, and holds a class a
     document describes and code declares as one node, written in both. Its classes are the classes the source view
     opens and folds, their operations and properties the members it opens a call to, and its checks run on each class
@@ -309,10 +309,10 @@ class CodeIndex:
         """The file at relative, from the source root, as its code names things. A production file's imports are those
         its folder kept; a file the read keeps no imports for, such as a spec, is given the imports its text names."""
         if imports is not None:
-            return CodeFile(self, relative, imports, self._reading.graph.scope.over_whole)
+            return CodeFile(self, relative, imports)
         if relative not in self._files:
             kept = self._imports_of(relative) if self.has_imports(relative) else self._imports_written_in(relative)
-            self._files[relative] = CodeFile(self, relative, kept, self._reading.graph.scope.over_whole)
+            self._files[relative] = CodeFile(self, relative, kept)
         return self._files[relative]
 
     def _imports_written_in(self, relative: str) -> list[ClassReference]:
@@ -375,10 +375,6 @@ class CodeIndex:
     def classes_named(self, name: str) -> list[Node]:
         """The classes the graph holds called name, in the order of their node ids."""
         return self._class_index().get(name, [])
-
-    def class_names(self) -> set[str]:
-        """The name of every class the graph holds."""
-        return set(self._class_index())
 
     def members_named(self, name: str) -> list[Node]:
         """The operations and properties called name, each class's operation before its property, the code's before
@@ -478,14 +474,6 @@ class ModelDocuments:
         its documents there and hands this process their nodes, not the models it read, so the reading in this process
         reads a document it never read, or one written since it read it, when asked for its model."""
         return file.name.endswith(MODEL_DOCUMENT_ENDING) and file.is_file() and not self._read_by_another_practice(file)
-
-    def described_member(self, owner: str, name: str) -> Operation | Property | None:
-        """The operation or property a document describes as owner.name; none when none does. A graph read back from a
-        saved file reads the documents under its source root the first time it is asked."""
-        if not self._read:
-            self.read()
-        found = (model.described_member(owner, name) for model in self._models.values())
-        return next((member for member in found if member is not None), None)
 
     @property
     def _root(self) -> Path:

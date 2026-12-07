@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: Apply Family Discount
+# Story: Apply Family Discount <!-- id:st-t4wjlc -->
 
 #### Scenario: A third line earns the family discount
 

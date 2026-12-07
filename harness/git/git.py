@@ -19,11 +19,11 @@ _LONG_COMMANDS = frozenset({"push", "fetch", "pull", "checkout", "merge", "workt
 _WINDOWS_GIT_INSTALLS = (Path(r"C:\Program Files\Git\cmd\git.exe"), Path(r"C:\Program Files\Git\bin\git.exe"))
 
 
-class RepoConnectError(RuntimeError):
+class RepoConnectError(RuntimeError):  # id:cl-tx3655
     """Raised when git cannot be run, or a git command fails, in a clone."""
 
 
-class Git:
+class Git:  # id:cl-xhbny5
     """The git command line, run in one folder. Every repository operation goes through ``run``, so the time limits,
     the stopping of a git that hangs, and the error a failure raises are the same for all of them."""
 

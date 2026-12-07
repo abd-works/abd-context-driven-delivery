@@ -123,7 +123,7 @@ class _RecordedList(list):
             or (edge.parent is held and edge.child is owner and edge.kind == "belongsTo"))
 
 
-class ModelChildren(_RecordedList):
+class ModelChildren(_RecordedList):  # id:cl-u464bg
     """The list of the parts an owner is made of. Appending a part makes the owner its parent and records the edge."""
 
     def _record(self, child: ModelNode) -> None:
@@ -131,13 +131,13 @@ class ModelChildren(_RecordedList):
 
     def reconcile(self, sources: Iterable[ModelNode], load: Callable[[ModelNode], ModelNode]) -> None:
         """Become sources, in their order, keeping the children already held: each source is translated into the child
-        of the same name, else the one at the same place, and a source no child matches is loaded as a new child. A
-        child no source matches is dropped. Keeping the matched child keeps what only this format knows about it, such
-        as a card's position on a diagram."""
+        carrying its identity; else, where either carries none, the one at the same place in
+        the list, never the one of the same name. A source no child matches is loaded as a new child, and a child no source matches is dropped. Keeping the
+        matched child keeps what only this format knows about it, such as a card's position on a diagram."""
         consumed: set[int] = set()
         reconciled = []
-        for source in sources:
-            match = self._match(source, consumed)
+        for place, source in enumerate(sources):
+            match = self._match(source, place, consumed)
             if match is None:
                 match = load(source)
             else:
@@ -146,14 +146,17 @@ class ModelChildren(_RecordedList):
             reconciled.append(match)
         self.refill(reconciled)
 
-    def _match(self, source: ModelNode, consumed: set[int]) -> ModelNode | None:
-        free = [child for child in self if id(child) not in consumed]
-        return next((child for child in free if child.name == source.name), None) or next(
-            (child for child in free if child.sequential_order == source.sequential_order), None
-        )
+    def _match(self, source: ModelNode, place: int, consumed: set[int]) -> ModelNode | None:
+        """The child carrying source's identity; else the child at place in this list, source's place among the
+        sources, when the two do not both carry an identity."""
+        carrying = next((child for child in self if id(child) not in consumed and source.identity and child.identity == source.identity), None)
+        if carrying is not None:
+            return carrying
+        at = self[place] if place < len(self) else None
+        return at if at is not None and id(at) not in consumed and not (at.identity and source.identity) else None
 
 
-class ModelReferences(_RecordedList):
+class ModelReferences(_RecordedList):  # id:cl-q82b4k
     """The list of model objects an owner refers to without owning them, such as the stories an increment delivers,
     which stay under their own epic. Appending records an edge of the list's display, a relationship unless the list
     names another, such as the members a class's concept gathers (``GATHERED``); the object keeps its parent."""
@@ -214,7 +217,7 @@ class _SyncedOnceBuilt(ABCMeta):
         return declared.replace(parameters=list(declared.parameters.values())[1:])
 
 
-class ModelNode(Node, metaclass=_SyncedOnceBuilt):
+class ModelNode(Node, metaclass=_SyncedOnceBuilt):  # id:cl-m8aj9z
     """Base model object for one practice. Its practice names itself on it (``practice_class``), and subclasses name the
     belongsTo pairs.
 

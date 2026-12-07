@@ -143,7 +143,7 @@ class ReportedViolation:
         ]))
 
 
-class ReportRule:
+class ReportRule:  # id:cl-0621oe
     """One rule a report finds broken, in the one shape the board reads for graph hits and judged findings alike, with
     the prompts its Fix buttons send."""
 
@@ -204,7 +204,7 @@ class ReportRule:
         return (self._rule.slug, *((violation.practice, violation.location, violation.line, violation.message) for violation in self._violations))
 
 
-class ReportSource:
+class ReportSource:  # id:cl-25abwi
     """Where a report was read from: its path from the project, or the reports folder of several, and its text."""
 
     def __init__(self, path: str = "", text: str = "") -> None:
@@ -212,7 +212,7 @@ class ReportSource:
         self.text = text
 
 
-class SavedGraphStanding:
+class SavedGraphStanding:  # id:cl-w61ugq
     """Whether the graph a validation checked is saved beside its report, and whether it was saved in a shape the graph
     no longer writes: either way the graph's rules are missing from the report."""
 
@@ -221,7 +221,7 @@ class SavedGraphStanding:
         self.is_out_of_date = is_out_of_date
 
 
-class Report:
+class Report:  # id:cl-i045uy
     """The rules a validation found broken. With no report it is empty, and it says when it has no saved graph, or its
     saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it. A report
     whose validate never finished says so, and lists no rules, since it has no result to list them from."""
@@ -340,7 +340,7 @@ class Report:
         return self._gone_count
 
 
-class ReportFile:
+class ReportFile:  # id:cl-458aj7
     """A validation report of one fidelity as the board reads it: the rules it finds broken, with the violations of the
     graph the validation checked, saved beside it, each with the node it was found on. It knows which of its practice's
     rules it answers for, and describes each from its practice, since the saved report points at a rule's text instead

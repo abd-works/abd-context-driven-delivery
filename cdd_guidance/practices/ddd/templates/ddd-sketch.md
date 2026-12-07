@@ -49,7 +49,7 @@ Under an aggregate heading, a fenced block holds the **module seam** — `// sea
 
 - **emits events:** / **consumes events:** — on the entity that publishes or reacts
 
-- **Integrations:** — cross-context only (`→ OtherContext · Aggregate · Entity`). Same context or same aggregate: name the other type as a **property** on the entity that uses it — not an integration arc.
+- **Integrations:** — cross-context only (`→ [OtherContext · Aggregate · Entity](#aggregate)`, a link to the heading of the aggregate it reaches). Same context or same aggregate: name the other type as a **property** on the entity that uses it — not an integration arc.
 
 
 
@@ -87,7 +87,7 @@ For bounded_context sketches, include event flow on the entity that owns the tra
 
 
 
-Then close the section with `### event_map:` (`{Event}: emitted by X; consumed by Y, Z`) to make ownership and integration explicit at scaffold/discovery depth. When custom aggregates depend on one another, add a `build order:` block before `event_map:`.
+Then close the section with `### event_map:` (`{Event}: emitted by [X](#x); consumed by [Y](#y), Z`, each aggregate a link to its heading, since words name no heading) to make ownership and integration explicit at scaffold/discovery depth. When custom aggregates depend on one another, add a `build order:` block before `event_map:`.
 
 
 
@@ -152,7 +152,7 @@ entry: {how the aggregate is reached, when that matters}
 
 Integrations:
 
-  - → {OtherContext} · {OtherRoot} (by {IdType})
+  - → [{OtherContext} · {OtherRoot}](#{other aggregate heading anchor}) (by {IdType})
 
     pattern: {Shared Kernel | Customer/Supplier | Conformist | ACL | Open Host | Separate Ways}
 
@@ -204,7 +204,7 @@ build order:
 
 ```
 
-- {EventName}: emitted by {Entity}; consumed by {Entity}, {Entity}
+- {EventName}: emitted by [{Entity}](#{entity-anchor}); consumed by [{Entity}](#{entity-anchor}), {DomainService}
 
 ```
 

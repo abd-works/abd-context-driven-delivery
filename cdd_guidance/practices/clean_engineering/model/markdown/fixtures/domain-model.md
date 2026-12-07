@@ -36,7 +36,7 @@ AccountCredentials — the email and password a customer signs in with, and the 
 
 ```
 Integrations:
-  - → Auth System · Account
+  - → [Auth System · Account](#account)
     pattern: Anticorruption Layer
     crosses: credentials, validation codes, session tokens, temporary passwords
     integration: CredentialsRepositoryNode (local store stands in for the Auth System)

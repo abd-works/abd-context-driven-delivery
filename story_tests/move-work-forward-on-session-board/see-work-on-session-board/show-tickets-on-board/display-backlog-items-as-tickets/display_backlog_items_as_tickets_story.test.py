@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Display Backlog Items As Tickets
 # Actor: Board App
-with story("Display Backlog Items As Tickets"):
-    with scenario("Show each idea file in the Backlog"):
+with story("Display Backlog Items As Tickets"):  # id:st-5m7ox2
+    with scenario("Show each idea file in the Backlog"):  # id:sc-dbcac7
         # Evidence: observed: kanban_spec 'should show each backlog item in the Backlog column'; kanban_tools_spec 'should give a backlog item its text', 'should say when a backlog item last changed'.
         with given("the [repository](../../../../.context/kanban-model.md#repo)'s .sessions/_backlog/ holds search-the-catalog.md headed Search the catalog with the text An idea."):
             pass
@@ -26,7 +26,7 @@ with story("Display Backlog Items As Tickets"):
             pass
         with and_("its last activity is when search-the-catalog.md last changed"):
             pass
-    with scenario("Show a ticket kept in the Backlog under its own file"):
+    with scenario("Show a ticket kept in the Backlog under its own file"):  # id:sc-peyi0y
         # Evidence: observed: kanban_spec 'that is kept as a folder holding a file of its own name' — 'should be in the Backlog under the heading of that file', 'should show the text of that file'; 'should be off the stages'.
         with given("the Backlog folder holds the folder gift-cards with its session log and gift-cards.md headed Gift cards"):
             pass
@@ -42,7 +42,7 @@ with story("Display Backlog Items As Tickets"):
             pass
         with but_("no [stage](../../../../.context/kanban-model.md#stage--column) shows a [ticket](../../../../.context/kanban-model.md#ticket--card) for gift-cards"):
             pass
-    with scenario("Name an item that has no heading by its file name"):
+    with scenario("Name an item that has no heading by its file name"):  # id:sc-2g805t
         # Evidence: inferred: BacklogItem.title in space/kanban/backlog_item.py; no spec writes an item without a heading.
         with given("the Backlog folder holds returns-and-refunds.md with no # heading"):
             pass

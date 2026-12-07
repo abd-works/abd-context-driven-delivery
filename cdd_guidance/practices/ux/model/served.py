@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.story_link import StoryLink
 
 
-class Served:
+class Served:  # id:cl-t2dofi
     """The stories, scenarios, and steps one screen or control serves, as a format lists them: a line for each kind
     that has any, `Stories: Browse Books · Check Out`, under its heading, the things joined by ` · `."""
 
@@ -56,7 +56,7 @@ class Served:
             self.serve(kind, line[len(start):])
 
 
-class NavType(str):
+class NavType(str):  # id:cl-pbtryg
     """The kind of navigation a transition is, saved as the string it is written as: an action (``action``), the kind
     a transition is made with, a tab (``tab``), which a drawing draws dashed, or any other kind a sketch names, such as
     ``top nav``, which a drawing writes before the trigger."""

@@ -27,7 +27,7 @@ from space.kanban.graph_view_rule_examples import (
     OPERATIONS,
     OPERATIONS_ON_INVOKES,
     TICKET_DOMAIN_TIER,
-    names_of,
+    names_read_from,
     rule_slugs_on,
     seed_checkout_flow_with_both_tickets,
 )
@@ -38,7 +38,7 @@ shared_stories = SharedStories("Explore Graph In Files App")
 # --- Expand Practice Tree In Files App ----------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Expand Practice Tree In Files App", "Opening a node shows one level of its children")
+@shared_stories.scenario("Expand Practice Tree In Files App", "Opening a node shows one level of its children")  # id:st-7vjd68 id:sc-s29435
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with the Clean Engineering tree collapsed")
     def _(world):
@@ -60,7 +60,7 @@ def _(s):
 # --- Follow Relationships Under Node In Files App -----------------------------------------------------------------
 
 
-@shared_stories.scenario("Follow Relationships Under Node In Files App", "An operation lists the operations it invokes")
+@shared_stories.scenario("Follow Relationships Under Node In Files App", "An operation lists the operations it invokes")  # id:st-rjajgp id:sc-dkvhcq
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with Ticket opened")
     def _(world):
@@ -76,7 +76,7 @@ def _(s):
         expect(invoked).to(equal(["reread"]))
 
 
-@shared_stories.scenario("Follow Relationships Under Node In Files App", "Selecting a related node opens the related node alone, in its own file")
+@shared_stories.scenario("Follow Relationships Under Node In Files App", "Selecting a related node opens the related node alone, in its own file")  # id:st-rjajgp id:sc-ryspfz
 def _(s):
     @s.given("Ticket.delete is selected and ticket.py is open")
     def _(world):
@@ -101,7 +101,7 @@ def _(s):
 TICKET_LISTED = [STORY_MAP, TICKET_CODE]
 
 
-@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a node type keeps only those nodes")
+@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a node type keeps only those nodes")  # id:st-pupww7 id:sc-l8j6d7
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with Clean Engineering on")
     def _(world):
@@ -109,8 +109,8 @@ def _(s):
 
     @s.when("the Person filters the graph to operations")
     def _(world):
-        world.operations = names_of(world, "Operation", LISTED, OPERATIONS)
-        world.parameters = names_of(world, "Parameter", LISTED, OPERATIONS)
+        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS)
+        world.parameters = names_read_from(world, "Parameter", LISTED, OPERATIONS)
         world.choices = world.data_of(session_of(world).graph_filter_choices(practices=[], node_types=OPERATIONS["types"]))
 
     @s.then("the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread")
@@ -122,10 +122,10 @@ def _(s):
     @s.then("the connectors and rules offered narrow to the ones operations carry")
     def _(world):
         operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
-        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy"], True)))
+        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy", "returns"], True)))
 
 
-@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a connector keeps the nodes on that edge")
+@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a connector keeps the nodes on that edge")  # id:st-pupww7 id:sc-whpnf2
 def _(s):
     @s.given("the Files app shows checkout-flow's graph filtered to operations")
     def _(world):
@@ -133,14 +133,14 @@ def _(s):
 
     @s.when("the Person filters the graph to the invokes connector")
     def _(world):
-        world.operations = names_of(world, "Operation", LISTED, OPERATIONS_ON_INVOKES)
+        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS_ON_INVOKES)
 
     @s.then("the tree holds Ticket.delete and Board.reread, but not Ticket.activate or Ticket.close")
     def _(world):
         expect(world.operations).to(equal({"delete", "reread"}))
 
 
-@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "A node filter narrows only the files listed")
+@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "A node filter narrows only the files listed")  # id:st-pupww7 id:sc-vtad9g
 def _(s):
     @s.given("the Files app lists ticket.py but not board.py")
     def _(world):
@@ -148,41 +148,41 @@ def _(s):
 
     @s.when("the Person filters the graph to operations")
     def _(world):
-        world.operations = names_of(world, "Operation", TICKET_LISTED, OPERATIONS)
+        world.operations = names_read_from(world, "Operation", TICKET_LISTED, OPERATIONS)
 
     @s.then("the Clean Engineering tree holds Ticket.activate, Ticket.close and Ticket.delete, but not Board.reread")
     def _(world):
         expect(world.operations).to(equal({"activate", "close", "delete"}))
 
 
-@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Changing the file list keeps the node filter")
+@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Changing the file list keeps the node filter")  # id:st-pupww7 id:sc-zm0ftr
 def _(s):
     @s.given("the graph is filtered to operations and the Files app lists ticket.py alone")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        names_of(world, "Operation", TICKET_LISTED, OPERATIONS)
+        names_read_from(world, "Operation", TICKET_LISTED, OPERATIONS)
 
     @s.when("the Person lists board.py too")
     def _(world):
-        world.operations = names_of(world, "Operation", LISTED, OPERATIONS)
-        world.parameters = names_of(world, "Parameter", LISTED, OPERATIONS)
+        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS)
+        world.parameters = names_read_from(world, "Parameter", LISTED, OPERATIONS)
 
     @s.then("Board.reread joins the Clean Engineering tree, and the graph stays filtered to operations")
     def _(world):
         expect((world.operations, world.parameters)).to(equal(({"activate", "close", "delete", "reread"}, set())))
 
 
-@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "None clears a filter list")
+@shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "None clears a filter list")  # id:st-pupww7 id:sc-8hmeuk
 def _(s):
     @s.given("the graph is filtered to operations")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        names_of(world, "Operation", LISTED, OPERATIONS)
+        names_read_from(world, "Operation", LISTED, OPERATIONS)
 
     @s.when("the Person clears the node types with None")
     def _(world):
-        world.classes = names_of(world, "OoadClass", LISTED, NO_NODE_FILTER)
-        world.parameters = names_of(world, "Parameter", LISTED, NO_NODE_FILTER)
+        world.classes = names_read_from(world, "OoadClass", LISTED, NO_NODE_FILTER)
+        world.parameters = names_read_from(world, "Parameter", LISTED, NO_NODE_FILTER)
 
     @s.then("the graph view holds every node of the files listed again")
     def _(world):
@@ -192,7 +192,7 @@ def _(s):
 # --- Apply Pattern Overlays In Files App -------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Apply Pattern Overlays In Files App", "The graph view shows the overlays the session chose")
+@shared_stories.scenario("Apply Pattern Overlays In Files App", "The graph view shows the overlays the session chose")  # id:st-kdfgq4 id:sc-a1weep
 def _(s):
     @s.given("checkout-flow's session has the LERN overlay chosen on the chat bar")
     def _(world):
@@ -209,7 +209,7 @@ def _(s):
         expect((world.on_typescript.issuperset(LERN_DOMAIN_TIER_RULES), world.on_python & set(LERN_DOMAIN_TIER_RULES))).to(equal((True, set())))
 
 
-@shared_stories.scenario("Apply Pattern Overlays In Files App", "An overlay taken off leaves the graph view")
+@shared_stories.scenario("Apply Pattern Overlays In Files App", "An overlay taken off leaves the graph view")  # id:st-kdfgq4 id:sc-722eyt
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with LERN applied")
     def _(world):
@@ -234,7 +234,7 @@ def _(s):
 # --- Open Calls Across Files In Files App -------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Open Calls Across Files In Files App", "A call to an operation in another file opens in place")
+@shared_stories.scenario("Open Calls Across Files In Files App", "A call to an operation in another file opens in place")  # id:st-9gxd7y id:sc-m99tjy
 def _(s):
     @s.given("the Files app shows checkout-flow's graph and ticket.py is open")
     def _(world):
@@ -254,7 +254,7 @@ def _(s):
         expect((reread["node"]["source"]["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(node_sent(reread)["node_id"], 9)])))
 
 
-@shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")
+@shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")  # id:st-9gxd7y id:sc-zae958
 def _(s):
     @s.given("the Files app lists checkout-flow's files and the graph view was never shown")
     def _(world):
@@ -304,7 +304,7 @@ def _shown(entry: dict) -> list:
     return [((child["edge"] or {}).get("kind") or node_sent(child)["type"], node_sent(child)["name"]) for child in entry["children"]]
 
 
-@shared_stories.scenario("Expand A Class's Concepts In Files App", "A class opens to its concepts, each to the members that serve it")
+@shared_stories.scenario("Expand A Class's Concepts In Files App", "A class opens to its concepts, each to the members that serve it")  # id:st-gchpu1 id:sc-s6f9rb
 def _(s):
     @s.given("the Files app lists the bookshop's model document, whose Cart writes id first, then lines and addLine under // Lines and total under // Price, and the graph is read")
     def _(world):
@@ -328,7 +328,7 @@ def _(s):
         expect((under_lines, [name for name in under_lines if name in under_cart])).to(equal((["lines", "addLine"], [])))
 
 
-@shared_stories.scenario("Expand A Class's Concepts In Files App", "A class with no concepts opens to its members as before")
+@shared_stories.scenario("Expand A Class's Concepts In Files App", "A class with no concepts opens to its members as before")  # id:st-gchpu1 id:sc-adatdp
 def _(s):
     @s.given("the Files app lists the bookshop's model document, whose Cart holds Line, which writes no concept heading, and the graph is read")
     def _(world):

@@ -39,6 +39,8 @@ class GraphCanvas:
         with tempfile.TemporaryDirectory(prefix="cdd-graph-canvas-") as folder:
             root = Path(folder).resolve()
             markdown = MarkdownStoryMap().copy_of(story_map)
+            # Each part carries an identity, as give_identities writes it, so the map and its scenarios files name one node.
+            markdown.mint_identities()
             for file, text in markdown.scenarios_files(STORY_TESTS_FOLDER).items():
                 _write(root / file, text)
             # The map links each story's scenarios file and lists none of its scenarios, which that file holds.

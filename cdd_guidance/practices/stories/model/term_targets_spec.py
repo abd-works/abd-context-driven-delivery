@@ -13,7 +13,7 @@ from harness.graph.rule_fixture import RuleFixture
 
 _TARGET = "../../.context/domain-model.md#cart-aggregate-root-entity"
 
-_SCENARIOS = f"""## Story: Add Book To Cart
+_SCENARIOS = f"""## Story: Add Book To Cart <!-- id:st-jq0q14 -->
 
 ### Domain terms
 
@@ -21,14 +21,14 @@ _SCENARIOS = f"""## Story: Add Book To Cart
 
 ### Behaviors
 
-#### Scenario: Add a first book
+#### Scenario: Add a first book <!-- id:sc-u1zqg0 -->
 
 *Given* the Customer has ++Cart++ ++empty cart++
 """
 
-_STORY_MAP = """# (E) Fill Cart
-## (E) Add Books
-### (S) Customer --> Add Book To Cart
+_STORY_MAP = """# (E) Fill Cart <!-- id:ep-rfw03d -->
+## (E) Add Books <!-- id:ep-r7i8px -->
+### (S) Customer --> Add Book To Cart <!-- id:st-jq0q14 -->
 """
 
 

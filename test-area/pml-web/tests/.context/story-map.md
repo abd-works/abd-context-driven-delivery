@@ -13,54 +13,54 @@ The map describes a fresh system built from these stories and the domain. The si
 
 ---
 
-# (E) Choose Lines
-## (S) Customer --> [Display Plans](../story_tests/choose-lines/display-plans/display_plans_story.test.md#story-display-plans)
-## (S) Customer --> [Add Line To Cart](../story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md#story-add-line-to-cart)
-## (S) Customer --> [View Cart](../story_tests/choose-lines/view-cart/view_cart_story.test.md#story-view-cart)
-## (S) Customer --> [Remove Line From Cart](../story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md#story-remove-line-from-cart)
-## (S:system) My Paradise --> [Apply Family Discount](../story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md#story-apply-family-discount)
-## (S) Customer --> [Apply Voucher](../story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md#story-apply-voucher)
-## (S) Customer --> [Unlock Promo Plan](../story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md#story-unlock-promo-plan)
-# (E) Create Account
-## (S) Customer --> [Create Credentials](../story_tests/create-account/create-credentials/create_credentials_story.test.md#story-create-credentials)
-## (S) Customer --> [Enter Validation Code](../story_tests/create-account/enter-validation-code/enter_validation_code_story.test.md#story-enter-validation-code)
-## (S) Customer --> [Resend Validation Code](../story_tests/create-account/resend-validation-code/resend_validation_code_story.test.md#story-resend-validation-code)
-## (S:system) My Paradise --> [Create Customer](../story_tests/create-account/create-customer/create_customer_story.test.md#story-create-customer)
-# (E) Finish Order
-## (S) Customer --> [Check Order](../story_tests/finish-order/check-order/check_order_story.test.md#story-check-order)
-## (S) Customer --> [Change Line Plan](../story_tests/finish-order/change-line-plan/change_line_plan_story.test.md#story-change-line-plan)
-## (S) Customer --> [Return To Order Review](../story_tests/finish-order/return-to-order-review/return_to_order_review_story.test.md#story-return-to-order-review)
-## (S) Customer --> [Save And Exit Order](../story_tests/finish-order/save-and-exit-order/save_and_exit_order_story.test.md#story-save-and-exit-order)
-# (E) Set Up Lines
-## (S) Customer --> [Name Line](../story_tests/set-up-lines/name-line/name_line_story.test.md#story-name-line)
-## (S) Customer --> [Pick Number](../story_tests/set-up-lines/pick-number/pick_number_story.test.md#story-pick-number)
-## (S) Customer --> [Enter Porting Number](../story_tests/set-up-lines/enter-porting-number/enter_porting_number_story.test.md#story-enter-porting-number)
-## (S) Customer --> [Verify Ported Number](../story_tests/set-up-lines/verify-ported-number/verify_ported_number_story.test.md#story-verify-ported-number)
-## (S) Customer --> [Defer Port Verification](../story_tests/set-up-lines/defer-port-verification/defer_port_verification_story.test.md#story-defer-port-verification)
-## (S) Customer --> [Select Sim](../story_tests/set-up-lines/select-sim/select_sim_story.test.md#story-select-sim)
-## (S) Customer --> [Enter Existing Sim](../story_tests/set-up-lines/enter-existing-sim/enter_existing_sim_story.test.md#story-enter-existing-sim)
-## (S) Customer --> [Request Paradise Sim Card](../story_tests/set-up-lines/request-paradise-sim-card/request_paradise_sim_card_story.test.md#story-request-paradise-sim-card)
-## (S) Customer --> [Activate Sim](../story_tests/set-up-lines/activate-sim/activate_sim_story.test.md#story-activate-sim)
-# (E) Verify Identity
-## (S) Customer --> [Verify Id With Persona](../story_tests/verify-identity/verify-id-with-persona/verify_id_with_persona_story.test.md#story-verify-id-with-persona)
-## (S) Customer --> [Enter Id Details Manually](../story_tests/verify-identity/enter-id-details-manually/enter_id_details_manually_story.test.md#story-enter-id-details-manually)
-## (S) Customer --> [Confirm Details](../story_tests/verify-identity/confirm-details/confirm_details_story.test.md#story-confirm-details)
-## (S:system) My Paradise --> [Record Kyc Inquiry](../story_tests/verify-identity/record-kyc-inquiry/record_kyc_inquiry_story.test.md#story-record-kyc-inquiry)
-# (E) Place Order
-## (S:system) My Paradise --> [Reload Card Form](../story_tests/place-order/reload-card-form/reload_card_form_story.test.md#story-reload-card-form)
-## (S) Customer --> [Enter Payment](../story_tests/place-order/enter-payment/enter_payment_story.test.md#story-enter-payment)
-## (S:system) My Paradise --> [Authorize Card](../story_tests/place-order/authorize-card/authorize_card_story.test.md#story-authorize-card)
-## (S:system) My Paradise --> [Create Billing Account](../story_tests/place-order/create-billing-account/create_billing_account_story.test.md#story-create-billing-account)
-## (S) Customer --> [Pay And Subscribe](../story_tests/place-order/pay-and-subscribe/pay_and_subscribe_story.test.md#story-pay-and-subscribe)
-## (S:system) My Paradise --> [Create Order Ticket](../story_tests/place-order/create-order-ticket/create_order_ticket_story.test.md#story-create-order-ticket)
-## (S) Customer --> [View Order Result](../story_tests/place-order/view-order-result/view_order_result_story.test.md#story-view-order-result)
-# (E) Manage Credentials
-## (S) Customer --> [Sign In With Existing Account](../story_tests/manage-credentials/sign-in-with-existing-account/sign_in_with_existing_account_story.test.md#story-sign-in-with-existing-account)
-## (S) Customer --> [Reset Password](../story_tests/manage-credentials/reset-password/reset_password_story.test.md#story-reset-password)
-## (S) Customer --> [Set New Password](../story_tests/manage-credentials/set-new-password/set_new_password_story.test.md#story-set-new-password)
-## (S) Customer --> [Sign Out](../story_tests/manage-credentials/sign-out/sign_out_story.test.md#story-sign-out)
-## (S:system) CRM --> [Create Customer With Temporary Password](../story_tests/manage-credentials/create-customer-with-temporary-password/create_customer_with_temporary_password_story.test.md#story-create-customer-with-temporary-password)
-## (S) Administrator --> [Force Password Reset](../story_tests/manage-credentials/force-password-reset/force_password_reset_story.test.md#story-force-password-reset)
+# (E) Choose Lines <!-- id:ep-udmue5 -->
+## (S) Customer --> [Display Plans](../story_tests/choose-lines/display-plans/display_plans_story.test.md#story-display-plans) <!-- id:st-skheqf -->
+## (S) Customer --> [Add Line To Cart](../story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md#story-add-line-to-cart) <!-- id:st-ncsy2v -->
+## (S) Customer --> [View Cart](../story_tests/choose-lines/view-cart/view_cart_story.test.md#story-view-cart) <!-- id:st-3d1xc5 -->
+## (S) Customer --> [Remove Line From Cart](../story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md#story-remove-line-from-cart) <!-- id:st-hctxv8 -->
+## (S:system) My Paradise --> [Apply Family Discount](../story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md#story-apply-family-discount) <!-- id:st-t4wjlc -->
+## (S) Customer --> [Apply Voucher](../story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md#story-apply-voucher) <!-- id:st-omcl6m -->
+## (S) Customer --> [Unlock Promo Plan](../story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md#story-unlock-promo-plan) <!-- id:st-hjtbdm -->
+# (E) Create Account <!-- id:ep-ri6gge -->
+## (S) Customer --> [Create Credentials](../story_tests/create-account/create-credentials/create_credentials_story.test.md#story-create-credentials) <!-- id:st-emjrjo -->
+## (S) Customer --> [Enter Validation Code](../story_tests/create-account/enter-validation-code/enter_validation_code_story.test.md#story-enter-validation-code) <!-- id:st-xpa76f -->
+## (S) Customer --> [Resend Validation Code](../story_tests/create-account/resend-validation-code/resend_validation_code_story.test.md#story-resend-validation-code) <!-- id:st-c3lwgh -->
+## (S:system) My Paradise --> [Create Customer](../story_tests/create-account/create-customer/create_customer_story.test.md#story-create-customer) <!-- id:st-rw3msq -->
+# (E) Finish Order <!-- id:ep-ha30se -->
+## (S) Customer --> [Check Order](../story_tests/finish-order/check-order/check_order_story.test.md#story-check-order) <!-- id:st-joaxpd -->
+## (S) Customer --> [Change Line Plan](../story_tests/finish-order/change-line-plan/change_line_plan_story.test.md#story-change-line-plan) <!-- id:st-tx150y -->
+## (S) Customer --> [Return To Order Review](../story_tests/finish-order/return-to-order-review/return_to_order_review_story.test.md#story-return-to-order-review) <!-- id:st-sfe20z -->
+## (S) Customer --> [Save And Exit Order](../story_tests/finish-order/save-and-exit-order/save_and_exit_order_story.test.md#story-save-and-exit-order) <!-- id:st-3geb6l -->
+# (E) Set Up Lines <!-- id:ep-hoppc5 -->
+## (S) Customer --> [Name Line](../story_tests/set-up-lines/name-line/name_line_story.test.md#story-name-line) <!-- id:st-yb38fz -->
+## (S) Customer --> [Pick Number](../story_tests/set-up-lines/pick-number/pick_number_story.test.md#story-pick-number) <!-- id:st-6b1jw4 -->
+## (S) Customer --> [Enter Porting Number](../story_tests/set-up-lines/enter-porting-number/enter_porting_number_story.test.md#story-enter-porting-number) <!-- id:st-gn9asd -->
+## (S) Customer --> [Verify Ported Number](../story_tests/set-up-lines/verify-ported-number/verify_ported_number_story.test.md#story-verify-ported-number) <!-- id:st-inqz81 -->
+## (S) Customer --> [Defer Port Verification](../story_tests/set-up-lines/defer-port-verification/defer_port_verification_story.test.md#story-defer-port-verification) <!-- id:st-w4a8ng -->
+## (S) Customer --> [Select Sim](../story_tests/set-up-lines/select-sim/select_sim_story.test.md#story-select-sim) <!-- id:st-t5egxg -->
+## (S) Customer --> [Enter Existing Sim](../story_tests/set-up-lines/enter-existing-sim/enter_existing_sim_story.test.md#story-enter-existing-sim) <!-- id:st-6gpt3k -->
+## (S) Customer --> [Request Paradise Sim Card](../story_tests/set-up-lines/request-paradise-sim-card/request_paradise_sim_card_story.test.md#story-request-paradise-sim-card) <!-- id:st-ztbh7w -->
+## (S) Customer --> [Activate Sim](../story_tests/set-up-lines/activate-sim/activate_sim_story.test.md#story-activate-sim) <!-- id:st-a6qxqt -->
+# (E) Verify Identity <!-- id:ep-6s04yg -->
+## (S) Customer --> [Verify Id With Persona](../story_tests/verify-identity/verify-id-with-persona/verify_id_with_persona_story.test.md#story-verify-id-with-persona) <!-- id:st-awejv0 -->
+## (S) Customer --> [Enter Id Details Manually](../story_tests/verify-identity/enter-id-details-manually/enter_id_details_manually_story.test.md#story-enter-id-details-manually) <!-- id:st-jbmrc6 -->
+## (S) Customer --> [Confirm Details](../story_tests/verify-identity/confirm-details/confirm_details_story.test.md#story-confirm-details) <!-- id:st-jjk1ws -->
+## (S:system) My Paradise --> [Record Kyc Inquiry](../story_tests/verify-identity/record-kyc-inquiry/record_kyc_inquiry_story.test.md#story-record-kyc-inquiry) <!-- id:st-3u79ac -->
+# (E) Place Order <!-- id:ep-8tdrkl -->
+## (S:system) My Paradise --> [Reload Card Form](../story_tests/place-order/reload-card-form/reload_card_form_story.test.md#story-reload-card-form) <!-- id:st-fi26g5 -->
+## (S) Customer --> [Enter Payment](../story_tests/place-order/enter-payment/enter_payment_story.test.md#story-enter-payment) <!-- id:st-8yk403 -->
+## (S:system) My Paradise --> [Authorize Card](../story_tests/place-order/authorize-card/authorize_card_story.test.md#story-authorize-card) <!-- id:st-2wlodn -->
+## (S:system) My Paradise --> [Create Billing Account](../story_tests/place-order/create-billing-account/create_billing_account_story.test.md#story-create-billing-account) <!-- id:st-uyd43d -->
+## (S) Customer --> [Pay And Subscribe](../story_tests/place-order/pay-and-subscribe/pay_and_subscribe_story.test.md#story-pay-and-subscribe) <!-- id:st-snn42l -->
+## (S:system) My Paradise --> [Create Order Ticket](../story_tests/place-order/create-order-ticket/create_order_ticket_story.test.md#story-create-order-ticket) <!-- id:st-p8qpgq -->
+## (S) Customer --> [View Order Result](../story_tests/place-order/view-order-result/view_order_result_story.test.md#story-view-order-result) <!-- id:st-t7s02n -->
+# (E) Manage Credentials <!-- id:ep-uo0mcr -->
+## (S) Customer --> [Sign In With Existing Account](../story_tests/manage-credentials/sign-in-with-existing-account/sign_in_with_existing_account_story.test.md#story-sign-in-with-existing-account) <!-- id:st-nlgw7s -->
+## (S) Customer --> [Reset Password](../story_tests/manage-credentials/reset-password/reset_password_story.test.md#story-reset-password) <!-- id:st-1gbyq8 -->
+## (S) Customer --> [Set New Password](../story_tests/manage-credentials/set-new-password/set_new_password_story.test.md#story-set-new-password) <!-- id:st-eiat5a -->
+## (S) Customer --> [Sign Out](../story_tests/manage-credentials/sign-out/sign_out_story.test.md#story-sign-out) <!-- id:st-4bx5fs -->
+## (S:system) CRM --> [Create Customer With Temporary Password](../story_tests/manage-credentials/create-customer-with-temporary-password/create_customer_with_temporary_password_story.test.md#story-create-customer-with-temporary-password) <!-- id:st-bpmc4e -->
+## (S) Administrator --> [Force Password Reset](../story_tests/manage-credentials/force-password-reset/force_password_reset_story.test.md#story-force-password-reset) <!-- id:st-iqwrqr -->
 
 ---
 

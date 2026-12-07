@@ -6,7 +6,7 @@
 - **Seam (terms):** Stories, StoriesReading, StoryTree, TestRuns, StoryMap, Epic, Story, DiagramStoryMap, DiagramEpic, DiagramStory
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown, harness/guidance, harness/graph, cdd_guidance/practices/sketch_document, cdd_guidance/practices/clean_engineering, cdd_guidance/practices/ddd (StoriesReading reads DDD's reading beside its own; DDD imports nothing of Stories)
 
-## Stories : PracticeGuidance
+## Stories : PracticeGuidance <!-- id:cl-my8gt6 -->
 
 The Stories practice: story map, scenarios, and acceptance tests.
 
@@ -26,7 +26,7 @@ The Stories practice: story map, scenarios, and acceptance tests.
 ---<<reads the graph with>>--> StoriesReading
 ---<<registers with>>--> StoryNode
 
-## StoriesReading : PracticeReading
+## StoriesReading : PracticeReading <!-- id:cl-b84syu -->
 
 How Stories takes part in the graph: it reads the story tests under its root, or the story maps there when there are none, writes the story map onto its graph, and links each step to the Clean Engineering operations it calls; it reads after Clean Engineering.
 
@@ -52,7 +52,7 @@ How Stories takes part in the graph: it reads the story tests under its root, or
 ---<<creates>>--> StoryTree
 ---<<reads on demand with>>--> TestRuns
 
-## TestRuns
+## TestRuns <!-- id:cl-6bfxn0 -->
 
 The end-to-end test runs of the stories (`stories/model/test_runs.py`), read into the graph only when a view asks, such as the e2e walk report: each run a *TestRun* node holding a *TestResult* node for each step it recorded, each result linked `tested` to the step it ran and carrying its screen. The whole class is in `model/.context/story-model.md`.
 
@@ -60,7 +60,7 @@ The end-to-end test runs of the stories (`stories/model/test_runs.py`), read int
 ----
 + read(): list[Node]
 
-## StoryTree
+## StoryTree <!-- id:cl-m57mya -->
 
 The story map as the graph holds it (`stories/model/story_tree.py`): each epic's sub-epics and stories, each story's scenarios, each scenario's steps, and the one definition of the step and epic node types (`STEP_TYPES`, `EPIC_TYPES`, `LINKED_TYPES`, `STORY_MAP_TYPES`) and of a node's key (`KEY_SEPARATOR`), and the type of a story's example (`EXAMPLE_TYPE`). UX asks it rather than keeping copies; the Validate action asks each checked practice's node types (`PracticeNodeTypes.scope_types`, Stories' *StoryNodeTypes*) which types a session's stories scope.
 
@@ -88,13 +88,13 @@ The story map as the graph holds it (`stories/model/story_tree.py`): each epic's
 + written_nodes(): WrittenStoryNodes
 	// the nodes by the file each was read from, for a run of links that each name a file and a heading
 
-## WrittenStoryNodes
+## WrittenStoryNodes <!-- id:cl-c67vzh -->
 
 + WrittenStoryNodes(tree: StoryTree)
 ----
 + node_written_at(kind, target, key, written_in): Node | None
 
-## StoryMap : StoryNode
+## StoryMap : StoryNode <!-- id:cl-b3746t -->
 
 One story map: its epics and increments, and the files it was read from (*StorySources*, one *StorySource* each).
 
@@ -123,7 +123,7 @@ One story map: its epics and increments, and the files it was read from (*StoryS
 ---<<reads its files from>>--> StorySources
 ---<<records through>>--> StoryRecording
 
-## Epic : StoryNode
+## Epic : StoryNode <!-- id:cl-6pnh6o -->
 
 An epic; a nested epic is an epic whose parent is an epic.
 
@@ -144,7 +144,7 @@ An epic; a nested epic is an epic whose parent is an epic.
 + load_map_facts(): None
 ---<<keeps>>--> Story
 
-## Story : StoryNode
+## Story : StoryNode <!-- id:cl-ul6mzu -->
 
 One story under an epic, with its scenarios.
 
@@ -162,7 +162,7 @@ One story under an epic, with its scenarios.
 + record(recording: StoryRecording, parent): None
 + clone(): Story
 
-## DiagramStoryMap : StoryMap
+## DiagramStoryMap : StoryMap <!-- id:cl-ri1kuh -->
 
 Story map whose epics and stories are the diagram types.
 
@@ -179,14 +179,14 @@ Story map whose epics and stories are the diagram types.
 ---<<makes its epics as>>--> DiagramEpic
 ---<<makes its stories as>>--> DiagramStory
 
-## DiagramEpic : Epic, DiagramStoryNode
+## DiagramEpic : Epic, DiagramStoryNode <!-- id:cl-6dsby7 -->
 
 An epic as the story map diagram draws it.
 
 ------
 ----
 
-## DiagramStory : Story, DiagramStoryNode
+## DiagramStory : Story, DiagramStoryNode <!-- id:cl-scfmg2 -->
 
 A story as the story map diagram draws it.
 

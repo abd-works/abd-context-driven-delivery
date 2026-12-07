@@ -21,7 +21,9 @@ if TYPE_CHECKING:
 # `self.session`), then the operation's name and its opening bracket.
 _REALIZED_CALL = re.compile(r"^(?P<receiver>.+?)\.(?P<operation>[A-Za-z_$][\w$]*)\s*\(")
 # The name a realization gives the value a call returns, written before the call (``line = cart.addLine(plan)``).
-_ASSIGNED_NAME = re.compile(r"^[A-Za-z_$][\w$]*\s*=\s*")
+_ASSIGNED_NAME = re.compile(r"^(?P<name>[A-Za-z_$][\w$]*)\s*=\s*")
+# The class a return type names, read from its first word: ``AppliedVoucher``, ``Line[]``, ``Plan | null``.
+_RETURNED_CLASS = re.compile(r"^\s*(?P<name>[A-Za-z_$][\w$]*)")
 # The fact a step with a realization records once a model is read: whether its realization names an operation of it.
 REALIZATION_REACH_FACT = "realization_reach"
 REALIZATION_REACHES_MODEL = "model"
@@ -33,9 +35,9 @@ class RealizationLinks:
     they name: the step ``invokes`` each, which is ``invokedBy`` the step. A call is matched only inside the model
     documents the step's own domain-term links lead to (*ModelHeadings*), never by its name across the whole model: a
     call on a class those documents hold (``Cart.addBook``) is that class's operation of that name; a call on anything
-    else, an example or a field (``checkout-flow.edit_text``), is the operation of that name of the one class the step's
-    links name that declares it. An operation the model no longer declares and a call two linked classes could answer
-    leave the step unlinked. Each step with a realization whose links lead to a document the graph read records whether
+    else, an example or a field (``checkout-flow.edit_text``), names no class, so it is never guessed to be the
+    operation of a linked class that declares the name. An operation the model no longer declares leaves the step
+    unlinked. Each step with a realization whose links lead to a document the graph read records whether
     it reached the model (``realization_reach``), which the rule code-steps-invoke-code reads; a step whose links lead
     to no document read records nothing, as scenarios are often written before the model they will join."""
 
@@ -64,12 +66,11 @@ class RealizationLinks:
 
 
 class LinkedModel:
-    """What one step's domain-term links reach in the model: the classes they name, and the operations of every class
-    in the documents they lead to."""
+    """What one step's domain-term links reach in the model: the nodes and the operations of every class in the
+    documents they lead to."""
 
     def __init__(self, step: "Node", headings: list[ModelHeadings]) -> None:
         links = [(heading, link) for heading in headings for link in heading.links_of(step)]
-        self._linked_classes = {node.name for heading, link in links for node in heading.nodes_at(link)}
         documents = {(heading, link.document) for heading, link in links}
         read = [node for heading, document in documents for node in heading.nodes_in(document)]
         self._operations = [node for node in read if node.type == "Operation"]
@@ -83,25 +84,33 @@ class LinkedModel:
         return bool(self._names)
 
     def operations_called_by_any(self, calls: list[str]) -> list["Node"]:
-        """The operations calls name, each once, in the order the calls name them."""
+        """The operations calls name, each once, in the order the calls name them. A name a call gives what it returns
+        (``voucher = AppliedVoucherRepository.forCode(code)``) stands, in the calls after it, for the class the called
+        operation's return type names, so ``voucher.redeem(plans)`` is that class's operation; the model says the
+        class, never the operation's name alone."""
         found: list["Node"] = []
+        locals_: dict[str, str] = {}
         for call in calls:
-            found.extend(operation for operation in self._operations_called_by(call) if operation not in found)
+            operations = self._operations_called_by(call, locals_)
+            assigned = _ASSIGNED_NAME.match(call.strip())
+            if assigned is not None and len(operations) == 1:
+                returned = _RETURNED_CLASS.match(str(operations[0].get_fact("return_type") or ""))
+                if returned is not None and returned.group("name") in self._names:
+                    locals_[assigned.group("name")] = returned.group("name")
+            found.extend(operation for operation in operations if operation not in found)
         return found
 
-    def _operations_called_by(self, call: str) -> list["Node"]:
-        """The operations call names, after the name it gives what the call returns: of the class it is called on, when
-        the linked documents hold that class, else of the one linked class that declares an operation of that name; none
-        for a call that is not on an object, a constructor among them."""
+    def _operations_called_by(self, call: str, locals_: dict[str, str]) -> list["Node"]:
+        """The operations call names, after the name it gives what the call returns: of the class it is called on, or
+        of the class a name an earlier call gave stands for (locals_), when the linked documents hold that class; none
+        for a call on anything else, and for a call that is not on an object, a constructor among them."""
         found = _REALIZED_CALL.match(_ASSIGNED_NAME.sub("", call.strip(), count=1))
         if found is None:
             return []
         receiver = found.group("receiver").rsplit(".", 1)[-1].strip()
+        receiver = locals_.get(receiver, receiver)
         named = found.group("operation")
-        if receiver in self._names:
-            return self._declared(named, {receiver})
-        declared = self._declared(named, self._linked_classes)
-        return declared if len({operation.get_fact("owner") for operation in declared}) == 1 else []
+        return self._declared(named, {receiver}) if receiver in self._names else []
 
     def _declared(self, name: str, owners: set[str]) -> list["Node"]:
         return [operation for operation in self._operations if operation.name == name and operation.get_fact("owner") in owners]

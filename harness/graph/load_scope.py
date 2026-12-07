@@ -18,7 +18,7 @@ def lies_under(path: Path, folders: Iterable[Path]) -> bool:
     return not named or any(folder == path or folder in path.parents for folder in named)
 
 
-class LoadScope:
+class LoadScope:  # id:cl-0qyn2l
     """The folder one load or refresh reads, and the files it is limited to: every source file under the folder for a
     load of the whole working copy, or only the files a call names, for a load of the files being edited or a refresh.
     Each call that reads makes its own, and the graph keeps the scope of the read it last made (``graph.scope``), which

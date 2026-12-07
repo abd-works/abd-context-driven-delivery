@@ -40,8 +40,7 @@ class DeleteUnusedClasses(ProductionCodeRule):
 
 class DeleteUnusedOperations(ProductionCodeRule):
     """A public production operation of a used class that nothing calls, through its class or its family, and that no
-    way the project reaches code reaches: no use, delete it with its specs. A call the read joined by a guess counts as
-    a use."""
+    way the project reaches code reaches: no use, delete it with its specs."""
 
     slug = "delete-unused-operations"
     node_types = ("Operation", "Property")

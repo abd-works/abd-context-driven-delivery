@@ -55,8 +55,8 @@ test.afterEach(() => rmSync(join(fixtureRoot, '.context'), { recursive: true, fo
 test.afterAll(() => resetSessions(fixtureRoot))
 
 test.describe('with no chat connected', () => {
-  test.describe('Choose Action And Formats', () => {
-    test.describe("Pick the fidelity's default format", () => {
+  test.describe('Choose Action And Formats', () => {  // id:st-j9yk4t
+    test.describe("Pick the fidelity's default format", () => {  // id:sc-u1iuwq
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
       })
@@ -68,7 +68,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Keep a generated format picked', () => {
+    test.describe('Keep a generated format picked', () => {  // id:sc-0zlemk
       test.beforeEach(async ({ page }) => {
         writeInto(DECLARED_STORY_MAP, '# Check Out Order\n')
         await openBoard(page)
@@ -81,7 +81,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Stand one chip for a group of formats', () => {
+    test.describe('Stand one chip for a group of formats', () => {  // id:sc-q9dqbv
       test.beforeEach(async ({ page }) => {
         writeInto(DECLARED_STORY_MAP, '# Check Out Order\n')
         // The stage head names story_map and bounded_context alone, so billing-report works on Stories and DDD alone.
@@ -107,8 +107,8 @@ test.describe('with no chat connected', () => {
 
   })
 
-  test.describe('Run Chosen Formats', () => {
-    test.describe('Keep Run off with no chat', () => {
+  test.describe('Run Chosen Formats', () => {  // id:st-ggz5fz
+    test.describe('Keep Run off with no chat', () => {  // id:sc-wbb1on
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await waitForNoChat(page)
@@ -141,9 +141,9 @@ test.describe('with a chat connected', () => {
     await waitForChat(page, chat)
   }
 
-  test.describe('Choose Action And Formats', () => {
+  test.describe('Choose Action And Formats', () => {  // id:st-j9yk4t
     // Exploratory testing, widget-13: a fidelity keeps at least one format chosen, so unpicking its last chip is refused.
-    test.describe('Keep the last format picked', () => {
+    test.describe('Keep the last format picked', () => {  // id:sc-j6xwq4
       test.beforeEach(async ({ page }) => {
         writeInto(DECLARED_STORY_MAP, '# Check Out Order\n')
         await openWithChat(page)
@@ -162,8 +162,8 @@ test.describe('with a chat connected', () => {
 
   })
 
-  test.describe('Run Chosen Formats', () => {
-    test.describe('Keep Run off on a render with nothing to render', () => {
+  test.describe('Run Chosen Formats', () => {  // id:st-ggz5fz
+    test.describe('Keep Run off on a render with nothing to render', () => {  // id:sc-zdew5n
       test.beforeEach(async ({ page }) => {
         await openWithChat(page)
         // A bar's action is off on a ticket that is not the active session while Active session only is on.
@@ -176,7 +176,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Keep Run off on a locked ticket', () => {
+    test.describe('Keep Run off on a locked ticket', () => {  // id:sc-mxy51k
       test.beforeEach(async ({ page }) => {
         await openWithChat(page)
         await expect(page.getByRole('switch', { name: 'Active session only' })).toBeChecked()
@@ -190,8 +190,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Generate Fidelity Output', () => {
-    test.describe('Send the generate command from a tile', () => {
+  test.describe('Generate Fidelity Output', () => {  // id:st-i4mud4
+    test.describe('Send the generate command from a tile', () => {  // id:sc-jp7tb5
       test.beforeEach(async ({ page }) => {
         seedActive('billing-report')
         await openWithChat(page)
@@ -207,8 +207,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Render Fidelity Format', () => {
-    test.describe('Render existing output into another format', () => {
+  test.describe('Render Fidelity Format', () => {  // id:st-xl007a
+    test.describe('Render existing output into another format', () => {  // id:sc-y6r599
       test.beforeEach(async ({ page }) => {
         seedActive('billing-report')
         writeInto(DECLARED_STORY_MAP, '# Check Out Order\n')
@@ -231,7 +231,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Keep render off with nothing to render', () => {
+    test.describe('Keep render off with nothing to render', () => {  // id:sc-jach8e
       test.beforeEach(async ({ page }) => {
         await openWithChat(page)
         // A bar's action is off on a ticket that is not the active session while Active session only is on.
@@ -245,8 +245,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Send Tile Action To Chat', () => {
-    test.describe('Send sketch, iterate, or document as its own command', () => {
+  test.describe('Send Tile Action To Chat', () => {  // id:st-4s5ra2
+    test.describe('Send sketch, iterate, or document as its own command', () => {  // id:sc-7kbbsq
       async function runAction(page: Page, action: string): Promise<void> {
         const bar = barOf(page, 'stories-story-map')
         await bar.getByRole('combobox', { name: 'Action' }).selectOption(action)
@@ -286,7 +286,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Tell the person which chat got the command', () => {
+    test.describe('Tell the person which chat got the command', () => {  // id:sc-492bqp
       let other: FakeChat
 
       test.beforeAll(async ({ playwright, baseURL }) => {

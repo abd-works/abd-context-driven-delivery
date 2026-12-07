@@ -12,8 +12,8 @@ from __future__ import annotations
 from story_test import and_, given, scenario, story, then, when
 
 
-with story("Generate Fidelity Artifact"):
-    with scenario("Refuse a misspelt slug sent alone"):
+with story("Generate Fidelity Artifact"):  # id:st-jmvgla
+    with scenario("Refuse a misspelt slug sent alone"):  # id:sc-0xqrk7
         with given('the bookshop session works on Stories'):
             pass
         with when('Claude Code generates with guidance stories_story_map'):
@@ -22,21 +22,21 @@ with story("Generate Fidelity Artifact"):
             pass
         with and_('the refusal lists stories-story-map among the slugs there are'):
             pass
-    with scenario("Run prose once as text"):
+    with scenario("Run prose once as text"):  # id:sc-9hhqqd
         with given('the bookshop session works on Stories'):
             pass
         with when('Claude Code generates with guidance write the story map'):
             pass
         with then('the answer holds write the story map'):
             pass
-    with scenario("Work on the practice a mapping names by its slug"):
+    with scenario("Work on the practice a mapping names by its slug"):  # id:sc-w92eop
         with given('the bookshop session works on Stories'):
             pass
         with when('Claude Code generates with the guidance mapping {toolset: stories, fidelity: story_map}'):
             pass
         with then('the answer holds the rules of stories-story-map'):
             pass
-    with scenario("Refuse a mapping that names no toolset"):
+    with scenario("Refuse a mapping that names no toolset"):  # id:sc-pqt124
         with given('the bookshop session works on Stories'):
             pass
         with when('Claude Code generates with the guidance mapping {foo: bar}'):

@@ -28,7 +28,7 @@ BACKLOG_FOLDER = "_backlog"
 # Folders in `.sessions` whose names start with this are the ones the sessions share, such as the backlog.
 _SHARED_FOLDER_MARK = "_"
 @agent_toolset
-class Sessions:
+class Sessions:  # id:cl-q5zt0y
     """The work sessions of one checkout: open ones in ``.sessions/{name}/``, closed ones in ``.sessions/_complete/``.
     Which one each chat has open is its part *OpenSessions* (``sessions.opened``); ``main`` works on the whole
     repository and is open when no other is. Whether the process is giving an answer from them, which their sessions
@@ -208,7 +208,7 @@ class Sessions:
         return self.opened.switch(name, workpath, create, call).instructions
 
 
-class SessionsRead:
+class SessionsRead:  # id:cl-71b45z
     """*SessionsRead* is one read of a checkout's sessions that went on past a session.json it could not read: the
     sessions that read, in the board's order, and the failure of each that did not, which names its file."""
 
@@ -217,7 +217,7 @@ class SessionsRead:
         self.failures: list[JsonFileUnreadable] = []
 
 
-class SessionListing:
+class SessionListing:  # id:cl-iq04kj
     """Which folders in a checkout's ``.sessions`` hold a session: main, the open work sessions, and the closed ones,
     never the folders the sessions share or what a closed session left behind among the open ones. The open sessions'
     folders are listed once for each answer, however many tickets ask for them: a board reads every ticket's branch, and
@@ -267,7 +267,7 @@ class SessionListing:
         return [folder for folder in sorted(self._sessions.folder.iterdir()) if self.is_open(folder)]
 
 
-class HeldSessions:
+class HeldSessions:  # id:cl-5x82in
     """The one *Session* a checkout's sessions hold for each record folder, made the first time it is read, so every
     call in a session, from any chat, works on the same object, and held under the record folder it moves to."""
 
@@ -313,7 +313,7 @@ class HeldSessions:
         self._sessions.listing.forget()
 
 
-class CallSessions:
+class CallSessions:  # id:cl-5v5ojm
     """The sessions of every project this process serves, each made once and held while it runs, so every call in a
     session works on the session's one graph and one instance of each practice, which those sessions keep. Through them
     a tool call finds the sessions it works in: the session open in the call's project, or the one a board command names

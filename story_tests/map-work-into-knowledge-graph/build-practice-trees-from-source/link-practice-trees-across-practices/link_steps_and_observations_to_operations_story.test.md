@@ -152,39 +152,48 @@ Observed (`term_links_spec.py`). Card [010606456ed7] (pike-03).
 *Then* the row cart with Tiny Tales demonstrates the Cart and the Cart Line <!-- id:st-rowl4t -->
   *And* each class's edge to the row names the heading that links it <!-- id:st-rowl5a -->
 
-#### Scenario: Have an example demonstrate the class of the linked term written before it <!-- id:sc-p6n47l -->
+#### Scenario: Have an example demonstrate the class of the linked term written before its link <!-- id:sc-p6n47l -->
 
 Observed (`cdd_guidance/practices/stories/model/term_links_spec.py`).
 
-*Given* a When of `add_book_to_cart_story.test.md` writes the example Tiny Tales straight after the term Book, linked to `domain-model.md#book-aggregate-root-entity` <!-- id:st-1srera -->
+*Given* a When of `add_book_to_cart_story.test.md` links the example Tiny Tales to its identity `#ex-tnytls` straight after the term Book, linked to `domain-model.md#book-aggregate-root-entity` <!-- id:st-1srera -->
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-stxzfg -->
 *Then* the example Tiny Tales demonstrates the root Book of `.context/domain-model.md` <!-- id:st-btjc1p -->
 
-#### Scenario: Have an example a story test in code names demonstrate the linked class <!-- id:sc-bm9vm2 -->
+#### Scenario: Have no example demonstrate a linked class by the words a story test in code writes after the link <!-- id:sc-bm9vm2 -->
 
-Observed (`term_links_spec.py`).
+Observed (`term_links_spec.py`). Card [d61fab081eee], requirement 8b: an example is linked only explicitly, never by the words after a term's link; an example in code demonstrates the classes its code builds, through the Clean Engineering reading.
 
 *Given* a Given of `pack_order_story.test.py` says "the Bookshop keeps Order paid order", with Order linked to `domain-model.md#order-aggregate-root-entity` <!-- id:st-b1kqvb -->
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-ighxwf -->
-*Then* the example `paid_order` demonstrates the root Order of `.context/domain-model.md` <!-- id:st-cqnzgq -->
+*Then* the example `paid_order` does not demonstrate the root Order of `.context/domain-model.md` <!-- id:st-cqnzgq -->
 
-#### Scenario: Have a Then observe the examples named after its links and its Background's links, with no code read <!-- id:sc-qt7idr -->
+#### Scenario: Have a Then observe the examples it links and its Background links, with no code read <!-- id:sc-qt7idr -->
 
-Observed (`cdd_guidance/practices/stories/model/modelled_areas_spec.py`). Written after exploratory testing round 3 (defect r3-sparky-04): a Then had an `observes` edge only when Clean Engineering was read beside Stories, and "the Cart total is 5", which names no example, could never have one. Since card [a2a6fb7c290a] (the person's decision for 1.3.0) a step observes only the examples it names straight after a domain term it links to the model.
+Observed (`cdd_guidance/practices/stories/model/modelled_areas_spec.py`). Written after exploratory testing round 3 (defect r3-sparky-04): a Then had an `observes` edge only when Clean Engineering was read beside Stories, and "the Cart total is 5", which names no example, could never have one. Since card [a2a6fb7c290a] (the person's decision for 1.3.0) a step observes only the examples it links, and since card [d61fab081eee] (requirement 8b) that link is explicit: a markdown step writes the example's name as a link to its identity, and a code step reads the example's identifier.
 
-*Given* `add_book_to_cart_story.test.md` holds the examples Tiny Tales, Grand Atlas and empty cart, and its Background names Tiny Tales and empty cart <!-- id:st-2srxlg -->
+*Given* `add_book_to_cart_story.test.md` holds the examples Tiny Tales, Grand Atlas and empty cart, and its Background links Tiny Tales and empty cart <!-- id:st-2srxlg -->
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-7200a2 -->
-*Then* the Then "the Bookshop refuses Book Grand Atlas as out of stock", which writes Grand Atlas straight after its link to Book, observes Grand Atlas <!-- id:st-5f1y0z -->
+*Then* the Then "the Bookshop refuses Book Grand Atlas as out of stock", which links Grand Atlas to its identity straight after its link to Book, observes Grand Atlas <!-- id:st-5f1y0z -->
   *And* the Then "the Cart total is 5" observes Tiny Tales and empty cart through the Background's Givens, its edges naming those Givens <!-- id:st-o76fyq -->
 
 #### Scenario: Observe no example a step names in its words alone <!-- id:sc-lnk0bs -->
 
-Observed (`modelled_areas_spec.py`, `example_observations_spec.py`). Card [a2a6fb7c290a]: the person decided that a step observes examples through links alone.
+Observed (`modelled_areas_spec.py`, `example_observations_spec.py`). Card [a2a6fb7c290a]: the person decided that a step observes examples through links alone; card [d61fab081eee]: words written straight after a term's link do not link an example either.
 
 *Given* a Then of `add_book_to_cart_story.test.md` says "the Bookshop refuses with Grand Atlas is out of stock", with no link before Grand Atlas <!-- id:st-lnk1gv -->
-  *And* the Given of its scenario links Book and writes Grand Atlas straight after it <!-- id:st-lnk2gv -->
+  *And* the Given of its scenario links Book and links Grand Atlas to its identity straight after it <!-- id:st-lnk2gv -->
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-lnk3wh -->
 *Then* the Then observes Grand Atlas only through that Given, its edge naming the Given <!-- id:st-lnk4th -->
+
+#### Scenario: Have a code step observe the example its body reads
+
+Observed (`example_observations_spec.py`, `story_test_behaviours_spec.py`). Card [d61fab081eee], requirement 8b: in code the identifier a step's body reads, imported from the examples module, is the link to the example.
+
+*Given* a Given of `pack_order_story.test.py` calls `paid_order()`, which its story test imports from `src/shop/order_examples`
+*When* the Knowledge Graph reads the Pack Orders project for Stories and Clean Engineering
+*Then* the Given observes the example paid order
+  *And* a step that writes `paid_order` only in a comment or a string observes no example
 
 #### Scenario: Report a Then that observes no example where a model is written for its area <!-- id:sc-mqcslf -->
 

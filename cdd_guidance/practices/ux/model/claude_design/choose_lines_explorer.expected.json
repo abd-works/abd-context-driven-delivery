@@ -1,14 +1,17 @@
 {
  "n": "Choose Lines",
+ "a": "ep-udmue5",
  "e": [],
  "s": [
   {
    "n": "Display Plans",
+   "a": "st-skheqf",
    "f": "tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:9",
    "c": [
     {
      "n": "See the plan catalog",
      "id": "stories:Scenario:tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:See the plan catalog",
+     "a": "",
      "b": false,
      "p": "display-plans",
      "t": [
@@ -18,6 +21,12 @@
         "../shots/display-plans.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        "",
+        "",
+        ""
+       ],
        "z": "Given the Customer has no account\ncart = new Cart(null, cart_empty_cart)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\n\nWhen the Customer opens My Paradise\nplans = PlanRepository.list()",
        "l": [
         [],
@@ -37,6 +46,13 @@
         "../shots/display-plans.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -75,6 +91,7 @@
     {
      "n": "Continue with no line in the cart",
      "id": "stories:Scenario:tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:Continue with no line in the cart",
+     "a": "",
      "b": false,
      "p": "display-plans",
      "t": [
@@ -84,6 +101,10 @@
         "../shots/display-plans.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the Customer has an empty cart\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer continues from the plan catalog\ncart.continueFromCatalog()\n  <- CartException(continueFromCatalog, Add at least one line to continue.)"
       },
       {
@@ -91,7 +112,11 @@
        "i": [
         "../shots/display-plans.jpg"
        ],
-       "k": "then"
+       "k": "then",
+       "a": [
+        "",
+        ""
+       ]
       }
      ],
      "f": "tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:34"
@@ -100,11 +125,13 @@
   },
   {
    "n": "Add Line To Cart",
+   "a": "st-ncsy2v",
    "f": "tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:9",
    "c": [
     {
      "n": "Add the first line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add the first line",
+     "a": "",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -114,6 +141,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the Customer has an empty cart\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer adds a line on plan Atlas\nplan = PlanRepository.loadByName(Atlas)\nline = cart.addLine(plan)",
        "l": [
         [],
@@ -135,6 +166,12 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -158,6 +195,7 @@
     {
      "n": "Add one more line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add one more line",
+     "a": "",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -167,6 +205,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer adds one more line on plan Ace\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)",
        "l": [
         [
@@ -193,6 +235,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -209,6 +255,7 @@
     {
      "n": "Add a line from the order checklist",
      "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add a line from the order checklist",
+     "a": "",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -218,6 +265,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds one line set up for Me\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer adds a line on plan Ace to the cart\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nCartRepository.update(cart)",
        "l": [
         [
@@ -242,8 +293,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -274,7 +353,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -284,6 +370,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -301,11 +391,13 @@
   },
   {
    "n": "View Cart",
+   "a": "st-3d1xc5",
    "f": "tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:9",
    "c": [
     {
      "n": "View the cart with a voucher",
      "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart with a voucher",
+     "a": "",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -315,6 +407,10 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds one Atlas line with TRAVEL25 (Atlas with TRAVEL25)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)\n\nWhen the Customer views the cart\nsummary = cart.orderSummary()",
        "l": [
         [
@@ -327,6 +423,10 @@
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ],
          [
+          "AppliedVoucher",
+          "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher"
+         ],
+         [
           "AppliedVoucherRepository",
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ]
@@ -335,6 +435,7 @@
        ],
        "u": [
         "ddd:Operation:src/.context/domain-model.md:forCode:AppliedVoucherRepository",
+        "ddd:Operation:src/.context/domain-model.md:redeem:AppliedVoucher",
         "ddd:Operation:src/.context/domain-model.md:update:AppliedVoucherRepository"
        ]
       },
@@ -343,7 +444,12 @@
        "i": [
         "../shots/view-cart.jpg"
        ],
-       "k": "then"
+       "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ]
       }
      ],
      "f": "tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:11"
@@ -351,6 +457,7 @@
     {
      "n": "View the cart with several lines",
      "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart with several lines",
+     "a": "",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -360,6 +467,10 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds Atlas and Ace lines\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\n\nWhen the Customer views the cart\nsummary = cart.orderSummary()",
        "l": [
         [
@@ -376,7 +487,12 @@
        "i": [
         "../shots/view-cart.jpg"
        ],
-       "k": "then"
+       "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ]
       }
      ],
      "f": "tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:38"
@@ -384,6 +500,7 @@
     {
      "n": "View the cart from the order checklist",
      "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart from the order checklist",
+     "a": "",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -393,6 +510,10 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds one line set up for Me\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer views the cart from the order checklist\ncart = CartRepository.load(customerProfile)\nsummary = cart.orderSummary()",
        "l": [
         [
@@ -417,8 +538,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -432,7 +581,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -441,7 +597,12 @@
        "i": [
         "../shots/view-cart.jpg"
        ],
-       "k": "then"
+       "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ]
       }
      ],
      "f": "tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:61"
@@ -450,11 +611,13 @@
   },
   {
    "n": "Remove Line From Cart",
+   "a": "st-hctxv8",
    "f": "tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:9",
    "c": [
     {
      "n": "Remove a line from the cart",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Remove a line from the cart",
+     "a": "",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -464,6 +627,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds Atlas and Ace lines\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\n\nWhen the Customer removes Line 2 · Ace\nline = cart.lines.find(position 2)\ncart.removeLine(line)",
        "l": [
         [
@@ -481,6 +648,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -497,6 +668,7 @@
     {
      "n": "Remove a set-up line from the order",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Remove a set-up line from the order",
+     "a": "",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -506,6 +678,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer removes Sam's line and confirms the remove line question\nline = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)",
        "l": [
         [
@@ -530,8 +706,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -558,7 +762,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -568,6 +779,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -584,6 +799,7 @@
     {
      "n": "Removing a line releases its number",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Removing a line releases its number",
+     "a": "",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -593,6 +809,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer removes Sam's line and confirms the remove line question\nline = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)",
        "l": [
         [
@@ -617,8 +837,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -645,7 +893,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -655,6 +910,9 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        ""
+       ],
        "l": [
         [
          [
@@ -670,6 +928,7 @@
     {
      "n": "Keep the line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Keep the line",
+     "a": "",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -679,6 +938,11 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer starts to remove Sam's line\nline = cart.lines.find(nickname Sam)\nline.removeQuestion\nCart.messages.removeLineWarning",
        "l": [
         [
@@ -703,8 +967,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -724,7 +1016,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -734,6 +1033,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        ""
+       ],
        "l": [
         [],
         [
@@ -751,11 +1054,13 @@
   },
   {
    "n": "Apply Family Discount",
+   "a": "st-t4wjlc",
    "f": "tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:9",
    "c": [
     {
      "n": "A third line earns the family discount",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:A third line earns the family discount",
+     "a": "",
      "b": false,
      "p": "apply-family-discount",
      "t": [
@@ -765,6 +1070,10 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds family of three\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)\n\nWhen My Paradise prices the cart\nsummary = cart.orderSummary()",
        "l": [
         [
@@ -787,6 +1096,12 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -805,6 +1120,7 @@
     {
      "n": "Fewer than three lines get a nudge, not a discount",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:Fewer than three lines get a nudge, not a discount",
+     "a": "",
      "b": false,
      "p": "apply-family-discount",
      "t": [
@@ -814,6 +1130,10 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds {lines}\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart | cart_one_atlas_line | cart_atlas_and_ace_lines)\nfor each plan name of {lines}: Atlas, then Ace\n  plan = PlanRepository.loadByName(name)\n  cart.addLine(plan)\n\nWhen My Paradise prices the cart\nsummary = cart.orderSummary()",
        "l": [
         [
@@ -836,6 +1156,10 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -862,6 +1186,11 @@
        "lines": "two lines"
       }
      },
+     "ri": {
+      "no lines": "",
+      "one line": "",
+      "two lines": ""
+     },
      "o": {
       "no lines": {
        "ddd:EntityRoot:src/.context/domain-model.md:Cart": 0
@@ -878,11 +1207,13 @@
   },
   {
    "n": "Apply Voucher",
+   "a": "st-omcl6m",
    "f": "tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:9",
    "c": [
     {
      "n": "Apply a voucher to one line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:Apply a voucher to one line",
+     "a": "",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -892,6 +1223,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer applies {voucher}\nvoucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
        "l": [
         [
@@ -919,6 +1255,12 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -954,6 +1296,11 @@
        "on one Atlas line": "−$25 first bill"
       }
      },
+     "ri": {
+      "ALL10": "",
+      "CART10": "",
+      "TRAVEL25": ""
+     },
      "o": {
       "ALL10": {
        "ddd:EntityRoot:src/.context/domain-model.md:Cart": 3,
@@ -972,6 +1319,7 @@
     {
      "n": "A voucher stacks with the family discount",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:A voucher stacks with the family discount",
+     "a": "",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -981,6 +1329,10 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds family of three\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)\n\nWhen the Customer applies {voucher}\nvoucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
        "l": [
         [
@@ -998,6 +1350,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -1031,6 +1388,11 @@
        "you pay now": "You pay now $384, then $434/mo"
       }
      },
+     "ri": {
+      "ALL10": "",
+      "CART10": "",
+      "TRAVEL25": ""
+     },
      "o": {
       "ALL10": {
        "ddd:EntityRoot:src/.context/domain-model.md:Cart": 6,
@@ -1049,6 +1411,7 @@
     {
      "n": "An unknown code is refused",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:An unknown code is refused",
+     "a": "",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1058,6 +1421,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer applies the unknown code\nvoucher = AppliedVoucherRepository.forCode(HELLO5, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(HELLO5)\n  <- VoucherException(enter, HELLO5, invalid code)",
        "l": [
         [
@@ -1085,6 +1453,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "l": [
         [],
         [
@@ -1106,6 +1479,7 @@
     {
      "n": "Remove an applied voucher",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:Remove an applied voucher",
+     "a": "",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1115,6 +1489,10 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        ""
+       ],
        "z": "Given the cart holds the applied voucher TRAVEL25\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)\n\nWhen the Customer removes the voucher\ncart.removeVoucher()",
        "l": [
         [
@@ -1153,6 +1531,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [
@@ -1175,11 +1558,13 @@
   },
   {
    "n": "Unlock Promo Plan",
+   "a": "st-hjtbdm",
    "f": "tests/story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md:9",
    "c": [
     {
      "n": "PROMO30 unlocks the Promo plan",
      "id": "stories:Scenario:tests/story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md:PROMO30 unlocks the Promo plan",
+     "a": "",
      "b": false,
      "p": "unlock-promo-plan",
      "t": [
@@ -1189,6 +1574,11 @@
         "../shots/unlock-promo-plan.jpg"
        ],
        "k": "when",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "z": "Given the plan catalog hides plan Promo\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer applies voucher PROMO30\nvoucher = AppliedVoucherRepository.forCode(PROMO30, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(PROMO30)\ncart.applyVoucher(voucher)\n  -> cart.addLine(plan) for the unsellable Promo plan in voucher.plans\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
        "l": [
         [
@@ -1233,6 +1623,11 @@
         "../shots/unlock-promo-plan.jpg"
        ],
        "k": "then",
+       "a": [
+        "",
+        "",
+        ""
+       ],
        "l": [
         [
          [

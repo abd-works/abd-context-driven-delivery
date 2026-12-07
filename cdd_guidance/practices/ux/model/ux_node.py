@@ -8,7 +8,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.graph import Graph
 
 
-class UxNode(ModelNode):
+class UxNode(ModelNode):  # id:cl-4625dk
     """Subclasses declare `_semantic_type_name`, the node type the graph records, and each child belongs to its owner."""
 
     _semantic_type_name: str = "UxNode"

@@ -16,8 +16,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 # - Expand Side Panel: one panel is expanded at a time and it takes the board's width less the other open panels. Observed.
 # - Close Side Panel: × closes the panel. Observed.
 # - Scroll Fixed Columns: columns keep their width and scroll sideways when a panel opens. Observed.
-with story("Arrange Side Panel"):
-    with scenario("Set a panel's width"):
+with story("Arrange Side Panel"):  # id:st-7qq5z5
+    with scenario("Set a panel's width"):  # id:sc-s1reap
         # Evidence: observed: side-panel-client.spec 'should set the width a drag asks for', 'should not go narrower than the smallest width'; story-actions.spec 'should set a panel's width on a drag of its left edge'.
         with given("the help panel is open beside the board"):
             pass
@@ -31,7 +31,7 @@ with story("Arrange Side Panel"):
             pass
         with then("the help panel stops at 360 pixels"):
             pass
-    with scenario("Expand one panel at a time"):
+    with scenario("Expand one panel at a time"):  # id:sc-ps8025
         # Evidence: observed: side-panel-client.spec 'should expand one panel at a time'; story-actions.spec 'should let an expanded panel take the board's place, and × close it'.
         with given("the report panel and the help panel are open"):
             pass
@@ -44,7 +44,7 @@ with story("Arrange Side Panel"):
             pass
         with and_("the report panel is no longer expanded"):
             pass
-    with scenario("Close a side panel"):
+    with scenario("Close a side panel"):  # id:sc-pbkhpi
         # Evidence: observed: side-panel-client.spec 'Close Side Panel' — 'should close the panel'.
         with given("checkout-flow's validation report panel is open"):
             pass
@@ -53,7 +53,7 @@ with story("Arrange Side Panel"):
             pass
         with then("no side panel is open"):
             pass
-    with scenario("Keep the columns' width when a panel opens"):
+    with scenario("Keep the columns' width when a panel opens"):  # id:sc-7ldn9n
         # Evidence: observed: story-actions.spec 'should keep the columns' width and scroll them sideways when a panel opens'.
         with given("the [board](../../../../.context/kanban-model.md#board) shows its five [columns](../../../../.context/kanban-model.md#column) at their own width"):
             pass

@@ -14,7 +14,7 @@ from harness.graph.graph import Graph
 
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Region, Screen, Transition
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_STORY, made
 
 
 def edge_pairs(graph, kind):
@@ -39,7 +39,7 @@ with description("a UxMap"):
             self.ux_map = UxMap.create()
             self.ux_map.story_references = ["stories/place_order.js"]
             sheet = Screen("Catalog", 0)
-            sheet.show_story("Browse Product Catalog")
+            sheet.show_story(BROWSE_STORY)
             self.ux_map.append_screen(sheet)
 
         with it("should expose story_references as a list"):

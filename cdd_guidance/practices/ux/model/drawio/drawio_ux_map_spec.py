@@ -20,6 +20,23 @@ _ROW = "fillColor=#ffffff;strokeColor=none;strokeWidth=0;"
 _FRAMED = "fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;"
 _STRIP = "fillColor=#f0f0f0;strokeColor=#000000;strokeWidth=1;"
 
+_STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
+_STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
+_SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
+_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
+
+_VIEW_BOOK = f"[View Book]({_STORY_FILE}#story-view-book)"
+_PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
+_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
+
+
+def anchor(link: str) -> str:
+    """A markdown link as the drawing's cell value writes it: an HTML anchor, escaped once more for the XML."""
+    text, target = link[1:-1].split("](")
+    return f"&lt;a href=&quot;{target}&quot;&gt;{text}&lt;/a&gt;"
+
+
+
 
 def cell(cell_id: str, value: str, style: str, parent: str = "1", x: int = 0, y: int = 0) -> str:
     return (
@@ -53,13 +70,13 @@ _DRAWN = drawing(
     + cell("6", "Add to cart · Back to list", _STRIP + "uxControls=button,button;", parent="2")
     + cell("7", "Quantity", _ROW + "uxControls=number;", parent="2")
     + cell("8", "Quantity", _ROW + "uxControls=number;", parent="2")
-    + cell("9", "&lt;b&gt;Stories:&lt;/b&gt; Add Book To Cart · View Book&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book · Cart Line",
+    + cell("9", f"&lt;b&gt;Stories:&lt;/b&gt; {anchor(_STORY_LINK)} · {anchor(_VIEW_BOOK)}&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book · Cart Line",
            "text;html=1;strokeColor=none;fillColor=none;", x=50, y=420)
     + cell("10", "&lt;b&gt;Payment&lt;/b&gt;", _FRAMED, parent="3")
     + cell("11", "Street", _ROW + "uxControls=text;", parent="3")
     + cell("12", "Country", _ROW + "uxControls=dropdown;", parent="3")
     + cell("13", "[Pay]", _ROW + "uxControls=button;", parent="3")
-    + cell("14", "&lt;b&gt;Stories:&lt;/b&gt; Pay For Order", "text;html=1;strokeColor=none;fillColor=none;", x=890, y=420),
+    + cell("14", f"&lt;b&gt;Stories:&lt;/b&gt; {anchor(_PAY_FOR_ORDER)}", "text;html=1;strokeColor=none;fillColor=none;", x=890, y=420),
     edge_style="html=1;uxNav=top nav;",
 )
 
@@ -70,7 +87,7 @@ _DRAWN_WITH_NAMES = drawing(
     + cell("5", "&lt;b&gt;Add To Cart&lt;/b&gt;", _FRAMED + "uxArea=body;", parent="2")
     + cell("6", "Add to cart · Back to list", _STRIP + "uxControls=button,button;uxNames=Add To Cart Button,;", parent="2")
     + cell("7", "Quantity", _ROW + "uxControls=number;", parent="2")
-    + cell("9", "&lt;b&gt;Add To Cart › Add To Cart Button serves stories:&lt;/b&gt; Add Book To Cart",
+    + cell("9", f"&lt;b&gt;Add To Cart › Add To Cart Button serves stories:&lt;/b&gt; {anchor(_STORY_LINK)}",
            "text;html=1;strokeColor=none;fillColor=none;", x=50, y=420),
 )
 
@@ -83,18 +100,6 @@ _DRAWN_WITHOUT_TYPES = drawing(
     edge_style="html=1;dashed=1;",
 )
 
-_STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
-_STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
-_SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
-
-
-def anchor(link: str) -> str:
-    """A markdown link as the drawing's cell value writes it: an HTML anchor, escaped once more for the XML."""
-    text, target = link[1:-1].split("](")
-    return f"&lt;a href=&quot;{target}&quot;&gt;{text}&lt;/a&gt;"
-
-
 # Book Details as the command line draws a mockup whose screen and controls serve stories, scenarios and steps: the
 # callout lists what the screen serves, one line for each kind, then what each control serves.
 _DRAWN_WITH_SERVED = drawing(
@@ -102,13 +107,13 @@ _DRAWN_WITH_SERVED = drawing(
     + cell("5", "&lt;b&gt;Add To Cart&lt;/b&gt;", _FRAMED + "uxArea=body;", parent="2")
     + cell("6", "Add to cart · Back to list", _STRIP + "uxControls=button,button;", parent="2")
     + cell("7", "Quantity", _ROW + "uxControls=number;", parent="2")
-    + cell("9", f"&lt;b&gt;Stories:&lt;/b&gt; {anchor(_STORY_LINK)} · View Book"
+    + cell("9", f"&lt;b&gt;Stories:&lt;/b&gt; {anchor(_STORY_LINK)} · {anchor(_VIEW_BOOK)}"
            f"&lt;br&gt;&lt;b&gt;Scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)}"
            f"&lt;br&gt;&lt;b&gt;Steps:&lt;/b&gt; {anchor(_STEP_LINK)}"
            "&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book"
            f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves steps:&lt;/b&gt; {anchor(_STEP_LINK)}"
            f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves stories:&lt;/b&gt; {anchor(_STORY_LINK)}"
-           f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)} · Add Book To Cart › Add a second book",
+           f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)} · {anchor(_SECOND_BOOK)}",
            "text;html=1;strokeColor=none;fillColor=none;", x=50, y=420),
 )
 
@@ -151,13 +156,13 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.details.story_keys).to(equal(["Add Book To Cart", "View Book"]))
+            expect(self.details.story_keys).to(equal([_STORY_LINK, _VIEW_BOOK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
 
         with it("should give each screen the stories under its own box"):
-            expect(self.parsed.find_screen("Checkout").story_keys).to(equal(["Pay For Order"]))
+            expect(self.parsed.find_screen("Checkout").story_keys).to(equal([_PAY_FOR_ORDER]))
 
         with it("should read back the screen's layout"):
             expect(self.details.layout).to(equal("split-screen"))
@@ -193,7 +198,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should read back the stories the screen serves, a linked one with its target"):
-            expect(self.details.story_keys).to(equal([_STORY_LINK, "View Book"]))
+            expect(self.details.story_keys).to(equal([_STORY_LINK, _VIEW_BOOK]))
 
         with it("should read back the scenarios the screen serves"):
             expect(self.details.scenario_keys).to(equal([_SCENARIO_LINK]))
@@ -212,7 +217,7 @@ with description("a UX map drawn as a draw.io information architecture"):
 
         with it("should read back each scenario a control serves, linked or named"):
             expect(control_named(self.parsed, "Book Details", "Add to cart").scenario_keys).to(
-                equal([_SCENARIO_LINK, "Add Book To Cart › Add a second book"])
+                equal([_SCENARIO_LINK, _SECOND_BOOK])
             )
 
         with it("should give a control that serves nothing no story"):
@@ -233,7 +238,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.region.controls]).to(equal(["Quantity", "Add to cart", "Back to list"]))
 
         with it("should give the control its callout names by its name what the line lists"):
-            expect(control_named(self.parsed, "Book Details", "Add To Cart Button").story_keys).to(equal(["Add Book To Cart"]))
+            expect(control_named(self.parsed, "Book Details", "Add To Cart Button").story_keys).to(equal([_STORY_LINK]))
 
     with context("with a content type and a nav component drawn beside its screens, that is read back"):
         with before.each:
@@ -323,7 +328,7 @@ with description("a screen of a UX map drawn as draw.io"):
             ux_map = UxMap.create()
             screen = Screen("Book Details", 0)
             screen.show_story(_STORY_LINK)
-            screen.show_story("View <Book>")
+            screen.show_story(f"[View <Book>]({_STORY_FILE}#story-view-book)")
             screen.show_scenario(_SCENARIO_LINK)
             region = made(Region, "Add To Cart", 0, area="body")
             quantity = made(Control, "Quantity", 0, control_type="number")
@@ -335,7 +340,7 @@ with description("a screen of a UX map drawn as draw.io"):
             self.record = DrawioUxMap.create().copy_of(ux_map).screens[0].cli_record(0)
 
         with it("should draw a linked story as a link to its target, and a named one as its name"):
-            expect(self.record["stories"]).to(equal([f'<a href="{_STORY_FILE}#story-add-book-to-cart">Add Book To Cart</a>', "View &lt;Book&gt;"]))
+            expect(self.record["stories"]).to(equal([f'<a href="{_STORY_FILE}#story-add-book-to-cart">Add Book To Cart</a>', f'<a href="{_STORY_FILE}#story-view-book">View &lt;Book&gt;</a>']))
 
         with it("should draw the scenarios the screen serves"):
             expect(self.record["scenarios"]).to(equal([f'<a href="{_STORY_FILE}#scenario-add-one-book">Add Book To Cart › Add one book</a>']))
@@ -343,7 +348,7 @@ with description("a screen of a UX map drawn as draw.io"):
         with it("should draw what each control serves under the control's region and name, and nothing for a control that serves nothing"):
             expect(self.record["served"]).to(equal([{
                 "by": "Add To Cart › Quantity", "kind": "steps",
-                "items": [f'<a href="{_STORY_FILE}#scenario-add-one-book">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
+                "items": [f'<a href="{_STORY_FILE}#scenario-add-one-book/step-1">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
             }]))
 
 

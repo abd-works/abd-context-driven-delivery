@@ -19,7 +19,7 @@ _MEMBERS = ClassCard([], writes_constructor=False)
 _MEMBERS_UNDIVIDED = ClassCard([], writes_constructor=False, divides_no_operations=False)
 
 
-class CardSection:
+class CardSection:  # id:cl-eekl0m
     """A building block's `####` section: its heading with its stereotypes, its members, and the invariants it lists;
     a repository drawn inside its root's card is a `**Name** «Repository»` line below the root's members."""
 

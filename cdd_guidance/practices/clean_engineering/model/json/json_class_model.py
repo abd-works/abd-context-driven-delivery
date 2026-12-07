@@ -31,7 +31,7 @@ def _invariants(record: JsonRecord) -> List[Invariant]:
     return [Invariant(text, order) for order, text in enumerate(record["invariants"], 1)]
 
 
-class JsonRelationship(Relationship):
+class JsonRelationship(Relationship):  # id:cl-z31t2c
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonRelationship":
         return cls(
@@ -51,7 +51,7 @@ class JsonParameter(Parameter):
         return cls(record["name"], record["sequential_order"], record["type_hint"])
 
 
-class JsonProperty(Property):
+class JsonProperty(Property):  # id:cl-nihzr6
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonProperty":
         loaded = cls(record["name"], record["sequential_order"], record["type_hint"])
@@ -67,7 +67,7 @@ class JsonProperty(Property):
         return loaded
 
 
-class JsonOperation(Operation):
+class JsonOperation(Operation):  # id:cl-jt0dyi
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonOperation":
         loaded = cls(record["name"], record["sequential_order"], record["return_type"])
@@ -86,7 +86,7 @@ def _concept_of(record: JsonRecord) -> Optional[str]:
     return record["concept"] or ("" if record.get("outside_groups") else None)
 
 
-class JsonOoadClass(OoadClass):
+class JsonOoadClass(OoadClass):  # id:cl-1r7ix1
     def load_property(self, source: Property) -> JsonProperty:
         loaded = JsonProperty(name=source.name)
         loaded.update_self(source)
@@ -119,7 +119,7 @@ class JsonOoadClass(OoadClass):
         return json.dumps(self.as_record(), indent=2)
 
 
-class JsonModule(Module):
+class JsonModule(Module):  # id:cl-i3747e
     class_type = JsonOoadClass
 
     @classmethod
@@ -141,7 +141,7 @@ class JsonModule(Module):
         return json.dumps(self.as_record(), indent=2)
 
 
-class JsonCleanEngineeringModel(CleanEngineeringModel):
+class JsonCleanEngineeringModel(CleanEngineeringModel):  # id:cl-t3y3uq
     module_type = JsonModule
 
     def parse(self, text: str, file: str = "") -> "JsonCleanEngineeringModel":

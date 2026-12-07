@@ -53,7 +53,7 @@ def _realization_findings(project: BookshopWorkingCopy) -> list[str]:
     return [found for found in project.findings(_RULE) if "has a realization" in found]
 
 
-_EMPTY_CART_GIVEN = "  *And* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++empty cart++\n"
+_EMPTY_CART_GIVEN = "  *And* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[empty cart](#ex-emptyc)++\n"
 _SELLS_TINY_TALES = "given the Bookshop sells ++Book++ ++Tiny Tales++"
 # The Background's Givens set up by the statements of the flow: each repository operation the seed reaches, after a
 # comment that says which Given the statements set up.
@@ -104,8 +104,8 @@ with description("a markdown When whose realization names a model operation") as
         with before.all:
             self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (_REALIZED_CALL, "empty cart.addBook(book, 1)")})
 
-        with it("should invoke the operation of the one linked class that declares it"):
-            expect(_invoked_by(self.project, _when(self.project, _ADD_TINY_TALES))).to(equal([_DDD_ADD_BOOK]))
+        with it("should invoke nothing, not guessing the one linked class that declares the operation's name"):
+            expect(_invoked_by(self.project, _when(self.project, _ADD_TINY_TALES))).to(equal([]))
 
     with context("whose realization names an operation the model has since renamed"):
         with before.all:
@@ -148,7 +148,7 @@ with description("a markdown When whose realization names a model operation") as
         with before.all:
             unlinked = "*When* the Customer adds Tiny Tales to the Cart"
             linked = (
-                "*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++Tiny Tales++ "
+                "*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#ex-tnytls)++ "
                 "to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++"
             )
             self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (linked, unlinked)})
@@ -188,3 +188,36 @@ with description("a markdown Background Given whose realization names model oper
         with it("should be reported by code-steps-invoke-code, naming the Given"):
             expect(_realization_findings(self.project)).to(have_len(1))
             expect(_realization_findings(self.project)[0]).to(contain(_SELLS_TINY_TALES))
+
+
+class _Operation:
+    """A model operation as the graph keeps it: its name, the class that owns it and its return type."""
+
+    def __init__(self, name: str, owner: str, return_type: str) -> None:
+        self.name = name
+        self._facts = {"owner": owner, "return_type": return_type}
+
+    def get_fact(self, name: str):
+        return self._facts.get(name)
+
+
+def _linked_model(*operations: _Operation):
+    """The model a step's links reach, holding operations and their classes."""
+    from cdd_guidance.practices.stories.model.realization_links import LinkedModel
+
+    linked = LinkedModel.__new__(LinkedModel)
+    linked._operations = list(operations)
+    linked._names = {operation.name for operation in operations} | {operation.get_fact("owner") for operation in operations}
+    return linked
+
+
+_FOR_CODE = _Operation("forCode", "AppliedVoucherRepository", "AppliedVoucher")
+_REDEEM = _Operation("redeem", "AppliedVoucher", "void")
+
+with description("a realization whose call names what it returns"):
+    with it("should invoke an operation called on that name, of the class the returning operation's type names"):
+        calls = ["voucher = AppliedVoucherRepository.forCode(code)", "voucher.redeem(plans)"]
+        expect([operation.name for operation in _linked_model(_FOR_CODE, _REDEEM).operations_called_by_any(calls)]).to(equal(["forCode", "redeem"]))
+
+    with it("should invoke nothing on a name no earlier call gave"):
+        expect(_linked_model(_FOR_CODE, _REDEEM).operations_called_by_any(["voucher.redeem(plans)"])).to(equal([]))

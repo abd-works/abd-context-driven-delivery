@@ -3,5 +3,5 @@
 from __future__ import annotations
 
 
-class TranslationError(Exception):
+class TranslationError(Exception):  # id:cl-j9b0xk
     """Raised when translate_from is called with an incompatible source."""

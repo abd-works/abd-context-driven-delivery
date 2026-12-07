@@ -28,7 +28,7 @@ _GITDIR = "gitdir:"
 
 @data_fields
 @dataclass(frozen=True)
-class ClearedFolder:
+class ClearedFolder:  # id:cl-8xfc1t
     """One folder a clearing looked at, and why it was removed or kept."""
 
     folder: str
@@ -39,7 +39,7 @@ class ClearedFolder:
         return f"- {self.folder}: {self.reason}"
 
 
-class ClearedWorktrees:
+class ClearedWorktrees:  # id:cl-vlsyz7
     """What clearing a repository's worktrees did: the folders and records it removed and the folders it kept, each with
     why, and the same said in words for the chat."""
 
@@ -73,7 +73,7 @@ class ClearedWorktrees:
         self._kept.append(ClearedFolder(str(folder), reason))
 
 
-class WorktreeClearing:
+class WorktreeClearing:  # id:cl-tmjcit
     """The clearing of one repository's checkouts once their work is done, as was done by hand on 2026-11-24. A worktree
     whose work is all on main and holds nothing uncommitted is removed, its branch kept; the main clone, the worktree the
     call works in, a worktree whose branch has commits not on main (whether or not its session is closed), and one holding

@@ -55,7 +55,7 @@ export class AccountCredentials {
 
   //invariant
   token: AccountToken | null = null;
-  //foreign Customer
+  //foreign [Customer](../customer/customer.ts)
   private _customer: Customer | null = null;
   customerId: string | null = null;
   _validationCodeSentAt: Date | null = null;

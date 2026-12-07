@@ -27,7 +27,7 @@ ScreenCopies = dict[int, Screen]
 """Each source screen's copy, by the identity of the source screen, while a map is copied."""
 
 
-class ScreenNotOnMap(KeyError):
+class ScreenNotOnMap(KeyError):  # id:cl-6c4syu
     """A link names a screen the map does not have; transitions, tabs, and destinations join screens on one map."""
 
     def __init__(self, name: str) -> None:
@@ -35,7 +35,7 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
-class UxMap(UxNode, MintedIdentities, FormatAdapter):
+class UxMap(UxNode, MintedIdentities, FormatAdapter):  # id:cl-3gqjpb
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
 

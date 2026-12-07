@@ -12,7 +12,7 @@ from space.session.files.file_manager import OwnRecord, SessionRecordWriteRefuse
 from space.session.session_record import SESSION_FILE
 
 
-class ReadOnlyDeleteRefused(PermissionError):
+class ReadOnlyDeleteRefused(PermissionError):  # id:cl-tgq503
     """A delete of a read-only file, or of a folder holding one: Windows refuses to delete it, so a folder's delete would
     stop half-way, with part of the folder gone. It names the path refused and the read-only file."""
 
@@ -22,7 +22,7 @@ class ReadOnlyDeleteRefused(PermissionError):
         self.path = path
 
 
-class FolderPartlyDeleted(OSError):
+class FolderPartlyDeleted(OSError):  # id:cl-36ic6l
     """A folder's delete that the file system stopped part of the way, after every check passed, such as on a file
     another program holds open: part of the folder is gone and the rest is still there. It names the folder and the
     file system's reason, so nobody reads it as a delete that changed nothing."""
@@ -32,7 +32,7 @@ class FolderPartlyDeleted(OSError):
         self.path = path
 
 
-class FileDeletion:
+class FileDeletion:  # id:cl-ogi0pp
     """The delete of target, the file, folder or link path names: a link is removed and what it points to kept; a
     folder goes with every file in it, but only once every path it holds was checked, so a delete the session refuses
     deletes nothing. Refused: a folder holding a .git folder, the session's own session.json or a folder holding it,

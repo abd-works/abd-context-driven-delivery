@@ -6,7 +6,7 @@
 - **Seam (terms):** Ux, UxReading, NoJavascriptPractice, UxOutsideSession
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/guidance, harness/graph, harness/installation, harness/design_canvas, cdd_guidance/practices/stories
 
-## Ux : PracticeGuidance
+## Ux : PracticeGuidance <!-- id:cl-nix2pl -->
 
 The UX practice: information architecture, mockup, and front-end code.
 
@@ -23,7 +23,7 @@ The UX practice: information architecture, mockup, and front-end code.
 ---<<reads the graph with>>--> UxReading
 ---<<registers with>>--> UxNode
 
-## UxReading : PracticeReading
+## UxReading : PracticeReading <!-- id:cl-63opam -->
 
 The UX practice's node types and its screen rules; a working-copy load reads no UX files yet.
 
@@ -38,7 +38,7 @@ ensure_javascript was asked for JavaScript from a practice that does not write t
 ------
 ----
 
-## UxOutsideSession : ValueError
+## UxOutsideSession : ValueError <!-- id:cl-n3jvhp -->
 
 ensure_javascript was asked of a Ux that works in no session, so it has no Stories or Clean Engineering of its own to render the JavaScript through.
 

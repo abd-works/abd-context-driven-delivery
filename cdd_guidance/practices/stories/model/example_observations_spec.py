@@ -1,7 +1,9 @@
 """Mamba spec for the examples each step of a story map observes, as a graph refresh links them (defect #123): every
-refresh links every step of the Stories graph, so finding the examples a step names must not test each step against
-every example on the map. A step observes an example only through a link: the example named straight after a domain
-term the step links to the model (pike-03), never by words of its text that happen to spell the example's name."""
+refresh links every step of the Stories graph, so finding the examples a step links must not test each step against
+every example on the map. A step observes an example only through an explicit link (requirement 8b): in markdown the
+example's name is itself a link to the example's identity (``[paid order](#ex-000001)``), and in code the step's body
+reads the example's identifier, imported from the examples module. Words that spell an example's name, straight after
+a domain term's link or anywhere else, link nothing."""
 
 import time
 from tempfile import mkdtemp
@@ -18,17 +20,26 @@ STEPS_ON_THE_MAP = 300
 EXAMPLES_ON_THE_MAP = 300
 LINKING_SECONDS = 0.05
 _ORDER_LINK = "[Order](../../.context/domain-model.md#order-aggregate-root-entity)"
+_EXAMPLES_MODULE = "src/shop/order_examples"
 
 
 class _Node(SimpleNamespace):
-    """A node of the map: a step saves the words it writes, links and all, as its ``written_text``."""
+    """A node of the map, with the facts it saves with the graph: a step its words, links and all (``written_text``),
+    the code its story test gives it (``body_text``) and the names its file imports (``imported_modules``)."""
 
     def get_fact(self, key: str):
-        return self.written if key == "written_text" else None
+        return self.facts.get(key)
 
 
-def _node(name: str, file: str, line: int = 1, written: str = "") -> _Node:
-    return _Node(name=name, node_id=f"stories:Example:{file}:{name}", written=written, source=SimpleNamespace(file=file, start_line=line, root=None))
+def _step(n: int, written: str, body: str = "") -> _Node:
+    file = f"story_{n % 10}_story.test.py"
+    facts = {"written_text": written, "body_text": body, "imported_modules": {f"paid_order_{n}": _EXAMPLES_MODULE}}
+    return _Node(name=f"step {n}", node_id=f"stories:Step:{file}:{n}", type="Step", facts=facts, source=SimpleNamespace(file=file, start_line=n, root=None))
+
+
+def _example(n: int) -> _Node:
+    """Example n, which an examples module declares as ``paid_order_n`` and markdown carries as identity ``ex-n``."""
+    return _Node(name=f"paid_order_{n}", node_id=f"stories:Example:{n}", type="Example", identity=f"ex-{n:06d}", facts={}, source=SimpleNamespace(file=f"{_EXAMPLES_MODULE}.py", start_line=1, root=None))
 
 
 class _Edges:
@@ -42,16 +53,23 @@ class _Edges:
         return []
 
 
-class _StoryMap:
-    """A story map of story files whose steps each name one example of their own file: step n of a file says
-    ``a paid order n``, after a link to the Order when linked, and its file holds the example ``paid_order_n`` beside
-    every other file's examples."""
+class _InGraph:
+    def __init__(self, examples: list[_Node]) -> None:
+        self.source_root = mkdtemp()
+        self._by_identity = {example.identity: example for example in examples}
 
-    def __init__(self, steps: int, examples: int, linked: bool) -> None:
-        said = (lambda n: f"{_ORDER_LINK} paid order {n}") if linked else (lambda n: f"a paid order {n}")
-        self._steps = [_node(f"step {n}", f"story_{n % 10}_story.test.py", n, f"the customer pays {said(n)}") for n in range(steps)]
-        self._examples = [_node(f"paid_order_{n}", f"story_{n % 10}_story.test.py") for n in range(examples)]
-        self.stories = SimpleNamespace(graph=SimpleNamespace(edges=_Edges()), in_graph=SimpleNamespace(source_root=mkdtemp()))
+    def node_with_identity(self, identity: str):
+        return self._by_identity.get(identity)
+
+
+class _StoryMap:
+    """A story map whose step n says something of the Order's example n, and whose files each use every example: written
+    says how step n writes it, and body what code its story test gives it."""
+
+    def __init__(self, steps: int, examples: int, written, body=lambda n: "") -> None:
+        self._steps = [_step(n, f"the customer pays {written(n)}", body(n)) for n in range(steps)]
+        self._examples = [_example(n) for n in range(examples)]
+        self.stories = SimpleNamespace(graph=SimpleNamespace(edges=_Edges()), in_graph=_InGraph(self._examples))
 
     def every_step(self) -> list:
         return self._steps
@@ -60,33 +78,61 @@ class _StoryMap:
         return "when"
 
     def examples_by_file(self) -> dict:
-        by_file: dict = {}
-        for example in self._examples:
-            by_file.setdefault(example.source.file, []).append(example)
-        return by_file
+        return {f"story_{n}_story.test.py": self._examples for n in range(10)}
 
     def scenario_of(self, step):
         return None
 
 
+def _observed(story_map: _StoryMap) -> list:
+    return sorted(story_map.stories.graph.edges.observed)
+
+
+def _each_step_and_its_example() -> list:
+    return sorted((f"step {n}", f"paid_order_{n}") for n in range(STEPS_ON_THE_MAP))
+
+
 with description("the examples the steps of a story map observe") as self:
-    with context("whose steps link the Order and name its example after the link, linked again by a graph refresh"):
+    with context("whose markdown steps link each example's name to its identity, linked again by a graph refresh"):
         with before.each:
-            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, linked=True)
+            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} [paid order {n}](#ex-{n:06d})")
             started = time.perf_counter()
             ExampleObservations(self.story_map).link()
             self.seconds = time.perf_counter() - started
 
-        with it("should have each step observe the example named after its link"):
-            observed = sorted(self.story_map.stories.graph.edges.observed)
-            expect(observed).to(equal(sorted((f"step {n}", f"paid_order_{n}") for n in range(STEPS_ON_THE_MAP))))
+        with it("should have each step observe the example its link names"):
+            expect(_observed(self.story_map)).to(equal(_each_step_and_its_example()))
 
         with it("should link the whole map without testing each step against every example"):
             expect(self.seconds).to(be_below(LINKING_SECONDS))
 
+    with context("whose code steps read each example's identifier, imported from the examples module"):
+        with before.each:
+            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: "an order", lambda n: f"orders.create(paid_order_{n}())")
+            ExampleObservations(self.story_map).link()
+
+        with it("should have each step observe the example its code reads"):
+            expect(_observed(self.story_map)).to(equal(_each_step_and_its_example()))
+
+    with context("whose code steps hold an example's identifier only in a comment or a string"):
+        with before.each:
+            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: "an order", lambda n: f'# paid_order_{n}\nprint("paid_order_{n}")')
+            ExampleObservations(self.story_map).link()
+
+        with it("should have no step observe an example"):
+            expect(self.story_map.stories.graph.edges.observed).to(be_empty)
+
+    with context("whose steps write each example's name straight after the Order's link, with no link of its own"):
+        with before.each:
+            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} paid order {n}")
+            ExampleObservations(self.story_map).link()
+
+        with it("should have no step observe an example"):
+            expect(self.story_map.stories.graph.edges.observed).to(be_empty)
+
     with context("whose steps spell each example's name in their words, with no link"):
         with before.each:
-            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, linked=False)
+            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"a paid_order_{n}")
             ExampleObservations(self.story_map).link()
 
         with it("should have no step observe an example"):

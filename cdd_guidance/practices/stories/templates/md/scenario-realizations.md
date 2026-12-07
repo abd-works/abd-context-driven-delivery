@@ -13,7 +13,7 @@ Source: `{story file path or scenario file path}`
 
 ## {Story Name}
 
-### Scenario: {Scenario Name}
+### Scenario: [{Scenario Name}]({path from this file to the scenarios file}#{the scenario heading's anchor})
 
 **Given** {precondition in plain domain terms}
 

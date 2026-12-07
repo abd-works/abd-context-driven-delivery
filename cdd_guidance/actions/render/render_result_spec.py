@@ -14,6 +14,7 @@ from cdd_guidance.actions.render.render_result import (
     SavedCode,
     SavedFile,
     SignatureDiffers,
+    UnjoinedNode,
 )
 from cdd_guidance.actions.render.render_result import DECIDE_EACH
 from harness.guidance.practice_formats import UNLINKED, Rendered
@@ -107,3 +108,20 @@ with description("a render's result") as self:
 
         with it("should say the entry stays where it is until it is decided"):
             expect(DECIDE_EACH).to(contain("Until you have decided an entry, it stays where it is"))
+
+
+with description("a render that joined one of the nodes it wrote to no node of the file it was saved over") as self:
+    with context("saved onto that file"):
+        with it("should name the node in migrate as unjoined, with the file"):
+            file = Path(tempfile.mkdtemp(prefix="render-unjoined-")) / "story-map.md"
+            file.write_text("# (E) Sell Books\n", encoding="utf-8")
+            saved = RenderedFile(file, Format("markdown")).save(Rendered("markdown", "# (E) Sell Books\n", unjoined=("Pay For Order",)))
+            expect(data_of(saved)["migrate"]).to(equal([data_of(UnjoinedNode(file, "Pay For Order"))]))
+
+        with it("should tell the agent how to decide an unjoined entry"):
+            expect(DECIDE_EACH).to(contain("An entry that names unjoined"))
+
+    with context("answered by a worker process"):
+        with it("should read back the nodes it joined to nothing"):
+            answered = Rendered("markdown", "text", unjoined=("Pay For Order",)).answer
+            expect(Rendered.from_data(answered).unjoined).to(equal(("Pay For Order",)))

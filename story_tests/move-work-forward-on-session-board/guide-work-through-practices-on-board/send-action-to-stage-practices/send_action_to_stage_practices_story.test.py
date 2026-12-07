@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Send Action To Stage Practices
 # Actor: Person
-with story("Send Action To Stage Practices"):
-    with scenario("Sketch every fidelity of a stage in one command"):
+with story("Send Action To Stage Practices"):  # id:st-wvoyaj
+    with scenario("Sketch every fidelity of a stage in one command"):  # id:sc-hbtl1l
         # Evidence: observed: tile-client.spec 'Send Action To Stage Practices' — 'should name every fidelity of the stage in one command'.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) in Discovery and a chat is connected"):
             pass
@@ -22,7 +22,7 @@ with story("Send Action To Stage Practices"):
             pass
         with then("the chat receives the command /actions-sketch stories-story-map ddd-bounded-context ux-ia clean-engineering-modules bdd-behavior"):
             pass
-    with scenario("Keep two stage heads open at once"):
+    with scenario("Keep two stage heads open at once"):  # id:sc-4br3os
         # Evidence: observed: tile-client.spec 'with two stage heads pressed' — 'should keep both stage bars open'.
         with given("billing-report's Discovery stage head is pressed open"):
             pass
