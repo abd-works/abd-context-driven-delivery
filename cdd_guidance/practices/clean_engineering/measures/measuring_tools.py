@@ -293,10 +293,13 @@ class ReaderTool(MeasuringTool):
         return len(blocks)
 
     def _production_files(self, reading: "MeasuredReading", root: Path) -> dict[str, Path]:
-        """Each production code file the graph read a function or a class from, by its path from the source root."""
+        """Each production code file the graph read a function or a class from, by its path from the source root, that
+        is still on disk: a graph read before a file was moved or deleted names it until its folder is read again, and a
+        file that is gone copies nothing."""
         suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
         named = {node.source.file for kind in ("OoadClass", "Operation") for node in reading.in_graph.nodes(kind) if node.source.file}
-        return {name: root / name for name in sorted(named) if Path(name).suffix in suffixes and not reading.test_code.is_test_code(name)}
+        files = {name: root / name for name in sorted(named) if Path(name).suffix in suffixes and not reading.test_code.is_test_code(name)}
+        return {name: path for name, path in files.items() if path.is_file()}
 
     def _abstractness(self, measured: MeasuredNode) -> float | None:
         """The share of the module's classes that are abstract."""

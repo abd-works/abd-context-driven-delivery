@@ -562,6 +562,13 @@ with description("the blocks of code a module repeats from another file") as sel
             fixture = measured(practice_from_files({**_COPIED_ACROSS_MODULES, "catalogue/book.py": "class Book:\n    def price(self) -> int:\n        return 0\n"}), _READER_ALONE)
             expect(_kept(fixture, "Module", "shop", ["copied_code_blocks"])).to(equal({"copied_code_blocks": 0}))
 
+    # A graph read before a file was moved or deleted still names it until the file's folder is read again.
+    with context("with the file holding the copy deleted after the graph read it"):
+        with it("should count no block, since nothing on disk copies it"):
+            fixture = practice_from_files(_COPIED_ACROSS_MODULES)
+            (fixture.root / "catalogue" / "book.py").unlink()
+            expect(_kept(measured(fixture, _READER_ALONE), "Module", "shop", ["copied_code_blocks"])).to(equal({"copied_code_blocks": 0}))
+
     with context("with a copy shorter than five lines"):
         with it("should count no block"):
             short = {**_COPIED_ACROSS_MODULES, "catalogue/book.py": "class Book:\n" + _TOTAL_SIGNATURE + "".join(_COPIED_BLOCK.splitlines(keepends=True)[:3]) + "        return 0\n"}
