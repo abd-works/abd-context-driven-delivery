@@ -257,8 +257,9 @@ class _Stop:
     @property
     def props(self) -> dict:
         """The props the explorer hands the screen when the reader picks this step group."""
-        return {"story": self.scenario.story, "scenario": self.name, "step": "\n".join(self.lines), "stepIndex": self.index,
-                "stepKind": self.scenario.kind_of(self.index)}
+        return {"story": self.scenario.story, "storyId": self.scenario.story_identity, "scenario": self.name,
+                "scenarioId": self.scenario.identity, "row": self.row if self.scenario.rows else -1,
+                "step": "\n".join(self.lines), "stepIndex": self.index, "stepKind": self.scenario.kind_of(self.index)}
 
 
 class StoryCanvasWalk:

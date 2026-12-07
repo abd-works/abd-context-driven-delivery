@@ -15,7 +15,7 @@ frame, and the stand-ins a canvas needs (``mounted_view/``):
 The view entry is the project's seam: it exports each screen by name, as a component that takes ``bound`` (every object
 the scenario bound, under its own name), ``repositories`` (what its Givens filled) and ``position`` (where the step
 group places the screen), and makes the view's clients from them; ``canvasRoutes`` (``METHOD /path`` → answer); and
-``canvasNavigation`` (path → story). *MountedViewMarkup* draws one of those screens through ``x-import``.
+``canvasNavigation`` (path → the story's identity). *MountedViewMarkup* draws one of those screens through ``x-import``.
 
 See ``story_canvas.md`` beside this file, *Prototype screens*."""
 

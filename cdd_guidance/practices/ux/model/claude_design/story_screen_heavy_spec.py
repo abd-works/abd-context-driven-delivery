@@ -1,5 +1,5 @@
 """Mamba spec for a story's prototype screen with its script run by Node: the position it shows for the step group on
-show, an outline row taking the outline's positions, and a press moving the explorer to the next Then. Heavy: runs
+show, an outline row taking the outline's positions, and a press moving the explorer to the next step group. Heavy: runs
 Node."""
 
 import json
@@ -30,6 +30,12 @@ setTimeout(() => console.log(JSON.stringify({ position: vals.position, moves, ca
 BOUND = {"cart": {"plan": "Ace"}, "credentials": {"email": "sam@example.com"}}
 
 
+def _props(story: str, scenario: str, step_index: int, scenario_identity: str = "sc-onemor", row: int = -1) -> dict:
+    """The props the explorer hands the screen: the story and scenario by name and by identity, the outline row's place
+    (-1 for none), and the step group's place."""
+    return {"story": story, "storyId": "st-addlin", "scenario": scenario, "scenarioId": scenario_identity, "row": row, "stepIndex": step_index}
+
+
 def run(script, props, pressed="({})", bound=None):
     code = (RUN.replace("SCRIPT", repr(script)).replace("PROPS", json.dumps(props)).replace("PRESSED", pressed)
             .replace("BOUND", json.dumps(BOUND if bound is None else bound)))
@@ -51,51 +57,51 @@ with description("a story's prototype screen, run") as self:
 
     with context("with the objects a scenario bound"):
         with it("should hand the markup each one under its own name"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 0})
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0))
             expect((shown["cart"], shown["credentials"])).to(equal(({"plan": "Ace"}, {"email": "sam@example.com"})))
 
         with it("should hand the markup all of them at once, with the repositories its Givens filled and the explorer's go"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 0})
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0))
             expect((shown["bound"], shown["repositories"], shown["go"])).to(equal((BOUND, {"planRepository": {"plans": 4}}, "function")))
 
         with it("should hand the markup none when the scenario bound none"):
-            shown = run(self.script, {"story": "Sign In", "scenario": "Sign in", "stepIndex": 0}, bound={})
+            shown = run(self.script, _props("Sign In", "Sign in", 0), bound={})
             expect((shown["cart"], shown["bound"])).to(equal((None, {})))
 
     with context("on a scenario's step group"):
         with it("should show the position for that group's stepIndex"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 1})
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 1))
             expect(shown["position"]).to(equal({"page": "cart"}))
 
         with it("should keep the last position past the scenario's last group"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 5})
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 5))
             expect(shown["position"]).to(equal({"page": "cart"}))
 
     with context("on an outline's example row"):
         with it("should take the outline's positions"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add a line with ${plan}: Atlas", "stepIndex": 1})
+            shown = run(self.script, _props("Add Line To Cart", "Add a line with ${plan}: Atlas", 1, "sc-addpln", 0))
             expect(shown["position"]).to(equal({"page": "cart", "sheet": "plan"}))
 
     with context("on a row of an outline named with a placeholder, which runs as the outline's name with the row's value"):
         with it("should take the outline's positions"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add a line with Atlas", "stepIndex": 1})
+            shown = run(self.script, _props("Add Line To Cart", "Add a line with Atlas", 1, "sc-addpln", 0))
             expect(shown["position"]).to(equal({"page": "cart", "sheet": "plan"}))
 
     with context("on a scenario it keeps no positions for"):
         with it("should show the story's position"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Remove a line", "stepIndex": 0})
+            shown = run(self.script, _props("Add Line To Cart", "Remove a line", 0))
             expect(shown["position"]).to(equal({"page": "home"}))
 
     with context("when a button is pressed"):
-        with it("should move the explorer to the next Then before the scenario's last outcome"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 0}, pressed="({})")
-            expect(shown["moves"]).to(equal([["Add Line To Cart", "Add one more line", "Then"]]))
+        with it("should move the explorer to the next step group before the scenario's last outcome, by identity and place"):
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0), pressed="({})")
+            expect(shown["moves"]).to(equal([["st-addlin", "sc-onemor", -1, 1]]))
 
         with it("should stay at the scenario's last outcome"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 1}, pressed="({})")
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 1), pressed="({})")
             expect(shown["moves"]).to(equal([]))
 
     with context("when the press lands on no button or link"):
         with it("should leave the explorer where it is"):
-            shown = run(self.script, {"story": "Add Line To Cart", "scenario": "Add one more line", "stepIndex": 0}, pressed="null")
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0), pressed="null")
             expect(shown["moves"]).to(equal([]))

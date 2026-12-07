@@ -27,6 +27,8 @@ SCENARIOS_FILE = "story_tests/onboard-a-customer/select-plan/choose_plan_story.t
 DOMAIN_MODEL_FILE = ".context/domain-model.md"
 OUTLINE = "Pick a cart"
 OUTLINE_ROWS = {"one line": "Line 1", "two lines": "Line 1, Line 2"}
+# The outline's identity, which the fixtures bundle lists its rows under.
+OUTLINE_IDENTITY = "sc-pkcart"
 SCREEN = "Plan catalog"
 PRACTICES = ("stories", "ddd", "ux")
 # The node ids of the classes the steps link, which key their class cards.
@@ -108,7 +110,7 @@ Catalog.open()
 *Then* the {_LINE_AS_CART} is still empty
 *Then* the {_CART} ++[empty cart](#ex-emptyc)++ is no longer empty
 
-#### Scenario Outline: {OUTLINE}
+#### Scenario Outline: {OUTLINE} <!-- id:{OUTLINE_IDENTITY} -->
 
 *Given* the {_CART} holds <lines>
 

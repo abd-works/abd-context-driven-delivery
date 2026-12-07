@@ -3,8 +3,10 @@
 The bar holds one list: the story's scenarios, plus dev mode's seed paste for the screen's path when it has one. Picking
 a scenario loads its fixture and types the values it enters (``fromFixture(...).entered`` or its state), so one choice
 both seeds the data and fills the form. Opened on its own the list starts on *Load a scenario…* and nothing loads until one is picked; inside the story
-explorer it loads the explorer's scenario, and picking another moves the explorer's tree to it. ``follow(event, story)``
-moves the explorer to the next story, or lets the link open the next screen when the screen stands alone. See
+explorer it loads the explorer's scenario, and picking another moves the explorer's tree to it. Every scenario is
+loaded and moved to by identity: the story's, the scenario's, and an outline row's place among its rows, as the explorer
+hands them (``storyId``, ``scenarioId``, ``row``) and the fixtures bundle lists them. ``follow(event, story)``, story the
+next story's identity, moves the explorer to the next story, or lets the link open the next screen when the screen stands alone. See
 ``story_canvas.md``, the UX practice's Claude Design recipe, which builds each prototype screen as a
 *FixtureScreen*. Inside the explorer, on a step group where the Customer acts, the screen types its filled fields
 back in a character at a time, so the reader sees what the Customer enters."""
@@ -75,45 +77,55 @@ wait();
 }
 componentDidMount() {
 this.whenFixtures(() => this.forceUpdate());
-if (this.props.scenario) this.followExplorer();
+if (this.props.scenarioId) this.followExplorer();
 }
 componentWillUnmount() {
 this.stopEntries();
 }
 componentDidUpdate(previous) {
-if (this.props.scenario && (previous.scenario !== this.props.scenario || previous.step !== this.props.step || previous.stepIndex !== this.props.stepIndex)) {
+if (this.props.scenarioId && (previous.scenarioId !== this.props.scenarioId || previous.row !== this.props.row || previous.step !== this.props.step || previous.stepIndex !== this.props.stepIndex)) {
 this.stopEntries();
-this.setState({ scenario: this.props.scenario });
+this.setState({ choice: null });
 this.followExplorer();
 }
 }
 followExplorer() {
-const scenario = this.props.scenario;
-this.whenFixtures(() => this.loadFromFixture(scenario));
+this.whenFixtures(() => this.loadFromFixture(this.explorerChoice()));
 }
 storyName() {
 return this.props.story || '__STORY__';
 }
-scenarioName() {
-return (this.state && this.state.scenario) || this.props.scenario || '__SCENARIO__';
+storyId() {
+return this.props.storyId || '__STORY_ID__';
 }
-actionsTaken(fixtures, story, scenario) {
+explorerChoice() {
+return this.props.scenarioId ? { id: this.props.scenarioId, row: Number(this.props.row), name: this.props.scenario || '' } : null;
+}
+choice() {
+return (this.state && this.state.choice) || this.explorerChoice();
+}
+scenarioName() {
+const shown = this.choice();
+return (shown && shown.name) || '__SCENARIO__';
+}
+actionsTaken(fixtures, choice) {
 const taken = Math.max(0, Number(this.props.stepIndex) || 0);
-return fixtures.actions ? Math.min(taken, fixtures.actions(story, scenario)) : 0;
+return fixtures.actions ? Math.min(taken, fixtures.actions(this.storyId(), choice.id, choice.row)) : 0;
 }
 loadFromFixture(chosen) {
 const fixtures = this.fixtures();
-const story = this.storyName();
-const scenario = chosen || this.scenarioName();
-if (!fixtures) { this.notLoaded(story, scenario, 'no fixtures bundle loaded'); return; }
-fixtures.load(story, scenario, this.actionsTaken(fixtures, story, scenario))
-.then((repositories) => Promise.resolve(this.fromFixture(repositories, scenario, fixtures.examples, this.props.step || '', fixtures.bindings ? fixtures.bindings() : {})))
-.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: story + ' › ' + scenario }), () => this.replayEntries()))
-.catch((problem) => this.notLoaded(story, scenario, problem));
+const choice = chosen || this.choice();
+const place = this.storyName() + ' › ' + (choice ? choice.name : this.scenarioName());
+if (!fixtures) { this.notLoaded(place, 'no fixtures bundle loaded'); return; }
+if (!choice) { this.notLoaded(place, 'no scenario picked'); return; }
+fixtures.load(this.storyId(), choice.id, this.actionsTaken(fixtures, choice), choice.row)
+.then((repositories) => Promise.resolve(this.fromFixture(repositories, choice.name, fixtures.examples, this.props.step || '', fixtures.bindings ? fixtures.bindings() : {})))
+.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: place }), () => this.replayEntries()))
+.catch((problem) => this.notLoaded(place, problem));
 }
-notLoaded(story, scenario, problem) {
+notLoaded(place, problem) {
 const reason = String(problem && problem.message || problem);
-console.error('__NOT_LOADED__', story + ' › ' + scenario, '-', reason);
+console.error('__NOT_LOADED__', place, '-', reason);
 this.setState({ source: reason });
 }
 screenId() {
@@ -172,27 +184,35 @@ const state = { source: 'pasted: ' + paste.title };
 paste.fields.forEach((field) => Object.assign(state, this.paste(field)));
 this.setState(state);
 }
-pickScenario(choice) {
+choices() {
+const fixtures = this.fixtures();
+return (fixtures && fixtures.scenarios(this.storyId())) || [];
+}
+pickScenario(picked) {
+if (!picked) return;
+if (picked === 'dev-seed') { this.pasteSeedData(); return; }
+const choice = this.choices()[Number(picked)];
 if (!choice) return;
-if (choice === 'dev-seed') { this.pasteSeedData(); return; }
-this.setState({ scenario: choice });
+this.setState({ choice: choice });
 this.loadFromFixture(choice);
-if (this.props.go) this.props.go(this.storyName(), choice);
+if (this.props.go) this.props.go(this.storyId(), choice.id, choice.row, 0);
 }
 follow(event, story) {
 if (!this.props.go) return;
 if (event && event.preventDefault) event.preventDefault();
-this.props.go(story);
+this.props.go(story, '', -1, 0);
 }
 barVals() {
 const fixtures = this.fixtures();
-const names = (fixtures && fixtures.scenarios(this.storyName())) || [];
+const choices = this.choices();
+const shown = this.choice();
+const at = shown ? choices.findIndex((one) => one.id === shown.id && one.row === shown.row) : -1;
 const paste = fixtures && fixtures.pasteFor('__PATH__');
-const options = (names.length ? names : [this.scenarioName()]).map((name) => ({ value: name, label: name }));
+const options = choices.map((one, k) => ({ value: String(k), label: one.name }));
 return {
 screenId: this.screenId(),
-inExplorer: Boolean(this.props.scenario),
-scenario: (this.state && this.state.scenario) || this.props.scenario || '',
+inExplorer: Boolean(this.props.scenarioId),
+scenario: at >= 0 ? String(at) : '',
 scenarioOptions: [{ value: '', label: 'Load a scenario…' }].concat(options, paste ? [{ value: 'dev-seed', label: 'Dev seed: ' + paste.title }] : []),
 pickScenario: (event) => this.pickScenario(event.target.value),
 source: (this.state && this.state.source) || 'no fixture loaded'
@@ -212,21 +232,24 @@ def _bar(artboard: str = "") -> str:
     return BAR.replace("__EDIT_LINK__", EDIT_LINK.replace("__ARTBOARD__", artboard) if artboard else "")
 
 
-def _methods(story: str, scenario: str, path: str) -> str:
-    """The shared methods for a screen of *story*, opening on *scenario*, whose dev seed paste is the one for *path*."""
+def _methods(source: "ScenarioSource") -> str:
+    """The shared methods for a screen whose fixtures come from *source*."""
     named = (METHODS.replace("__TRIES__", str(FIXTURE_TRIES)).replace("__WAIT__", str(FIXTURE_WAIT_MILLISECONDS))
              .replace("__SETTLE__", str(ENTRY_SETTLE_MILLISECONDS)).replace("__CHARACTER__", str(ENTRY_CHARACTER_MILLISECONDS))
              .replace("__PAUSE__", str(ENTRY_FIELD_PAUSE_MILLISECONDS)).replace("__ENTRY_FIELDS__", ENTRY_FIELDS)
              .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED))
-    return named.replace("__STORY__", story).replace("__SCENARIO__", scenario).replace("__PATH__", path)
+    return (named.replace("__STORY_ID__", source.story_identity).replace("__STORY__", source.story)
+            .replace("__SCENARIO__", source.scenario).replace("__PATH__", source.path))
 
 
 @dataclass(frozen=True)
 class ScenarioSource:
-    """Where a screen's fixtures come from: its *story*, the *scenario* it opens on, and the screen *path* its dev seed
-    paste is for."""
+    """Where a screen's fixtures come from: its *story*, by name for what the screen reports, and by the identity the
+    fixtures bundle loads its scenarios by (*story_identity*), the *scenario* it opens on, and the screen *path* its dev
+    seed paste is for."""
 
     story: str
+    story_identity: str
     scenario: str
     path: str
 
@@ -285,10 +308,9 @@ class FixtureScreen:
     def _component(self) -> str:
         """The screen's script: the bar's shared methods, the screen's own, and the values it renders."""
         own_methods, vals, width, height = self.own_methods, self.vals, self.width, self.height
-        story, scenario, path = self.source.story, self.source.scenario, self.source.path
-        return f'''<script type="text/x-dc" data-dc-script data-props='{{"story":{{"editor":null}},"scenario":{{"editor":null}},"step":{{"editor":null}},"stepIndex":{{"editor":null}},"stepKind":{{"editor":null}},"go":{{"editor":null}},"$preview":{{"width":{width},"height":{height}}}}}'>
+        return f'''<script type="text/x-dc" data-dc-script data-props='{{"story":{{"editor":null}},"scenario":{{"editor":null}},"step":{{"editor":null}},"stepIndex":{{"editor":null}},"stepKind":{{"editor":null}},"storyId":{{"editor":null}},"scenarioId":{{"editor":null}},"row":{{"editor":null}},"go":{{"editor":null}},"$preview":{{"width":{width},"height":{height}}}}}'>
 class Component extends DCLogic {{
-{_methods(story, scenario, path)}{own_methods}renderVals() {{
+{_methods(self.source)}{own_methods}renderVals() {{
 const st = this.state || {{}};
 return Object.assign(this.barVals(), {{
 {vals}

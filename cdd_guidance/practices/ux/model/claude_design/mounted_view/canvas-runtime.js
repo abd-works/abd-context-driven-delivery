@@ -62,21 +62,27 @@ export async function canvasFetch(input, init) {
   }
 }
 
-// The story a page belongs to: its path as written, or with or without its last slash.
-function storyAt(path) {
+// The canvasNavigation entry a page belongs to: its path as written, or with or without its last slash.
+function entryAt(path) {
   const navigation = scene.navigation;
   const bare = path.length > 1 ? path.replace(/\/$/, '') : path;
-  return navigation[path] || navigation[bare] || navigation[`${bare}/`] || null;
+  return [path, bare, `${bare}/`].find((key) => navigation[key]) || null;
 }
 
+// canvasNavigation names each story by its identity; the explorer refuses one named otherwise, such as by its name,
+// and the refusal names the entry and the identity to write in its place.
 function navigate(address) {
   const path = pathOf(address);
-  const story = storyAt(path);
-  if (!story || !scene.go) {
+  const entry = entryAt(path);
+  if (!entry || !scene.go) {
     console.warn(`Design canvas: no story for ${path}; the screen stays where it is`);
     return;
   }
-  scene.go(story);
+  try {
+    scene.go(scene.navigation[entry], '', -1, 0);
+  } catch (refused) {
+    console.error(`Design canvas: canvasNavigation['${entry}'] is refused: ${(refused && refused.message) || refused}`);
+  }
 }
 
 export const canvasLocation = {

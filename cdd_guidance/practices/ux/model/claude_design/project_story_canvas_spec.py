@@ -193,8 +193,8 @@ with description("a project's story canvas rendered in one call") as self:
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
             expect((self.project / "canvas.json").is_file()).to(be_true)
 
-        with it("should build the fixtures bundle for every story on the map"):
-            expect(self.fixtures.stories).to(equal(["Order Plan"]))
+        with it("should build the fixtures bundle for every story on the map, by its identity"):
+            expect(self.fixtures.stories).to(equal(["st-ordpln"]))
             expect((self.project / "fixtures" / "canvas-fixtures.js").is_file()).to(be_true)
 
         with it("should write each story's prototype screen and name it on the UX map, keeping the map's other fields"):

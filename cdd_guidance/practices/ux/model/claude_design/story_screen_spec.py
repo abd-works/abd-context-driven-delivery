@@ -37,7 +37,7 @@ with description("a story's prototype screen") as self:
 
     with context("inside the story explorer"):
         with it("should declare story, scenario, step, stepIndex, stepKind and go"):
-            expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "scenario", "step", "stepIndex", "stepKind", "go", "$preview"}))
+            expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "storyId", "scenario", "scenarioId", "row", "step", "stepIndex", "stepKind", "go", "$preview"}))
 
         with it("should open on its first scenario"):
             expect(self.script).to(contain("'Add one more line'"))

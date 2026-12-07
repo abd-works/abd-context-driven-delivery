@@ -79,7 +79,9 @@ class CanvasFixtures(Protocol):
         """Stop with *FixturesNotBuilt*, saying what is missing, when the bundle cannot be built; nothing otherwise. It
         reads no story and no graph, so a render that is going to stop stops before it reads them."""
 
-    def build(self, story_names: Sequence[str], out_file: Path) -> Path: ...
+    def build(self, story_identities: Sequence[str], out_file: Path) -> Path:
+        """Write the bundle to out_file holding the stories whose identities are story_identities, each scenario known
+        by the identity its call carries."""
 
 
 class FixturesNotBuilt(RuntimeError):
@@ -122,7 +124,7 @@ class NoCanvasFixtures:
             f"No pattern the session overlays builds canvas fixtures (overlays: {chosen}). Overlay the project's stack "
             "pattern, such as lern_domain_driven, so the screens draw each scenario's fixture through the real domain.")
 
-    def build(self, story_names: Sequence[str], out_file: Path) -> Path:
+    def build(self, story_identities: Sequence[str], out_file: Path) -> Path:
         self.check()
         return out_file
 
@@ -306,9 +308,10 @@ class ProjectStoryCanvas:
             if not positions and not own:
                 continue
             slug = str(node.get_fact("slug") or node.name)
-            stories = [edge.child.name for edge in self.graph.edges.from_parent("shows", node)]
+            stories = [edge.child for edge in self.graph.edges.from_parent("shows", node)]
             found[slug] = dataclasses.replace(
-                screen, title=slug.replace("-", " ").title(), story=stories[0] if stories else slug,
+                screen, title=slug.replace("-", " ").title(), story=stories[0].name if stories else slug,
+                story_identity=stories[0].identity if stories else "",
                 positions=positions, story_position=own, artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
         return found
 
@@ -402,7 +405,7 @@ class ProjectStoryCanvas:
         return found
 
     def _build_fixtures(self, story_map: StoryMap, out_file: Path) -> None:
-        stories = [story.name for story in story_map.descendants.stories()]
+        stories = [story.identity for story in story_map.descendants.stories() if story.identity]
         try:
             self.fixtures.build(stories, out_file)
         except FixturesNotBuilt:
