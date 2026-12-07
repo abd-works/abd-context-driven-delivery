@@ -28,6 +28,9 @@ const QUEUED = [
 type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 type TestEngine = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 
+// How many done prompts the cdd server answers, the latest, each in brief (DONE_PROMPTS_ANSWERED in prompt_queue.py).
+const DONE_PROMPTS_ANSWERED = 10
+
 // The chat the tests run in, as the engine names it.
 const CHAT = 'chat-1'
 // The messages the stubbed cdd server reads as only talk: which messages are talk is the server's to decide
@@ -61,7 +64,18 @@ function promptQueueTools(prompts: Prompt[]) {
   const switched = { isOn: true }
   // The cards each send_to_chat sent, with the chat it sent them to, as the cdd server hands them to that chat's mailbox.
   const sends: { prompts: string[]; to_chat: string }[] = []
-  const answer = () => ({ chat: CHAT, prompts: prompts.map(answered), is_on: switched.isOn })
+  // As the cdd server answers: every open prompt in full, and only the latest done prompts, each in brief.
+  const shown = () => {
+    const done = prompts.filter(prompt => prompt.is_done)
+    const latest = done.slice(-DONE_PROMPTS_ANSWERED)
+    return { prompts: prompts.filter(prompt => !prompt.is_done || latest.includes(prompt)), leftOut: done.length - latest.length }
+  }
+  const answer = () => ({
+    chat: CHAT,
+    prompts: shown().prompts.map(prompt => (prompt.is_done ? { id: prompt.id, text: prompt.text, is_done: true, robot: prompt.robot ?? '' } : answered(prompt))),
+    is_on: switched.isOn,
+    done_left_out: shown().leftOut,
+  })
   const stepsOf = (args: Record<string, unknown>) => prompts[at(args.prompt)]!.steps ?? []
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
   const operations: Record<string, (args: Record<string, unknown>) => unknown> = {
@@ -86,7 +100,9 @@ function promptQueueTools(prompts: Prompt[]) {
     },
     move: args => {
       const [moving] = prompts.splice(at(args.prompt), 1)
-      prompts.splice(Math.max(0, Math.min(Number(args.to), prompts.length)), 0, moving!)
+      // The place counts among the prompts the queue answers, as the cdd server counts it.
+      const before = shown().prompts[Number(args.to)]
+      prompts.splice(Number(args.to) <= 0 ? 0 : before ? prompts.indexOf(before) : prompts.length, 0, moving!)
       return answer()
     },
     remove: args => {
@@ -204,7 +220,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     return { value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }
   })
   const stored: Record<string, { value: unknown; version: number }> = {
-    queue: { value: { chat: CHAT, prompts: server.prompts.map(answered), is_on: server.switched.isOn }, version: 1 },
+    queue: { value: server.call('show', {}), version: 1 },
     isExpanded: { value: isExpanded, version: 1 },
     queuedByKey: { value: queuedByKey, version: 1 },
     isPlaying: { value: isPlaying, version: 1 },
@@ -1379,6 +1395,30 @@ test('after + on an empty prompt box, a message sent once the queue is switched 
   const submitted = await $.prompt.submit({ text: 'yes, go ahead with option 2', wait: false, origin: { kind: 'composer' } })
 
   expect(submitted.drop).toBeUndefined()
+})
+
+test('the open queue counts the older done cards the cdd server left out of its answer, and draws the latest', async ($, on) => {
+  const done = Array.from({ length: 12 }, (_, place) => ({ id: `done-${place}`, text: `Done card ${place}`, is_done: true, steps: [{ text: 'A step', state: 'done' as const }] }))
+  seedQueue(on, true, '', [...done, { id: 'a', text: 'Write the scenarios' }])
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const list = await ui.find({ type: 'Box', key: 'queue-list' })
+  const [oldest, latest] = [await ui.find({ type: 'Button', key: 'remove-done-0' }), await ui.find({ type: 'Button', key: 'remove-done-2' })]
+  await ui.unmount()
+
+  expect([String(list?.text).startsWith('2 older done cards not shown'), oldest, latest === undefined]).toEqual([true, undefined, false])
+})
+
+test('a new task on a done card keeps the steps it had, read from the card opened again', async ($, on) => {
+  const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true, steps: [{ text: 'Draft them', state: 'done' }] }])
+  on('prompt.read', () => ({ value: { text: 'Render the map', cursor: 14 } }))
+  on('prompt.fill', () => ({ isFilled: true }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'steps-a' })
+  await ui.unmount()
+
+  expect([seeded.prompts[0]!.steps, seeded.prompts[0]!.is_done ?? false]).toEqual([[{ text: 'Draft them', state: 'pending' }, { text: 'Render the map', state: 'pending' }], false])
 })
 
 test('+ shows on a done card with no tasks too, and its new task opens the card again so it runs', async ($, on) => {

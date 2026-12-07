@@ -10,6 +10,7 @@ from mamba import after, context, describe, it, before
 from expects import contain, expect, equal, match, raise_error
 
 from harness.chat.chat import CHATS_FOLDER
+from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.chat.chat import ChatNotConnectedError
 from tools.prompt_queue.prompt_queue import ChatIdNotAnId, ChatNotKnown, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, PromptQueue, QueueFileUnreadable, RobotNotNamed, StepNotPlanned, StepStateUnknown
@@ -801,3 +802,33 @@ with describe(PromptQueue):
 
         with it("refuses a chat id that climbs out of the chats folder"):
             expect(lambda: self.queue.send_to_chat([self.first], "..\\escape-chat")).to(raise_error(ChatIdNotAnId))
+
+    with context("that the queue holds a long history of done prompts"):
+        with before.each:
+            steps = [{"text": f"Step {number} of the work, said in a whole sentence", "state": "done"} for number in range(1, 6)]
+            done = [{"id": f"done{place:08d}", "text": f"Done prompt {place}, with the whole of what was asked in it", "steps": steps, "attachments": [f"attachments/done{place}.png"], "is_done": True} for place in range(100)]
+            open_steps = [{"text": "Write the failing spec", "state": "pending"}, {"text": "Fix the code", "state": "pending"}]
+            open_prompts = [{"id": f"open{place:08d}", "text": f"Open prompt {place}", "steps": open_steps, "is_done": False} for place in range(3)]
+            (self.folder / "prompt-queue.json").write_text(json.dumps({"prompts": [*done, *open_prompts], "is_on": True}), encoding="utf-8")
+            self.answer = data_of(self.queue)
+
+        with it("answers under 20,000 characters, so the chat's tool result limit never refuses it"):
+            expect(len(json.dumps(self.answer)) < 20_000).to(equal(True))
+
+        with it("answers every open prompt in full, with its steps"):
+            opened = [prompt for prompt in self.answer["prompts"] if not prompt["is_done"]]
+            expect([len(prompt["steps"]) for prompt in opened]).to(equal([2, 2, 2]))
+
+        with it("answers only the latest ten done prompts, each as its id, text and that it is done"):
+            done = [prompt for prompt in self.answer["prompts"] if prompt["is_done"]]
+            expect([(prompt["id"], sorted(prompt)) for prompt in done]).to(equal([(f"done{place:08d}", ["id", "is_done", "robot", "text"]) for place in range(90, 100)]))
+
+        with it("counts the done prompts it left out"):
+            expect(self.answer["done_left_out"]).to(equal(90))
+
+        with it("keeps every done prompt's steps in the queue's file, for reopen to start again"):
+            expect(len(self.queue.prompts[0].listed_steps)).to(equal(5))
+
+        with it("moves a prompt to a place counted among the prompts it answers"):
+            self.queue.move("open00000002", 0)
+            expect([prompt["id"] for prompt in data_of(self.queue)["prompts"]][:2]).to(equal(["open00000002", "done00000090"]))

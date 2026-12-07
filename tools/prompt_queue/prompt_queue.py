@@ -42,6 +42,9 @@ INTERRUPTION_MARK = "[interruption]"
 _VIEWER_STATE = re.compile(r"\s*<artifact-view-context\b[^>]*>.*?(?:</artifact-view-context>\s*|$)", re.DOTALL)
 # What marks a prompt that waits for the person's answer to a decision: the queue's pointer passes over it.
 DECISION_MARK = "[decision required]"
+# How many done prompts the queue's answer brings, the latest in the queue's order, each in brief: a long history of
+# done prompts, each with its steps and files, made the answer too long for the chat's tool result limit.
+DONE_PROMPTS_ANSWERED = 10
 # The key under which the queue's file keeps whether the person switched the queue on for the chat.
 _IS_ON = "is_on"
 # The key under which the queue's file keeps each robot's theme, by the robot's name as the queue spells it.
@@ -482,6 +485,37 @@ class QueuedPrompt:  # id:cl-q71oyb
         return kept
 
 
+@identity("id")
+class DonePromptBrief:
+    """A done prompt as the queue's answer brings it: its id, its text, that it is done, and its robot, so the pane draws
+    it dim in its place and its robot keeps its row. Its steps and files stay in the queue's file, where reopen and a
+    handoff read them, so the answer stays short however many prompts are done."""
+
+    def __init__(self, prompt: QueuedPrompt) -> None:
+        self._prompt = prompt
+
+    @property
+    @data_field
+    def id(self) -> str:
+        return self._prompt.id
+
+    @property
+    @data_field
+    def text(self) -> str:
+        return self._prompt.text
+
+    @property
+    @data_field
+    def is_done(self) -> bool:
+        return True
+
+    @property
+    @data_field
+    def robot(self) -> str:
+        """The robot it was given to; empty for none."""
+        return self._prompt.robot
+
+
 class ChatIdNotAnId(ValueError):  # id:cl-8ubgb4
     """A call named a chat by something that is not a chat id: empty, or a path that leads out of the chat's own folder."""
 
@@ -598,7 +632,6 @@ class PromptQueue:
         return self._chat
 
     @property
-    @data_field
     def prompts(self) -> list[QueuedPrompt]:
         """The prompts queued, first to be sent first. A file whose prompts are not cards that each have a text and an
         id of their own is refused, since a change made to such a file changes the wrong card or none."""
@@ -615,6 +648,19 @@ class PromptQueue:
                 raise self._misshapen(f"cards {places[card['id']]} and {place} share the id {card['id']!r}")
             places[card["id"]] = place
         return [QueuedPrompt(card) for card in cards]
+
+    @property
+    @data_field(key="prompts")
+    def answered_prompts(self) -> list[QueuedPrompt | DonePromptBrief]:
+        """The prompts the queue's answer brings, in the queue's order: every prompt still open in full, and only the
+        latest done prompts, each in brief, so the answer stays short whatever history the queue holds."""
+        return self._answered(self.prompts)
+
+    @property
+    @data_field
+    def done_left_out(self) -> int:
+        """How many done prompts the answer leaves out: the older ones, past the latest it brings."""
+        return max(0, sum(prompt.is_done for prompt in self.prompts) - DONE_PROMPTS_ANSWERED)
 
     @property
     @data_field
@@ -675,12 +721,16 @@ class PromptQueue:
     @mcp
     @agent_tool
     def move(self, prompt: str, to: int) -> PromptQueue:
-        """Move the queued prompt whose id is prompt to place to, counted from 0 at the front of the queue."""
+        """Move the queued prompt whose id is prompt to place to, counted from 0 at the front of the queue as its answer
+        lists it: the older done prompts the answer leaves out keep their places."""
         with self._file.held():
             held = self.prompts
             moving = self._found(held, prompt)
             rest = [item for item in held if item is not moving]
-            rest.insert(max(0, min(to, len(rest))), moving)
+            answered = [item.id for item in self._answered(rest)]
+            before = answered[to] if 0 <= to < len(answered) else ""
+            place = next((place for place, item in enumerate(rest) if item.id == before), len(rest)) if to > 0 else 0
+            rest.insert(place, moving)
             return self._keep(rest)
 
     @mcp
@@ -925,6 +975,11 @@ class PromptQueue:
     def _new_prompts(self, texts: list[str]) -> list[QueuedPrompt]:
         """One prompt, with an id of its own, for each of texts that holds more than spaces and a board viewer's state."""
         return [QueuedPrompt.new(text) for text in texts if persons_words(text)]
+
+    def _answered(self, held: list[QueuedPrompt]) -> list[QueuedPrompt | DonePromptBrief]:
+        done = [prompt.id for prompt in held if prompt.is_done]
+        latest = set(done[-DONE_PROMPTS_ANSWERED:])
+        return [DonePromptBrief(prompt) if prompt.is_done else prompt for prompt in held if not prompt.is_done or prompt.id in latest]
 
     def _misshapen(self, fault: str) -> QueueFileUnreadable:
         """The refusal of the queue's file for fault, what in it is not a prompt queue."""
