@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: View Fidelity Files
 # Actor: Person
-with story("View Fidelity Files"):
-    with scenario("Open one tab per format, generated or not"):
+with story("View Fidelity Files"):  # id:st-4chx4j
+    with scenario("Open one tab per format, generated or not"):  # id:sc-a4vrgz
         # Evidence: observed: side-panel-client.spec 'View Fidelity Files' — 'should open one tab per format, generated or not', 'should read the text of the file a tab shows'; story-actions.spec 'should offer a tab for a format not generated yet and say so'; kanban_tools_spec 'should return the file's text'.
         with given("checkout-flow's story map is .context/story-map.md and .context/story-map.drawio is not there"):
             pass
@@ -25,7 +25,7 @@ with story("View Fidelity Files"):
             pass
         with and_("the drawio tab says it is not generated yet"):
             pass
-    with scenario("Go back to the list when the last tab closes"):
+    with scenario("Go back to the list when the last tab closes"):  # id:sc-7wbe16
         # Evidence: observed: side-panel-client.spec 'should go back to the list when the last tab closes', 'should keep a tab a person closed closed'.
         with given("the tabs .context/story-map.md and .context/story-map.drawio are open"):
             pass
@@ -34,7 +34,7 @@ with story("View Fidelity Files"):
             pass
         with then("the Files app shows the list"):
             pass
-    with scenario("Refuse a file outside the repository"):
+    with scenario("Refuse a file outside the repository"):  # id:sc-4oyugb
         # Evidence: observed: kanban_tools_spec 'should refuse a file outside the repository, naming the path and the ticket'.
         with given("checkout-flow's repository is the project folder"):
             pass

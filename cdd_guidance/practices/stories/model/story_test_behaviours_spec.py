@@ -50,6 +50,11 @@ with shared_context("the examples of Pack Orders"):
     with it("should hold each example the scenarios use"):
         expect(self.project.example_names()).to(equal(["paid order", "unpaid order"]))
 
+
+# A step observes an example only through an explicit link: the identifier its code reads, or a link to the example's
+# identity its markdown writes. A trip to another format and back keeps neither (no other format holds a step's code),
+# so a project taken there and back is not asked for them.
+with shared_context("the links from the steps of Pack Orders to their examples"):
     with it("should have a Then observe the example its Given names"):
         expect(self.project.observed_by(_PACK, "then the Order paid order has status packed")).to(equal(["paid order"]))
 
@@ -113,6 +118,9 @@ with description("a story map created from story files") as self:
         with included_context("the examples of Pack Orders"):
             pass
 
+        with included_context("the links from the steps of Pack Orders to their examples"):
+            pass
+
         with included_context("the story tests of Pack Orders joined to the code they call"):
             pass
 
@@ -140,6 +148,9 @@ with description("a story map created from story files") as self:
             pass
 
         with included_context("the examples of Pack Orders"):
+            pass
+
+        with included_context("the links from the steps of Pack Orders to their examples"):
             pass
 
         with included_context("the story tests of Pack Orders joined to the code they call"):
@@ -194,6 +205,9 @@ with description("a story map created from story files") as self:
         with included_context("the examples of Pack Orders"):
             pass
 
+        with included_context("the links from the steps of Pack Orders to their examples"):
+            pass
+
         with included_context("the story tests of Pack Orders joined to the code they call"):
             pass
 
@@ -244,6 +258,9 @@ with description("a story map created from story files") as self:
             pass
 
         with included_context("the examples of Pack Orders"):
+            pass
+
+        with included_context("the links from the steps of Pack Orders to their examples"):
             pass
 
         with context("that is taken to Python story tests and back"):

@@ -31,8 +31,8 @@ from story_test import and_, given, scenario, story, then, when
 # Map: ../../../../.context/story-map.md#ssystem-knowledge-graph----record-module-measures-as-node-facts
 # Scenarios: record_module_measures_as_node_facts_story.test.md
 
-with story("Record Module Measures As Node Facts"):
-    with scenario("Keep a module's measures on its node"):
+with story("Record Module Measures As Node Facts"):  # id:st-ngstt9
+    with scenario("Keep a module's measures on its node"):  # id:sc-k83t09
         with given("the shop project's config has a `code_measures` section"):
             self.shop = shop_project(files={CART_FILE: CART, **SHOP_CARD})
         with when("Claude Code validates clean-engineering-code on `shop/cart.py`"):
@@ -40,7 +40,7 @@ with story("Record Module Measures As Node Facts"):
             self.shop.practice.reading.graph.reads.refreshed([CART_FILE], checked_graph_file())
         with then("the node of the module shop holds modules_importing 0, counted by the practice's own reader"):
             expect(kept_on(self.shop, "Module", "shop", ["modules_importing"])).to(equal({"modules_importing": 0}))
-    with scenario("Read the measures the graph already holds from the graph"):
+    with scenario("Read the measures the graph already holds from the graph"):  # id:sc-mf9pxd
         with given("the shop project's config has a `code_measures` section, which names no tool for a module's import loops or the modules it imports"):
             self.shop = shop_project(files={CART_FILE: CART, **SHOP_CARD})
             self.asked_of_a_tool = [ChosenTools({}).supplied_by_a_tool(measure) for measure in (IMPORT_LOOPS, MODULES_IMPORTED)]
@@ -51,7 +51,7 @@ with story("Record Module Measures As Node Facts"):
             expect([IMPORT_LOOPS.value_on(shop), MODULES_IMPORTED.value_on(shop), *self.asked_of_a_tool]).to(equal([0, 0, False, False]))
         with and_("the node keeps no second fact for either"):
             expect([node_of(self.shop, "Module", "shop").has_fact(name) for name in ("import_loops", "modules_imported")]).to(equal([False, False]))
-    with scenario("Show a module's measures in its metrics group"):
+    with scenario("Show a module's measures in its metrics group"):  # id:sc-cdxvse
         with given("the shop project's config has a `code_measures` section"):
             self.shop = shop_project(files={CART_FILE: CART, **SHOP_CARD})
         with when("the code measures of `shop/cart.py` are taken and the explorer tree is built again"):

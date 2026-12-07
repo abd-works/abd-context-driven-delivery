@@ -367,11 +367,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
         """An epic as the explorer lists it: its sub-epics (``e``), each listed the same way, as deep as the story map
         nests them, and the stories directly under it (``s``)."""
-        return {"n": epic.name, "e": [self._epic_entry(sub) for sub in epic.epics], "s": [self._story_entry(story) for story in epic.stories]}
+        return {"n": epic.name, "a": epic.identity, "e": [self._epic_entry(sub) for sub in epic.epics],
+                "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
         scenarios = [self._scenario_entry(story, scenario) for scenario in [*story.backgrounds, *story.scenarios]]
-        return {"n": story.name, "f": self.sources.get(story.name, ""), "c": scenarios}
+        return {"n": story.name, "a": story.identity, "f": self.sources.get(story.name, ""), "c": scenarios}
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:
         """A scenario as the explorer lists it: its steps grouped by the screen each group ends on, and the prototype
@@ -383,11 +384,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             if image and not any(group["i"] for group in groups):
                 groups[0]["i"] = [f"../{image}"]
         background = scenario in story.backgrounds
-        entry = {"n": "Background" if background else scenario.name, "id": scenario.node_id, "b": background, "p": prototype, "t": groups,
+        entry = {"n": "Background" if background else scenario.name, "id": scenario.node_id, "a": scenario.identity, "b": background, "p": prototype, "t": groups,
                  "f": self.sources.get(source_key(story, scenario), "")}
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
+            entry["ri"] = {plain_words(example.name): example.identity for example in scenario.examples.values()}
             places = _name_outline_rows(groups, scenario, self.story_graph.example_tables)
             if places:
                 entry["o"] = places
@@ -568,7 +570,7 @@ class _StepGroup:
     def entry(self) -> dict:
         """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and its
         realizations (``z``), when it has any."""
-        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases)}
+        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases), "a": [step.identity for step in self.steps]}
         if self.realized:
             entry["z"] = "\n\n".join(self.realized)
         return entry

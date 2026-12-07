@@ -139,10 +139,10 @@ TICKET_EXAMPLES_TEXT = 'def ticket_on_board(world) -> str:\n    return "checkout
 TICKET_EXAMPLES_CONSTANT_LINE = 5
 # Seed: Delete Ticket's Python shared story test, its docstring naming the class Ticket on line 1, its Given on line 9
 # calling the seed ticket_on_board, its When on line 13 calling Ticket.delete, its Then on line 17 observing the example
-# CHECKOUT_TICKET, named in words straight after its link to the Ticket, and compared through the file's own helper
+# CHECKOUT_TICKET, which its code reads, imported from the examples module, and compared through the file's own helper
 # ticket_left; neither the seed nor the helper is code a step invokes.
 STEP_STORY = "story_tests/manage-tickets/remove-tickets/delete-ticket.story.shared.py"
-# Seed: the link that Then writes before the example it observes.
+# Seed: the link to the Ticket that Then writes.
 TICKET_LINK = "[Ticket](../../../.context/domain-model.md#ticket-aggregate-root-entity)"
 # Seed: that Then, as the graph names it.
 STEP_STORY_THEN = f"then the {TICKET_LINK} checkout ticket is gone"

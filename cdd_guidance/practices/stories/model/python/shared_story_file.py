@@ -161,9 +161,9 @@ class SharedStoryFile(StoryFile):
         scenario.source = self._lines_of(function)
         for step in self._steps_of(function):
             self._add_step(scenario, step)
-        scenario_text = self._code_of(function)
+        read = _names_read(function)
         for name_used, example in self._examples.items():
-            if re.search(rf"\b{re.escape(name_used)}\b", scenario_text):
+            if name_used in read:
                 scenario.examples[name_used] = example.clone()
         return scenario
 
@@ -251,8 +251,9 @@ class SharedStoryFile(StoryFile):
             and any(isinstance(inner, ast.Name) and inner.id == name for inner in ast.walk(node))
         ]
         names = {*fixture.names, *(found for statement in statements for found in _IDENTIFIER.findall(statement))}
-        reads = re.findall(rf"\b{re.escape(name)}\.(\w+)", self.text)
-        return {"source_names": sorted(names), "source_reads": sorted(set(reads))}
+        reads = {node.attr for node in ast.walk(self._tree)
+                 if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == name}
+        return {"source_names": sorted(names), "source_reads": sorted(reads)}
 
     def _decorated_with(self, node: ast.AST, names: frozenset[str]) -> list[str] | None:
         """The string arguments of node's decorator called one of names; none for any other node."""
@@ -277,3 +278,9 @@ class SharedStoryFile(StoryFile):
 def is_shared_story_file(text: str) -> bool:
     """True for the text of a shared story file: it declares its scenarios with ``@<stories>.scenario(...)``."""
     return bool(_SHARED_MARK.search(text))
+
+
+def _names_read(function: ast.FunctionDef) -> set[str]:
+    """Every name the function's code reads, its steps' functions included: the identifiers its syntax tree loads, never
+    a word of a comment, a string or a step's words."""
+    return {node.id for node in ast.walk(function) if isinstance(node, ast.Name)}

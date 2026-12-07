@@ -52,8 +52,8 @@ def _used_members(page: str, group_at: int, card: str = CART_CARD) -> list:
 
 # Story: Narrow A Class Box's Model To What Was Picked
 # Actor: Person
-with story("Narrow A Class Box's Model To What Was Picked"):
-    with scenario("With the filter on, a class box shows only the members the picked step uses"):
+with story("Narrow A Class Box's Model To What Was Picked"):  # id:st-5l5vku
+    with scenario("With the filter on, a class box shows only the members the picked step uses"):  # id:sc-eg5902
         with given("Choose Plan's first step group is realized as Catalog.open, Plan.list and Cart.add"):
             self.project = LinkedTermsProject().relate_members()
             self.page = _explorer(self.project)
@@ -62,7 +62,7 @@ with story("Narrow A Class Box's Model To What Was Picked"):
         with then("Cart's class box shows only its member add"):
             expect(self.used).to(equal(["+ add(line)"]))
             self.project.remove()
-    with scenario("With the filter on, a step that uses none of a class's members says so"):
+    with scenario("With the filter on, a step that uses none of a class's members says so"):  # id:sc-xvzsna
         with given("Choose Plan's Then steps name the line but call none of its members"):
             self.project = LinkedTermsProject().relate_members()
             self.page = _explorer(self.project)
@@ -71,7 +71,7 @@ with story("Narrow A Class Box's Model To What Was Picked"):
         with then("Line's class box shows no member, saying no member of Line is used in this step"):
             expect(self.used).to(equal([]))
             self.project.remove()
-    with scenario("With the filter off, a class box shows every member"):
+    with scenario("With the filter off, a class box shows every member"):  # id:sc-ghtn10
         with given("the filter was switched to in scope only"):
             self.project = LinkedTermsProject().relate_members()
             self.page = _explorer(self.project)

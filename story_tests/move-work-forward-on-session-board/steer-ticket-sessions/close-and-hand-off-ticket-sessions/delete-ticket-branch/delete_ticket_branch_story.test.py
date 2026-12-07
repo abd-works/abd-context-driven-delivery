@@ -9,8 +9,8 @@ from story_test import and_, but_, given, scenario, story, then, when
 
 # Story: Delete Ticket Branch
 # Actor: Person
-with story("Delete Ticket Branch"):
-    with scenario("Delete the branch on closing without merging it"):
+with story("Delete Ticket Branch"):  # id:st-0g6a5e
+    with scenario("Delete the branch on closing without merging it"):  # id:sc-hwzo2z
         # Evidence: requested 2026-11-09: delete branch only deletes the branch; merge is its own choice.
         with given("checkout-flow is open in its own worktree, with work in it"):
             pass
@@ -25,7 +25,7 @@ with story("Delete Ticket Branch"):
             pass
         with and_("checkout-flow shows in Complete"):
             pass
-    with scenario("Delete the branch and the worktree that has it"):
+    with scenario("Delete the branch and the worktree that has it"):  # id:sc-db64el
         with given("checkout-flow is open in its own worktree"):
             pass
         with when("the Person closes checkout-flow, deleting its branch"):
@@ -38,7 +38,7 @@ with story("Delete Ticket Branch"):
             pass
         with and_("checkout-flow shows in Complete"):
             pass
-    with scenario("Delete a branch checked out nowhere"):
+    with scenario("Delete a branch checked out nowhere"):  # id:sc-i32ftn
         with given("checkout-flow has a branch"):
             pass
         with but_("that branch is not checked out"):

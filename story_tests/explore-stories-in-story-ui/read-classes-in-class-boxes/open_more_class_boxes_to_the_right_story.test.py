@@ -26,8 +26,8 @@ def _cards_of(project) -> dict:
 
 # Story: Open More Class Boxes To The Right
 # Actor: Person
-with story("Open More Class Boxes To The Right"):
-    with scenario("A class a box names opens its own box"):
+with story("Open More Class Boxes To The Right"):  # id:st-ahghqt
+    with scenario("A class a box names opens its own box"):  # id:sc-5buecp
         with given("Cart's class box names Line in its model"):
             self.project = LinkedTermsProject().relate_members()
             self.cards = _cards_of(self.project)

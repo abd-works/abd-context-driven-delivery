@@ -18,6 +18,7 @@ class PythonSyntax(StorySyntax):
     description_mark = r"^#\s*"
     story_start = re.compile(r"(?=^# Story:)", re.M)
     story_mark = re.compile(r'with story\("')
+    suffix = ".py"
     story_name_pattern = re.compile(r'with story\("(?P<name>[^"]+)"\)')
 
     def backgrounds_in(self, content: str) -> List[Background]:

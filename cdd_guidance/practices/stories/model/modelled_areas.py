@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from harness.graph.schema_conformance import EXEMPT_FACT
 
 from cdd_guidance.practices.stories.model.step_lines import StepLines
-from cdd_guidance.practices.stories.model.term_links import examples_named_after_links, written_by
+from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -28,42 +28,34 @@ THROUGH_GIVENS_FACT = "through_givens"
 
 
 class ExampleObservations:
-    """The ``observes`` edges of the Stories practice: a step observes the examples it names straight after a domain
-    term it links to a model heading (``[Order](../.context/domain-model.md#order-entity) paid order``), and a Then also
-    those its Givens, of its scenario and of its story's Background, name after their links: the state whose outcome
-    it observes. Only a link names an example, never words of a step that happen to spell its name, and only an example
-    of the step's own story file. Each is read from what every step saves with the graph and from the graph's own
-    edges, so it is the same whichever other practices the graph reads."""
+    """The ``observes`` edges of the Stories practice: a step observes the examples it links explicitly (*ExampleLinks*):
+    in markdown an example's name written as a link to its identity (``[paid order](#ex-4k2p9x)``), in code an
+    identifier its body reads from the examples module. A Then also observes those its Givens, of its scenario and of
+    its story's Background, link: the state whose outcome it observes. Words that spell an example's name link nothing.
+    Each is read from what every step saves with the graph and from the graph's own edges, so it is the same whichever
+    other practices the graph reads."""
 
     def __init__(self, tree: StoryTree) -> None:
         self.tree = tree
         self.graph = tree.stories.graph
         self.lines = StepLines(tree)
+        self._examples = ExampleLinks(tree)
 
     def link(self) -> None:
         """Relate each step to the examples it observes. An example a Then observes through its Givens alone keeps on
         its edge the name of each Given that names it (``through_givens``); one the step's own links name keeps none."""
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
-            own = self._observed_by(step)
+            own = self._examples.of(step)
             through: dict[str, list[str]] = {}
             observed = {example.node_id: example for example in own}
             for given in self._givens_of(step) if self.tree.step_phase(step) == "then" else []:
-                for example in self._observed_by(given):
+                for example in self._examples.of(given):
                     if example not in own:
                         observed.setdefault(example.node_id, example)
                         through.setdefault(example.node_id, []).append(given.name)
             for node_id, example in observed.items():
                 facts = {THROUGH_GIVENS_FACT: through[node_id]} if node_id in through else {}
                 self.graph.edges.relate("observes", step, example, {**self.lines.named_on(step, example), **facts})
-
-    def _observed_by(self, step: "Node") -> list["Node"]:
-        """The examples of step's own story file that step names straight after its links."""
-        return examples_named_after_links(written_by(step), self._examples_by_file.get(step.source.file, []))
-
-    @cached_property
-    def _examples_by_file(self) -> dict[str, list["Node"]]:
-        """The examples of the Stories graph by the story file each is recorded for, read once."""
-        return self.tree.examples_by_file()
 
     def _givens_of(self, step: "Node") -> list["Node"]:
         """The Given steps of the scenario step sits in and of its story's Background, with the steps chained onto

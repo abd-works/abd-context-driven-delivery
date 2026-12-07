@@ -33,7 +33,7 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Install Into The Lane Of The Checkout
 # Actor: Person
-with story("Install Into The Lane Of The Checkout"):
+with story("Install Into The Lane Of The Checkout"):  # id:st-0gy61k
     with scenario("Install from the main checkout into the stable lane"):
         with given("the main checkout seed_main_checkout"):
             self.lanes = seed_lanes(Path(tempfile.mkdtemp()))

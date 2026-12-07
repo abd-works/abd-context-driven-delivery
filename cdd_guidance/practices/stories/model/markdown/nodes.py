@@ -116,20 +116,20 @@ class MarkdownScenario(Scenario):
 
 
 def _example_tables(examples: "Examples") -> List[tuple]:
-    """The examples as tables, in the order each first appears: (group, headers, each example's cells), one per group
-    and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is the heading
-    above its table, not a column."""
+    """The examples as tables, in the order each first appears: (group, headers, each example's cells and identity),
+    one per group and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is
+    the heading above its table, not a column."""
     tables: Dict[tuple, tuple] = {}
     for example in examples.values():
         cells = example.table_cells
         group = str(cells.pop("group", None) or "")
-        tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append(cells)
+        tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append((cells, example.identity))
     return list(tables.values())
 
 
 def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
     """Examples as markdown tables under an Examples heading at the level marks gives: one table per group and set of
-    columns."""
+    columns, each row carrying its example's identity, which steps link it by."""
     if not examples:
         return []
     lines = [f"{marks} Examples", ""]
@@ -138,9 +138,9 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
             lines.extend([f"#### {group}", ""])
         lines.append("| " + " | ".join(headers) + " |")
         lines.append("| " + " | ".join("---" for _ in headers) + " |")
-        for cells in entries:
+        for cells, identity in entries:
             values = [str(cells.get(header, "")).replace("|", "/") for header in headers]
-            lines.append("| " + " | ".join(values) + " |")
+            lines.append(IdentityMark("| " + " | ".join(values) + " |").on(identity))
         lines.append("")
     return lines
 

@@ -935,14 +935,15 @@ with description("a story map on a graph") as self:
         ]
         expect(pairs).to(contain(("the User creates their account", "the email is saved")))
 
-    with it("should record invokes, observes, demonstrates, and retrievedUsing from the schema"):
+    with it("should record no invokes, observes, demonstrates, retrievedUsing, uses or specifiedBy by the names its sources spell"):
+        # Requirement 8b: a node links to another only through an explicit link its source wrote, never by a name its
+        # words or code spell; the Stories reading records these edges from links and code reach on a working copy.
         from cdd_guidance.practices.bdd.model.nodes import Observation
         from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
         from cdd_guidance.practices.clean_engineering.model import Operation
         from cdd_guidance.practices.clean_engineering.model import Property
         from cdd_guidance.practices.ux.model.nodes import Screen
 
-        # The schema reads a node's evidence from the text its source holds; these stand in for the code read.
         self.scenario.steps[0].source = _source_showing("await accountCredentials.register()")
         self.scenario.steps[1].source = _source_showing("expect(emailedValidationCode.code)")
         self.scenario.examples["emailedValidationCode"] = "code"
@@ -955,26 +956,16 @@ with description("a story map on a graph") as self:
         account.operations.append(Operation("register", 0))
         Screen("Create Account", 0, graph=self.graph).show_story("Create Account")
         Observation("Create account", graph=self.graph)
+        edges = self.graph.practices.named("stories").reading.in_graph.edge_index
+        kinds = ("invokes", "observes", "demonstrates", "retrievedUsing", "uses", "specifiedBy")
+        expect([(edge.kind, edge.parent.name, edge.child.name) for kind in kinds for edge in edges.of(kind)]).to(equal([]))
 
-        stories = self.graph.practices.named("stories")
-        clean = self.graph.practices.named("clean_engineering")
-        invokes = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("invokes")]
-        observes = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("observes")]
-        demonstrates = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("demonstrates")]
-        retrieved = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("retrievedUsing")]
-        uses = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("uses")]
-        shown = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("shownOn")]
-        specified = [(edge.parent.name, edge.child.name) for edge in stories.reading.in_graph.edge_index.of("specifiedBy")]
-        expect(invokes).to(contain(("the User creates their account", "register")))
-        expect([(edge.parent.name, edge.child.name) for edge in clean.reading.in_graph.edge_index.of("invokedBy")]).to(contain(("register", "the User creates their account")))
-        expect(observes).to(contain(("the account is unconfirmed", "emailedValidationCode")))
-        expect(demonstrates).to(contain(("emailedValidationCode", "AccountCredentials")))
-        expect([(edge.parent.name, edge.child.name) for edge in clean.reading.in_graph.edge_index.of("demonstratedThrough")]).to(contain(("AccountCredentials", "emailedValidationCode")))
-        expect(retrieved).to(contain(("emailedValidationCode", "token")))
-        expect(uses).to(contain(("Onboard A Customer", "account-credentials")))
+    with it("should still record the screen a story is shown on, which the screen holds"):
+        from cdd_guidance.practices.ux.model.nodes import Screen
+
+        Screen("Create Account", 0, graph=self.graph).show_story("Create Account")
+        shown = [(edge.parent.name, edge.child.name) for edge in self.graph.practices.named("stories").reading.in_graph.edge_index.of("shownOn")]
         expect(shown).to(contain(("Create Account", "Create Account")))
-        expect(specified).to(contain(("Create account", "Create account")))
-
 
 
 with description("Story name opening") as self:
