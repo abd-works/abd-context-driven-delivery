@@ -236,6 +236,8 @@ class ProjectStoryCanvas:
         before anything is read or rendered when the fixtures cannot be built."""
         self.fixtures.check()
         story_map = self.story_graph.drawn_on(StoryMap())
+        # Taken now: placing the screens draws the map again, and a later drawing knows only its own stories' nodes.
+        story_paths = [self.story_graph.path_of(story) for story in story_map.descendants.stories()]
         ux_map = self.ux_map()
         handed = screens if screens is not None else self._configured(ux_map)
         if not handed:
@@ -249,7 +251,7 @@ class ProjectStoryCanvas:
         version = versions.working()
         project = version.folder / "project"
         try:
-            self._build_fixtures(story_map, project / FIXTURES_FILE)
+            self._build_fixtures(story_paths, project / FIXTURES_FILE)
         except FixturesNotBuilt:
             # A version this render started, as a copy of a published one, would read as rendered and walked.
             if latest is None or version.folder != latest.folder:
@@ -394,10 +396,9 @@ class ProjectStoryCanvas:
                 found[story.name] = place
         return found
 
-    def _build_fixtures(self, story_map: StoryMap, out_file: Path) -> None:
-        stories = [self.story_graph.path_of(story) for story in story_map.descendants.stories()]
+    def _build_fixtures(self, story_paths: List[str], out_file: Path) -> None:
         try:
-            self.fixtures.build(stories, out_file)
+            self.fixtures.build(story_paths, out_file)
         except FixturesNotBuilt:
             raise
         except Exception as failed:

@@ -651,7 +651,8 @@ with description("a project's story canvas configured on its UX map") as self:
 with description("a project's story canvas rendered with no screens handed, from the screens its UX map names") as self:
     with before.all:
         self.root = configured_root("cdd-story-unhanded-", {**CONFIGURED_UX_MAP, "screens": CONFIGURED_UX_MAP["screens"][:1]})
-        rendered = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).render()
+        self.fixtures = RecordedFixtures()
+        rendered = project_canvas(self.root, graph_of(self.root), self.fixtures).render()
         self.project = rendered.version.folder / "project"
 
     with after.all:
@@ -663,6 +664,9 @@ with description("a project's story canvas rendered with no screens handed, from
 
     with it("should copy the prototype's component beside the screens"):
         expect((self.project / "screens" / "flow.dc.html").is_file()).to(be_true)
+
+    with it("should build the fixtures bundle for every story on the map, by its path, though placing the screens drew the map again"):
+        expect(self.fixtures.stories).to(equal(["place-order/order-plan"]))
 
     with it("should keep the map's configuration when it names the screen's prototype on ux.json"):
         written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))
