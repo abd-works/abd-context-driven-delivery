@@ -387,11 +387,16 @@ function useDragVisuals(): DragVisualControls {
   };
 }
 
-/** Real midpoint check in browsers; falls back to "insert before" under jsdom
- *  (zero-size rect), preserving existing same-parent reorder test behavior. */
+/** A drop lands before the target when released on the left half of the part of it the canvas shows, else after it:
+ *  an unfolded epic can be many screens wide, and halving all of it put every release a person can reach on one side.
+ *  Falls back to "insert before" under jsdom (zero-size rect), preserving existing same-parent reorder test behavior. */
 function computeBeforeId(dragOver: React.DragEvent<Element>, ids: string[], targetId: string): string | null {
-  const rect = (dragOver.currentTarget as Element).getBoundingClientRect();
-  const before = rect.width === 0 || dragOver.clientX < rect.left + rect.width / 2;
+  const target = dragOver.currentTarget as Element;
+  const rect = target.getBoundingClientRect();
+  const shown = target.closest('.story-map-canvas')?.getBoundingClientRect() ?? rect;
+  const left = Math.max(rect.left, shown.left);
+  const right = Math.min(rect.right, shown.right);
+  const before = rect.width === 0 || dragOver.clientX < (left + right) / 2;
   return before ? targetId : (ids[ids.indexOf(targetId) + 1] ?? null);
 }
 
@@ -654,6 +659,8 @@ interface ColumnLayout {
   totalCols: number;
   // The rows of SubEpics drawn: one, plus one for each level a SubEpic is nested under another.
   subEpicRows: number;
+  // The row of SubEpics each is drawn in, counted from one: where it lands, while a drag or a drop is shown.
+  subEpicRow: Map<string, number>;
 }
 
 // The first column holds the buttons at the left of the epic and sub-epic rows, so the map's nodes start in the second.
@@ -667,14 +674,18 @@ const EMPTY_PARENT_COLUMNS = 2;
  *  SubEpic and Epic spanning the columns of its Stories. */
 class ColumnLayoutBuilder {
   // every column is card-width
-  private readonly layout: ColumnLayout = { epicCols: new Map(), subEpicCols: new Map(), storyCol: new Map(), totalCols: 1, subEpicRows: 1 };
+  private readonly layout: ColumnLayout = { epicCols: new Map(), subEpicCols: new Map(), storyCol: new Map(), totalCols: 1, subEpicRows: 1, subEpicRow: new Map() };
   private col = FIRST_NODE_COLUMN;
+  // Every epic and sub-epic by id, so a sub-epic dropped under another epic is laid out where it landed.
+  private readonly epicsById: Map<string, EpicOnPage>;
 
-  constructor(private readonly epics: EpicOnPage[], private readonly preview: DragPreview, private readonly folded: ReadonlySet<string>) {}
+  constructor(private readonly epics: EpicOnPage[], private readonly preview: DragPreview, private readonly folded: ReadonlySet<string>) {
+    this.epicsById = everyEpicById(epics);
+  }
 
   laidOut(): ColumnLayout {
     const epicIds = computeDisplayIds(this.epics.map((e) => e.id), { listKey: EPIC_LIST_KEY, kind: 'epic' }, this.preview);
-    for (const epicId of epicIds) this.layOutEpic(this.epics.find((e) => e.id === epicId)!);
+    for (const epicId of epicIds) this.layOutEpic(this.epicsById.get(epicId)!);
     return { ...this.layout, totalCols: Math.max(1, this.col - 1) };
   }
 
@@ -686,44 +697,51 @@ class ColumnLayoutBuilder {
     return true;
   }
 
+  // An epic's own stories take its first columns, as a lane named for it, then each of its sub-epics.
   private layOutEpic(epic: EpicOnPage): void {
     if (this.layOutFolded(this.layout.epicCols, epic.id)) return;
     const epicStart = this.col;
-    const subEpicsById = new Map(this.epics.flatMap((e) => e.lanes.map((s) => [s.id, s] as const)));
-    const displaySubIds = computeDisplayIds(epic.lanes.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, this.preview);
-    const lanes = displaySubIds.map((subId) => subEpicsById.get(subId)!);
-    const hidden = new Set<string>();
-    for (const sub of lanes) if (!hidden.has(sub.id)) this.layOutSubEpic(sub, hidden);
-    this.spanNestedSubEpics(lanes);
-    if (displaySubIds.length === 0) this.col += EMPTY_PARENT_COLUMNS;
+    if (epic.stories.length) this.layOutStoriesOf(epic, 1);
+    const laid = this.layOutSubEpicsOf(epic, 1);
+    if (!epic.stories.length && !laid) this.col += EMPTY_PARENT_COLUMNS;
     this.layout.epicCols.set(epic.id, { start: epicStart, span: this.col - epicStart });
   }
 
-  // A SubEpic's own Stories take its first columns; one holding SubEpics reserves no empty columns, since they follow
-  // it. A folded one hides every SubEpic under it, recorded in hidden.
-  private layOutSubEpic(sub: EpicOnPage, hidden: Set<string>): void {
-    this.layout.subEpicRows = Math.max(this.layout.subEpicRows, sub.depth);
-    if (this.layOutFolded(this.layout.subEpicCols, sub.id)) {
-      for (const nested of sub.lanes) hidden.add(nested.id);
-      return;
-    }
+  // The sub-epics holder holds, as the drag under way shows them, in the row given: each spans its own stories and the
+  // sub-epics it holds, drawn in the row under it. Answers how many it laid out.
+  private layOutSubEpicsOf(holder: EpicOnPage, row: number): number {
+    const ids = computeDisplayIds(holder.epics.map((sub) => sub.id), { listKey: holder.id, kind: 'sub-epic' }, this.preview);
+    for (const id of ids) this.layOutSubEpic(this.epicsById.get(id)!, row);
+    return ids.length;
+  }
+
+  private layOutSubEpic(sub: EpicOnPage, row: number): void {
+    this.layout.subEpicRows = Math.max(this.layout.subEpicRows, row);
+    this.layout.subEpicRow.set(sub.id, row);
+    if (this.layOutFolded(this.layout.subEpicCols, sub.id)) return;
     const subStart = this.col;
-    const displayStoryIds = computeDisplayIds(sub.stories.map((s) => s.id), { listKey: sub.id, kind: 'story' }, this.preview);
-    if (displayStoryIds.length === 0 && sub.epics.length === 0) this.col += EMPTY_PARENT_COLUMNS;
-    displayStoryIds.forEach((sid) => { this.layout.storyCol.set(sid, this.col); this.col += 1; });
+    const stories = this.layOutStoriesOf(sub, row);
+    const nested = this.layOutSubEpicsOf(sub, row + 1);
+    if (!stories && !nested) this.col += EMPTY_PARENT_COLUMNS;
     this.layout.subEpicCols.set(sub.id, { start: subStart, span: this.col - subStart });
   }
 
-  // Each unfolded SubEpic holding SubEpics spans them too: the lanes come parent first, so going from the last, every
-  // SubEpic is spanned before the one holding it. An epic's lane of its own stories spans only those.
-  private spanNestedSubEpics(lanes: EpicOnPage[]): void {
-    for (const sub of [...lanes].reverse()) {
-      const at = this.layout.subEpicCols.get(sub.id);
-      if (!at || sub.depth === 0 || this.folded.has(sub.id)) continue;
-      const ends = sub.epics.map((nested) => this.layout.subEpicCols.get(nested.id)).flatMap((nested) => (nested ? [nested.start + nested.span] : []));
-      this.layout.subEpicCols.set(sub.id, { start: at.start, span: Math.max(at.start + at.span, ...ends) - at.start });
+  // A lane's own stories, one column each, as the drag under way shows them; an epic's own lane spans only those.
+  private layOutStoriesOf(lane: EpicOnPage, row: number): number {
+    const start = this.col;
+    const ids = computeDisplayIds(lane.stories.map((s) => s.id), { listKey: lane.id, kind: 'story' }, this.preview);
+    ids.forEach((sid) => { this.layout.storyCol.set(sid, this.col); this.col += 1; });
+    if (lane.depth === 0) {
+      this.layout.subEpicCols.set(lane.id, { start, span: this.col - start });
+      this.layout.subEpicRow.set(lane.id, row);
     }
+    return ids.length;
   }
+}
+
+// Every epic and sub-epic on the map, at any depth, by id.
+function everyEpicById(epics: EpicOnPage[]): Map<string, EpicOnPage> {
+  return new Map(epics.flatMap((epic) => [epic, ...epic.lanes]).map((each) => [each.id, each] as const));
 }
 
 function computeColumnLayout(epics: EpicOnPage[], preview: DragPreview, folded: ReadonlySet<string>): ColumnLayout {
@@ -955,6 +973,7 @@ export function StoryHierarchyView({
   failureShown = false,
 }: StoryHierarchyViewProps) {
   const { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth } = folds;
+  const laneControls: LaneControls = { folds, expandedNodeIds, onNodeClick, onExpand, edit };
   // A row's buttons act on each card in it as that card's own buttons do: its fold button folds it and shows what it
   // holds again, and opening the card shows its description. The expand callback opens a closed node and closes an open
   // one, so it is called only on the nodes a button changes. An open story shows its scenarios.
@@ -1046,7 +1065,7 @@ export function StoryHierarchyView({
   // A sub-epic nested under another is drawn in the row under it, so each level of nesting after the first moves every
   // row below the sub-epics down by one.
   const nestedRows = subEpicRows - 1;
-  const subEpicRowOf = (sub: EpicOnPage) => ROW_SUB_EPICS + Math.max(0, sub.depth - 1);
+  const subEpicRowOf = (sub: EpicOnPage) => ROW_SUB_EPICS + (layout.subEpicRow.get(sub.id) ?? 1) - 1;
   // In Increment View the stories no increment delivers are the Unassigned increment: its name bar on row 3, its
   // cards on row 4 under it, as every increment's cards stand under its name bar.
   const ROW_UNASSIGNED_LABEL = 3 + nestedRows;
@@ -1059,16 +1078,17 @@ export function StoryHierarchyView({
    *  Pass `isFirst=true` for the first story in a sub-epic group to show the prepend + button. */
   // The rows of every epic, and the epics, by the id a drop's list names them by.
   const rowsById = new Map(epics.flatMap((e) => e.lanes.map((s) => [s.id, s] as const)));
-  const epicsById = new Map(epics.map((e) => [e.id, e] as const));
+  // Every epic and sub-epic, at any depth, by id: each holds the list of sub-epics a sub-epic is dragged in.
+  const holdersById = everyEpicById(epics);
   const getSubEpicStoryIds = (subEpicId: string) => rowsById.get(subEpicId)?.stories.map((st) => st.id) ?? [];
   const getEpicIds = () => epics.map((e) => e.id);
-  const getEpicSubEpicIds = (epicId: string) => epicsById.get(epicId)?.lanes.map((s) => s.id) ?? [];
+  const getSubEpicIdsOf = (holderId: string) => holdersById.get(holderId)?.epics.map((s) => s.id) ?? [];
   // A node dropped into a list goes before the node that follows it there; dropped last, it stays where it was.
   // A drop whose save was refused stays where it landed until the map shows it there, once the chat told of the failure
   // has saved the edit, or until the person dismisses the failure.
   const realIdsOf = (list: DragList) => {
     if (list.kind === 'epic') return getEpicIds();
-    return list.kind === 'sub-epic' ? getEpicSubEpicIds(list.listKey) : getSubEpicStoryIds(list.listKey);
+    return list.kind === 'sub-epic' ? getSubEpicIdsOf(list.listKey) : getSubEpicStoryIds(list.listKey);
   };
   const unsavedDrops = dragVisuals.held.filter((each) => each.unsaved);
   const shownInMap = (drop: HeldDrop) => {
@@ -1086,7 +1106,7 @@ export function StoryHierarchyView({
     return dragged && next ? edit(() => dragged.moveBefore(next)) : undefined;
   };
   const onMoveStory = (storyId: string, rowId: string, order: string[]) => moveInto(rowsById.get(rowId)?.stories ?? [], storiesById.get(storyId), order);
-  const onMoveSubEpic = (subEpicId: string, epicId: string, order: string[]) => moveInto(epicsById.get(epicId)?.lanes ?? [], rowsById.get(subEpicId), order);
+  const onMoveSubEpic = (subEpicId: string, holderId: string, order: string[]) => moveInto(holdersById.get(holderId)?.epics ?? [], holdersById.get(subEpicId), order);
   const onReorderEpics = (order: string[]) => edit(() => map.reorder(epics, order));
 
   // ── Authoritative container-level drop commit ──────────────────────────────
@@ -1113,7 +1133,7 @@ export function StoryHierarchyView({
   };
   const savedMove = (kind: DragKind, draggedId: string, edge: DropEdge) => {
     if (kind === 'story') return onMoveStory(draggedId, edge.listKey, insertBeforeId(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
-    if (kind === 'sub-epic') return onMoveSubEpic(draggedId, edge.listKey, insertBeforeId(getEpicSubEpicIds(edge.listKey), draggedId, edge.beforeId));
+    if (kind === 'sub-epic') return onMoveSubEpic(draggedId, edge.listKey, insertBeforeId(getSubEpicIdsOf(edge.listKey), draggedId, edge.beforeId));
     return onReorderEpics(insertBeforeId(getEpicIds(), draggedId, edge.beforeId));
   };
   const containerDragHandlers = {
@@ -1261,59 +1281,17 @@ export function StoryHierarchyView({
           />
         : epics.map((epic, epicIdx) => {
             const at = epicCols.get(epic.id)!;
-            const epicDragHandlers = makeEpicDragHandlers(
-              dragRef,
-              dragKindRef,
-              epic.id,
-              () => epics.map((e) => e.id),
-              onReorderEpics,
-              dragVisuals,
-            );
             return (
-              <div
+              <EpicLane
                 key={epic.id}
-                className={`epic-lane${draggedClass('epic', epic.id)}${folded.has(epic.id) ? ' folded' : ''}${widths.has(epic.id) ? ' sized' : ''}`}
+                lane={epic}
+                kind="epic"
+                laneClass={draggedClass('epic', epic.id)}
                 style={{ gridRow: ROW_EPICS, gridColumn: `${at.start} / span ${at.span}` }}
-                onClick={() => onNodeClick(epic.id)}
-                onDoubleClick={focusNameFieldOnDoubleClick}
-                {...epicDragHandlers}
-              >
-                <div className="type-label-row">
-                  <div className="type-label-left">
-                    <span
-                      className="drag-handle"
-                      aria-hidden="true"
-                      draggable={epicDragHandlers.draggable}
-                      onDragStart={(e) => { e.stopPropagation(); epicDragHandlers.onDragStart(e); }}
-                      onDragEnd={() => { epicDragHandlers.onDragEnd(); }}
-                    >
-                      ⠿
-                    </span>
-                  </div>
-                  <div className="type-label-center">
-                    <span className="type-label type-label-epic-subepic">EPIC</span>
-                  </div>
-                  <div className="type-label-right">
-                    <span className="node-actions">
-                      <FoldButton kind="epic" name={epic.name} isFolded={folded.has(epic.id)} onToggle={() => toggleFold(epic.id)} glyphs={SIDEWAYS} />
-                      <button className="node-btn" title="Expand descendants" onClick={(e) => { e.stopPropagation(); onExpand(epic.id, epic.storiesShown.map((story) => story.id)); }}>↕</button>
-                      <AddNodePopoverButton
-                        className="node-btn plus-btn"
-                        title="Add Epic"
-                        buttonLabel="+"
-                        placeholder="Epic title (optional)"
-                        onAdd={(name) => edit(() => map.addEpic(named(name, NEW_NAMES.epic), epics[epicIdx + 1]))}
-                      />
-                      <RemoveNodeButton title="Delete Epic" node={epic} edit={edit} />
-                    </span>
-                  </div>
-                </div>
-                <NodeNameInput node={epic} edit={edit} className="node-label" />
-                {expandedNodeIds.has(epic.id) && (
-                  <DescriptionEditor key={epic.description} node={epic} edit={edit} />
-                )}
-                <ResizeHandle name={epic.name} onResize={(width) => setWidth(epic.id, width)} />
-              </div>
+                dragHandlers={makeEpicDragHandlers(dragRef, dragKindRef, epic.id, () => epics.map((e) => e.id), onReorderEpics, dragVisuals)}
+                onAddAfter={(name) => map.addEpic(name, epics[epicIdx + 1])}
+                controls={laneControls}
+              />
             );
           })
       }
@@ -1321,12 +1299,10 @@ export function StoryHierarchyView({
       {/* ── Row 2: SubEpic lanes ──────────────────────────────────────── */}
       {epics.flatMap((epic) => {
         const epicAt = epicCols.get(epic.id)!;
-        // A sub-epic added first goes before the first epic nested under this one, after the row of its own stories.
-        const firstNested = epic.lanes.find((sub) => sub.id !== epic.id);
-        const displaySubEpicIds = computeDisplayIds(epic.lanes.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, dragVisuals);
+        const displaySubEpicIds = computeDisplayIds(getSubEpicIdsOf(epic.id), { listKey: epic.id, kind: 'sub-epic' }, dragVisuals);
         if (folded.has(epic.id)) return [];
-        if (displaySubEpicIds.length === 0) {
-          return [
+        // An epic left with no lanes, as while its last sub-epic is dragged away, shows where to add or drop one.
+        const emptyZone = epic.stories.length === 0 && displaySubEpicIds.length === 0 ? [
             // The "+" button stays small/visible, but the drop target spans the whole
             // reserved cell — otherwise half of a widened empty-Epic slot has nothing
             // listening for the drop and a dragged SubEpic silently fails to land.
@@ -1342,85 +1318,36 @@ export function StoryHierarchyView({
                 title="Add SubEpic"
                 buttonLabel="+"
                 placeholder="SubEpic title (optional)"
-                onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), firstNested))}
+                onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.epics[0]))}
               />
             </div>,
-          ];
-        }
-        return epic.lanes.map((sub, subIdx) => {
+          ] : [];
+        // Each lane is drawn where the layout put it, under another epic too while it is dragged or held there.
+        return [...emptyZone, ...epic.lanes.map((sub) => {
           const at = subEpicCols.get(sub.id);
           if (!at) return null;
-          const isFirst = subIdx === 0;
-          const subEpicDragHandlers = makeSubEpicDragHandlers(
-            dragRef,
-            dragKindRef,
-            sub.id,
-            epic.id,
-            () => epic.lanes.map((s) => s.id),
-            onMoveSubEpic,
-            dragVisuals,
-          );
+          // A sub-epic added at the head of a row goes under the epic or sub-epic the row is nested in.
+          const head = epic.headedBy(sub);
+          // A sub-epic is dragged among the sub-epics of the epic or sub-epic holding it, taking its own with it; the
+          // lane of an epic's own stories is the epic, and drags it.
+          const holder = epic.holderOf(sub);
+          const dragHandlers = sub.id === epic.id
+            ? makeEpicDragHandlers(dragRef, dragKindRef, epic.id, getEpicIds, onReorderEpics, dragVisuals)
+            : makeSubEpicDragHandlers(dragRef, dragKindRef, sub.id, holder.id, () => getSubEpicIdsOf(holder.id), onMoveSubEpic, dragVisuals);
           return (
-            <div
+            <EpicLane
               key={sub.id}
-              className={
-                `sub-epic-lane${sub.depth > 1 ? ' nested-sub-epic-lane' : ''}${dropIndicatorClass(dropEdge, epic.id, sub.id)}` +
-                draggedClass('sub-epic', sub.id) +
-                (folded.has(sub.id) ? ' folded' : '') + (widths.has(sub.id) ? ' sized' : '')
-              }
+              lane={sub}
+              kind="sub-epic"
+              laneClass={`${subEpicRowOf(sub) > ROW_SUB_EPICS ? ' nested-sub-epic-lane' : ''}${dropIndicatorClass(dropEdge, holder.id, sub.id)}${draggedClass('sub-epic', sub.id)}`}
               style={{ gridRow: subEpicRowOf(sub), gridColumn: `${at.start} / span ${at.span}` }}
-              onClick={() => onNodeClick(sub.id)}
-              onDoubleClick={focusNameFieldOnDoubleClick}
-              {...subEpicDragHandlers}
-            >
-              <div className="type-label-row">
-                <div className="type-label-left">
-                  {isFirst && (
-                    <AddNodePopoverButton
-                      className="node-btn plus-btn row-lead-plus"
-                      title="Add SubEpic at beginning"
-                      buttonLabel="+"
-                      placeholder="SubEpic title (optional)"
-                      onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), firstNested))}
-                    />
-                  )}
-                  <span
-                    className="drag-handle"
-                    aria-hidden="true"
-                    draggable={subEpicDragHandlers.draggable}
-                    onDragStart={(e) => { e.stopPropagation(); subEpicDragHandlers.onDragStart(e); }}
-                    onDragEnd={() => { subEpicDragHandlers.onDragEnd(); }}
-                  >
-                    ⠿
-                  </span>
-                </div>
-                <div className="type-label-center">
-                  <span className="type-label type-label-epic-subepic">SUB-EPIC</span>
-                </div>
-                <div className="type-label-right">
-                  <span className="node-actions">
-                    <FoldButton kind="sub-epic" name={sub.name} isFolded={folded.has(sub.id)} onToggle={() => toggleFold(sub.id)} glyphs={SIDEWAYS} />
-                    <button className="node-btn" onClick={(e) => { e.stopPropagation(); onExpand(sub.id, sub.stories.map((s) => s.id)); }}>↕</button>
-                    <AddNodePopoverButton
-                      className="node-btn plus-btn"
-                      title="Add SubEpic"
-                      buttonLabel="+"
-                      placeholder="SubEpic title (optional)"
-                      onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.lanes[subIdx + 1]))}
-                    />
-                    <RemoveNodeButton title="Delete SubEpic" node={sub} edit={edit} />
-                  </span>
-                </div>
-              </div>
-              <NodeNameInput node={sub} edit={edit} className="node-label" />
-              {/* An epic's own stories show as a row named for the epic, whose description the epic's lane edits. */}
-              {sub.id !== epic.id && expandedNodeIds.has(sub.id) && (
-                <DescriptionEditor key={sub.description} node={sub} edit={edit} />
-              )}
-              <ResizeHandle name={sub.name} onResize={(width) => setWidth(sub.id, width)} />
-            </div>
+              dragHandlers={dragHandlers}
+              onAddAfter={(name) => epic.newSubEpicAfter(sub, name)}
+              onAddAtHead={head ? (name) => head.newSubEpic(name, head.epics[0]) : null}
+              controls={laneControls}
+            />
           );
-        });
+        })];
       })}
 
       {/* ── Rows 3–4: the Unassigned increment (Increment View only), its drop band drawn before its cards so they stay on top */}
@@ -1552,6 +1479,100 @@ export function StoryHierarchyView({
   );
 }
 
+
+// What an epic's and a sub-epic's lane is called by on the page: its type label, and the names of its add and delete.
+const LANE_KINDS = {
+  epic: { label: 'EPIC', add: 'Add Epic', placeholder: 'Epic title (optional)', remove: 'Delete Epic' },
+  'sub-epic': { label: 'SUB-EPIC', add: 'Add SubEpic', placeholder: 'SubEpic title (optional)', remove: 'Delete SubEpic' },
+} as const;
+type LaneKind = keyof typeof LANE_KINDS;
+
+// What every lane on the page does the same way: fold, open, click and edit, and the widths it is dragged to.
+type LaneControls = {
+  folds: FoldsAndWidths;
+  expandedNodeIds: ReadonlySet<string>;
+  onNodeClick: (id: string) => void;
+  onExpand: (id: string, descendantIds: string[]) => void;
+  edit: Edit;
+};
+
+type EpicLaneProps = {
+  lane: EpicOnPage;
+  kind: LaneKind;
+  // The classes the drag under way and the row give the lane, and where on the grid it is drawn.
+  laneClass: string;
+  style: React.CSSProperties;
+  dragHandlers: ReturnType<typeof makeEpicDragHandlers>;
+  // A new epic or sub-epic after this lane; and, when the lane heads a row of sub-epics, one at the head of that row.
+  onAddAfter: (name: string) => Answer;
+  onAddAtHead?: ((name: string) => Answer) | null;
+  controls: LaneControls;
+};
+
+// One epic's or sub-epic's lane, whatever its depth: its drag handle, fold, open, add, delete, name, description and
+// width. An epic's own stories, drawn as a lane named for the epic in the sub-epic row, open only those stories there,
+// and leave its description to the epic's lane.
+function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAddAtHead, controls }: EpicLaneProps) {
+  const { folds: { folded, toggleFold, widths, setWidth }, expandedNodeIds, onNodeClick, onExpand, edit } = controls;
+  const names = LANE_KINDS[kind];
+  const newName = kind === 'epic' ? NEW_NAMES.epic : NEW_NAMES.subEpic;
+  const isEpicsOwnStories = kind === 'sub-epic' && lane.depth === 0;
+  const opened = isEpicsOwnStories ? lane.stories : lane.storiesShown;
+  return (
+    <div
+      className={`${kind}-lane${laneClass}${folded.has(lane.id) ? ' folded' : ''}${widths.has(lane.id) ? ' sized' : ''}`}
+      style={style}
+      onClick={() => onNodeClick(lane.id)}
+      onDoubleClick={focusNameFieldOnDoubleClick}
+      {...dragHandlers}
+    >
+      <div className="type-label-row">
+        <div className="type-label-left">
+          {onAddAtHead && (
+            <AddNodePopoverButton
+              className="node-btn plus-btn row-lead-plus"
+              title={`${names.add} at beginning`}
+              buttonLabel="+"
+              placeholder={names.placeholder}
+              onAdd={(name) => edit(() => onAddAtHead(named(name, newName)))}
+            />
+          )}
+          <span
+            className="drag-handle"
+            aria-hidden="true"
+            draggable={dragHandlers.draggable}
+            onDragStart={(e) => { e.stopPropagation(); dragHandlers.onDragStart(e); }}
+            onDragEnd={() => { dragHandlers.onDragEnd(); }}
+          >
+            ⠿
+          </span>
+        </div>
+        <div className="type-label-center">
+          <span className="type-label type-label-epic-subepic">{names.label}</span>
+        </div>
+        <div className="type-label-right">
+          <span className="node-actions">
+            <FoldButton kind={kind} name={lane.name} isFolded={folded.has(lane.id)} onToggle={() => toggleFold(lane.id)} glyphs={SIDEWAYS} />
+            <button className="node-btn" title="Expand descendants" onClick={(e) => { e.stopPropagation(); onExpand(lane.id, opened.map((story) => story.id)); }}>↕</button>
+            <AddNodePopoverButton
+              className="node-btn plus-btn"
+              title={names.add}
+              buttonLabel="+"
+              placeholder={names.placeholder}
+              onAdd={(name) => edit(() => onAddAfter(named(name, newName)))}
+            />
+            <RemoveNodeButton title={names.remove} node={lane} edit={edit} />
+          </span>
+        </div>
+      </div>
+      <NodeNameInput node={lane} edit={edit} className="node-label" />
+      {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
+        <DescriptionEditor key={lane.description} node={lane} edit={edit} />
+      )}
+      <ResizeHandle name={lane.name} onResize={(width) => setWidth(lane.id, width)} />
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // NodeNameInput — shared inline-rename control for Epic/SubEpic lane labels;

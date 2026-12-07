@@ -1567,6 +1567,107 @@ describe('a sub-epic holding sub-epics on the page', () => {
       fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
       expect([screen.queryAllByDisplayValue(OPEN), screen.queryAllByText('Trace Story Through Artifacts')]).toEqual([[], []])
     })
+
+    it('should show its sub-epics and their stories again once unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
+      fireEvent.click(screen.getByRole('button', { name: `Unfold sub-epic ${STEER}` }))
+      expect([screen.getAllByDisplayValue(OPEN).length, screen.getAllByText('Trace Story Through Artifacts').length]).toEqual([1, 1])
+    })
+  })
+
+  // Card 747b3110d154: a sub-epic holding sub-epics dragged to another epic takes them with it, drawn under it where it
+  // was dropped while its save runs, rather than leaving them under the epic it left with no lane above them.
+  describe('dragged onto a sub-epic of another epic while its save runs', () => {
+    const VERSION = 'Show CDD Version In Chat Bar'
+    const WITH_TWO_EPICS: StoryMapData = { ...NESTED, epics: [...NESTED.epics, {
+      ...node('ep-epic02', 'Keep CDD Version Current In Chat Bar', 'Epic'), stories: [],
+      epics: [{ ...node('ep-subep2', VERSION, 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+    }] }
+    const otherEpic = () => placeOf(screen.getByDisplayValue('Keep CDD Version Current In Chat Bar').closest('.epic-lane') as HTMLElement)
+    const droppedWhileSaving = async (posted: Posted[]) => {
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/move-before') ? (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {})) : show(path, init)))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+      const lane = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
+      fireEvent.dragStart(lane(STEER))
+      fireEvent.dragOver(lane(VERSION), { clientX: 0 })
+      fireEvent.drop(lane(VERSION), { clientX: 0 })
+    }
+
+    it('should move it before that sub-epic through its own tool', async () => {
+      const posted: Posted[] = []
+      await droppedWhileSaving(posted)
+      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/move-before'))).toEqual([{ path: toolPath('epic', SUB_EPIC, 'move-before'), body: { other: { file: FILE, identity: 'ep-subep2' } } }]))
+    })
+
+    it('should draw its sub-epics in the row under it, its lane spanning them', async () => {
+      await droppedWhileSaving([])
+      await waitFor(() => expect(laneOf(STEER).start).toBe(otherEpic().start))
+      expect([laneOf(OPEN).row, laneOf(CLOSE).row, laneOf(STEER)]).toEqual([laneOf(STEER).row + 1, laneOf(STEER).row + 1, { row: laneOf(STEER).row, start: laneOf(OPEN).start, span: laneOf(OPEN).span + laneOf(CLOSE).span }])
+    })
+
+    it('should draw it before that sub-epic under the other epic, its sub-epics with it', async () => {
+      await droppedWhileSaving([])
+      await waitFor(() => expect([laneOf(OPEN).start, laneOf(CLOSE).start + laneOf(CLOSE).span]).toEqual([otherEpic().start, laneOf(VERSION).start]))
+    })
+  })
+
+  // Card 747b3110d154: every sub-epic lane, one holding sub-epics or one nested in another, has the controls an epic's
+  // lane has, each editing through the sub-epic's own tool.
+  describe('with its controls used as an epic lane is used', () => {
+    const laneElement = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
+    const added = async (posted: Posted[], lane: string, title: string) => {
+      fireEvent.click(within(laneElement(lane)).getByTitle(title))
+      const asked = screen.getByRole('dialog', { name: `${title} dialog` })
+      fireEvent.change(within(asked).getByPlaceholderText('SubEpic title (optional)'), { target: { value: 'Pause Ticket Sessions' } })
+      fireEvent.click(within(asked).getByRole('button', { name: 'Add' }))
+      await waitFor(() => expect(posted.some(each => each.path.endsWith('/new-epic'))).toBe(true))
+      return posted.find(each => each.path.endsWith('/new-epic'))
+    }
+
+    it("should save its notes through the sub-epic's own tool", async () => {
+      const posted = await openedPage({ '/show': NESTED, '/edit-description': NESTED }, CHAT)
+      fireEvent.click(within(laneElement(STEER)).getByText('SUB-EPIC'))
+      const description = screen.getByRole('textbox', { name: `Description of ${STEER}` })
+      fireEvent.change(description, { target: { value: 'Requested: a ticket session is steered from the chat.' } })
+      fireEvent.blur(description)
+      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: a ticket session is steered from the chat.' } }))
+    })
+
+    it("should rename it through the sub-epic's own tool", async () => {
+      const posted = await openedPage({ '/show': NESTED, '/rename': NESTED }, CHAT)
+      const field = screen.getByDisplayValue(STEER)
+      fireEvent.change(field, { target: { value: `${STEER} Now` } })
+      fireEvent.blur(field)
+      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'rename'), body: { name: `${STEER} Now` } }))
+    })
+
+    it('should open every story under its sub-epics from its expand button', async () => {
+      await opened()
+      fireEvent.click(within(laneElement(STEER)).getByTitle('Expand descendants'))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(3)
+    })
+
+    it('should add a sub-epic after a sub-epic nested in it, under it rather than under the top epic', async () => {
+      const posted = await openedPage({ '/show': NESTED, '/new-epic': NESTED, '/move-before': NESTED }, CHAT)
+      expect(await added(posted, OPEN, 'Add SubEpic')).toEqual({ path: toolPath('epic', SUB_EPIC, 'new-epic'), body: { name: 'Pause Ticket Sessions' } })
+    })
+
+    it('should add a sub-epic at the head of the row of sub-epics nested in it, under it', async () => {
+      const posted = await openedPage({ '/show': NESTED, '/new-epic': NESTED, '/move-before': NESTED }, CHAT)
+      expect(await added(posted, OPEN, 'Add SubEpic at beginning')).toEqual({ path: toolPath('epic', SUB_EPIC, 'new-epic'), body: { name: 'Pause Ticket Sessions' } })
+    })
+
+    it('should ask before deleting it, naming the sub-epics and stories that go with it, and delete it through its own tool', async () => {
+      const posted = await openedPage({ '/show': NESTED, '/remove': NESTED }, CHAT)
+      fireEvent.click(within(laneElement(STEER)).getByTitle('Delete SubEpic'))
+      const asked = screen.getByRole('dialog', { name: 'Delete SubEpic dialog' })
+      expect(asked.textContent).toContain(`Delete the sub-epic "${STEER}", with 2 sub-epics and 3 stories? Are you sure?`)
+      fireEvent.click(within(asked).getByRole('button', { name: 'Delete' }))
+      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'remove'), body: {} }))
+    })
   })
 })
 

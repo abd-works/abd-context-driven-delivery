@@ -229,6 +229,27 @@ export class EpicOnPage extends StoryNodeOnPage {
     return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newStory(name)), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.identity)))
   }
 
+  // A new sub-epic after one of this epic's lanes, in the epic holding that lane: after the epic's own lane, before
+  // its first sub-epic.
+  newSubEpicAfter(lane: EpicOnPage, name: string): Answer {
+    const holder = this.holderOf(lane)
+    return holder.newSubEpic(name, holder.epics[holder.epics.findIndex(each => each.id === lane.id) + 1])
+  }
+
+  // The epic a sub-epic added at the head of lane's row goes under, when lane heads a row: the epic's own lane heads
+  // the row of its sub-epics, else the first sub-epic of an epic heads the row of that epic's sub-epics.
+  headedBy(lane: EpicOnPage): EpicOnPage | undefined {
+    if (lane.id === this.id) return this
+    const holder = this.holderOf(lane)
+    const followsOwnLane = holder.id === this.id && this.stories.length > 0
+    return holder.epics[0]?.id === lane.id && !followsOwnLane ? holder : undefined
+  }
+
+  // The epic, this one or one nested under it at any depth, that holds lane: this epic for its own lane.
+  holderOf(lane: EpicOnPage): EpicOnPage {
+    return [this, ...this.epicsWithin].find(each => each.epics.some(nested => nested.id === lane.id)) ?? this
+  }
+
   // Every story the epic holds, its own and those of every epic nested under it, which opening the epic opens.
   get storiesShown(): StoryOnPage[] {
     return [...this.stories, ...this.epics.flatMap(nested => nested.storiesShown)]
