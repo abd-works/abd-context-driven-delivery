@@ -52,6 +52,16 @@ shareStory('Place Order', () => {  // id:st-plcord
       () => ({ credentials: { email: 'sam@example.com' } }));
     then('the credentials are registered', () => {});
   });
+  ['Ace', 'Atlas'].forEach((plan) => {
+    scenario(`Customer orders ${plan}`, ({ when, then }) => {  // id:sc-ordpln
+      when(`the customer orders ${plan}`, () => { ctx.order = { plan }; });
+      then('the order holds the plan', () => {});
+    });
+  });
+  scenario('Customer places an order', ({ given, then }) => {  // id:sc-plcor2
+    given('the Atlas plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Atlas' }); });
+    then('the catalog holds the Atlas plan', () => {});
+  });
 });
 """
 
@@ -73,8 +83,13 @@ const fixtures = sandbox.CanvasFixtures;
   const entered = { credentials: fixtures.bindings().credentials ?? null, registered: fixtures.bindings().registered ?? null };
   await fixtures.load(story, 'sc-regcrd', 1);
   const applied = fixtures.bindings().registered ?? null;
+  await fixtures.load(story, 'sc-ordpln', 1, 1);
+  const rowOrder = fixtures.bindings().order;
+  const sameName = (await fixtures.load(story, 'sc-plcor2', 0)).planRepository.all();
+  let unknownRow = null;
+  try { await fixtures.load(story, 'sc-ordpln', 0, 2); } catch (problem) { unknownRow = problem.message; }
   console.log(JSON.stringify({ scenarios: fixtures.scenarios(story), actions: fixtures.actions(story, scenario),
-    before, beforeOrder, after, afterOrder, entered, applied }));
+    before, beforeOrder, after, afterOrder, entered, applied, rowOrder, sameName, unknownRow }));
 })();
 """
 
@@ -194,8 +209,8 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
 
     with context("a scenario with one Given and one When"):
         with it("lists each scenario by the identity its call carries, and the scenario's one action"):
-            expect(self.result["scenarios"]).to(equal([{"id": "sc-plcord", "name": "Customer places an order", "row": -1},
-                                                       {"id": "sc-regcrd", "name": "Customer registers credentials", "row": -1}]))
+            expect(self.result["scenarios"][:2]).to(equal([{"id": "sc-plcord", "name": "Customer places an order", "row": -1},
+                                                           {"id": "sc-regcrd", "name": "Customer registers credentials", "row": -1}]))
             expect(self.result["actions"]).to(equal(1))
 
         with it("replays the Givens alone before the action"):
@@ -205,6 +220,24 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         with it("replays the action on fresh repositories and hands the screen what it bound"):
             expect(self.result["after"]).to(equal([{"name": "Ace"}]))
             expect(self.result["afterOrder"]).to(equal({"plan": "Ace"}))
+
+    with context("an outline whose one call runs a row for each plan"):
+        with it("lists each row by the outline's identity and the row's place"):
+            expect(self.result["scenarios"][2:4]).to(equal([{"id": "sc-ordpln", "name": "Customer orders Ace", "row": 0},
+                                                            {"id": "sc-ordpln", "name": "Customer orders Atlas", "row": 1}]))
+
+        with it("loads the row at the place it is asked for"):
+            expect(self.result["rowOrder"]).to(equal({"plan": "Atlas"}))
+
+        with it("refuses a row the outline did not run, naming it"):
+            expect(self.result["unknownRow"]).to(equal("Canvas fixtures: no scenario sc-ordpln row 2 in story st-plcord"))
+
+    with context("two scenarios written with the same name, each with its own identity"):
+        with it("lists the second by its own identity"):
+            expect(self.result["scenarios"][4]).to(equal({"id": "sc-plcor2", "name": "Customer places an order", "row": -1}))
+
+        with it("loads the second's own Givens, not the first's"):
+            expect(self.result["sameName"]).to(equal([{"name": "Atlas"}]))
 
     with context("a When that names what the Customer enters"):
         with it("binds what it enters before the When runs, so the When's screen shows it"):

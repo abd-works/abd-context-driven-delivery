@@ -10,13 +10,14 @@ The bundle replays each scenario through the project's own step library, `test-u
 
 - `story-test.ts` exports `installStoryHost`, `withStory`, and `storyBindings`; with `bindEntered` too (the pattern's runtime has it), a When's screen shows what the When enters.
 - The host's `it(name, fn, steps)` is given `{ whens }`, the When steps that Then runs before its body. Without them a screen past an action would show the Givens alone.
+- `scenario.identified(identity, outline)` registers a scenario call by the identity its `// id:` comment carries, and the host's `describe(name, fn, place)` is given that identity and an outline row's place. The build writes each identified call that way in the copy of the shared story file it bundles, so the bundle never finds a scenario by its name.
 - `repositories.ts` beside it exports `domainRepositories()`, the in-memory repositories the bundle resets and replays onto.
 
 A bundle built without any of these still loads, but its fixtures skip every action and hand the screens nothing, and nobody can tell from the canvas; stopping names what to fix.
 
 ## What a screen gets
 
-Every story and scenario is named by the identity its call carries in the shared story file (`shareStory('Order Plan', () => {  // id:st-ordpln`), which the build reads; a scenario call that carries none cannot be loaded. An outline's rows, which its one call runs, are told apart by their place among its rows.
+Every story and scenario is named by the identity its call carries in the shared story file (`shareStory('Order Plan', () => {  // id:st-ordpln`), which the build reads; a scenario call that carries none cannot be loaded. An outline's rows, which its one call runs, are told apart by their place among its rows. Two scenarios written with one name are two scenarios: each plays its own steps.
 
 - **`load(story, scenario, actions, row)`** — By the story's and the scenario's identities, and the row's place (-1 for none): empties every repository and replays that scenario's Givens and its first `actions` Whens through the real story runtime, then binds what the next When enters; resolves to the repositories they filled.
 - **`scenarios(story)`** — The scenarios of the story whose identity is `story`, each as `{ id, name, row }`: the identity its call carries, the name it ran under, and an outline row's place (-1 for none), for the screens' picker and the explorer's outline rows.

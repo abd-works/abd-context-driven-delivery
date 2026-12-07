@@ -21,6 +21,8 @@ _PATTERN = Path(__file__).resolve().parents[4]
 _STEP_LIBRARY_EXPORTS = ("installStoryHost", "withStory", "storyBindings")
 # The host's it is called with the Whens the Then runs before its body: host.it(step, fn, { whens: ... }).
 _HOST_IT_GIVEN_WHENS = re.compile(r"host\.it\((?:(?!host\.)[\s\S])*?\{\s*whens\b")
+# The build writes each identified scenario call as scenario.identified(identity, outline)(name, build).
+_SCENARIO_IDENTIFIED = re.compile(r"\bscenario\.identified\s*=")
 
 
 class StoryRuntimeMissing(FixturesNotBuilt):
@@ -70,6 +72,9 @@ class StoryRuntimeContract:
         if not _HOST_IT_GIVEN_WHENS.search(source):
             missing.append("story-test.ts: the host's it(name, fn, steps) is not given { whens }, "
                            "so the canvas cannot replay a scenario's actions")
+        if not _SCENARIO_IDENTIFIED.search(source):
+            missing.append("story-test.ts: no scenario.identified(identity, outline), so the canvas "
+                           "cannot know a scenario call by the identity its // id: comment carries")
         return missing
 
     def _repositories_missing(self) -> List[str]:

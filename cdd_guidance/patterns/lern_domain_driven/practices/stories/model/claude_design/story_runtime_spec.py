@@ -56,6 +56,7 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
                 "export function installStoryHost(next) { host = next; }\n"
                 "export function storyBindings() { return {}; }\n"
                 "export function withStory(name, bindings) {}\n"
+                "scenario.identified = (identity, outline) => scenario;\n"
                 "host.it(step, async () => { await fn(); });\n"))
             write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
 
@@ -68,11 +69,25 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
             write(self.root, "test-utils/story-test/story-test.ts", (
                 "export function installStoryHost(next) { host = next; }\n"
                 "export function withStory(name, bindings) {}\n"
+                "scenario.identified = (identity, outline) => scenario;\n"
                 "host.it(step, async () => {}, { whens: precedingWhens });\n"))
             write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
 
         with it("names the missing export"):
             expect(self.contract.missing()).to(equal(["story-test.ts: no export storyBindings"]))
+
+    with context("a step library that registers a scenario call only by its name"):
+        with before.each:
+            write(self.root, "test-utils/story-test/story-test.ts", (
+                "export function installStoryHost(next) { host = next; }\n"
+                "export function storyBindings() { return {}; }\n"
+                "export function withStory(name, bindings) {}\n"
+                "host.it(step, async () => {}, { whens: precedingWhens });\n"))
+            write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
+
+        with it("names scenario.identified, so the canvas never finds a scenario by its name"):
+            expect(self.contract.missing()).to(equal(["story-test.ts: no scenario.identified(identity, outline), so the canvas "
+                                                      "cannot know a scenario call by the identity its // id: comment carries"]))
 
     with context("a repositories file without the in-memory repositories"):
         with before.each:

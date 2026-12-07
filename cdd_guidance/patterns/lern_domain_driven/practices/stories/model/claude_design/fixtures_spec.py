@@ -1,5 +1,6 @@
 """Mamba spec for LERN canvas fixtures: the bundle entry imports every shared story and replays the named stories."""
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -26,6 +27,11 @@ shareStory('Choose Plan', () => {  // id:st-chspln
 shareStory('Create Customer', () => {  // id:st-crcust
   scenario('Enter the details', ({ given }) => {  // id:sc-entdet
     given('an empty form', () => {});
+  });
+  ['Ace', 'Atlas'].forEach((plan) => {
+    scenario(`Order ${plan}`, ({ given }) => {  // id:sc-ordpln
+      given('an empty cart', () => {});
+    });
   });
 });
 """
@@ -57,11 +63,23 @@ with description("LERN canvas fixtures") as self:
             expect(entry).to(contain("from '../../test-utils/story-test/story-test'"))
             expect(entry).to(contain("from '../../test-utils/story-test/repositories'"))
 
-        with it("replays the stories it is given by identity, each with its scenarios by the identity each call carries"):
-            expect(self.fixtures.written(["st-chspln"])).to(equal({"st-chspln": {"name": "Choose Plan", "scenarios": {"sc-cheapp": "Pick the cheapest plan"}}}))
+        with it("replays the stories it is given by identity, by the name their identified call registers"):
+            expect(self.fixtures.written(["st-chspln"])).to(equal({"st-chspln": {"name": "Choose Plan"}}))
 
         with it("writes the stories it is given into the entry, by identity"):
-            expect(self.fixtures.entry(["st-chspln", "st-crcust"])).to(contain('{"st-chspln": {"name": "Choose Plan", "scenarios": {"sc-cheapp": "Pick the cheapest plan"}}, "st-crcust": {"name": "Create Customer", "scenarios": {"sc-entdet": "Enter the details"}}}'))
+            expect(self.fixtures.entry(["st-chspln", "st-crcust"])).to(contain('{"st-chspln": {"name": "Choose Plan"}, "st-crcust": {"name": "Create Customer"}}'))
+
+        with it("has each scenario call that carries an identity register by it, read from its // id: comment"):
+            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain("  scenario.identified('sc-cheapp', false)('Pick the cheapest plan', ({ given }) => {  // id:sc-cheapp"))
+
+        with it("has an outline's call register as an outline, so each row it runs is known by its place"):
+            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain("    scenario.identified('sc-ordpln', true)(`Order ${plan}`, ({ given }) => {  // id:sc-ordpln"))
+
+        with it("leaves a scenario call that carries no identity as it is written"):
+            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain("  scenario('Pick a plan by its price', ({ given }) => {\n"))
 
         with it("exposes every example fixture module to the screens"):
             entry = self.fixtures.entry(["st-chspln"])
@@ -112,6 +130,10 @@ with description("LERN canvas fixtures") as self:
 
         with it("bundles the Thens' test build beside them with a real expect, for the explorer's Test button"):
             expect(self.runs[1][-2:]).to(equal([str(self.out.resolve().with_name("canvas-tests.js")), "--test"]))
+
+        with it("writes each shared story file's identified source beside the entry, for the bundle to load in its place"):
+            written = json.loads((self.fixtures.workspace / ".temp" / "canvas-fixtures" / "identified-stories.json").read_text(encoding="utf-8"))
+            expect(list(written.values())).to(equal(list(self.fixtures.identified_sources().values())))
 
         with it("puts the real expect beside the build script, where the test build reaches it"):
             expect((self.fixtures.workspace / ".temp" / "canvas-fixtures" / "canvas-expect.mjs").is_file()).to(equal(True))
