@@ -38,9 +38,13 @@ _KEY = "Browse Book List › List every book › "
 _BROWSE = f"[Browse Book List]({_STORY_FILE}#story-browse-book-list)"
 
 
+_PLACES = {"the Customer opens the book list": 2, "every book is listed": 3}
+
+
 def _step_link(words: str) -> str:
-    """The link a map writes to the step of List every book with words: to the heading of its scenario."""
-    return f"[{_KEY}{words}]({_STORY_FILE}#scenario-list-every-book)"
+    """The link a map writes to the step of List every book with words: to the heading of its scenario and the step's
+    place there, as the scenarios first write it (*_PLACES*)."""
+    return f"[{_KEY}{words}]({_STORY_FILE}#scenario-list-every-book/step-{_PLACES[words]})"
 
 
 _UX_MAP = {"name": "Shelf", "screens": [{

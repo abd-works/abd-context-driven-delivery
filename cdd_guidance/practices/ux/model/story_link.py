@@ -15,6 +15,9 @@ from cdd_guidance.practices.stories.model.story_tree import StoryTree, WrittenSt
 _WRITTEN_LINK = re.compile(r"^\[(?P<key>[^\]]+)\]\((?P<target>[^)\s]+)\)$")
 # What separates a link target's file from the heading it names.
 _HEADING_MARK = "#"
+# What follows a step's scenario, its heading or its identity, in a link to the step: the step's place there, from 1.
+_STEP_PLACE_MARK = "/step-"
+_STEP_PLACE = re.compile(rf"^(?P<scenario>.+){re.escape(_STEP_PLACE_MARK)}(?P<place>[1-9][0-9]*)$")
 
 
 class StoryLinkWithoutTarget(ValueError):
@@ -24,11 +27,24 @@ class StoryLinkWithoutTarget(ValueError):
 
     def __init__(self, kind: str, written: str) -> None:
         super().__init__(
+            f"The step link {written!r} names neither the identity the step carries nor its scenario, by a file and "
+            f"heading or by an identity, and its place there: write it as a markdown link to the step's identity, "
+            f"[key](#identity), or to its scenario and its place, [key](file#heading{_STEP_PLACE_MARK}1) or "
+            f"[key](#identity{_STEP_PLACE_MARK}1)" if kind == "Step" else
             f"The {kind.lower()} link {written!r} names neither a file and heading nor an identity: write it as a "
             f"markdown link to the heading the {kind.lower()} is written at, [key](file#heading), or to its identity, "
             f"[key](#identity)"
         )
         self.kind = kind
+        self.written = written
+
+
+class StepPlaceOutOfRange(ValueError):
+    """A link to a step whose place is past the last step of the scenario it names: it reaches no step, and is refused,
+    naming it."""
+
+    def __init__(self, written: str, steps: int) -> None:
+        super().__init__(f"The step link {written!r} names a place past its scenario's last step: the scenario has {steps}")
         self.written = written
 
 
@@ -39,9 +55,11 @@ class StoryLink:
     after it is linked keeps its screens and the formats write its new name. Until then the link holds what the
     formats store: a markdown link whose text is the key (a story by its name, a scenario as ``Story › Scenario``, a
     step as ``Story › Scenario › Step``) and whose target is the file the story is written in with the heading of the
-    story or scenario after ``#``, a step's being its scenario's, or, for a node no heading holds, ``#`` and the node's
-    identity alone. A link is followed to that heading or that identity, never matched by its key: one that names
-    neither is refused (*StoryLinkWithoutTarget*).
+    story or scenario after ``#``, or, for a node no heading holds, ``#`` and the node's identity alone. A step has no
+    heading of its own: its target is the identity it carries, else its scenario's target and then its place there,
+    ``/step-2``. A link is followed
+    to that heading, identity and place, never matched by its key or its words: one that names none is refused
+    (*StoryLinkWithoutTarget*), and one whose place is past its scenario's last step (*StepPlaceOutOfRange*).
     """
 
     def __init__(self, kind: str, key: str = "", node: Optional[Node] = None) -> None:
@@ -82,7 +100,8 @@ class StoryLink:
         if not isinstance(shown, str):
             return cls(kind, node=shown)
         written = _WRITTEN_LINK.match(shown.strip())
-        if written is None or not written.group("target").partition(_HEADING_MARK)[2]:
+        heading = written.group("target").partition(_HEADING_MARK)[2] if written is not None else ""
+        if not heading or (kind == "Step" and _STEP_PLACE.match(heading) is None and not re.fullmatch(IDENTITY_SHAPE, written.group("target")[1:])):
             raise StoryLinkWithoutTarget(kind, shown)
         link = cls(kind, key=written.group("key").strip())
         link.target = written.group("target")
@@ -94,10 +113,22 @@ class StoryLink:
 
     @property
     def identity(self) -> str:
-        """The identity of the node the link names by its identity alone (``#st-4k2p9x``); empty for a link to a
-        heading."""
-        path, _mark, heading = self.target.partition(_HEADING_MARK)
+        """The identity of the node the link names by its identity alone (``#st-4k2p9x``), a step's being its
+        scenario's; empty for a link to a heading."""
+        path, _mark, heading = self._headed_target.partition(_HEADING_MARK)
         return heading if not path and re.fullmatch(IDENTITY_SHAPE, heading) else ""
+
+    @property
+    def _headed_target(self) -> str:
+        """The target of the story or scenario the link names: its own, or a step's without its place."""
+        placed = _STEP_PLACE.match(self.target) if self.kind == "Step" else None
+        return placed.group("scenario") if placed is not None else self.target
+
+    @property
+    def _place(self) -> int:
+        """The step's place in the scenario the link names, from 1; 0 for a link to a step by its own identity."""
+        placed = _STEP_PLACE.match(self.target) if self.kind == "Step" else None
+        return int(placed.group("place")) if placed is not None else 0
 
     @property
     def written(self) -> str:
@@ -107,14 +138,22 @@ class StoryLink:
         return f"[{self.key}]({self.target or self._target_of_node()})"
 
     def _target_of_node(self) -> str:
+        """The heading the node is written at, else its identity; for a step, the identity it carries, else its
+        scenario's heading or identity with the step's place there."""
+        if self.kind == "Step" and self.node is not None and self.node.identity:
+            return f"{_HEADING_MARK}{self.node.identity}"
         story_tree = StoryTree.of_graph(self.node.graph) if self.node is not None and self.node.practice is not None else None
-        headed = story_tree.written_nodes().target_of(self.node) if story_tree is not None else ""
-        if headed:
-            return headed
+        written = story_tree.written_nodes() if story_tree is not None else None
+        headed = written.target_of(self.node) if written is not None else ""
         named = linked_node(self.node) if self.node is not None else None
-        if named is not None and named.identity:
-            return f"{_HEADING_MARK}{named.identity}"
-        raise StoryLinkWithoutTarget(self.kind, self.key)
+        if not headed and named is not None and named.identity:
+            headed = f"{_HEADING_MARK}{named.identity}"
+        if not headed:
+            raise StoryLinkWithoutTarget(self.kind, self.key)
+        if self.kind != "Step":
+            return headed
+        place = written.place_of(self.node) if written is not None else named.steps.index(self.node) + 1
+        return f"{headed}{_STEP_PLACE_MARK}{place}"
 
     def resolved_in(self, story_tree: Optional[StoryTree], written_in: Sequence[Path] = ()) -> Optional[Node]:
         """The node this link names in story_tree; the first node found is held from then on. The link's target names
@@ -126,7 +165,17 @@ class StoryLink:
 
     def found_in(self, written: WrittenStoryNodes, written_in: Sequence[Path] = ()) -> Optional[Node]:
         """The node this link names, its target followed through written, the Stories nodes by the file each was read
-        from, which a run of links shares: the node carrying its identity, else the node written at its heading."""
-        if self.identity:
-            return written.node_with_identity(self.kind, self.identity, self.key)
-        return written.node_written_at(self.kind, self.target, self.key, written_in)
+        from, which a run of links shares: the node carrying its identity, else the node written at its heading; for a
+        step, the step carrying its identity, else the step at its place in the scenario it names. A place past the scenario's last step is refused
+        (*StepPlaceOutOfRange*)."""
+        if self.kind == "Step" and not self._place:
+            return written.node_with_identity("Step", self.identity)
+        kind = "Scenario" if self.kind == "Step" else self.kind
+        headed = (written.node_with_identity(kind, self.identity) if self.identity
+                  else written.node_written_at(kind, self._headed_target, written_in))
+        if self.kind != "Step" or headed is None:
+            return headed
+        steps = written.steps_of(headed)
+        if self._place > len(steps):
+            raise StepPlaceOutOfRange(self.written, len(steps))
+        return steps[self._place - 1]

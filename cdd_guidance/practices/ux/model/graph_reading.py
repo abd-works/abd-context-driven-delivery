@@ -32,7 +32,7 @@ from cdd_guidance.practices.stories.model.term_links import ModelHeadings
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
-from cdd_guidance.practices.ux.model.story_link import StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
@@ -239,7 +239,7 @@ class _UxMapFiles:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
         with for text that is not its format, a link to a screen the map lacks, and a link to a story, scenario or step
         that names neither its heading nor its identity."""
-        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget)
+        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget, StepPlaceOutOfRange)
 
     def slices(self) -> list[tuple[str, str]]:
         """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""

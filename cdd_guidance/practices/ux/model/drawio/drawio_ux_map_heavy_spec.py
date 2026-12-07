@@ -145,7 +145,7 @@ def overlap(first: tuple, second: tuple) -> bool:
 _STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
 _STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
 _SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
+_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
 _VIEW_BOOK = f"[View Book & Cover]({_STORY_FILE}#story-view-book--cover)"
 _PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
 _SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"

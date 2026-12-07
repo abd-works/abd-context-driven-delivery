@@ -90,7 +90,7 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + scenario_keys: list[str]
 	// as [Story › Scenario](file#heading) or [Story › Scenario](#identity)
 + step_keys: list[str]
-	// as [Story › Scenario › Step] to its scenario's (file#heading) or (#identity)
+	// as [Story › Scenario › Step] to the step's own (#identity), or its scenario's (file#heading) or (#identity) with its place, /step-2
 + domain_terms: list[str]
 + domain_concepts: list[str]
 + image: str
@@ -119,7 +119,7 @@ A story, scenario, or step a screen shows: the Stories node once it is on the sc
 + key: str
 	// the node's key once it holds the node, else the key it was given
 + target: str
-	// the file and #heading, or #identity, the link names; a step's is its scenario's
+	// the file and #heading, or #identity, the link names; a step's is its own identity, else its scenario's with /step-N, its place there
 ----
 + from_item(kind: str, item: Story | Scenario | Step | str): StoryLink
 + resolved_in(story_tree: StoryTree | None, written_in): Story | Scenario | Step | None
@@ -129,7 +129,11 @@ A story, scenario, or step a screen shows: the Stories node once it is on the sc
 
 ## StoryLinkWithoutTarget : ValueError
 
-A link that names neither a file and heading nor an identity, such as a bare name or key: refused, naming the link, so no story is joined by matching its words.
+A link that names neither a file and heading nor an identity, such as a bare name or key, or a step link naming neither its own identity nor a place in its scenario: refused, naming the link, so no story is joined by matching its words.
+
+## StepPlaceOutOfRange : ValueError
+
+A step link whose place is past the last step of the scenario it names: refused when the link is followed, naming the link and how many steps the scenario has.
 
 ## Region : UxNode
 

@@ -49,7 +49,7 @@ def _catalog_screen() -> Screen:
     screen = Screen("Plan catalog", 1)
     screen.image = "shots/plan-catalog.png"
     screen.prototype = "plan-catalog.dc.html"
-    screen.show_step(by_key("Step", "Choose Plan \u203a See the plan catalog \u203a the Customer opens My Paradise"))
+    screen.show_step(by_key("Step", "Choose Plan \u203a See the plan catalog \u203a the Customer opens My Paradise", 2))
     return screen
 
 
@@ -214,7 +214,7 @@ with description("a Claude Design story map") as self:
             scenario.steps.append(Step("the cart holds Atlas", StepType.THEN, 5))
             screen = _catalog_screen()
             screen.image = ""
-            screen.show_step(by_key("Step", "Choose Plan \u203a See the plan catalog \u203a the cart holds Atlas"))
+            screen.show_step(by_key("Step", "Choose Plan \u203a See the plan catalog \u203a the cart holds Atlas", 5))
             screen.show_story(by_key("Story", "Choose Plan"))
             files = GraphCanvas.of(identified(story_map), _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
@@ -586,7 +586,7 @@ with description("a Claude Design story map") as self:
             create.scenarios.append(refused)
             shot = Screen("an account exists", 4)
             shot.image = "shots/email-already-registered.png"
-            shot.show_step(by_key("Step", "Create Credentials › Email already registered › an account exists"))
+            shot.show_step(by_key("Step", "Create Credentials › Email already registered › an account exists", 1))
             files = GraphCanvas.of(identified(story_map), _ux_map(_catalog_screen(), select_plan, credentials, shot)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 

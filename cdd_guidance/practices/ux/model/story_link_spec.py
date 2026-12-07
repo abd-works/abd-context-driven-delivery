@@ -16,7 +16,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
-from cdd_guidance.practices.ux.model.story_link import StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
@@ -103,9 +103,8 @@ with description("a screen that shows stories"):
             with it("should write the story as a link to its identity"):
                 expect(self.screen.story_keys).to(equal([f"[Browse Product Catalog](#{self.story.identity})"]))
 
-            with it("should write the step as a link to its scenario's identity, as no format marks a step with its own"):
-                scenario = self.graph.practices.named("stories").reading.in_graph.nodes("Scenario")[0]
-                expect(self.screen.step_keys).to(equal([f"[Browse Product Catalog › Products are listed › the Customer opens the catalog](#{scenario.identity})"]))
+            with it("should write the step as a link to the identity it carries"):
+                expect(self.screen.step_keys).to(equal([f"[Browse Product Catalog › Products are listed › the Customer opens the catalog](#{self.step.identity})"]))
 
             with it("should find the same nodes again from what it writes"):
                 copy = Screen("Catalog", 0, graph=self.graph)
@@ -172,7 +171,7 @@ with description("a screen that shows stories"):
 
 _SCENARIO_LINK = "[Browse Product Catalog › Products are listed](story_tests/browse/browse_story.test.md#scenario-products-are-listed)"
 _STORY_LINK = "[Browse Product Catalog](story_tests/browse/browse_story.test.md#story-browse-product-catalog)"
-_STEP_LINK = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](story_tests/browse/browse_story.test.md#scenario-products-are-listed)"
+_STEP_LINK = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](story_tests/browse/browse_story.test.md#scenario-products-are-listed/step-1)"
 
 with description("a control that serves stories"):
     with context("that is given a story, a scenario and a step, each as a markdown link to its heading"):
@@ -215,6 +214,8 @@ with description("a control that serves stories"):
             expect(self.copy.screens[0].scenario_keys).to(equal([_SCENARIO_LINK]))
 
 
+_STEP_FILE = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
+
 with description("a link a format reads to a story, a scenario or a step"):
     with context("that names the story by its name alone"):
         with it("should be refused, naming the link"):
@@ -225,6 +226,28 @@ with description("a link a format reads to a story, a scenario or a step"):
         with it("should be refused, naming the link"):
             key = "Browse Product Catalog › Products are listed › the Customer opens the catalog"
             expect(lambda: StoryLink.from_shown("Step", key)).to(raise_error(StoryLinkWithoutTarget, contain(key)))
+
+    with context("that names a step by its scenario's heading alone, with no place in it"):
+        with it("should be refused, naming the link"):
+            written = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](story_tests/browse/browse_story.test.md#scenario-products-are-listed)"
+            expect(lambda: StoryLink.from_shown("Step", written)).to(raise_error(StoryLinkWithoutTarget, contain(written)))
+
+    with context("that names a step by its place in a scenario read from markdown"):
+        with before.all:
+            self.bookshop = BookshopCopy()
+            self.written = self.bookshop.graph.practices.named("stories").reading.story_tree.written_nodes()
+
+        with after.all:
+            self.bookshop.remove()
+
+        with it("should find the step at that place, whatever words its key says"):
+            link = StoryLink.from_shown("Step", f"[Add Book To Cart › Add a book in stock › words the step no longer says]({_STEP_FILE}#scenario-add-a-book-in-stock/step-1)")
+            step = self.bookshop.graph.practices.named("stories").reading.story_tree.steps(self.bookshop.node("Scenario", "Add a book in stock"))[0]
+            expect(link.found_in(self.written)).to(equal(step))
+
+        with it("should refuse a place past the scenario's last step, naming the link"):
+            written = f"[Add Book To Cart › Add a book in stock › a step it does not have]({_STEP_FILE}#scenario-add-a-book-in-stock/step-40)"
+            expect(lambda: StoryLink.from_shown("Step", written).found_in(self.written)).to(raise_error(StepPlaceOutOfRange, contain(written)))
 
     with context("written as a markdown link to a file, naming no heading"):
         with it("should be refused, naming the link"):
@@ -263,8 +286,8 @@ with description("a screen showing stories read from the story map and a story t
         expect(self.screen.scenario_keys).to(equal(
             ["[Add Book To Cart › Add a book in stock](story_tests/fill-cart/add-books/add_book_to_cart_story.test.md#scenario-add-a-book-in-stock)"]))
 
-    with it("should write the step as a link to the heading of its scenario"):
-        expect(self.screen.step_keys[0]).to(contain("](story_tests/fill-cart/add-books/add_book_to_cart_story.test.md#scenario-add-a-book-in-stock)"))
+    with it("should write the step as a link to the heading of its scenario and its place there"):
+        expect(self.screen.step_keys[0]).to(contain("](story_tests/fill-cart/add-books/add_book_to_cart_story.test.md#scenario-add-a-book-in-stock/step-1)"))
 
     with it("should find the same nodes again from what it writes"):
         copy = Screen("Cart", 0, graph=self.graph)

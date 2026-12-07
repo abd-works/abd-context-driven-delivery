@@ -531,7 +531,7 @@ class StoryLinks:
         if scenario is None:
             return ""
         story = self.tree.story_of(scenario)
-        lines = [*self.tree.background_steps(story), *self.tree.step_lines(scenario)]
+        lines = [*self.tree.background_steps(story), *self.tree.written_steps(scenario)]
         earlier = [line.get_fact("body_text") or "" for line in lines[: next((index for index, line in enumerate(lines) if line is step), len(lines))]]
         return "\n".join(CodeSpan.code_of(text) for text in [*earlier, self._story_code(scenario), _code_text(scenario)])
 

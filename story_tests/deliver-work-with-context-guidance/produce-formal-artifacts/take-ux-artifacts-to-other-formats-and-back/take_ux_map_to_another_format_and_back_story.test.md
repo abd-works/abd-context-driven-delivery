@@ -42,7 +42,7 @@ These scenarios were headed under Take Artifact To Another Format And Back, whos
 | the screen Book Details | story | `[Add Book To Cart](story_tests/shop/fill-cart/fill_cart_story.test.md#story-add-book-to-cart)` |
 | the screen Book Details | story | `View Book`, a name with no link |
 | the screen Book Details | scenario | `[Add Book To Cart › Add one book](story_tests/shop/fill-cart/fill_cart_story.test.md#scenario-add-one-book)` |
-| the control Quantity in Add To Cart | step | `[Add Book To Cart › Add one book › the Customer adds 2 copies](story_tests/shop/fill-cart/fill_cart_story.test.md#scenario-add-one-book)` |
+| the control Quantity in Add To Cart | step | `[Add Book To Cart › Add one book › the Customer adds 2 copies](story_tests/shop/fill-cart/fill_cart_story.test.md#scenario-add-one-book/step-1)` |
 | the control Add to cart in Add To Cart | scenario | the scenario link above, and `Add Book To Cart › Add a second book`, a name with no link |
 | the control Back to list in Add To Cart | | nothing |
 

@@ -33,7 +33,7 @@ _STORY_FILE = "story_tests/sell-books/browse-books/browse_books_story.test.md"
 # Each association as a mockup writes it: a markdown link whose target is taken from the folder of the file it is in.
 _STORY_LINK = f"[Browse Book List](../{_STORY_FILE}#story-browse-book-list)"
 _SCENARIO_LINK = f"[Browse Book List › List every book](../{_STORY_FILE}#scenario-list-every-book)"
-_STEP_LINK = f"[Browse Book List › List every book › every book is listed](../{_STORY_FILE}#scenario-list-every-book)"
+_STEP_LINK = f"[Browse Book List › List every book › every book is listed](../{_STORY_FILE}#scenario-list-every-book/step-3)"
 # The same scenario's name with a target no story file is at, and with the heading of another scenario.
 _LINK_TO_NO_FILE = "[Browse Book List › List every book](../story_tests/sell-books/none_story.test.md#scenario-list-every-book)"
 _LINK_TO_NO_HEADING = f"[Browse Book List › List every book](../{_STORY_FILE}#scenario-list-no-book)"
@@ -146,7 +146,7 @@ _MAP_FILE = "bookshop/ux-map.json"
 _STATES_FILE = "shelf/ux.json"
 # A whole map kept as the graph's slice, in a folder of its own.
 _SLICED_FILE = "sliced/ux.json"
-_OPENS_LIST = f"[Browse Book List › List every book › the Customer opens the book list](../{_STORY_FILE}#scenario-list-every-book)"
+_OPENS_LIST = f"[Browse Book List › List every book › the Customer opens the book list](../{_STORY_FILE}#scenario-list-every-book/step-2)"
 _STATES_MAP = {
     "name": "Shelf",
     "screens": [{

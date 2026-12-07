@@ -26,7 +26,7 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap
 BROWSE_FILE = "story_tests/place-new-order/browse_product_catalog_story.test.md"
 BROWSE_STORY = f"[Browse Product Catalog]({BROWSE_FILE}#story-browse-product-catalog)"
 BROWSE_SCENARIO = f"[Browse Product Catalog › Products are listed]({BROWSE_FILE}#scenario-products-are-listed)"
-BROWSE_STEP = f"[Browse Product Catalog › Products are listed › the Customer opens the catalog]({BROWSE_FILE}#scenario-products-are-listed)"
+BROWSE_STEP = f"[Browse Product Catalog › Products are listed › the Customer opens the catalog]({BROWSE_FILE}#scenario-products-are-listed/step-1)"
 
 
 # The first letters of the identity a spec's story map gives each story and scenario a screen links to (*identified*).
@@ -39,12 +39,12 @@ def keyed_identity(kind: str, key: str) -> str:
     return f"{_KIND_MARKS[kind]}-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:6]}"
 
 
-def by_key(kind: str, key: str) -> str:
+def by_key(kind: str, key: str, place: int = 0) -> str:
     """The link a format writes to the story, scenario or step (kind) of key in a spec's story map: a markdown link to
-    the identity the map gives it (*identified*), a step's being its scenario's, as no format marks a step with an
-    identity of its own."""
+    the identity the map gives it (*identified*); for a step, which no format marks with an identity of its own, its
+    scenario's identity and the step's place there, counted from 1."""
     if kind == "Step":
-        return f"[{key}](#{keyed_identity('Scenario', key.rsplit(KEY_SEPARATOR, 1)[0])})"
+        return f"[{key}](#{keyed_identity('Scenario', key.rsplit(KEY_SEPARATOR, 1)[0])}/step-{place})"
     return f"[{key}](#{keyed_identity(kind, key)})"
 
 

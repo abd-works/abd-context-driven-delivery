@@ -441,10 +441,11 @@ _TWO_PLANS = "Order Plan › Customer orders two plans › "
 _A_PLAN = "Order Plan › Customer orders a plan › "
 
 
-def _step_link(key: str) -> str:
-    """A screen's link to the step of key, a markdown link to the heading of the scenario it is written under."""
+def _step_link(key: str, place: int) -> str:
+    """A screen's link to the step of key, a markdown link to the heading of the scenario it is written under and the
+    step's place there."""
     scenario = key.split(" › ")[1]
-    return f"[{key}]({_SCENARIOS_FILE}#{heading_anchor('Scenario: ' + scenario)})"
+    return f"[{key}]({_SCENARIOS_FILE}#{heading_anchor('Scenario: ' + scenario)}/step-{place})"
 
 
 # An outline row's own state is kept by the row's node id, never by its name.
@@ -453,13 +454,13 @@ _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_sto
 # the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "screens": [
     {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
-     "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan'), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan'),
-                   _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans'),
-                   _step_link(_A_PLAN + "the **Customer** orders {example}"),
-                   _step_link(_A_PLAN + "the cart shows {outcome}")],
-     "step_states": [{"step": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan'), "state": {"page": "plans", "sheet": "ace"}},
-                     {"step": _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans'), "state": {"page": "order", "cartOpen": True}},
-                     {"step": _step_link(_A_PLAN + "the cart shows {outcome}"), "state": {"page": "order"},
+     "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3),
+                   _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5),
+                   _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
+                   _step_link(_A_PLAN + "the cart shows {outcome}", 3)],
+     "step_states": [{"step": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), "state": {"page": "plans", "sheet": "ace"}},
+                     {"step": _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5), "state": {"page": "order", "cartOpen": True}},
+                     {"step": _step_link(_A_PLAN + "the cart shows {outcome}", 3), "state": {"page": "order"},
                       "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
     {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
 
