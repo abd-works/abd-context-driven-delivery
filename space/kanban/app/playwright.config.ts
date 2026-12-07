@@ -44,7 +44,9 @@ export default defineConfig({
   globalTeardown: './test-utils/behavior-test/stop-run-cdd-home.ts',
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 900 } },
   webServer: {
-    command: 'npx tsx test-utils/fixture-repo.ts && npm run build && npx tsx packages/session-board/serve.ts',
+    // The board serves the Story UI from the stories app's own build, so it is built too: else every story-ui run tests
+    // whichever Story UI was last built by hand.
+    command: 'npx tsx test-utils/fixture-repo.ts && npm run build && npm --prefix ../../../cdd_guidance/practices/stories/app run build && npx tsx packages/session-board/serve.ts',
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
     timeout: 120_000,

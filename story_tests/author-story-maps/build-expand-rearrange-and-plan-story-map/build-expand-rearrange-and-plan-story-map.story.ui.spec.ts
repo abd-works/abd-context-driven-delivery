@@ -9,8 +9,9 @@
  * the graph, or that loads a map the graph is still reading, is refused, and only a run of the whole stack shows it.
  * Nothing here intercepts a request.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { expect, fixtureRoot, resetSessions, seedActive, step, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
@@ -225,6 +226,74 @@ test.describe('Assign Stories To Increments', () => {
     await step(page, 'When the Story Designer at once drops View Book back on the Browse increment', () => dropOnIncrement(page, 'View Book', 'Browse'))
     await step(page, 'Then the thin slice delivers View Book in Browse again', async () => {
       await expect.poll(() => deliveredBy('1').includes('View Book') && !deliveredBy('2').includes('View Book'), { timeout: SAVED_MILLISECONDS }).toBe(true)
+    })
+    await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
+  })
+})
+
+// This repository's own story map, its thin slice and every story file beside it, about 1,500 lines of map: a move on
+// it reads back through a graph of hundreds of stories, which the bookshop map never shows.
+const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const REAL_OPENED_MILLISECONDS = 180_000
+const REAL_SCENARIO_MILLISECONDS = 420_000
+// The longest path Windows lets the cdd server's Python open: a fixture folder deep enough to put a copied story file
+// past it fails the first show with a file not found, so the scenario refuses that folder before copying.
+const LONGEST_WINDOWS_PATH = 259
+
+// The sub-epics of the real map, top down, each with its stories in the order the file writes them.
+function subEpicsInFile(): { name: string; stories: string[] }[] {
+  const found: { name: string; stories: string[] }[] = []
+  for (const line of fileText(MAP_FILE).split(/\r?\n/)) {
+    const subEpic = /^## \(E\) (.+?)(?: <!--.*)?$/.exec(line)
+    const story = /^### \(S\) (?:.*? --> )?(.+?)(?: <!--.*)?$/.exec(line)
+    if (subEpic) found.push({ name: subEpic[1].trim(), stories: [] })
+    else if (story && found.length) found.at(-1)!.stories.push(story[1].trim())
+  }
+  return found
+}
+const storiesOf = (subEpic: string) => subEpicsInFile().find(each => each.name === subEpic)?.stories ?? []
+// The stories the page shows, in the order it draws them.
+const storiesOnPage = (page: Page) => page.locator('.story-card .story-name-input').allInnerTexts()
+
+// Drag, then wait for the file to hold what the drag saves; answers how long the save took.
+async function savedIn(page: Page, dragged: () => Promise<void>, holds: () => boolean): Promise<number> {
+  await dragged()
+  const started = Date.now()
+  await expect.poll(holds, { timeout: SAVED_MILLISECONDS }).toBe(true)
+  return Date.now() - started
+}
+
+test.describe("Rearrange Map Nodes By Dragging, on this repository's real story map", () => {
+  test.setTimeout(REAL_SCENARIO_MILLISECONDS)
+
+  test.beforeEach(() => {
+    const longest = Math.max(...readdirSync(join(REPOSITORY, 'story_tests'), { recursive: true }).map(path => join(fixtureRoot, 'story_tests', String(path)).length))
+    if (process.platform === 'win32' && longest > LONGEST_WINDOWS_PATH) throw new Error(`the fixture folder ${fixtureRoot} puts story files ${longest} characters deep, past Windows' ${LONGEST_WINDOWS_PATH}: set BOARD_FIXTURE_ROOT to a shorter folder`)
+    for (const folder of ['.context', 'story_tests']) rmSync(join(fixtureRoot, folder), { recursive: true, force: true })
+    cpSync(join(REPOSITORY, '.context', 'story-map.md'), join(fixtureRoot, MAP_FILE))
+    cpSync(join(REPOSITORY, '.context', 'thin-slice.md'), join(fixtureRoot, THIN_SLICE_FILE))
+    cpSync(join(REPOSITORY, 'story_tests'), join(fixtureRoot, 'story_tests'), { recursive: true, filter: source => !source.endsWith('.png') })
+  })
+
+  test('Reorder two stories of a sub-epic, then move one to the next sub-epic, straight after each other', async ({ page }) => {
+    const [first, next] = subEpicsInFile().filter(each => each.stories.length >= 3)
+    const [top, , third] = first.stories
+    await step(page, "Given the Story Designer has this repository's story map open in the Story UI", async () => {
+      await page.goto(`/story-map?project=${encodeURIComponent(fixtureRoot)}&file=${encodeURIComponent(MAP_FILE)}`)
+      await expect(storyCard(page, third)).toBeVisible({ timeout: REAL_OPENED_MILLISECONDS })
+    })
+    await step(page, `When the Story Designer drags ${third} before ${top}`, async () => {
+      const took = await savedIn(page, () => drag(page, storyCard(page, third), storyCard(page, top)), () => storiesOf(first.name).slice(0, 2).join() === [third, top].join())
+      expect(took).toBeLessThan(SAVED_MILLISECONDS)
+    })
+    await step(page, `And at once drags ${third} before ${next.stories[0]} under ${next.name}`, async () => {
+      const took = await savedIn(page, () => drag(page, storyCard(page, third), storyCard(page, next.stories[0])), () => storiesOf(next.name)[0] === third && !storiesOf(first.name).includes(third))
+      expect(took).toBeLessThan(SAVED_MILLISECONDS)
+    })
+    await step(page, `Then the Story UI, read again, still shows ${third} first under ${next.name}`, async () => {
+      await page.waitForTimeout(3_000)
+      const shown = await storiesOnPage(page)
+      expect(shown.indexOf(third)).toBe(shown.indexOf(next.stories[0]) - 1)
     })
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
