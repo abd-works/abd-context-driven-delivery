@@ -68,8 +68,12 @@ class NodeLines:
         target = other._span[0]
         if start <= target <= end + 1:
             return
+        self._move_block(start, end, target, self._file_lines[start - 1:end])
+
+    def _move_block(self, start: int, end: int, target: int, block: list[str]) -> None:
+        """Lines start to end taken out and block, those lines as the move writes them, put just before line target,
+        every node between moved with them."""
         lines = self._file_lines
-        block = lines[start - 1:end]
         rest = lines[:start - 1] + lines[end:]
         place = target - 1 if target < start else target - 1 - len(block)
         self._write(rest[:place] + block + rest[place:], _block_moved(start, end, target))

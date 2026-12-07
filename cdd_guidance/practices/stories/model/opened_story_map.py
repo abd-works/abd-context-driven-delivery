@@ -463,18 +463,20 @@ class OpenedStoryMap:
         return (changed[0], shown[changed[0]]) if len(changed) == 1 else None
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
-        """Save the move of moved to just before before, made on the map last shown, by moving the lines moved is written
-        on in the file (*MovedLines*), every other line left as it was, and drawing the drawings chosen beside it again;
-        the knowledge graph takes the move on the nodes it read from the file (``_read_changed``) rather than reading the
-        map and every story file with it again, and answers the map as it then holds it. A move leaves
-        every increment as it was, so the thin slice is not written. Saved as any other edit (``save``) when the file is
-        not markdown, a part of the map carries no identity yet, or the file with the lines moved does not read as the
-        map edited. An increment is moved in the thin slice beside the file (``_save_increment_moved``)."""
+        """Save the move of moved to just before before, made on the map last shown, by moving the lines moved and every
+        node under it are written on in this file to just before before's heading (*OutlineNodeLines* ``moved_before``),
+        every other line left as it was, and having the knowledge graph make the move on its nodes (*MovedInGraph*
+        ``made``); answer the map as it then holds it. A move leaves every increment as it was, so the thin slice is not
+        written. Saved as any other edit (``save``) when this file is not a markdown outline or its graph holds no node
+        of either read from it. An increment is moved in the thin slice beside the file (``_save_increment_moved``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         if any(moved is increment for increment in self._story_map.increments):
             return self._save_increment_moved(moved, before)
-        return self._save_lines_moved(lambda lines: lines.moved(moved.identity, before.identity), lambda in_graph: in_graph.made(moved.identity, before.identity))
+        nodes, others = self._nodes_read_here(moved), self._nodes_read_here(before)
+        if not nodes or not others or not is_story_map_file(self._path):
+            return self.save()
+        return self._save_on_own_lines(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.identity, before.identity))
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
         """Save the move of moved to be the last node of its kind under parent, made on the map last shown, as
