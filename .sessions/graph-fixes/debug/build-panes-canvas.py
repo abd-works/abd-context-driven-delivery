@@ -136,5 +136,18 @@ canvas={"v":3,"createdOnFiles":{"v":1,"at":"2026-12-07T21:40:00Z"},"title":"guid
 "notes":{"how":{"x":2060,"y":0,"w":440,"fill":"orange","page":"explorer","text":"Pick a scenario on the left and step through it (step ▶). The page on the right shows the Givens, and from the When on, what the When did.\n\nOn the Guidance page tab the page plays freely: practices, pane switches, ◆ Parent, ⇄ sync, Sync all, ⧉ stack, ◀ ▶ move, ✕ off, ▸ ◂ resize, and a click on a story in the parent pane.\n\nStacked panes sit one above the other; there are no tabs and no windows. Each change moves the session version by one and tells every pane on once."},
 "how2":{"x":1680,"y":0,"w":440,"fill":"orange","page":"guidance-page","text":"Play it: turn practices and panes on and off, make a pane the parent, sync panes or Sync all, click a story in the parent pane, stack (⧉), move (◀ ▶), resize (▸ ◂ on the splitter)."}},
 "designSystems":[]}
+OPTIONS={'A':'Option A · filter bar: one slim row, each group opens a popover, what is shown sits as removable chips',
+ 'B':'Option B · practice matrix ribbon: stages across, practices down, fidelities in the cells, a pane layout map',
+ 'C':'Option C · command bar: breadcrumb, Ctrl K filter and summary pills; Guidance opens a full-width drawer'}
+canvas["pages"].append({"id":"panel-options","name":"Panel options"})
+for i,k in enumerate('ABC'):
+    n='GuidancePanelOption%s.dc.html' % k
+    canvas["boards"][n]={"x":0,"y":i*620,"w":1600,"h":560,"title":OPTIONS[k],"is_interactive":True,"page":"panel-options"}
+    canvas["order"].append(n)
+canvas["notes"]["options"]={"x":1680,"y":0,"w":460,"fill":"orange","page":"panel-options","text":"Three ways to lay out the guidance panel. Each plays: a practice's switch enables or disables it for the session (disabled is dimmed); shown/hidden, its name or its eye turns an enabled practice on or off in every pane. Panes turn on and off, ◇ makes a pane the parent, Sync all.
+
+A follows the filter-bar pattern (search-filter + tooltip-popover): few controls showing, the rest in popovers, applied filters as removable chips.
+B follows comparison-matrix: every practice and stage visible at once, like the board's practice grid.
+C follows top-header + drawer: one quiet line by default, every option one click away."}
 json.dump(canvas,open(os.path.join(R,'project','canvas.json'),'w',encoding='utf-8'),indent=1)
 print('ok', sum(len(c['steps']) for e in epics for s in e['stories'] for c in s['scenarios']))

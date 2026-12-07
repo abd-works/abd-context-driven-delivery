@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guidance panel option B: practice matrix ribbon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 100%; height: 100%; box-sizing: border-box; background: #0B0B0B; color: #E8E8ED; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="background: #111113; border-bottom: 1px solid #2A2A2A; display: flex; gap: 0; height: 168px">
+<div style="width: 210px; padding: 12px 14px; border-right: 1px solid #1F1F24; display: flex; flex-direction: column; gap: 6px">
+<div style="color: #6B6B78; font-size: 10px; letter-spacing: 0.08em">REPO</div>
+<div style="font-weight: 600">abd-cdd ▾</div>
+<div style="color: #6B6B78; font-size: 10px; letter-spacing: 0.08em; margin-top: 4px">SESSION</div>
+<div style="font-weight: 600">graph-fixes ▾</div>
+<div style="color: #6B6B78; font-size: 11px; font-family: 'JetBrains Mono', monospace">branch graph-fixes · v41</div>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: #E5531A; border: none; border-radius: 6px; padding: 6px 10px; color: #0B0B0B; font-weight: 600">Send to chat ▸</button>
+</div>
+<div style="flex-grow: 1; padding: 8px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="display: grid; grid-template-columns: 190px repeat(4, 1fr); gap: 2px; align-items: center">
+<span style="color: #6B6B78; font-size: 10px; letter-spacing: 0.08em">PRACTICE</span>
+<sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
+<button type="button" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
+</sc-for>
+</div>
+<sc-for list="{{matrix}}" as="row" hint-placeholder-count="5">
+<div style="{{row.style}}">
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" onClick="{{row.enable}}" title="{{row.enableTip}}" style="background: none; border: none; padding: 0"><span style="{{row.switch}}"><span style="{{row.knob}}"></span></span></button>
+<button type="button" onClick="{{row.flip}}" title="{{row.flipTip}}" style="{{row.nameStyle}}">{{row.name}}</button>
+</div>
+<sc-for list="{{row.cells}}" as="cell" hint-placeholder-count="4">
+<span style="{{cell.style}}">{{cell.label}}</span>
+</sc-for>
+</div>
+</sc-for>
+<div style="color: #6B6B78; font-size: 10px; padding-top: 4px">The switch enables a practice for the session · clicking its name shows or hides it in every pane · the highlighted column is the stage</div>
+</div>
+<div style="width: 330px; padding: 10px 14px; border-left: 1px solid #1F1F24; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center"><span style="color: #6B6B78; font-size: 10px; letter-spacing: 0.08em; flex-grow: 1">PANES</span><button type="button" onClick="{{syncAll}}" style="background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 2px 8px; color: #E8E8ED; font-size: 11px">⟳ Sync all</button></div>
+<div style="display: flex; gap: 3px; height: 34px">
+<sc-for list="{{layout}}" as="tile" hint-placeholder-count="3">
+<div style="{{tile.style}}">{{tile.label}}</div>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px">
+<sc-for list="{{toggles}}" as="t" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px">
+<button type="button" onClick="{{t.turn}}" style="background: none; border: none; padding: 0"><span style="{{t.switch}}"><span style="{{t.knob}}"></span></span></button>
+<span style="{{t.nameStyle}}">{{t.title}}</span>
+<button type="button" onClick="{{t.parent}}" title="Make it the parent" style="{{t.parentStyle}}">{{t.parentMark}}</button>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="flex-grow: 1; display: flex; gap: 6px; padding: 6px 8px 8px; min-height: 0">
+<sc-for list="{{{{panes}}}}" as="pane" hint-placeholder-count="3">
+<div style="{{{{pane.style}}}}">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-bottom: 1px solid #1F1F24; color: #9B9BA8; font-size: 11px"><span style="{{{{pane.dot}}}}"></span>{{{{pane.title}}}}<span style="flex-grow: 1"></span><span style="color: #4F8EF7">{{{{pane.role}}}}</span></div>
+<div style="flex-grow: 1; display: flex; align-items: center; justify-content: center; color: #3A3A42; font-size: 11px">{{{{pane.app}}}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":560}}'>
+
+const COLORS = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+const STAGES = ['Discovery', 'Specification', 'Implementation', 'Hardening'];
+const FIDELITIES = {
+  Stories: ['story map', 'scenarios', 'acceptance tests', 'hardening'],
+  UX: ['ia', 'mockup', 'front-end code', ''],
+  'Clean Engineering': ['modules', 'model', 'code', ''],
+  DDD: ['bounded context', 'model', 'tactics', ''],
+  BDD: ['behavior', 'realization', 'development', 'hardening'],
+};
+const PANES = [
+  { title: 'Board', app: 'CDD Kanban', on: true, width: 0.4 },
+  { title: 'Story UI', app: 'Story UI', on: true, width: 0.3 },
+  { title: 'Knowledge Graph', app: 'Knowledge Graph app', on: true, width: 0.3, parent: true },
+  { title: 'File Explorer', app: 'Files app', on: false, width: 0.2 },
+  { title: 'Content Viewer', app: 'Files app', on: false, width: 0.2 },
+  { title: 'Story Explorer', app: 'Story Explorer', on: false, width: 0.3 },
+];
+const seed = () => ({
+  stage: 'Specification',
+  practices: {
+    Stories: { enabled: true, on: true }, UX: { enabled: false, on: false },
+    'Clean Engineering': { enabled: true, on: true }, DDD: { enabled: false, on: false }, BDD: { enabled: false, on: false },
+  },
+  formats: { Markdown: true, Drawio: true, Whiteboard: false, Code: false },
+  panes: PANES.map(p => Object.assign({ synced: !p.parent, parent: false }, p)),
+  open: '',
+});
+const switchStyle = on => 'display: inline-block; width: 26px; height: 14px; border-radius: 7px; position: relative; flex-shrink: 0; background: ' + (on ? '#4F8EF7' : '#2A2A2A') + ';';
+const knobStyle = on => 'position: absolute; top: 2px; left: ' + (on ? '14px' : '2px') + '; width: 10px; height: 10px; border-radius: 5px; background: #E8E8ED;';
+function panesBelow(s) {
+  const on = s.panes.filter(p => p.on);
+  const total = on.reduce((t, p) => t + p.width, 0) || 1;
+  return on.map(p => ({
+    title: p.title, app: p.app, role: p.parent ? '◆ parent' : p.synced ? 'follows' : '',
+    dot: 'width: 6px; height: 6px; border-radius: 3px; background: ' + (p.parent ? '#4F8EF7' : '#3A3A42') + ';',
+    style: 'flex: ' + (p.width / total) + ' 1 0; min-width: 0; background: #0F0F11; border: 1px solid #1F1F24; border-radius: 4px; display: flex; flex-direction: column;',
+  }));
+}
+class Base extends DCLogic {
+  constructor(props) { super(props); this.state = seed(); }
+  enable(name) {
+    const p = this.state.practices[name];
+    this.setState({ practices: Object.assign({}, this.state.practices, { [name]: { enabled: !p.enabled, on: !p.enabled } }) });
+  }
+  flip(name) {
+    const p = this.state.practices[name];
+    if (!p.enabled) return;
+    this.setState({ practices: Object.assign({}, this.state.practices, { [name]: { enabled: true, on: !p.on } }) });
+  }
+  format(name) { this.setState({ formats: Object.assign({}, this.state.formats, { [name]: !this.state.formats[name] }) }); }
+  turn(title) { this.setState({ panes: this.state.panes.map(p => (p.title === title ? Object.assign({}, p, { on: !p.on }) : p)) }); }
+  parent(title) { this.setState({ panes: this.state.panes.map(p => Object.assign({}, p, { parent: p.title === title, synced: p.title === title ? false : p.synced })) }); }
+  sync(title) { this.setState({ panes: this.state.panes.map(p => (p.title === title && !p.parent ? Object.assign({}, p, { synced: !p.synced }) : p)) }); }
+  syncAll() { this.setState({ panes: this.state.panes.map(p => Object.assign({}, p, { synced: !p.parent })) }); }
+  toggleOpen(name) { this.setState({ open: this.state.open === name ? '' : name }); }
+  counts() {
+    const s = this.state;
+    const names = Object.keys(s.practices);
+    return {
+      enabled: names.filter(n => s.practices[n].enabled).length,
+      on: names.filter(n => s.practices[n].on).length,
+      formats: Object.keys(s.formats).filter(f => s.formats[f]).length,
+      panesOn: s.panes.filter(p => p.on).length,
+      parent: (s.panes.find(p => p.parent) || { title: 'none' }).title,
+    };
+  }
+}
+
+class Component extends Base {
+  renderVals() {
+    const s = this.state;
+    const col = STAGES.indexOf(s.stage);
+    const on = s.panes.filter(p => p.on), total = on.reduce((t, p) => t + p.width, 0) || 1;
+    return {
+      stages: STAGES.map((name, i) => ({
+        name, pick: () => this.setState({ stage: name }),
+        style: 'border: none; border-radius: 4px; padding: 4px 6px; text-align: left; font-size: 11px; ' + (i === col ? 'background: #1F2A40; color: #E8E8ED; font-weight: 600;' : 'background: transparent; color: #6B6B78;'),
+      })),
+      matrix: Object.keys(s.practices).map(name => {
+        const p = s.practices[name];
+        return {
+          name, enable: () => this.enable(name), flip: () => this.flip(name),
+          enableTip: p.enabled ? 'Disable for this session' : 'Enable for this session',
+          flipTip: p.enabled ? (p.on ? 'Hide in every pane' : 'Show in every pane') : 'Enable it first',
+          switch: switchStyle(p.enabled), knob: knobStyle(p.enabled),
+          nameStyle: 'background: none; border: none; padding: 0; text-align: left; font-weight: 600; color: ' + (p.enabled ? (p.on ? COLORS[name] : '#6B6B78') : '#3A3A42') + ';' + (p.enabled && !p.on ? ' text-decoration: line-through;' : ''),
+          style: 'display: grid; grid-template-columns: 190px repeat(4, 1fr); gap: 2px; align-items: center; padding: 2px 0;' + (p.enabled ? '' : ' opacity: 0.35;'),
+          cells: FIDELITIES[name].map((f, i) => ({
+            label: f,
+            style: 'font-size: 11px; border-radius: 4px; padding: 3px 6px; text-align: center; ' + (!f ? 'visibility: hidden;' : i === col && p.enabled && p.on
+              ? 'background: ' + COLORS[name] + '; color: #0B0B0B; font-weight: 600;'
+              : 'background: ' + (i === col ? '#1F2A40' : '#16161A') + '; color: ' + (p.enabled ? '#9B9BA8' : '#3A3A42') + ';'),
+          })),
+        };
+      }),
+      layout: on.map(p => ({
+        label: (p.parent ? '◆ ' : '') + p.title,
+        style: 'flex: ' + (p.width / total) + ' 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 3px; font-size: 10px; padding: 3px 5px; background: #1B1B20; border: 1px solid ' + (p.parent ? '#4F8EF7' : '#2A2A2A') + '; color: #C8C8D0;',
+      })),
+      toggles: s.panes.map(p => ({
+        title: p.title, turn: () => this.turn(p.title), parent: () => this.parent(p.title),
+        switch: switchStyle(p.on), knob: knobStyle(p.on),
+        nameStyle: 'flex-grow: 1; color: ' + (p.on ? '#E8E8ED' : '#6B6B78') + ';',
+        parentMark: p.parent ? '◆' : '◇', parentStyle: 'background: none; border: none; padding: 0; color: ' + (p.parent ? '#4F8EF7' : '#3A3A42') + ';',
+      })),
+      syncAll: () => this.syncAll(),
+      panes: panesBelow(s),
+    };
+  }
+}
+</script>
+</body>
+</html>
