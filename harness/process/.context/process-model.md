@@ -3,28 +3,57 @@
 *BackgroundStart* and *PythonInterpreter* start a server without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
 
 - **Purpose:** Start, name, and stop the processes the framework keeps, the same way on Windows and elsewhere.
-- **Seam (terms):** BackgroundStart, Wmi, OutsideJobStartFailed, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart
+- **Seam (terms):** BackgroundStart, CallerJob, OutsideJobLauncher, OutsideJobStartFailed, PidFile, PidFileUnreadable, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart
 - **Dependencies (one-way):** *(none)*
 
 ## BackgroundStart <!-- id:cl-nbfxsj -->
 
-How a background server is started so it keeps running without a console window, past the chat that started it: it breaks away from the starter's job, or, where the job refuses, WMI creates it outside every job.
+How a background server is started so it keeps running without a console window, past the chat that started it: a starter inside a Windows job, as every chat is, has the CDD launcher start it outside every job; any other starter starts it itself. Its id goes into the start's pid file.
 
-+ BackgroundStart(log: IO[str] | None = None, wmi: Wmi | None = None)
++ BackgroundStart(log: IO[str] | None = None, pid_file: PidFile | None = None, launcher: OutsideJobLauncher | None = None, job: CallerJob | None = None)
 ------
 + log: IO[str] | None
++ pid_file: PidFile | None
 + creationflags: int
 + startupinfo: subprocess.STARTUPINFO | None
 ----
 + run(command: list[str], cwd: str | Path, env: dict[str, str]): RunningProcess
 
-## Wmi <!-- id:cl-zccekm -->
+## OutsideJobLauncher <!-- id:cl-l4unch -->
 
-Windows Management Instrumentation through PowerShell: Win32_Process.Create makes a process outside every job of the caller's.
+The CDD launcher: a per-user scheduled task that Task Scheduler runs outside every Windows job. A start writes a request into its folder, runs the task, and waits up to 10 seconds for the answer; the task and its copy of `outside_job_launcher.py` are made on the first start or by the installer.
 
-+ Wmi()
++ OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)
++ for_this_user(): OutsideJobLauncher
+------
++ folder: Path
++ task_name: str
 ----
-+ create(command_line: str, folder: str, env: dict[str, str]): int
++ ensure(): None
++ start(command: list[str], cwd: str | Path, env: dict[str, str], log_path: str): RunningProcess
+	// raises OutsideJobStartFailed, saying what failed and how to fix it
++ remove(): None
+
+## CallerJob <!-- id:cl-c4llrj -->
+
+The Windows job, if any, holding this process; a start from inside one goes through the launcher.
+
+----
++ holds_this_process: bool
+
+## PidFile <!-- id:cl-p1df1e -->
+
+The file naming the one process CDD started under a name, by its id and start time; a stop ends only that process.
+
++ PidFile(path: Path, name: str)
+------
++ path: Path
++ name: str
+----
++ record(process: RunningProcess): None
++ process(): RunningProcess | None
+	// raises PidFileUnreadable when the file holds something other than a process
++ stop(wait_seconds: float): None
 
 ## RunningProcess <!-- id:cl-faz5pq -->
 

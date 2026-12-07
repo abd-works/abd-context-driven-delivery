@@ -3,8 +3,8 @@ no console window on Windows or with a Python whose console output a caller read
 its process id still runs, or stop it."""
 from __future__ import annotations
 
-import base64
 import ctypes
+import json
 import os
 import re
 import signal
@@ -12,28 +12,41 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import IO
+from xml.sax.saxutils import escape as xml_escape
 
 # Windows' CREATE_BREAKAWAY_FROM_JOB: the child leaves the starter's job, so it outlives the chat that started it.
 _CREATE_BREAKAWAY_FROM_JOB = 0x01000000
-# What a start outside the caller's job runs once WMI has created it: the command, its output appended to the log.
+# What the CDD launcher runs: the script the per-user scheduled task starts, copied into the launcher's folder.
 OUTSIDE_JOB_LAUNCHER = Path(__file__).resolve().parent / "outside_job_launcher.py"
-# The environment variables that carry WMI's command line and folder to PowerShell; the process WMI creates gets every
-# other variable PowerShell has, which is the started command's environment.
-_WMI_COMMAND_LINE_ENV = "CDD_WMI_COMMAND_LINE"
-_WMI_FOLDER_ENV = "CDD_WMI_FOLDER"
-# Win32_Process.Create, with no window (ShowWindow 0) and the environment PowerShell runs with; it prints WMI's return
-# value and the id of the process it created.
-_WMI_CREATE = """
-$vars = [string[]]@(Get-ChildItem env: | Where-Object { $_.Name -notlike 'CDD_WMI_*' } | ForEach-Object { "$($_.Name)=$($_.Value)" })
-$startup = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -ClientOnly -Property @{ ShowWindow = [uint16]0; EnvironmentVariables = $vars }
-$created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:CDD_WMI_COMMAND_LINE; CurrentDirectory = $env:CDD_WMI_FOLDER; ProcessStartupInformation = $startup }
-Write-Output "$($created.ReturnValue) $($created.ProcessId)"
+# The per-user scheduled task that runs the launcher, outside every Windows job.
+LAUNCHER_TASK_NAME = "CDD Launcher"
+# How long a start waits for the launcher's answer; it answers in well under a second once Task Scheduler runs it.
+LAUNCHER_ANSWER_SECONDS = 10
+# How long ``schtasks`` may take to create, run, or delete the task; it answers in a fraction of a second.
+_SCHTASKS_SECONDS = 15
+# How often a start looks for the launcher's answer.
+_ANSWER_POLL_SECONDS = 0.05
+# The task: started only on demand, as many at once as asked, with no time limit and on battery too, run as the user
+# with no elevation and no window.
+_LAUNCHER_TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Starts the CDD servers and background runs outside every chat's Windows job.</Description></RegistrationInfo>
+  <Settings>
+    <MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Hidden>true</Hidden>
+  </Settings>
+  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Actions Context="Author"><Exec><Command>{python}</Command><Arguments>{arguments}</Arguments></Exec></Actions>
+</Task>
 """
-# How long PowerShell may take to ask WMI for the process; it answers in well under a second.
-_WMI_SECONDS = 60
 # The access right that lets Windows open a process only to ask about it.
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 # The exit code Windows reports for a process that has not exited.
@@ -191,42 +204,200 @@ class PythonInterpreter:  # id:cl-48r4ox
 
 
 class OutsideJobStartFailed(Exception):
-    """WMI did not create the process a background start asked it for."""
+    """The CDD launcher did not start the process a background start asked it for; the message says what failed and
+    how to fix it."""
 
-    def __init__(self, command_line: str, answer: str) -> None:
-        super().__init__(f"WMI did not start {command_line}: {answer.strip() or 'no answer'}")
-        self.command_line = command_line
+    def __init__(self, command: list[str], reason: str) -> None:
+        super().__init__(f"could not start {subprocess.list2cmdline(command)} outside the caller's Windows job: {reason}")
+        self.command = command
 
 
-class Wmi:  # id:cl-zccekm
-    """Windows Management Instrumentation, reached through PowerShell. A process ``Win32_Process.Create`` makes is
-    created by the WMI service, so no job of the caller's holds it, and it outlives the chat that asked for it."""
+class PidFileUnreadable(Exception):
+    """A pid file holds something other than the process it names, so which process it meant cannot be told."""
 
-    def create(self, command_line: str, folder: str, env: dict[str, str]) -> int:
-        """Create command_line in folder with env as its environment and no window; answer the new process's id."""
-        script = base64.b64encode(_WMI_CREATE.encode("utf-16-le")).decode("ascii")
-        completed = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script],
-            env={**env, _WMI_COMMAND_LINE_ENV: command_line, _WMI_FOLDER_ENV: folder},
-            capture_output=True, text=True, timeout=_WMI_SECONDS, check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        answer = completed.stdout.split()
-        if len(answer) != 2 or answer[0] != "0":
-            raise OutsideJobStartFailed(command_line, completed.stdout + completed.stderr)
-        return int(answer[1])
+    def __init__(self, path: Path, cause: Exception) -> None:
+        super().__init__(f"the pid file {path} cannot be read ({cause}); delete it once its process is stopped")
+        self.path = path
+
+
+class PidFile:  # id:cl-p1df1e
+    """The file naming the one process CDD started under a name, such as a lane's cdd server: its id and when it
+    started, since the system gives an ended process's id to a later one. A stop ends only the process named here, so
+    nothing CDD did not start is ever stopped, whatever holds the port it would use."""
+
+    def __init__(self, path: Path, name: str) -> None:
+        self.path = Path(path)
+        self.name = name
+
+    def record(self, process: RunningProcess) -> None:
+        """Name process as the one started under this name."""
+        started = process.started_at
+        fields = {"name": self.name, "pid": process.pid, "started_at": started.isoformat() if started else None}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        writing = self.path.with_name(f"{self.path.name}.writing")
+        writing.write_text(json.dumps(fields), encoding="utf-8")
+        writing.replace(self.path)
+
+    def process(self) -> RunningProcess | None:
+        """The process named here while it still runs; none when no file names one, or the one it names has ended."""
+        try:
+            fields = json.loads(self.path.read_text(encoding="utf-8"))
+            named, started = RunningProcess(int(fields["pid"])), fields["started_at"]
+        except FileNotFoundError:
+            return None
+        except (ValueError, KeyError, TypeError) as unreadable:
+            raise PidFileUnreadable(self.path, unreadable) from unreadable
+        running_since = named.started_at
+        if running_since is None or (started is not None and running_since.isoformat() != started):
+            return None
+        return named
+
+    def stop(self, wait_seconds: float) -> None:
+        """Stop the process named here, waiting up to wait_seconds for it to end, and forget it; raises
+        *ProcessNotStopped* when it keeps running."""
+        named = self.process()
+        if named is not None:
+            named.stop(wait_seconds)
+        self.path.unlink(missing_ok=True)
+
+
+class OutsideJobLauncher:  # id:cl-l4unch
+    """The CDD launcher: a per-user scheduled task, which Task Scheduler runs outside every Windows job, so the
+    processes it starts outlive the chat that asked for them. A chat's job refuses to let its children break away, so
+    a chat cannot start such a process itself. A start writes a request into the launcher's folder, runs the task, and
+    waits up to ``LAUNCHER_ANSWER_SECONDS`` for the launcher's answer (``outside_job_launcher.py``). The task and the
+    launcher's copy of that script are made on the first start, or by the installer, and made again when either
+    differs from what this code would make."""
+
+    def __init__(self, folder: Path, task_name: str, python: str | None = None) -> None:
+        self.folder = Path(folder)
+        self.task_name = task_name
+        self._python = python or PythonInterpreter(getattr(sys, "_base_executable", sys.executable)).windowless
+
+    @classmethod
+    def for_this_user(cls) -> OutsideJobLauncher:
+        """The one launcher of the user running this process, kept under their local application data."""
+        return cls(Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "cdd" / "launcher", LAUNCHER_TASK_NAME)
+
+    @property
+    def _script(self) -> Path:
+        return self.folder / "launcher.py"
+
+    @property
+    def _definition(self) -> str:
+        arguments = subprocess.list2cmdline([str(self._script), str(self.folder)])
+        return _LAUNCHER_TASK_XML.format(python=xml_escape(self._python), arguments=xml_escape(arguments))
+
+    def ensure(self) -> None:
+        """Make the launcher's script and task, or make them again where they differ from this code's."""
+        (self.folder / "requests").mkdir(parents=True, exist_ok=True)
+        script = OUTSIDE_JOB_LAUNCHER.read_text(encoding="utf-8")
+        if not self._script.is_file() or self._script.read_text(encoding="utf-8") != script:
+            self._script.write_text(script, encoding="utf-8")
+        made = self.folder / "task.xml"
+        if not made.is_file() or made.read_text(encoding="utf-16") != self._definition:
+            self._make_task(made)
+
+    def _make_task(self, made: Path) -> None:
+        made.write_text(self._definition, encoding="utf-16")
+        self._schtasks("/create", "/tn", self.task_name, "/xml", str(made), "/f")
+
+    def start(self, command: list[str], cwd: str | Path, env: dict[str, str], log_path: str) -> RunningProcess:
+        """Have the launcher start command in cwd with env, its output appended to log_path; answer the process it
+        started, or raise *OutsideJobStartFailed* saying what failed and how to fix it."""
+        self.ensure()
+        request = self._request(command, cwd, env, log_path)
+        self._run_task(command)
+        answer = self._answer_to(request, command)
+        if "pid" not in answer:
+            raise OutsideJobStartFailed(command, f"the launcher could not start it in {cwd}: {answer.get('error')}")
+        return RunningProcess(int(answer["pid"]))
+
+    def remove(self) -> None:
+        """Delete the task; the next start makes it again."""
+        self._schtasks("/delete", "/tn", self.task_name, "/f", must_succeed=False)
+        (self.folder / "task.xml").unlink(missing_ok=True)
+
+    def _request(self, command: list[str], cwd: str | Path, env: dict[str, str], log_path: str) -> Path:
+        request = self.folder / "requests" / f"{uuid.uuid4().hex}.json"
+        writing = request.with_suffix(".writing")
+        writing.write_text(json.dumps({"command": command, "cwd": str(cwd), "env": env, "log": log_path}), encoding="utf-8")
+        writing.replace(request)
+        return request
+
+    def _run_task(self, command: list[str]) -> None:
+        """Run the task, making it again first when Task Scheduler no longer has it, as after someone deleted it."""
+        if self._schtasks("/run", "/tn", self.task_name, must_succeed=False):
+            return
+        self._make_task(self.folder / "task.xml")
+        if not self._schtasks("/run", "/tn", self.task_name, must_succeed=False):
+            raise OutsideJobStartFailed(command, f"Task Scheduler would not run the task {self.task_name!r}; {self._repair}")
+
+    def _answer_to(self, request: Path, command: list[str]) -> dict:
+        answer = self.folder / "answers" / request.name
+        deadline = time.monotonic() + LAUNCHER_ANSWER_SECONDS
+        while not answer.is_file():
+            if time.monotonic() > deadline:
+                raise OutsideJobStartFailed(command, self._unanswered(request))
+            time.sleep(_ANSWER_POLL_SECONDS)
+        fields = json.loads(answer.read_text(encoding="utf-8"))
+        answer.unlink(missing_ok=True)
+        return fields
+
+    def _unanswered(self, request: Path) -> str:
+        """Why no answer came, the request withdrawn so no launcher starts it after the caller gave up."""
+        try:
+            request.unlink()
+        except FileNotFoundError:
+            return f"the launcher took the request but did not answer in {LAUNCHER_ANSWER_SECONDS} seconds; {self._repair}"
+        return f"Task Scheduler did not run the launcher in {LAUNCHER_ANSWER_SECONDS} seconds; {self._repair}"
+
+    @property
+    def _repair(self) -> str:
+        return (f"see the task with `schtasks /query /tn \"{self.task_name}\" /v`, check that {self._python} runs, and "
+                f"delete the task with `schtasks /delete /tn \"{self.task_name}\" /f` so the next start makes it again")
+
+    def _schtasks(self, *arguments: str, must_succeed: bool = True) -> bool:
+        try:
+            completed = subprocess.run(["schtasks.exe", *arguments], capture_output=True, text=True, timeout=_SCHTASKS_SECONDS,
+                                       check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.TimeoutExpired) as failed:
+            raise OutsideJobStartFailed(["schtasks.exe", *arguments], f"{failed}; {self._repair}") from failed
+        if completed.returncode != 0 and must_succeed:
+            raise OutsideJobStartFailed(["schtasks.exe", *arguments], f"{(completed.stderr or completed.stdout).strip()}; {self._repair}")
+        return completed.returncode == 0
+
+
+class CallerJob:  # id:cl-c4llrj
+    """The Windows job, if any, holding this process. A chat runs inside one that refuses to let its children break
+    away and ends them all when the chat ends; a nested job can even accept a breakaway and still hold the child in the
+    job above it. So a process started from inside any job is started by the CDD launcher instead."""
+
+    @property
+    def holds_this_process(self) -> bool:
+        if sys.platform != "win32":
+            return False
+        inside = ctypes.c_int(0)
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel.IsProcessInJob(ctypes.c_void_p(kernel.GetCurrentProcess()), None, ctypes.byref(inside))
+        return bool(inside.value)
 
 
 class BackgroundStart:  # id:cl-nbfxsj
     """How a background server is started so it keeps running without a console window, past the chat that started it.
-    On Windows it gets a process group of its own and no window, and it breaks away from the starter's job; where that
-    job refuses breakaway, as a chat's does, WMI creates it outside every job instead (*Wmi*), through a launcher that
-    appends its output to the log. ``DETACHED_PROCESS`` is never used: Windows then ignores ``CREATE_NO_WINDOW`` and
-    opens a console. The process writes its output and errors to the start's log, or nowhere when it has none."""
+    On Windows it gets a process group of its own and no window. A starter inside a Windows job (*CallerJob*), as every
+    chat is, has the CDD launcher start it (*OutsideJobLauncher*), outside every job; any other starter starts it
+    itself, breaking away from any job. ``DETACHED_PROCESS`` is never used: Windows then ignores ``CREATE_NO_WINDOW``
+    and opens a console. The process writes its output and errors to the start's log, or nowhere when it has none, and
+    its id goes into the start's pid file, when it has one, so a stop ends that process and no other."""
 
-    def __init__(self, log: IO[str] | None = None, wmi: Wmi | None = None) -> None:
+    def __init__(self, log: IO[str] | None = None, pid_file: PidFile | None = None,
+                 launcher: OutsideJobLauncher | None = None, job: CallerJob | None = None) -> None:
         self.log = log
-        self._wmi = wmi or Wmi()
+        self.pid_file = pid_file
+        self._launcher = launcher or OutsideJobLauncher.for_this_user()
+        self._job = job or CallerJob()
 
     @property
     def creationflags(self) -> int:
@@ -245,14 +416,21 @@ class BackgroundStart:  # id:cl-nbfxsj
         return startup
 
     def run(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> RunningProcess:
-        """Start command in the background in cwd, with env as its environment, and answer the process started. A
-        start through WMI answers the launcher, which runs exactly as long as command does."""
-        try:
-            return RunningProcess(self._start_breaking_away(command, cwd, env).pid)
-        except PermissionError:
-            if sys.platform != "win32":
-                raise
-            return self._start_outside_job(command, cwd, env)
+        """Start command in the background in cwd, with env as its environment, and answer the process started,
+        named in the pid file when the start has one."""
+        if self._job.holds_this_process:
+            self._note("inside a Windows job; the CDD launcher starts it outside every job")
+            started = self._launcher.start(command, cwd, env, os.devnull if self.log is None else str(Path(self.log.name).resolve()))
+        else:
+            started = RunningProcess(self._start_breaking_away(command, cwd, env).pid)
+        if self.pid_file is not None:
+            self.pid_file.record(started)
+        return started
+
+    def _note(self, line: str) -> None:
+        if self.log is not None:
+            self.log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {line}\n")
+            self.log.flush()
 
     def _start_breaking_away(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> subprocess.Popen:
         return subprocess.Popen(
@@ -266,14 +444,6 @@ class BackgroundStart:  # id:cl-nbfxsj
             startupinfo=self.startupinfo,
             close_fds=True,
         )
-
-    def _start_outside_job(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> RunningProcess:
-        log_path = os.devnull if self.log is None else self.log.name
-        if self.log is not None:
-            self.log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} breakaway refused; starting outside the caller's job through WMI\n")
-            self.log.flush()
-        launcher = [PythonInterpreter().windowless, str(OUTSIDE_JOB_LAUNCHER), log_path, *command]
-        return RunningProcess(self._wmi.create(subprocess.list2cmdline(launcher), str(cwd), env))
 
 
 class RunningProcess:  # id:cl-faz5pq
