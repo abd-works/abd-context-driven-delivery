@@ -175,12 +175,12 @@ Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a ne
 *When* the Person opens the term Cart in that step <!-- id:st-skwz1u -->  
 *Then* Cart's ++class box++ shows Choose Plan's cart examples, in Choose Plan, since this step names none <!-- id:st-ghjm4k -->
 
-#### Scenario: A row of the class's table that a Then names away from its term shows in that Then
+#### Scenario: A row of the class's table that a Then names after its linked term shows in that Then
 
-Found in exploratory testing (pike-06, 2026-12-05): a row written apart from a linked term never showed, and a Then showed its Given's row "in this step".
+Found in exploratory testing (pike-06, 2026-12-05): a row of a table whose heading links the class never showed, and a Then showed its Given's row "in this step". Since the 1.3.0 requirement that no link is made by matching words (card b545ee4ea36a), a step names a row only straight after a domain term it links.
 
 *Given* Upgrade Device's device table, whose heading links the class Device, holds old phone and new phone, and its Given writes old phone beside the term device  
-*When* the Person opens the term device in the Then that says the device is a new phone  
+*When* the Person opens the term device in the Then that writes new phone straight after it  
 *Then* Device's ++class box++ shows new phone only, in this step  
   *And* picking the story shows both old phone and new phone
   *And* a table whose heading only says Device, with no link, shows in no box
@@ -201,6 +201,7 @@ Found in exploratory testing (pike-07, 2026-12-05): after Reset the boxes still 
 |--------|------|
 | the pml-web chat's request (2026-12-01) | a filter toggle: when on, each class box shows only the data and operations the story or step clicked uses; when off, everything |
 | `cdd_guidance/practices/ux/model/claude_design/story_explorer_heavy_spec.py` | the filter on and off (observed) |
+| defect 8b, card 79c88855a67f (2026-12-06) | the 1.3.0 requirement that no link is made by matching names or words: the filter keeps the members the steps in scope invoke or read, the examples in scope read, and those typed by a class a heading of those examples links, from the graph's edges, never a member's name found in a step's words |
 
 #### Scenario: With the filter on, a class box shows only the members the picked step uses <!-- id:sc-eg5902 -->
 

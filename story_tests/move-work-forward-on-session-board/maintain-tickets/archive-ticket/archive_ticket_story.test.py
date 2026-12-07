@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Archive Ticket
 # Actor: Person
-with story("Archive Ticket"):
-    with scenario("Archive a ticket off the board"):
+with story("Archive Ticket"):  # id:st-wbe7cd
+    with scenario("Archive a ticket off the board"):  # id:sc-cj37zo
         # Evidence: observed: kanban_spec 'that has been archived' — 'should be off the board', 'should have its folder in the archive'; kanban_tools_spec 'that archives a ticket' — 'should leave the ticket off the board'. Called as the ticket.archive tool; the board app has no Archive button.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits is In progress in Discovery with its story map generated"):
             pass
@@ -24,7 +24,7 @@ with story("Archive Ticket"):
             pass
         with and_("its folder is in .sessions/_archive/pet-visits"):
             pass
-    with scenario("Refuse to archive a ticket the board does not have"):
+    with scenario("Refuse to archive a ticket the board does not have"):  # id:sc-d0ga2t
         # Evidence: inferred: Ticket.load raises TicketNotFoundError in space/kanban/ticket.py, and ticket.archive loads its ticket by name; no spec archives an unknown ticket.
         with given("the [board](../../../.context/kanban-model.md#board) shows no [ticket](../../../.context/kanban-model.md#ticket--card) named no-such-ticket"):
             pass
@@ -35,7 +35,7 @@ with story("Archive Ticket"):
             pass
         with but_("nothing is moved to .sessions/_archive"):
             pass
-    with scenario("Archive a ticket that is open in its own worktree"):
+    with scenario("Archive a ticket that is open in its own worktree"):  # id:sc-t61im0
         # Evidence: tested by heavy: space/kanban/ticket_work_heavy_spec.py 'that a ticket open in its own worktree, with work not saved, is archived'.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits is open in its own worktree, with work nobody committed"):
             pass

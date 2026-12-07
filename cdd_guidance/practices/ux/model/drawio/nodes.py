@@ -59,7 +59,7 @@ _TERMS = "domain terms:"
 # The headings of the notes the Site Map page draws beside the screens, one note for each content type and each nav
 # component the screens share, and of the lines under each.
 _CONTENT_TYPE, _HIERARCHY, _KEY_ACTIONS = "content type:", "hierarchy:", "key actions:"
-_NAV_COMPONENT, _NAV_KIND, _DESTINATIONS = "nav component:", "kind:", "destinations:"
+_NAV_COMPONENT, _NAV_KIND = "nav component:", "kind:"
 # A callout line that lists what one control serves: `Add To Cart › Quantity serves steps: ...`.
 _CONTROL_LINE = re.compile(r"^(?P<by>.+?) serves (?P<kind>stories|scenarios|steps):\s*(?P<items>.*)$", re.IGNORECASE)
 # A link as a cell's label draws it, which reads back as the markdown link the other formats write.
@@ -126,9 +126,9 @@ class UxCellStyle(CellStyle):
         return self.value(_NAMES_KEY).split(",") if _NAMES_KEY in self else []
 
     @property
-    def control_identities(self) -> list[str]:
-        """The identity of each control the cell shows, in the order it shows them, empty for one that carries none;
-        none for a cell that keeps none."""
+    def identities(self) -> list[str]:
+        """The identity of each node the cell shows or reaches, in its order, such as each control a row shows or each
+        screen a nav component's note reaches, empty for one that carries none; none for a cell that keeps none."""
         return self.value(_IDENTITIES_KEY).split(",") if _IDENTITIES_KEY in self else []
 
     @property
@@ -162,7 +162,7 @@ class DrawioControl(Control, DrawnServed):
         ``[Pay]``, is a button."""
         style = UxCellStyle(cell)
         labels = [label.strip() for label in _plain_text(cell.get("value", "")).split(Served.BESIDE) if label.strip()]
-        kinds, names, identities = style.control_types, style.control_names, style.control_identities
+        kinds, names, identities = style.control_types, style.control_names, style.identities
         controls = []
         for index, label in enumerate(labels):
             kind = kinds[index] if index < len(kinds) else (_BUTTON if style.is_action_strip else "")
@@ -378,13 +378,17 @@ class SharedNote(DrawnNote):
     """A note the Site Map page draws beside the screens for one content type, its hierarchy and key actions, or one
     nav component, its kind and the screens it reaches. A person can change a line and the next read takes it."""
 
-    def read_into(self, ux_map: "DrawioUxMap", screens: dict[str, Screen]) -> None:
-        """Add to ux_map the content type or the nav component this note draws, a nav component reaching each of the
-        screens it names that screens, the map's screens by name, holds."""
+    def __init__(self, cell: ET.Element) -> None:
+        super().__init__(cell)
+        self.style = UxCellStyle(cell)
+
+    def read_into(self, ux_map: "DrawioUxMap") -> None:
+        """Add to ux_map the content type or the nav component this note draws, a nav component reaching each screen of
+        ux_map whose identity the note keeps."""
         if self.listed(_CONTENT_TYPE):
             ux_map.content_types.append(ux_map.content_type_type.from_note(self, len(ux_map.content_types)))
         elif self.listed(_NAV_COMPONENT):
-            ux_map.nav_components.append(ux_map.nav_component_type.from_note(self, len(ux_map.nav_components), screens))
+            ux_map.nav_components.append(ux_map.nav_component_type.from_note(self, len(ux_map.nav_components), ux_map))
 
 
 class DrawioContentType(ContentType):
@@ -406,17 +410,20 @@ class DrawioNavComponent(NavComponent):
     """A nav component as the Site Map page draws it: a note of its name, its kind and the screens it reaches."""
 
     @classmethod
-    def from_note(cls, note: DrawnNote, index: int, screens: dict[str, Screen]) -> "DrawioNavComponent":
-        """The nav component note draws, reaching each screen it names that screens holds; a name of no screen on the
-        map reaches none."""
+    def from_note(cls, note: "SharedNote", index: int, ux_map: UxMap) -> "DrawioNavComponent":
+        """The nav component note draws, reaching each screen of ux_map whose identity the note keeps, in its order; an
+        identity no screen on the map carries reaches none, and the Destinations line the note shows, which a person
+        may retype, reaches nothing by the names it lists."""
         nav = cls(note.listed(_NAV_COMPONENT), index)
         nav.ux_type = note.listed(_NAV_KIND)
-        nav.destinations = [screens[name] for name in note.listed_each(_DESTINATIONS) if name in screens]
+        nav.destinations = [screen for identity in note.style.identities if identity for screen in ux_map.screens if screen.identity == identity]
         return nav
 
     def cli_record(self) -> Dict[str, Any]:
-        """This nav component in the drawio-ux command line's state."""
-        return {"name": self.name, "uxType": self.ux_type, "destinations": [screen.name for screen in self.destinations]}
+        """This nav component in the drawio-ux command line's state: the screens it reaches by name, as its note shows
+        them, and by identity, as the note keeps them."""
+        return {"name": self.name, "uxType": self.ux_type, "destinations": [screen.name for screen in self.destinations],
+                "destinationIds": [screen.identity for screen in self.destinations]}
 
 
 class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
@@ -469,11 +476,10 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
 
     def _read_shared(self, source: ET.Element) -> None:
         """Each content type and nav component the page draws beside the screens, in the order it draws them."""
-        screens = {screen.name: screen for screen in self.screens}
         for cell in source.iter("mxCell"):
             text = _plain_text(cell.get("value", "")).lower()
             if cell.get("vertex") == "1" and text.startswith((_CONTENT_TYPE, _NAV_COMPONENT)):
-                SharedNote(cell).read_into(self, screens)
+                SharedNote(cell).read_into(self)
 
     def _read_transitions(self, source: ET.Element, screens: dict[str, Screen]) -> None:
         """Each edge between two screens is a transition; an edge drawn both ways, `there / back`, is two."""

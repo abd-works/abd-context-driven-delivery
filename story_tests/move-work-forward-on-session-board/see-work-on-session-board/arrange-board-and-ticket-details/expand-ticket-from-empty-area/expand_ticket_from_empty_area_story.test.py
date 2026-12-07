@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Expand Ticket From Empty Area
 # Actor: Person
-with story("Expand Ticket From Empty Area"):
-    with scenario("Expand one ticket's card at a time"):
+with story("Expand Ticket From Empty Area"):  # id:st-f19mul
+    with scenario("Expand one ticket's card at a time"):  # id:sc-slsaat
         # Evidence: observed: tile-client.spec 'Expand Ticket' — 'should open with its tiles only, each opening its own action bar', 'should expand only one card at a time'; story-actions.spec 'should expand only one card at a time'.
         with given("the card of the [ticket](../../../../.context/kanban-model.md#ticket--card) checkout-flow is expanded over the board"):
             pass
@@ -22,7 +22,7 @@ with story("Expand Ticket From Empty Area"):
             pass
         with and_("checkout-flow's card is closed"):
             pass
-    with scenario("Open a card on the fidelity of a pressed segment"):
+    with scenario("Open a card on the fidelity of a pressed segment"):  # id:sc-jc52kg
         # Evidence: observed: tile-client.spec 'with a segment pressed' — 'should open the card', 'should open the tile of that fidelity'; story-actions.spec 'should open a card on the fidelity of a pressed segment'.
         with given("billing-report's card shows a segment for the story_map [fidelity](../../../../.context/kanban-model.md#fidelityguidance)"):
             pass

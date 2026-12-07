@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Split Ticket Into Child Tickets
 # Actor: Person
-with story("Split Ticket Into Child Tickets"):
-    with scenario("Ask the chat to split a ticket into child tickets"):
+with story("Split Ticket Into Child Tickets"):  # id:st-q799sy
+    with scenario("Ask the chat to split a ticket into child tickets"):  # id:sc-kvwk39
         # Evidence: observed: ticket-client.tsx fillSplit and ticket-card-view.tsx SplitActionView; kanban_tools_spec 'that opens a ticket split from another' — 'should name the ticket it was split from'; ticket-client.spec 'should name a split ticket by its parent'. No spec presses Split.
         with given("checkout-flow is the active [ticket](../../../.context/kanban-model.md#ticket--card) and a chat is connected"):
             pass
@@ -28,7 +28,7 @@ with story("Split Ticket Into Child Tickets"):
             pass
         with and_("its details read enter-card-details · story of checkout-flow"):
             pass
-    with scenario("Keep Split off where nothing can take the prompt"):
+    with scenario("Keep Split off where nothing can take the prompt"):  # id:sc-6i94ox
         # Evidence: observed: ticket-card-view.tsx useCannotFill; tests/board-surface.spec.ts 'with no chat connected'.
         with given("checkout-flow is the active [ticket](../../../.context/kanban-model.md#ticket--card)"):
             pass
@@ -39,7 +39,7 @@ with story("Split Ticket Into Child Tickets"):
             pass
         with then("Split is off"):
             pass
-    with scenario("Keep Split off on a closed ticket"):
+    with scenario("Keep Split off on a closed ticket"):  # id:sc-bgg6ux
         # Evidence: observed: ticket-card-view.tsx useCannotFill turns Split off on a closed ticket.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) browse-pets is closed in Complete"):
             pass
@@ -48,7 +48,7 @@ with story("Split Ticket Into Child Tickets"):
             pass
         with then("Split is off"):
             pass
-    with scenario("Keep Split off on a locked ticket"):
+    with scenario("Keep Split off on a locked ticket"):  # id:sc-mofr2h
         # Evidence: observed: ticket-card-view.tsx useCannotFill turns Split off on a locked ticket.
         with given("Active session only is on"):
             pass

@@ -23,8 +23,8 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Tick Off Prompt Step
 # Actor: Agent
-with story("Tick Off Prompt Step"):
-    with scenario("Mark one step done"):
+with story("Tick Off Prompt Step"):  # id:st-dumbgo
+    with scenario("Mark one step done"):  # id:sc-am27lg
         with given("WRITE_THE_SCENARIOS has three steps, none done"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), three_steps_pending())
@@ -34,7 +34,7 @@ with story("Tick Off Prompt Step"):
         with then("the queue answers WRITE_THE_SCENARIOS with READ_THE_EPIC done and the other two not done"):
             expected = steps((READ_THE_EPIC, "done"), (WRITE_THE_STORIES, "pending"), (VALIDATE_THE_SCENARIOS, "pending"))
             expect(steps_of(self.answered, WRITE_THE_SCENARIOS)).to(equal(expected))
-    with scenario("Leave the prompt on the queue once every step is done"):
+    with scenario("Leave the prompt on the queue once every step is done"):  # id:sc-0gd7zi
         with given("WRITE_THE_SCENARIOS has three steps, two of them done"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             planned = steps((READ_THE_EPIC, "done"), (WRITE_THE_STORIES, "done"), (VALIDATE_THE_SCENARIOS, "pending"))
@@ -45,7 +45,7 @@ with story("Tick Off Prompt Step"):
             expect([step["state"] for step in steps_of(self.answered, WRITE_THE_SCENARIOS)]).to(equal(["done", "done", "done"]))
         with and_("WRITE_THE_SCENARIOS stays on the queue until the agent marks it done"):
             expect([prompt.text for prompt in self.answered.prompts]).to(equal([WRITE_THE_SCENARIOS]))
-    with scenario("Refuse a step the prompt does not have"):
+    with scenario("Refuse a step the prompt does not have"):  # id:sc-xcq6xx
         with given("WRITE_THE_SCENARIOS has three steps"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), three_steps_pending())

@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks, step_address
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
@@ -58,8 +57,7 @@ class UxGraphSlice:
         them, as the graph's JSON writes them."""
         nodes = [node for node in self.part.nodes() if node.source is not None and node.source.file == file]
         ids = {node.node_id for node in nodes}
-        tree = StoryTree.of_graph(self.graph)
-        edges = [self._addressed(edge, tree) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
+        edges = [self._addressed(edge) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
         edges += [edge for edge in self.links_of(file).stale_edges if edge["parent"] in ids]
         return {
             "version": SAVED_SHAPE_VERSION,
@@ -88,11 +86,11 @@ class UxGraphSlice:
         return SliceLinks.of_file(self.graph, file)
 
     @staticmethod
-    def _addressed(edge, tree: StoryTree | None) -> dict:
-        """edge as the slice writes it: a ``showsSteps`` edge with where its step is now (*step_address*)."""
+    def _addressed(edge) -> dict:
+        """edge as the slice writes it: a ``showsSteps`` edge with the identity its step carries (*step_address*)."""
         record = edge.saved.record
         if edge.type.kind == "showsSteps":
-            record["facts"] = {**record.get("facts", {}), **step_address(edge.child, tree)}
+            record["facts"] = {**record.get("facts", {}), **step_address(edge.child)}
             if not record["facts"]:
                 del record["facts"]
         return record
@@ -236,12 +234,11 @@ class FollowedMap:
         for edge in self.graph.edges.from_parent("showsSteps", node):
             state = json.loads(edge.facts["state"][0]) if "state" in edge.facts else None
             examples = json.loads(edge.facts["example_states"][0]) if "example_states" in edge.facts else {}
-            rows = {row.name: kept for row_id, kept in examples.items() for row in [self.graph.node(row_id)] if row is not None}
-            served.show_step(edge.child, state, rows)
+            served.show_step(edge.child, state, examples)
 
     def _made[Made: Node](self, node_type: type[Made], node: Node, order: int) -> Made:
         made = node_type(node.name, order)
-        made.identity = node.identity
+        made.identity, made.node_id = node.identity, node.node_id
         return made
 
     def _children(self, kind: str, node: Node) -> list[Node]:

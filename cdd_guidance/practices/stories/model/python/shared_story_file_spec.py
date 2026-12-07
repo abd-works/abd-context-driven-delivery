@@ -24,12 +24,13 @@ class SessionSeed:
 
 CHECKOUT_FLOW = SessionSeed("checkout-flow", "Checkout flow")
 CHECKOUT_FLOW_TEXT = "Pay for the basket."
+BILLING_REPORT = SessionSeed("billing-report", "Billing report")
 '''
 
 _SHARED = '''\
 """Edit Ticket Text. Map: story-map.md."""
 
-from shop.shop_examples import CHECKOUT_FLOW, CHECKOUT_FLOW_TEXT
+from shop.shop_examples import BILLING_REPORT, CHECKOUT_FLOW, CHECKOUT_FLOW_TEXT
 
 shared_stories = SharedStories("Maintain Tickets")
 
@@ -54,7 +55,7 @@ def _(s):
 
     @s.and_("its card is open")
     def _(world):
-        pass
+        pass  # BILLING_REPORT is named here, never read
 '''
 
 _MAP = """\
@@ -110,6 +111,9 @@ with description("a Python shared story file"):
 
         with it("should take each fixture the scenario names as an example with its fields"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].cells()).to(equal({"group": "SessionSeed", "name": "checkout-flow", "title": "Checkout flow"}))
+
+        with it("should take only the fixtures its code reads, not one a comment names"):
+            expect(list(self.scenario.examples)).to(equal(["CHECKOUT_FLOW", "CHECKOUT_FLOW_TEXT"]))
 
         with it("should give an example the members read off it"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].fixture_facts["source_reads"]).to(equal(["name"]))

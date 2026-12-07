@@ -27,8 +27,8 @@ from story_test import and_, but_, given, scenario, story, then, when
 
 # Story: Set Steps Of Queued Prompt
 # Actor: Agent
-with story("Set Steps Of Queued Prompt"):
-    with scenario("Give a queued prompt its steps"):
+with story("Set Steps Of Queued Prompt"):  # id:st-7a2bhd
+    with scenario("Give a queued prompt its steps"):  # id:sc-vz9x8e
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, then RUN_THE_UNIT_TIER"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS, RUN_THE_UNIT_TIER)
         with but_("WRITE_THE_SCENARIOS has no steps"):
@@ -40,7 +40,7 @@ with story("Set Steps Of Queued Prompt"):
             expect(steps_of(self.answered, WRITE_THE_SCENARIOS)).to(equal(three_steps_pending()))
         with and_("RUN_THE_UNIT_TIER still has no steps"):
             expect(steps_of(self.answered, RUN_THE_UNIT_TIER)).to(equal([]))
-    with scenario("Keep each step's state as given"):
+    with scenario("Keep each step's state as given"):  # id:sc-s89y44
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the agent sets the steps of WRITE_THE_SCENARIOS to READ_THE_EPIC done, WRITE_THE_STORIES in progress, VALIDATE_THE_SCENARIOS pending"):
@@ -48,7 +48,7 @@ with story("Set Steps Of Queued Prompt"):
             self.answered = self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), self.planned)
         with then("the queue answers WRITE_THE_SCENARIOS with READ_THE_EPIC done, WRITE_THE_STORIES in progress and VALIDATE_THE_SCENARIOS pending"):
             expect(steps_of(self.answered, WRITE_THE_SCENARIOS)).to(equal(self.planned))
-    with scenario("Replace the steps a prompt had"):
+    with scenario("Replace the steps a prompt had"):  # id:sc-2h7jro
         with given("WRITE_THE_SCENARIOS has the steps READ_THE_EPIC, WRITE_THE_STORIES, VALIDATE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), three_steps_pending())
@@ -57,7 +57,7 @@ with story("Set Steps Of Queued Prompt"):
             self.answered = self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), self.planned)
         with then("the queue answers WRITE_THE_SCENARIOS with only READ_THE_EPIC done and VALIDATE_THE_SCENARIOS pending"):
             expect(steps_of(self.answered, WRITE_THE_SCENARIOS)).to(equal(self.planned))
-    with scenario("Refuse steps for a prompt the queue does not hold"):
+    with scenario("Refuse steps for a prompt the queue does not hold"):  # id:sc-ya8zqa
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with but_("it holds no prompt with id MISSING_PROMPT"):
@@ -68,14 +68,14 @@ with story("Set Steps Of Queued Prompt"):
             expect(self.setting).to(raise_error(PromptNotQueued, contain(f"no prompt {MISSING_PROMPT!r} is on the queue")))
         with and_("the queue still holds WRITE_THE_SCENARIOS with no steps"):
             expect(steps_of(self.queue, WRITE_THE_SCENARIOS)).to(equal([]))
-    with scenario("Leave out a step whose text is only spaces"):
+    with scenario("Leave out a step whose text is only spaces"):  # id:sc-o78vg8
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the agent sets the steps of WRITE_THE_SCENARIOS to READ_THE_EPIC done and a step of only spaces, pending"):
             self.answered = self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), steps((READ_THE_EPIC, "done"), ("   ", "pending")))
         with then("the queue answers WRITE_THE_SCENARIOS with only READ_THE_EPIC done"):
             expect(steps_of(self.answered, WRITE_THE_SCENARIOS)).to(equal(steps((READ_THE_EPIC, "done"))))
-    with scenario("Refuse a state a step does not have"):
+    with scenario("Refuse a state a step does not have"):  # id:sc-j7zo5y
         with given("WRITE_THE_SCENARIOS has the step READ_THE_EPIC done"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), steps((READ_THE_EPIC, "done")))

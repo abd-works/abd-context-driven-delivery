@@ -55,7 +55,7 @@ def _drawn_tree() -> tuple:
         graph = Graph()
         graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
         canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))
-        ux_map = JsonUxMap().parse(json.loads((root / "ux" / "ux.json").read_text(encoding="utf-8")))
+        ux_map = canvas.ux_map()
         # pml-web's published version carried each screen's screenshot, which the explorer's step groups show.
         version = CanvasVersions.in_practice_root(root / "ux").working()
         for screen in ux_map.screens:

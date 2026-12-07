@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Protect Work When Closing Session
 # Actor: Board App
-with story("Protect Work When Closing Session"):
-    with scenario("Offer to commit a branch open in its worktree"):
+with story("Protect Work When Closing Session"):  # id:st-bo1g2k
+    with scenario("Offer to commit a branch open in its worktree"):  # id:sc-1ko6k7
         # Evidence: observed: e2e-report B3 — the close dialog said "branch none yet" for a ticket whose branch exists in a worktree, and labelled the choices with the ticket title.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card), its branch open in its own worktree"):
             pass
@@ -20,7 +20,7 @@ with story("Protect Work When Closing Session"):
             pass
         with then("the close dialog offers a handoff, and to commit and push checkout-flow"):
             pass
-    with scenario("Leave what the repository's own folder holds uncommitted out of the close"):
+    with scenario("Leave what the repository's own folder holds uncommitted out of the close"):  # id:sc-3bvxdw
         # Evidence: tested by heavy: space/kanban/ticket_work_heavy_spec.py 'that a ticket is closed with its branch merged while the clone's own folder holds an edit nobody committed'.
         with given("checkout-flow is open in its own worktree, with work in it"):
             pass
@@ -37,7 +37,7 @@ with story("Protect Work When Closing Session"):
             pass
         with and_("that edit is still uncommitted in the repository's own folder"):
             pass
-    with scenario("Keep the ticket open when its branch does not merge into main"):
+    with scenario("Keep the ticket open when its branch does not merge into main"):  # id:sc-98i3hm
         # Evidence: tested by heavy: space/kanban/ticket_work_heavy_spec.py 'that a ticket is closed with its branch merged into a main it conflicts with'.
         with given("checkout-flow is open in its own worktree"):
             pass
@@ -56,7 +56,7 @@ with story("Protect Work When Closing Session"):
             pass
         with and_("checkout-flow stays In progress in Discovery"):
             pass
-    with scenario("Refuse to call a ticket closed while a program holds its worktree open"):
+    with scenario("Refuse to call a ticket closed while a program holds its worktree open"):  # id:sc-p9sjiy
         # Evidence: tested by heavy, Windows: space/repo/worktree_heavy_spec.py 'whose folder a running program holds open'.
         with given("checkout-flow is open in its own worktree"):
             pass

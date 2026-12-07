@@ -285,7 +285,7 @@ with description("a story explorer that a screen moves") as self:
 
 with description("a story explorer whose steps link domain terms to their classes") as self:
     with before.all:
-        self.project = LinkedTermsProject()
+        self.project = LinkedTermsProject().relate_members()
         self.explorer = _with_graph(self.project.explorer(), self.project.graph_script())
 
     with after.all:
@@ -318,9 +318,13 @@ with description("a story explorer whose steps link domain terms to their classe
             box = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((part) => part.text).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
             expect(box).to(equal(["A cart holds the lines a Customer picks.", "+ add(line)"]))
 
-        with it("should draw a class the box's model names as a term naming that class's box"):
-            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[0].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
-            expect([tuple(part) for part in parts]).to(equal([("line", LINE_CARD)]))
+        with it("should draw the class a member's own type edge names as a term naming that class's box"):
+            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
+            expect([tuple(part) for part in parts]).to(equal([("Line", LINE_CARD)]))
+
+        with it("should draw a class a member's line only says, with no edge of the member's own, as plain words"):
+            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return box.sections[0].members[0].parts.concat(box.language).filter((part) => part.isTerm).length;")
+            expect(parts).to(equal(0))
 
     with context("that a reader clicks one term, then another"):
         with it("should open the second term's box to the right of the first"):
@@ -441,7 +445,7 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals(); return [shown.scopedOnly, boxes()[0].sections.map((s) => s.members.length)];")
             expect(shown).to(equal([False, [2]]))
 
-        with it("should show the members the picked step names in its realization or as a column of the examples it shows, once switched on"):
+        with it("should show the members the picked step invokes and those the examples it shows read, once switched on"):
             shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
             expect(shown).to(equal([["+ add(line)", "+ << composition >> lines: Line[]"]]))
 
@@ -449,7 +453,7 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
             expect(shown).to(equal([0, True, "No member of Line used in this step"]))
 
-        with it("should show a member a column of the picked step's examples names, as the cart examples' lines name Cart's lines"):
+        with it("should show a member the picked step's examples read, as the cart examples read Cart's lines"):
             shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
             expect(shown).to(equal([["+ << composition >> lines: Line[]"]]))
 

@@ -16,7 +16,6 @@ from pathlib import Path
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
-from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.graph.graph import Graph
 
 CART_LANGUAGE = "A cart holds the lines a Customer picks."
@@ -32,6 +31,8 @@ CART_CARD = "ddd:EntityRoot:.context/domain-model.md:Cart"
 LINE_CARD = "ddd:Entity:.context/domain-model.md:Line"
 # The id of Cart's operation add, which a spec has a step invoke.
 ADD_OPERATION = "ddd:Operation:.context/domain-model.md:add:Cart"
+# The id of Cart's property lines, typed by Line, which a spec has the cart examples read.
+LINES_PROPERTY = "ddd:Property:.context/domain-model.md:lines:Cart"
 
 DOMAIN_MODEL = f"""# Domain Model - Plans
 
@@ -139,13 +140,26 @@ class LinkedTermsProject:
         self.graph = Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
 
+    def relate_members(self) -> "LinkedTermsProject":
+        """Record the edges to Cart's members that a reader of the model and of its realizations records, which the DDD
+        reader of a markdown model does not record yet: lines typed by Line (``hasType``), the When that fills the cart
+        invoking add (``invokes``), and the cart examples reading lines (``retrievedUsing``). Call it before the canvas is
+        drawn; this project."""
+        edges, node = self.graph.edges, self.graph.node
+        edges.relate("hasType", node(LINES_PROPERTY), node(LINE_CARD))
+        stories = self.graph.practices.named("stories").reading.in_graph
+        when = next(step for step in stories.nodes("When") if "fill the Cart" in step.name)
+        edges.relate("invokes", when, node(ADD_OPERATION))
+        for edge in edges.from_parent("demonstratedThrough", node(CART_CARD)):
+            edges.relate("retrievedUsing", edge.child, node(LINES_PROPERTY))
+        return self
+
     def remove(self) -> None:
         self._folder.cleanup()
 
     def canvas(self) -> ClaudeDesignStoryMap:
-        """The story canvas drawn from the graph, with the UX map read from ``ux/ux.json``."""
-        ux_map = JsonUxMap().parse(json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8")))
-        return GraphCanvas(self.graph, ux_map).canvas()
+        """The story canvas drawn from the graph, with the UX map the graph read from ``ux/ux.json``."""
+        return GraphCanvas.of_graph(self.graph).canvas()
 
     def explorer(self) -> str:
         """The explorer page: its screen shows Choose Plan and names none of its steps, so each action and its outcome is

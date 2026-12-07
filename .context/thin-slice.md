@@ -17,7 +17,7 @@ section: body
 
 ## Increments
 
-### Increment 0: Built
+### Increment 0: Built <!-- id:in-n8w61r -->
 
 **Outcome:** everything the framework, the CDD Kanban, the chat bar, the Files app and the Story UI do today.
 
@@ -355,7 +355,7 @@ section: body
 - *Link markdown steps to code through realizations*: a markdown When's realization links it to the model operations it names (`.sessions/_complete/link-markdown-steps-to-code-through-realizations/`)
 - *Nov 18 demo fixes*: board comments carry the fidelity's rules, the debug button stays in view, file links use the whole path, a plain folder offers only to create the git repository, the Files view opens without Bypass permissions, render saves beside its source, logs roll over at 4 MB, the bar's buttons ask for a skill in plain words, story maps take their shape from the sources, a whiteboard opens as a canvas, a new repository needs no reload, and a chat installs CDD when its folder lacks it
 
-### Increment 1: Judge And Fix Work From Chat Bar And Board
+### Increment 1: Judge And Fix Work From Chat Bar And Board <!-- id:in-p4xtzl -->
 
 **Outcome:** generate refreshes the knowledge graph and judges the rules itself, Fix is an action of its own on a rule, a file or every violation, Validate runs on its own only as a slash command, and the chat bar opens the active ticket's card and tiles in a side panel.
 
@@ -369,7 +369,7 @@ section: body
 - *Validate Fidelity On Demand*
 - *Open Board Side Panel From Chat Bar* (partly built: the chat bar opens the whole board, not the ticket's card and tiles)
 
-### Increment 2: Sync Design Canvas With Production
+### Increment 2: Sync Design Canvas With Production <!-- id:in-g5zrku -->
 
 **Outcome:** a design canvas shows production as it is: every file is proven against the product repo by hash, styles and assets come from one pinned Design System package, each screen mounts the real view, hosted edits come back before the next version, and a screen being redesigned is detached and marked diverged until its change reaches production.
 
@@ -428,7 +428,7 @@ section: body
 - *Keep Each Screen's Own Stylesheets* (built in the design canvas explorer only, not in the Story UI)
 - *Invoke Story Explorer In Session Context*
 
-### Increment 3: Customize Board Workflow
+### Increment 3: Customize Board Workflow <!-- id:in-726lmx -->
 
 **Outcome:** a team shapes the board's stages, policies, steps and test strategy to its own way of working.
 
@@ -460,7 +460,7 @@ section: body
 - *Choose Testing Strategy*
 - *Toggle Sub Agents*
 
-### Increment 4: Enter Commands Faster
+### Increment 4: Enter Commands Faster <!-- id:in-v1ze5j -->
 
 **Outcome:** a person types a CDD command with the actions, practices, fidelities and formats offered as they go, and the chat proposes the next command and captures handoffs, corrections and decisions.
 
@@ -479,7 +479,7 @@ section: body
 - *Offer Correction Log Entry*
 - *Offer Decision Record*
 
-### Increment 5: Author Story Maps
+### Increment 5: Author Story Maps <!-- id:in-3jot1m -->
 
 **Outcome:** the Story UI editor gets its own remaining stories: dashboard, nested lanes, the node inspector, save history, real-time sessions and AI story changes.
 
@@ -498,7 +498,7 @@ section: body
 - *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
 - *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
 
-### Increment 6: Finish File Manager
+### Increment 6: Finish File Manager <!-- id:in-siqcyp -->
 
 **Outcome:** the Files app shows a session's generated work: files and folders or the graph, filtered like the files, opening and comparing several files, with comments sent to the chat.
 
@@ -513,7 +513,7 @@ section: body
 - *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
 - *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
 
-### Increment 7: Repair Guidance From Mistakes
+### Increment 7: Repair Guidance From Mistakes <!-- id:in-bo8hxe -->
 
 **Outcome:** a violation is traced back to the guidance that let it happen and that guidance is fixed, a mistake and its correction are captured as a regression example, and a failed example becomes a new named rule, so each error makes every later run better.
 
@@ -525,7 +525,7 @@ section: body
 - *Improve Guidance From Mistake*
 - *Add Rule From Failed Example*
 
-### Increment 8: Defect Fixing
+### Increment 8: Defect Fixing <!-- id:in-474qjq -->
 
 **Outcome:** the small fixes made on the release-1-2-fixes branch reach the 1.2 release: a whiteboard render ends with its board in Claude, each lane keeps its own mods, every chat loads the plugins of the approved lane, and the prompt queue holds only work, with its robots matching the chat's own background tasks.
 
@@ -540,7 +540,7 @@ section: body
 - *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
 - *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
 
-### Increment 9: Draw Linked Models On The Canvas
+### Increment 9: Draw Linked Models On The Canvas <!-- id:in-ec1vjm -->
 
 **Outcome:** from any story a person reaches its screen, its classes and its bounded context by clicking, and back, and every diagram matches its drawio layout.
 

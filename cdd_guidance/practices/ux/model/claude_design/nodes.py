@@ -146,10 +146,16 @@ class ClaudeDesignUxMap(UxMap):
         found: List[str] = []
         for screen in self.screens:
             if screen.prototype:
-                name = f"{self.folder}/{Path(screen.prototype).name}"
+                name = self.artboard_of(screen)
                 if name not in found:
                     found.append(name)
         return found
+
+    def artboard_of(self, screen: Screen) -> str:
+        """The artboard of screen's prototype on the canvas: the whole path its ``prototype`` fact writes, in the screens
+        folder (a prototype named without the folder is in it)."""
+        prototype = screen.prototype
+        return prototype if prototype.startswith(f"{self.folder}/") else f"{self.folder}/{prototype}"
 
     def names(self, files: Iterable[str] = ()) -> List[str]:
         """The prototypes the screens name, then any other screen artboard already in the folder (*files*)."""

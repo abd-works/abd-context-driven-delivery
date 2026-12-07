@@ -230,13 +230,15 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
     story_map = story_map or _story_map()
     version = CanvasVersions(root).start_next()
     project = version.folder / "project"
-    for name, text in GraphCanvas.of(story_map, ux_map or _ux_map()).files().items():
+    # The walk is handed the story map drawn from the graph, as a render hands it, whose scenarios carry their nodes' ids.
+    drawn = GraphCanvas.of(story_map, ux_map or _ux_map()).canvas()
+    for name, text in drawn.files().items():
         (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
         (version.folder / name).write_text(text, encoding="utf-8")
     (project / "shop.js").write_text(_SHOP_JS, encoding="utf-8")
     (project / "fixtures.js").write_text(_FIXTURES_JS, encoding="utf-8")
     (project / "screens" / "cart.dc.html").write_text(artboard or _artboard(logic), encoding="utf-8")
-    return StoryCanvasWalk(version).walk(story_map, beside)
+    return StoryCanvasWalk(version).walk(drawn, beside)
 
 
 with description("a walk of a story canvas's screens") as self:

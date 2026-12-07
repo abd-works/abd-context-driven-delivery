@@ -469,14 +469,18 @@ The class card each term a step names a class by opens, read from the knowledge 
 ------
 + MEMBER_EDGES = (participants, owns)
 + ASSOCIATION_EDGES = (dependsOn, associates)
++ MEMBER_TYPE_EDGES = (hasType, returnType)
++ USED_EDGES = (invokes, retrievedUsing)
 ----
 + read(steps: Iterable[Node]): ClassCards
 + key_of(class_node: Node): str
 + classes(): list[Node]
 + links_of(step: Node): list[list[str]]
-	// each term text says as a whole word, longest first, with its card key
+	// each term the step's own names edges keep, with its card key
++ used_by(node: Node): list[str]
+	// the node ids of the members a step's or example's own invokes and retrievedUsing edges reach
 + shown(): dict[str, dict]
-	// each card once, by its key
+	// each card once, by its key; each member with its id, line, set-in lines, and the classes its own type edges name (l)
 
 ## ExampleTables
 
@@ -485,7 +489,7 @@ The examples a story explorer class box shows (`claude_design/example_tables.py`
 + ExampleTables(cards: ClassCards)
 ------
 + rows: dict[str, list[dict]]
-	// each class's rows by its card key: table title (t), columns (c), values (v), name (n)
+	// each class's rows by its card key: table title (t), columns (c), values (v), name (n), the members its example reads (u), the classes its table's headings link (h)
 ----
 + named_by(steps: Iterable[Node]): dict[str, list[int]]
 	// the rows of the examples steps observe, by class, at their places

@@ -98,7 +98,7 @@ class ServesStories(UxNode):
                   example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
         """A step this node serves: the Step, or its key ``Story › Scenario › Step``, with the state the node is in for
         the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
-        its own, by the row's name."""
+        its own, by the row's node id."""
         self.show("Step", step, state, example_states)
 
     @property
@@ -318,11 +318,11 @@ class Screen(ServesStories):
 
 
 def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
-    """How a record names a screen it links to, the Screen or its node on the graph: by its identity, or by its name
-    while it carries none; none for no screen."""
+    """How a record names a screen it links to, the Screen or its node on the graph: by its identity, the one way a link
+    reaches a screen; none for no screen."""
     if screen is None:
         return None
-    return {"identity": screen.identity} if screen.identity else {"name": screen.name}
+    return {"identity": screen.identity}
 
 
 class UxComponent(UxNode):

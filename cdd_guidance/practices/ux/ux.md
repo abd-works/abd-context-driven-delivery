@@ -113,7 +113,7 @@ Rough screen index for a **partition** pass or first cut — screen names in dom
 Key rules: `tab-states-are-separate-screens` — each distinct tab or alternate state is its own screen entry; `screen-names-use-domain-terms` — name screens in user/domain language, never technical or chapter labels; `screen-story-budget` — one screen per coherent user goal.
 
 - Screens, layouts, named regions, transitions, nav components, content types.
-- Story names and domain terms attached as traces (from story/domain JS or sources).
+- Story names and domain terms attached as traces (from story/domain JS or sources). Write each domain term as a markdown link to its class's heading in the domain model, `[Book](../.context/domain-model.md#book-entity)`: the graph follows that link to the class, and a term written without one links to no class, though a class has its name.
 - Optional `ux-context.md` for invariants / notes not on the canvas.
 - No control types, no interaction JS, no brand.
 
