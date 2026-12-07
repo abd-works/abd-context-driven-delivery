@@ -32,7 +32,7 @@ _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 MODULE_FUNCTION_HOLDER = "_module"
 
 
-class UnreadableSource(ValueError):
+class UnreadableSource(ValueError):  # id:cl-unr3ad
     """A source file its language cannot read, such as Python that does not parse. Reading it as an empty or partial
     model would drop its classes from every check without saying so."""
 
