@@ -31,6 +31,7 @@ from harness.process.process import RunningProcess
 REPO = Path(__file__).resolve().parents[2]
 # A job whose processes all end when its last handle closes, and which lets none of them break away.
 _KILL_ON_JOB_CLOSE = 0x2000
+_BREAKAWAY_OK = 0x800
 _EXTENDED_LIMIT_INFORMATION = 9
 _CREATE_SUSPENDED = 0x4
 # How long the started process runs, how long the spec waits on it, and how fast a start must be.
@@ -77,14 +78,15 @@ class _ExtendedLimits(ctypes.Structure):
 
 
 class ChatJob:
-    """A Windows job like a chat's: it refuses breakaway, and closing it kills every process it holds."""
+    """A Windows job like a chat's: closing it kills every process it holds, and it refuses breakaway unless made
+    allowing it, as some chats' jobs do."""
 
-    def __init__(self) -> None:
+    def __init__(self, allows_breakaway: bool = False) -> None:
         self._kernel = ctypes.windll.kernel32
         self._kernel.CreateJobObjectW.restype = wintypes.HANDLE
         self.handle = self._kernel.CreateJobObjectW(None, None)
         limits = _ExtendedLimits()
-        limits.basic.flags = _KILL_ON_JOB_CLOSE
+        limits.basic.flags = _KILL_ON_JOB_CLOSE | (_BREAKAWAY_OK if allows_breakaway else 0)
         self._kernel.SetInformationJobObject(wintypes.HANDLE(self.handle), _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits))
 
     def starter(self) -> subprocess.Popen:
@@ -125,9 +127,9 @@ def _wait_for(done, seconds: float) -> bool:
 
 
 def _start_from_a_chat_job(launcher_folder: Path, folder: Path, command: list[str], cwd: Path | None = None,
-                           python: str | None = None) -> tuple[ChatJob, subprocess.Popen, dict]:
+                           python: str | None = None, allows_breakaway: bool = False) -> tuple[ChatJob, subprocess.Popen, dict]:
     """Start command from a starter inside a chat's job, in cwd (folder when none), its log and pid file in folder."""
-    job = ChatJob()
+    job = ChatJob(allows_breakaway)
     starter = job.starter()
     request = [str(launcher_folder), _TEST_TASK, python, str(folder / "server.log"), str(folder / "server.pid"), str(cwd or folder), command]
     starter.stdin.write(json.dumps(request) + "\n")
@@ -251,3 +253,33 @@ with description("a background start from a chat's job, through a launcher whose
     with it("should start it within the launcher's wait"):
         if self.windows:
             expect(self.answer["seconds"]).to(be_below(LAUNCHER_ANSWER_SECONDS))
+
+
+# A stable pin waited on Task Scheduler and left the lane with no server, where a start breaking away worked at once.
+with description("a background start from a chat's Windows job that allows breakaway") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            self.folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            command = [sys.executable, "-c", f"import time; time.sleep({_RUN_SECONDS})"]
+            self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command, allows_breakaway=True)
+            self.started = RunningProcess(self.answer.get("pid", 0))
+            self.inside_job = self.job.holds(self.started.pid) if self.started.alive else None
+            self.job.close()
+            self.starter.wait(_WAIT_SECONDS)
+
+    with after.all:
+        if self.windows:
+            LaunchedProcess("probe", self.folder / "server.pid").stop(_WAIT_SECONDS)
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should start the process itself, never asking Task Scheduler"):
+        if self.windows:
+            expect((self.launcher_folder / "task.xml").exists()).to(be_false)
+
+    with it("should start the process outside the chat's job"):
+        expect(not self.windows or self.inside_job is False).to(be_true)
+
+    with it("should keep the started process running after the job killed its starter"):
+        expect(not self.windows or self.started.alive).to(be_true)

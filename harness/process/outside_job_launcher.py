@@ -25,6 +25,9 @@ from pathlib import Path
 _WINDOWLESS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 # How long the launcher waits for another request before it exits, and how often it looks.
 LINGER_SECONDS = 2.0
+# How long one launcher serves at most, however many requests come, so none is ever left running; the next run of the
+# task serves what comes after.
+LIFETIME_SECONDS = 60.0
 _LOOK_SECONDS = 0.05
 REQUEST_SUFFIX = ".json"
 _CLAIMED_SUFFIX = ".claimed"
@@ -38,10 +41,10 @@ class Launcher:
         self.answers = folder / "answers"
 
     def serve(self) -> None:
-        """Serve every request until none has come for LINGER_SECONDS."""
+        """Serve every request until none has come for LINGER_SECONDS, and for LIFETIME_SECONDS at most."""
         self.answers.mkdir(parents=True, exist_ok=True)
-        idle_since = time.monotonic()
-        while time.monotonic() - idle_since < LINGER_SECONDS:
+        idle_since = started = time.monotonic()
+        while time.monotonic() - idle_since < LINGER_SECONDS and time.monotonic() - started < LIFETIME_SECONDS:
             if self._serve_waiting():
                 idle_since = time.monotonic()
             time.sleep(_LOOK_SECONDS)

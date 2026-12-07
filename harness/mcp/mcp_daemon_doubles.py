@@ -55,6 +55,10 @@ class StartedProcess(LaunchedProcess):
     def running(self) -> RecordingProcess | None:
         return self.named
 
+    def stop(self, wait_seconds: float) -> None:
+        if self.named is not None:
+            self.named.stop(wait_seconds)
+
 
 class PortStub:
     """The server's port, naming one holder and recording each time it was asked who holds it."""

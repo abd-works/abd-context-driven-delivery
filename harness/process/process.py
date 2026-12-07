@@ -18,6 +18,10 @@ from pathlib import Path
 _CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 # The access right that lets Windows open a process only to ask about it.
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+# PROCESS_BASIC_INFORMATION, as NtQueryInformationProcess answers it: six pointer-sized words, the last but one the
+# id of the process that started it.
+_BASIC_INFORMATION_WORDS = 6
+_PARENT_WORD = 5
 # The exit code Windows reports for a process that has not exited.
 _STILL_ACTIVE = 259
 # Windows counts a process's start in 100-nanosecond steps from the first day of 1601.
@@ -70,8 +74,10 @@ class _ListeningPorts:
         return {pid: sorted(ports) for pid, ports in heard.items()}
 
     def holder(self, port: int) -> RunningProcess | None:
-        """The process listening on port; none when no process does, or none this computer reports."""
-        return next((RunningProcess(pid) for pid, heard in self._listeners() if heard == port), None)
+        """The process listening on port; none when no process does, or none this computer reports. Windows' table can
+        name a process for a moment after it ended, so a process no longer running holds nothing."""
+        holder = next((RunningProcess(pid) for pid, heard in self._listeners() if heard == port), None)
+        return holder if holder is not None and holder.alive else None
 
     def _listeners(self) -> list[tuple[int, int]]:
         if sys.platform == "win32":
@@ -233,6 +239,35 @@ class RunningProcess:  # id:cl-faz5pq
         finally:
             kernel.CloseHandle(handle)
         return not answered or code.value == _STILL_ACTIVE
+
+    @property
+    def parent_pid(self) -> int:
+        """The id of the process that started this one, as the system keeps it; 0 when it is not known. A Python of a
+        virtual environment is a small program that starts the base Python as its child, which is the process that
+        does the work, such as holding a server's port."""
+        if self.pid <= 0:
+            return 0
+        if sys.platform == "win32":
+            return self._parent_on_windows()
+        try:
+            answer = subprocess.run(["ps", "-o", "ppid=", "-p", str(self.pid)], capture_output=True, text=True, check=False,
+                                    timeout=_START_QUERY_SECONDS).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            return 0
+        return int(answer) if answer.isdigit() else 0
+
+    def _parent_on_windows(self) -> int:
+        kernel = ctypes.windll.kernel32
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, self.pid)
+        if not handle:
+            return 0
+        basic = (ctypes.c_void_p * _BASIC_INFORMATION_WORDS)()
+        try:
+            asked = ctypes.windll.ntdll.NtQueryInformationProcess(ctypes.c_void_p(handle), 0, ctypes.byref(basic), ctypes.sizeof(basic), None)
+        finally:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+        return int(basic[_PARENT_WORD] or 0) if asked == 0 else 0
 
     @property
     def started_at(self) -> datetime | None:

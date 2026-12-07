@@ -15,6 +15,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
+from typing import NamedTuple
 from xml.sax.saxutils import escape as xml_escape
 
 from harness.process.process import BackgroundStart, PythonInterpreter, RunningProcess
@@ -23,9 +24,12 @@ from harness.process.process import BackgroundStart, PythonInterpreter, RunningP
 _LAUNCHER_SCRIPT = Path(__file__).resolve().parent / "outside_job_launcher.py"
 # The per-user scheduled task that runs the launcher, outside every Windows job.
 LAUNCHER_TASK_NAME = "CDD Launcher"
-# How long a start waits for the launcher's answer; it answers in well under a second once Task Scheduler runs it. A
-# start waits half of it, then makes the task again and runs it once more, in case the task was changed or broken.
-LAUNCHER_ANSWER_SECONDS = 10
+# How long a start waits for the launcher's answer: it answers in well under a second once Task Scheduler runs it, but a
+# busy Task Scheduler can take many seconds to run it. A start waits half of it, then makes the task again and runs it
+# once more, in case the task was changed or broken.
+LAUNCHER_ANSWER_SECONDS = 30
+# Windows' answer to a start breaking away from a job that refuses it: ERROR_ACCESS_DENIED.
+_ACCESS_DENIED = 5
 # The Windows known folder of the user's profile: the user's home folder whatever HOME or USERPROFILE says.
 _PROFILE_FOLDER_ID = "{5E6C858F-0E22-4760-9AFE-EA3317B67173}"
 # How long ``schtasks`` may take to create, run, or delete the task; it answers in a fraction of a second.
@@ -68,9 +72,9 @@ class PidFileUnreadable(Exception):
 
 
 class OutsideJobLauncher:  # id:cl-l4unch
-    """The per-user CDD launcher. A start from a process no Windows job holds is made here, with no console window. A
-    start from inside a job, as a chat's, which refuses to let its children break away and ends them with the chat,
-    writes a request into the launcher's folder, runs the launcher's scheduled task, and waits up to
+    """The per-user CDD launcher. A start is first made here, with no console window, breaking away from the Windows job
+    the starter is in. Where the job refuses, as a chat's can, which ends its children with the chat, the start writes
+    a request into the launcher's folder, runs the launcher's scheduled task, and waits up to
     ``LAUNCHER_ANSWER_SECONDS`` for the answer (``outside_job_launcher.py``). The task and the launcher's copy of that
     script are made by the installer or the first start, and made again when they differ from what this code makes."""
 
@@ -105,9 +109,13 @@ class OutsideJobLauncher:  # id:cl-l4unch
     def start(self, command: list[str], folder: Path, environment: dict[str, str], log_path: Path) -> RunningProcess:
         """Start command in folder with environment, outside every Windows job, its output appended to log_path, and
         answer the process started; raises *OutsideJobStartFailed* saying what failed and how to fix it."""
-        if not _CallerJob().holds_this_process:
-            return self._start_here(command, folder, environment, log_path)
-        _note(log_path, "inside a Windows job; the CDD launcher starts it outside every job")
+        started = self._start_here(command, folder, environment, log_path)
+        if started is not None:
+            return started
+        _note(log_path, "the Windows job refused breakaway; the CDD launcher starts it outside every job")
+        return self._start_through_task(command, folder, environment, log_path)
+
+    def _start_through_task(self, command: list[str], folder: Path, environment: dict[str, str], log_path: Path) -> RunningProcess:
         self.ensure()
         request = self._request(command, folder, environment, log_path)
         self._run_task(command)
@@ -122,13 +130,18 @@ class OutsideJobLauncher:  # id:cl-l4unch
             raise OutsideJobStartFailed(command, f"the launcher could not start it in {folder}: {answer.get('error')}")
         return RunningProcess(int(answer["pid"]))
 
-    def _start_here(self, command: list[str], folder: Path, environment: dict[str, str], log_path: Path) -> RunningProcess:
+    def _start_here(self, command: list[str], folder: Path, environment: dict[str, str], log_path: Path) -> RunningProcess | None:
+        """The process started here, breaking away from the starter's job; none when the job refuses breakaway."""
         background = BackgroundStart()
         try:
             with open(log_path, "a", encoding="utf-8") as log:
                 started = subprocess.Popen(command, cwd=str(folder), env=environment, stdin=subprocess.DEVNULL, stdout=log,
                                            stderr=subprocess.STDOUT, creationflags=background.creationflags,
                                            startupinfo=background.startupinfo, close_fds=True)
+        except PermissionError as refused:
+            if getattr(refused, "winerror", None) == _ACCESS_DENIED:
+                return None
+            raise OutsideJobStartFailed(command, f"it could not be started in {folder}: {refused}") from refused
         except OSError as refused:
             raise OutsideJobStartFailed(command, f"it could not be started in {folder}: {refused}") from refused
         return RunningProcess(started.pid)
@@ -204,6 +217,15 @@ class OutsideJobLauncher:  # id:cl-l4unch
         return completed.returncode == 0
 
 
+class ProcessStart(NamedTuple):
+    """What a launched process was started with, so it can be started again the same way."""
+
+    command: list[str]
+    folder: Path
+    environment: dict[str, str]
+    log_path: Path
+
+
 class LaunchedProcess:  # id:cl-p1df1e
     """One process CDD keeps under a name, such as a lane's cdd server, started through the launcher and named in its
     own pid file by its id and the time it started, since the system gives an ended process's id to a later one. A
@@ -222,8 +244,22 @@ class LaunchedProcess:  # id:cl-p1df1e
         """Start command in folder with environment, its output appended to log_path, and keep the process started as
         this one's; raises *OutsideJobStartFailed* saying what failed and how to fix it."""
         started = self._launcher.start(command, folder, environment, log_path)
-        self._record(started)
+        self._record(started, ProcessStart(command, Path(folder), environment, Path(log_path)))
         return started
+
+    @property
+    def started_with(self) -> ProcessStart | None:
+        """What this one last started its process with, so a restart whose new code does not start can start the
+        process it replaced again; none when it started none."""
+        try:
+            fields = json.loads(self._pid_file.read_text(encoding="utf-8")).get("start")
+        except FileNotFoundError:
+            return None
+        except ValueError as unreadable:
+            raise PidFileUnreadable(self._pid_file, unreadable) from unreadable
+        if not fields:
+            return None
+        return ProcessStart(fields["command"], Path(fields["folder"]), fields["environment"], Path(fields["log_path"]))
 
     @property
     def running(self) -> RunningProcess | None:
@@ -240,37 +276,43 @@ class LaunchedProcess:  # id:cl-p1df1e
             return None
         return named
 
+    def owns(self, process: RunningProcess) -> bool:
+        """Whether process is the one this one started, or that one's child: a Python of a virtual environment starts
+        the base Python, which does the work, as its child."""
+        named = self.running
+        return named is not None and (process.pid == named.pid or process.parent_pid == named.pid)
+
     def stop(self, wait_seconds: float) -> None:
-        """End the process this one started, waiting up to wait_seconds for it, and forget it; raises
-        *ProcessNotStopped* when it keeps running."""
+        """End the process this one started and every process it started, waiting up to wait_seconds for it, and forget
+        it; raises *ProcessNotStopped* when it keeps running. Ending only the process named would leave the base Python
+        a virtual environment's Python started running on its own."""
         named = self.running
         if named is not None:
+            _end_tree(named, wait_seconds)
             named.stop(wait_seconds)
         self._pid_file.unlink(missing_ok=True)
 
-    def _record(self, process: RunningProcess) -> None:
+    def _record(self, process: RunningProcess, start: ProcessStart) -> None:
         started = process.started_at
-        fields = {"name": self.name, "pid": process.pid, "started_at": started.isoformat() if started else None}
+        fields = {"name": self.name, "pid": process.pid, "started_at": started.isoformat() if started else None,
+                  "start": {"command": start.command, "folder": str(start.folder), "environment": start.environment,
+                            "log_path": str(start.log_path)}}
         self._pid_file.parent.mkdir(parents=True, exist_ok=True)
         writing = self._pid_file.with_name(f"{self._pid_file.name}.writing")
         writing.write_text(json.dumps(fields), encoding="utf-8")
         writing.replace(self._pid_file)
 
 
-class _CallerJob:
-    """The Windows job, if any, holding this process. A chat runs inside one that refuses to let its children break
-    away and ends them all when the chat ends; a nested job can even accept a breakaway and still hold the child in the
-    job above it. So a start from inside any job goes through the launcher's task."""
-
-    @property
-    def holds_this_process(self) -> bool:
-        if sys.platform != "win32":
-            return False
-        inside = ctypes.c_int(0)
-        kernel = ctypes.windll.kernel32
-        kernel.GetCurrentProcess.restype = ctypes.c_void_p
-        kernel.IsProcessInJob(ctypes.c_void_p(kernel.GetCurrentProcess()), None, ctypes.byref(inside))
-        return bool(inside.value)
+def _end_tree(process: RunningProcess, wait_seconds: float) -> None:
+    """End process and the processes it started, on Windows; elsewhere its stop alone ends it."""
+    if sys.platform != "win32":
+        return
+    try:
+        subprocess.run(["taskkill.exe", "/T", "/F", "/PID", str(process.pid)], capture_output=True, check=False,
+                       timeout=wait_seconds, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        # The stop that follows waits for the process itself and raises ProcessNotStopped when it is still running.
+        return
 
 
 def _profile_folder() -> Path:

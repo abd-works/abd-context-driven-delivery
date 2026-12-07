@@ -54,6 +54,10 @@ class _Started(LaunchedProcess):
     def running(self) -> RunningProcess | None:
         return self.named
 
+    def stop(self, wait_seconds: float) -> None:
+        if self.named is not None:
+            self.named.stop(wait_seconds)
+
 
 class _Daemon(ServerDaemon):
     """A server that answers once it was started, when it starts at all; one that never does is waited for not at all."""
