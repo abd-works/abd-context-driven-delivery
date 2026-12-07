@@ -33,7 +33,7 @@ type Engine = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 /** A chat in auto mode, its health panel showing the Files app running: Claude Desktop refuses every call the plugin
  * makes to the browser pane, the cdd server answers app.open with the Files app, and a prompt the bar submits reaches
  * the chat, or is dropped with dropReason. Answers what the chat was asked and the failure lines shown. */
-function chatInAutoMode(on: TestOn, dropReason?: string) {
+function chatInAutoMode(on: TestOn, dropReason?: string, opened: typeof FILES_APP = FILES_APP) {
   const asked: string[] = []
   const stored: Record<string, { value: unknown; version: number }> = { 'cdd-board:serverHealth': { value: HEALTH, version: 1 } }
   const keyOf = (e: unknown) => {
@@ -45,7 +45,7 @@ function chatInAutoMode(on: TestOn, dropReason?: string) {
   on('mcp.call', (_, e) => {
     const { server, tool } = e as { server: string; tool: string }
     if (server === 'Claude_Browser') return { deny: AUTO_MODE_REASON }
-    if (tool === 'app.open') return { value: { content: [{ type: 'text', text: JSON.stringify(FILES_APP) }], isError: false } }
+    if (tool === 'app.open') return { value: { content: [{ type: 'text', text: JSON.stringify(opened) }], isError: false } }
     return { deny: 'no MCP server cdd' }
   })
   on('tool.list', () => ({ value: [] }))
@@ -82,6 +82,16 @@ test('a page refused in auto mode tells the person to choose Bypass permissions 
 // Desktop refuses only the plugin's own call; the same call made by Claude runs in auto mode.
 test('a page refused in auto mode is handed to Claude to open in the browser pane', async ($, on) => {
   const { asked } = chatInAutoMode(on)
+
+  await pressFiles($)
+
+  expect(asked).toEqual([askedToOpen(`${FILES_APP.url}?project=C%3A%2Fwork&chat=chat-1`)])
+})
+
+// app.open answers a link naming the chat that called and its project, so a page an agent opens sends its failures to
+// that chat; the bar sets both again in its own link, which names each once.
+test('a page app.open answered naming the chat and project is opened naming each once', async ($, on) => {
+  const { asked } = chatInAutoMode(on, undefined, { ...FILES_APP, url: `${FILES_APP.url}?project=C%3A%2Fwork&chat=chat-1` })
 
   await pressFiles($)
 

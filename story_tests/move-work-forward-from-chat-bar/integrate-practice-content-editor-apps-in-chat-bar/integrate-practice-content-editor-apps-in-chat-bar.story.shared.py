@@ -72,7 +72,8 @@ def press_readies_by_status(story: str, example: AppExample, name: str, status: 
 
         @s.and_(f"the side panel shows it at its url, on its page {example.page}")
         def _(world):
-            expect(world.opened["url"]).to(equal(world.app.url))
+            # The link app.open answers also names the project and the chat that opened it, which the chat bar sets again.
+            expect(world.opened["url"].split("?")[0]).to(equal(world.app.url))
 
         @s.and_(f"the app status row reads {example.label} running on its port")
         def _(world):

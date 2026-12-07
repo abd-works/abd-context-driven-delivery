@@ -22,7 +22,7 @@ One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and th
 + register(): App
 + registered(): list[App]
 + load(app: str, project: Path | str): App
-+ open(): App
++ open(call: ToolCall): App
 + install(): App
 ---<<raises>>--> AppNotRegistered
 ---<<raises>>--> AppNotStarted
