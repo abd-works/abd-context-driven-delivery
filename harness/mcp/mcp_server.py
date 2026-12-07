@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ToolsetReference, names_alike
 from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
-from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
 from harness.installation.ide_layout import IdeLayout
@@ -497,12 +497,20 @@ class ProjectToolsets:  # id:cl-8qpuah
     def restarted(self) -> ProjectToolsets:
         """A new server with the same toolsets, on the code as it is now. Every module from this checkout is imported
         again, this one included, because a toolset enrolled by the old loader would keep the old classes; so is every
-        project's own guidelines folder, whose modules live outside the checkout."""
+        project's own guidelines folder, whose modules live outside the checkout.
+
+        A call made before the restart, such as one a chat sent while it ran and the host held until it was done, is a
+        ``ToolCall`` of the code imported before it and opens its session through that code's ``SESSION_OPENING``. That
+        opening now finds its sessions through the one imported again, so the call works on a session the new code made,
+        whose practices are of the classes the restarted tools know, and no session of the old classes is kept."""
         PROJECT_GUIDELINES.forget_imports()
         self._forget_checkout_modules()
         fresh = importlib.import_module(__name__)
         server = fresh.ProjectToolsets(repo=self.repo, project=self.project)
         server.start([fresh.ToolsetReference.parsed(str(reference)) for reference in self._toolsets])
+        # A server whose repo is not the checkout holding the framework imports nothing of it again: the opening is the same.
+        if fresh.SESSION_OPENING is not SESSION_OPENING:
+            SESSION_OPENING.open_with(fresh.SESSION_OPENING)
         return server
 
     def _forget_checkout_modules(self) -> None:
