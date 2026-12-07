@@ -96,3 +96,33 @@ with description("a bounded context map written from the template"):
 
         with it("should draw no context for the Map format explanation"):
             expect("Map format" in self.board).to(equal(False))
+
+
+# The same map, its integration linking the heading of the aggregate it reaches.
+_LINKED_MAP = _MAP.replace("  - → Telephony · Call (by CallSid)", "  - → [Telephony · Call](#call) (by CallSid)")
+
+
+def _reached(text: str) -> list:
+    """The context and aggregate each integration of the map's first aggregate reaches, none for one it reaches no
+    aggregate by."""
+    read = MarkdownBoundedContextMap().parse(text)
+    reached = (read.aggregate_reached_by(item) for item in read.contexts[0].aggregates[0].integrations)
+    return [(aggregate.parent.name, aggregate.name) if aggregate is not None else None for aggregate in reached]
+
+
+with description("an integration a bounded context map writes"):
+    with context("naming the aggregate it reaches in plain words"):
+        with it("should reach no aggregate, since words name no heading"):
+            expect(_reached(_MAP)).to(equal([None]))
+
+    with context("linking the heading of the aggregate it reaches"):
+        with it("should reach the aggregate at that heading"):
+            expect(_reached(_LINKED_MAP)).to(equal([("Telephony", "Call")]))
+
+        with it("should write the link again when the map is written"):
+            written = MarkdownBoundedContextMap().render(MarkdownBoundedContextMap().parse(_LINKED_MAP))
+            expect(written).to(contain("- → [Telephony · Call](#call) (by CallSid)"))
+
+        with it("should keep the link when the map is drawn and read back from draw.io"):
+            drawn = DrawIOBoundedContextMap().parse(DrawIOBoundedContextMap().render(MarkdownBoundedContextMap().parse(_LINKED_MAP)))
+            expect(MarkdownBoundedContextMap().render(drawn)).to(contain("[Telephony · Call](#call)"))

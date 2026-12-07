@@ -60,7 +60,7 @@ A cart holds one line per book and its total is the sum of its lines.
 + subtotal(): Money
 
 Integrations:
-  - → Catalogue · Book · Book (by BookId)
+  - → [Catalogue · Book · Book](#book) (by BookId)
     pattern: Customer/Supplier
     crosses: the book's title and price at the moment it is added
     integration: Cart.addBook
@@ -112,7 +112,7 @@ An order is paid once, in full, before it can be fulfilled.
 + settle(): void
 
 Integrations:
-  - → Fulfilment · Shipment · Shipment (by OrderId)
+  - → [Fulfilment · Shipment · Shipment](#shipment) (by OrderId)
     pattern: Open Host / Published Language
     crosses: the paid order's lines and delivery address
     integration: Order.pay
@@ -201,7 +201,7 @@ A shipment is dispatched once, for one paid order.
 ----
 
 Integrations:
-  - → Ordering · Order · Order (by OrderId)
+  - → [Ordering · Order · Order](#order) (by OrderId)
     pattern: Conformist
     crosses: the order's identity and delivery address
     integration: Shipment.dispatch

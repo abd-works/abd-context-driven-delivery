@@ -112,9 +112,8 @@ with description("a session's diagnosis of a domain whose bounded contexts each 
         with after.all:
             self.home.close()
 
-        with it("should report each edge from a context's file to the domain model as one no callout shows: a context to each aggregate, a mapping to each side"):
-            ordering, catalogue = "ordering/.context/bounded-context.md", "catalogue/.context/bounded-context.md"
-            expect(_gaps(self.gaps, "edge_without_callout")).to(equal([catalogue, ordering, ordering, ordering, ordering]))
+        with it("should report no edge without a callout, since words that only name an aggregate make no edge to it"):
+            expect(_gaps(self.gaps, "edge_without_callout")).to(equal([]))
 
     with context("that name each aggregate as a link to its heading in the domain model"):
         with before.all:

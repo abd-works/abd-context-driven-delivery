@@ -58,6 +58,8 @@ _ARROWS = ("→", "->")
 _HELD_BY = "(by"
 # The words an arc's `key: value` lines use for its fields; `integrate:` is the sketch's word for the integration field.
 _FIELD_NAMES = {"integrate": "integration", "context": "context", "aggregate": "aggregate", "entity": "entity"}
+# A target written as a link to the heading of the aggregate it reaches: `[Context · Aggregate · Entity](#aggregate)`.
+_TARGET_LINK = re.compile(r"^\[(?P<words>[^\]]+)\]\((?P<link>[^)\s]*#[^)\s]+)\)")
 
 
 def looks_like_operation(line: str) -> bool:
@@ -80,10 +82,15 @@ class Integration:
 
     FIELDS = ("pattern", "direction", "crosses", "integration", "sync")
     """The fields of an arc, in the order its lines write them under its target."""
-    PARTS = ("context", "aggregate", "entity", "held_by")
+    PARTS = ("context", "aggregate", "entity", "held_by", "link")
     """The parts of the arc's target, each kept as its own detail when a class model keeps the arc as a dependency."""
 
     def __init__(self) -> None:
+        # The link to the heading of the aggregate the arc reaches, `#cart`: the only way a written arc says which
+        # aggregate it reaches; empty when its target is written in plain words.
+        self.link = ""
+        # The aggregate a drawing's arrow points at, which the arc was read from; none for an arc read from words.
+        self.reached: Aggregate | None = None
         self.context = ""
         self.aggregate = ""
         self.entity = ""
@@ -97,9 +104,10 @@ class Integration:
 
     @classmethod
     def from_aggregate(cls, target: "Aggregate") -> "Integration":
-        """An arc to target, named by its context and its own name."""
+        """An arc to target, named by its context and its own name, and linked to target's heading."""
         integration = cls()
         integration.context, integration.aggregate = target.parent.name, target.name
+        integration.link, integration.reached = f"#{heading_anchor(target.name)}", target
         return integration
 
     @classmethod
@@ -115,12 +123,16 @@ class Integration:
 
     @classmethod
     def targeting(cls, text: str) -> "Integration":
-        """An arc to the target text names: `→ Context · Aggregate · Entity (by Identity)`, or one class alone."""
+        """An arc to the target text names: `→ [Context · Aggregate · Entity](#aggregate) (by Identity)`, the link
+        opening the heading of the aggregate it reaches, or the same words unlinked, or one class alone."""
         integration = cls()
         named, _, held_by = text.partition(_HELD_BY)
         named = plain_name(named)
         for arrow in _ARROWS:
             named = named.removeprefix(arrow).strip()
+        linked = _TARGET_LINK.match(named)
+        if linked is not None:
+            named, integration.link = linked.group("words"), linked.group("link")
         parts = [part.strip() for part in TARGET_SEGMENT.split(named) if part.strip()]
         if len(parts) == 1:
             parts = ["", "", parts[0]]
@@ -145,6 +157,7 @@ class Integration:
         """The target as the arc's line writes it: `→ Context · Aggregate · Entity` across contexts, the class alone
         when it names one, then the identity it is held by."""
         named = " · ".join(part for part in (self.context, self.aggregate, self.entity) if part)
+        named = f"[{named}]({self.link})" if self.link else named
         written = f"{_ARROWS[0]} {named}" if self.context or self.aggregate else named
         return f"{written} {_HELD_BY} {self.held_by})" if self.held_by else written
 
@@ -689,17 +702,13 @@ class BoundedContextMap(MintedIdentities, FormatAdapter):
         return True
 
     def aggregate_reached_by(self, integration: Integration) -> Aggregate | None:
-        """The aggregate an integration's target names: in the context it names, its entity or its aggregate; with no
-        context the map holds, the aggregate called by the name it gives."""
-        context_name, aggregate_name, entity_name = integration.context, integration.aggregate, integration.entity
-        in_context = [item for item in self.every_aggregate if self._same_name(item.parent.name, context_name)]
-        if not in_context:
-            return next((item for item in self.every_aggregate if self._same_name(item.name, aggregate_name or entity_name)), None)
-        named = (item for name in (entity_name, aggregate_name) if name for item in in_context if self._same_name(item.name, name))
-        return next(named, None)
-
-    def _same_name(self, left: str, right: str) -> bool:
-        return bool(right) and left.strip().lower() == right.strip().lower()
+        """The aggregate an integration reaches: the one the drawing's arrow it was read from points at, else the one
+        whose heading its link opens; none for an integration that writes its target in plain words, since words name
+        no heading."""
+        if integration.reached is not None:
+            return integration.reached if any(item is integration.reached for item in self.every_aggregate) else None
+        anchor = integration.link.partition("#")[2]
+        return next((item for item in self.every_aggregate if anchor and heading_anchor(item.name) == anchor), None)
 
     @property
     def holds_classes_only(self) -> bool:

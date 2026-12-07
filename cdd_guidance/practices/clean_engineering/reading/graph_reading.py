@@ -309,10 +309,10 @@ class CodeIndex:
         """The file at relative, from the source root, as its code names things. A production file's imports are those
         its folder kept; a file the read keeps no imports for, such as a spec, is given the imports its text names."""
         if imports is not None:
-            return CodeFile(self, relative, imports, self._reading.graph.scope.over_whole)
+            return CodeFile(self, relative, imports)
         if relative not in self._files:
             kept = self._imports_of(relative) if self.has_imports(relative) else self._imports_written_in(relative)
-            self._files[relative] = CodeFile(self, relative, kept, self._reading.graph.scope.over_whole)
+            self._files[relative] = CodeFile(self, relative, kept)
         return self._files[relative]
 
     def _imports_written_in(self, relative: str) -> list[ClassReference]:
@@ -375,10 +375,6 @@ class CodeIndex:
     def classes_named(self, name: str) -> list[Node]:
         """The classes the graph holds called name, in the order of their node ids."""
         return self._class_index().get(name, [])
-
-    def class_names(self) -> set[str]:
-        """The name of every class the graph holds."""
-        return set(self._class_index())
 
     def members_named(self, name: str) -> list[Node]:
         """The operations and properties called name, each class's operation before its property, the code's before

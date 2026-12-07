@@ -23,11 +23,6 @@ _ADD = "ddd:Operation:.context/domain-model.md:add:Cart"
 _PRICE = "ddd:Property:.context/domain-model.md:price:CartLine"
 
 
-def _typed(graph, member: str, class_key: str) -> None:
-    """Give member the edge to the class its type names (``hasType``), as a model reader that types its members records
-    it; the DDD reader of a markdown model records none yet, so these specs record it themselves."""
-    graph.edges.relate("hasType", graph.node(member), graph.node(class_key))
-
 _DOMAIN_MODEL = """# Domain Model - Shop
 
 ## Shop | custom
@@ -75,7 +70,6 @@ with description("the class cards of the classes a story's steps name, written f
         self.fixture = RuleFixture(Stories, {".context/domain-model.md": _DOMAIN_MODEL, ".context/story-map.md": _STORY_MAP,
                                              "story_tests/fill_cart_story.test.md": _SCENARIOS}, beside=(Ddd,))
         graph = self.fixture.practice.reading.graph
-        _typed(graph, _LINES, _CART_LINE)
         self.cards_read = ClassCards(graph).read(StoryTree.of_graph(graph).every_step())
         self.cards = self.cards_read.shown()
 
@@ -96,7 +90,7 @@ with description("the class cards of the classes a story's steps name, written f
         expect(self.cards[_CART]["sections"]).to(equal([
             {"n": "Cart", "m": [{"id": _CART_ID, "x": "+ cartId: CartId", "d": "    // identity"}]},
             {"n": "Lines", "m": [{"id": _LINES, "x": "+ << composition >> lines: CartLine[]", "d": "", "l": [["CartLine", _CART_LINE]]},
-                                 {"id": _ADD, "x": "+ add(book: Book): CartLine", "d": "    // stores"}]},
+                                 {"id": _ADD, "x": "+ add(book: Book): CartLine", "d": "    // stores", "l": [["CartLine", _CART_LINE]]}]},
         ]))
 
     with it("should hold the members of a class with no concept in one section with no name"):
@@ -105,8 +99,8 @@ with description("the class cards of the classes a story's steps name, written f
     with it("should link a member to the class its own type edge names, by that class's name"):
         expect(self.cards[_CART]["sections"][1]["m"][0]["l"]).to(equal([["CartLine", _CART_LINE]]))
 
-    with it("should link no class a member's line only says, with no edge of the member's own naming it"):
-        expect("l" in self.cards[_CART]["sections"][1]["m"][1]).to(equal(False))
+    with it("should link no class a member's line only says, with no edge of the member's own naming it: add takes a Book, which the model declares no class for, and returns a CartLine, which its return type edge names"):
+        expect(self.cards[_CART]["sections"][1]["m"][1]["l"]).to(equal([["CartLine", _CART_LINE]]))
 
     with it("should link nothing in the class's language, which no edge of its own links"):
         expect("links" in self.cards[_CART]).to(equal(False))
@@ -158,9 +152,6 @@ _CHAIN_MODEL = """# Domain Model - Shop
 
 _BOOK = "ddd:Entity:.context/domain-model.md:Book"
 _AUTHOR = "ddd:Entity:.context/domain-model.md:Author"
-_LINE = "ddd:Property:.context/domain-model.md:line:Cart"
-_LINE_BOOK = "ddd:Property:.context/domain-model.md:book:CartLine"
-_BOOK_AUTHOR = "ddd:Property:.context/domain-model.md:author:Book"
 
 
 with description("the class cards of a chain of classes, each associating the next, whose first a step names") as self:
@@ -168,8 +159,6 @@ with description("the class cards of a chain of classes, each associating the ne
         self.fixture = RuleFixture(Stories, {".context/domain-model.md": _CHAIN_MODEL, ".context/story-map.md": _STORY_MAP,
                                              "story_tests/fill_cart_story.test.md": _SCENARIOS}, beside=(Ddd,))
         graph = self.fixture.practice.reading.graph
-        for member, class_key in ((_LINE, _CART_LINE), (_LINE_BOOK, _BOOK), (_BOOK_AUTHOR, _AUTHOR)):
-            _typed(graph, member, class_key)
         self.cards = ClassCards(graph).read(StoryTree.of_graph(graph).every_step()).shown()
 
     with it("should hold a card for every class along the chain, however many associations from the step"):

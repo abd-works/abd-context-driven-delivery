@@ -50,9 +50,8 @@ CARD_FACT = "described_in"
 IMPORTED_CLASSES_BY_FILE = "imported_classes_by_file"
 # The fidelities a class is read at, by name: model while none of its operations has a body, code once one has.
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
-_CLASS_NAMES = re.compile(r"\bclass\s+(\w+)")
-# A run of the characters a class name is spelled with: a type hint names a class when the class's name is one whole run.
-_HINT_WORD = re.compile(r"[A-Za-z0-9_]+")
+# A name a type hint writes, as the code spells an identifier: each is resolved by the file the hint is written in.
+_HINT_NAME = re.compile(r"[A-Za-z_$][\w$]*")
 
 
 # Source files are UTF-8; a byte-order mark an editor put first is read as the file's start, not as its first character.
@@ -79,8 +78,8 @@ class CodeRead:
         describes, then link the types and the folders."""
         self._parse()
         self._record_public_sources()
-        declared = self._class_names()
-        classes = ClassNodes(self._reading, set(declared))
+        OutsideScope(self._reading, self._files).keep_imports()
+        classes = ClassNodes(self._reading)
         self._folders.add()
         for file, module in self._modules.items():
             relative = file.relative_to(self._root).as_posix()
@@ -92,11 +91,6 @@ class CodeRead:
         for file, reason in self._unreadable.items():
             self._folders.keep_unreadable(file.relative_to(self._root).as_posix(), reason)
         self._folders.link()
-
-    def _class_names(self) -> set[str]:
-        """The classes the parsed files declare, and those the files an edited-file scope leaves out declare."""
-        parsed = {cls.name for module in self._modules.values() for cls in module.classes}
-        return parsed | OutsideScope(self._reading, self._files).class_names()
 
     def _parse(self) -> None:
         for index, file in enumerate(self._files, start=1):
@@ -152,12 +146,10 @@ class CodeRead:
 
 
 class OutsideScope:
-    """The source files an edited-file scope leaves out, in folders the practice holds nothing read from: their class
-    names, which a type hint may still name, and the classes their production files import, each with the module it
-    comes from.
+    """The source files an edited-file scope leaves out, in folders the practice holds nothing read from: the classes
+    their production files import, each with the module it comes from.
 
-    The scope's own files are parsed and their classes named by the parse. Names in the other files come from a text
-    match, so reading the files the scope leaves out stays cheap. A refresh holds every other folder as it was read, its
+    The scope's own files are parsed. The imports of the other files come from their text, so reading the files the scope leaves out stays cheap. A refresh holds every other folder as it was read, its
     classes parsed and its imports on its module, so it reads none of them again: a text match would name more than the
     parse did, and a refresh would then link and check what a fresh build does not. A whole load leaves nothing out.
     """
@@ -172,27 +164,23 @@ class OutsideScope:
         # The module folder that holds each folder read, by the folder; empty for one in no module.
         self._owners: dict[Path, str] = {}
 
-    def class_names(self) -> set[str]:
-        """The class names the files outside the scope declare. The practice's root keeps, by file, the classes each of
-        their production files imports and the module that holds the file (``imported_classes_outside``), so the
-        deep-module rule sees the callers that make a class public, and the re-exports they pass through, even when the
-        scope leaves them out."""
+    def keep_imports(self) -> None:
+        """Keep on the practice's root, by file, the classes each production file outside the scope imports and the
+        module that holds the file (``imported_classes_outside``), so the deep-module rule sees the callers that make a
+        class public, and the re-exports they pass through, even when the scope leaves them out."""
         files = self._files()
-        names: set[str] = set()
         importers: dict[str, dict] = {}
         for index, file in enumerate(files, start=1):
-            report_progress(f"clean_engineering · class names · {index}/{len(files)} · {file.name}")
+            report_progress(f"clean_engineering · imports outside the scope · {index}/{len(files)} · {file.name}")
             try:
                 text = file.read_text(encoding=SOURCE_ENCODING)
             except (OSError, UnicodeDecodeError):
                 continue
-            names.update(_CLASS_NAMES.findall(text))
             relative = file.relative_to(self._root).as_posix()
             if not self._test_code.is_test_code(relative):
                 references = ScriptImports(text).class_references(file, self._root)
                 importers[relative] = {"module": self._module_folder_of(file.parent), "classes": sorted(references)}
         self._in_graph.root.set_fact("imported_classes_outside", importers)
-        return names
 
     def _files(self) -> list[Path]:
         if self._scope.edited_files is None:
@@ -217,16 +205,16 @@ class OutsideScope:
 
 class DescribedClasses:
     """The classes the practice's model documents describe. One class is one node, whatever formats it is written in.
-    A class the code of the module a document describes declares too is the code's node: it takes the document's place
-    (``Node.written_at``), the document's facts, and each member the code lacks, so the code's measures and the
-    document's description sit on one node. A class no code declares yet is added at its card in its document,
+    A card that carries the identity a class of the code carries on its declaration is that class: the code's node
+    takes the document's place (``Node.written_at``), the document's facts, and each member the code lacks, so the
+    code's measures and the document's description sit on one node. A card is never joined to code by its name: one
+    that carries no identity, or one no code carries, is a class no code declares yet, added at its card in its document,
     so the model's rules check the design before its code is written, owned by the folder the document describes (the
     one holding its ``.context``), else the practice's root, and keeps the fact that only a document declares it."""
 
     def __init__(self, reading: "GraphReading", classes: "ClassNodes") -> None:
         self._documents = reading.model_documents
         self._in_graph = reading.in_graph
-        self._test_code = reading.test_code
         self._classes = classes
         self._joins = ClassJoins(reading, classes)
 
@@ -235,11 +223,9 @@ class DescribedClasses:
         so a class two documents describe keeps the place of the one nearest its code."""
         folders = {node.source.file: node for node in folders_of(self._in_graph)}
         described = sorted(self._documents.described_now(), key=lambda pair: -_depth(_described_folder(pair[0])))
-        named = {(_described_folder(relative), oclass.name) for relative, oclass in described}
-        coded = [node for node in self._in_graph.nodes("OoadClass") if not node.has_fact(DESCRIBED_FACT)]
         for relative, oclass in described:
             folder = _described_folder(relative)
-            code = self._code_of(folder, oclass.name, coded, named)
+            code = self._code_of(oclass)
             if code is not None:
                 self._joins.join(relative, code, oclass)
                 continue
@@ -247,25 +233,11 @@ class DescribedClasses:
             oclass.set_fact(DESCRIBED_FACT, True)
             oclass.set_fact(PRODUCTION_FACT, True)
 
-    def _code_of(self, folder: str, name: str, coded: "list[Node]", named: set[tuple[str, str]]) -> "Node | None":
-        """The class the code of folder declares under name, which the document of folder describes: the one class of
-        that name in a file under folder, production code before test support such as a spec's fixture of the same
-        name, leaving out those a document of a folder nearer their file describes too unless every one is. A document
-        names no file and no language, so where two files of the module declare the name, the class it means cannot be
-        told and its class stays a node of its own."""
-        found = self._declared_under(folder, name, coded)
-        meant = [node for node in found if not self._nearer(node.source.file, folder, name, named)] or found
-        return meant[0] if len(meant) == 1 else None
-
-    def _declared_under(self, folder: str, name: str, coded: "list[Node]") -> "list[Node]":
-        """The classes called name in files under folder: the production ones, else the test support ones."""
-        under = [node for node in coded if node.name == name and _under(node.source.file, folder)]
-        return [node for node in under if not self._test_code.is_test_code(node.source.file)] or under
-
-    def _nearer(self, file: str, folder: str, name: str, named: set[tuple[str, str]]) -> bool:
-        """Whether a document of a folder between folder and file describes name too."""
-        parts = Path(file).parent.as_posix().split("/")
-        return any(("/".join(parts[:end]), name) in named for end in range(_depth(folder) + 1, len(parts) + 1))
+    def _code_of(self, card: OoadClass) -> "Node | None":
+        """The class of the code that carries the identity card carries; none when card carries none, or no class of
+        the code carries it."""
+        found = [node for node in self._in_graph.nodes_with_identity(card.identity) if node.type == "OoadClass" and not node.has_fact(DESCRIBED_FACT)] if card.identity else []
+        return found[0] if found else None
 
 
 def _described_folder(document: str) -> str:
@@ -278,20 +250,14 @@ def _depth(folder: str) -> int:
     return 0 if folder in ("", ".") else len(folder.split("/"))
 
 
-def _under(file: str, folder: str) -> bool:
-    """Whether file, from the practice's root, lies under folder; every file lies under the root."""
-    return folder in ("", ".") or file.startswith(f"{folder}/")
-
-
 class ClassNodes:
-    """The classes one read adds to the graph, with their properties, operations, and parameters, and the class names a
-    type hint may name, so the read links each member to the classes its type names once every class is added."""
+    """The classes one read adds to the graph, with their properties, operations, and parameters, so the read links
+    each member to the classes its type names once every class is added."""
 
-    def __init__(self, reading: "GraphReading", class_names: set[str]) -> None:
+    def __init__(self, reading: "GraphReading") -> None:
         self._graph = reading.graph
         self._in_graph = reading.in_graph
         self._index = reading.code_index
-        self._class_names = class_names
         # Each relationship a person wrote on a property, as (the class's node, its kind, the class it names).
         self._written: "list[tuple[Node, str, str]]" = []
 
@@ -337,7 +303,6 @@ class ClassNodes:
         linked, those read now and those held from before, from the type each saves with the graph (``value_type``,
         ``return_type``): a refresh drops the edges to the classes of the files it reads again, and this links the
         members it did not read to the classes it read now."""
-        self._class_names |= self._index.class_names()
         for edge in self._in_graph.edge_index.of("properties"):
             self._link_property(edge.parent, edge.child)
         for operation in self._in_graph.nodes("Operation"):
@@ -377,14 +342,18 @@ class ClassNodes:
 
     def _link_property(self, cls: "Node", prop: "Node") -> None:
         """The class depends on each other class its property's type names, which the property has as its type. A
-        property whose type names no class the graph holds, such as one whose class's file was deleted since a read
-        linked it, keeps no relative edge from its class, as a fresh build of the files leaves it."""
+        property whose type names a class only an import from a file the read left out names keeps its relative edge,
+        as the read of every file links it. A property whose type names no class the graph holds and no file holds,
+        such as one whose class's file was deleted since a read linked it, keeps no relative edge from its class, as a
+        fresh build of the files leaves it."""
         hint = prop.get_fact("value_type")
-        if not self._names_in(hint):
+        named = self._classes_named_in(hint, cls.source.file)
+        imported = any(self._index.file(cls.source.file).imports_class_from_a_file_left_unread(name) for name in _HINT_NAME.findall(hint or ""))
+        if not named and not imported:
             self._unrelate(cls, prop)
             return
         self._graph.edges.link("relative", cls, prop)
-        for other in self._classes_named_in(hint, cls.source.file):
+        for other in named:
             if other.name != cls.name:
                 self._graph.edges.relate("hasType", prop, other)
                 self._graph.edges.relate("dependsOn", cls, other)
@@ -395,22 +364,12 @@ class ClassNodes:
             self._in_graph.edge_index.drop(lambda edge: edge.type.kind == "relative" and edge.parent is cls and edge.child is prop)
 
     def _classes_named_in(self, hint: str | None, file: str) -> "list[Node]":
-        """The class file means by each name the hint names: the one it declares or imports."""
+        """The class file means by each name the hint writes, each a whole identifier as the code writes it: the one
+        the file declares or imports; a collection's hint names the class it holds. A name the file neither declares
+        nor imports names no class."""
         code_file = self._index.file(file)
-        return [found for found in (code_file.class_named(name) for name in self._names_in(hint)) if found is not None]
-
-    def _names_in(self, hint: str | None) -> list[str]:
-        """The class names a type hint names, each as a whole type, not as a prefix of a longer name; a collection's
-        hint names the class it holds."""
-        if not hint:
-            return []
-        words = set(_HINT_WORD.findall(hint))
-        return sorted(
-            name
-            for name in self._class_names
-            if name in words
-            or (not _HINT_WORD.fullmatch(name) and re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", hint))
-        )
+        found = (code_file.class_named(name) for name in dict.fromkeys(_HINT_NAME.findall(hint or "")))
+        return [named for named in found if named is not None]
 
 
 class ClassJoins:

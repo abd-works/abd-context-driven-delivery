@@ -25,7 +25,7 @@ python = PythonCleanEngineeringModel().render(model, previous)
 
 *ModelNode*, *ModelChildren*, *Graph*, *SketchOutline*, and *SketchLens* are owned by the modules above; this model only uses them. The draw.io format — *DrawIOCleanEngineeringModel*, *DrawIOModule*, *DrawIOClass*, and its *DrawIOImportedClass* — is modelled in [drawio-model.md](../drawio/.context/drawio-model.md).
 
-## UnreadableSource : ValueError
+## UnreadableSource : ValueError <!-- id:cl-unr3ad -->
 
 A source file its language cannot read, such as Python that does not parse. Reading it as an empty or partial model would drop its classes from every check without saying so.
 

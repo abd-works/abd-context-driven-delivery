@@ -39,7 +39,7 @@ On the aggregate that has the dependency. One target per entry.
 
 ```
 Integrations:
-  - {{Target}} (by {{IdType}})
+  - [{{Target}}](#{{target heading anchor}}) (by {{IdType}})
     pattern: Customer/Supplier
     direction: downstream
     crosses: {{what crosses}}
@@ -67,7 +67,7 @@ consumes events:
   {{Member}}
 
 Integrations:
-  - {{Target}} (by {{IdType}})
+  - [{{Target}}](#{{target heading anchor}}) (by {{IdType}})
     pattern: {{Shared Kernel | Customer/Supplier | Conformist | Anticorruption Layer | Open Host / Published Language | Separate Ways}}
     direction: {{upstream | downstream | mutual}}
     crosses: {{what crosses}}

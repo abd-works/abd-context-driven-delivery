@@ -83,7 +83,7 @@
 + update(subscription: Subscription): void
 
 Integrations:
-  - → Customer · Customer Profile · CustomerProfile
+  - → [Customer · Customer Profile · CustomerProfile](#customer-profile)
     pattern: Customer/Supplier
     direction: downstream
     crosses: customer identity

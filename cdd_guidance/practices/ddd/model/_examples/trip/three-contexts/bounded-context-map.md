@@ -12,7 +12,7 @@ Cart - the books a Customer means to buy
   Cart Line
 
 Integrations:
-  - → Catalogue · Book · Book (by BookId)
+  - → [Catalogue · Book · Book](#book) (by BookId)
     pattern: Customer/Supplier
     direction: downstream
     crosses: the book's title and price at the moment it is added
@@ -27,7 +27,7 @@ Order - what a Customer bought and paid for
   Payment
 
 Integrations:
-  - → Fulfilment · Shipment · Shipment (by OrderId)
+  - → [Fulfilment · Shipment · Shipment](#shipment) (by OrderId)
     pattern: Open Host / Published Language
     direction: upstream
     crosses: the paid order's lines and delivery address
@@ -57,7 +57,7 @@ Shipment - the parcel sent for one Order
   Parcel
 
 Integrations:
-  - → Ordering · Order · Order (by OrderId)
+  - → [Ordering · Order · Order](#order) (by OrderId)
     pattern: Conformist
     direction: downstream
     crosses: the order's identity and delivery address
