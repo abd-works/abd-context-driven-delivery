@@ -248,7 +248,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         """The stories whose screen is this artboard: each story that a screen prototyping it shows, whether the screen
         names the story, one of its scenarios, or one of their steps."""
         screens = self.screen_map.screens
-        prototyping = [screen for screen in screens if screen.prototype and Path(screen.prototype).name == Path(name).name]
+        prototyping = [screen for screen in screens if screen.prototype and self.screen_map.artboard_of(screen) == name]
         return [story for story in self.descendants.stories() if any(story.is_shown_on(screen, screens) for screen in prototyping)]
 
     def _context_panel(self, focus: List[ClaudeDesignStory], height: int, name: str) -> Artboard:

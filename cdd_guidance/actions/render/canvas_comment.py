@@ -89,17 +89,6 @@ class PublishedSteps:
         return ShownSteps(self.steps, lambda step: plain_words(str(step.facts.get("text") or step.name)).strip(),
                           lambda step: str(step.facts.get("phase") or "")).named_by(anchor)
 
-    def place_of(self, step: SavedNode) -> int:
-        """step's place among the published steps of its scenario, counted from 0, in the order they were written."""
-        address = StepId.parse(step.node_id)
-        same = [held for held in self.steps if self._in_scenario(held, address)]
-        return sorted(same, key=lambda held: held.line).index(step)
-
-    @staticmethod
-    def _in_scenario(step: SavedNode, address: StepId) -> bool:
-        other = StepId.parse(step.node_id)
-        return other.file == address.file and other.scenario == address.scenario
-
 
 class CanvasComment:
     """A comment anchored to a row of a published canvas version's story explorer, read against the graph: the Stories
@@ -131,15 +120,15 @@ class CanvasComment:
     @cached_property
     def reworded(self) -> dict["Node", str]:
         """Each step the graph holds now for a step the anchor names in the words the canvas was published with, which
-        the graph no longer holds, matched as a link of the UX map is (*StepMatch*: by the identity it carried, its words,
-        or its place in its scenario), with the words the canvas shows and how it was matched."""
+        the graph no longer holds, matched as a link of the UX map is (*StepMatch*: by the identity it carried, never by its
+        words or its place), with the words the canvas shows and how it was matched."""
         if self._tree is None:
             return {}
         published = PublishedSteps(self.version)
         match = StepMatch(self._tree)
         found: dict["Node", str] = {}
         for step in published.named_by(self.anchor):
-            now, matched_by = match.step_for(StepId.parse(step.node_id), step.identity, published.place_of(step))
+            now, matched_by = match.step_for(step.identity)
             if now is not None and now not in found:
                 shown = f"{step.facts.get('keyword') or step.type} {plain_words(str(step.facts.get('text') or step.name))}"
                 found[now] = f"The canvas shows {shown!r}, the words {self.version.title} was published with; the step is reworded since, matched by {matched_by}"

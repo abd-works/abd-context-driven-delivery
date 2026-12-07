@@ -48,7 +48,13 @@ class GraphCanvas:
             _write(root / UX_MAP_FILE, JsonUxMap().render(ux_map))
             graph = Graph()
             graph.load_working_copy(str(root), {key: str(root) for key in PRACTICES}, force=True)
-        return cls(graph, ux_map)
+        return cls.of_graph(graph)
+
+    @classmethod
+    def of_graph(cls, graph: Graph) -> "GraphCanvas":
+        """graph and the UX map it read from ``ux/ux.json``: the canvas draws the map the graph read, as a render does,
+        so each screen is the graph's own node."""
+        return cls(graph, graph.practices.named("ux").reading.maps.of(UX_MAP_FILE))
 
     def canvas(self, workspace: Optional[Path] = None, sources: Optional[Dict[str, str]] = None, title: str = "") -> ClaudeDesignStoryMap:
         """The story canvas of the graph's story map with the UX map's screens, drawn into workspace when one is given."""

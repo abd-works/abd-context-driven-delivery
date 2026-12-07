@@ -1638,10 +1638,13 @@ with description("A comment on a published design canvas quoting a step reworded
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
             {"board": _CANVAS_LINK, "anchor": anchor}).instructions
+        # The step carries an identity, which it keeps when it is reworded: the one thing the comment's step is matched by.
+        scenarios = self.project.root / _CANVAS_STORY_FILE
+        scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
+            "*When* the **Customer** opens the book list", "*When* the **Customer** opens the book list <!-- id:wh-b00k51 -->"), encoding="utf-8")
         self.answer("List every book")
         published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
         published.write_text(self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script()), encoding="utf-8")
-        scenarios = self.project.root / _CANVAS_STORY_FILE
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
             "# Story: Browse Book List\n", "# Story: Browse Book List\n\nThe books a customer can browse.\n").replace(
             "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
@@ -1654,9 +1657,9 @@ with description("A comment on a published design canvas quoting a step reworded
         expect(self.text).to(contain(
             "Step 'When the Customer browses the shelf' of scenario 'List every book'", f"change {_CANVAS_STORY_FILE}#L8"))
 
-    with it("should say the step was reworded since the canvas was published"):
+    with it("should say the step was reworded since the canvas was published, matched by the identity it carries"):
         expect(self.text).to(contain(
-            "The canvas shows 'When the Customer opens the book list'", "the step is reworded since"))
+            "The canvas shows 'When the Customer opens the book list'", "the step is reworded since", "matched by the identity wh-b00k51"))
 
     with it("should still refuse words neither the canvas nor the story map holds"):
         expect(lambda: self.answer("When the Customer burns the books")).to(raise_error(RecipeLineFailed, contain("AnchorNamesNoStory")))
