@@ -1544,13 +1544,21 @@ Changed (2026-11-16): each open file collapses to its name and expands on its ow
 
 ## (E) Drive Child Windows From A Parent <!-- id:ep-pb3td3 -->
 
-The person names one window as the parent; navigating the parent navigates or filters every child window, whatever kind it is (2026-12-06).
+The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
 
 ### (S) Person --> Enable Or Disable Synchronization Across UIs <!-- id:st-lvsxbi -->
 
+Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
+
 ### (S) Person --> Select Parent UI To Drive Synchronization <!-- id:st-01apm0 -->
 
+The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
+
 Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
+
+### (S) Person --> Sync All Panes With Parent <!-- id:st-e6oil2 -->
+
+Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
 
 ### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI <!-- id:st-otdys9 -->
 
@@ -1562,7 +1570,7 @@ Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar
 
 Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
 
-### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-file-selection) <!-- id:st-fpcp4a -->
+### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window) <!-- id:st-fpcp4a -->
 
 Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
 
@@ -1570,23 +1578,23 @@ Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI)
 
 Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
 
-### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-open-edit-and-delete-file-comment) <!-- id:st-filwwe -->
+### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge) <!-- id:st-filwwe -->
 
 Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
 
 Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
 
-### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-file-comments-to-chat) <!-- id:st-f36j3p -->
+### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft) <!-- id:st-f36j3p -->
 
 Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
 
 Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
 
-### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-file-comment-processed) <!-- id:st-wrldrn -->
+### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed) <!-- id:st-wrldrn -->
 
 Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
 
-### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-file-comments) <!-- id:st-y2fzxj -->
+### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments) <!-- id:st-y2fzxj -->
 
 Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
 
@@ -1686,9 +1694,9 @@ Replaces Render Node With Its Kind Component (2026-12-06).
 
 # (E) Interact With Generated Content Using Guidance Panel <!-- id:ep-2gt7jx -->
 
-Every window opens with the same guidance panel at its head (`harness/guidance/panel`, *GuidancePanel*): the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site. It replaces the head each app draws for itself today (2026-12-07).
+The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
 
-The panel gathers the operations every window shared, each written once: choosing the session, filtering every open window by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and opening the other windows. A choice made in one window's panel updates what every open window shows (2026-12-07).
+The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
 
 ## (E) Work In A Session <!-- id:ep-0adfku -->
 
@@ -1780,7 +1788,7 @@ Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)
 
 Replaces Choose Format, [Choose Action And Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats), Pick Whiteboard Format Chip; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md#story-keep-chosen-formats-across-actions-in-a-fidelity) <!-- id:st-bfap0z -->
+### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md#story-keep-chosen-formats-across-actions) <!-- id:st-bfap0z -->
 
 Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
 
@@ -1854,27 +1862,75 @@ Requested (2026-12-07, the chat bar's Update).
 
 Replaces Update CDD From Chat Bar, Display CDD Version Badge; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-## (E) Put Guidance Panel On Every UI <!-- id:ep-rfxd6k -->
+## (E) Arrange Panes <!-- id:ep-jk77hh -->
 
-### (S) Person --> Put Guidance Panel On Chat Bar <!-- id:st-1pvot6 -->
+Every UI is a pane under the guidance panel; the person chooses which panes show and lays them out (2026-12-07).
 
-### (S) Person --> Put Guidance Panel On Board <!-- id:st-2wfd2y -->
+### (E) Show Every UI As A Pane <!-- id:ep-rfxd6k -->
 
-### (S) Person --> Put Guidance Panel On Story UI <!-- id:st-69aidr -->
+Each UI is a pane below the guidance panel, housed in its own app and drawn without a head of its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
 
-### (S) Person --> Put Guidance Panel On File Explorer And Content Viewer <!-- id:st-tuh0gz -->
+#### (S) Person --> Put Guidance Panel On Chat Bar <!-- id:st-1pvot6 -->
 
-### (S) Person --> Put Guidance Panel On Story Explorer <!-- id:st-scxj3m -->
+#### (S) Person --> Show Board As Pane <!-- id:st-2wfd2y -->
 
-### (S) Person --> Put Guidance Panel On KG App <!-- id:st-nxvkpv -->
+#### (S) Person --> Show Story UI As Pane <!-- id:st-69aidr -->
 
-### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel <!-- id:st-x9vkcn -->
+#### (S) Person --> Show File Explorer And Content Viewer As Panes <!-- id:st-tuh0gz -->
 
-Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer draw their heads through *GuidancePanel* (`harness/guidance/panel`), its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
+#### (S) Person --> Show Story Explorer As Pane <!-- id:st-scxj3m -->
 
-### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package <!-- id:st-utuhrk -->
+The Story Explorer is a pane as well as a page of the rendered design canvas: one wrapper, the *StoryExplorerWindow*, puts it under the panel and keeps it in step with the other panes, and the canvas draws the same explorer (2026-12-07, "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas").
 
-Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every window.
+#### (S) Person --> Show KG App As Pane <!-- id:st-nxvkpv -->
+
+#### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel <!-- id:st-x9vkcn -->
+
+Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer drop their heads, and the guidance panel above them draws what they drew, its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
+
+#### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package <!-- id:st-utuhrk -->
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every pane (`tools/error_display`).
+
+### (E) Lay Out Panes Under Guidance Panel <!-- id:ep-gw6eng -->
+
+Requested (2026-12-07): "all panes show up below top panel one after the other left to right"; "panes can be sized, changed in order and be on top of each other by dragging or a button, whatever is easier".
+
+#### (S) Person --> Show Guidance Panel Across The Top <!-- id:st-m9bu9v -->
+
+The panel is its own pane, the full width of the page above every other pane, and part of no other UI.
+
+#### (S) Person --> Show Panes Left To Right <!-- id:st-2wwfpe -->
+
+Every pane that is on shows below the panel, one after the other from left to right, sharing the width.
+
+#### (S) Person --> Resize Pane <!-- id:st-t81gkn -->
+
+Dragging the edge between two panes widens one and narrows the other.
+
+#### (S) Person --> Reorder Panes <!-- id:st-67vhf4 -->
+
+Dragging a pane by its title, or its move buttons, puts it before or after another.
+
+#### (S) Person --> Stack Panes <!-- id:st-h944ps -->
+
+Dropping a pane on another, or its stack button, puts the two in one place, one above the other, each with its own title and buttons; unstacking puts it back beside the other.
+
+### (E) Choose Panes To Show <!-- id:ep-1ulp6v -->
+
+Requested (2026-12-07): "the panel needs the ability to toggle any other window on or off; think how to align with selected practices where it makes sense"; "messaging across should be a simple notify on change".
+
+#### (S) Person --> Toggle Pane On Or Off <!-- id:st-xhr8fh -->
+
+The panel lists every pane; turning one on shows it in the row below, and turning it off takes it out.
+
+#### (S) Person --> Show Panes Of Selected Practices <!-- id:st-28bel5 -->
+
+Turning a practice on in the panel turns on the panes that show it where one does: Stories the Story UI and the Story Explorer, UX the Story Explorer, Clean Engineering and DDD the Knowledge Graph app; turning it off turns them off unless another practice still on shows them. The board, the File Explorer and the Content Viewer show every practice and are turned on and off only by hand.
+
+#### (S:system) Guidance Panel --> Notify Panes Of Change <!-- id:st-93pub5 -->
+
+When the panel or a pane changes what every pane shows, such as the session, a filter or the selection, each open pane is told that it changed and reads it again from CDD; nothing but the notice passes between panes.
 
 # (E) Review Generated Work In File Windows <!-- id:ep-cetvsv -->
 
