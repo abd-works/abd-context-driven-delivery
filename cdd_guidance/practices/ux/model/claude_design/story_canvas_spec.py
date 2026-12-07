@@ -544,7 +544,7 @@ with description("a Claude Design story map") as self:
             screens = self.workspace / "project" / "screens"
             screens.mkdir(parents=True)
             phone = StoryScreen(title="Plan catalog", story="Choose Plan", markup=WrittenMarkup(head="", body="<main></main>"),
-                                positions={"See the plan catalog": [{}]}, width=390, height=844)
+                                positions={"sc-catlog": [{}]}, width=390, height=844)
             (screens / "plan-catalog.dc.html").write_text(phone.html, encoding="utf-8")
             screen = _catalog_screen()
             screen.prototype = "screens/plan-catalog.dc.html"

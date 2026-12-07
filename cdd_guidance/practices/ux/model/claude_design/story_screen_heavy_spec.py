@@ -49,8 +49,9 @@ with description("a story's prototype screen, run") as self:
             title="Add Line To Cart",
             story="Add Line To Cart",
             markup=WrittenMarkup(head="", body="<main></main>"),
-            positions={"Add one more line": [{"page": "plans"}, {"page": "cart"}],
-                       "Add a line with ${plan}": [{"page": "plans"}, {"page": "cart", "sheet": "plan"}]},
+            positions={"sc-onemor": [{"page": "plans"}, {"page": "cart"}],
+                       "sc-addpln": [{"page": "plans"}, {"page": "cart", "sheet": "plan"}],
+                       "sc-addpln/1": [{"page": "plans"}, {"page": "plans", "error": "unsold"}]},
             story_position={"page": "home"},
         ).html
         self.script = re.search(r"data-dc-script[^>]*>(.*)</script>", html, re.S).group(1)
@@ -77,19 +78,24 @@ with description("a story's prototype screen, run") as self:
             shown = run(self.script, _props("Add Line To Cart", "Add one more line", 5))
             expect(shown["position"]).to(equal({"page": "cart"}))
 
-    with context("on an outline's example row"):
-        with it("should take the outline's positions"):
-            shown = run(self.script, _props("Add Line To Cart", "Add a line with ${plan}: Atlas", 1, "sc-addpln", 0))
-            expect(shown["position"]).to(equal({"page": "cart", "sheet": "plan"}))
-
-    with context("on a row of an outline named with a placeholder, which runs as the outline's name with the row's value"):
-        with it("should take the outline's positions"):
+    with context("on an outline's example row that keeps no positions of its own"):
+        with it("should take the outline's positions, found by the outline's identity"):
             shown = run(self.script, _props("Add Line To Cart", "Add a line with Atlas", 1, "sc-addpln", 0))
             expect(shown["position"]).to(equal({"page": "cart", "sheet": "plan"}))
 
+    with context("on an outline's example row that keeps positions of its own"):
+        with it("should take the row's positions, found by the outline's identity and the row's place"):
+            shown = run(self.script, _props("Add Line To Cart", "Add a line with Zephyr", 1, "sc-addpln", 1))
+            expect(shown["position"]).to(equal({"page": "plans", "error": "unsold"}))
+
+    with context("on a scenario named like one it keeps positions for, under another identity"):
+        with it("should show the story's position"):
+            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0, "sc-other"))
+            expect(shown["position"]).to(equal({"page": "home"}))
+
     with context("on a scenario it keeps no positions for"):
         with it("should show the story's position"):
-            shown = run(self.script, _props("Add Line To Cart", "Remove a line", 0))
+            shown = run(self.script, _props("Add Line To Cart", "Remove a line", 0, "sc-remove"))
             expect(shown["position"]).to(equal({"page": "home"}))
 
     with context("when a button is pressed"):

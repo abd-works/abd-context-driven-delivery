@@ -27,7 +27,6 @@ See ``story_canvas.md`` beside this file, *Steps*.
 from __future__ import annotations
 
 import dataclasses
-import re
 import shutil
 import sys
 from dataclasses import dataclass, field
@@ -35,7 +34,6 @@ from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
-from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
@@ -56,20 +54,6 @@ FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
 UX_MAP_FILE = "ux.json"
 WALK_FILE = "walk.md"
-
-
-# A placeholder an outline's name or steps write a column of its examples as: ${plan}, {plan} or <plan>.
-_PLACEHOLDER = re.compile(r"\$\{([^}]+)\}|\{([^}]+)\}|<([^>]+)>")
-
-
-def row_run_name(scenario: object, row: object) -> str:
-    """The name an outline's example row runs as on the canvas, the name its screen's positions are found by: the
-    outline's name with each placeholder it writes filled from the row, else ``<outline>: <row>``."""
-    values = {column: plain_words(str(value)) for column, value in getattr(row, "row", {}).items()}
-    name = scenario.name
-    if _PLACEHOLDER.search(name):
-        return _PLACEHOLDER.sub(lambda found: values.get((found.group(1) or found.group(2) or found.group(3)).strip(), found.group(0)), name)
-    return f"{name}: {plain_words(row.name)}"
 
 
 class CanvasFixtures(Protocol):
@@ -319,22 +303,23 @@ class ProjectStoryCanvas:
         """For each scenario that keeps a state on screen at one of its steps, one position per step group the explorer
         lists (``ClaudeDesignStoryMap.step_groups_of``): the state the edge between screen and a step of the group keeps
         (``ShownPlaces.state_at``), the group's last such step; a group with none keeps the state of the group before
-        it, the first such group the screen's own state. An outline's example row whose states differ from the
-        outline's has positions of its own, under the name the row runs as (``row_run_name``)."""
+        it, the first such group the screen's own state. Each is kept by the scenario's identity, and an outline's
+        example row whose states differ from the outline's by the outline's identity and the row's place among its
+        examples, "<identity>/<place>"; a scenario with no identity has none, since no screen can name it."""
         places = ShownPlaces(self.graph)
         own = places.state_of_screen(screen)
         positions: Dict[str, List[dict]] = {}
         for story in canvas.descendants.stories():
-            for scenario in story.scenarios:
+            for scenario in (one for one in story.scenarios if one.identity):
                 groups = canvas.step_groups_of(story, scenario)
                 outline = self._filled([self._state_of_group(places, canvas, group, screen) for group in groups], own)
                 if outline is not None:
-                    positions[scenario.name] = outline
-                for row in scenario.examples.values():
+                    positions[scenario.identity] = outline
+                for place, row in enumerate(scenario.examples.values()):
                     node = canvas.story_graph.node_of(row)
                     kept = self._filled([self._state_of_group(places, canvas, group, screen, node) for group in groups], own)
                     if kept is not None and kept != outline:
-                        positions[row_run_name(scenario, row)] = kept
+                        positions[f"{scenario.identity}/{place}"] = kept
         return positions
 
     @staticmethod

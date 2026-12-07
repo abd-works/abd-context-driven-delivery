@@ -551,7 +551,7 @@ else (async () => {
   const rows = explorer.renderVals().rows;
   const scenario = rows.find((row) => row.is_scenario);
   console.log(JSON.stringify({ untested: untested.resultMark, story: rows.find((row) => row.is_story).resultMark,
-    scenario: [scenario.resultMark, scenario.resultTitle], checks: rows.filter((row) => row.checks.length).map((row) => [row.label, row.checks.map((check) => check.text)]) }));
+    scenario: [scenario.resultMark, scenario.resultTitle], kept: Object.keys(explorer.state.tests), checks: rows.filter((row) => row.checks.length).map((row) => [row.label, row.checks.map((check) => check.text)]) }));
 })();
 """
 
@@ -582,6 +582,9 @@ with description("a story explorer whose scenarios a reader tests") as self:
 
         with it("should show each Then passed under the step group that holds it"):
             expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the cart holds Atlas and Ace"]]]))
+
+        with it("should keep the scenario's result by the scenario's identity"):
+            expect(self.tested["kept"]).to(equal([_ONE_MORE]))
 
     with context("that a reader tests, whose Then fails"):
         with before.all:

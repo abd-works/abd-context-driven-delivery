@@ -17,7 +17,7 @@ BUNDLE = MountedViewBundle(project_root=Path("."), entry="packages/my-paradise/c
 with description("a story's screen mounting a production view") as self:
     with before.all:
         self.screen = StoryScreen(title="Add Line To Cart", story="Add Line To Cart", markup=MountedViewMarkup("PlanCatalogScreen", BUNDLE),
-                                  positions={"Add one more line": [{"cartOpen": False}, {"cartOpen": True}]})
+                                  positions={"sc-onemor": [{"cartOpen": False}, {"cartOpen": True}]})
         self.html = self.screen.html
 
     with context("loading the views"):

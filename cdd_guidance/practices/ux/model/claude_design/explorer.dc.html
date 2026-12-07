@@ -375,23 +375,24 @@ this.testBuild.catch(() => { this.testBuild = null; });
 }
 return this.testBuild;
 }
-testOf(story, scenario) {
-return ((this.state && this.state.tests) || {})[story + ' › ' + scenario] || { mark: 'no result', title: 'Not tested yet: press Test to run its Thens on this canvas', thens: [] };
+testOf(scenario) {
+// A scenario's test result is kept by its identity; an outline's Thens each carry the place of the row they ran on.
+return ((this.state && this.state.tests) || {})[scenario.a] || { mark: 'no result', title: 'Not tested yet: press Test to run its Thens on this canvas', thens: [] };
 }
-keepTest(story, scenario, result) {
-this.setState({ tests: Object.assign({}, (this.state && this.state.tests) || {}, { [story + ' › ' + scenario]: result }) });
+keepTest(scenario, result) {
+this.setState({ tests: Object.assign({}, (this.state && this.state.tests) || {}, { [scenario.a]: result }) });
 }
 async testScenario(story, scenario) {
 // An outline is tested row by row, each row's Thens named with the row they ran on. The test build runs a scenario by
 // its story's and its own identity, and a row by its place among the outline's rows.
-this.keepTest(story.n, scenario.n, { mark: '…', title: 'Testing', thens: [] });
+this.keepTest(scenario, { mark: '…', title: 'Testing', thens: [] });
 let result;
 try {
 const tests = await this.canvasTests();
 const rows = this.outlineRows(story, scenario);
 const thens = [];
 for (const row of (rows.length ? rows : [{ name: '', row: -1 }])) {
-(await tests.test(story.a, scenario.a, row.row)).forEach((then) => thens.push(Object.assign({ example: row.name }, then)));
+(await tests.test(story.a, scenario.a, row.row)).forEach((then) => thens.push(Object.assign({ example: row.label || '', row: row.row }, then)));
 }
 const failed = thens.filter((then) => !then.passed).length;
 result = !thens.length ? { mark: 'no result', title: 'This scenario has no Then to test', thens: thens }
@@ -399,14 +400,14 @@ result = !thens.length ? { mark: 'no result', title: 'This scenario has no Then 
 } catch (problem) {
 result = { mark: 'no result', title: problem && problem.message ? problem.message : String(problem), thens: [] };
 }
-this.keepTest(story.n, scenario.n, result);
+this.keepTest(scenario, result);
 }
 async testStory(story) {
 for (const scenario of story.c) if (!scenario.b) await this.testScenario(story, scenario);
 }
 storyTest(story) {
 // A story fails when one of its scenarios fails, passes when every one passed, and has no result otherwise.
-const marks = story.c.filter((scenario) => !scenario.b).map((scenario) => this.testOf(story.n, scenario.n).mark);
+const marks = story.c.filter((scenario) => !scenario.b).map((scenario) => this.testOf(scenario).mark);
 if (marks.indexOf('✗') >= 0) return { mark: '✗', title: 'A scenario failed' };
 if (marks.indexOf('…') >= 0) return { mark: '…', title: 'Testing' };
 if (marks.length && marks.every((mark) => mark === '✓')) return { mark: '✓', title: 'Every scenario passed' };
@@ -418,11 +419,11 @@ if (!this.testsShown) return { canTest: false };
 const cls = shown.mark === '✓' ? 'sm-result sm-result-pass' : shown.mark === '✗' ? 'sm-result sm-result-fail' : 'sm-result sm-result-none';
 return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, resultCls: cls, testTitle: 'Run the Thens of ' + label + ' on this canvas', test: run };
 }
-checksOf(story, scenario, at) {
+checksOf(scenario, at) {
 // Each Then a test ran, under the step group that holds its line (keywords aside), or under the last group when none does.
 const said = (line) => line.replace(/^\s*(Given|When|Then|And|But)\s+/, '').trim();
 const groupOf = (then) => { const found = scenario.t.findIndex((group) => group.x.split('\n').some((line) => said(line) === said(then.step))); return found >= 0 ? found : scenario.t.length - 1; };
-return this.testOf(story, scenario.n).thens.filter((then) => groupOf(then) === at).map((then) => ({
+return this.testOf(scenario).thens.filter((then) => groupOf(then) === at).map((then) => ({
 cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
 text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
 }));
@@ -545,10 +546,10 @@ rows.push(Object.assign({ label: s.n, anchor: ids(s.a), is_story: true, ...this.
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(s.n, sc.n), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(sc), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
 this.outlineRows(s, sc).forEach((ex) => rows.push({ label: ex.label, anchor: ids((sc.ri || {})[ex.label]), is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name, { kind: 'example', g: g, c: ci, x: ex.name }) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(s.n, sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
+sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
 });
 })();
 rows.slice(from).forEach((row) => { row.indent = indent(depth); });
