@@ -1,0 +1,518 @@
+{
+  "name": "guidance page",
+  "scope": "Arrange Panes, Drive Child Windows From A Parent",
+  "story_references": [],
+  "object_references": [],
+  "context": {
+    "type": "UxContext",
+    "identity": "",
+    "name": "context",
+    "notes": [],
+    "invariants": []
+  },
+  "position_settings": [],
+  "theme": "",
+  "prototype_screen": {
+    "component": "GuidancePage",
+    "file": "harness/.context/ux/GuidancePage.dc.html",
+    "inputs": [
+      "paneLayout",
+      "session",
+      "example"
+    ],
+    "size": "100%,100%",
+    "width": 1600,
+    "height": 900,
+    "root_class": "guidance-page"
+  },
+  "production_views": {},
+  "screens": [
+    {
+      "type": "Screen",
+      "identity": "",
+      "name": "Guidance page · panes below the panel",
+      "slug": "guidance-page-layout",
+      "layout": "",
+      "description": "",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Show Guidance Panel Across The Top](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top)",
+        "[Show Panes Left To Right](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right)",
+        "[Resize Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane)"
+      ],
+      "scenario_keys": [
+        "[Show Guidance Panel Across The Top › Open the page with the panel above every pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane)",
+        "[Show Guidance Panel Across The Top › Keep the panel when every pane is off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off)",
+        "[Show Panes Left To Right › Lay out the panes that are on in their order](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order)",
+        "[Show Panes Left To Right › Share the row among the panes still on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on)",
+        "[Resize Pane › Widen one pane against its neighbour](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/widen-one-pane-against-its-neighbour)",
+        "[Resize Pane › Keep every pane at least a tenth wide](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/keep-every-pane-at-least-a-tenth-wide)"
+      ],
+      "step_keys": [
+        "[Show Guidance Panel Across The Top › Open the page with the panel above every pane › step 2](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-2)",
+        "[Show Guidance Panel Across The Top › Open the page with the panel above every pane › step 9](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-9)",
+        "[Show Guidance Panel Across The Top › Keep the panel when every pane is off › step 2](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-2)",
+        "[Show Guidance Panel Across The Top › Keep the panel when every pane is off › step 6](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-6)",
+        "[Show Panes Left To Right › Lay out the panes that are on in their order › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-1)",
+        "[Show Panes Left To Right › Lay out the panes that are on in their order › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-4)",
+        "[Show Panes Left To Right › Share the row among the panes still on › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-1)",
+        "[Show Panes Left To Right › Share the row among the panes still on › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-3)",
+        "[Resize Pane › Widen one pane against its neighbour › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/widen-one-pane-against-its-neighbour/step-1)",
+        "[Resize Pane › Widen one pane against its neighbour › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/widen-one-pane-against-its-neighbour/step-4)",
+        "[Resize Pane › Keep every pane at least a tenth wide › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/keep-every-pane-at-least-a-tenth-wide/step-1)",
+        "[Resize Pane › Keep every pane at least a tenth wide › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/keep-every-pane-at-least-a-tenth-wide/step-3)"
+      ],
+      "step_states": [
+        {
+          "step": "[Show Guidance Panel Across The Top › Open the page with the panel above every pane › step 2](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-2)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Guidance Panel Across The Top › Open the page with the panel above every pane › step 9](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-9)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Guidance Panel Across The Top › Keep the panel when every pane is off › step 2](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-2)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Guidance Panel Across The Top › Keep the panel when every pane is off › step 6](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-6)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Panes Left To Right › Lay out the panes that are on in their order › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Panes Left To Right › Lay out the panes that are on in their order › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-4)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Panes Left To Right › Share the row among the panes still on › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Show Panes Left To Right › Share the row among the panes still on › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-3)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Resize Pane › Widen one pane against its neighbour › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/widen-one-pane-against-its-neighbour/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Resize Pane › Widen one pane against its neighbour › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/widen-one-pane-against-its-neighbour/step-4)",
+          "state": {
+            "act": "widen-board"
+          }
+        },
+        {
+          "step": "[Resize Pane › Keep every pane at least a tenth wide › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/keep-every-pane-at-least-a-tenth-wide/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Resize Pane › Keep every pane at least a tenth wide › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane/keep-every-pane-at-least-a-tenth-wide/step-3)",
+          "state": {
+            "act": "widen-board-past-the-limit"
+          }
+        }
+      ],
+      "domain_terms": [
+        "PaneLayout",
+        "Pane",
+        "GuidancePanel",
+        "Session"
+      ],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "",
+      "view": "",
+      "state": {
+        "act": "none"
+      },
+      "regions": []
+    },
+    {
+      "type": "Screen",
+      "identity": "",
+      "name": "Guidance page · arranging panes",
+      "slug": "guidance-page-arrange",
+      "layout": "",
+      "description": "",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Reorder Panes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes)",
+        "[Stack Panes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes)"
+      ],
+      "scenario_keys": [
+        "[Reorder Panes › Move a pane before another](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-before-another)",
+        "[Reorder Panes › Move a pane one place along](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-one-place-along)",
+        "[Stack Panes › Stack one pane on another](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/stack-one-pane-on-another)",
+        "[Stack Panes › Put a stacked pane back beside the others](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/put-a-stacked-pane-back-beside-the-others)"
+      ],
+      "step_keys": [
+        "[Reorder Panes › Move a pane before another › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-before-another/step-1)",
+        "[Reorder Panes › Move a pane before another › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-before-another/step-3)",
+        "[Reorder Panes › Move a pane one place along › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-one-place-along/step-1)",
+        "[Reorder Panes › Move a pane one place along › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-one-place-along/step-3)",
+        "[Stack Panes › Stack one pane on another › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/stack-one-pane-on-another/step-1)",
+        "[Stack Panes › Stack one pane on another › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/stack-one-pane-on-another/step-4)",
+        "[Stack Panes › Put a stacked pane back beside the others › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/put-a-stacked-pane-back-beside-the-others/step-1)",
+        "[Stack Panes › Put a stacked pane back beside the others › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/put-a-stacked-pane-back-beside-the-others/step-3)"
+      ],
+      "step_states": [
+        {
+          "step": "[Reorder Panes › Move a pane before another › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-before-another/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Reorder Panes › Move a pane before another › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-before-another/step-3)",
+          "state": {
+            "act": "move-graph-before-board"
+          }
+        },
+        {
+          "step": "[Reorder Panes › Move a pane one place along › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-one-place-along/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Reorder Panes › Move a pane one place along › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/reorder-panes/move-a-pane-one-place-along/step-3)",
+          "state": {
+            "act": "move-board-along"
+          }
+        },
+        {
+          "step": "[Stack Panes › Stack one pane on another › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/stack-one-pane-on-another/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Stack Panes › Stack one pane on another › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/stack-one-pane-on-another/step-4)",
+          "state": {
+            "act": "stack-viewer-on-explorer"
+          }
+        },
+        {
+          "step": "[Stack Panes › Put a stacked pane back beside the others › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/put-a-stacked-pane-back-beside-the-others/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Stack Panes › Put a stacked pane back beside the others › step 3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/stack-panes/put-a-stacked-pane-back-beside-the-others/step-3)",
+          "state": {
+            "act": "unstack-viewer"
+          }
+        }
+      ],
+      "domain_terms": [
+        "PaneLayout",
+        "Pane",
+        "GuidancePanel",
+        "Session"
+      ],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "",
+      "view": "",
+      "state": {
+        "act": "none"
+      },
+      "regions": []
+    },
+    {
+      "type": "Screen",
+      "identity": "",
+      "name": "Guidance page · panes on and off",
+      "slug": "guidance-page-panes",
+      "layout": "",
+      "description": "",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Toggle Pane On Or Off](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off)",
+        "[Turn On Practice With Its Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane)",
+        "[Notify Panes Of Change](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change)"
+      ],
+      "scenario_keys": [
+        "[Toggle Pane On Or Off › Turn a pane on from the panel](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel)",
+        "[Toggle Pane On Or Off › Turn a pane off from its title](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title)",
+        "[Turn On Practice With Its Pane › Turn on Stories with a pane that shows it](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it)",
+        "[Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice)",
+        "[Notify Panes Of Change › Tell every pane when a filter changes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes)",
+        "[Notify Panes Of Change › Tell the following panes when the parent selects](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects)",
+        "[Notify Panes Of Change › Tell every pane when the graph is edited](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited)"
+      ],
+      "step_keys": [
+        "[Toggle Pane On Or Off › Turn a pane on from the panel › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-1)",
+        "[Toggle Pane On Or Off › Turn a pane on from the panel › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-4)",
+        "[Toggle Pane On Or Off › Turn a pane off from its title › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-1)",
+        "[Toggle Pane On Or Off › Turn a pane off from its title › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-4)",
+        "[Turn On Practice With Its Pane › Turn on Stories with a pane that shows it › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-1)",
+        "[Turn On Practice With Its Pane › Turn on Stories with a pane that shows it › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-4)",
+        "[Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice/step-1)",
+        "[Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice/step-4)",
+        "[Notify Panes Of Change › Tell every pane when a filter changes › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-1)",
+        "[Notify Panes Of Change › Tell every pane when a filter changes › step 5](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-5)",
+        "[Notify Panes Of Change › Tell the following panes when the parent selects › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-1)",
+        "[Notify Panes Of Change › Tell the following panes when the parent selects › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-4)",
+        "[Notify Panes Of Change › Tell every pane when the graph is edited › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-1)",
+        "[Notify Panes Of Change › Tell every pane when the graph is edited › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-4)"
+      ],
+      "step_states": [
+        {
+          "step": "[Toggle Pane On Or Off › Turn a pane on from the panel › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Toggle Pane On Or Off › Turn a pane on from the panel › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-4)",
+          "state": {
+            "act": "turn-file-explorer-on"
+          }
+        },
+        {
+          "step": "[Toggle Pane On Or Off › Turn a pane off from its title › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Toggle Pane On Or Off › Turn a pane off from its title › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-4)",
+          "state": {
+            "act": "turn-story-ui-off"
+          }
+        },
+        {
+          "step": "[Turn On Practice With Its Pane › Turn on Stories with a pane that shows it › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Turn On Practice With Its Pane › Turn on Stories with a pane that shows it › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-4)",
+          "state": {
+            "act": "turn-example-pane-on"
+          }
+        },
+        {
+          "step": "[Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice/step-4)",
+          "state": {
+            "act": "turn-file-explorer-on"
+          }
+        },
+        {
+          "step": "[Notify Panes Of Change › Tell every pane when a filter changes › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Notify Panes Of Change › Tell every pane when a filter changes › step 5](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-5)",
+          "state": {
+            "act": "add-specification-stage"
+          }
+        },
+        {
+          "step": "[Notify Panes Of Change › Tell the following panes when the parent selects › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Notify Panes Of Change › Tell the following panes when the parent selects › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-4)",
+          "state": {
+            "act": "select-in-parent"
+          }
+        },
+        {
+          "step": "[Notify Panes Of Change › Tell every pane when the graph is edited › step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Notify Panes Of Change › Tell every pane when the graph is edited › step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-4)",
+          "state": {
+            "act": "rename-in-graph"
+          }
+        }
+      ],
+      "domain_terms": [
+        "PaneLayout",
+        "Pane",
+        "GuidancePanel",
+        "Session"
+      ],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "",
+      "view": "",
+      "state": {
+        "act": "none"
+      },
+      "regions": []
+    },
+    {
+      "type": "Screen",
+      "identity": "",
+      "name": "Guidance page · panes following a parent",
+      "slug": "guidance-page-following",
+      "layout": "",
+      "description": "",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Select Parent UI To Drive Synchronization](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization)",
+        "[Enable Or Disable Synchronization Across UIs](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis)",
+        "[Sync All Panes With Parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent)"
+      ],
+      "scenario_keys": [
+        "[Select Parent UI To Drive Synchronization › Make a pane the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent)",
+        "[Select Parent UI To Drive Synchronization › A following pane shows what the parent selected](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected)",
+        "[Enable Or Disable Synchronization Across UIs › Stop a pane following the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent)",
+        "[Enable Or Disable Synchronization Across UIs › Start a pane following the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent)",
+        "[Sync All Panes With Parent › Make every pane follow the parent at once](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once)",
+        "[Sync All Panes With Parent › Offer no Sync all while no pane is the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent)"
+      ],
+      "step_keys": [
+        "[Select Parent UI To Drive Synchronization › Make a pane the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-1)",
+        "[Select Parent UI To Drive Synchronization › Make a pane the parent › step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-5)",
+        "[Select Parent UI To Drive Synchronization › A following pane shows what the parent selected › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-1)",
+        "[Select Parent UI To Drive Synchronization › A following pane shows what the parent selected › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-4)",
+        "[Enable Or Disable Synchronization Across UIs › Stop a pane following the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-1)",
+        "[Enable Or Disable Synchronization Across UIs › Stop a pane following the parent › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-4)",
+        "[Enable Or Disable Synchronization Across UIs › Start a pane following the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-1)",
+        "[Enable Or Disable Synchronization Across UIs › Start a pane following the parent › step 3](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-3)",
+        "[Sync All Panes With Parent › Make every pane follow the parent at once › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-1)",
+        "[Sync All Panes With Parent › Make every pane follow the parent at once › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-4)",
+        "[Sync All Panes With Parent › Offer no Sync all while no pane is the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-1)",
+        "[Sync All Panes With Parent › Offer no Sync all while no pane is the parent › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-4)"
+      ],
+      "step_states": [
+        {
+          "step": "[Select Parent UI To Drive Synchronization › Make a pane the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Select Parent UI To Drive Synchronization › Make a pane the parent › step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-5)",
+          "state": {
+            "act": "make-graph-parent"
+          }
+        },
+        {
+          "step": "[Select Parent UI To Drive Synchronization › A following pane shows what the parent selected › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Select Parent UI To Drive Synchronization › A following pane shows what the parent selected › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-4)",
+          "state": {
+            "act": "select-in-parent"
+          }
+        },
+        {
+          "step": "[Enable Or Disable Synchronization Across UIs › Stop a pane following the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Enable Or Disable Synchronization Across UIs › Stop a pane following the parent › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-4)",
+          "state": {
+            "act": "stop-explorer-following"
+          }
+        },
+        {
+          "step": "[Enable Or Disable Synchronization Across UIs › Start a pane following the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Enable Or Disable Synchronization Across UIs › Start a pane following the parent › step 3](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-3)",
+          "state": {
+            "act": "start-explorer-following"
+          }
+        },
+        {
+          "step": "[Sync All Panes With Parent › Make every pane follow the parent at once › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Sync All Panes With Parent › Make every pane follow the parent at once › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-4)",
+          "state": {
+            "act": "sync-all"
+          }
+        },
+        {
+          "step": "[Sync All Panes With Parent › Offer no Sync all while no pane is the parent › step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-1)",
+          "state": {
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Sync All Panes With Parent › Offer no Sync all while no pane is the parent › step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-4)",
+          "state": {
+            "act": "none"
+          }
+        }
+      ],
+      "domain_terms": [
+        "PaneLayout",
+        "Pane",
+        "GuidancePanel",
+        "Session"
+      ],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "",
+      "view": "",
+      "state": {
+        "act": "none"
+      },
+      "regions": []
+    }
+  ],
+  "transitions": [],
+  "content_types": [],
+  "nav_components": []
+}

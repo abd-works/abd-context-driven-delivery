@@ -100,26 +100,81 @@ button{font:inherit;cursor:pointer}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"story":{"editor":null},"scenario":{"editor":null},"example":{"editor":null},"step":{"editor":null},"acted":{"editor":null},"go":{"editor":null},"$preview":{"width":1600,"height":900}}'>
-// How the page plays each scenario of the pane stories: `given` sets what the Givens say over the seed, `act` does
-// what the When does. The explorer hands the scenario and whether its step is at or past the When.
+<script type="text/x-dc" data-dc-script data-props='{"paneLayout":{"editor":null},"session":{"editor":null},"example":{"editor":null},"act":{"editor":"select","options":["none","turn-file-explorer-on","turn-story-ui-off","turn-example-pane-on","widen-board","widen-board-past-the-limit","move-graph-before-board","move-board-along","stack-viewer-on-explorer","unstack-viewer","add-specification-stage","select-in-parent","rename-in-graph","make-graph-parent","stop-explorer-following","start-explorer-following","sync-all"]},"$preview":{"width":1600,"height":900}}'>
+// The page draws what the scenario's Givens hold: the pane layout, the session and an outline's example row, which the
+// canvas fixtures bind from the example rows the steps link. `act` is the When, one of the page's own actions.
 const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer', 'mockup'];
-const only = (panes, on) => panes.map(p => Object.assign({}, p, { on: on.includes(p.kind), stackedOn: null }));
+const PANE_NAMES = { 'board': 'board', 'story ui': 'story-ui', 'knowledge graph app': 'kg', 'file explorer': 'files', 'content viewer': 'content', 'story explorer': 'explorer', 'mockup': 'mockup' };
+const kindOf = name => PANE_NAMES[String(name || '').replace(/^the /, '').trim().toLowerCase()] || null;
+const kindsIn = text => String(text || '').split(',').map(kindOf).filter(Boolean);
+// a row's words with typographic quotes, as the page writes them
+const said = text => String(text || '').replace(/"([^"]*)"/g, '“$1”').replace(/'/g, '’');
 const set = (panes, kind, fields) => panes.map(p => (p.kind === kind ? Object.assign({}, p, fields) : p));
 const order = (panes, kinds) => kinds.map(k => panes.find(p => p.kind === k)).concat(panes.filter(p => !kinds.includes(p.kind)));
+// "board 0.4, Story UI 0.3", "File Explorer with Content Viewer 0.4", "Story UI 1.0, turned on with its switch", "none"
+function panesOn(text) {
+  const on = [];
+  String(text || '').split(',').map(piece => piece.trim()).forEach(piece => {
+    const share = piece.match(/^(.+?)(?: with (.+?))? (\d(?:\.\d+)?)$/);
+    if (share) {
+      on.push({ kind: kindOf(share[1]), width: Number(share[3]) });
+      if (share[2]) on.push({ kind: kindOf(share[2]), width: Number(share[3]), stackedOn: kindOf(share[1]) });
+    } else if (/turned on with its switch/.test(piece) && on.length) on[on.length - 1].byHand = true;
+  });
+  return on.filter(p => p.kind);
+}
+function laidOut(panes, layout) {
+  const on = panesOn(layout['panes on, left to right, with their share of the row']);
+  const parent = kindOf(layout.parent);
+  const following = kindsIn(layout['following the parent']);
+  const placed = panes.map(p => {
+    const shown = on.find(o => o.kind === p.kind);
+    return Object.assign({}, p, { on: !!shown, width: shown ? shown.width : p.width, byHand: !!(shown && shown.byHand), stackedOn: (shown && shown.stackedOn) || null,
+      parent: p.kind === parent, synced: following.includes(p.kind) });
+  });
+  return order(placed, on.map(o => o.kind));
+}
+function sessionHeld(s, session) {
+  const enabled = String(session['practices enabled'] || '').split(',').map(n => n.trim()).filter(Boolean);
+  const practices = Object.assign({}, s.practices);
+  Object.keys(practices).forEach(name => { practices[name] = enabled.includes(name); });
+  const stages = Object.assign({}, s.stages);
+  Object.keys(stages).forEach(name => { stages[name] = name === session.stage; });
+  return { practices, stages };
+}
+// An outline row that names a parent and a child: those two on side by side, the child following, both on Toggle Formats
+function followingRow(s, example) {
+  const parent = kindOf(example.parent), child = kindOf(example.child);
+  if (!parent || !child) return {};
+  const panes = order(s.panes.map(p => Object.assign({}, p, { on: p.kind === parent || p.kind === child, stackedOn: null, width: 0.5, parent: p.kind === parent, synced: p.kind === child })), [parent, child]);
+  return { selection: 'Toggle Formats', panes, choices: ['Toggle Formats', said(example.selected)] };
+}
+// The When of each scenario, by the act its step group names
+const ACTS = {
+  'turn-file-explorer-on': s => ({ panes: order(set(s.panes, 'files', { on: true, byHand: true }), s.panes.filter(p => p.on && p.kind !== 'files').map(p => p.kind).concat('files')) }),
+  'turn-story-ui-off': s => ({ panes: set(s.panes, 'story-ui', { on: false }) }),
+  'turn-example-pane-on': (s, example) => {
+    const kind = kindOf(example.pane), practice = example.practice;
+    const next = { panes: set(s.panes, kind, { on: true }) };
+    if (practice) Object.assign(next, { practices: Object.assign({}, s.practices, { [practice]: true }), practiceOn: Object.assign({}, s.practiceOn, { [practice]: true }) });
+    return next;
+  },
+  'widen-board': s => ({ panes: set(set(s.panes, 'board', { width: 0.6 }), 'kg', { width: 0.4 }) }),
+  'widen-board-past-the-limit': s => ({ panes: set(set(s.panes, 'board', { width: 0.9 }), 'kg', { width: 0.1 }) }),
+  'move-graph-before-board': s => ({ panes: order(s.panes, ['kg', 'board', 'story-ui']) }),
+  'move-board-along': s => ({ panes: order(s.panes, ['story-ui', 'board', 'kg']) }),
+  'stack-viewer-on-explorer': s => ({ panes: set(set(s.panes, 'content', { stackedOn: 'files', width: 0.4 }), 'files', { width: 0.4 }) }),
+  'unstack-viewer': s => ({ panes: set(set(s.panes, 'content', { stackedOn: null, width: 0.2 }), 'files', { width: 0.2 }) }),
+  'add-specification-stage': s => ({ stages: Object.assign({}, s.stages, { Specification: true }), why: 'the filter changed' }),
+  'select-in-parent': (s, example) => ({ selection: example.selected ? said(example.selected) : 'Toggle Formats', why: 'the selection changed', toldOnly: s.panes.filter(p => p.synced && !p.parent).map(p => p.kind) }),
+  'rename-in-graph': () => ({ renamed: true, why: 'the graph changed' }),
+  'make-graph-parent': s => ({ panes: s.panes.map(p => Object.assign({}, p, { parent: p.kind === 'kg' })) }),
+  'stop-explorer-following': s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { synced: false, shown: 'Toggle Stages' }) }),
+  'start-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: true }) }),
+  'sync-all': s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: p.on && !p.parent })) }),
+};
 // What each pane shows for a story the session's selection holds: two canned examples, read from .context/story-map.md
 const STORIES = ['Toggle Stages', 'Toggle Formats'];
-// The outline 'A following pane shows what the parent selected': each example's parent, child and selection, in order
-const FOLLOWS = [
-  ['kg', 'content', 'the class GuidancePanel'],
-  ['files', 'content', 'the file .context/story-map.md'],
-  ['explorer', 'mockup', 'the scenario Turn a pane on from the panel'],
-  ['story-ui', 'mockup', 'the story Toggle Formats'],
-  ['explorer', 'content', 'the step naming the session'],
-  ['kg', 'story-ui', 'the story Toggle Formats'],
-  ['kg', 'files', 'the story Toggle Formats'],
-  ['kg', 'explorer', 'the story Toggle Stages'],
-];
 const CONTENT = {
   'Toggle Stages': {
     board: ['ticket graph-fixes · Discovery', '▸ Toggle Stages is in its scope', 'next: clean-engineering-modules'],
@@ -158,68 +213,10 @@ CONTENT['the scenario Turn a pane on from the panel'] = {
   explorer: ['Choose Panes To Show', '▸ Toggle Pane On Or Off', '   ▾ Turn a pane on from the panel', '      Given the pane layout three panes on has the File Explorer off'],
   mockup: ['Guidance page · as the scenario starts', 'on: board 0.4 · Story UI 0.3 · Knowledge Graph app 0.3', 'off: File Explorer, Content Viewer, Story Explorer'],
 };
-CONTENT['the step naming the session'] = {
+CONTENT['the step “the session’s selection holds the story Toggle Formats”'] = {
   explorer: ['A following pane shows what the parent selected', "▸ Then the session's selection holds the story Toggle Formats", '   names the class Session'],
   content: ['space/session/.context/session-model.md', '## Session', 'One named piece of work in a project, its record kept in the main clone’s .sessions/{name}/.'],
 };
-const PLAYS = {
-  'Open the page with the panel above every pane': {},
-  'Keep the panel when every pane is off': { given: s => ({ panes: only(s.panes, []) }) },
-  'Lay out the panes that are on in their order': {},
-  'Share the row among the panes still on': { given: s => ({ panes: set(s.panes, 'story-ui', { on: false }) }) },
-  'Widen one pane against its neighbour': {
-    given: s => ({ panes: set(set(only(s.panes, ['board', 'kg']), 'board', { width: 0.5 }), 'kg', { width: 0.5 }) }),
-    act: s => ({ panes: set(set(s.panes, 'board', { width: 0.6 }), 'kg', { width: 0.4 }) }) },
-  'Keep every pane at least a tenth wide': {
-    given: s => ({ panes: set(set(only(s.panes, ['board', 'kg']), 'board', { width: 0.5 }), 'kg', { width: 0.5 }) }),
-    act: s => ({ panes: set(set(s.panes, 'board', { width: 0.9 }), 'kg', { width: 0.1 }) }) },
-  'Move a pane before another': { act: s => ({ panes: order(s.panes, ['kg', 'board', 'story-ui']) }) },
-  'Move a pane one place along': { act: s => ({ panes: order(s.panes, ['story-ui', 'board', 'kg']) }) },
-  'Stack one pane on another': {
-    given: s => ({ panes: order(only(s.panes, ['board', 'files', 'content']), ['board', 'files', 'content']) }),
-    act: s => ({ panes: set(set(s.panes, 'content', { stackedOn: 'files' }), 'files', { width: 0.4 }) }) },
-  'Put a stacked pane back beside the others': {
-    given: s => ({ panes: set(set(order(only(s.panes, ['board', 'files', 'content']), ['board', 'files', 'content']), 'content', { stackedOn: 'files' }), 'files', { width: 0.4 }) }),
-    act: s => ({ panes: set(set(s.panes, 'content', { stackedOn: null }), 'files', { width: 0.2 }) }) },
-  'Turn a pane on from the panel': { act: s => ({ panes: order(set(s.panes, 'files', { on: true, byHand: true }), ['board', 'story-ui', 'kg', 'files']) }) },
-  'Turn a pane off from its title': { act: s => ({ panes: set(s.panes, 'story-ui', { on: false }) }) },
-  'Turn on Stories with a pane that shows it': {
-    given: s => ({ panes: only(s.panes, []), practices: Object.assign({}, s.practices, { Stories: false }) }),
-    act: s => ({ practices: Object.assign({}, s.practices, { Stories: true }), practiceOn: Object.assign({}, s.practiceOn, { Stories: true }), panes: set(s.panes, 'story-ui', { on: true }) }) },
-  'Turn on no practice with a pane that shows every practice': {
-    given: s => ({ panes: only(s.panes, []), practices: Object.assign({}, s.practices, { Stories: false }) }),
-    act: s => ({ panes: set(s.panes, 'files', { on: true }) }) },
-  'Tell every pane when a filter changes': {
-    given: s => ({ stages: { Discovery: true, Specification: false, Implementation: false, Hardening: false }, panes: only(s.panes, ['board', 'kg']) }),
-    act: s => ({ stages: Object.assign({}, s.stages, { Specification: true }), why: 'the filter changed' }) },
-  'Tell the following panes when the parent selects': {
-    given: s => ({ selection: 'Toggle Stages', panes: set(set(only(s.panes, ['board', 'kg']), 'kg', { parent: true }), 'board', { synced: true, width: 0.5 }) }),
-    act: () => ({ selection: 'Toggle Formats', why: 'the selection changed', toldOnly: ['board'] }) },
-  'Tell every pane when the graph is edited': {
-    given: s => ({ selection: 'Toggle Formats', panes: only(s.panes, ['board', 'story-ui', 'kg']) }),
-    act: () => ({ renamed: true, why: 'the graph changed' }) },
-  'Make a pane the parent': {
-    given: s => ({ panes: set(set(s.panes, 'kg', { parent: false }), 'board', { parent: true }) }),
-    act: s => ({ panes: set(set(s.panes, 'board', { parent: false }), 'kg', { parent: true }) }) },
-  'A following pane shows what the parent selected': {
-    given: (s, example) => {
-      const [parent, child] = FOLLOWS[example] || FOLLOWS[0];
-      const panes = order(only(s.panes, [parent, child]), [parent, child]).map(p => Object.assign({}, p, { parent: p.kind === parent, synced: p.kind === child, width: 0.5 }));
-      return { selection: 'Toggle Formats', panes, choices: ['Toggle Formats', (FOLLOWS[example] || FOLLOWS[0])[2]] };
-    },
-    act: (s, example) => ({ selection: (FOLLOWS[example] || FOLLOWS[0])[2], why: 'the selection changed' }) },
-  'Stop a pane following the parent': {
-    given: s => ({ selection: 'Toggle Stages', panes: set(s.panes, 'explorer', { on: true, synced: true }) }),
-    act: s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { synced: false, shown: 'Toggle Stages' }) }) },
-  'Start a pane following the parent': {
-    given: s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { on: true, synced: false, shown: 'Toggle Stages' }) }),
-    act: s => ({ panes: set(s.panes, 'explorer', { synced: true }) }) },
-  'Make every pane follow the parent at once': {
-    given: s => ({ panes: set(set(s.panes, 'board', { synced: false }), 'story-ui', { synced: false }) }),
-    act: s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: !p.parent })) }) },
-  'Offer no Sync all while no pane is the parent': { given: s => ({ panes: s.panes.map(p => Object.assign({}, p, { parent: false })) }) },
-};
-
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -247,21 +244,23 @@ class Component extends DCLogic {
 
   componentDidMount() { this.seed = JSON.parse(JSON.stringify(this.state)); this.followStory(); }
   componentDidUpdate(previous) {
-    if (previous.scenario !== this.props.scenario || previous.example !== this.props.example || previous.acted !== this.props.acted) this.followStory();
+    const given = props => JSON.stringify([props.paneLayout, props.session, props.example, props.act]);
+    if (given(previous) !== given(this.props)) this.followStory();
   }
-  // Plays the scenario the story explorer picked: its Givens over the seed, then its When once the step is past it.
+  // Draws the scenario's Givens from its bound rows over the seed, then does its When once the step group names an act.
   followStory() {
-    const scenario = this.props.scenario;
-    if (!scenario || !this.seed) return;
-    const play = PLAYS[scenario] || {};
+    const { paneLayout, session, act } = this.props;
+    const example = this.props.example || {};
+    if (!this.seed || (!paneLayout && !session && !this.props.example)) return;
     let s = Object.assign(JSON.parse(JSON.stringify(this.seed)), { notice: '' });
-    const example = Number(this.props.example) || 0;
-    if (play.given) s = Object.assign(s, play.given(s, example));
-    if (this.props.acted && play.act) {
-      s = Object.assign(s, play.act(s, example));
+    if (session) s = Object.assign(s, sessionHeld(s, session));
+    if (paneLayout) s.panes = laidOut(s.panes, paneLayout);
+    s = Object.assign(s, followingRow(s, example));
+    if (ACTS[act]) {
+      s = Object.assign(s, ACTS[act](s, example));
       const why = s.why || 'the layout changed';
       s.panes = s.panes.map(p => (p.on && (!s.toldOnly || s.toldOnly.includes(p.kind)) ? Object.assign({}, p, { told: why }) : p));
-      if (!s.notice) s.notice = why + ' · ' + (s.toldOnly ? 'the following panes' : 'every pane on') + ' told once';
+      s.notice = why + ' · ' + (s.toldOnly ? 'the following panes' : 'every pane on') + ' told once';
     }
     this.setState(s);
   }
