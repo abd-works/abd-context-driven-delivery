@@ -34,6 +34,10 @@ _VERSION = re.compile(r"^version-(\d+)$")
 _ACCEPTED_MISSES = "accepted_misses"
 # What is kept beside a version's link: each file of its project folder as it was published, by its content's hash.
 _PUBLISHED_FILES = "published_files"
+# The walk recorded beside a version's folder: what it found missing, and the hash of each file of the project it walked.
+_WALK_RECORD = "walk.json"
+_MISSES = "misses"
+_WALKED_FILES = "walked_files"
 # The setting in versions.json that keeps one canvas every render updates in place, instead of a new version each time.
 KEEP_ONE = "keep_one"
 # The name of the canvas of the whole repository, the UX practice's mockup; a canvas scoped to an increment, a feature,
@@ -91,6 +95,17 @@ class UnshownStepValues(Exception):
         self.misses = list(misses)
 
 
+class StaleWalk(Exception):
+    """A version was about to be recorded as published while the walk recorded for it was of other files: its
+    project folder changed after the walk, so the walk cannot vouch for what would be published."""
+
+    def __init__(self, version: str) -> None:
+        super().__init__(
+            f"{version} is not recorded as published: its files changed after the walk of its screens was recorded, so "
+            f"that walk is of other files. Render the version again, which walks it, then publish.")
+        self.version = version
+
+
 class CanvasVersion:
     """One version of a canvas: its folder, which holds ``project/`` exactly as the canvas publishes it, its number
     (none for a version kept as a release), the link it was published at, and the canvas's name, which its title
@@ -126,17 +141,35 @@ class CanvasVersion:
         """The values its screens leave out that the person accepted when it was published."""
         return list(self._published.beside(self.folder.name).get(_ACCEPTED_MISSES, []))
 
+    def record_walk(self, walk: WalkedScreens) -> None:
+        """Keep beside the version (``walk.json``) what walk, a walk of its screens, found missing, with the hash of each
+        file it walked, so publishing reads the version's own walk and not only the one it is handed."""
+        JsonFile(self.folder / _WALK_RECORD).write({_MISSES: list(walk.misses), _WALKED_FILES: self.file_hashes()})
+
     def publish_at(self, url: str, walk: WalkedScreens, accepted_misses: Sequence[str] = ()) -> None:
-        """Keep url as the link the version was published at, once walk finds every value the steps name on its
-        screens. A value left out is refused (*UnshownStepValues*) unless accepted_misses names it, because a screen
-        that ignores its scenario shows the reader a story the scenario does not tell; the accepted ones are kept
-        beside the link."""
+        """Keep url as the link the version was published at, once walk, and the walk recorded for the version
+        (``record_walk``), find every value the steps name on its screens. A value left out is refused
+        (*UnshownStepValues*) unless accepted_misses names it, because a screen that ignores its scenario shows the
+        reader a story the scenario does not tell; the accepted ones are kept beside the link. A recorded walk of
+        files that have changed since is refused too (*StaleWalk*): it cannot vouch for the files published."""
+        misses = list(dict.fromkeys([*self._recorded_misses(), *walk.misses]))
         accepted = set(accepted_misses)
-        unaccepted = [miss for miss in walk.misses if miss not in accepted]
+        unaccepted = [miss for miss in misses if miss not in accepted]
         if unaccepted:
             raise UnshownStepValues(self.folder.name, unaccepted)
-        kept = [miss for miss in walk.misses if miss in accepted]
+        kept = [miss for miss in misses if miss in accepted]
         self._published.record(self.folder.name, url, {**({_ACCEPTED_MISSES: kept} if kept else {}), _PUBLISHED_FILES: self.file_hashes()})
+
+    def _recorded_misses(self) -> List[str]:
+        """What the walk recorded for the version found missing; none when no walk was recorded. Stops with
+        *StaleWalk* when the version's files changed after that walk."""
+        record = JsonFile(self.folder / _WALK_RECORD)
+        if not record.exists():
+            return []
+        walked = record.read()
+        if walked.get(_WALKED_FILES) != self.file_hashes():
+            raise StaleWalk(self.folder.name)
+        return [str(miss) for miss in walked.get(_MISSES, [])]
 
     def file_hashes(self) -> dict[str, str]:
         """Each file of the version's project folder, by its path there, with its content's hash."""

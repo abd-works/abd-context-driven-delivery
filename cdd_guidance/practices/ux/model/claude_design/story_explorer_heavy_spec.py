@@ -481,8 +481,8 @@ with description("a story explorer whose steps link domain terms to their classe
 
 # Runs the explorer's Component in Node with the test build stood in for (CanvasTests answering mode's results, or no
 # test build at all for "none"), presses the scenario's test button, and prints the marks and checks it then draws. The
-# explorer hides its result marks and Test buttons until the canvas runs Thens reliably (the person, 2026-12-02), so the
-# run shows them, as story_runtime_heavy_spec does, to keep what they draw proven while they are hidden.
+# Test controls are hidden until they run Thens reliably (the person, 2026-12-02), so a mode other than "hidden" shows
+# them, as the explorer will once they do; "hidden" prints whether the scenario's row offers them as it renders today.
 _TESTED = """
 const code = require('fs').readFileSync(0, 'utf8');
 const mode = process.argv[1];
@@ -493,9 +493,10 @@ if (mode !== 'none') globalThis.CanvasTests = { test: async () => [then] };
 class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
 const Component = new Function('DCLogic', 'window', 'document', code + '; return Component;')(DCLogic, window, document);
 const explorer = new Component();
-explorer.testsShown = true;
-const untested = explorer.renderVals().rows.find((row) => row.is_scenario);
-(async () => {
+if (mode === 'hidden') console.log(JSON.stringify({ canTest: explorer.renderVals().rows.find((row) => row.is_scenario).canTest }));
+else (async () => {
+  explorer.testsShown = true;
+  const untested = explorer.renderVals().rows.find((row) => row.is_scenario);
   await untested.test();
   const rows = explorer.renderVals().rows;
   const scenario = rows.find((row) => row.is_scenario);
@@ -513,6 +514,9 @@ def _tested(mode: str) -> dict:
 
 
 with description("a story explorer whose scenarios a reader tests") as self:
+    with it("should offer no Test button or result mark until the Test controls are shown"):
+        expect(_tested("hidden")["canTest"]).to(equal(False))
+
     with it("should mark a scenario not yet tested as having no result"):
         expect(_tested("pass")["untested"]).to(equal("no result"))
 

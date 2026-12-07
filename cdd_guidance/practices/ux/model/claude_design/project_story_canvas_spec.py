@@ -19,12 +19,14 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     ProjectRootNotAbsolute,
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
+    UxMapDrawsNoScreen,
     UxMapNotFound,
     UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 
 STORY_MAP = """# (E) Place Order
@@ -257,6 +259,47 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should keep the value as it is in the summary's text"):
             expect(self.rendered.summary()).to(contain("\u2212$5.00"))
 
+        with it("should refuse to publish the version with a clean walk handed, since its own walk found the value left out"):
+            expect(lambda: self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())).to(
+                raise_error(UnshownStepValues, contain("\u2212$5.00")))
+
+    with context("when the UX map names a screenshot for a screen"):
+        with before.each:
+            shot = {**UX_MAP, "screens": [{**UX_MAP["screens"][0], "image": "shots/order-plan.png"}]}
+            write(self.root, "ux/ux.json", json.dumps(shot, indent=2))
+
+        with context("kept beside ux.json under that path"):
+            with before.each:
+                (self.root / "ux" / "shots").mkdir(parents=True, exist_ok=True)
+                (self.root / "ux" / "shots" / "order-plan.png").write_bytes(b"\x89PNG" + b"\x00" * 20000)
+                self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+                self.project = self.rendered.version.folder / "project"
+
+            with it("should copy it into the version, which carries its own files"):
+                expect((self.project / "shots" / "order-plan.png").read_bytes()).to(equal((self.root / "ux" / "shots" / "order-plan.png").read_bytes()))
+
+            with it("should draw the story's thumbnail from the copy"):
+                expect((self.project / "Main.dc.html").read_text(encoding="utf-8")).to(contain('src="shots/order-plan.png"'))
+
+            with it("should name no screen as missing its screenshot"):
+                expect(self.rendered.summary()).not_to(contain("no screenshot"))
+
+        with context("that is nowhere in the UX root"):
+            with before.each:
+                self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+                self.project = self.rendered.version.folder / "project"
+
+            with it("should draw the story's thumbnail as No screenshot, not as an image the version does not hold"):
+                story_map = (self.project / "Main.dc.html").read_text(encoding="utf-8")
+                expect((story_map.count('src="shots/order-plan.png"'), "No screenshot" in story_map)).to(equal((0, True)))
+
+            with it("should leave the screenshot out of the explorer's step groups"):
+                expect((self.project / "screens" / "explorer.dc.html").read_text(encoding="utf-8")).not_to(contain("../shots/order-plan.png"))
+
+            with it("should name the screen in the summary with where its screenshot is expected"):
+                expected = (self.root / "ux" / "shots" / "order-plan.png").as_posix()
+                expect(self.rendered.summary()).to(contain(f"  - order-plan: shots/order-plan.png, expected at {expected}"))
+
     with context("when the project keeps one canvas and it is already published"):
         with before.each:
             write(self.root, "ux/design-canvas/versions.json", json.dumps({"keep_one": True, "version-1": "https://claude.ai/artifact/one"}))
@@ -313,6 +356,15 @@ with description("a project's story canvas rendered in one call") as self:
             expect((project / "canvas.json").exists()).to(be_false)
             expect((project / "screens" / "order-plan.dc.html").exists()).to(be_false)
 
+        with it("should start no new version after a published one, leaving the canvas folder as it was"):
+            published = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()}).version
+            published.publish_at("https://claude.ai/artifact/one", NoMisses())
+            try:
+                self.canvas.render({"order-plan": order_screen()})
+            except FixturesNotBuilt:
+                pass
+            expect((self.root / "ux" / "design-canvas" / "version-2").exists()).to(be_false)
+
     with context("when a screen is for a slug the UX map does not hold"):
         with it("should stop with ScreenNotOnUxMap, naming the slug"):
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render({"check-out": order_screen()})).to(
@@ -323,6 +375,7 @@ with description("a project's story canvas rendered in one call") as self:
             (self.root / "ux" / "ux.json").unlink()
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
                 raise_error(UxMapNotFound, contain(str(self.root / "ux" / "ux.json"))))
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).not_to(raise_error(UxMapNotFound, contain("holding {}")))
 
     with context("when the project's ux.json is empty"):
         with it("should stop with UxMapUnreadable, naming the file"):
@@ -331,9 +384,16 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
 
     with context("when the UX map holds no screens"):
-        with it("should say in the summary that no story has a screen"):
+        with it("should stop with UxMapDrawsNoScreen before starting a version, naming the file and the missing screens"):
             write(self.root, "ux/ux.json", "{}")
-            expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
+                raise_error(UxMapDrawsNoScreen, contain(str(self.root / "ux" / "ux.json"), "holds no screen")))
+            expect((self.root / "ux" / "design-canvas").exists()).to(be_false)
+
+    with context("when the UX map's screens name nothing to draw them with, as a map an old project script drew from"):
+        with it("should stop with UxMapDrawsNoScreen, naming the prototype_screen and production_views it lacks"):
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
+                raise_error(UxMapDrawsNoScreen, contain("prototype_screen", "production_views", "mockup.json")))
 
     with context("when the project's root is a relative path"):
         with it("should stop with ProjectRootNotAbsolute before building anything, naming the root"):

@@ -19,6 +19,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph re
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import EXPLORER_FILE, CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures, ProjectStoryCanvas
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.design_canvas.versions import CanvasVersions
 from harness.graph.graph import Graph
 
 _PROJECT = Path(__file__).resolve().parents[5] / "test-area" / "pml-web"
@@ -55,7 +56,13 @@ def _drawn_tree() -> tuple:
         graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
         canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))
         ux_map = JsonUxMap().parse(json.loads((root / "ux" / "ux.json").read_text(encoding="utf-8")))
-        files = canvas.drawn(ux_map).files()
+        # pml-web's published version carried each screen's screenshot, which the explorer's step groups show.
+        version = CanvasVersions.in_practice_root(root / "ux").working()
+        for screen in ux_map.screens:
+            if screen.image:
+                (version.folder / "project" / screen.image).parent.mkdir(parents=True, exist_ok=True)
+                (version.folder / "project" / screen.image).write_bytes(bytes(20000))
+        files = canvas.drawn(ux_map, version).files()
         page = files[f"project/{EXPLORER_FILE}"]
         explorer = Path(folder) / "explorer"
         written = explorer / EXPLORER_FILE

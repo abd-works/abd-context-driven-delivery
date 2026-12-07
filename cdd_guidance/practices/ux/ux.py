@@ -227,6 +227,13 @@ class Ux(PracticeGuidance):
         object model from Clean Engineering. content: the practice's text in source_format. Returns {format: javascript, content: ...}."""
         return self._javascript_practice(practice).render("javascript", content, source=source_format)
 
+    def for_call(self, call: ToolCall) -> Ux:
+        """The UX practice call works on: the one of the session the call names or its chat has open, which works in
+        that session and knows its roots, its graph and its pattern overlays; this one for a call in no session. The cdd
+        server serves a UX practice of its own that no session works in."""
+        session = self.session_for(call)
+        return self if session is None else session.practice(self.key).guidance
+
     @long_call
     @mcp
     @agent_tool

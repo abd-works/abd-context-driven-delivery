@@ -59,6 +59,11 @@ class ScreenMarkup:
         """Where each file copy_files writes comes from, by the path it takes in the project folder."""
         return self.files.sources()
 
+    def bundled(self) -> dict[str, list[Path]]:
+        """Each bundle copy_files builds, by its path in the project folder, with every module it was built from; none
+        for markup whose files are copied as they are."""
+        return {}
+
 
 @dataclass(frozen=True)
 class WrittenMarkup(ScreenMarkup):

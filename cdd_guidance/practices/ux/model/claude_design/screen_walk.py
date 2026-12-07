@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer, ExplorerScenario, PlayedScenario
+from cdd_guidance.practices.ux.model.claude_design.fixture_screen import ScenarioNotLoaded
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, StoryMap
@@ -324,8 +325,17 @@ class StoryCanvasWalk:
                 continue
             jobs.append({"artboard": str(stop.artboard.resolve()), "props": stop.props})
         results = iter(_render([job for job in jobs if job is not None]))
-        return [next(results) if job is not None else {"error": f"the canvas holds no screens/{stop.scenario.screen}.dc.html"}
+        return [_drawn(stop, next(results)) if job is not None else {"error": f"the canvas holds no screens/{stop.scenario.screen}.dc.html"}
                 for job, stop in zip(jobs, stops)]
+
+
+def _drawn(stop: _Stop, result: dict) -> dict:
+    """stop's render as the walk reads it: a screen that said it could not draw its scenario, such as one whose fixtures
+    bundle holds no fixture for it, did not render, whatever placeholder it shows, with its warnings kept."""
+    reason = ScenarioNotLoaded(f"{stop.scenario.story}{KEY_SEPARATOR}{stop.name}").reason_in(result.get("warnings", []))
+    if "error" in result or not reason:
+        return result
+    return {"error": f"its scenario was not loaded: {reason}", "warnings": result.get("warnings", [])}
 
 
 def _render(jobs: List[dict]) -> List[dict]:
