@@ -531,6 +531,7 @@ section: body
 - *Link Board From Fidelity Outputs*
 - *Read Board Into Whiteboard File*
 - *Generate Fidelity Into Whiteboard*
+- *Decorate Practice Fidelity With Overlay Guidance*
 
 **Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
 
@@ -604,6 +605,11 @@ section: body
 - *Edit UX Graph*
 - *Edit Clean Engineering Graph*
 - *Edit BDD Graph*
+- *Fill Scaffold Nodes With AI*
+- *Generate Typescript Components From Nodes*
+- *Keep Every Change To Session Record*
+- *Generate Code From Nodes*
+- *Generate Documents From Nodes*
 
 ### Increment 4: Simplify And Consolidate Guideline Logic And Structure <!-- id:in-i89e6a -->
 

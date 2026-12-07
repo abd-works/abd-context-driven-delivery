@@ -251,6 +251,14 @@ Observed: `record-decisions.write_cdr` writes a decision record under the sessio
 
 Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories of seven scenarios or fewer took it past nine: Generate Fidelity Artifacts, Render Artifacts Into Other Formats, Take Practice Artifacts To Other Formats And Back, and Take UX Artifacts To Other Formats And Back.
 
+### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
+
+### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
+
+### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
+
+### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
+
 ### (E) Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
 
 The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
@@ -346,14 +354,6 @@ Observed: a mockup goes to a Claude Design canvas and back, a canvas missing a s
 #### (S) Agent --> [Take View Code To Another Language And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-view-code-to-another-language-and-back) <!-- id:st-r4fovi -->
 
 Observed: the front-end code fidelity starts in a format it writes, a view renders between TypeScript and JavaScript both ways onto the file a person wrote into, losing nothing, and a render that cannot hold the view, or between a view and a UX map, is refused. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
-
-### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
-
-### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
-
-### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
 
 ## (E) Check Artifacts Against Rules <!-- id:ep-xujzey -->
 
