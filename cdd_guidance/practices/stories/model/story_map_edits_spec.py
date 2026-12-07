@@ -1426,11 +1426,16 @@ with description("a story map edited through its tools") as self:
                 self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
                 self.project.call("story-map.give_identities", file=SCENARIO_FILE)
                 self.scenarios = self.project.text(SCENARIO_FILE)
-                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
-                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_story", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Close Story UI Side Panel")))
+                sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_story", **sub_epic, name="Close Story UI Side Panel")))
 
             with it("should save the new story"):
                 _again(self.adding)
+
+            # Card d18804959547: an addition puts in only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
 
             with it("should take the new story onto the knowledge graph without reading the map's files again"):
                 expect(self.read_again.call_count).to(equal(0))

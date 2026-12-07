@@ -12,6 +12,7 @@ from harness.markdown.identity_mark import IdentityMark
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
+from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
 from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN
 
 
@@ -80,6 +81,22 @@ class OutlineNodeLines(NodeLines):
         block = [f"{_shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
         self._move_block(start, end, target, block)
         return True
+
+    def heading_put_after(self, part: StoryNode, level: int, under: bool) -> None:
+        """Put in the heading of part, an epic or story just added, at level, carrying part's identity, just after its
+        own heading and the lines under it, or after every epic or story under it too when under; every line below it
+        moves down. A story just added names no actor: its heading points from no one (``--> name``)."""
+        lines = self._stripped
+        end = self._span_with_under[1] if under else self._span[1]
+        mark = "(E)" if isinstance(part, Epic) else f"{part.story_type.outline_mark} -->"
+        heading = IdentityMark(f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}").on(part.identity)
+        put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
+        self._replace(end + 1, end, put)
+
+    @property
+    def level(self) -> int:
+        """How high its heading stands."""
+        return _level(self._stripped[self._node.source.start_line - 1])
 
     @property
     def _stripped(self) -> list[str]:

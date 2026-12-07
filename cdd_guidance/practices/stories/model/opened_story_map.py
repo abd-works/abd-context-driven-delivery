@@ -567,34 +567,30 @@ class OpenedStoryMap:
 
     def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save added, an epic, sub-epic or story the edit put under parent (the map itself for an epic), made on the map
-        last shown, by putting in only the lines the map as its format writes it gives the new node, where it writes
-        them (*MovedLines* ``added``), every other line left as it was, given an identity first, and drawing the drawings
-        chosen beside it again; the knowledge graph takes the addition on the nodes it read from the file
-        (``_read_changed``) and answers the map as it then holds it. A new node is delivered by no increment and has no
-        scenarios file, so neither is written. Saved as any other edit (``save``) when the file is not markdown, a part
-        of the map carries no identity yet, or the file with the lines put in does not read as the map edited."""
+        last shown, given an identity first, by putting in only its heading, through the lines of the node written just
+        above it (*OutlineNodeLines* ``heading_put_after``): after the sibling before it and every node under that
+        sibling, else after parent's own lines for a first story, or after parent and every node under it for a first
+        sub-epic; every other line left as it was. The knowledge graph takes the addition on its nodes (*MovedInGraph*
+        ``added``) and answers the map as it then holds it. A new node is delivered by no increment and has no scenarios
+        file, so neither is written. Saved as any other edit (``save``) when this file is not a markdown outline, or no
+        node above it is read from this file, as for the first epic of a map."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        with self._edits:
-            self._refuse_when_changed_since_shown()
-            if self.own_format != Format("markdown") or self._unsaved:
-                return self.save()
-            added.identity = added.identity or minted_identity(added.semantic_type())
-            taken = self._as_read(self._story_map)
-            lines = MovedLines(self._text_now())
-            added_text = lines.added(str(self._rendered(self.own_format, taken).content), added.identity)
-            if added_text is None or _headed_names(self._stories.formats.parse(self.own_format, added_text)) != _headed_names(self._story_map):
-                return self.save()
-            under = None if parent is self._story_map else parent.identity
-            written = FilesWritten()
-            try:
-                written.save(self._path, self.own_format, Rendered(self.own_format, added_text), as_read=True)
-                self._drawn(taken, NodeChanges(self._parts_shown, self._story_map), written)
-                self._read_changed(written, lines, lambda in_graph: in_graph.added(added.identity, under, self._stories))
-            except StoryMapEditRefused:
-                written.put_back()
-                raise
-            return self._story_map
+        added.identity = added.identity or minted_identity(added.semantic_type())
+        siblings = parent.holding(added)
+        place = next(at for at, each in enumerate(siblings) if each is added)
+        above = siblings[place - 1] if place else (None if parent is self._story_map else parent)
+        nodes = self._nodes_read_here(above) if above is not None else []
+        if not nodes or not is_story_map_file(self._path):
+            return self.save()
+        under = None if parent is self._story_map else parent.identity
+        is_sibling, is_epic = above is not parent, added in getattr(parent, "epics", [])
+
+        def put(lines: OutlineNodeLines, node: Node) -> bool:
+            lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic)
+            return True
+
+        return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.identity, under, self._stories))
 
     def save_sliced(self) -> StoryMap:
         """Save an edit made on the map last shown that changes its increments alone, such as an increment added or
