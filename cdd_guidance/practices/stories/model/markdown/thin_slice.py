@@ -196,6 +196,18 @@ class DeliveredLines:
             return None
         return self._text({at for at, named in place.bullets if named == story}, None)
 
+    def renamed(self, story: str, name: str) -> Optional[str]:
+        """The text with each bullet naming the story called story naming it name instead, the rest of the bullet as it
+        was; none when no bullet names it."""
+        named = {at for place in self._places for at, each in place.bullets if each == story}
+        if not named:
+            return None
+        lines = list(self._lines)
+        for at in named:
+            cut = lines[at].rfind(story)
+            lines[at] = lines[at][:cut] + name + lines[at][cut + len(story):]
+        return "".join(lines)
+
     def _place_of(self, increment: Increment) -> Optional[_IncrementPlace]:
         found = [place for place in self._places if place.is_written_for(increment)]
         return found[0] if len(found) == 1 else None

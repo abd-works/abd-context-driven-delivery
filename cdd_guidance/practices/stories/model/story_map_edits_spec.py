@@ -34,6 +34,7 @@ from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 
 TOOLSETS = (
@@ -767,7 +768,16 @@ with description("a story map edited through its tools") as self:
         with context("with a story renamed"):
             with before.all:
                 self.project = _snapshot_project()
-                self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.project.call("story.rename", **story, name="Open Story UI Beside The Chat")
+
+            # Card d18804959547: an edit writes only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should change only that story's heading"):
                 expect(_changed(self.project.written, self.project.text(MAP_FILE))).to(equal((
@@ -778,7 +788,15 @@ with description("a story map edited through its tools") as self:
         with context("with a story's description edited"):
             with before.all:
                 self.project = _snapshot_project()
-                self.project.call("story.edit_description", **self.project.named("Open Story UI Side Panel From Chat Bar"), description="Requested (2026-11-12): the chat bar opens the Story UI editor beside the chat.")
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.project.call("story.edit_description", **story, description="Requested (2026-11-12): the chat bar opens the Story UI editor beside the chat.")
+
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should change only the paragraph under that story's heading"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
@@ -1150,11 +1168,15 @@ with description("a story map edited through its tools") as self:
                 trace = self.project.named("Trace Story Through Artifacts")
                 self.renaming = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
 
-        with it("should refuse the edit, saying it would drop headings the knowledge graph did not read"):
-            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would drop 3 epic and story headings")))
+        # Card d18804959547: a rename writes only the heading of the node renamed, so it drops no line of the file.
+        with it("should rename the story"):
+            expect(lambda: _again(self.renaming)).not_to(raise_error(StoryMapEditRefused))
 
-        with it("should leave the file as it was"):
-            expect(self.project.text(MAP_FILE)).to(equal(self.written))
+        with it("should change only the renamed story's heading, keeping the headings the knowledge graph did not read"):
+            expect(_changed(self.written, self.project.text(MAP_FILE))).to(equal((
+                ["### (S) Person --> Trace Story Through Artifacts"],
+                ["### (S) Person --> Trace A Story"],
+            )))
 
     with context("whose scenario file declares named example tables, shown for the first time"):
         with before.all:

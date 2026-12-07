@@ -151,6 +151,18 @@ class MovedInGraph:
         self._nodes.root.tree.rebuild()
         return True
 
+    def given_descriptions(self, descriptions: dict[str, str]) -> bool:
+        """Give each node carrying an identity in descriptions, read from this file, its new description, the lines
+        under its heading already written by the node's own lines (*OutlineNodeLines*), which moved every other node of
+        the file; whether the graph held each, read from this file, and so took the edit."""
+        held = {identity: self._read_here(identity) for identity in descriptions}
+        if not all(held.values()):
+            return False
+        for identity, node in held.items():
+            self._describe(node, descriptions[identity])
+        self._nodes.root.tree.rebuild()
+        return True
+
     def _describe(self, node: Node, description: str) -> None:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
         if _DESCRIPTION_FACT in node.graph_facts:

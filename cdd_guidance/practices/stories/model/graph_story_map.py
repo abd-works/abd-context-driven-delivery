@@ -109,6 +109,7 @@ class GraphStoryMap:
         if not sub_epics:
             return tops
         holder = Epic(_SCENARIOS_FILE_EPIC)
+        holder.written = False
         holder.epics.extend(sub_epics)
         return [holder, *(top for top in tops if top not in sub_epics)]
 

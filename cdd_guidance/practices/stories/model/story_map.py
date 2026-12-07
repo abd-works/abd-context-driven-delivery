@@ -159,6 +159,9 @@ class StoryNode(ModelNode, ABC):
     # Its description saves with the graph, so the Story UI shows it from the graph rather than from the file.
     graph_facts = ("evidence", "scenario_count", "description_text")
     _belongs = _BELONGS
+    # Whether its formats write it in its file: every node but the epic a scenarios file read by itself is put under,
+    # which holds the sub-epic the file's heading names and is written nowhere, so it never carries an identity.
+    written = True
 
     @property
     def slug(self) -> str:
@@ -264,16 +267,18 @@ class StoryNode(ModelNode, ABC):
     @agent_tool
     def rename(self, name: str) -> "StoryMap":
         """Rename this node of its story map, save the map, and return it. The name is saved as plain text
-        (``plain_name``), as the map's files read it back."""
+        (``plain_name``), as the map's files read it back: only the heading of each file that writes it is written
+        (``OpenedStoryMap.save_renamed``)."""
         self.name = plain_name(name)
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_renamed(self)
 
     @mcp
     @agent_tool
     def edit_description(self, description: str) -> "StoryMap":
-        """Change what the story map says about this node under its heading, save the map, and return it."""
+        """Change what the story map says about this node under its heading, save the map, and return it: only the
+        lines under its heading are written (``OpenedStoryMap.save_described``)."""
         self.description_text = description.strip()
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_described(self)
 
     @mcp
     @agent_tool
@@ -1309,6 +1314,7 @@ class Epic(CodeHeld):
 
     def _copy_fields(self, original: "Epic", copy_part: CopyPart) -> None:
         self.sequential_order, self.estimate = original.sequential_order, original.estimate or ""
+        self.written = original.written
         self.node_links = original.node_links
         self.headings = Headings(original.headings)
         self.description_text = original.description_text

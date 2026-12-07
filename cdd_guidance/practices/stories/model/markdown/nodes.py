@@ -634,6 +634,7 @@ class MarkdownStoryMap(StoryMap):
         level, name = reading.tree_heading.said if reading.tree_heading is not None else ("sub-epic", "Scenarios")
         epic = MarkdownEpic(name if level.lower() == "epic" else "Stories", 1)
         holder = epic if level.lower() == "epic" else MarkdownEpic(name, 1)
+        epic.written = holder is epic
         read_at(epic, file, reading.tree_heading_line)
         read_at(holder, file, reading.tree_heading_line)
         if reading.document_examples is not None:

@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.node_filter import Filter
 from harness.graph.saved_graph import minted_identity
 from harness.installation.json_file import JsonFile
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
     from space.session.session import Session
 
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
+    from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
     from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
     from cdd_guidance.practices.stories.model.story_map import Increment, StoryMap, StoryNode
 
@@ -280,6 +282,107 @@ class OpenedStoryMap:
                 written.put_back()
                 raise
             return self.shown()
+
+    def save_renamed(self, part: StoryNode) -> StoryMap:
+        """Save the rename of part, made on the map last shown, by writing its new name in the heading of each markdown
+        file the knowledge graph read a node of its identity from (*OutlineNodeLines* ``renamed``), every other line
+        left as it was, and each bullet of the thin slice naming it when an increment delivers it, and having the graph
+        call those nodes by it (*MovedInGraph* ``renamed``); answer the map as it then holds it. Saved as any other edit
+        (``save``) when a node of its identity is written in a file not markdown, or in another file besides its own,
+        another Stories file writes it, such as its scenarios file, or an increment retires it, since those are
+        written whole."""
+        nodes = self._nodes_written_on_own_lines(part)
+        if not nodes or any(part in increment.retires for increment in self._story_map.increments) or self._others_holding(NodeChanges(self._parts_shown, self._story_map)):
+            return self.save()
+        old = nodes[0].name
+        delivered = any(part in increment.stories for increment in self._story_map.increments)
+        return self._save_on_own_lines(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.identity: part.name}), self._slice_renamed(old, part.name) if delivered else None)
+
+    def _slice_renamed(self, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
+        """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
+        (*DeliveredLines* ``renamed``), answering whether it held such a bullet; none when the file keeps no thin
+        slice."""
+        # The thin slice's markdown imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
+
+        path = StoryMapFiles(self._path.parent).thin_slicing() if self.keeps_increments else None
+        if path is None:
+            return None
+        path, texts = path.resolve(), self._session.graph.file_texts
+
+        def write() -> bool:
+            renamed = DeliveredLines("".join(texts.of(path))).renamed(old, new)
+            if renamed is not None:
+                texts.write(path, renamed.splitlines(keepends=True))
+            return renamed is not None
+
+        return path, write
+
+    def save_described(self, part: StoryNode) -> StoryMap:
+        """Save the description edit of part, made on the map last shown, by writing the lines under its heading in this
+        file (*OutlineNodeLines* ``described``), every other line left as it was, and giving the graph's node read from
+        this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it then holds it. Saved as
+        any other edit (``save``) when this file is not a markdown outline or its graph holds no node of part read
+        from it."""
+        nodes = [node for node in self._nodes_written_on_own_lines(part) if node.source.file == self._file_in_graph]
+        if not nodes or not is_story_map_file(self._path):
+            return self.save()
+        return self._save_on_own_lines(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.identity: part.description_text}))
+
+    def _nodes_written_on_own_lines(self, part: StoryNode) -> list[Node]:
+        """The knowledge graph's nodes of part's identity, when every one is written only in its own file, a markdown
+        file, and the map shown gave part no identity unsaved; none otherwise."""
+        if self.refusal or self._unsaved or not part.identity or self.own_format != Format("markdown"):
+            return []
+        nodes = self._stories.reading.in_graph.nodes_with_identity(part.identity)
+        if any(node.source is None or not node.source.file.endswith(".md") or any(place.file != node.source.file for place in node.other_places) for node in nodes):
+            return []
+        return nodes
+
+    def _save_on_own_lines(self, part: StoryNode, nodes: list[Node], write: Callable[[OutlineNodeLines, Node], bool], change: Callable[[MovedInGraph], bool], also: tuple[Path, Callable[[], bool]] | None = None) -> StoryMap:
+        """Write each of nodes' own lines (write), and the lines also writes in another file, such as a thin slice's
+        bullet naming a story renamed, draw the drawings chosen beside the file again, and have the
+        knowledge graph take change on its nodes rather than read the files again; answer the map as it then holds it.
+        When a node's lines do not write the edit, the graph cannot take it, or the map it then shows does not read back
+        as edited, every file is put back as it was and the edit saved as any other (``save``)."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
+
+        edited, texts, root = self._story_map, self._session.graph.file_texts, Path(self._stories.reading.in_graph.source_root)
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            paths = sorted({(root / node.source.file).resolve() for node in nodes} | ({also[0]} if also is not None else set()))
+            before = {path: "".join(texts.of(path)) for path in paths}
+            try:
+                wrote = [write(OutlineNodeLines(node, texts), node) for node in nodes] + ([also[1]()] if also is not None else [])
+            except FileChangedOutside as changed:
+                raise StoryMapChangedSinceShown(part, "save", str(changed)) from changed
+            written = FilesWritten()
+            if all(wrote):
+                self._draw_beside(written)
+                in_graph = MovedInGraph(self._stories.reading.in_graph, self._file_in_graph, MovedLines(""))
+                if self._session.session_graph.changed_in_place([*paths, *written.paths], lambda: change(in_graph)) and self._reads_back(edited):
+                    return self._story_map
+            written.put_back()
+            for path, text in before.items():
+                texts.write(path, text.splitlines(keepends=True))
+            self._session.session_graph.read_again([*paths, *written.paths])
+        self._story_map = edited
+        return self.save()
+
+    def _draw_beside(self, written: FilesWritten) -> None:
+        """Draw the map edited in each format chosen beside the file but its own; nothing when none is chosen."""
+        if any(Format(chosen) != self.own_format for chosen in self.fidelity.session_output.chosen_formats):
+            self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
+
+    def _reads_back(self, edited: StoryMap) -> bool:
+        """Whether the knowledge graph now shows the file as holding the nodes of edited."""
+        try:
+            self._story_map = edited
+            self._refuse_unless_read_back()
+            return True
+        except StoryMapEditRefused:
+            return False
 
     def _read_saved(self, written: FilesWritten, changes: NodeChanges, holding: list[OpenedStoryMap]) -> None:
         """Have the session's knowledge graph hold the files a save wrote, each of holding refused unless it reads them
