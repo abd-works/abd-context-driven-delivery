@@ -1814,6 +1814,28 @@ with description("a story map edited through its tools") as self:
                 scenario = _part_named(self.chained, "An install that fails says what failed and how to fix it")
                 expect([chained["text"] for chained in scenario["steps"][1]["ands"]]).to(equal(["the chat bar shows the install"]))
 
+        with context("with its scenarios file given identities, then an example's field edited"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+                example = _part_named(shown, "A Stories file's editor tile opens that file in the Story UI editor")["examples"][0]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("example.edit_field", **_subject(example), field="what it shows", text="the epics story-map.md holds")))
+
+            with it("should save the field"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the example's row"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, added)).to(equal((["| story-map.md | the epics, sub-epics and stories story-map.md holds |"], ["| story-map.md | the epics story-map.md holds |"])))
+
+            with it("should answer the example with its row as it now reads"):
+                example = _part_named(self.edited, "A Stories file's editor tile opens that file in the Story UI editor")["examples"][0]
+                expect(example["row"]["what it shows"]).to(equal("the epics story-map.md holds"))
+
         with context("with its scenarios file given identities, then a scenario added to a story"):
             with before.all:
                 self.project = _scenarios_snapshot_project()

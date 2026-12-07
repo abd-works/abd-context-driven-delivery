@@ -567,6 +567,23 @@ class OpenedStoryMap:
 
         return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.identity, under, self._stories))
 
+    def save_example_written(self, example: StoryNode) -> StoryMap:
+        """Save a field of example edited, or its rename, made on the map last shown, by writing its row over its own in
+        its scenarios file (*ExampleNodeLines* ``row_written``), every other line left as it was, and having the
+        knowledge graph take the example as its row now reads (*MovedInGraph* ``example_written``). Saved as any other
+        edit (``save``) when this file is not a scenarios document or the graph holds no node of the example read from
+        it."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.example_node_lines import ExampleNodeLines
+
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        nodes = self._nodes_read_here(example) if not is_story_map_file(self._path) else []
+        if len(nodes) != 1:
+            return self.save()
+        texts = self._session.graph.file_texts
+        return self._save_on_own_lines(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.identity), (Path(self._stories.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: ExampleNodeLines(nodes[0], texts).row_written(example)))
+
     def save_step_said(self, step: StoryNode) -> StoryMap:
         """Save what step now says, made on the map last shown, by writing its line in its scenario's lines in its
         scenarios file (*ScenarioNodeLines* ``step_said``), every other line left as it was, and having the knowledge
@@ -1158,6 +1175,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_example_written(self, example: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_step_said(self, step: StoryNode) -> StoryMap:

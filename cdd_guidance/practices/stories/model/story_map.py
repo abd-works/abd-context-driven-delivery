@@ -438,7 +438,7 @@ class Example(StoryNode):  # id:cl-s6hap2
         if not isinstance(self.value, dict):
             raise StoryMapEditRefused(self, "edit_field", f"{self.name} keeps its fields in a {type(self.value).__name__}, not a table row")
         self.value[field] = text
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_example_written(self)
 
     @mcp
     @agent_tool
@@ -450,7 +450,7 @@ class Example(StoryNode):  # id:cl-s6hap2
         for column in named:
             self.value[column] = name
         self.scope.examples.rename(self, name)
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_example_written(self)
 
     def edit_description(self, description: str) -> "StoryMap":
         """An example's row holds no description, so none is kept: refused with StoryMapEditRefused, and no tool offers

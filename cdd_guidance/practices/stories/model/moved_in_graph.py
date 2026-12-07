@@ -166,6 +166,34 @@ class MovedInGraph:
             self._nodes.edge_index.move_before("steps", recording.node_of(step), held[place + 1].child)
         return self._took(scenario_node)
 
+    def example_written(self, identity: str) -> bool:
+        """Take the example carrying identity as its row now reads: its name, under the graph id that name gives it,
+        and its row's facts as the file read now gives them. Whether the graph held it read from this file and the file
+        writes it, and so took the edit."""
+        node, found = self._read_here(identity), self._part_of(self._file_read(), identity)
+        if node is None or found is None:
+            return False
+        if found.recorded_name != node.name:
+            if self._taken(node, found.recorded_name):
+                return False
+            self._call(node, found.recorded_name)
+        self._row_given(node, found)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def _row_given(self, node: Node, found: StoryNode) -> None:
+        """Give node the row found, an example as its file now reads: its cells, on the parsed example it is, from which
+        its row is read, or its row's facts for a node a saved graph made."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Example
+
+        if isinstance(node, Example):
+            node.value = dict(found.value) if isinstance(found.value, dict) else found.value
+            node.forget_rules()
+            return
+        for fact in ("row", "outline_row"):
+            self._fact_given(node, fact, getattr(found, fact))
+
     def _file_read(self) -> StoryMap:
         """The file read as it is now, by itself."""
         # The markdown story map imports the story map's module, which imports this one.
@@ -298,10 +326,14 @@ class MovedInGraph:
 
     def _describe(self, node: Node, description: str) -> None:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
-        if _DESCRIPTION_FACT in node.graph_facts:
-            setattr(node, _DESCRIPTION_FACT, description)
+        self._fact_given(node, _DESCRIPTION_FACT, description)
+
+    def _fact_given(self, node: Node, fact: str, value: object) -> None:
+        """Give node value as fact: on the parsed part it is, or among its facts for a node a saved graph made."""
+        if fact in node.graph_facts:
+            setattr(node, fact, value)
         else:
-            node.set_fact(_DESCRIPTION_FACT, description)
+            node.set_fact(fact, value)
         node.forget_rules()
 
     def _taken(self, node: Node, name: str) -> bool:
