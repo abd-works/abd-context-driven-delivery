@@ -141,6 +141,9 @@ class RenderedStoryCanvas:
     links: SliceLinks
     ux_root: Path
     links_lost: List[str] = field(default_factory=list)
+    unwritten_links: List[str] = field(default_factory=list)
+    """Each link of the UX map's screens and controls no format can write, why: left out of the canvas rather than
+    stopping the render (``UxMap.unwritten_links``)."""
     """What writing ux.json back would lose, said before it was written (``UxGraphSlice.links_lost``): how many links it
     keeps of those it held, and the file of each link dropped; none when it keeps them all."""
 
@@ -155,8 +158,9 @@ class RenderedStoryCanvas:
     def warnings(self) -> List[str]:
         """Every warning of the render, so whoever called it reads them from its result and not only from a log: each
         the screens gave as the walk rendered them, such as a story the fixtures bundle did not load, then each link of
-        the UX map re-linked, kept stale or dropped, after what writing ux.json back lost, which comes first."""
-        return [*self.links_lost, *self.walk.warnings, *self.links.warnings]
+        the UX map re-linked, kept stale or dropped, and each link left out because no format can write it, after what
+        writing ux.json back lost, which comes first."""
+        return [*self.links_lost, *self.walk.warnings, *self.links.warnings, *self.unwritten_links]
 
     @property
     def changed(self) -> List[str]:
@@ -186,6 +190,9 @@ class RenderedStoryCanvas:
             lines.append(f"Reading the UX map ({self.links.file}) settled {len(self.links.warnings)} link(s) whose step the graph no longer "
                          "held: re-linked to the step now at its place, kept under its old id as stale, or dropped with its deleted story:")
             lines += [f"  - {warning}" for warning in self.links.warnings]
+        if self.unwritten_links:
+            lines.append(f"{len(self.unwritten_links)} link(s) of the UX map could not be written, so the canvas leaves them out:")
+            lines += [f"  - {warning}" for warning in self.unwritten_links]
         if self.walk.differences:
             lines.append(f"Production views beside their prototypes: {len(self.walk.differences)} step(s) where the text differs (see {self.walk_file}).")
             lines += [f"  - {difference.line}" for difference in self.walk.differences]
@@ -259,7 +266,8 @@ class ProjectStoryCanvas:
         ScreenSources(project).record({FIXTURES_FILE: self.stories_root}, self.project_root, FIXTURES)
         self._write_screens(screens, project, ux_map)
         self._copy_screenshots(ux_map, project)
-        written = self.drawn(ux_map, version).files()
+        canvas = self.drawn(ux_map, version)
+        written = canvas.files()
         for path, text in written.items():
             target = version.folder / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -269,7 +277,7 @@ class ProjectStoryCanvas:
         walk_file = report.write(version.folder / WALK_FILE)
         version.record_walk(report)
         return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
-                                   self.ux_root, links_lost)
+                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links)
 
     def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
         """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that

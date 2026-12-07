@@ -16,7 +16,7 @@ from harness.graph.graph import Graph, Node
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
-from .story_link import StoryLink
+from .story_link import StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
 
@@ -99,6 +99,9 @@ class ServesStories(UxNode):
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self._story_links: List[StoryLink] = []
+        # Each link it was asked to serve that no format can write, why, as a warning: left out rather than stopping
+        # the copy, a render, or a save.
+        self.unwritten_links: List[str] = []
         # What it serves, in the notation every text format lists it in.
         self.served = Served(self)
 
@@ -156,10 +159,17 @@ class ServesStories(UxNode):
 
     def show_what(self, other: "ServesStories") -> None:
         """Serve the stories, scenarios, and steps other serves: each Stories node other finds on its own graph, else
-        the key and the link target other holds for it."""
+        the key and the link target other holds for it. A link no format can write, such as one to a step that carries
+        no identity and whose scenario no file's heading holds, is left out and named in ``unwritten_links``, so it
+        never stops the copy."""
         for link in other._story_links:
             resolved = link.resolved_in(StoryTree.of_graph(other.graph)) if other.practice is not None else None
-            self.show(link.kind, resolved or link.written, link.state, link.example_states)
+            try:
+                shown = resolved if resolved is not None else link.written
+            except StoryLinkWithoutTarget as unwritten:
+                self.unwritten_links.append(f"Left out the {link.kind.lower()} link {link.key!r} of {other.name}: {unwritten}")
+                continue
+            self.show(link.kind, shown, link.state, link.example_states)
 
     def show(self, kind: str, shown: Node | str, state: Optional[Mapping[str, Any]] = None,
              example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
