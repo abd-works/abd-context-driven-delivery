@@ -24,6 +24,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 from mcp import McpError, types
 
+from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.spec_support import SpecServer
 from space.work_state import WorkState
 
@@ -327,6 +328,24 @@ with description("the cdd server") as self:
 
         with it("should accept the connection"):
             expect(self.answer.status_code).to(equal(200))
+
+    # A repin stops the server's process and starts a new one, which never opened the chat's session. Claude Code keeps
+    # sending that session's id; answered 404, it kept the cdd plugin connected with no tools (issue #147).
+    with context("that a chat sends the session an earlier server process opened"):
+        with before.each:
+            project = tempfile.mkdtemp(prefix="cdd-chat-")
+            self.earlier_session = {"Accept": "application/json, text/event-stream", "mcp-session-id": "opened-by-an-earlier-process", PROJECT_HEADER: project}
+            self.listed = httpx.post(self.server.url, json={"jsonrpc": "2.0", "id": 7, "method": "tools/list", "params": {}}, headers=self.earlier_session)
+
+        with it("should answer the chat's call on that session"):
+            expect(self.listed.status_code).to(equal(200))
+
+        with it("should list its tools to the chat"):
+            expect(self.listed.text).to(contain("cdd.ping"))
+
+        with it("should keep answering later calls on that session"):
+            ping = {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "cdd.ping", "arguments": {}}}
+            expect(httpx.post(self.server.url, json=ping, headers=self.earlier_session).text).to(contain("pong"))
 
     with context("that has been restarted"):
         with it("should start its toolsets again on the code as it is now"):

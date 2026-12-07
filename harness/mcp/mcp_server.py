@@ -1197,14 +1197,15 @@ class HttpEndpoints:  # id:cl-7erdt5
     def app(self, port: int) -> Any:
         """The web app answering on port."""
         from mcp.server.fastmcp.server import StreamableHTTPASGIApp
-        from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
         from mcp.server.transport_security import TransportSecuritySettings
         from starlette.applications import Starlette
         from starlette.routing import Route
 
         security = TransportSecuritySettings(allowed_hosts=[f"127.0.0.1:{port}", f"localhost:{port}"], allowed_origins=[])
         # A chat can sit idle for hours, so its session lives until the chat closes it.
-        manager = StreamableHTTPSessionManager(app=self._chat_protocol.protocol, security_settings=security, session_idle_timeout=None)
+        from harness.mcp.kept_sessions import KeptSessions
+
+        manager = KeptSessions(app=self._chat_protocol.protocol, security_settings=security, session_idle_timeout=None)
 
         return Starlette(
             routes=[
