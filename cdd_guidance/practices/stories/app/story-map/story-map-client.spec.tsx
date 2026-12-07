@@ -3,7 +3,7 @@
 // cdd_guidance/practices/stories/model/story_map_edits_spec.py; here the page's server is the only seam, answered as
 // the board's server answers.
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
@@ -953,6 +953,41 @@ describe('an epic dragged onto another epic on the page', () => {
     await opened(posted)
     dropVersionEpicOnFirst()
     await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+  })
+
+  // An unfolded epic is often far wider than the canvas shows of it, so a person can only drop on the part they see:
+  // the half of that part the release is in says whether the epic lands before or after it.
+  describe('with the epic dropped on far wider than the canvas shows', () => {
+    const CANVAS_SHOWS = { left: 0, right: 1000 }
+    const LANE_SPANS = { left: 0, right: 20_000 }
+    const spanning = (element: Element, span: { left: number; right: number }) =>
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ ...span, x: span.left, y: 0, top: 0, bottom: 80, width: span.right - span.left, height: 80, toJSON: () => ({}) } as DOMRect)
+    const dropFirstOnRightOfWhatShows = () => {
+      spanning(document.querySelector('.story-map-canvas')!, CANVAS_SHOWS)
+      spanning(laneOf('Keep CDD Version Current In Chat Bar'), LANE_SPANS)
+      fireEvent.dragStart(laneOf('Move Work Forward From Chat Bar'))
+      releasedAt(createEvent.dragOver, laneOf('Keep CDD Version Current In Chat Bar'))
+      releasedAt(createEvent.drop, laneOf('Keep CDD Version Current In Chat Bar'))
+    }
+    // jsdom's drag events carry no pointer position, so the release's is set on the event itself.
+    const releasedAt = (made: (on: Element) => Event, lane: Element) => {
+      const release = made(lane)
+      Object.defineProperty(release, 'clientX', { value: 800 })
+      fireEvent(lane, release)
+    }
+
+    it('should draw it after that epic at once', async () => {
+      await opened([])
+      dropFirstOnRightOfWhatShows()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+    })
+
+    it('should send one move of it', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      dropFirstOnRightOfWhatShows()
+      await waitFor(() => expect(movesSent(posted)).toHaveLength(1))
+    })
   })
 
   // The save answers after the drop, so the epic is drawn where it was dropped at once, outlined
