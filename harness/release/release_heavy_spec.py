@@ -118,6 +118,22 @@ with description("a release of a throwaway repository") as self:
         with it("should refuse to release the same version again"):
             expect(lambda: self.release.publish()).to(raise_error(ReleaseAlreadyTagged))
 
+    with context("whose version origin has tagged since this checkout last fetched"):
+        with before.all:
+            ready_to_release(self)
+            self.origin_head = git(self.root / "origin.git", "rev-parse", "main")
+            git(self.root / "origin.git", "tag", "v1.4.0", self.origin_head)
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
+
+        with it("should refuse the preview"):
+            expect(lambda: self.release.check_green()).to(raise_error(ReleaseAlreadyTagged))
+
+        with it("should push nothing when asked to publish"):
+            expect(lambda: self.release.publish()).to(raise_error(ReleaseAlreadyTagged))
+            expect(git(self.root / "origin.git", "rev-parse", "main")).to(equal(self.origin_head))
+
 
 with description("the gh command line") as self:
     with before.each:

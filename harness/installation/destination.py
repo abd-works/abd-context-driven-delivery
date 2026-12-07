@@ -55,6 +55,13 @@ class InstallPlace:
         """The repository being installed; none for an install made for no repository."""
         return self.repository.root if self.repository is not None else None
 
+    @property
+    def installs_another_project(self) -> bool:
+        """Whether the IDE folder belongs to a project other than the repository being installed, as a chat's project
+        installed from a CDD checkout does."""
+        repo = self.repo
+        return repo is not None and self.target.project.resolve() != repo.resolve()
+
     def wrote(self, written: Path) -> None:
         """Keep written, a file the install wrote, in the install record."""
         self.install_record.track(written)

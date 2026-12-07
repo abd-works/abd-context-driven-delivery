@@ -15,6 +15,8 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 + target: InstallTarget
 + repo: Path
 + ide: str
++ commit: str
++ stale_guidance: str
 + layout: IdeLayout
 + path: Path
 + << composition >> record: InstallRecord
@@ -62,8 +64,10 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 + ide: str
 + path: Path
 + installed_files: list[str]
++ commit: str
 + saved: dict[str, Any]
 ----
++ written_from_another_commit_than(commit: str): str | None
 + track(written: Path): None
 + forget(relative: str): None
 + keep_existing(): None
@@ -71,9 +75,40 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 	// takes the list an earlier CDD kept for this folder outside it, and saves
 + save(): None
 + remove_installed(): list[str]
++ remove_strays(earlier: EarlierCatalogues): list[str]
+	// removes unlisted files CDD can be proved to have written: marked, or published by an earlier catalogue
 + prune_empty_parents(removed: Path): None
 + prune_empty_skill_folders(): None
 ---<<reads and writes through>>--> JsonFile
+---<<tells CDD's files by>>--> EarlierCatalogues
+
+## InstallMark
+
+The line every file an install writes into a channel folder ends with, so a later install or a clean tells CDD's files from a person's.
+
++ LINE: str
+------
++ on(text: str): str
++ is_on(file: Path): bool
+
+## EarlierCatalogues
+
+Where earlier catalogues put the files this catalogue publishes: a file named as one the install wrote, in the same channel, under the folder of a module the CDD repository holds or held. With the mark, it proves a file CDD wrote; a file neither proves is the person's own and is kept.
+
++ EarlierCatalogues(modules: ModuleFolders)
++ of(repo: Path): EarlierCatalogues
+------
++ proves_written_by_cdd(file: Path, relative: str, listed: Iterable[str]): bool
+---<<tells marked files by>>--> InstallMark
+---<<reads module folders from>>--> RepositoryModuleFolders
+
+## RepositoryModuleFolders
+
+The folders of the CDD repository that hold or once held Python modules, named as an install names a toolset's folder; git history holds the folders a toolset moved out of. Read once, and only when a file is named as one the install wrote.
+
++ RepositoryModuleFolders(repo: Path)
+------
++ nested: frozenset[str]
 
 ## LastInstall
 
@@ -83,6 +118,8 @@ The IDE and folder a checkout last installed into, kept in one file beside the i
 ------
 + saved: dict[str, Any]
 ----
++ target_in(repo: Path, dev_lane: bool = False): InstallTarget
+	// the folder last installed into when it is in repo's project, else repo's own recorded IDE folder
 + remember(target: InstallTarget): None
 + hand_over_to(record: InstallRecord): None
 	-> InstallRecord.adopt

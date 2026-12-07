@@ -57,15 +57,6 @@ class InstallTarget:
         self.path = whole
         self.dev_lane = dev_lane
 
-    @classmethod
-    def from_last_install(cls, layout: IdeLayout, last: str | None, repo: Path, dev_lane: bool = False) -> InstallTarget:
-        """The folder the last install wrote into, last, while it is there, not a temporary one, and in repo's own
-        project; else repo's own folder for layout's IDE. A chat in another project installs into that project's
-        folder, and the next plain install from repo would otherwise write repo's install there."""
-        if last and Path(last).exists() and not is_temporary(Path(last)) and Path(last).resolve().parent == repo.resolve():
-            return cls(layout, last, dev_lane)
-        return cls(layout, repo / layout.folder_name, dev_lane)
-
     @property
     def project(self) -> Path:
         """The project the IDE folder belongs to, the folder holding it, whose ``.context/config.json`` says which
