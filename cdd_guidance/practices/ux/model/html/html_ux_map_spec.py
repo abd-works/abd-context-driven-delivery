@@ -22,14 +22,14 @@ def explorer_tree_in(page):
     return json.loads(re.search(r'<script id="story-explorer-tree" type="application/json">(.*?)</script>', page).group(1))
 
 
-_STORY_TESTS = _REPO / "cdd_guidance/practices/stories/model/_examples/actual/from-typescript/to-typescript/tests/onboard-a-customer/create-customer"
+_BOOKSHOP = _REPO / "cdd_guidance/practices/stories/model/fixtures/bookshop"
 
 
 def render_showing_first_story(graph):
-    """The ordering map on graph, its Cart screen showing the first story the graph's Stories holds, as HTML."""
-    story = graph.practices.named("stories").reading.in_graph.nodes("Story")[0]
+    """The ordering map on graph, its Cart screen showing the Bookshop's Add Book To Cart story, as HTML."""
+    story = next(node for node in graph.practices.named("stories").reading.in_graph.nodes("Story") if node.name == "Add Book To Cart")
     ux_map = OrderingMap().build(UxMap.create(graph))
-    ux_map.find_screen("Cart").show_story(story.name)
+    ux_map.find_screen("Cart").show_story(story)
     return HtmlUxMap.create().render(ux_map)
 
 
@@ -46,6 +46,7 @@ def ordering_story_map(graph):
     check_out.scenarios.append(pay)
     epic.stories.append(check_out)
     story_map.epics.append(epic)
+    story_map.mint_identities()
     return story_map
 
 
@@ -87,8 +88,9 @@ with description("a UX map written as an HTML mockup"):
             from harness.graph.graph import Graph
 
             self.source = OrderingMap().build(UxMap.create(Graph()))
-            ordering_story_map(self.source.graph)
-            self.source.find_screen("Cart").show_story("Check Out")
+            story_map = ordering_story_map(self.source.graph)
+            self.source.find_screen("Catalog").show_story(story_map.epics[0].epics[0].stories[0])
+            self.source.find_screen("Cart").show_story(story_map.epics[0].stories[0])
             self.rendered = HtmlUxMap.create().render(self.source)
 
         with it("should place each screen under the epic and sub-epic of the stories it shows"):
@@ -139,7 +141,7 @@ with description("a UX map written as an HTML mockup"):
                 expect("Mavenir" in script).to(equal(False))
 
     # A graph opened from its save holds Stories' nodes as plain nodes, with only their saved facts and edges.
-    with context("with a story map read from story tests, on a graph opened again from its save"):
+    with context("with a story map and story tests read from markdown, on a graph opened again from its save"):
         with before.all:
             import shutil
             import tempfile
@@ -147,7 +149,7 @@ with description("a UX map written as an HTML mockup"):
             from harness.graph.graph import Graph
 
             self.working_copy = Path(tempfile.mkdtemp())
-            shutil.copytree(_STORY_TESTS, self.working_copy / "tests" / "onboard-a-customer" / "create-customer")
+            shutil.copytree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
             fresh = Graph()
             fresh.load_working_copy(str(self.working_copy), {"stories": "."})
             fresh.save_json()
@@ -162,7 +164,7 @@ with description("a UX map written as an HTML mockup"):
             shutil.rmtree(self.working_copy, ignore_errors=True)
 
         with it("should place the screen under the epic of the story it shows"):
-            expect([node["key"] for node in self.reopened_tree["nodes"]]).to(equal(["epic:Onboard A Customer"]))
+            expect([node["key"] for node in self.reopened_tree["nodes"]]).to(equal(["epic:Fill Cart"]))
 
         with it("should write the explorer tree a fresh build of the graph writes"):
             expect(self.reopened_tree).to(equal(self.fresh_tree))

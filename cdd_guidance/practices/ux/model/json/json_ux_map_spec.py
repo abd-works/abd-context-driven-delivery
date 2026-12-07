@@ -15,7 +15,11 @@ if str(_REPO) not in sys.path:
 
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonNavComponent, JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap, outline
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_SCENARIO, BROWSE_STEP, BROWSE_STORY, OrderingMap, outline
+
+_LIST = "story_tests/browse/browse_story.test.md#scenario-list"
+_OPENS_LIST = f"[Browse › List › the Customer opens the list]({_LIST})"
+_EVERY_BOOK = f"[Browse › List › every book is listed]({_LIST})"
 
 
 with description("a UX map written as JSON"):
@@ -34,8 +38,8 @@ with description("a UX map written as JSON"):
 
         with it("should write what a screen shows under the model's names"):
             expect([self.catalog["story_keys"], self.catalog["scenario_keys"]]).to(equal([
-                ["Browse Product Catalog"], ["Browse Product Catalog › Products are listed"]]))
-            expect(self.catalog["step_keys"]).to(equal(["Browse Product Catalog › Products are listed › the Customer opens the catalog"]))
+                [BROWSE_STORY], [BROWSE_SCENARIO]]))
+            expect(self.catalog["step_keys"]).to(equal([BROWSE_STEP]))
 
         with it("should write the map's context as one record"):
             expect([self.data["context"]["notes"], self.data["context"]["invariants"]]).to(equal([
@@ -95,19 +99,19 @@ with description("a UX map written as JSON"):
             data = json.loads(self.rendered)
             screen = data["screens"][0]
             screen["state"] = {"page": "catalog"}
-            screen["step_keys"] = ["Browse › List › the Customer opens the list", "Browse › List › every book is listed"]
-            screen["step_states"] = [{"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}}]
+            screen["step_keys"] = [_OPENS_LIST, _EVERY_BOOK]
+            screen["step_states"] = [{"step": _OPENS_LIST, "state": {"page": "list", "sheetOpen": True}}]
             self.written = json.loads(JsonUxMap.create().render(JsonUxMap.create().parse(json.dumps(data))))["screens"][0]
 
         with it("should write the screen's own state back"):
             expect(self.written["state"]).to(equal({"page": "catalog"}))
 
         with it("should write every step it shows by its key"):
-            expect(self.written["step_keys"]).to(equal(["Browse › List › the Customer opens the list", "Browse › List › every book is listed"]))
+            expect(self.written["step_keys"]).to(equal([_OPENS_LIST, _EVERY_BOOK]))
 
         with it("should write the state it keeps at a step under the step's key"):
             expect(self.written["step_states"]).to(equal([
-                {"step": "Browse › List › the Customer opens the list", "state": {"page": "list", "sheetOpen": True}}]))
+                {"step": _OPENS_LIST, "state": {"page": "list", "sheetOpen": True}}]))
 
     with context("that names a screen the map does not have"):
         with before.each:

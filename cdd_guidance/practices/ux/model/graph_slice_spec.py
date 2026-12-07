@@ -35,10 +35,18 @@ _REWORDED = (
     "*Then* all the books are listed <!-- id:th-k2p9x4 -->\n"
 )
 _KEY = "Browse Book List › List every book › "
+_BROWSE = f"[Browse Book List]({_STORY_FILE}#story-browse-book-list)"
+
+
+def _step_link(words: str) -> str:
+    """The link a map writes to the step of List every book with words: to the heading of its scenario."""
+    return f"[{_KEY}{words}]({_STORY_FILE}#scenario-list-every-book)"
+
+
 _UX_MAP = {"name": "Shelf", "screens": [{
-    "name": "Book Shelf", "story_keys": ["Browse Book List"], "state": {"page": "shelf"},
-    "step_keys": [_KEY + "the Customer opens the book list", _KEY + "every book is listed"],
-    "step_states": [{"step": _KEY + "the Customer opens the book list", "state": {"page": "list"}}],
+    "name": "Book Shelf", "story_keys": [_BROWSE], "state": {"page": "shelf"},
+    "step_keys": [_step_link("the Customer opens the book list"), _step_link("every book is listed")],
+    "step_states": [{"step": _step_link("the Customer opens the book list"), "state": {"page": "list"}}],
     "regions": [],
 }]}
 
@@ -129,9 +137,9 @@ _HEADING_ABOVE = (
 _PLAIN_SCENARIOS = _SCENARIOS.replace(" <!-- id:th-k2p9x4 -->", "")
 _MOVED_FILE = "story_tests/sell-books/book-list/browse_book_list_story.test.md"
 _THEN_STATE_MAP = {"name": "Shelf", "screens": [{
-    "name": "Book Shelf", "story_keys": ["Browse Book List"],
-    "step_keys": [_KEY + "every book is listed"],
-    "step_states": [{"step": _KEY + "every book is listed", "state": {"page": "list"}}],
+    "name": "Book Shelf", "story_keys": [_BROWSE],
+    "step_keys": [_step_link("every book is listed")],
+    "step_states": [{"step": _step_link("every book is listed"), "state": {"page": "list"}}],
     "regions": [],
 }]}
 
