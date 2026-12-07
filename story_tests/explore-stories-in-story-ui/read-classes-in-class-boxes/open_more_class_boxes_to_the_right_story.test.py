@@ -29,7 +29,7 @@ def _cards_of(project) -> dict:
 with story("Open More Class Boxes To The Right"):
     with scenario("A class a box names opens its own box"):
         with given("Cart's class box names Line in its model"):
-            self.project = LinkedTermsProject().relate_members()
+            self.project = LinkedTermsProject()
             self.cards = _cards_of(self.project)
         with when("the Person opens Line inside Cart's box"):
             links = [link for section in self.cards[CART_CARD]["sections"] for member in section["m"] for link in member.get("l", [])]

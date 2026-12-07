@@ -4,7 +4,9 @@ holding lines of Line; a story map whose Choose Plan story links its scenarios f
 examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step writes it
 beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its Given naming no
 example and one Then naming the cart example ``empty cart``; and an outline whose step links cart and fills its rows'
-``lines``. The first scenario's Given and When are realized; its Thens are not. The UX map's one screen, Plan catalog,
+``lines``. The first scenario's Given and When are realized; its Thens are not. The graph's readers record every
+edge the class boxes read: Cart's lines typed by Line (``hasType``), and the When, which links line and whose
+realization calls ``Cart.add``, invoking add (``invokes``). The UX map's one screen, Plan catalog,
 shows Choose Plan. The project sits in a folder of its own, which goes when the project does."""
 
 from __future__ import annotations
@@ -94,7 +96,7 @@ SCENARIOS = f"""## Story: Choose Plan
 Cart.create()
 ```
 
-*When* the Customer opens My Paradise to fill the Cart
+*When* the Customer opens My Paradise to fill the Cart with a {_LINE}
 
 ```realization
 Catalog.open()
@@ -140,20 +142,6 @@ class LinkedTermsProject:
         self._write("ux/ux.json", json.dumps(UX_MAP, indent=2))
         self.graph = Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
-
-    def relate_members(self) -> "LinkedTermsProject":
-        """Record the edges to Cart's members that a reader of the model and of its realizations records, which the DDD
-        reader of a markdown model does not record yet: lines typed by Line (``hasType``), the When that fills the cart
-        invoking add (``invokes``), and the cart examples reading lines (``retrievedUsing``). Call it before the canvas is
-        drawn; this project."""
-        edges, node = self.graph.edges, self.graph.node
-        edges.relate("hasType", node(LINES_PROPERTY), node(LINE_CARD))
-        stories = self.graph.practices.named("stories").reading.in_graph
-        when = next(step for step in stories.nodes("When") if "fill the Cart" in step.name)
-        edges.relate("invokes", when, node(ADD_OPERATION))
-        for edge in edges.from_parent("demonstratedThrough", node(CART_CARD)):
-            edges.relate("retrievedUsing", edge.child, node(LINES_PROPERTY))
-        return self
 
     def remove(self) -> None:
         self._folder.cleanup()

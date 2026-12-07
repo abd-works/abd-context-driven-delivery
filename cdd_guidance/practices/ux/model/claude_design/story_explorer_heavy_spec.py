@@ -285,7 +285,7 @@ with description("a story explorer that a screen moves") as self:
 
 with description("a story explorer whose steps link domain terms to their classes") as self:
     with before.all:
-        self.project = LinkedTermsProject().relate_members()
+        self.project = LinkedTermsProject()
         self.explorer = _with_graph(self.project.explorer(), self.project.graph_script())
 
     with after.all:
@@ -445,17 +445,17 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals(); return [shown.scopedOnly, boxes()[0].sections.map((s) => s.members.length)];")
             expect(shown).to(equal([False, [2]]))
 
-        with it("should show the members the picked step invokes and those the examples it shows read, once switched on"):
+        with it("should show the members the picked step invokes, once switched on: the When's realization calls Cart.add"):
             shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
-            expect(shown).to(equal([["+ add(line)", "+ << composition >> lines: Line[]"]]))
+            expect(shown).to(equal([["+ add(line)"]]))
 
         with it("should hide a member the picked step does not use, and say so"):
             shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
             expect(shown).to(equal([0, True, "No member of Line used in this step"]))
 
-        with it("should show a member the picked step's examples read, as the cart examples read Cart's lines"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
-            expect(shown).to(equal([["+ << composition >> lines: Line[]"]]))
+        with it("should hide every member of a class the picked step neither invokes nor reads through its examples, as the Thens use none of Cart's"):
+            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
+            expect(shown).to(equal([0, True]))
 
         with it("should show every member again once switched off"):
             shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.length);")

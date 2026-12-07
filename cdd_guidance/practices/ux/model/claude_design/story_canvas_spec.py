@@ -289,8 +289,9 @@ with description("a Claude Design story map") as self:
         with it("opens from a step that links cart to Line the class Line, though other steps link the word to Cart"):
             expect(self.groups[1]["l"][1]).to(equal([["cart", LINE_CARD]]))
 
-        with it("gives a step that says a word with no link no term for it"):
-            expect((self.groups[0]["x"].split("\n")[1], self.groups[0]["l"][1])).to(equal(("When the Customer opens My Paradise to fill the Cart", [])))
+        with it("gives a step a term for each word it links and for each class whose operation its realization invokes, and none for a word it only says"):
+            expect((self.groups[0]["x"].split("\n")[1], self.groups[0]["l"][1])).to(equal((
+                "When the Customer opens My Paradise to fill the Cart with a line", [["line", LINE_CARD], ["Cart", CART_CARD]])))
 
         with it("gives epics, stories and scenarios no terms"):
             expect(("l" in self.story, "l" in self.story["c"][0])).to(equal((False, False)))
@@ -307,11 +308,11 @@ with description("a Claude Design story map") as self:
         with it("writes the card's members as one section for each concept they serve, each member's line with the lines set in under it, tabs as spaces"):
             expect(self.cards[CART_CARD]["sections"]).to(equal([{"n": "Lines", "m": [
                 {"id": ADD_OPERATION, "x": "+ add(line)", "d": "    // the total grows by the line's price"},
-                {"id": LINES_PROPERTY, "x": "+ << composition >> lines: Line[]", "d": ""},
+                {"id": LINES_PROPERTY, "x": "+ << composition >> lines: Line[]", "d": "", "l": [["Line", LINE_CARD]]},
             ]}]))
 
-        with it("links no class a card's text only says, with no type edge of a member's own naming it"):
-            expect(("links" in self.cards[CART_CARD], [member.get("l") for member in self.cards[CART_CARD]["sections"][0]["m"]])).to(equal((False, [None, None])))
+        with it("links a class only from the member whose own type edge names it, never from what the card's text only says"):
+            expect(("links" in self.cards[CART_CARD], [member.get("l") for member in self.cards[CART_CARD]["sections"][0]["m"]])).to(equal((False, [None, [["Line", LINE_CARD]]])))
 
         with it("writes the examples that demonstrate each class, each row with its class, its columns as its table writes them, values and name"):
             expect(self.examples[CART_CARD][:2]).to(equal([
@@ -339,25 +340,17 @@ with description("a Claude Design story map") as self:
 
         with it("gives a group whose steps are realized their realizations, each under its line"):
             expect(self.groups[0]["z"]).to(equal(
-                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise to fill the Cart\nCatalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"))
+                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise to fill the Cart with a line\nCatalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"))
 
         with it("gives a group whose steps have no realization none"):
             expect("z" in self.groups[1]).to(equal(False))
 
-        with context("with a step that invokes an operation of a class it links no term to"):
-            with before.all:
-                stories = self.project.graph.practices.named("stories").reading.in_graph
-                when = [step for step in stories.nodes("When") if "fill the Cart" in step.name][0]
-                add = self.project.graph.node(ADD_OPERATION)
-                self.project.graph.edges.relate("invokes", when, add)
-                invoked = self.project.explorer()
-                self.invoked = _tree_of(invoked)[0]["e"][0]["s"][0]["c"][0]["t"][0]
-
+        with context("with a step whose realization invokes an operation of a class it links no term to, Cart.add on the When that links line"):
             with it("names the class that holds the operation by its name on the step that invokes it, opening its card"):
-                expect(self.invoked["l"][1]).to(equal([["Cart", CART_CARD]]))
+                expect(self.groups[0]["l"][1][-1]).to(equal(["Cart", CART_CARD]))
 
             with it("gives the step's group the members its steps invoke, by their node ids"):
-                expect(self.invoked["u"]).to(equal([ADD_OPERATION]))
+                expect(self.groups[0]["u"]).to(equal([ADD_OPERATION]))
 
         with it("gives a group whose steps invoke and read no member none"):
             expect("u" in self.groups[1]).to(equal(False))

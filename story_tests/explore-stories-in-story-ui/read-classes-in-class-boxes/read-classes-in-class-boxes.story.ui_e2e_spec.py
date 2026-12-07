@@ -31,7 +31,8 @@ LONG_CARD = f"ddd:Entity:.context/domain-model.md:{LONG_NAME}"
 
 
 class LongNamedProject(LinkedTermsProject):
-    """The bookshop with a Line that associates a class whose long name has no break in it."""
+    """The bookshop with a Line that associates a class whose long name has no break in it: the model declares that
+    class, so the reading types Line's subscription by it (``hasType``) and Line's box links it."""
 
     domain_model = DOMAIN_MODEL.replace("+ price: Money", f"+ price: Money\n+ << association >> subscription: {LONG_NAME}") + f"""
 #### {LONG_NAME} <<Entity>>
@@ -42,19 +43,12 @@ A subscription whose name runs past a card's width.
 + term: Months
 """
 
-    def relate_members(self) -> "LongNamedProject":
-        """The bookshop's member edges, and Line's subscription typed by the long-named class, so Line's box links it."""
-        super().relate_members()
-        subscription = self.graph.node("ddd:Property:.context/domain-model.md:subscription:Line")
-        self.graph.edges.relate("hasType", subscription, self.graph.node(LONG_CARD))
-        return self
-
 
 class ExplorerInBrowser:
     """The bookshop's story explorer open in a headless browser WIDTH wide."""
 
     def __init__(self, project_kind: type = LinkedTermsProject) -> None:
-        self._project = project_kind().relate_members()
+        self._project = project_kind()
         self._folder = Path(tempfile.mkdtemp(prefix="cdd-explorer-e2e-"))
         page_file = write_explorer_page(self._project.explorer(), self._folder, self._project.graph_script())
         self._playwright = sync_playwright().start()
