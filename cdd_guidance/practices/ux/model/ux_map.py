@@ -141,8 +141,10 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     def _screen_copy(self, screen: Screen) -> Screen:
         copy = self.screen_type(screen.name, screen.sequential_order)
-        # Each copy is the same node in another format, so it carries the identity every format writes it with.
+        # Each copy is the same node in another format, so it carries the identity every format writes it with, and
+        # the node id of the graph node it copies, which the story canvas finds the screens a part is shown on by.
         copy.identity = screen.identity
+        copy.node_id = screen.node_id
         copy.slug, copy.layout, copy.description = screen.slug, screen.layout, screen.description
         copy.inactive_tabs = list(screen.inactive_tabs)
         copy.domain_terms = list(screen.domain_terms)

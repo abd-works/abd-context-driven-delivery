@@ -405,6 +405,29 @@ with description("a Claude Design story map") as self:
         with it("gives that story no thumbnail"):
             expect(self.files["project/Main.dc.html"]).not_to(contain("story=Create%20Credentials"))
 
+    with context("rendered with two screens of the same name, only one of them showing the story"):
+        with before.all:
+            shown, other = Screen("Plan catalog", 1), Screen("Plan catalog", 2)
+            shown.slug, other.slug = "shown-catalog", "other-catalog"
+            shown.show_story("Choose Plan")
+            self.same_named = GraphCanvas.of(_story_map(), _ux_map(shown, other)).canvas()
+
+        with it("shows the story on the screen its shownOn edge reaches, by that screen's node, never by its name"):
+            story = next(story for story in self.same_named.descendants.stories() if story.name == "Choose Plan")
+            expect([screen.slug for screen in self.same_named.shown_on(story)]).to(equal(["shown-catalog"]))
+
+    with context("rendered with two screens whose prototypes share a file name in different folders"):
+        with before.all:
+            catalog, archived = Screen("Plan catalog", 1), Screen("Archived catalog", 2)
+            catalog.prototype, archived.prototype = "screens/plan-catalog.dc.html", "screens/archive/plan-catalog.dc.html"
+            catalog.show_story("Choose Plan")
+            archived.show_story("Create Credentials")
+            self.prototyped = GraphCanvas.of(_story_map(), _ux_map(catalog, archived)).canvas()
+
+        with it("gives an artboard's story panel the stories of the screen whose whole prototype path is the artboard"):
+            stories = self.prototyped._stories_shown_on("screens/plan-catalog.dc.html")
+            expect([story.name for story in stories]).to(equal(["Choose Plan"]))
+
     with context("rendered with more screens than Claude Design keeps pages for"):
         with before.all:
             screens = []

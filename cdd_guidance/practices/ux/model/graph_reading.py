@@ -307,15 +307,9 @@ class _RecordedMap:
         self._ids: set[str] = set()
 
     def record(self) -> None:
-        ux_map = self._file.parsed()
+        ux_map = self.parsed()
         self._reading.maps.hold(self._file.relative, ux_map)
         nodes = ux_map.subtree()
-        paths = {id(ux_map): ""}
-        for node in nodes[1:]:
-            paths[id(node)] = ".".join(part for part in (paths.get(id(node.parent), ""), node.name) if part)
-            node.node_id = self._unused_id(node, paths[id(node)])
-        ux_map.node_id = self._unused_id(ux_map, ux_map.name)
-        ux_map.context.node_id = self._unused_id(ux_map.context, ux_map.context.name)
         ux_map.join(self._reading.practice)
         if not self._file.format.holds_screens:
             ux_map.set_fact(EXEMPT_FACT, ["screens"])
@@ -325,6 +319,19 @@ class _RecordedMap:
         for node in nodes:
             for kind, target in self._links_of(node):
                 graph.edges.relate(kind, node, target)
+
+    def parsed(self) -> UxMap:
+        """The file's map, each of its nodes given the node id its node on the graph has, so a map read again after the
+        graph was read knows each screen as the same node."""
+        ux_map = self._file.parsed()
+        nodes = ux_map.subtree()
+        paths = {id(ux_map): ""}
+        for node in nodes[1:]:
+            paths[id(node)] = ".".join(part for part in (paths.get(id(node.parent), ""), node.name) if part)
+            node.node_id = self._unused_id(node, paths[id(node)])
+        ux_map.node_id = self._unused_id(ux_map, ux_map.name)
+        ux_map.context.node_id = self._unused_id(ux_map.context, ux_map.context.name)
+        return ux_map
 
     def _unused_id(self, node: UxNode, path: str) -> str:
         """The id of node in this file's map: its type, the file, and its place in the map, numbered when two nodes of
@@ -385,7 +392,7 @@ class UxMapsRead:
             if file.is_file():
                 self.hold(relative, None)
             return self._held.get(relative)
-        self.hold(relative, found.parsed())
+        self.hold(relative, _RecordedMap(self._reading, found).parsed())
         return self._held[relative]
 
 
@@ -431,11 +438,11 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                     self._graph.edges.relate("shownOn", shown, node, facts)
 
     def _state_facts(self, step: Node, kept: dict) -> dict:
-        """The facts a step's edges keep of the state kept for it: its own, and each example row's, the row found by its
-        name among the examples of the step's scenario, so the edge holds the row's node."""
+        """The facts a step's edges keep of the state kept for it: its own, and each example row's, kept by the row's node
+        id, for a row among the examples of the step's scenario; a row is never found by its name."""
         scenario = self._story_tree.scenario_of(step)
-        rows = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else {}
-        examples = {rows[name].node_id: state for name, state in (kept.get("examples") or {}).items() if name in rows}
+        rows = {edge.child.node_id for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else set()
+        examples = {row: state for row, state in (kept.get("examples") or {}).items() if row in rows}
         return step_state_facts(kept.get("state"), examples)
 
 

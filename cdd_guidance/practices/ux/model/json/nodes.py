@@ -63,7 +63,7 @@ class JsonServesStories(ServesStories):
     scenarios, and steps (``story_keys``, ``scenario_keys``, ``step_keys``), each a name or a markdown link, and each
     state it keeps at a step (``step_states``), ``{"step": key, "state": {...}}``, the settings that place the screen
     for the step group ending on that step, so the state stays with the step it belongs to however the scenario's other
-    steps change; ``"examples"`` gives an outline row's own state, by the row's name."""
+    steps change; ``"examples"`` gives an outline row's own state, by the row's node id."""
 
     def read_served(self, record: dict[str, Any]) -> None:
         for story in record.get("story_keys", []):

@@ -33,8 +33,6 @@ _ANCHOR_MARK = "#"
 # A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
 # on one line of one file do not share it.
 _STEP_CHECKSUM_MASK = 0xFFFFFF
-# The keywords a step's name may start with: its phase's, or one that continues the step above it.
-_STEP_KEYWORDS = ("given", "when", "then", "and", "but")
 
 
 @dataclass(frozen=True)
@@ -60,14 +58,6 @@ class StepId:
         """The checksum a step's id names for its recorded name, ``then every book is listed``. A checksum, never
         ``hash``: Python salts ``hash`` per process, and a step keeps its id in every process."""
         return zlib.crc32(recorded_name.encode("utf-8")) & _STEP_CHECKSUM_MASK
-
-    def written_as(self, recorded_name: str) -> bool:
-        """Whether recorded_name, a step's name such as ``and every book is listed``, is this id's step still written
-        with its words, whatever keyword starts it now: a Then that becomes an And under a step written above it keeps
-        its words, and so its place in the story."""
-        keyword, _, rest = recorded_name.partition(" ")
-        words = rest if keyword in _STEP_KEYWORDS else recorded_name
-        return any(self.checksum_of(f"{start} {words}".strip()) == self.checksum for start in ("", *_STEP_KEYWORDS))
 
     @classmethod
     def parse(cls, text: str) -> Optional["StepId"]:
@@ -139,23 +129,6 @@ class StoryTree:
     def steps(self, scenario: Node) -> list[Node]:
         """The scenario's own steps, without the steps chained onto them, in order."""
         return [edge.child for edge in self._edges.from_parent("steps", scenario)]
-
-    def step_lines(self, scenario: Node) -> list[Node]:
-        """The scenario's steps and every step chained onto each, in the order they are written."""
-        return [line for step in self.steps(scenario) for line in (step, *self._chained(step))]
-
-    def _chained(self, step: Node) -> list[Node]:
-        return [line for edge in self._edges.from_parent("ands", step) for line in (edge.child, *self._chained(edge.child))]
-
-    def scenario_written(self, file: str, name: str) -> Optional[Node]:
-        """The scenario or background called name that the graph read from file, named from the practice's root; none
-        when file holds none of that name now."""
-        return next((node for node in self.scenarios_named(name) if node.source.file == file), None)
-
-    def scenarios_named(self, name: str) -> list[Node]:
-        """Each scenario or background called name the graph read from a file, whichever file it is."""
-        return [node for node in self.stories.in_graph.nodes() if node.type in LINKED_TYPES["Scenario"] and node.name == name
-                and node.source is not None]
 
     def holds_file(self, file: str) -> bool:
         """Whether the graph holds a node Stories read from file, named from the practice's root."""

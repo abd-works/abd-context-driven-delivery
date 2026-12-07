@@ -68,13 +68,14 @@ class StoryCanvasGraph:
 
     def shown_on(self, part: StoryNode, screens: List[Screen]) -> List[Screen]:
         """The screens among screens, the canvas's UX map, that part's node is shown on, through its ``shownOn`` edges:
-        a screen it names, or the screen that holds a control it names, matched to the UX map's screen by its name."""
+        a screen it names, or the screen that holds a control it names, matched to the UX map's screen by the node id of
+        the graph node the screen was read or copied from, never by its name."""
         node = self.node_of(part)
         if node is None:
             return []
         named = [self.graph.edges.nearest_of_type(edge.child, _SCREEN) for edge in self.graph.edges.from_parent(SHOWN_ON, node)]
-        names = list(dict.fromkeys(screen.name for screen in named if screen is not None))
-        return [screen for name in names for screen in screens if screen.name == name]
+        ids = list(dict.fromkeys(screen.node_id for screen in named if screen is not None))
+        return [screen for node_id in ids for screen in screens if screen.node_id == node_id]
 
     def place_of(self, part: StoryNode) -> str:
         """Where part's node is written, as an absolute ``path:line``; for a story, the file its node links it to, at the
