@@ -64,7 +64,7 @@ test.beforeEach(() => {
 })
 test.afterAll(() => resetSessions(fixtureRoot))
 
-test.describe('Add, Remove And Rename Map Nodes, by typing', () => {
+test.describe('Add, Remove And Rename Map Nodes', () => {
   test.setTimeout(SCENARIO_MILLISECONDS)
 
   test.beforeEach(async ({ page }) => {

@@ -13,7 +13,7 @@ violation's file at its line" (the Files app marks the line); Validate Fidelity 
 board app writes the command) and "Keep Validate off with nothing to check". Comment On Report Violation "Comment
 on a violation of a folder" is covered by space/kanban/report_prompts_spec.py, which builds a violation on a folder
 with no line, as no seeded report holds one; the board's comment box and its button are covered by the board's
-validate-fidelity-outputs.story.ui.spec.ts.
+story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act-on-violations-in-the-violations-window.story.ui.spec.ts.
 """
 
 from __future__ import annotations

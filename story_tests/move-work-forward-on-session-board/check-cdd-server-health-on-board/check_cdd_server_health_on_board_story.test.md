@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Check CDD Server Health On Board <!-- id:ep-hav8ga -->
 
-Story map: [Check CDD Server Health On Board](../../../.context/story-map.md#e-check-cdd-server-health-on-board). These scenarios were split from Display Board, which held eleven (`story-scenarios-at-most-seven`), on 2026-11-24; their text is as it was there. Their story tests stay where they ran: the browser tier in `see-work-on-session-board/see-work-on-session-board.story.ui.spec.ts`, and the Python story tests in this folder's `display-board-server-health/` and `update-board-and-cdd/`.
+Story map: [Check CDD Server Health On Board](../../../.context/story-map.md#e-check-cdd-server-health-on-board). These scenarios were split from Display Board, which held eleven (`story-scenarios-at-most-seven`), on 2026-11-24; their text is as it was there. Their story tests are in this folder: the browser tier in `check-cdd-server-health-on-board.story.ui.spec.ts`, and the Python story tests in `display-board-server-health/` and `update-board-and-cdd/`.
 
 ## Story: Display Board Server Health <!-- id:st-jsn7md -->
 

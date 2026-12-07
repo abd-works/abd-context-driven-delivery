@@ -36,7 +36,7 @@ section: body
 
 #### Scenario: Show the other tickets when one ticket's session file does not read <!-- id:sc-yjgi1t -->
 
-> Test: see-work-on-session-board.story.shared.py, replayed by the domain spec; unit: space/kanban/kanban_tools_spec.py; the page's notice: see-work-on-session-board.story.ui.spec.ts and space/kanban/app/src/kanban/board/board-page.spec.ts.
+> Test: see-work-on-session-board.story.shared.py, replayed by the domain spec; unit: space/kanban/kanban_tools_spec.py; the page's notice: show-tickets-on-board.story.ui.spec.ts and space/kanban/app/src/kanban/board/board-page.spec.ts.
 
 > Evidence: exploratory-testing defect pixel-07. One session.json cut off half way took every card off the board.
 

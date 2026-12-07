@@ -97,7 +97,7 @@ const LONGEST_WINDOWS_PATH = 259
 // The time a person leaves the page after folding, while it reads the map again every two seconds and saves.
 const LEFT_OPEN_MILLISECONDS = 8_000
 
-test.describe("Fold Epics And Sub-Epics, on this repository's real story map", () => {
+test.describe('Fold Epics And Sub-Epics', () => {
   test.setTimeout(REAL_SCENARIO_MILLISECONDS)
 
   test.beforeEach(() => {

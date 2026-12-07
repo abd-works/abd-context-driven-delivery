@@ -129,3 +129,18 @@ with its own tier specs, and a describe that adds a mark to its story's name is 
 
 Order: story tests in code first (the bulk, and this repository's own), then UX links, then test results, then canvas
 anchors and positions.
+
+**TypeScript UI story specs moved, 2026-12-07 (card 3b done):** every `*.story.ui.spec.ts` sits in the folder of its
+stories' path, each top-level `test.describe` a story. `see-work-on-session-board.story.ui.spec.ts` split into
+`show-tickets-on-board/`, `arrange-board-and-ticket-details/`, `check-cdd-server-health-on-board/` and the guidance
+panel's `choose-and-hand-off-session/` (Restrict Actions To Active Session); `steer-ticket-sessions.story.ui.spec.ts`
+into `open-ticket-sessions/`, `activate-and-move-ticket-sessions/`, `close-and-hand-off-ticket-sessions/`,
+`maintain-tickets/` (Add and Start Backlog Item) and `organize-ticket-hierarchy/` (Split Ticket Into Child Tickets);
+`validate-fidelity-outputs.story.ui.spec.ts` gave Open Validation Report to `read-violations-in-the-violations-window/`
+and Fix, Comment On and Accept Report Violation to `act-on-violations-in-the-violations-window/`. The "with no chat
+connected" and "with a chat connected" wrappers are gone: each scenario that needs a chat connects its own
+(`connectChat` in `space/kanban/app/tests/story-ui.ts`, `FakeChat.start(request)`), and helpers two sub-epics share
+moved to `story-ui.ts`. Describes marked "…, on this repository's real story map" and "…, by typing" carry the story's
+name. Their `// id:` comments are gone. Playwright story-ui tier on the moved files: 166 pass. Stories no longer on
+the map whose specs stay where they were: Choose Ticket Practices, Nest Backlog Items, Write Ticket Handoff, Choose
+Action And Formats, Send Tile Action To Chat, Display Violations Band, Fold Epics And Sub-Epics.
