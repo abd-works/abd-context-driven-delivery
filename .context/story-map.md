@@ -498,57 +498,57 @@ Observed (checked 2026-11-10): Roots of <ticket> lists the session's root and ea
 
 Requested (2026-11-16, "we need better instructions on session setup to scan for all relevant folders to set up roots correctly across product, tests, domain etc."): setting up or switching to a session, the agent proposes each practice's and fidelity's roots from what the ticket names and what its branch changed, digging down to the narrowest folder that holds each piece (an aggregate's folder, a package, a sub-epic's folder in story_tests), confirms them with the person, then sets them; a folder found later is added beside the roots a fidelity has (`session.set_up_roots`, `fidelity-session-output.propose_roots`).
 
-## (E) Customize Board Workflow <!-- id:ep-wwo1u9 -->
-
-A team defines its own workflow, then the board draws, moves and tracks tickets by that workflow instead of the fixed Discovery, Specification and Implementation stages (`harness/guidance/stages.py` `ApproachStages`).
-
-### (E) Define Board Workflow <!-- id:ep-482hfu -->
-
-#### (S) Person --> Customize Workflow Stages <!-- id:st-akysfn -->
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "customize workflow, add process, assign practices fidelity, HIL column"): a person adds a stage, chooses the practices and fidelities it holds, and adds a column where a person must act before work moves on.
-
-#### (S) Person --> Write Column Policies <!-- id:st-1xn0e2 -->
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "write policies"): a person writes the policy a column holds work to, such as what must be true before a ticket leaves it.
-
-#### (S) Person --> Collapse Column Policies <!-- id:st-z5bk2h -->
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "collapse / expand policies for columns"): a column's policies collapse to its heading and expand again.
-
-#### (S) Person --> Configure Todo List <!-- id:st-xsyrgb -->
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "configurable todo list"): a person sets the list of steps a ticket works through.
-
-### (E) Run Tickets Through Customized Workflow <!-- id:ep-gry04g -->
-
-#### (S) Board App --> Display Board From Customized Workflow <!-- id:st-mahn1y -->
-
-Requested (2026-11-10): the board draws one column per stage of the ticket's workflow, in the workflow's order, with its human review columns and each column's policies, in place of the fixed stages.
-
-#### (S) Board App --> Display Work Type Flows On Board <!-- id:st-8w1r6y -->
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "work type based flows; multi flow shows up on board"): each work type has its own flow, and the board shows several flows at once.
-
-#### (S) Person --> Move Ticket Along Customized Workflow <!-- id:st-qd6eek -->
-
-Requested (2026-11-10): moving a ticket to the next or previous stage follows the workflow's own stage order, and a ticket cannot be moved to a stage its workflow does not have.
-
-#### (S) Person --> Approve Ticket Out Of Human Review Column <!-- id:st-s4h1r9 -->
-
-Requested (2026-11-10), from the human review column in Customize Workflow Stages: a ticket in a human review column waits there until a person approves it, and only then moves to the next stage.
-
-#### (S) Board App --> Track Ticket Status Through Workflow <!-- id:st-5vl7qo -->
-
-Requested (2026-11-10): the board records the stage each ticket is in, when it entered and left each stage, which todo list steps are done and which column policies it meets, and shows that status on the ticket card and in its details. Built today (checked 2026-11-10): the session log records timestamped move, done and in-progress lines per stage (`StageMarks`, `ticket.py:447-479`), and the card shows its column, done or in progress, and its age. Missing: when it left each stage, todo steps, and policies met.
-
-#### (S) Board App --> Show Stage Practices From Customized Workflow <!-- id:st-moae78 -->
-
-Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.
-
 ## (E) Work Tickets In Swim Lanes <!-- id:ep-tmcpl7 -->
 
 A swim lane is a named band across the Discovery, Specification and Implementation columns, never across Backlog or Complete, so a team can run several streams of work side by side, each saying in its name what it is for. A lane is meant to become the equivalent of a git branch: tickets in it work on the lane's branch, merge back into it as they finish, and the lane is hardened and merged as a whole. Requested (2026-12-01).
+
+### (E) Customize Board Workflow <!-- id:ep-wwo1u9 -->
+
+A team defines its own workflow, then the board draws, moves and tracks tickets by that workflow instead of the fixed Discovery, Specification and Implementation stages (`harness/guidance/stages.py` `ApproachStages`).
+
+#### (E) Define Board Workflow <!-- id:ep-482hfu -->
+
+##### (S) Person --> Customize Workflow Stages <!-- id:st-akysfn -->
+
+Intended (`.sessions/_backlog/customize-board-workflow.md` "customize workflow, add process, assign practices fidelity, HIL column"): a person adds a stage, chooses the practices and fidelities it holds, and adds a column where a person must act before work moves on.
+
+##### (S) Person --> Write Column Policies <!-- id:st-1xn0e2 -->
+
+Intended (`.sessions/_backlog/customize-board-workflow.md` "write policies"): a person writes the policy a column holds work to, such as what must be true before a ticket leaves it.
+
+##### (S) Person --> Collapse Column Policies <!-- id:st-z5bk2h -->
+
+Intended (`.sessions/_backlog/customize-board-workflow.md` "collapse / expand policies for columns"): a column's policies collapse to its heading and expand again.
+
+##### (S) Person --> Configure Todo List <!-- id:st-xsyrgb -->
+
+Intended (`.sessions/_backlog/customize-board-workflow.md` "configurable todo list"): a person sets the list of steps a ticket works through.
+
+#### (E) Run Tickets Through Customized Workflow <!-- id:ep-gry04g -->
+
+##### (S) Board App --> Display Board From Customized Workflow <!-- id:st-mahn1y -->
+
+Requested (2026-11-10): the board draws one column per stage of the ticket's workflow, in the workflow's order, with its human review columns and each column's policies, in place of the fixed stages.
+
+##### (S) Board App --> Display Work Type Flows On Board <!-- id:st-8w1r6y -->
+
+Intended (`.sessions/_backlog/customize-board-workflow.md` "work type based flows; multi flow shows up on board"): each work type has its own flow, and the board shows several flows at once.
+
+##### (S) Person --> Move Ticket Along Customized Workflow <!-- id:st-qd6eek -->
+
+Requested (2026-11-10): moving a ticket to the next or previous stage follows the workflow's own stage order, and a ticket cannot be moved to a stage its workflow does not have.
+
+##### (S) Person --> Approve Ticket Out Of Human Review Column <!-- id:st-s4h1r9 -->
+
+Requested (2026-11-10), from the human review column in Customize Workflow Stages: a ticket in a human review column waits there until a person approves it, and only then moves to the next stage.
+
+##### (S) Board App --> Track Ticket Status Through Workflow <!-- id:st-5vl7qo -->
+
+Requested (2026-11-10): the board records the stage each ticket is in, when it entered and left each stage, which todo list steps are done and which column policies it meets, and shows that status on the ticket card and in its details. Built today (checked 2026-11-10): the session log records timestamped move, done and in-progress lines per stage (`StageMarks`, `ticket.py:447-479`), and the card shows its column, done or in progress, and its age. Missing: when it left each stage, todo steps, and policies met.
+
+##### (S) Board App --> Show Stage Practices From Customized Workflow <!-- id:st-moae78 -->
+
+Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.
 
 ### (E) Arrange Swim Lanes <!-- id:ep-yikkbj -->
 
