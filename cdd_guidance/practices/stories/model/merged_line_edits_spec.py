@@ -39,3 +39,11 @@ with description("an edit of a story map merged into a file that does not read b
             before = _EPIC + "Words the format writes.\n"
             after = _EPIC + "Other words.\n"
             expect(MergedLineEdits(before, after).applied_to(_EPIC + "Words a person wrote.\n")).to(equal(None))
+
+    with context("that adds a story to an increment whose list another edit added a story to since"):
+        with it("should keep both stories in the list"):
+            shown = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Pay For Order*\n\n### Increment 2: Ship\n"
+            edited = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Pay For Order*\n- *Cancel Order*\n\n### Increment 2: Ship\n"
+            saved_since = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Refund Order*\n- *Pay For Order*\n\n### Increment 2: Ship\n"
+            both = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Refund Order*\n- *Pay For Order*\n- *Cancel Order*\n\n### Increment 2: Ship\n"
+            expect(MergedLineEdits(shown, edited).applied_to(saved_since)).to(equal(both))

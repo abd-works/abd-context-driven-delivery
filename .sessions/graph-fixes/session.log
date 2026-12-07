@@ -5802,3 +5802,51 @@
 2026-12-07T02:12:20Z tool story-map.show
 2026-12-07T02:12:24Z tool story-map.show
 2026-12-06T21:12:25-05:00 23f3d91c4a2e: a story map edit that adds, moves or removes a node is merged into a file that does not read back as its format writes it (MergedLineEdits), where it had been refused.
+2026-12-07T02:12:28Z tool story-map.show
+2026-12-07T02:12:32Z tool story-map.show
+2026-12-07T02:12:36Z tool story-map.show
+2026-12-07T02:12:45Z tool story-map.show
+2026-12-07T02:12:53Z tool story-map.show
+2026-12-07T02:12:54Z tool story-map.show
+2026-12-07T02:12:56Z tool story.remove ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22812
+2026-12-07T02:13:57Z graph rebuilt the whole graph: the saved graph was made by other code no-chat
+2026-12-07T02:14:00Z tool story-map.show
+2026-12-07T02:14:03Z error story.remove C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 1414 ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22812
+2026-12-07T02:14:06Z tool story-map.show
+2026-12-07T02:14:08Z tool story-map.show
+2026-12-07T02:14:10Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22829
+2026-12-07T02:14:11Z tool prompt-queue.is_only_talk ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22829
+2026-12-07T02:14:12Z tool story-map.show
+2026-12-07T02:14:16Z tool story-map.show
+2026-12-07T02:14:18Z tool prompt-queue.add ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22840
+2026-12-07T02:14:20Z tool story-map.show
+2026-12-07T02:14:20Z tool prompt-queue.add_interruption ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22840
+2026-12-07T02:14:24Z tool story-map.show
+2026-12-07T02:14:28Z tool story-map.show
+2026-12-07T02:14:32Z tool story-map.show
+2026-12-07T02:14:36Z tool story-map.show
+2026-12-07T02:14:40Z tool story-map.show
+2026-12-07T02:14:44Z tool story-map.show
+2026-12-07T02:14:48Z tool story-map.show
+2026-12-07T02:14:52Z tool story-map.show
+2026-12-07T02:14:53Z tool story-map.show
+2026-12-07T02:14:53Z tool story-map.show
+2026-12-07T02:14:56Z tool story-map.show
+2026-12-07T02:15:06Z tool story-map.show
+2026-12-07T02:15:10Z tool story-map.show
+2026-12-07T02:15:14Z tool story-map.show
+2026-12-07T02:15:16Z tool story-map.show
+2026-12-07T02:15:19Z tool story-map.show
+2026-12-07T02:15:21Z tool story-map.show
+2026-12-07T02:15:23Z tool story-map.show
+2026-12-07T02:15:27Z tool story-map.show
+2026-12-07T02:15:31Z tool story-map.show
+2026-12-07T02:15:35Z tool story-map.show
+2026-12-07T02:15:37Z tool story-map.show
+2026-12-07T02:15:41Z tool story-map.show
+2026-12-07T02:15:43Z tool story-map.show
+2026-12-07T02:15:47Z tool story-map.show
+2026-12-07T02:15:51Z tool story-map.show
+2026-12-07T02:15:53Z tool story-map.show
+2026-12-07T02:15:53Z tool story-map.show
+2026-12-06T21:16:04-05:00 23f3d91c4a2e: an increment edit saved right after another merges into the thin slice as the other left it, so neither is lost.

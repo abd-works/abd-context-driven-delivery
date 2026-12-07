@@ -143,6 +143,9 @@ class OpenedStoryMap:
         # The file's text as the map was last shown from it: a save finds the file still holding it, or another call
         # saved an edit in between, which this map does not hold.
         self._shown_text: str | None = None
+        # The thin slice's text as the map was last shown, so a save merges its own change to the increments into the
+        # thin slice as it is then, keeping one another call saved in between.
+        self._shown_slice: str | None = None
         # How many epics and stories the map last shown held, so a save can tell the headings an edit removed from
         # those the knowledge graph did not read.
         self._headed_shown = 0
@@ -306,6 +309,23 @@ class OpenedStoryMap:
         if self._shown_text is not None and self._text_now() != self._shown_text:
             raise StoryMapEditRefused(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
 
+    def _slice_now(self) -> str | None:
+        """The text of the thin slice beside the file now; none when it has none."""
+        found = StoryMapFiles(self._path.parent).thin_slicing()
+        return found.read_text(encoding="utf-8") if found is not None and found.is_file() else None
+
+    def _slice_merged(self, path: Path, sliced: str) -> str:
+        """The thin slice at path once the edit is written: sliced, when the file still holds the text the map was shown
+        with; else the lines the edit changed merged into the file as another call left it (*MergedLineEdits*), so
+        neither edit is lost. Refused when both changed the same lines."""
+        now = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if self._shown_slice is None or now == self._shown_slice:
+            return sliced
+        merged = MergedLineEdits(self._shown_slice, sliced).applied_to(now)
+        if merged is None:
+            raise StoryMapEditRefused(self._story_map, "save", f"another edit changed {path.name} where this edit changes it: show the map again and repeat the edit")
+        return merged
+
     def _text_now(self) -> str:
         """The file's text now; empty for a file not there."""
         return self._path.read_text(encoding="utf-8") if self._path.is_file() else ""
@@ -325,6 +345,7 @@ class OpenedStoryMap:
             self._nodes_identified = self._identifies_every_node()
             self._unsaved = self._give_unsaved_identities(shown)
             self._shown_text = self._text_now()
+            self._shown_slice = self._slice_now()
             self._headed_shown = _headed_parts(shown)
             self._parts_shown = {part.identity: said(part) for part in shown.written_parts if part.identity}
             self._names_shown = {part.identity: part.name for part in shown.written_parts if part.identity and part.semantic_type() in _HEADED_KINDS}
@@ -382,7 +403,7 @@ class OpenedStoryMap:
         if taken.slicing is not None:
             sliced = taken.slicing.text(taken.increments)
             if sliced != taken.slicing.text_as_read and (taken.increments or taken.slicing.path.is_file()):
-                written.save(taken.slicing.path, Format("markdown"), Rendered(Format("markdown"), sliced), as_read=True)
+                written.save(taken.slicing.path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(taken.slicing.path, sliced)), as_read=True)
         if self._identities_only:
             return
         for chosen in self.fidelity.session_output.chosen_formats:

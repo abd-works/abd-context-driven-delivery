@@ -7,6 +7,10 @@ from difflib import SequenceMatcher
 from typing import NamedTuple
 
 
+# A heading, or an item of a list, such as a story an increment delivers, is a paragraph of its own.
+_STARTS_PARAGRAPH = ("#", "- ", "* ")
+
+
 class _Paragraph(NamedTuple):
     """A heading, or lines written together, and the blank lines after it."""
 
@@ -53,7 +57,7 @@ class MergedLineEdits:
 
 
 def _paragraphs(lines: list[str]) -> list[_Paragraph]:
-    """lines as paragraphs: a heading starts one, and a blank line ends one; blank lines before the first are a paragraph
+    """lines as paragraphs: a heading or a list item starts one, and a blank line ends one; blank lines before the first are a paragraph
     of no lines."""
     paragraphs: list[_Paragraph] = []
     current: list[str] = []
@@ -62,7 +66,7 @@ def _paragraphs(lines: list[str]) -> list[_Paragraph]:
         if not line.strip():
             blanks += 1
             continue
-        if current and (blanks or line.lstrip().startswith("#")):
+        if current and (blanks or line.lstrip().startswith(_STARTS_PARAGRAPH)):
             paragraphs.append(_Paragraph(tuple(current), blanks))
             current, blanks = [], 0
         elif not current and blanks:
