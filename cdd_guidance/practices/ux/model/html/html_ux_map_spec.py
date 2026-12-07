@@ -197,3 +197,10 @@ with description("a UX map written as an HTML mockup"):
             expect(lambda: HtmlUxMap.create().parse("<html><body><h1>Catalog</h1></body></html>")).to(
                 raise_error(UxMapNotEmbedded)
             )
+
+
+with description("the mockups the catalog shows"):
+    with it("should find no story's screens by a data-for-story attribute, which no UX render writes"):
+        pages = [_REPO / "cdd_guidance/practices/ux/catalog-examples/mockup.html",
+                 *(_REPO / "cdd_guidance/catalog").rglob("*.html")]
+        expect([str(page.relative_to(_REPO)) for page in pages if "data-for-story" in page.read_text(encoding="utf-8")]).to(equal([]))
