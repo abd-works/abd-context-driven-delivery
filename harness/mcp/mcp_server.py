@@ -803,17 +803,23 @@ class McpHost:
 
     @property
     def projects(self) -> list[Path]:
-        with self._servers_lock:
-            return sorted(self._servers)
+        """The projects chats work on. Read without the lock, since ``/ping`` asks on the event loop while a call may
+        hold it for seconds making a project's toolsets: the projects are swapped for a new dict, never changed in
+        place, so the one read here is whole."""
+        return sorted(self._servers)
 
     def _server_for(self, project: Path) -> ProjectToolsets:
         """The toolsets working on ``project``, started the first time a call names it, and started again once the
-        project's guidelines choice changes, so its tool list and its calls follow its list as its graph does."""
+        project's guidelines choice changes, so its tool list and its calls follow its list as its graph does. Only
+        making them holds the lock, so a call on a project already made never waits on another project's."""
+        server = self._servers.get(project)
+        if server is not None and not server.guidelines_changed:
+            return server
         with self._servers_lock:
             server = self._servers.get(project)
             if server is None or server.guidelines_changed:
                 server = self._checkout_toolsets.for_project(project)
-                self._servers[project] = server
+                self._servers = {**self._servers, project: server}
             return server
 
     def tools_listed_for(self, project: Path | None) -> list[dict[str, Any]]:

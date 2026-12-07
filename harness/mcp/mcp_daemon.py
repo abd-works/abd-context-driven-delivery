@@ -48,7 +48,13 @@ class McpDaemon(ServerDaemon):
     def running(self) -> RunningServer | None:
         """Ask the running server about itself over HTTP: its process, the checkout it serves code from, and its chats'
         projects; none when nothing answers on the port."""
-        answer = self.address.ping_answer(_PING_SECONDS)
+        return self._answering_within(_PING_SECONDS)
+
+    def _answering_when_waited_for(self) -> RunningServer | None:
+        return self._answering_within(self.BUSY_SECONDS)
+
+    def _answering_within(self, reply_seconds: float) -> RunningServer | None:
+        answer = self.address.ping_answer(reply_seconds)
         if answer is None:
             return None
         source = str(answer.get("source") or "")
