@@ -82,6 +82,11 @@ class FilesWritten:
             path.write_text(text, encoding="utf-8")
         return path
 
+    @property
+    def paths(self) -> list[Path]:
+        """Every file the save wrote or made."""
+        return list(self._before)
+
     def put_back(self) -> None:
         """Put every file written back as it was before the save; a file the save made is deleted."""
         for path, text in self._before.items():

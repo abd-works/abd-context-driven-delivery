@@ -174,6 +174,13 @@ class SessionGraph:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt
 
+    def read_again(self, files: list[Path]) -> None:
+        """Read again exactly files, which the call has just written, into the session's graph (``Graph.refresh``),
+        waiting while another call changes the graph. *current* reads the graph as last held while another call changes
+        it, such as the Story UI's read every two seconds or the check after an edit, so a call that reads back what
+        it wrote reads these first, or it is answered the files as they were before it wrote them."""
+        self.graph.refresh([str(file) for file in files])
+
     def viewed(self, listed: list[str], node_filter: FilterRequest | None = None) -> FilterRequest | None:
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it

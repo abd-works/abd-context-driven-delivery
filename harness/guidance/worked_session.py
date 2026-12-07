@@ -85,6 +85,9 @@ class _SessionGraph(Protocol):
     def current(self, call: ToolCall | None = None) -> object:
         """Read again only the files changed since the graph read them, so it holds the working copy as it is now."""
 
+    def read_again(self, files: list[Path]) -> None:
+        """Read again exactly files, which the call has just written, waiting while another call changes the graph."""
+
 
 class _SessionCheckout(Protocol):
     """The one checkout a session works in."""

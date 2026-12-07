@@ -246,7 +246,8 @@ class OpenedStoryMap:
         map the graph holds of it with those changes made, through the Render action's write path (``_written``): this
         file and the formats chosen beside it, its thin slice, and each other Stories file writing a changed node, such
         as a story's scenarios file beside the story map. Story maps are written first, since the graph names a node
-        two files write by the map's name. When any file refuses, every file written is put back as it was and the
+        two files write by the map's name. The graph reads again the files written, waiting for any other call changing
+        it, before each file is read back. When any file refuses, every file written is put back as it was and the
         refusal raised; so is an edit made on a map shown before another call saved its own edit, which the map does not
         hold, and an edit on a map two of whose parts carry one identity (``StoryMap.refuse_copied_identities``). Saves
         in one project take turns (``MAP_FILE_EDITS``)."""
@@ -264,6 +265,7 @@ class OpenedStoryMap:
             try:
                 for opened in holding:
                     opened._written(self._story_map if opened is self else opened._shown_with(changes), changes, written)
+                self._session.session_graph.read_again(written.paths)
                 for opened in holding:
                     opened._refuse_unless_read_back()
             except StoryMapEditRefused:
