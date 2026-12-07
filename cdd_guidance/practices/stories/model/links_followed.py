@@ -1,7 +1,9 @@
 """LinksFollowed. A rename or a move of a story map's node changes its path, and the path of every node under it, and a
 step moved or removed changes the place, and so the path, of the steps after it. A link from another practice's file,
-such as a UX map's ``[Pay For Cart › Pay by card](#shop/pay-for-cart/pay-by-card)``, names a node by its path alone,
-so the edit rewrites each link to a path it changed in the same change, never leaving it to be mended by hand."""
+such as a UX map's ``[Pay For Cart › Pay by card](#shop/pay-for-cart/pay-by-card)``, and a step's link to the example
+it observes, ``[paid order](#shop/pay-for-cart/pay-by-card/paid-order)``, in the Stories file that writes the step, name a
+node by its path alone, so the edit rewrites each link to a path it changed in the same change, never leaving it to be
+mended by hand."""
 
 from __future__ import annotations
 
@@ -17,6 +19,8 @@ if TYPE_CHECKING:
 
 # A link's target, as every format writes a link to a node: ``](#`` and the node's path, then ``)``.
 _LINK_TARGET = re.compile(r"\]\(#(?P<path>[^)\s#]+)\)")
+# The edge from a step to the example it observes, which the step's file writes as a link to the example's path.
+_OBSERVES = "observes"
 
 
 class LinksFollowed:
@@ -70,7 +74,8 @@ class LinksFollowed:
 
     def saved_with(self, save: Callable[[], "StoryMap"]) -> "StoryMap":
         """Save the edit (save), then rewrite each link, in each file of another practice whose nodes the graph linked
-        to a node the edit moved, to name the node's new path; answer what save answered. A map opened from no file
+        to a node the edit moved, and in each Stories file writing a step that observes an example the edit moved, to
+        name the node's new path; answer what save answered. A map opened from no file
         has no graph, and is saved, or refused, as save says."""
         if self._session is None:
             return save()
@@ -85,15 +90,20 @@ class LinksFollowed:
     def _files_linking(self, moved: Dict[str, str]) -> List[Path]:
         """Each file another practice read a node from that links a node at a path in moved, or under one: a practice
         linking a Stories node records the edge back from it (a step ``runBy`` the control that runs it), so the Stories
-        edges leaving the node name every such node."""
+        edges leaving the node name every such node. And each Stories file writing a step that observes an example at
+        such a path, since the step links the example by its path in the same file (``observes``)."""
         nodes = self._stories_nodes
         files: Dict[Path, None] = {}
         for edge in nodes.edge_index.of():
             other = edge.child
-            if other.practice is None or other.practice is nodes.root.practice:
+            if other.practice is not None and other.practice is nodes.root.practice:
+                linking, linked = (edge.parent, other) if edge.kind == _OBSERVES else (None, None)
+            else:
+                linking, linked = other, edge.parent
+            if linking is None or other.practice is None:
                 continue
-            if _followed(edge.parent.path, moved) != edge.parent.path:
-                for file in _files_of(other):
+            if _followed(linked.path, moved) != linked.path:
+                for file in _files_of(linking):
                     files[file] = None
         return list(files)
 

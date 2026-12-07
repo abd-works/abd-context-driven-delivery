@@ -30,6 +30,12 @@ class IdentityMark:
         """The line without its mark or its line ending."""
         return self._line[: self._found.start()] if self._found else self._line
 
+    @property
+    def unmarked(self) -> str:
+        """The line without its mark, with the spaces it ends in, such as a markdown line break, and its line ending."""
+        trailing = self._line[len(self._line.rstrip()):]
+        return f"{self.words.rstrip()}{trailing}{self._ending}"
+
     def on(self, identity: str) -> str:
         """The line carrying identity in place of any it carried, with the spaces it ends in, such as a markdown line
         break, after the mark, and its line ending; the line as it is for no identity."""

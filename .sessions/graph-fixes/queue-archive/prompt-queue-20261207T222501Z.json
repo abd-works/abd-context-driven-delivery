@@ -1,0 +1,139 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "bab4be63da38",
+      "text": "Identity by path, with no identity marks in any practice's files. Plan: .sessions/graph-fixes/path-identity-plan.md (decided 2026-12-07).\n\n1. **Files hold names only.** Nesting gives each node its parent: a heading under its heading, a scenarios file under its epic's folder. No `<!-- id: -->` marks.\n2. **The core graph node keeps names, not paths.** Each node holds its local kebab name, unique among its siblings, and its parent through its edge. Its full identity is the slash path of names through every level, such as `place-order/choose-plan/happy-path`, worked out when asked. Two siblings of one local name are refused. All connection logic lives on the core knowledge-graph node, for every practice.\n3. **A step is named by its place**: `place-order/choose-plan/happy-path/step-2`.\n4. **An increment is a top-level node** beside the epics: `increments/maybe-later`.\n5. **A rename is a move.** Its children follow it; nothing inside the moved branch is rewritten.\n6. **References from other files carry the full path** (`ux.json` screen links, story-test comments, canvas positions, test results, comments). Rename and move tools rewrite them in the same change; a rename by hand reads as removal plus addition, and the next read names every reference left pointing at nothing.\n7. **Never match by words.** A reference resolves only by its exact path.",
+      "steps": [
+        {
+          "text": "Cards 1-3a: paths on the graph, story map edits by path, story tests join by path, markdown and Python tests moved",
+          "state": "done"
+        },
+        {
+          "text": "Card 3b: TypeScript UI story specs moved to their stories' paths",
+          "state": "done"
+        },
+        {
+          "text": "Card 3c: UX links, test results and canvas anchors by path; tools rewrite references",
+          "state": "pending"
+        },
+        {
+          "text": "Card 4: strip identity marks, delete give_identities",
+          "state": "pending"
+        },
+        {
+          "text": "Card 5: DDD, Clean Engineering, BDD, boards and ideas move to paths",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "d18804959547",
+      "text": "A deliberate edit and load strategy for the Story UI: rules and violations are read once with the graph and never run again unless the person asks; each edit reads and writes only the exact text it changes, never whole files or the files related to them",
+      "steps": [
+        {
+          "text": "Serve dev lane from checkout",
+          "state": "done"
+        },
+        {
+          "text": "Move, remove, add, rename, describe on node lines",
+          "state": "done"
+        },
+        {
+          "text": "Increments, steps, continuations, examples on node lines",
+          "state": "done"
+        },
+        {
+          "text": "4a: rename writes its own lines in every file holding the node (map, scenarios-file heading via headings_of, thin slice) and moves its story_tests folder, with no whole save (spec: patch OpenedStoryMap._written to fail in the three rename-with-scenarios-file contexts)",
+          "state": "pending"
+        },
+        {
+          "text": "4b: first scenario of a story, first increment, and the remaining removal fallback on node lines",
+          "state": "pending"
+        },
+        {
+          "text": "4c: each edit's logic moves from OpenedStoryMap onto the story nodes, built on ModelNode edits",
+          "state": "pending"
+        },
+        {
+          "text": "4d: delete the central save, NodeChanges, whole-file writes, read-back and the GraphStoryMap copy for edits (after Sparky's card 4 removes give_identities/save_identities, the biggest caller)",
+          "state": "pending"
+        },
+        {
+          "text": "drawio, python, typescript nodes (sub-agent)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "916c80a21834",
+      "text": "Fix the specs the merge from main broke on graph-fixes: two same-named stories under two sub-epics no longer refused on show; a renamed story or sub-epic not renamed in its scenarios file (or read again); saved_graph_spec counts an unchanged node's edges as changed",
+      "steps": [
+        {
+          "text": "Find what the merge changed for each failure",
+          "state": "done"
+        },
+        {
+          "text": "Fix and run the stories and graph unit specs",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, ship",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "70b3fa43a1d6",
+      "text": "Fix the Stories thin slice drawio renderer on main (cdd_guidance/practices/stories/model/drawio/nodes.py, _ThinSliceDrawing, ThinSliceLayout, _ThinSlicePlaces). Found 2026-12-07 rendering C:\\dev\\abd-cdd-graph-fixes\\.context\\thin-slice.md (graph-fixes chat):\n\n1. Nested sub-epics are never drawn. The thin slice draws one header row, subepic:0 at DiagramEpic.nested_row_y, one column per ## (E) sub-epic; a ### (E) sub-epic under it gets no header, and its stories are packed into the parent's column with the parent's direct stories, so nobody can tell which nested sub-epic a story belongs to. The story map drawio already stacks nested sub-epics by depth (drawio_story_map_spec \"stacks nested sub-epics by depth\"). The thin slice should do the same: one header row per depth below the sub-epic row, and within a sub-epic's column one block per nested sub-epic (its width the most cards it has in any lane), so each nested header sits over its own stories in every lane; lane_top moves down one row per depth.\n2. The kept layout breaks a re-render. Rendering over an existing thin-slice.drawio kept old positions: headers overlapped, an epic 41,850 px wide, a sub-epic 19,648 px wide, and 18 new stories placed at x~60,000 under no header. Rendering into no file laid out cleanly. Kept places should not override the column layout of epics and sub-epics.\n3. Empty epics with no sub-epics (such as Customize Board Flow and Custom) were left at their old x, over the next epic.\n\nThe graph-fixes chat fixed its drawing by hand with a script that does item 1 after a clean render: C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\thin-slice-nest-rows.py (the drawing before: thin-slice.kept-layout-before.drawio beside it). TDD: drawio_story_map_spec cases for a nested sub-epic row in the thin slice and for a re-render over a drawing with kept places, failing first; then the unit tier; push to main and repin stable.",
+      "steps": [
+        {
+          "text": "Spec a nested sub-epic row in the thin slice",
+          "state": "done"
+        },
+        {
+          "text": "Spec a re-render over kept places",
+          "state": "done"
+        },
+        {
+          "text": "Draw nested rows and blocks per nested sub-epic",
+          "state": "done"
+        },
+        {
+          "text": "Keep header layout out of kept places",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier, push to main, repin stable",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "e289951296c0",
+      "text": "The cdd server's background test runs (heavy every hour, e2e every day) never slow the chats: they run at low process priority, so the board, the queue and the robots stay fast while they run.",
+      "steps": [
+        {
+          "text": "Spec: a background test run starts at below-normal priority",
+          "state": "pending"
+        },
+        {
+          "text": "BackgroundStart starts its process at low priority on Windows and nice elsewhere",
+          "state": "pending"
+        },
+        {
+          "text": "Commit, push, ship to the dev lane",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

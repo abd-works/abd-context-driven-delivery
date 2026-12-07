@@ -25,14 +25,11 @@ class NodeChanges:
     (``made_on``), so every file holding the node says what the edit said; what a file wrote of a changed node is
     written anew, never kept as a line the render did not write (*KeptDocument*)."""
 
-    def __init__(self, shown: dict[str, tuple], edited: StoryMap, marks: dict[str, str]) -> None:
+    def __init__(self, shown: dict[str, tuple], edited: StoryMap) -> None:
         held = {part.read_path: part for part in edited.written_parts if part.read_path}
         self.renamed: dict[str, str] = {path: held[path].name for path, was in shown.items() if path in held and held[path].name != was[0]}
         self.removed: frozenset[str] = frozenset(path for path in shown if path not in held)
         self.changed: frozenset[str] = self.removed | {path for path, was in shown.items() if path in held and said(held[path]) != was}
-        # The identity marks the files still write the changed nodes with, by which a render drops what a file wrote of
-        # them (*KeptDocument*), until the marks are taken out of the files.
-        self.marked: frozenset[str] = frozenset(marks[path] for path in self.changed if marks.get(path))
 
     def __bool__(self) -> bool:
         return bool(self.renamed or self.removed)
@@ -110,14 +107,13 @@ class FilesWritten:
                 path = was / path.relative_to(now)
         return path
 
-    def save(self, path: Path, format: Format, rendered: Rendered, changed: frozenset[str] = frozenset(), as_read: bool = False) -> Path:
-        """Write rendered over the file at path in format, keeping what only the file held but what it held of the
-        nodes whose identities changed names; answer the path. A file rendered as_read, from every line it was read
-        with but those the edit changed, such as a thin slice whose story bullets carry no identity, is written as
+    def save(self, path: Path, format: Format, rendered: Rendered, as_read: bool = False) -> Path:
+        """Write rendered over the file at path in format, keeping what only the file held; answer the path. A file rendered as_read, from every line it was read
+        with but those the edit changed, such as a thin slice, is written as
         rendered: a line it no longer holds is one the edit took out, and putting it back would undo the edit."""
         before = path.read_text(encoding="utf-8") if path.is_file() else ""
         self._before.setdefault(path, before if path.is_file() else None)
-        text = str(rendered.content) if as_read else KeptDocument(format, rendered.layout_kept, changed=changed).onto(before, str(rendered.content)).text
+        text = str(rendered.content) if as_read else KeptDocument(format, rendered.layout_kept).onto(before, str(rendered.content)).text
         if text != before or not path.is_file():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")

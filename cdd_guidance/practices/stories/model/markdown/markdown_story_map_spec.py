@@ -476,10 +476,10 @@ cart.checkout()
         expect("paymentGateway.charge(amount)" in rendered).to(equal(True))
 
 
-_LINKED_MAP = """# (E) Onboard A Customer <!-- id:ep-aorhxf -->
-## (E) Get Sim <!-- id:ep-ttgmmj -->
-### (S) Customer --> Select Sim <!-- id:st-t5egxg -->
-### (S) Customer --> Activate Sim <!-- id:st-a6qxqt -->
+_LINKED_MAP = """# (E) Onboard A Customer
+## (E) Get Sim
+### (S) Customer --> Select Sim
+### (S) Customer --> Activate Sim
 """
 
 with description("a Markdown story map drawn from the knowledge graph in a workspace") as self:
@@ -491,18 +491,18 @@ with description("a Markdown story map drawn from the knowledge graph in a works
 
             fixture = RuleFixture(Stories, {
                 "story-map.md": _LINKED_MAP,
-                "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n",
+                "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
             })
             source = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / "story-map.md"], fixture.root).story_map()
             self.text = MarkdownStoryMap().render(source, Written(folder=fixture.root))
 
         with it("should link that story to its file"):
             expect(
-                "\n### (S) Customer --> [Select Sim](story_tests/onboard-a-customer/get-sim/select_sim_story.test.md) <!-- id:st-t5egxg -->\n" in self.text
+                "\n### (S) Customer --> [Select Sim](story_tests/onboard-a-customer/get-sim/select_sim_story.test.md)\n" in self.text
             ).to(be_true)
 
         with it("should leave a story with no file as plain text"):
-            expect("\n### (S) Customer --> Activate Sim <!-- id:st-a6qxqt -->\n" in self.text).to(be_true)
+            expect("\n### (S) Customer --> Activate Sim\n" in self.text).to(be_true)
             expect("[Activate Sim]" in self.text).to(be_false)
 
         with it("should read the linked story back by its name"):

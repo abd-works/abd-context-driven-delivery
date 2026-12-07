@@ -1,0 +1,33 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T22:19:42.428185+00:00",
+  "prompts": [
+    {
+      "id": "e7073a35e04a",
+      "text": "A flush button on each queue card, beside its \u2715: it flushes that one card, as the toolbar's flush does for the whole queue, keeping a timestamped copy of the card in the chat's queue archive and then taking it off the queue, done or not.",
+      "steps": [
+        {
+          "text": "Spec flushing one card (failing first): copy kept in the archive, card off the queue",
+          "state": "in_progress"
+        },
+        {
+          "text": "prompt-queue.flush takes a card to flush one prompt, one flush operation",
+          "state": "pending"
+        },
+        {
+          "text": "Flush button with toast on each card beside its delete button; mod tests",
+          "state": "pending"
+        },
+        {
+          "text": "Story map Flush Prompt Queue entry and its scenario and story test",
+          "state": "pending"
+        },
+        {
+          "text": "Specs pass; commit, push graph-fixes, cdd.restart",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ]
+}

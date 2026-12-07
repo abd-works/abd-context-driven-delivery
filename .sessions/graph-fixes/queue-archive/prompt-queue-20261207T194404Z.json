@@ -1,0 +1,72 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "bab4be63da38",
+      "text": "Identity by path, with no identity marks in any practice's files. Plan: .sessions/graph-fixes/path-identity-plan.md (decided 2026-12-07).\n\n1. **Files hold names only.** Nesting gives each node its parent: a heading under its heading, a scenarios file under its epic's folder. No `<!-- id: -->` marks.\n2. **The core graph node keeps names, not paths.** Each node holds its local kebab name, unique among its siblings, and its parent through its edge. Its full identity is the slash path of names through every level, such as `place-order/choose-plan/happy-path`, worked out when asked. Two siblings of one local name are refused. All connection logic lives on the core knowledge-graph node, for every practice.\n3. **A step is named by its place**: `place-order/choose-plan/happy-path/step-2`.\n4. **An increment is a top-level node** beside the epics: `increments/maybe-later`.\n5. **A rename is a move.** Its children follow it; nothing inside the moved branch is rewritten.\n6. **References from other files carry the full path** (`ux.json` screen links, story-test comments, canvas positions, test results, comments). Rename and move tools rewrite them in the same change; a rename by hand reads as removal plus addition, and the next read names every reference left pointing at nothing.\n7. **Never match by words.** A reference resolves only by its exact path.",
+      "steps": [
+        {
+          "text": "Hang scenarios-file story under its folder's sub-epic",
+          "state": "done"
+        },
+        {
+          "text": "Story edits find nodes by path, not identity",
+          "state": "done"
+        },
+        {
+          "text": "Stop minting identities for new nodes",
+          "state": "done"
+        },
+        {
+          "text": "Run specs, commit, push, ship",
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "id": "d18804959547",
+      "text": "A deliberate edit and load strategy for the Story UI: rules and violations are read once with the graph and never run again unless the person asks; each edit reads and writes only the exact text it changes, never whole files or the files related to them",
+      "steps": [
+        {
+          "text": "Serve dev lane from checkout",
+          "state": "done"
+        },
+        {
+          "text": "Move, remove, add, rename, describe on node lines",
+          "state": "done"
+        },
+        {
+          "text": "Increments, steps, continuations, examples on node lines",
+          "state": "done"
+        },
+        {
+          "text": "Drop central save, NodeChanges, GraphStoryMap copy; edits onto ModelNode",
+          "state": "pending"
+        },
+        {
+          "text": "drawio, python, typescript nodes (sub-agent)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "916c80a21834",
+      "text": "Fix the specs the merge from main broke on graph-fixes: two same-named stories under two sub-epics no longer refused on show; a renamed story or sub-epic not renamed in its scenarios file (or read again); saved_graph_spec counts an unchanged node's edges as changed",
+      "steps": [
+        {
+          "text": "Find what the merge changed for each failure",
+          "state": "pending"
+        },
+        {
+          "text": "Fix and run the stories and graph unit specs",
+          "state": "pending"
+        },
+        {
+          "text": "Commit, push, ship",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -23,12 +23,18 @@ from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 
 @dataclass(frozen=True)
 class TreeHeading:
-    """The heading a scenarios file is written under (``# Sub-epic: Pay <!-- id:ep-p4y001 -->``): the name it gives
-    the epic or sub-epic it heads, its line, and the identity its mark names, empty when it carries none."""
+    """The heading a scenarios file is written under (``# Sub-epic: Pay``): the name it gives the epic or sub-epic it
+    heads, and its line."""
 
     name: str
     line: int
-    identity: str = ""
+    file: str = ""
+
+    @property
+    def path(self) -> str:
+        """The path of the epic or sub-epic the heading heads: the folders its file sits in under ``story_tests``, by
+        the kebab case of its name (``story_path_in``); empty for a file outside ``story_tests``."""
+        return story_path_in(self.file, self.name)
 
 
 class StorySection:
@@ -43,9 +49,6 @@ class StorySection:
         self.file = file
         # The line of the file the heading is on (line, where the section opens); 0 for a section with no heading.
         self.line = line if heading is not None else 0
-        # The identity the heading's mark names (``<!-- id:st-4k2p9x -->``), which a story the map does not hold takes;
-        # empty for a heading with none, or a section with no heading.
-        self.identity = ""
         # The heading the whole file is written under (``# Sub-epic: Pay``), which heads the epic or sub-epic that
         # holds the section's story; none when the file has no such heading.
         self.tree_heading: Optional[TreeHeading] = None

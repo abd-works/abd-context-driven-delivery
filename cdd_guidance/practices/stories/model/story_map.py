@@ -19,7 +19,6 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
-from harness.graph.minted_identities import MintedIdentities
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
@@ -57,8 +56,6 @@ _STEP_NAME_LENGTH = 80
 # words (`**Customer**`, `++empty cart++`, `*Add a line.*`, `` `code` ``), which code writes without.
 # The fact a scenario both markdown and code write keeps: the story test its steps' bodies come from, by its path.
 CODE_FILE_FACT = "code_file"
-# The key an example's identity is carried under among its cells in a story file's comment in code.
-EXAMPLE_IDENTITY_KEY = "example-identity"
 
 # What an example stands for: a field map, a class, an object whose fields are its cells, or its own name.
 ExampleValue = Any
@@ -213,8 +210,6 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
         map is copied into another format, so a markdown epic copied from a plain one holds markdown stories."""
         copy = cls(source.name)
         copy._copy_fields(source, _as_part_class)
-        # The copy is the same node in another format, so it carries the identity every format writes it with.
-        copy.identity = source.identity
         return copy
 
     def clone(self) -> "StoryNode":
@@ -222,7 +217,6 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
         story under a plain epic stays a markdown story."""
         copy = type(self)(self.name)
         copy._copy_fields(self, _as_own_class)
-        copy.identity = self.identity
         return copy
 
     @abstractmethod
@@ -374,23 +368,32 @@ class Example(StoryNode):  # id:cl-s6hap2
 
     def __init__(self, name: str, example_value: ExampleValue = None) -> None:
         super().__init__(name=name, sequential_order=0)
-        if isinstance(example_value, dict) and EXAMPLE_IDENTITY_KEY in example_value:
-            example_value = dict(example_value)
-            self.identity = str(example_value.pop(EXAMPLE_IDENTITY_KEY))
         self.value = {} if example_value is None else example_value
         self.scope: Optional["StoryNode"] = None
 
-    def record(self, recording: StoryRecording, scenario: "Node", lines: "Source") -> None:
-        """Add this example to the graph under scenario, the node of the scenario that uses it, at that scenario's
-        lines; an example two scenarios of one file share is one node. A row of an outline's own Examples table is that
-        outline's alone, so two outlines of one file that each name a row `example-1` keep a node each, with its own
-        cells. Its graph parent is the scenario that uses it, not its scope, so the scenario is handed in."""
-        own_row = self.scope is scenario and bool(scenario.get_fact("is_outline"))
-        held_by = f"{scenario.name}:" if own_row else ""
-        node = recording.add(self, f"stories:Example:{lines.file}:{held_by}{self.name}", lines)
+    def record(self, recording: StoryRecording, holder: "Node", lines: "Source", kind: str = "examples") -> None:
+        """Add this example to the graph under holder, at holder's lines, by a direct edge of kind: under the scenario
+        whose own Examples table holds its row (``examples``), or under the Background that ``scopes`` it, as the
+        Stories schema places an example, so its path is holder's path and its own name. An example two scenarios of
+        one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
+        one file that each name a row `example-1` keep a node each, with its own cells."""
+        own_row = self.scope is holder and bool(holder.get_fact("is_outline"))
+        held_by = f"{holder.name}:" if own_row else ""
+        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{held_by}{self.name}", lines)
+        recording.graph.edges.link(kind, holder, node)
+
+    def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source") -> None:
+        """Relate scenario to this example, which a Background scopes and scenario uses (``examples``), without hanging
+        the example under it: the Background it is placed under names its path."""
+        node = self._recorded_node(recording, f"stories:Example:{lines.file}:{self.name}", lines)
+        recording.graph.edges.relate("examples", scenario, node)
+
+    def _recorded_node(self, recording: StoryRecording, key: str, lines: "Source") -> "Node":
+        """This example's node at key, with the facts its story file gives it."""
+        node = recording.add(self, key, lines)
         for fact, held in self.recorded_facts(recording, lines.file).items():
             node.set_fact(fact, held)
-        recording.graph.edges.link("examples", scenario, node)
+        return node
 
     def recorded_facts(self, recording: StoryRecording, file: str) -> dict:
         """The facts this example records with: those the story file at file gives the example of its name."""
@@ -405,12 +408,6 @@ class Example(StoryNode):  # id:cl-s6hap2
     def _copy_fields(self, original: "Example", copy_part: CopyPart) -> None:
         self.value = dict(original.value) if isinstance(original.value, dict) else original.value
         self.sequential_order, self.scope = original.sequential_order, original.scope
-
-    def saved_cells(self) -> Dict[str, Any]:
-        """Its cells as a story file's comment carries them in code, with its identity when it carries one, so a
-        scenarios file taken to code and back keeps the identity its steps link the example by."""
-        cells = self.cells()
-        return {**cells, EXAMPLE_IDENTITY_KEY: self.identity} if self.identity else cells
 
     def cells(self) -> Dict[str, Any]:
         """Columns for a table row, whether the value is a field map or an object."""
@@ -863,19 +860,14 @@ def _step_lines(steps: List["Step"]) -> List["Step"]:
 
 
 def _paired_steps(own: List["Step"], again: List["Step"]) -> List[tuple]:
-    """Each of own beside the step of again that is its code: the one carrying its identity, when both carry one; else
-    the one at its place, when both write as many; else the first step of again of its kind (given, when or then) no
-    step has taken, so a line more on one side leaves no step without its code. What the steps say never pairs them:
-    a step reworded in either file keeps its code."""
+    """Each of own beside the step of again that is its code: the one at its place, when both write as many, as a step's
+    path is its place; else the first step of again of its kind (given, when or then) no step has taken, so a line more
+    on one side leaves no step without its code. What the steps say never pairs them: a step reworded in either file
+    keeps its code."""
+    if len(own) == len(again):
+        return list(zip(own, again))
     unpaired = list(again)
     paired = {}
-    for step in own:
-        same = next((code for code in unpaired if step.identity and code.identity == step.identity), None)
-        if same is not None:
-            unpaired.remove(same)
-            paired[id(step)] = (step, same)
-    if len(paired) < len(own) and len(own) == len(again):
-        return list(zip(own, again))
     for step in own:
         if id(step) not in paired:
             same_kind = next((code for code in unpaired if code.phase == step.phase), None)
@@ -923,7 +915,7 @@ class Background(CodeHeld):  # id:cl-ezaf3x
         return self.name or "background"
 
     def record(self, recording: StoryRecording, file: str, parent: "Node") -> None:
-        """Add this background under parent, its story's node, then its steps."""
+        """Add this background under parent, its story's node, then its steps and the examples it scopes."""
         lines = recording.background_span(self, file)
         recording.place(self, lines)
         self.load_map_facts()
@@ -931,6 +923,8 @@ class Background(CodeHeld):  # id:cl-ezaf3x
         recording.graph.edges.link("background", parent, node)
         for step in self.steps:
             step.record(recording, file, node)
+        for example in self.examples.values():
+            example.record(recording, node, lines, "scopes")
 
 
 class StepType(str, Enum):  # id:cl-3ksxht
@@ -1037,7 +1031,7 @@ class Scenario(CodeHeld):  # id:cl-38hpjs
     def take_code_of(self, written_again: "Scenario", file: str) -> None:
         """Take the code of written_again, this scenario as the story test file writes it: each step of written_again
         gives the step of this one that says the same its body and, when this one writes no realization, its
-        realization, the steps paired by identity, else by place (``_paired_steps``); and, unless this one is an
+        realization, the steps paired by place (``_paired_steps``); and, unless this one is an
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         self.code_written, self.code_file = written_again, file
@@ -1089,9 +1083,11 @@ class Scenario(CodeHeld):  # id:cl-38hpjs
         for step in self.steps:
             step.record(recording, file, node)
         own_background = [example for background in self.backgrounds for example in background.examples.values()]
-        used = {example.name: example for example in [*self.examples.values(), *own_background, *scoped]}
-        for example in used.values():
+        own = self.examples
+        for example in own.values():
             example.record(recording, node, lines)
+        for example in {example.name: example for example in [*own_background, *scoped] if example.name not in own}.values():
+            example.record_used_by(recording, node, lines)
 
 
 class StoryType(str, Enum):  # id:cl-kyobp4
@@ -1529,7 +1525,7 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
 @identity("file")
 @language_adapter(language="typescript")
 @agent_toolset
-class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
+class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
     """A story map: its epics, and the increments that deliver its stories. One opened in a session through its tools
     (``load``) holds the file it was read from (an *OpenedStoryMap*) and saves itself there after every edit."""
 
@@ -1657,9 +1653,8 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
     @agent_tool
     def show(self) -> "StoryMap":
         """Return the story map as the session's knowledge graph holds its file now, with the formats chosen for its
-        fidelity and, when an edit would not be saved, why. Showing it writes nothing: a part that carries no identity is
-        shown with one given to it, the same each time it is shown, since every tool names the part it edits by its
-        identity, and the first edit saved writes those identities in the file."""
+        fidelity and, when an edit would not be saved, why. Showing it writes nothing; every tool names the part it edits
+        by its path on the knowledge graph."""
         return self
 
     @mcp
@@ -1696,7 +1691,7 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
 
     @property
     def written_parts(self) -> List["StoryNode"]:
-        """Every part its formats write with an identity: each epic, story, background, scenario, step, example and
+        """Every part its formats write: each epic, story, background, scenario, step, example and
         increment, in map order."""
         found: List[StoryNode] = []
         pending: List[StoryNode] = list(self.parts)
@@ -1711,37 +1706,25 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
             pending[:0] = held
         return found
 
-    @property
-    def copied_identities(self) -> List[tuple]:
-        """Each part carrying the identity of a part above it in map order, such as a heading a person copied with its
-        identity mark, with that part above, as (above, copy): the tools name a part by its identity, so only the
-        first is reachable."""
-        first: Dict[str, StoryNode] = {}
-        copies: List[tuple] = []
-        for part in self.written_parts:
-            if not part.identity:
-                continue
-            held = first.setdefault(part.identity, part)
-            if held is not part:
-                copies.append((held, part))
-        return copies
-
-    def refuse_copied_identities(self, operation: str) -> None:
-        """Refuse operation with StoryMapEditRefused when two parts of this map carry one identity, naming it and both
-        parts: an edit would reach only the first, and the graph reads the two as one node. Two stories of one name are
-        refused for that name, since showing the map cannot part them."""
-        for held, copy in self.copied_identities[:1]:
-            if (held, copy) in self.same_named_stories:
-                raise StoryMapEditRefused(self, operation, self._called_alike(held, copy))
-            raise StoryMapEditRefused(self, operation, f"{held.identity} is on two parts of {self.file}, {held.name} and {copy.name}: show the map, which gives the copy an identity of its own, and repeat the edit")
+    def refuse_same_named_stories(self, operation: str) -> None:
+        """Refuse operation with StoryMapEditRefused when two stories of this map carry one name: the knowledge graph
+        names a story by its file and its name, so it reads the two as one node."""
+        for held, copy in self.same_named_stories[:1]:
+            raise StoryMapEditRefused(self, operation, self._called_alike(held, copy))
 
     @property
     def same_named_stories(self) -> List[tuple]:
-        """Each two stories of this map that carry one identity because they carry one name, as (above, below): the
-        knowledge graph names a story by its file and its name, so it reads two stories a person gave one name as one
-        node, shown in both places with the first's identity, and the second's own identity is lost until one is
-        renamed in the file."""
-        return [(held, copy) for held, copy in self.copied_identities if isinstance(held, Story) and isinstance(copy, Story) and held.name == copy.name]
+        """Each two stories of this map a person gave one name, as (above, below): the knowledge graph names a story by
+        its file and its name, so it reads them as one node, shown in both places, and the second is not reachable
+        until one is renamed in the file."""
+        first: Dict[str, Story] = {}
+        pairs: List[tuple] = []
+        for part in self.written_parts:
+            if isinstance(part, Story):
+                held = first.setdefault(part.name, part)
+                if held is not part:
+                    pairs.append((held, part))
+        return pairs
 
     def _called_alike(self, held: "Story", copy: "Story") -> str:
         """Why two stories called alike stop an edit, naming their name and the epics they sit under."""
@@ -1751,7 +1734,7 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
     def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
         """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
         the knowledge graph names a story by its file and its name, so two stories of one name in one file would be
-        read as one, the second shown with the first's identity and no longer reachable by its own."""
+        read as one, and the second would no longer be reachable."""
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
 
@@ -1762,29 +1745,6 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
         if found is None:
             raise StoryNodeNotFound(read_path, StoryNode)
         return found
-
-    @mcp
-    @agent_tool
-    def give_identities(self) -> "StoryMap":
-        """Give every epic, story, background, scenario, step, example and increment of this map that carries no
-        identity one minted for it, once, and save the map, so each format it is rendered to after carries the same
-        identities and the graph knows each part read from two formats as one node. An epic or story another file of
-        the session already gave an identity, as a scenarios file's sub-epic and story are given theirs on the story
-        map, takes that one, so both files name one node. The file changes by its identity marks alone; a save that would
-        change another line is refused (``OpenedStoryMap.save_identities``). A part carrying the identity of a part above
-        it, such as a heading a person copied with its identity mark, is given one of its own; the part above keeps it.
-        Return the map."""
-        self.take_identities(self.opened.identities_on_graph)
-        for _, copy in self.copied_identities:
-            copy.identity = ""
-        self.mint_identities()
-        return self.opened.save_identities()
-
-    def take_identities(self, known: Dict[tuple, str]) -> None:
-        """Give each part that carries no identity the one known holds for its kind and name, (``Story``, its name)."""
-        for part in self.written_parts:
-            if not part.identity:
-                part.identity = known.get((part.semantic_type(), part.name), "")
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._increments if isinstance(part, Increment) else self._epics

@@ -126,13 +126,12 @@ class ScenarioFileReading:
         # The heading that names the epic or sub-epic the document's stories are on, said as (level, name).
         self.tree_heading: Optional[HeadingLine] = None
         self.tree_heading_line = 0
-        self.tree_heading_identity = ""
         self.document_examples = None
         self.container: List[ReadLine] = self.document_lines
         self.section: Optional[StorySection] = None
         self.scenario = None
         self.scenario_level = 0
-        self.number, self.raw, self.kept, self.identity = 0, "", "", ""
+        self.number, self.raw, self.kept = 0, "", ""
         self.story_name = _inferred_story_name(self.lines, Path(rel))
         self.backgrounds = BackgroundReading()
         self.examples = ExamplesTable()
@@ -141,9 +140,10 @@ class ScenarioFileReading:
     def read(self) -> List[StorySection]:
         """The story sections of the file, each holding the scenarios read under it."""
         for number, raw in enumerate(self.lines, start=1):
-            mark = IdentityMark(raw)
-            self.number, self.raw, self.identity = number, mark.words, mark.identity
-            self.kept = self.kept_lines[number - 1] if number - 1 < len(self.kept_lines) else raw
+            # A file written before nodes were named by path ends a line with an identity mark, which is read and kept
+            # without it.
+            self.number, self.raw = number, IdentityMark(raw).words
+            self.kept = IdentityMark(self.kept_lines[number - 1] if number - 1 < len(self.kept_lines) else raw).unmarked
             self._take_note()
             self._read_line()
         self._close_scenario()
@@ -189,7 +189,6 @@ class ScenarioFileReading:
         elif kind == "tree" and self.tree_heading is None and not self.sections:
             self.tree_heading = HeadingLine(None, (match.group(1), strip_markup(match.group(2))), self.kept)
             self.tree_heading_line = self.number
-            self.tree_heading_identity = self.identity
             self.document_lines.append(self.tree_heading)
         else:
             self._section_heading("heading" if kind == "tree" else kind, match)
@@ -203,7 +202,6 @@ class ScenarioFileReading:
     def _scenario_heading(self, match: re.Match) -> None:
         self._close_scenario()
         scenario = self.scenario_class(strip_markup(match.group(1)))
-        scenario.identity = self.identity
         scenario.is_outline = _OUTLINE_HEADING.match(self.raw) is not None
         scenario.source = source_at(self.rel, self.number)
         scenario.read_lines = [HeadingLine(scenario, (scenario.name, scenario.is_outline), self.kept)]
@@ -219,9 +217,8 @@ class ScenarioFileReading:
 
     def _open_section(self, name: str, heading: Optional[str]) -> StorySection:
         section = StorySection(name, heading, self.number, self.rel)
-        section.identity = self.identity if heading is not None else ""
         if self.tree_heading is not None:
-            section.tree_heading = TreeHeading(self.tree_heading.said[1], self.tree_heading_line, self.tree_heading_identity)
+            section.tree_heading = TreeHeading(self.tree_heading.said[1], self.tree_heading_line, self.rel)
         if not self.sections:
             self.document_examples = self.backgrounds.shared.examples
             section.front_matter = self._front_matter()
@@ -282,7 +279,6 @@ class ScenarioFileReading:
         step = MarkdownStep(text, phase, order)
         step.keyword = word.capitalize()
         step.source = source_at(self.rel, self.number)
-        step.identity = self.identity
         step.read_from(self.kept)
         if previous is not None:
             previous.ands = [*previous.ands, step]
@@ -299,7 +295,6 @@ class ScenarioFileReading:
         name = self.examples.label(fields, len(owner.examples) + 1, shared=shared)
         example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers), self.examples.heading_links))
         example.sequential_order = len(owner.examples) + 1
-        example.identity = self.identity
         owner.examples[name] = example
         return example
 

@@ -32,8 +32,6 @@ from cdd_guidance.practices.stories.model.markdown.scenario_parts import StorySe
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement, ThinSlice
 from harness.guidance.practice_formats import OnFile, Written
-from harness.markdown.identity_mark import IdentityMark
-from harness.graph.same_nodes import same_node
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Step, StoryNode
@@ -70,10 +68,9 @@ class MarkdownScenario(Scenario):
         self.read_lines: Optional[List[ReadLine]] = None
 
     def heading(self, marks: str) -> str:
-        """`### Scenario: name`, or `### Scenario Outline: name` for an outline, at the heading level marks gives,
-        carrying the scenario's identity (``IdentityMark``) when a format gave it one."""
+        """`### Scenario: name`, or `### Scenario Outline: name` for an outline, at the heading level marks gives."""
         kind = "Scenario Outline" if self.is_outline else "Scenario"
-        return IdentityMark(f"{marks} {kind}: {self.name}").on(self.identity)
+        return f"{marks} {kind}: {self.name}"
 
     def lines(self) -> List[str]:
         """This scenario as markdown: its heading, its own backgrounds, its steps in Given, When, Then order, and its
@@ -116,20 +113,20 @@ class MarkdownScenario(Scenario):
 
 
 def _example_tables(examples: "Examples") -> List[tuple]:
-    """The examples as tables, in the order each first appears: (group, headers, each example's cells and identity),
+    """The examples as tables, in the order each first appears: (group, headers, each example's cells),
     one per group and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is
     the heading above its table, not a column."""
     tables: Dict[tuple, tuple] = {}
     for example in examples.values():
         cells = example.table_cells
         group = str(cells.pop("group", None) or "")
-        tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append((cells, example.identity))
+        tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append(cells)
     return list(tables.values())
 
 
 def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
     """Examples as markdown tables under an Examples heading at the level marks gives: one table per group and set of
-    columns, each row carrying its example's identity, which steps link it by."""
+    columns; a step links an example by its path."""
     if not examples:
         return []
     lines = [f"{marks} Examples", ""]
@@ -138,9 +135,9 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
             lines.extend([f"#### {group}", ""])
         lines.append("| " + " | ".join(headers) + " |")
         lines.append("| " + " | ".join("---" for _ in headers) + " |")
-        for cells, identity in entries:
+        for cells in entries:
             values = [str(cells.get(header, "")).replace("|", "/") for header in headers]
-            lines.append(IdentityMark("| " + " | ".join(values) + " |").on(identity))
+            lines.append("| " + " | ".join(values) + " |")
         lines.append("")
     return lines
 
@@ -174,9 +171,8 @@ class MarkdownStory(Story):
         return read.text if read.said == self.name else f"{self._story_heading(read.text.split(' ', 1)[0])}\n"
 
     def _story_heading(self, marks: str) -> str:
-        """`# Story: name` at the heading level marks gives, carrying the story's identity, the one its line on the
-        story map carries, when a format gave it one."""
-        return IdentityMark(f"{marks} Story: {self.name}").on(self.identity)
+        """`# Story: name` at the heading level marks gives."""
+        return f"{marks} Story: {self.name}"
 
     def _as_markdown(self, scenario: Scenario) -> MarkdownScenario:
         """The scenario as markdown writes it: itself when it is one, else a markdown copy of it."""
@@ -261,14 +257,12 @@ class MarkdownStory(Story):
     def load_scenarios(self, sections: List[StorySection]) -> None:
         """Take a copy of each scenario of the sections that write this story (``StorySection.names``), once each, with
         the story's own background and the examples the first scenario's background shares, and keep the heading of
-        each section read anywhere but where this story was. A story carrying no identity takes the one a section's
-        heading carries, so the map and its scenarios file name one node."""
+        each section read anywhere but where this story was."""
         took_examples = False
         seen = set()
         for section in (section for section in sections if section.names(self)):
             if (section.file, section.line) != (self.source.file, self.source.start_line):
                 self.headings.add(section.file, section.line)
-            self.identity = self.identity or section.identity
             section.give_notes(self)
             self._take_story_backgrounds(section.story_backgrounds)
             for scenario in section.scenarios:
@@ -313,7 +307,7 @@ def _outlined(node: "StoryNode", heading: Optional[str]) -> List[str]:
     changed them; heading is none for the story map, whose lines above its first epic have none."""
     if node.outline is not None:
         return node.outline.written(node, heading)
-    return [*([IdentityMark(heading).on(node.identity)] if heading is not None else []), *described(node.description_text)]
+    return [*([heading] if heading is not None else []), *described(node.description_text)]
 
 
 class MarkdownEpic(Epic):
@@ -327,7 +321,7 @@ class MarkdownEpic(Epic):
     def heading_written(self, read: HeadingLine) -> str:
         """The heading of the scenarios document that names this epic, as read while it names it, else anew."""
         level, name = read.said
-        return read.text if name == self.name else IdentityMark(f"# {level}: {self.name}\n").on(self.identity)
+        return read.text if name == self.name else f"# {level}: {self.name}\n"
 
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This epic as outline headings at level, every heading at column 0 so it has an anchor to link to: its
@@ -449,24 +443,24 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
 
     def _keep_tree_headings(self, sections: List[StorySection]) -> None:
         """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading
-        writes it (``# Sub-epic: Pay``): carrying its identity (``same_node``), never its name; a heading carrying no
-        identity is kept on no epic."""
+        writes it (``# Sub-epic: Pay``): at the epic's path, which the file's folders under ``story_tests`` give
+        (``TreeHeading.path``), never its name alone; a heading whose file is outside ``story_tests`` is kept on no
+        epic."""
         epics = self.descendants.epics()
-        for section in (section for section in sections if section.tree_heading is not None):
-            for epic in (epic for epic in epics if same_node(epic, section.tree_heading)):
+        for section in (section for section in sections if section.tree_heading is not None and section.tree_heading.path):
+            for epic in (epic for epic in epics if epic.path_by(None) == section.tree_heading.path):
                 epic.headings.add(section.file, section.tree_heading.line)
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the
-        scenarios of every section headed with that name, read where the first of them stands in its scenarios file and
-        carrying the identity its heading there carries. A section with no scenarios specifies nothing, so it keeps no
+        scenarios of every section headed with that name, read where the first of them stands in its scenarios file. A
+        section with no scenarios specifies nothing, so it keeps no
         story."""
         for section in sections:
             if not section.scenarios or any(section.names(story) for story in self.unplaced_stories):
                 continue
             story = self.story_class(section.name.strip(), len(self.unplaced_stories) + 1)
             story.source = source_at(section.file, section.line)
-            story.identity = section.identity
             story.load_scenarios(sections)
             self.unplaced_stories.append(story)
 
@@ -502,7 +496,6 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
         """Write canonical, copied into a markdown map when it is in another format. Written in a folder, each story
         that has its own markdown file there links to it; a story with no file stays plain text."""
-        canonical.mint_added_identities()
         story_map = canonical if isinstance(canonical, MarkdownStoryMap) else self.copy_of(canonical)
         document = story_map.scenario_document
         if document is not None:
@@ -594,10 +587,10 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
             text = unlink(text)
         lines = text.splitlines()
         if self._looks_like_scenario_document(lines):
-            return self._scenario_document_map(text, file).keeping_read_parts()
+            return self._scenario_document_map(text, file)
         if not has_map_structure(lines):
             raise MarkdownParseError("Not a valid Markdown story map: no recognised structure found")
-        return read_map(self, lines, file).keeping_read_parts()
+        return read_map(self, lines, file)
 
     def _looks_like_scenario_document(self, lines: List[str]) -> bool:
         if is_outline(lines):
@@ -628,8 +621,8 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
     def _scenario_document_epics(self, reading: ScenarioFileReading, file: str) -> tuple["MarkdownEpic", "MarkdownEpic"]:
         """The epic a scenarios document sits under and the epic that holds its stories, both read at the document's
         tree heading: one epic when the heading names an epic, else a Stories epic holding the sub-epic the heading
-        names. The holder takes the document's examples themselves, each the example its row writes, so an edit or an
-        identity given to one is written at its row."""
+        names. The holder takes the document's examples themselves, each the example its row writes, so an edit of one
+        is written at its row."""
         level, name = reading.tree_heading.said if reading.tree_heading is not None else ("sub-epic", "Scenarios")
         epic = MarkdownEpic(name if level.lower() == "epic" else "Stories", 1)
         holder = epic if level.lower() == "epic" else MarkdownEpic(name, 1)
@@ -649,7 +642,6 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
             return
         section = line.node
         story = MarkdownStory(section.name, len(holder.stories) + 1, StoryType.USER)
-        story.identity = section.identity
         read_at(story, file, section.line)
         section.give_notes(story)
         if section.background.steps or section.background.examples:

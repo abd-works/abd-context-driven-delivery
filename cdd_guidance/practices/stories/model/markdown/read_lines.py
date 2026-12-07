@@ -9,7 +9,6 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.markdown.markup import MarkdownExample, MarkdownStep, step_line
-from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step
@@ -43,9 +42,8 @@ class HeadingLine(ReadLine):
         self.text = text
 
     def written(self, steps: SectionSteps) -> str:
-        """The node's heading, carrying the identity the node has now, so a heading read before its identities were
-        minted is written with the one minted for it."""
-        return IdentityMark(self.node.heading_written(self)).on(self.node.identity)
+        """The node's heading as the node writes it now."""
+        return self.node.heading_written(self)
 
 
 class StepLines(ReadLine):
@@ -117,7 +115,7 @@ class SectionSteps:
         if as_read is not None:
             return as_read
         indent = "  " if continuation else ""
-        return f"{IdentityMark(indent + step_line(step)).on(step.identity)}  \n"
+        return f"{indent}{step_line(step)}  \n"
 
 
 def written_lines(lines: Sequence[ReadLine], held: Sequence[Any] = ()) -> str:

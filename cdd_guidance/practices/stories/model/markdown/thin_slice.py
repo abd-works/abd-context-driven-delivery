@@ -1,5 +1,5 @@
 """The thin slice a markdown story map keeps its increments in (`thin-slice.md` beside it): `### Increment 1: Name`
-headings in order, each carrying the increment's identity mark (``IdentityMark``), each with its outcome and slicing notes, then the stories it delivers as `- *Story*` bullets, and, for an increment that changes existing behaviour,
+headings in order, each with its outcome and slicing notes, then the stories it delivers as `- *Story*` bullets, and, for an increment that changes existing behaviour,
 the stories it retires as bullets under **Stories this increment retires:**.
 
 A thin slice is written back as it was read: every line an edit does not touch stays as written, so one laid out by hand
@@ -31,13 +31,13 @@ _NEW_THIN_SLICE = ["# Thin slicing", "", "## Increments", ""]
 
 
 class IncrementLines:
-    """The lines one increment was read with: its heading, the name, number and identity it said, the lines that describe it (its outcome and slicing notes),
+    """The lines one increment was read with: its heading, the name and number it said, the lines that describe it (its outcome and slicing notes),
     the label above its stories, each story bullet as written with the story it named (none for a name the story map
     does not hold) and that story's name then, and the lines after them."""
 
-    def __init__(self, heading: str, name: str, number: int, identity: str) -> None:
+    def __init__(self, heading: str, name: str, number: int) -> None:
         self.heading = heading
-        self.said = (name, number, identity)
+        self.said = (name, number)
         self.described: List[str] = []
         self.above: List[str] = []
         self.bullets: List[tuple] = []
@@ -56,16 +56,15 @@ class MarkdownIncrement(Increment):
         self.lines: Optional[IncrementLines] = None
 
     def thin_slice_lines(self, number: int) -> List[str]:
-        """This increment as the thin slice writes it, numbered number and carrying its identity: as read where it is
-        unchanged."""
-        heading = IdentityMark(f"### Increment {number}: {self.name}").on(self.identity)
+        """This increment as the thin slice writes it, numbered number: as read where it is unchanged."""
+        heading = f"### Increment {number}: {self.name}"
         if self.lines is None:
             return [heading, *(described(self.description_text) or [""]), _STORIES_LABEL, "", *map(self._bullet, self.stories), ""]
         lines = self.lines
         bullets = self._bullets()
         # The first story of an increment read with none sits apart from the label above it.
         apart = [""] if bullets and not lines.bullets and lines.above[-1:] != [""] else []
-        kept = lines.heading if lines.said == (self.name, number, self.identity) else heading
+        kept = lines.heading if lines.said == (self.name, number) else heading
         return [kept, *self._description_lines(), *lines.above, *apart, *bullets, *lines.below]
 
     def _description_lines(self) -> List[str]:
@@ -128,20 +127,17 @@ class ThinSlice:
 
 
 class _IncrementPlace:
-    """Where one increment is written in a thin slice's lines: the name and identity its heading says, the line of the
-    label above its stories (none when it has none), and the line of each story bullet with the story it names."""
+    """Where one increment is written in a thin slice's lines: the name its heading says, the line of the label above
+    its stories (none when it has none), and the line of each story bullet with the story it names."""
 
-    def __init__(self, name: str, identity: str) -> None:
+    def __init__(self, name: str) -> None:
         self.name = name
-        self.identity = identity
         self.label: Optional[int] = None
         self.bullets: List[tuple] = []
 
     def is_written_for(self, increment: Increment) -> bool:
-        """Whether the heading is increment's: it carries increment's identity, or, carrying none the increment holds,
-        its name."""
-        if increment.identity and self.identity:
-            return increment.identity == self.identity
+        """Whether the heading is increment's: it says increment's name, which is unique among the increments, as
+        its path is."""
         return increment.name == self.name
 
 
@@ -172,7 +168,7 @@ class DeliveredLines:
     bullet of the increment it is given to, or under the label above its stories when it delivers none yet. Every
     other line stays as it was, so an increment edit writes what changed instead of writing the whole thin slice and
     story map again, and it is made on the thin slice as it is now, whatever map the edit was shown. An increment is
-    found by the identity mark on its heading, else by its name; a bullet by the story it names."""
+    found by its name; a bullet by the story it names."""
 
     def __init__(self, text: str) -> None:
         self._lines = text.splitlines(keepends=True)
@@ -237,10 +233,9 @@ class DeliveredLines:
         places: List[_IncrementPlace] = []
         in_stories = False
         for at, raw in enumerate(self._lines):
-            marked = IdentityMark(raw.strip())
-            heading = _INCREMENT_H3.match(marked.words)
+            heading = _INCREMENT_H3.match(IdentityMark(raw.strip()).words)
             if heading is not None:
-                places.append(_IncrementPlace(strip_markup(heading.group(2)), marked.identity))
+                places.append(_IncrementPlace(strip_markup(heading.group(2))))
                 in_stories = False
             elif places:
                 in_stories = self._read_line(raw, at, places[-1], in_stories)
@@ -301,8 +296,7 @@ class _ThinSliceReading:
         name = strip_markup(heading.group(2))
         increment = MarkdownIncrement(name, len(self.increments) + 1)
         increment.source = source_at(self.file, number)
-        increment.identity = IdentityMark(raw.strip()).identity
-        increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments), increment.identity)
+        increment.lines = IncrementLines(IdentityMark(raw).unmarked, name, self.first_number + len(self.increments))
         self.increments.append(increment)
         self.in_stories = False
         self.in_retires = False

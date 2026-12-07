@@ -270,7 +270,6 @@ def _snapshot_project() -> StoryMapProject:
     project = StoryMapProject()
     project.copy(STORIES / "story-map.md", MAP_FILE)
     project.copy(STORIES / "thin-slice.md", THIN_SLICE_FILE)
-    project.call("story-map.give_identities", file=MAP_FILE)
     project.written, project.sliced = project.text(MAP_FILE), project.text(THIN_SLICE_FILE)
     return project
 
@@ -280,7 +279,6 @@ def _scenarios_snapshot_project() -> StoryMapProject:
     that file as that left it."""
     project = _snapshot_project()
     project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
-    project.call("story-map.give_identities", file=SNAPSHOT_SCENARIO_FILE)
     project.scenarios_given = project.text(SNAPSHOT_SCENARIO_FILE)
     return project
 
@@ -365,7 +363,6 @@ def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
 def _identified(text: str) -> str:
     """text, a story map with no identity, as the tools write it once they have given its parts identities."""
     project = StoryMapProject(_laid_out(text))
-    project.call("story-map.give_identities", file=MAP_FILE)
     return project.text(MAP_FILE)
 
 
@@ -490,7 +487,6 @@ with description("a story map edited through its tools") as self:
     with context("that is given identities"):
         with before.all:
             self.identified = StoryMapProject()
-            self.identified.call("story-map.give_identities", file=MAP_FILE)
             self.headings = [line for line in self.identified.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
 
         with it("should write an identity on every epic and story heading of story-map.md"):
@@ -504,7 +500,6 @@ with description("a story map edited through its tools") as self:
     with context("whose scenario file is given identities"):
         with before.all:
             self.project, self.written, _, _ = _scenario_project()
-            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
             self.lines = self.project.text(SCENARIO_FILE).splitlines()
 
         with it("should write an identity on every scenario heading"):
@@ -525,8 +520,6 @@ with description("a story map edited through its tools") as self:
     with context("whose scenario file is given identities after its story map"):
         with before.all:
             self.project, _, _, _ = _scenario_project()
-            self.project.call("story-map.give_identities", file=MAP_FILE)
-            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
 
         with it("should write the sub-epic's heading with the identity the story map gave it"):
             expect(_identity_on(self.project.text(SCENARIO_FILE), "Sub-epic: Integrate Practice Content Editor Apps In Chat Bar")).to(equal(_identity_on(self.project.text(MAP_FILE), "(E) Integrate Practice Content Editor Apps In Chat Bar")))
@@ -948,7 +941,6 @@ with description("a story map edited through its tools") as self:
         with context("with an increment moved before another"):
             with before.all:
                 self.project = _sliced_project()
-                self.project.call("story-map.give_identities", file=MAP_FILE)
                 moved, other = self.project.named("Maybe Later"), self.project.named("Integrate Practice Content Editor Apps")
                 self.written = self.project.text(MAP_FILE)
                 with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
@@ -1008,7 +1000,6 @@ with description("a story map edited through its tools") as self:
         with context("with an increment renamed to a name that writes another increment's heading"):
             with before.all:
                 self.project = _sliced_project()
-                self.project.call("story-map.give_identities", file=MAP_FILE)
                 self.identified = self.project.text(THIN_SLICE_FILE)
                 self.renaming = _failure(lambda: self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later\n\n### Increment 9: Split Off"))
 
@@ -1277,7 +1268,6 @@ with description("a story map edited through its tools") as self:
         with before.all:
             self.project = StoryMapProject(_pay_by_card_copied())
             self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
-            self.project.call("story-map.give_identities", file=MAP_FILE)
             self.written = self.project.text(MAP_FILE)
 
         with it("should give the copy an identity of its own"):
@@ -1359,8 +1349,6 @@ with description("a story map edited through its tools") as self:
     with context("whose story is renamed on the map, its scenarios file beside it"):
         with before.all:
             self.project, _, _, _ = _scenario_project()
-            self.project.call("story-map.give_identities", file=MAP_FILE)
-            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
             self.scenarios = self.project.text(SCENARIO_FILE)
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
@@ -1373,8 +1361,6 @@ with description("a story map edited through its tools") as self:
     with context("whose story is renamed on the map, then its scenarios file shown"):
         with before.all:
             self.project, _, _, _ = _scenario_project()
-            self.project.call("story-map.give_identities", file=MAP_FILE)
-            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
             self.written = self.project.text(SCENARIO_FILE)
             self.shown = self.project.call("story-map.show", file=SCENARIO_FILE)
@@ -1388,8 +1374,6 @@ with description("a story map edited through its tools") as self:
     with context("whose story is renamed from its scenarios file"):
         with before.all:
             self.project, _, _, _ = _scenario_project()
-            self.project.call("story-map.give_identities", file=MAP_FILE)
-            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts", SCENARIO_FILE), name="Follow Story Through Artifacts")
 
         with it("should rename the story's heading in its scenarios file"):
@@ -1401,8 +1385,6 @@ with description("a story map edited through its tools") as self:
     with context("whose sub-epic is renamed on the map, its scenarios file beside it"):
         with before.all:
             self.project, _, _, _ = _scenario_project()
-            self.project.call("story-map.give_identities", file=MAP_FILE)
-            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
             self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
 
         with it("should rename the sub-epic's heading in its scenarios file, moved to the folder and name of its new path"):
@@ -1429,7 +1411,6 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = _snapshot_project()
                 self.project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
-                self.project.call("story-map.give_identities", file=SNAPSHOT_SCENARIO_FILE)
                 self.scenarios = self.project.text(SNAPSHOT_SCENARIO_FILE)
                 story = self.project.named("Open Story UI Side Panel From Chat Bar")
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
@@ -1463,7 +1444,6 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = _snapshot_project()
                 self.project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
-                self.project.call("story-map.give_identities", file=SNAPSHOT_SCENARIO_FILE)
                 self.scenarios = self.project.text(SNAPSHOT_SCENARIO_FILE)
                 self.sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
@@ -1619,7 +1599,6 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = _snapshot_project()
                 self.project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
-                self.project.call("story-map.give_identities", file=SNAPSHOT_SCENARIO_FILE)
                 self.removing = _failure(lambda: self.project.call("epic.remove", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar")))
 
             with it("should save the removal"):
@@ -1636,7 +1615,6 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = _snapshot_project()
                 self.project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
-                self.project.call("story-map.give_identities", file=SNAPSHOT_SCENARIO_FILE)
                 self.scenarios = self.project.text(SNAPSHOT_SCENARIO_FILE)
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")))
@@ -1668,7 +1646,6 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = _snapshot_project()
                 self.project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
-                self.project.call("story-map.give_identities", file=SNAPSHOT_SCENARIO_FILE)
                 self.scenarios = self.project.text(SNAPSHOT_SCENARIO_FILE)
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps In Chat Bar")))

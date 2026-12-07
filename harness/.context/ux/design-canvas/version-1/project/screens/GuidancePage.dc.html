@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guidance page: the panel across the top, the panes below it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 100%; height: 100%; min-height: 820px; box-sizing: border-box; background: #0B0B0B; color: #E8E8ED; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden">
+
+<!-- GuidancePanelView: the panel pane across the top -->
+<div style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #9B9BA8">GUIDANCE PANEL</span>
+<span style="color: #9B9BA8">repo</span><span style="font-weight: 600">abd-cdd ▾</span>
+<span style="color: #9B9BA8">session</span><span style="font-weight: 600">graph-fixes ▾</span>
+<span style="color: #9B9BA8">stages</span>
+<sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
+<button type="button" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #5BD08A">● server healthy · cdd 1.2.0</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PRACTICES</span>
+<sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
+<button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}">{{practice.mark}} {{practice.name}}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PANES</span>
+<sc-for list="{{toggles}}" as="toggle" hint-placeholder-count="6">
+<button type="button" onClick="{{toggle.toggle}}" style="{{toggle.style}}">{{toggle.mark}} {{toggle.title}}<span style="{{toggle.handStyle}}">{{toggle.hand}}</span></button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
+<span style="color: #9B9BA8">parent</span><span style="font-weight: 600; color: #E5531A">◆ {{parentTitle}}</span>
+<button type="button" onClick="{{syncAll}}" style="color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; border-radius: 3px; padding: 2px 8px; font-weight: 700">⇄ Sync all</button>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; border-top: 1px solid #2A2A2A; padding-top: 6px">
+<span style="color: #9B9BA8">chat</span>
+<span style="flex-grow: 1; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 8px; color: #6B6B78">Ask the {{chatName}} chat…</span>
+<button type="button" title="{{sendTip}}" onClick="{{flipSend}}" style="{{sendStyle}}">{{sendLabel}}</button>
+<button type="button" title="The chat work is sent to: click for the next chat of this session" onClick="{{nextChat}}" style="color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44; border-radius: 3px; padding: 2px 8px; white-space: nowrap; font-weight: 600">{{chatName}} ▾</button>
+</div>
+</div>
+
+<!-- PanesView: every pane on, left to right -->
+<div style="flex-grow: 1; display: flex; gap: 0; min-height: 600px">
+<sc-if value="{{noPane}}" hint-placeholder-val="{{false}}">
+<div style="flex-grow: 1; display: flex; align-items: center; justify-content: center; color: #6B6B78; border: 1px dashed #2A2A2A; border-radius: 4px">No pane is on. Turn one on with its switch in the panel.</div>
+</sc-if>
+<sc-for list="{{columns}}" as="column" hint-placeholder-count="3">
+<div style="{{column.style}}">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0">
+<sc-for list="{{column.panes}}" as="pane" hint-placeholder-count="1">
+<div style="{{pane.style}}">
+<div style="{{pane.titleStyle}}">
+<span style="{{pane.dotStyle}}"></span>
+<span style="font-weight: 600; flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pane.title}}</span>
+<button type="button" title="{{pane.linkTip}}" onClick="{{pane.link}}" onDoubleClick="{{pane.makeParent}}" style="{{pane.linkStyle}}">{{pane.linkLabel}}</button>
+<button type="button" title="Stack on the pane before it, or put it back beside the others" onClick="{{pane.stack}}" style="{{pane.buttonStyle}}">⧉</button>
+<button type="button" title="Move left" onClick="{{pane.left}}" style="{{pane.buttonStyle}}">◀</button>
+<button type="button" title="Move right" onClick="{{pane.right}}" style="{{pane.buttonStyle}}">▶</button>
+<button type="button" title="Turn off" onClick="{{pane.close}}" style="{{pane.buttonStyle}}">✕</button>
+</div>
+<div style="flex-grow: 1; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">{{pane.app}}</span>
+<sc-for list="{{pane.items}}" as="item" hint-placeholder-count="4">
+<button type="button" onClick="{{item.pick}}" style="{{item.style}}">{{item.label}}</button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<span style="{{pane.changedStyle}}">{{pane.changed}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{column.hasSplitter}}" hint-placeholder-val="{{true}}">
+<div title="Splitter: drag, or use its arrows, to change the widths of the panes on each side" style="width: 18px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: col-resize">
+<button type="button" title="Widen the pane on the left" onClick="{{column.widen}}" style="color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44; border-radius: 3px; padding: 1px 2px; font-size: 10px">▸</button>
+<div style="width: 3px; flex-grow: 1; background: #3A3A44; border-radius: 2px"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #9B9BA8; writing-mode: vertical-rl">{{column.widthLabel}}</span>
+<div style="width: 3px; flex-grow: 1; background: #3A3A44; border-radius: 2px"></div>
+<button type="button" title="Narrow the pane on the left" onClick="{{column.narrow}}" style="color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44; border-radius: 3px; padding: 1px 2px; font-size: 10px">◂</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paneLayout":{"editor":null},"session":{"editor":null},"example":{"editor":null},"act":{"editor":"select","options":["none","turn-file-explorer-on","turn-story-ui-off","turn-example-pane-on","widen-board","widen-board-past-the-limit","move-graph-before-board","move-board-along","stack-viewer-on-explorer","unstack-viewer","add-specification-stage","select-in-parent","rename-in-graph","make-graph-parent","stop-explorer-following","start-explorer-following","sync-all"]},"$preview":{"width":1600,"height":900}}'>
+// The page draws what the scenario's Givens hold: the pane layout, the session and an outline's example row, which the
+// canvas fixtures bind from the example rows the steps link. `act` is the When, one of the page's own actions.
+const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer', 'mockup'];
+const PANE_NAMES = { 'board': 'board', 'story ui': 'story-ui', 'knowledge graph app': 'kg', 'file explorer': 'files', 'content viewer': 'content', 'story explorer': 'explorer', 'mockup': 'mockup' };
+const kindOf = name => PANE_NAMES[String(name || '').replace(/^the /, '').trim().toLowerCase()] || null;
+const kindsIn = text => String(text || '').split(',').map(kindOf).filter(Boolean);
+// a row's words with typographic quotes, as the page writes them
+const said = text => String(text || '').replace(/"([^"]*)"/g, '“$1”').replace(/'/g, '’');
+const set = (panes, kind, fields) => panes.map(p => (p.kind === kind ? Object.assign({}, p, fields) : p));
+const order = (panes, kinds) => kinds.map(k => panes.find(p => p.kind === k)).concat(panes.filter(p => !kinds.includes(p.kind)));
+// "board 0.4, Story UI 0.3", "File Explorer with Content Viewer 0.4", "Story UI 1.0, turned on with its switch", "none"
+function panesOn(text) {
+  const on = [];
+  String(text || '').split(',').map(piece => piece.trim()).forEach(piece => {
+    const share = piece.match(/^(.+?)(?: with (.+?))? (\d(?:\.\d+)?)$/);
+    if (share) {
+      on.push({ kind: kindOf(share[1]), width: Number(share[3]) });
+      if (share[2]) on.push({ kind: kindOf(share[2]), width: Number(share[3]), stackedOn: kindOf(share[1]) });
+    } else if (/turned on with its switch/.test(piece) && on.length) on[on.length - 1].byHand = true;
+  });
+  return on.filter(p => p.kind);
+}
+function laidOut(panes, layout) {
+  const on = panesOn(layout['panes on, left to right, with their share of the row']);
+  const parent = kindOf(layout.parent);
+  const following = kindsIn(layout['following the parent']);
+  const placed = panes.map(p => {
+    const shown = on.find(o => o.kind === p.kind);
+    return Object.assign({}, p, { on: !!shown, width: shown ? shown.width : p.width, byHand: !!(shown && shown.byHand), stackedOn: (shown && shown.stackedOn) || null,
+      parent: p.kind === parent, synced: following.includes(p.kind) });
+  });
+  return order(placed, on.map(o => o.kind));
+}
+function sessionHeld(s, session) {
+  const enabled = String(session['practices enabled'] || '').split(',').map(n => n.trim()).filter(Boolean);
+  const practices = Object.assign({}, s.practices);
+  Object.keys(practices).forEach(name => { practices[name] = enabled.includes(name); });
+  const stages = Object.assign({}, s.stages);
+  Object.keys(stages).forEach(name => { stages[name] = name === session.stage; });
+  return { practices, stages };
+}
+// An outline row that names a parent and a child: those two on side by side, the child following, both on Toggle Formats
+function followingRow(s, example) {
+  const parent = kindOf(example.parent), child = kindOf(example.child);
+  if (!parent || !child) return {};
+  const panes = order(s.panes.map(p => Object.assign({}, p, { on: p.kind === parent || p.kind === child, stackedOn: null, width: 0.5, parent: p.kind === parent, synced: p.kind === child })), [parent, child]);
+  return { selection: 'Toggle Formats', panes, choices: ['Toggle Formats', said(example.selected)] };
+}
+// The When of each scenario, by the act its step group names
+const ACTS = {
+  'turn-file-explorer-on': s => ({ panes: order(set(s.panes, 'files', { on: true, byHand: true }), s.panes.filter(p => p.on && p.kind !== 'files').map(p => p.kind).concat('files')) }),
+  'turn-story-ui-off': s => ({ panes: set(s.panes, 'story-ui', { on: false }) }),
+  'turn-example-pane-on': (s, example) => {
+    const kind = kindOf(example.pane), practice = example.practice;
+    const next = { panes: set(s.panes, kind, { on: true }) };
+    if (practice) Object.assign(next, { practices: Object.assign({}, s.practices, { [practice]: true }), practiceOn: Object.assign({}, s.practiceOn, { [practice]: true }) });
+    return next;
+  },
+  'widen-board': s => ({ panes: set(set(s.panes, 'board', { width: 0.6 }), 'kg', { width: 0.4 }) }),
+  'widen-board-past-the-limit': s => ({ panes: set(set(s.panes, 'board', { width: 0.9 }), 'kg', { width: 0.1 }) }),
+  'move-graph-before-board': s => ({ panes: order(s.panes, ['kg', 'board', 'story-ui']) }),
+  'move-board-along': s => ({ panes: order(s.panes, ['story-ui', 'board', 'kg']) }),
+  'stack-viewer-on-explorer': s => ({ panes: set(set(s.panes, 'content', { stackedOn: 'files', width: 0.4 }), 'files', { width: 0.4 }) }),
+  'unstack-viewer': s => ({ panes: set(set(s.panes, 'content', { stackedOn: null, width: 0.2 }), 'files', { width: 0.2 }) }),
+  'add-specification-stage': s => ({ stages: Object.assign({}, s.stages, { Specification: true }), why: 'the filter changed' }),
+  'select-in-parent': (s, example) => ({ selection: example.selected ? said(example.selected) : 'Toggle Formats', why: 'the selection changed', toldOnly: s.panes.filter(p => p.synced && !p.parent).map(p => p.kind) }),
+  'rename-in-graph': () => ({ renamed: true, why: 'the graph changed' }),
+  'make-graph-parent': s => ({ panes: s.panes.map(p => Object.assign({}, p, { parent: p.kind === 'kg' })) }),
+  'stop-explorer-following': s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { synced: false, shown: 'Toggle Stages' }) }),
+  'start-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: true }) }),
+  'sync-all': s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: p.on && !p.parent })) }),
+};
+// What each pane shows for a story the session's selection holds: two canned examples, read from .context/story-map.md
+const STORIES = ['Toggle Stages', 'Toggle Formats'];
+const CONTENT = {
+  'Toggle Stages': {
+    board: ['ticket graph-fixes · Discovery', '▸ Toggle Stages is in its scope', 'next: clean-engineering-modules'],
+    'story-ui': ['Filter All UIs By Stage And Fidelity', '▸ Toggle Stages', '   Toggle Fidelities', '   Show Only Chosen Stages And Fidelities In Every Open UI'],
+    kg: ['story Toggle Stages · st-d34dn6', '← in epic Filter All UIs By Stage And Fidelity', '→ replaces Display Stage Strip', '→ replaces Display Stage Fidelities'],
+    files: ['.context/', '   ▸ story-map.md · line 1759', '   thin-slice.md', 'story_tests/'],
+    content: ['.context/story-map.md · line 1759', '### (S) Person --> Toggle Stages', 'Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.'],
+    explorer: ['Filter All UIs By Stage And Fidelity', '▸ Toggle Stages', '   no scenarios yet'],
+  },
+  'Toggle Formats': {
+    board: ['ticket graph-fixes · Discovery', '▸ Toggle Formats is in its scope', 'next: clean-engineering-modules'],
+    'story-ui': ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions', '   Show Only Chosen Formats In Every Open UI'],
+    kg: ['story Toggle Formats · st-5f55wl', '← in epic Filter All UIs By Format', '→ replaces Choose Format', '→ replaces Choose Action And Formats'],
+    files: ['.context/', '   ▸ story-map.md · line 1785', '   thin-slice.md', 'story_tests/'],
+    content: ['.context/story-map.md · line 1785', '### (S) Person --> Toggle Formats', 'Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.'],
+    explorer: ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions · 2 scenarios'],
+  },
+};
+const MOCKUP = {
+  'Toggle Stages': ['Guidance page · panel', 'stage: ◉ Discovery ◉ Specification ○ Implementation', 'the screen that shows Toggle Stages'],
+  'Toggle Formats': ['Guidance page · panel', 'format: ◉ markdown ○ drawio ○ json', 'the screen that shows Toggle Formats'],
+};
+CONTENT['Toggle Stages'].mockup = MOCKUP['Toggle Stages'];
+CONTENT['Toggle Formats'].mockup = MOCKUP['Toggle Formats'];
+CONTENT['the story Toggle Formats'] = CONTENT['Toggle Formats'];
+CONTENT['the story Toggle Stages'] = CONTENT['Toggle Stages'];
+CONTENT['the class GuidancePanel'] = {
+  kg: ['class GuidancePanel · cl-gp3n8q', '← in module space/guidance_panel', '→ holds the guidance selection', '→ is drawn by GuidancePanelView'],
+  content: ['space/guidance_panel/.context/guidance-panel-model.md', '## GuidancePanel', 'The GuidancePanel is the view model of the panel’s pane, made with the generated client of each domain object at the top of the panel.'],
+};
+CONTENT['the file .context/story-map.md'] = {
+  files: ['.context/', '   ▸ story-map.md', '   thin-slice.md', 'story_tests/'],
+  content: ['.context/story-map.md · line 16', '# Story Map — Context-Driven Delivery Framework', '# (E) Build Guideline', '## (E) Define Guideline Content'],
+};
+CONTENT['the scenario Turn a pane on from the panel'] = {
+  explorer: ['Choose Panes To Show', '▸ Toggle Pane On Or Off', '   ▾ Turn a pane on from the panel', '      Given the pane layout three panes on has the File Explorer off'],
+  mockup: ['Guidance page · as the scenario starts', 'on: board 0.4 · Story UI 0.3 · Knowledge Graph app 0.3', 'off: File Explorer, Content Viewer, Story Explorer'],
+};
+CONTENT['the step “the session’s selection holds the story Toggle Formats”'] = {
+  explorer: ['A following pane shows what the parent selected', "▸ Then the session's selection holds the story Toggle Formats", '   names the class Session'],
+  content: ['space/session/.context/session-model.md', '## Session', 'One named piece of work in a project, its record kept in the main clone’s .sessions/{name}/.'],
+};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      version: 41,
+      stages: { Discovery: false, Specification: true, Implementation: false, Hardening: false },
+      notice: '',
+      selection: 'Toggle Stages',
+      practices: { Stories: true, UX: false, 'Clean Engineering': true, DDD: false, BDD: false },
+      sendsDirectly: false,
+      chat: 0,
+      practiceOn: { Stories: true, UX: true, 'Clean Engineering': true, DDD: true, BDD: true },
+      panes: [
+        { kind: 'board', title: 'Board', app: 'kanban app · every practice', practices: [], on: true, byHand: false, width: 0.4, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'story-ui', title: 'Story UI', app: 'story ui app · Stories', practices: ['Stories'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+        { kind: 'kg', title: 'Knowledge Graph', app: 'kg app · every practice', practices: [], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
+        { kind: 'files', title: 'File Explorer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'content', title: 'Content Viewer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'mockup', title: 'Mockup', app: 'design canvas · UX', practices: ['UX'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+        { kind: 'explorer', title: 'Story Explorer', app: 'story explorer · Stories', practices: ['Stories'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+      ],
+    };
+  }
+
+
+  componentDidMount() { this.seed = JSON.parse(JSON.stringify(this.state)); this.followStory(); }
+  componentDidUpdate(previous) {
+    const given = props => JSON.stringify([props.paneLayout, props.session, props.example, props.act]);
+    if (given(previous) !== given(this.props)) this.followStory();
+  }
+  // Draws the scenario's Givens from its bound rows over the seed, then does its When once the step group names an act.
+  followStory() {
+    const { paneLayout, session, act } = this.props;
+    const example = this.props.example || {};
+    if (!this.seed || (!paneLayout && !session && !this.props.example)) return;
+    let s = Object.assign(JSON.parse(JSON.stringify(this.seed)), { notice: '' });
+    if (session) s = Object.assign(s, sessionHeld(s, session));
+    if (paneLayout) s.panes = laidOut(s.panes, paneLayout);
+    s = Object.assign(s, followingRow(s, example));
+    if (ACTS[act]) {
+      s = Object.assign(s, ACTS[act](s, example));
+      const why = s.why || 'the layout changed';
+      s.panes = s.panes.map(p => (p.on && (!s.toldOnly || s.toldOnly.includes(p.kind)) ? Object.assign({}, p, { told: why }) : p));
+      s.notice = why + ' · ' + (s.toldOnly ? 'the following panes' : 'every pane on') + ' told once';
+    }
+    this.setState(s);
+  }
+
+  // Session.changed: the one notice; every pane on is told once and reads again
+  changed(next, note) {
+    const panes = (next.panes || this.state.panes).map(p => p.on ? { ...p, told: note } : p);
+    this.setState({ ...next, panes, notice: note + ' · every pane on told once' });
+  }
+  update(kind, change, note) {
+    this.changed({ panes: this.state.panes.map(p => p.kind === kind ? { ...p, ...change } : p) }, note);
+  }
+
+  turn(kind) {
+    const pane = this.state.panes.find(p => p.kind === kind);
+    const turningOn = !pane.on;
+    const panes = this.state.panes.map(p => {
+      if (p.kind === kind) return { ...p, on: turningOn, byHand: turningOn, stackedOn: null, parent: turningOn ? p.parent : false };
+      if (!turningOn && p.stackedOn === kind) return { ...p, stackedOn: null };
+      return p;
+    });
+    const order = panes.filter(p => p.kind !== kind);
+    const moved = panes.find(p => p.kind === kind);
+    // Pane.turn_on: turning on a pane that shows a practice enables that practice and turns it on
+    const next = { panes: turningOn ? [...order, moved] : panes };
+    if (turningOn) pane.practices.forEach(name => {
+      next.practices = { ...(next.practices || this.state.practices), [name]: true };
+      next.practiceOn = { ...(next.practiceOn || this.state.practiceOn), [name]: true };
+    });
+    this.changed(next, pane.title + (turningOn ? ' on' : ' off') + (turningOn && pane.practices.length ? ', ' + pane.practices.join(', ') + ' on' : ''));
+  }
+  // PracticeSessionOutput.enable: enables or disables a practice; the panes stay as they are
+  togglePractice(name) {
+    const practices = { ...this.state.practices, [name]: !this.state.practices[name] };
+    const practiceOn = { ...this.state.practiceOn, [name]: true };
+    this.changed({ practices, practiceOn }, name + (practices[name] ? ' enabled' : ' disabled'));
+  }
+  // an enabled practice is turned on or off by a click; a disabled one ignores it
+  flipPractice(name) {
+    if (!this.state.practices[name]) return;
+    const on = !this.state.practiceOn[name];
+    this.changed({ practiceOn: { ...this.state.practiceOn, [name]: on } }, name + (on ? ' on' : ' off'));
+  }
+  makeParent(kind) {
+    this.changed({ panes: this.state.panes.map(p => ({ ...p, parent: p.kind === kind ? !p.parent : false, synced: p.kind === kind ? false : p.synced })) }, 'parent chosen');
+  }
+  syncAll() {
+    this.changed({ panes: this.state.panes.map(p => ({ ...p, synced: !p.parent })) }, 'every pane follows the parent');
+  }
+  move(kind, step) {
+    const visible = this.state.panes.filter(p => p.on && !p.stackedOn);
+    const at = visible.findIndex(p => p.kind === kind);
+    const to = at + step;
+    if (at < 0 || to < 0 || to >= visible.length) return;
+    const other = visible[to].kind;
+    const panes = [...this.state.panes];
+    const i = panes.findIndex(p => p.kind === kind), j = panes.findIndex(p => p.kind === other);
+    [panes[i], panes[j]] = [panes[j], panes[i]];
+    this.changed({ panes }, 'panes reordered');
+  }
+  stack(kind) {
+    const pane = this.state.panes.find(p => p.kind === kind);
+    if (pane.stackedOn) return this.update(kind, { stackedOn: null }, pane.title + ' beside the others');
+    const visible = this.state.panes.filter(p => p.on && !p.stackedOn);
+    const at = visible.findIndex(p => p.kind === kind);
+    if (at <= 0) return;
+    const base = visible[at - 1];
+    this.changed({ panes: this.state.panes.map(p => p.kind === kind ? { ...p, stackedOn: base.kind } : p.kind === base.kind ? { ...p, width: p.width + pane.width } : p) }, pane.title + ' stacked under ' + base.title);
+  }
+  // PaneView.dragSplitter: no pane narrower than a tenth of the row
+  resize(kind, nextKind, by) {
+    const panes = this.state.panes;
+    const a = panes.find(p => p.kind === kind), b = panes.find(p => p.kind === nextKind);
+    const total = panes.filter(p => p.on && !p.stackedOn).reduce((s, p) => s + p.width, 0);
+    const min = total * 0.1;
+    const give = Math.max(-(a.width - min), Math.min(by * total, b.width - min));
+    this.changed({ panes: panes.map(p => p.kind === kind ? { ...p, width: a.width + give } : p.kind === nextKind ? { ...p, width: b.width - give } : p) }, 'pane resized');
+  }
+  select(label, fromKind) {
+    const pane = this.state.panes.find(p => p.kind === fromKind);
+    if (!pane.parent) return;
+    // Session.select: only the panes following the parent are told
+    const panes = this.state.panes.map(p => (p.on && p.synced && !p.parent ? { ...p, told: 'the selection changed' } : p));
+    this.setState({ selection: label, panes, notice: 'the selection changed · the following panes told once' });
+  }
+
+  renderVals() {
+    const s = this.state;
+    const colors = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+    const paneColor = p => p.practices.length ? colors[p.practices[0]] : '#9B9BA8';
+    const chip = 'border-radius: 3px; padding: 2px 8px; ';
+    const btn = 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 5px; font-size: 11px;';
+    const visible = s.panes.filter(p => p.on && !p.stackedOn);
+    const total = visible.reduce((t, p) => t + p.width, 0) || 1;
+    const parent = s.panes.find(p => p.on && p.parent);
+    const paneVals = p => {
+      const follows = p.synced && parent && !p.parent;
+      const shown = p.parent || follows ? s.selection : (p.shown || 'Toggle Stages');
+      const line = 'text-align: left; border: 0; border-radius: 3px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ';
+      return {
+        title: p.title,
+        app: p.app + (p.parent ? ' · parent' : follows ? ' · follows ' + parent.title : ' · on its own'),
+        style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 2px solid #E5531A;' : 'border: 1px solid #2A2A2A;'),
+        titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid #2A2A2A; cursor: grab; background: #16161A;',
+        dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + paneColor(p) + ';',
+        parentStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : ''),
+        canSync: !p.parent,
+        syncLabel: p.synced ? '⇄ sync on' : '⇄ sync off',
+        syncStyle: btn + (p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
+        buttonStyle: btn,
+        makeParent: () => (p.parent ? null : this.makeParent(p.kind)),
+        // one button: a double-click makes the pane the parent; a click on the parent makes it follow again,
+        // and a click on any other pane turns its sync on or off
+        link: () => (p.parent
+          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
+          : this.update(p.kind, { synced: !p.synced, shown: p.synced ? s.selection : p.shown }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
+        linkLabel: p.parent ? '◆ parent' : p.synced ? '⇄ sync on' : '⇄ sync off',
+        linkTip: p.parent ? 'Parent: click to make it follow again' : (p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to make it the parent',
+        linkStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
+        stack: () => this.stack(p.kind),
+        left: () => this.move(p.kind, -1),
+        right: () => this.move(p.kind, 1),
+        close: () => this.turn(p.kind),
+        items: (p.parent
+          ? (s.choices || STORIES).map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + (s.renamed && label === 'Toggle Formats' ? 'Choose Formats To Show' : label), pick: () => this.select(label, p.kind),
+              style: line + 'cursor: pointer; background: ' + (label === shown ? 'rgba(229,83,26,0.22)' : '#1B1B20') + '; color: #E8E8ED; border: 1px solid ' + (label === shown ? '#E5531A' : '#2A2A2A') + ';' }))
+          : []).concat(((CONTENT[shown] || {})[p.kind] || [p.title + ' · ' + shown]).map((text, i) => ({
+            label: s.renamed ? text.replace('Toggle Formats', 'Choose Formats To Show') : text, pick: () => null,
+            style: line + 'background: ' + (text.indexOf('▸') >= 0 || (p.kind === 'kg' && i === 0) ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: ' + (i === 0 ? '#E8E8ED' : '#9B9BA8') + ';' + (i === 0 ? ' font-weight: 600;' : ''),
+          }))),
+        changed: p.told ? 'told once: ' + p.told + ' · read again' : 'not told of a change',
+        changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.told ? '#5BD08A' : '#6B6B78') + ';',
+      };
+    };
+    const columns = visible.map((p, i) => {
+      const next = visible[i + 1];
+      return {
+        style: 'flex: ' + (p.width / total).toFixed(3) + ' 1 0; min-width: 0; display: flex; flex-direction: row; min-height: 0;',
+        panes: [{ ...paneVals(p), stackedBelow: s.panes.filter(o => o.on && o.stackedOn === p.kind).map(paneVals) }],
+        hasSplitter: !!next,
+        widthLabel: Math.round(100 * p.width / total) + '% · ' + Math.round(100 * (next ? next.width : 0) / total) + '%',
+        widen: () => next && this.resize(p.kind, next.kind, 0.05),
+        narrow: () => next && this.resize(p.kind, next.kind, -0.05),
+      };
+    }).map(c => {
+      const own = c.panes[0];
+      const all = [own, ...own.stackedBelow];
+      return { ...c, panes: all };
+    });
+    return {
+      version: s.version,
+      notice: s.notice || 'a filter, a selection or an edit to the graph tells each pane once; it reads again',
+      stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
+        name, pick: () => this.changed({ stages: { ...s.stages, [name]: !s.stages[name] } }, 'the filter changed'),
+        style: chip + (s.stages[name] ? 'color: #0B0B0B; background: #E8E8ED; border: 1px solid #E8E8ED; font-weight: 700;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
+      })),
+      practices: Object.keys(s.practices).map(name => ({
+        name, toggle: () => this.togglePractice(name), flip: () => this.flipPractice(name),
+        mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
+        tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
+        style: chip + (!s.practices[name]
+          ? 'background: transparent; border: 1px dashed #2A2A2A; color: #3A3A42; opacity: 0.45;'
+          : s.practiceOn[name]
+            ? 'background: ' + colors[name] + '; border: 1px solid ' + colors[name] + '; color: #0B0B0B; font-weight: 700;'
+            : 'background: transparent; border: 1px solid ' + colors[name] + '; color: ' + colors[name] + ';'),
+      })),
+      toggles: s.panes.map(p => ({
+        title: p.title, mark: p.on ? '◉' : '○', toggle: () => this.turn(p.kind),
+        hand: p.practices.length ? '' : ' · every practice',
+        handStyle: 'color: #6B6B78; font-weight: 400;',
+        style: chip + 'background: ' + (p.on ? '#1B1B20' : 'transparent') + '; border: 1px solid ' + paneColor(p) + '; color: ' + (p.on ? '#E8E8ED' : '#6B6B78') + ';',
+      })),
+      // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
+      sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
+      sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
+      sendStyle: 'border-radius: 3px; padding: 2px 8px; white-space: nowrap; ' + (s.sendsDirectly ? 'color: #0B0B0B; background: #5BD08A; border: 1px solid #5BD08A; font-weight: 700;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44;'),
+      // the chats of the session, as chats.list gives them
+      chatName: ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat],
+      nextChat: () => this.setState({ chat: (this.state.chat + 1) % 3 }),
+      flipSend: () => this.setState({ sendsDirectly: !this.state.sendsDirectly }),
+      hasParent: !!parent,
+      parentTitle: parent ? parent.title : '',
+      syncAll: () => this.syncAll(),
+      noPane: visible.length === 0,
+      columns,
+    };
+  }
+}
+</script>
+</body>
+</html>

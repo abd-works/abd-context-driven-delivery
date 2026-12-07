@@ -1,5 +1,5 @@
 """ExampleLinks. The examples a step of the Stories graph links explicitly: in markdown, an example's name written as a
-link to the example's identity (``[paid order](#ex-4k2p9x)``); in code, an identifier the step's body reads, which its
+link to the example's path on the knowledge graph (``[paid order](#shop/pay/pay-by-card/paid-order)``); in code, an identifier the step's body reads, which its
 story file imports from the module the example is declared in. Words that spell an example's name link nothing."""
 
 from __future__ import annotations
@@ -9,8 +9,6 @@ from functools import cached_property
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from harness.markdown.identity_mark import IDENTITY_SHAPE
-
 from cdd_guidance.practices.stories.model.step_lines import code_words
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE
 
@@ -19,8 +17,9 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
-# An example's name written as a link to its identity in the same story file, `[Grand Atlas](#ex-4k2p9x)`.
-EXAMPLE_LINK = re.compile(rf"\[[^\]\n]+\]\(#(?P<identity>{IDENTITY_SHAPE})\)")
+# An example's name written as a link to its path on the knowledge graph, `[Grand Atlas](#shop/browse/list-books/grand-atlas)`:
+# the path of the scenario whose Examples table holds its row, then its own name.
+EXAMPLE_LINK = re.compile(r"\[[^\]\n]+\]\(#(?P<path>[^)\s#]+)\)")
 
 
 def written_by(step: "Node") -> str:
@@ -30,7 +29,7 @@ def written_by(step: "Node") -> str:
 
 
 class ExampleLinks:
-    """The examples each step of the tree links, found by identity or by the identifiers its code reads."""
+    """The examples each step of the tree links, found by path or by the identifiers its code reads."""
 
     def __init__(self, tree: StoryTree) -> None:
         self.tree = tree
@@ -42,12 +41,12 @@ class ExampleLinks:
         return list(found.values())
 
     def linked_in(self, written: str) -> list["Node"]:
-        """The examples written links by their identities, in its order."""
-        return [example for found in EXAMPLE_LINK.finditer(written) for example in self.with_identity(found.group("identity"))]
+        """The examples written links by their paths, in its order."""
+        return [example for found in EXAMPLE_LINK.finditer(written) for example in self.at_path(found.group("path"))]
 
-    def with_identity(self, identity: str) -> list["Node"]:
-        """The example that carries identity; none when no example does."""
-        node = self._in_graph.node_with_identity(identity)
+    def at_path(self, path: str) -> list["Node"]:
+        """The example at path; none when no example is there."""
+        node = self._in_graph.node_at_path(path)
         return [node] if node is not None and node.type == EXAMPLE_TYPE else []
 
     def _read_by(self, step: "Node") -> list["Node"]:

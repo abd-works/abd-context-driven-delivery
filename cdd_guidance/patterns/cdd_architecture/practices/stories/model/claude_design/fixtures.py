@@ -24,8 +24,8 @@ from harness.annotations.name import Name
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
-# A step's link to an example row: [its words](#ex-xxxxxx).
-_EXAMPLE_LINK = re.compile(r"\]\(#(ex-[a-z0-9]{6})\)")
+# A step's link to an example row: [its words](#its path on the knowledge graph).
+_EXAMPLE_LINK = re.compile(r"\]\(#([^)\s#]+)\)")
 _ENTRY = """/* Canvas fixtures for a CDD architecture project, built from its scenario files: generated, never edited. */
 var CanvasFixtures = (function () {
   var DATA = __DATA__;

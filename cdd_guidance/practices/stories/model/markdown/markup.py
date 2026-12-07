@@ -8,7 +8,6 @@ from typing import Dict, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.story_map import Example, Step
-from harness.markdown.identity_mark import IdentityMark
 
 _BOLD_TERM = re.compile(r"\*\*([^*]+)\*\*")
 _ITALIC_VALUE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)")
@@ -53,22 +52,17 @@ class ExampleRowLine(NamedTuple):
     headers: List[str]
     links: Dict[str, List[str]] = {}
 
-    @property
-    def identity(self) -> str:
-        """The identity the row's mark names as read; empty when it carried none."""
-        return IdentityMark(self.line).identity
-
-    def written(self, cells: Dict[str, str], read: Dict[str, str], identity: str) -> str:
+    def written(self, cells: Dict[str, str], read: Dict[str, str]) -> str:
         """The line with each cell whose value differs from read written as cells says it, every other cell, the
-        indent and the line ending as read, carrying identity, the example's own, as its mark."""
-        mark = IdentityMark(self.line)
-        found = TABLE_LINE.match(mark.words)
+        indent and the line ending as read."""
+        words = self.line.rstrip("\r\n")
+        found = TABLE_LINE.match(words)
         read_cells = [cell.strip() for cell in found.group(1).split("|")] if found else []
         kept = [index < len(read_cells) and cells.get(header, "") == read.get(header, "") for index, header in enumerate(self.headers)]
         written = [read_cells[index] if kept[index] else cells.get(header, "").replace("|", "/") for index, header in enumerate(self.headers)]
-        indent = mark.words[: len(mark.words) - len(mark.words.lstrip())]
+        indent = words[: len(words) - len(words.lstrip())]
         ending = self.line[len(self.line.rstrip("\r\n")):]
-        return IdentityMark(f"{indent}| {' | '.join(written)} |{ending}").on(identity)
+        return f"{indent}| {' | '.join(written)} |{ending}"
 
 
 class MarkdownExample(Example):
@@ -90,21 +84,19 @@ class MarkdownExample(Example):
         return self.read.links
 
     def line(self) -> str:
-        """Its row as it stands now: the line it was read from while no cell under its headers changed and it carries
-        the identity the line was read with, the line with the changed cells and its identity written anew otherwise,
-        such as a row given its identity once, and nothing once it has left its scope."""
+        """Its row as it stands now: the line it was read from while no cell under its headers changed, the line with the
+        changed cells written anew otherwise, and nothing once it has left its scope."""
         if self.parent is None:
             return ""
         row = self.row
-        if self.identity == self.read.identity and all(row.get(header, "") == self.read_row.get(header, "") for header in self.read.headers):
+        if all(row.get(header, "") == self.read_row.get(header, "") for header in self.read.headers):
             return self.read.line
-        return self.read.written(row, self.read_row, self.identity)
+        return self.read.written(row, self.read_row)
 
     def clone(self) -> "MarkdownExample":
-        """A copy that still writes the row it was read from, carrying its identity."""
+        """A copy that still writes the row it was read from."""
         copied = type(self)(self.name, dict(self.value) if isinstance(self.value, dict) else self.value, self.read)
         copied.sequential_order, copied.scope, copied.read_row = self.sequential_order, self.scope, dict(self.read_row)
-        copied.identity = self.identity
         return copied
 
 
@@ -141,14 +133,13 @@ class MarkdownStep(Step):
         otherwise."""
         if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):
             return self.text
-        return STEP_LINE.sub("", IdentityMark(self.markdown_line[2]).words).strip()
+        return STEP_LINE.sub("", self.markdown_line[2]).strip()
 
     def line_as_read(self) -> Optional[str]:
-        """The line this step was read from, carrying the step's identity, while its keyword and text are unchanged;
-        otherwise None."""
+        """The line this step was read from, while its keyword and text are unchanged; otherwise None."""
         if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):
             return None
-        return IdentityMark(self.markdown_line[2]).on(self.identity)
+        return self.markdown_line[2]
 
     def display_text(self) -> str:
         """Step text without a leading And or But. The keyword already says which."""
