@@ -176,7 +176,7 @@ export class CddConnection {
     const script = join(cddHome(), 'connect.py')
     if (!statSync(this.project, { throwIfNoEntry: false })?.isDirectory()) return Promise.reject(new ProjectFolderMissingError(this.project))
     return new Promise((resolve, reject) => {
-      execFile(process.env.CDD_PYTHON ?? PYTHON, [script, '--address'], { cwd: this.project, timeout: LONGEST_TOOL_MILLISECONDS }, (failure, stdout, stderr) =>
+      execFile(process.env.CDD_PYTHON ?? PYTHON, [script, '--address'], { cwd: this.project, timeout: LONGEST_TOOL_MILLISECONDS, windowsHide: true }, (failure, stdout, stderr) =>
         failure ? reject(new CddNotConnectedError(`${script} failed: ${stderr.trim() || failure.message}`)) : resolve(stdout.trim()),
       )
     })
