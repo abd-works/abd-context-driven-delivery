@@ -343,6 +343,16 @@ with description("the cdd server") as self:
         with it("should list its tools to the chat"):
             expect(self.listed.text).to(contain("cdd.ping"))
 
+        with it("should tell the chat its tools changed once it opens its stream of notifications"):
+            stream_headers = {**self.earlier_session, "Accept": "text/event-stream", "mcp-session-id": "listening-after-a-restart"}
+            heard = ""
+            with httpx.stream("GET", self.server.url, headers=stream_headers, timeout=10) as stream:
+                for line in stream.iter_lines():
+                    heard += line
+                    if "list_changed" in heard:
+                        break
+            expect(heard).to(contain("notifications/tools/list_changed"))
+
         with it("should keep answering later calls on that session"):
             ping = {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "cdd.ping", "arguments": {}}}
             expect(httpx.post(self.server.url, json=ping, headers=self.earlier_session).text).to(contain("pong"))
