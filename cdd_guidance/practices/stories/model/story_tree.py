@@ -218,10 +218,6 @@ class StoryTree:  # id:cl-m57mya
         """The step's own text and the body its story test gives it."""
         return f"{step.name}\n{step.get_fact('body_text') or ''}"
 
-    def steps_saying(self, text: str) -> list[Node]:
-        """Every step whose words are text."""
-        return [step for step in self.every_step() if self.step_text(step) == text]
-
     ## how a node is named elsewhere
 
     @staticmethod

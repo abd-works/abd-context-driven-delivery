@@ -119,6 +119,14 @@ class StoryLink:  # id:cl-71g3kv
         return heading if not path and re.fullmatch(IDENTITY_SHAPE, heading) else ""
 
     @property
+    def identity_target(self) -> str:
+        """The step or node the link names by identity alone: its identity, with a step's place when it names its
+        scenario's (``sc-4r82ex/step-2``); empty for a link through a file's heading."""
+        if not self.identity:
+            return ""
+        return f"{self.identity}{_STEP_PLACE_MARK}{self._place}" if self._place else self.identity
+
+    @property
     def _headed_target(self) -> str:
         """The target of the story or scenario the link names: its own, or a step's without its place."""
         placed = _STEP_PLACE.match(self.target) if self.kind == "Step" else None

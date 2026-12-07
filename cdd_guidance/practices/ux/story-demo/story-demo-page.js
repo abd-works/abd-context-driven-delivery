@@ -9,15 +9,18 @@ import { PlayDualRunner } from "./play-dual-runner/play-dual-runner.js";
 import { ExplorerFrame } from "./explorer-frame.js";
 import { StoryDemoFrame } from "./story-demo-frame.js";
 import { ThenFeedback } from "./then-feedback.js";
+import { StepIdentities } from "./play-dual-runner/story-test-core.js";
 
 export class StoryDemoPage {
   /**
    * Every collaborator can be given; one left out is the page's own, made on the frames it holds.
    * @param {{ mode?: 'Play' | 'Interactive', storyDemoFrame?: StoryDemoFrame, explorerFrame?: ExplorerFrame,
-   *   thenFeedback?: ThenFeedback, runner?: PlayDualRunner }} [demoSetup]
+   *   thenFeedback?: ThenFeedback, runner?: PlayDualRunner, identities?: StepIdentities }} [demoSetup]
    */
-  constructor({ mode = "Play", storyDemoFrame, explorerFrame, thenFeedback, runner } = {}) {
+  constructor({ mode = "Play", storyDemoFrame, explorerFrame, thenFeedback, runner, identities } = {}) {
     this.mode = mode;
+    // The identities the story map gives the story's scenarios and steps, so a control's step link names them.
+    this.identities = identities ?? new StepIdentities();
     this.storyDemoFrame = storyDemoFrame ?? new StoryDemoFrame();
     this.explorerFrame = explorerFrame ?? new ExplorerFrame();
     this.thenFeedback = thenFeedback ?? new ThenFeedback(this.explorerFrame, this.storyDemoFrame);
@@ -51,7 +54,7 @@ export class StoryDemoPage {
   }
 
   load(createStory, collectMode) {
-    this.story = this.runner.collect(createStory, collectMode);
+    this.story = this.identities.identify(this.runner.collect(createStory, collectMode));
     this.explorerFrame.showStory(this.story);
     return this.story;
   }

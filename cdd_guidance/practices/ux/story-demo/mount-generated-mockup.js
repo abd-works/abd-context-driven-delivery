@@ -13,7 +13,8 @@
 import { StoryDemoControl } from "./control.js";
 import { StoryDemoFrame } from "./story-demo-frame.js";
 import { StoryDemoPage } from "./story-demo-page.js";
-import { readExplorerTree, ScreenTree, ScreenTreeExpansion } from "./screen-tree.js";
+import { readExplorerTree, ScreenTree, ScreenTreeExpansion, stepIdentitiesOf } from "./screen-tree.js";
+import { STEP_PLACE_MARK, StepIdentities } from "./play-dual-runner/story-test-core.js";
 
 /** How long the mount waits for composed fragments (`[data-include]`) to be inlined before it reads the page. */
 const INCLUDE_WAIT_MILLISECONDS = 3000;
@@ -241,17 +242,19 @@ class BoundListLine {
 
 /** The story functions the mockup loaded, in map order, with the story each one collects to. */
 class StoryCatalog {
-  constructor(entries) {
+  constructor(entries, identities = new StepIdentities()) {
     this.entries = entries;
-    /** When label → story index, so Interactive can jump to the story that owns a control's When. */
+    /** The identities the story map gives each story's scenarios and steps, given to each page the catalog loads. */
+    this.identities = identities;
+    /** When target (its identity, and its scenario's identity and place) → story index, so Interactive can jump to the story that owns a control's When. */
     this.whenStoryIndex = this._indexWhens();
   }
 
-  static fromStoryFunctions(createStories) {
+  static fromStoryFunctions(createStories, identities = new StepIdentities()) {
     return new StoryCatalog(createStories.map(({ name, fn }) => {
-      const story = StoryDemoPage.load(fn, COLLECT_MODE, {}).story;
+      const story = StoryDemoPage.load(fn, COLLECT_MODE, { identities }).story;
       return { createName: name, fn, title: story.name, story };
-    }));
+    }), identities);
   }
 
   get titles() {
@@ -271,8 +274,9 @@ class StoryCatalog {
     return this.entries.findIndex((entry) => entry.title === name || entry.story?.name === name);
   }
 
-  storyIndexForWhen(whenLabel) {
-    return this.whenStoryIndex.get(whenLabel);
+  /** The index of the story whose When target names: its identity, or its scenario's identity and place. */
+  storyIndexForWhen(target) {
+    return this.whenStoryIndex.get(target);
   }
 
   _indexWhens() {
@@ -280,7 +284,9 @@ class StoryCatalog {
     this.entries.forEach((entry, storyIndex) => {
       const steps = (entry.story.scenarios ?? []).flatMap((scenario) => scenario.steps ?? []);
       for (const step of steps) {
-        if (step.kind === "when" && step.label) index.set(step.label, storyIndex);
+        if (step.kind !== "when") continue;
+        if (step.identity) index.set(step.identity, storyIndex);
+        if (step.scenarioIdentity) index.set(`${step.scenarioIdentity}${STEP_PLACE_MARK}${step.place}`, storyIndex);
       }
     });
     return index;
@@ -591,9 +597,9 @@ class ControlWiring {
 
   _activateStoryForControl(control) {
     const mockup = this.mockup;
-    const whenLabel = (control.storySteps || []).find((s) => s.kind === "when")?.label;
-    if (!whenLabel) return;
-    const storyIndex = mockup.catalog.storyIndexForWhen(whenLabel);
+    const whenStep = (control.storySteps || []).find((s) => s.kind === "when")?.step;
+    if (!whenStep) return;
+    const storyIndex = mockup.catalog.storyIndexForWhen(whenStep);
     const carry = this._carryInputsFrom(control);
     if (storyIndex == null || storyIndex === mockup.index) {
       if (Object.keys(carry).length) mockup.page?.runner?.scenario?.setInputs?.(carry);
@@ -694,7 +700,7 @@ class GeneratedMockup {
   }
 
   _loadPage(entry) {
-    const page = StoryDemoPage.load(entry.fn, COLLECT_MODE, { mode: this.mode, storyDemoFrame: this.frame });
+    const page = StoryDemoPage.load(entry.fn, COLLECT_MODE, { mode: this.mode, storyDemoFrame: this.frame, identities: this.catalog.identities });
     page.explorerFrame.storyMap.show(this.catalog.titles, entry.title);
     return page;
   }
@@ -781,7 +787,7 @@ export async function mountGeneratedMockup(root = document) {
     if (chrome.tree) chrome.tree.innerHTML = "<li>(story modules not playable in browser yet)</li>";
     return null;
   }
-  const catalog = StoryCatalog.fromStoryFunctions(createStories);
+  const catalog = StoryCatalog.fromStoryFunctions(createStories, stepIdentitiesOf(readExplorerTree(root)));
   return new GeneratedMockup(root, catalog, { frame, chrome, expansion: new ScreenTreeExpansion() }).start();
 }
 

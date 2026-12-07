@@ -198,8 +198,9 @@ Observed (`graph_reading_spec.py`, "from a project that holds the map as JSON, i
 
 Observed (`graph_reading_spec.py`).
 
-*Given* the ++Story Demo control++ Titles runs `the Customer opens the book list` and is bound to `book.title` <!-- id:st-g9pnz4 -->
+*Given* the ++Story Demo control++ Titles runs the step its link names as the second step of List every book, `[Browse Book List › List every book › the Customer opens the book list](…#scenario-list-every-book/step-2)`, and is bound to `book.title` <!-- id:st-g9pnz4 -->
 *When* the Knowledge Graph reads the bookshop project for UX, Stories and Clean Engineering <!-- id:st-89abkn -->
-*Then* Titles has a `storySteps` edge to the When step `the Customer opens the book list` of Browse Book List, a story its screen shows <!-- id:st-oqhv14 -->
+*Then* Titles has a `storySteps` edge to the When step `the Customer opens the book list` of Browse Book List, the step at the place its link names <!-- id:st-oqhv14 -->
   *And* Titles has a `boundField` edge to the property `title` of the class Book <!-- id:st-ssre6i -->
   *And* Titles has no edge for a step no story holds <!-- id:st-5qrkz3 -->
+  *And* Titles has no edge to the Then `every book is listed`, which it names by its words alone, with no key (card ff7965954e8a: no link by matching words)

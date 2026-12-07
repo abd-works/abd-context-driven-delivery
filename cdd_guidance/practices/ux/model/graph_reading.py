@@ -29,7 +29,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
-from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree, WrittenStoryNodes
+from cdd_guidance.practices.stories.model.story_tree import StoryTree, WrittenStoryNodes
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
@@ -493,36 +493,24 @@ class _DomainTermLinks(_LinksToModelHeadings):
                     self._graph.edges.relate("domainTerms", linked, screen)
 
 
-class _StoryDemoControlLinks(_LinksToModelHeadings):
-    """The edges from UX's Story Demo controls to the other practices: a control runs the story steps whose text it
-    holds, each of which records ``runBy`` the control back, and shows the property its bound property links: the
-    property, named by the link's term, of the class read from the heading the link names. The bound field is only the
-    expose() path the Story Demo reads and links nothing. They are read from the facts every control saves with the
-    graph, as a screen's links are."""
+class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
+    """The edges from UX's Story Demo controls to the other practices: a control runs each story step its file writes
+    (``StoryStep.step``, a link to the step's identity or its place in its scenario, followed as a step a screen shows is), each of which records ``runBy`` the
+    control back, never a step found by its words; and it shows the property its bound property links: the property,
+    named by the link's term, of the class read from the heading the link names. The bound field is only the expose()
+    path the Story Demo reads and links nothing. They are read from the facts every control saves with the graph, as a
+    screen's links are."""
 
     def link(self) -> None:
         for control in self._reading.in_graph.nodes("StoryDemoControl"):
-            for label in control.get_fact("story_step_labels") or []:
-                for step in self._steps_reading(label, control):
+            folders = self._folders_written_from(control)
+            for written in control.get_fact("story_step_links") or []:
+                step = StoryLink.from_shown("Step", written).found_in(self._written, folders) if self._story_tree is not None else None
+                if step is not None:
                     self._graph.edges.relate("storySteps", control, step)
                     self._graph.edges.relate(RUN_BY, step, control)
             for bound in self._properties_linked(control):
                 self._graph.edges.relate("boundField", control, bound)
-
-    def _steps_reading(self, label: str, control: Node) -> list[Node]:
-        """The steps whose text is label: those of the stories the control's screen shows, when it shows any that have
-        one; else every such step when only one story has it."""
-
-        if self._story_tree is None:
-            return []
-        steps = self._story_tree.steps_saying(label)
-        shown = {StoryLink.from_shown("Story", written).key for written in self._screen_of(control).get_fact("story_keys") or []}
-        on_screen = [step for step in steps if StoryTree.key_of(step).split(KEY_SEPARATOR)[0] in shown]
-        return on_screen or (steps if len(steps) == 1 else [])
-
-    def _screen_of(self, control: Node) -> Node:
-        """The screen whose region holds control."""
-        return self._graph.edges.nearest_of_type(control, "Screen") or control
 
     def _properties_linked(self, control: Node) -> list[Node]:
         """The properties control's bound property links: on the class each link leads to, its property the link's

@@ -89,6 +89,7 @@ with description("a UX map written as an HTML mockup"):
 
             self.source = OrderingMap().build(UxMap.create(Graph()))
             story_map = ordering_story_map(self.source.graph)
+            self.pay = story_map.epics[0].stories[0].scenarios[0]
             self.source.find_screen("Catalog").show_story(story_map.epics[0].epics[0].stories[0])
             self.source.find_screen("Cart").show_story(story_map.epics[0].stories[0])
             self.rendered = HtmlUxMap.create().render(self.source)
@@ -104,18 +105,25 @@ with description("a UX map written as an HTML mockup"):
             browse = explorer_tree_in(self.rendered)["nodes"][0]["children"][0]
             expect([child["key"] for child in browse["children"]]).to(equal(["screen:Place New Order/Browse/catalog"]))
 
-        with it("should hold each story's scenarios, each with its steps"):
+        with it("should hold each story's scenarios, each with its steps, each by its identity and its place in its scenario"):
             cart = explorer_tree_in(self.rendered)["nodes"][0]["children"][1]
+            given, when = self.pay.steps
             expect(cart["children"][0]["children"]).to(equal([{
                 "kind": "scenario", "name": "pay with a saved card", "screenName": "cart",
                 "key": "scenario:cart/Check Out/pay with a saved card", "storyName": "Check Out", "scenarioIndex": 0,
+                "identity": self.pay.identity,
                 "children": [
-                    {"kind": "step", "screenName": "cart", "stepKind": "given", "label": "a saved card", "domainTerms": [],
+                    {"kind": "step", "screenName": "cart", "stepKind": "given", "label": "a saved card", "identity": given.identity,
+                     "scenarioIdentity": self.pay.identity, "place": 1, "domainTerms": [],
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
-                    {"kind": "step", "screenName": "cart", "stepKind": "when", "label": "the customer pays", "domainTerms": [],
+                    {"kind": "step", "screenName": "cart", "stepKind": "when", "label": "the customer pays", "identity": when.identity,
+                     "scenarioIdentity": self.pay.identity, "place": 2, "domainTerms": [],
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
                 ],
             }]))
+
+        with it("should give each scenario and step on the tree the identity the story map gives it"):
+            expect(bool(self.pay.identity)).to(equal(True))
 
         with it("should name the keys that open a screen: its epic, its sub-epic, and itself"):
             expect(explorer_tree_in(self.rendered)["screenKeys"]["catalog"]).to(equal(

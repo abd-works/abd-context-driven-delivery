@@ -22,25 +22,41 @@ from .ux_node import UxNode
 
 @dataclass(frozen=True)
 class StoryStep:  # id:cl-x9hceh
-    """A story step a control runs in the mockup: its kind (given, when, then) and the step text Stories wrote."""
+    """A story step a control runs in the mockup: its kind (given, when, then), the step text Stories wrote, and the step
+    itself (``step``), a markdown link whose text is the step's key and whose target names the step as a screen's step
+    link does: the step's own identity, ``#st-k2p9x4``, or its scenario's heading or identity with the step's place,
+    ``#sc-4r82ex/step-2``. The graph follows ``step`` to the Stories step. The Story Demo runs the step by identity
+    (*run_target*), the identity the story map gives each running step, never by its kind and words."""
 
     kind: str = ""
     label: str = ""
+    step: str = ""
 
     @classmethod
     def from_value(cls, step: "StoryStep | Mapping[str, Any]") -> "StoryStep":
-        """A step from a file's ``{kind, label}`` object, or the step itself."""
+        """A step from a file's ``{kind, label, step}`` object, or the step itself."""
         if isinstance(step, StoryStep):
             return step
-        return cls(str(step.get("kind", "") or ""), str(step.get("label", "") or ""))
+        return cls(str(step.get("kind", "") or ""), str(step.get("label", "") or ""), str(step.get("step", "") or ""))
 
     @classmethod
     def from_values(cls, steps: Iterable["StoryStep | Mapping[str, Any]"] | None) -> List["StoryStep"]:
         """Each step a file lists, in its order; none for a file that lists none."""
         return [cls.from_value(step) for step in steps or ()]
 
+    @property
+    def run_target(self) -> str:
+        """The step as the Story Demo names it: its own identity, or its scenario's identity and its place there,
+        ``sc-4r82ex/step-2``; empty for a step named through a file's heading, which no running step carries."""
+        return StoryLink.from_shown("Step", self.step).identity_target if self.step else ""
+
     def as_dict(self) -> dict:
-        return {"kind": self.kind, "label": self.label}
+        """The step as a UX file writes it; ``step`` only when it names one."""
+        return {"kind": self.kind, "label": self.label, **({"step": self.step} if self.step else {})}
+
+    def as_run(self) -> dict:
+        """The step as the Story Demo runner reads it from the mockup: its kind, words, and run target."""
+        return {"kind": self.kind, "label": self.label, "step": self.run_target}
 
 
 class Interaction(UxNode):  # id:cl-qnlgac
@@ -224,7 +240,7 @@ class StoryDemoControl(Control):  # id:cl-4zphxd
     """
 
     _semantic_type_name = "StoryDemoControl"
-    graph_facts = (*Control.graph_facts, "story_step_labels", "set_input", "item_value", "item_label")
+    graph_facts = (*Control.graph_facts, "story_step_links", "set_input", "item_value", "item_label")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -235,9 +251,9 @@ class StoryDemoControl(Control):  # id:cl-4zphxd
         self.item_label = ""
 
     @property
-    def story_step_labels(self) -> List[str]:
-        """The text of each story step this control runs, as Stories wrote it."""
-        return [step.label for step in self.story_steps]
+    def story_step_links(self) -> List[str]:
+        """Each story step this control runs, as its file writes it (``StoryStep.step``), for the graph to follow."""
+        return [step.step for step in self.story_steps if step.step]
 
     def take_story_fields(self, source: "StoryDemoControl") -> None:
         """Run the steps source runs, fill the input it fills, and show its items the way it does."""

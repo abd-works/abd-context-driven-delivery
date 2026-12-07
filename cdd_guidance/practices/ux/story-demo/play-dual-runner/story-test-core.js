@@ -10,6 +10,49 @@
  */
 
 let activeCollector = null;
+/** What joins a scenario's identity and a step's place in it, as a UX map writes a step link: `sc-4r82ex/step-2`. */
+export const STEP_PLACE_MARK = "/step-";
+
+/**
+ * Whether target names step: the step's own identity, or its scenario's identity and its place there, as a UX map
+ * names the step a control runs and the explorer tree marks each step. A step is never named by its kind and words.
+ */
+export function namesStep(target, step) {
+  if (!target || !step) return false;
+  if (step.identity && target === step.identity) return true;
+  return Boolean(step.scenarioIdentity && step.place && target === `${step.scenarioIdentity}${STEP_PLACE_MARK}${step.place}`);
+}
+
+/** Whether a and b are one step: the same own identity, or the same place in the same scenario. */
+export function sameStep(a, b) {
+  if (!a || !b) return false;
+  if (a.identity && a.identity === b.identity) return true;
+  return Boolean(a.scenarioIdentity && a.place && a.scenarioIdentity === b.scenarioIdentity && a.place === b.place);
+}
+
+/**
+ * The identities the story map gives a story's scenarios and steps, which a running story test does not carry: each
+ * scenario's by its index in its story, and a step's own by its place in its scenario. Each record is
+ * `{ storyName, scenarioIndex, identity, steps: [{ place, identity }] }`, as the explorer tree lists them.
+ */
+export class StepIdentities {
+  constructor(records = []) {
+    this._records = records;
+  }
+
+  /** Give each scenario of the collected story, and each of its steps, the identity the story map gives it. */
+  identify(collectedStory) {
+    (collectedStory?.scenarios ?? []).forEach((collected, scenarioIndex) => {
+      const record = this._records.find((r) => r.storyName === collectedStory.name && r.scenarioIndex === scenarioIndex);
+      if (!record) return;
+      collected.identity = record.identity || "";
+      for (const step of collected.steps ?? []) {
+        step.identity = (record.steps ?? []).find((s) => s.place === step.place)?.identity || "";
+      }
+    });
+    return collectedStory;
+  }
+}
 /** @type {{ story(name: string, build: Function): void, scenario(name: string, build: Function): void } | null } */
 let testBackend = null;
 
@@ -33,6 +76,9 @@ export function collect(createStory, mode) {
   activeCollector = {
     beginStory(name) {
       storyName = name;
+    },
+    get storyName() {
+      return storyName;
     },
     addScenario(scenario) {
       scenarios.push(scenario);
@@ -65,8 +111,11 @@ export function story(name, build) {
  * seeded domain values Interactive gives it.
  */
 class CollectedScenario {
-  constructor(name, build) {
+  constructor(name, build, storyName = "") {
     this.name = name;
+    this.storyName = storyName;
+    /** The identity the story map gives this scenario (*StepIdentities*); empty until it is identified. */
+    this.identity = "";
     this.steps = [];
     this.index = 0;
     /** @type {Record<string, unknown>} Interactive / Play overrides (e.g. quantity). */
@@ -81,7 +130,19 @@ class CollectedScenario {
 
   /** What the story function's `scenario(name, build)` callback receives to declare its steps. */
   _steps() {
-    const declare = (kind) => (label, fn) => this.steps.push({ kind, label, fn });
+    // Each step carries its place in the scenario, counted from 1, and its scenario's identity, so a UX map's link
+    // (`sc-…/step-2`) or the step's own identity once the story map gives it (*StepIdentities*) names it (*namesStep*).
+    const scenario = this;
+    const declare = (kind) => (label, fn) => this.steps.push({
+      kind,
+      label,
+      fn,
+      place: this.steps.length + 1,
+      identity: "",
+      get scenarioIdentity() {
+        return scenario.identity;
+      },
+    });
     return {
       given: declare("given"),
       when: declare("when"),
@@ -119,10 +180,11 @@ class CollectedScenario {
     return this._exposeGetter();
   }
 
+  /** The first of this scenario's steps that storySteps names (each one's `step`, *namesStep*), of kind when given. */
   stepMatching(storySteps, { kind } = {}) {
     const wanted = (storySteps || []).filter((s) => !kind || s.kind === kind);
     for (const wantedStep of wanted) {
-      const hit = this.steps.find((s) => s.kind === wantedStep.kind && s.label === wantedStep.label);
+      const hit = this.steps.find((s) => namesStep(wantedStep.step, s));
       if (hit) return hit;
     }
     return null;
@@ -136,7 +198,7 @@ class CollectedScenario {
 
 export function scenario(name, build) {
   if (activeCollector) {
-    activeCollector.addScenario(new CollectedScenario(name, build));
+    activeCollector.addScenario(new CollectedScenario(name, build, activeCollector.storyName));
     return;
   }
   if (testBackend) {

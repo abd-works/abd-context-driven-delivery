@@ -156,7 +156,7 @@ class HtmlStoryDemoControl(JsonStoryDemoControl, HtmlControl):
 
     def _steps_json(self, steps: list[StoryStep]) -> str:
         """The steps as the Story Demo runner reads them from a data attribute; nothing when there are none."""
-        return json.dumps([step.as_dict() for step in steps], separators=(",", ":")) if steps else ""
+        return json.dumps([step.as_run() for step in steps], separators=(",", ":"), ensure_ascii=False) if steps else ""
 
 
 _CONTROL_WRITERS = {
