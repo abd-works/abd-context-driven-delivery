@@ -1,0 +1,243 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "37b1f6022747",
+      "text": "Keep every dropped node in the Story UI where it was dropped until its own save answers, even while another is dragged, and make a story move save in seconds on the real map",
+      "steps": [
+        {
+          "text": "Run the moves end-to-end test again and find why each scenario fails",
+          "state": "done"
+        },
+        {
+          "text": "Fix the test or the code until two quick moves both save, each in seconds",
+          "state": "done"
+        },
+        {
+          "text": "Find what still makes a move slow on the real stack and cut it (drawings, story file reads, first show)",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs, the unit tier in the background, and the e2e test again; commit my own changes",
+          "state": "done"
+        },
+        {
+          "text": "Make every story map edit tool (new story, edit description) write only the node changed, answer fast, and return the edited node, after checking what the Story UI needs",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] [interruption] An epic move saves slowly: it changes only story-map.md, so it should write just the epic's lines (MovedLines.moved) and save in seconds, like a story move; find what else it reads or writes and cut it",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Every move (epic, sub-epic, story, increment, a story to another increment) shows on the page at once and writes only its own lines; description edits moved to Nova",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "5e539c2c092d",
+      "text": "Write an end-to-end test of moving epics, sub-epics and stories in the Story UI, through the real cdd server to the story map files",
+      "steps": [
+        {
+          "text": "Find the Story UI's e2e test setup",
+          "state": "done"
+        },
+        {
+          "text": "Write the e2e test: drag an epic, a sub-epic, a story within a row, a story to another row, and a story to another increment, two in a row each",
+          "state": "done"
+        },
+        {
+          "text": "Run it against a throwaway project and fix what fails",
+          "state": "done"
+        },
+        {
+          "text": "Commit, ship to the dev lane",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "359712e8a55f",
+      "text": "Make the Story UI's Delete button remove the node: today pressing it does nothing",
+      "steps": [
+        {
+          "text": "Delete writes only the node's lines (caae10bec)",
+          "state": "done"
+        },
+        {
+          "text": "Ask \"Are you sure?\" before a delete (d7beb91b1)",
+          "state": "done"
+        },
+        {
+          "text": "Create writes in place like moves and deletes",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Take a deleted node off the page the moment \"yes\" is clicked, without waiting for the save, the same way moves are shown at once; bring it back with the failure band only if the save is refused",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Every create and delete (epic, sub-epic, story, increment, scenario, a story added to or taken off an increment) shows on the page at once and writes only its own lines; create saves in about 2 s (f59a3b105)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] A new epic was refused with \"saving would drop N headings the knowledge graph did not read\" because story-map.md changed on disk first: read the changed file into the graph and apply the edit again so it lands, and send any refusal that still remains to the chat that owns the page to fix",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Renaming a new epic before its add answered failed with \"epic.rename: StoryNodeNotFound: no StoryNode 'adding-1'\": an edit on a node still saving waits for the add's answer and then goes out under the real identity; this refusal also never reached the chat",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Give the Story UI failure band a \"Send to chat\" button that sends the failure to the chat again by hand, beside Retry and Dismiss",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Adding a sub-epic to an epic is still slow: time it on the real map and cut it to about 2 s; send an edit again on its own when a repin cut it off",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "c76b932a1f98",
+      "text": "Run the whole unit tier on graph-fixes once the other robots have finished, and fix every example that fails",
+      "steps": [
+        {
+          "text": "Run scripts/test.ps1 -Suite unit and list every failing file: held by the lead until Nova, Gizmo and Sparky commit (first run stopped before any spec ran)",
+          "state": "pending"
+        },
+        {
+          "text": "Run each failing file alone with the budget guard: tell real failures and over-budget-alone examples from ones that only fail under load",
+          "state": "pending"
+        },
+        {
+          "text": "Fix every example that fails alone (real, or over budget alone: make it fast or move it to a heavy spec), leaving Nova's, Gizmo's and Sparky's files alone",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report with SendMessage, naming the files that failed only under load (Rivet); this run also covers d94304de7 of card 737b5b946553",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "ee6cc57e175f",
+      "text": "Show a Retry button on every refused Story UI save, not only one refused because the map changed since it was shown",
+      "steps": [
+        {
+          "text": "Read how the page decides when the failure band offers Retry (StoryMapChangedSinceShown) and what retry repeats",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first: a move, rename, create, delete and description edit refused for another reason shows Retry, and Retry reads the map again and repeats the edit (red)",
+          "state": "done"
+        },
+        {
+          "text": "Offer Retry for every refused save (green), keeping the one automatic repeat for StoryMapChangedSinceShown",
+          "state": "done"
+        },
+        {
+          "text": "Run the story-map client specs and tsc",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card ee6cc57e175f)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "c2d99a0ce156",
+      "text": "Make renaming an epic, sub-epic or story in the Story UI save in seconds: write only the renamed heading's line in story-map.md, like moves and deletes do",
+      "steps": [
+        {
+          "text": "Read how moves and deletes write in place; time one rename on a copy of the real map (before: epic 25.6 s, sub-epic 24.5 s, story 26.0 s)",
+          "state": "done"
+        },
+        {
+          "text": "Rename (epic, sub-epic, story, increment): Python spec red, then write only the heading line (and the thin slice and scenarios file lines that name it), graph node renamed in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Description edit (epic, sub-epic, story, increment): Python spec red, then write only the lines under the heading, graph in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Page: a rename or description edit shows at once, before its save answers, and comes back with the failure band only when refused; client spec red then green, commit",
+          "state": "pending"
+        },
+        {
+          "text": "Time the rename and description edit again on the copy of the real map; report (Nova)",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Nova"
+    },
+    {
+      "id": "5620658abf2e",
+      "text": "Make the Story UI load in seconds after any cdd server restart, repin included: load the saved graph.json as it is, with its rule results, and read again only files whose content changed on disk",
+      "steps": [
+        {
+          "text": "Time the first show after a restart on a copy of this repository, split into graph load, rules, changed files and the show",
+          "state": "in_progress"
+        },
+        {
+          "text": "Find what in Graph.load_json / the first show runs the rules again or reads files again after a restart (graph key from the code, runs_rules_again)",
+          "state": "done"
+        },
+        {
+          "text": "Spec first (red): a saved graph made by other code is held with its rule results; only files whose content changed are read again",
+          "state": "done"
+        },
+        {
+          "text": "Remove the code-key staleness and the rules re-run (green); fix the specs that expected it; time the restart again",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card 5620658abf2e)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    },
+    {
+      "id": "8eac84bb5863",
+      "text": "Draw a sub-epic's own sub-epics under it in the Story UI: Steer Ticket Sessions shows as an empty column while its sub-epics (Open Ticket Sessions and the rest) sit beside it in the same row",
+      "steps": [
+        {
+          "text": "Find why: EpicOnPage.lanes flattens every nested sub-epic into one row, so Steer Ticket Sessions got 2 empty columns with its sub-epics beside it",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: its sub-epics in the row under it, it spans their columns, their stories under them, folding it hides them (3 of 4 failed for the right reason)",
+          "state": "done"
+        },
+        {
+          "text": "Fix the layout: a parent sub-epic spans its sub-epics; one row of sub-epics per level, rows below moved down; folded parent hides its sub-epics; nested lanes scroll with the cards",
+          "state": "done"
+        },
+        {
+          "text": "4 of 4 green; tsc clean; all 144 client specs pass",
+          "state": "done"
+        },
+        {
+          "text": "Committed 64030c5c6 and reported (Rivet)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    }
+  ]
+}

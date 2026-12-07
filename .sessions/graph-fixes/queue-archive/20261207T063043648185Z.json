@@ -1,0 +1,86 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:30:43.648185+00:00",
+  "prompts": [
+    {
+      "id": "5620658abf2e",
+      "text": "Make the Story UI load in seconds after any cdd server restart, repin included: load the saved graph.json as it is, with its rule results, and read again only files whose content changed on disk",
+      "steps": [
+        {
+          "text": "Timed the first show after a repin on a copy of this repository: 59.6 s (saved graph read twice 6.4 s, code fingerprint 1.4 s, every rule run again 45.3 s, map shown 0.2 s)",
+          "state": "done"
+        },
+        {
+          "text": "Found the causes: the graph key held a code fingerprint, so a repin ran every rule again (_check_again); holding the saved graph also placed every explorer tree (4.1 s)",
+          "state": "done"
+        },
+        {
+          "text": "Specs red then green: a graph saved before a repin runs no build and refreshes only a changed file; a held graph places no tree until asked",
+          "state": "done"
+        },
+        {
+          "text": "Removed the code key and the rules re-run (e03e58649); trees placed when first read (e8a816d3b); first show now 7.5 s; graph unit specs 835/835, restart heavy 11/11",
+          "state": "done"
+        },
+        {
+          "text": "Committed own hunks and reported (Dash, card 5620658abf2e)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "5485de0db479",
+      "text": "Send every refused Story UI save to the chat to fix, even while the cdd server restarts, with a Fix with AI Chat button on the failure band",
+      "steps": [
+        {
+          "text": "Client spec red: a call refused with ServerStopping, ToolCallStopped, 503 or no answer is sent again once the server is back (StoryMapApi.post): the chat's failure sends until delivered, the page's edits for a restart's length",
+          "state": "done"
+        },
+        {
+          "text": "A failure the chat was not told is not marked told (so it goes again), and the fix watch starts only once the chat has it",
+          "state": "done"
+        },
+        {
+          "text": "Every refused save goes to the chat with the call that failed (tool path, node, arguments): check the context and spec it",
+          "state": "done"
+        },
+        {
+          "text": "Fix with AI Chat button beside Retry and Dismiss on the failure band: sends the shown failure again and says it was sent",
+          "state": "done"
+        },
+        {
+          "text": "Green (165/165), tsc clean, only my hunks committed in c4942323f; report (Sparky)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "cf622e9af372",
+      "text": "Make an increment's description edit in the Story UI save in seconds: write only its lines in thin-slice.md and update the graph in place",
+      "steps": [
+        {
+          "text": "Time an increment description edit on a copy of the real map",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: only the increment's lines in thin-slice.md change, no story file read again",
+          "state": "done"
+        },
+        {
+          "text": "Write the lines in place, graph node in place (read only the thin slice again if needed, as Sparky's increment move 7a5670c98); green",
+          "state": "done"
+        },
+        {
+          "text": "Time again, commit own hunks, report (Nova)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    }
+  ]
+}

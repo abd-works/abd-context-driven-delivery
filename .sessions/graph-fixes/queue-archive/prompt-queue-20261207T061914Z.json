@@ -1,0 +1,161 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "Make every create and delete in the Story UI show at once, save in about 2 seconds, and land",
+      "steps": [
+        {
+          "text": "Delete and create write only their own lines, with \"Are you sure?\" before a delete (caae10bec, d7beb91b1, f59a3b105)",
+          "state": "done"
+        },
+        {
+          "text": "A deleted node leaves the page the moment \"yes\" is clicked; every create and delete (epic, sub-epic, story, increment, scenario, a story added to or taken off an increment) shows at once",
+          "state": "in_progress"
+        },
+        {
+          "text": "Adding a sub-epic to an epic saves in about 2 s on the real map (time it, cut what else it reads)",
+          "state": "pending"
+        },
+        {
+          "text": "An edit lands when story-map.md changed on disk first: read that file into the graph and apply the edit again",
+          "state": "pending"
+        },
+        {
+          "text": "An edit on a node still being added waits for the add's answer and goes out under the node's real identity (no more 'adding-1' not found)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "c76b932a1f98",
+      "text": "Run the whole unit tier on graph-fixes once the other robots have finished, and fix every example that fails",
+      "steps": [
+        {
+          "text": "Wait until Gizmo [359712e8a55f], Sparky [5485de0db479] and Nova [cf622e9af372] have committed (held by the lead)",
+          "state": "pending"
+        },
+        {
+          "text": "Run scripts/test.ps1 -Suite unit and list every failing file",
+          "state": "pending"
+        },
+        {
+          "text": "Run each failing file alone: tell real failures and over-budget examples from ones that fail only under load",
+          "state": "pending"
+        },
+        {
+          "text": "Fix every example that fails alone: make it fast or move it to a heavy spec",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Rivet)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "c2d99a0ce156",
+      "text": "Make renames and description edits in the Story UI show at once and save in seconds",
+      "steps": [
+        {
+          "text": "Read how moves and deletes write in place; time one rename on a copy of the real map (before: epic 25.6 s, sub-epic 24.5 s, story 26.0 s)",
+          "state": "done"
+        },
+        {
+          "text": "Rename (epic, sub-epic, story, increment): Python spec red, then write only the heading line (and the thin slice and scenarios file lines that name it), graph node renamed in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Description edit (epic, sub-epic, story, increment): Python spec red, then write only the lines under the heading, graph in place; green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Page: a rename or description edit shows at once, before its save answers, and comes back with the failure band only when refused; client spec red then green, commit",
+          "state": "done"
+        },
+        {
+          "text": "Time the rename and description edit again on the copy of the real map; report (Nova)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    },
+    {
+      "id": "5620658abf2e",
+      "text": "Make the Story UI load in seconds after any cdd server restart, repin included: load the saved graph.json as it is, with its rule results, and read again only files whose content changed on disk",
+      "steps": [
+        {
+          "text": "Time the first show after a restart on a copy of this repository, split into graph load, rules, changed files and the show",
+          "state": "in_progress"
+        },
+        {
+          "text": "Find what in Graph.load_json / the first show runs the rules again or reads files again after a restart (graph key from the code, runs_rules_again)",
+          "state": "done"
+        },
+        {
+          "text": "Spec first (red): a saved graph made by other code is held with its rule results; only files whose content changed are read again",
+          "state": "done"
+        },
+        {
+          "text": "Remove the code-key staleness and the rules re-run (green); fix the specs that expected it; time the restart again",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card 5620658abf2e)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    },
+    {
+      "id": "5485de0db479",
+      "text": "Send every refused Story UI save to the chat to fix, even while the cdd server restarts, with a Fix with AI Chat button on the failure band",
+      "steps": [
+        {
+          "text": "Client spec red: a failure send refused with ServerStopping or cut off is sent again until delivered; the same for the page's edits",
+          "state": "pending"
+        },
+        {
+          "text": "Send every refused save to the page's chat on its own, with the edit that failed in the message",
+          "state": "pending"
+        },
+        {
+          "text": "Fix with AI Chat button beside Retry and Dismiss: sends the failure again by hand and shows it was sent",
+          "state": "pending"
+        },
+        {
+          "text": "Specs green, tsc clean; commit own hunks and report (Sparky)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "cf622e9af372",
+      "text": "Make an increment's description edit in the Story UI save in seconds: write only its lines in thin-slice.md and update the graph in place",
+      "steps": [
+        {
+          "text": "Time an increment description edit on a copy of the real map (about 25 s today)",
+          "state": "pending"
+        },
+        {
+          "text": "Python spec red: only the increment's lines in thin-slice.md change and no story file is read again",
+          "state": "pending"
+        },
+        {
+          "text": "Write the lines in place and update the graph node in place; green",
+          "state": "pending"
+        },
+        {
+          "text": "Time it again; commit own hunks and report (Nova)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Nova"
+    }
+  ]
+}

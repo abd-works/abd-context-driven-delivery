@@ -1,0 +1,366 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "37b1f6022747",
+      "text": "Keep every dropped node in the Story UI where it was dropped until its own save answers, even while another is dragged, and make a story move save in seconds on the real map",
+      "steps": [
+        {
+          "text": "Run the moves end-to-end test again and find why each scenario fails",
+          "state": "done"
+        },
+        {
+          "text": "Fix the test or the code until two quick moves both save, each in seconds",
+          "state": "done"
+        },
+        {
+          "text": "Find what still makes a move slow on the real stack and cut it (drawings, story file reads, first show)",
+          "state": "done"
+        },
+        {
+          "text": "Run the change's specs, the unit tier in the background, and the e2e test again; commit my own changes",
+          "state": "done"
+        },
+        {
+          "text": "Make every story map edit tool (new story, edit description) write only the node changed, answer fast, and return the edited node, after checking what the Story UI needs",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] [interruption] An epic move saves slowly: it changes only story-map.md, so it should write just the epic's lines (MovedLines.moved) and save in seconds, like a story move; find what else it reads or writes and cut it",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "5e539c2c092d",
+      "text": "Write an end-to-end test of moving epics, sub-epics and stories in the Story UI, through the real cdd server to the story map files",
+      "steps": [
+        {
+          "text": "Find the Story UI's e2e test setup",
+          "state": "done"
+        },
+        {
+          "text": "Write the e2e test: drag an epic, a sub-epic, a story within a row, a story to another row, and a story to another increment, two in a row each",
+          "state": "done"
+        },
+        {
+          "text": "Run it against a throwaway project and fix what fails",
+          "state": "done"
+        },
+        {
+          "text": "Commit, ship to the dev lane",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "7e16f4a9b6ef",
+      "text": "Give a refused Story UI save a Retry option: a move refused because another edit changed the story map since it was shown is shown again and repeated",
+      "steps": [
+        {
+          "text": "Find where the Story UI draws a refused save's failure band and what it knows of the edit it tried",
+          "state": "done"
+        },
+        {
+          "text": "Python: the refusal is its own declared failure, StoryMapChangedSinceShown (a StoryMapEditRefused), so the page tells it apart by name, spec first",
+          "state": "done"
+        },
+        {
+          "text": "Client specs first: such a refused edit is shown again and repeated once by itself; refused again, the band offers Retry, which reads the map again and repeats it",
+          "state": "done"
+        },
+        {
+          "text": "Check it in the real Story UI (Playwright scenario: a move while another edit changes the file); run the client specs, the stories Python specs and the Story UI Playwright spec",
+          "state": "done"
+        },
+        {
+          "text": "Commit my own hunks and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "a962304144bd",
+      "text": "Keep the knowledge graph in a file, so a cdd server that restarts loads it from the file and reads again only the files changed since, instead of reading the whole working copy",
+      "steps": [
+        {
+          "text": "Time the first show after a restart (before): 8 s on unchanged code; 78 s whole read after a repin",
+          "state": "done"
+        },
+        {
+          "text": "Graph.load_json on the base graph: keep graph.json, read again only files changed since, save after each refresh and after an in-place move; refuse an unparseable file by name",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec graph_restart_heavy_spec: 11 of 11; graph_current, graph_manifest, saved_graph specs pass",
+          "state": "done"
+        },
+        {
+          "text": "After, a saved graph made by other code: 37.5 s (load 3 s, rules 9 s, 2 changed files 22.5 s) instead of 78 s",
+          "state": "done"
+        },
+        {
+          "text": "Committed 26520aea8 (Cog); shipped to the dev lane by the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cog"
+    },
+    {
+      "id": "21cb17ccfa9b",
+      "text": "Get the unit tier passing on graph-fixes: fix every failing example, the over-budget ones made fast or moved to a heavy spec",
+      "steps": [
+        {
+          "text": "Run scripts/test.ps1 -Suite unit in the foreground and list every failing file (16: 15 over budget, 1 fold wait at 150.4 ms of 150)",
+          "state": "done"
+        },
+        {
+          "text": "Run each failing file alone with the budget guard: all pass; only two examples over the budget on every run, the rest shift from run to run with the machine's load",
+          "state": "done"
+        },
+        {
+          "text": "Fix the two: session file managers resolve roots only when they change; the copy rename moved to its own context (d5c2487cd)",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier again: 601/621, all 20 timing (84 files over budget in parallel, set changes each run); each rerun alone passes in budget, no real failure left",
+          "state": "done"
+        },
+        {
+          "text": "Report to main: commits, fixes, final unit result, guardrails",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "359712e8a55f",
+      "text": "Make the Story UI's Delete button remove the node: today pressing it does nothing",
+      "steps": [
+        {
+          "text": "Delete writes only the node's lines (caae10bec)",
+          "state": "done"
+        },
+        {
+          "text": "Ask \"Are you sure?\" before a delete (d7beb91b1)",
+          "state": "done"
+        },
+        {
+          "text": "Create writes in place like moves and deletes",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Take a deleted node off the page the moment \"yes\" is clicked, without waiting for the save, the same way moves are shown at once; bring it back with the failure band only if the save is refused",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "cbee88f647b2",
+      "text": "Stop a name typed into a story card in the Story UI coming out backwards: each key goes in before the last one instead of after it",
+      "steps": [
+        {
+          "text": "Find why the cursor jumps to the start (the field drew typed text back after each key)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec typing key by key, red then green",
+          "state": "done"
+        },
+        {
+          "text": "Fix the name field; names saved as plain trimmed text in the page and every Python rename",
+          "state": "done"
+        },
+        {
+          "text": "Committed 3d70f8104 (Nova), pushed and repinned on the dev lane",
+          "state": "done"
+        },
+        {
+          "text": "The person tests typing and renaming in the Story UI",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    },
+    {
+      "id": "dc329f474284",
+      "text": "Remember which epics and sub-epics are collapsed or expanded in the Story UI when the page is refreshed",
+      "steps": [
+        {
+          "text": "Read how useFoldsAndWidths holds folds and widths",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first: folds survive a refresh, per story map file, keyed by id mark",
+          "state": "done"
+        },
+        {
+          "text": "Keep folds per story map file in the browser's local storage (useFoldsKept), committed e3572e737",
+          "state": "done"
+        },
+        {
+          "text": "Checked with a real refresh on bookshop (fold-map-nodes.story.ui.spec.ts)",
+          "state": "done"
+        },
+        {
+          "text": "Report of folds lost on the real map: not reproduced on the dev lane (143 folds came back after a refresh); a real-map refresh scenario added, committed 3e1b7a0 (Dash)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "737b5b946553",
+      "text": "Stop a busy cdd server being killed: an app or chat that connects stops a server that misses a 2-second ping, so the dev lane restarted 27 times and lost its graph each time",
+      "steps": [
+        {
+          "text": "Read connect.py's ping-and-stop check and the dev lane's log: /ping runs on the event loop and takes the host's project lock, which a chat's first call holds while it makes that project's toolsets, so kills come 3-7 s after each start",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec first: a server making a new project's toolsets answers a ping within 2 s; a server that answers only after the short wait is left running; one that never answers is still stopped",
+          "state": "done"
+        },
+        {
+          "text": "Fix: the ping reads the projects without the lock, and a known project's call skips it; the daemon gives a port holder that missed the 2 s ping a longer wait before stopping it",
+          "state": "done"
+        },
+        {
+          "text": "Change's specs pass (busy_server 5/5, mcp/process/hooks unit 312/312, three heavy specs); whole unit tier running",
+          "state": "in_progress"
+        },
+        {
+          "text": "Committed d94304de7 and reported (Rivet)",
+          "state": "done"
+        },
+        {
+          "text": "After the lead's repin: check on the dev lane that a chat's first call does not get the server restarted",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "c76b932a1f98",
+      "text": "Run the whole unit tier on graph-fixes once the other robots have finished, and fix every example that fails",
+      "steps": [
+        {
+          "text": "Run scripts/test.ps1 -Suite unit and list every failing file: held by the lead until Nova, Gizmo and Sparky commit (first run stopped before any spec ran)",
+          "state": "pending"
+        },
+        {
+          "text": "Run each failing file alone with the budget guard: tell real failures and over-budget-alone examples from ones that only fail under load",
+          "state": "pending"
+        },
+        {
+          "text": "Fix every example that fails alone (real, or over budget alone: make it fast or move it to a heavy spec), leaving Nova's, Gizmo's and Sparky's files alone",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report with SendMessage, naming the files that failed only under load (Rivet); this run also covers d94304de7 of card 737b5b946553",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "be2bc4f1f8c8",
+      "text": "Fix the Story UI Playwright scenarios that fail in a full run: two 'with a chat connected' in guide-work-through-practices, three 'Comment On Ticket' in maintain-tickets, and the bookshop fold scenario timing out",
+      "steps": [
+        {
+          "text": "Ran each alone: all chat scenarios failed waiting for the chat in the picker; the board lists only chats Claude Code records as open (9079f1416), and FakeChat recorded none",
+          "state": "done"
+        },
+        {
+          "text": "Fix: FakeChat records itself in <CLAUDE_CONFIG_DIR>/sessions (the run names the folder); stop() keeps it, close() removes it; guide (2) and Comment On Ticket (4) pass one at a time",
+          "state": "done"
+        },
+        {
+          "text": "Bookshop fold timeout: a real-map scenario left its copied story_tests in the fixture; resetSessions now removes them (first show after a real-map scenario 27.5 s before, 3.4 s after)",
+          "state": "done"
+        },
+        {
+          "text": "Run the whole story-ui project once and fix whatever still fails: waits on the lead's word (machine overloaded)",
+          "state": "pending"
+        },
+        {
+          "text": "Committed da3e64682 (Dash); report sent",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "ee6cc57e175f",
+      "text": "Show a Retry button on every refused Story UI save, not only one refused because the map changed since it was shown",
+      "steps": [
+        {
+          "text": "Read how the page decides when the failure band offers Retry (StoryMapChangedSinceShown) and what retry repeats",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first: a move, rename, create, delete and description edit refused for another reason shows Retry, and Retry reads the map again and repeats the edit (red)",
+          "state": "done"
+        },
+        {
+          "text": "Offer Retry for every refused save (green), keeping the one automatic repeat for StoryMapChangedSinceShown",
+          "state": "done"
+        },
+        {
+          "text": "Run the story-map client specs and tsc",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Dash, card ee6cc57e175f)",
+          "state": "done"
+        }
+      ],
+      "robot": "Dash"
+    },
+    {
+      "id": "c2d99a0ce156",
+      "text": "Make renaming an epic, sub-epic or story in the Story UI save in seconds: write only the renamed heading's line in story-map.md, like moves and deletes do",
+      "steps": [
+        {
+          "text": "Read how moves and deletes write in place (MovedLines, MovedInGraph) and time one epic rename on a copy of the real map",
+          "state": "in_progress"
+        },
+        {
+          "text": "Specs first: a rename changes only the renamed heading's line, keeping its id mark, and the graph takes the new name in place",
+          "state": "pending"
+        },
+        {
+          "text": "Make epic, sub-epic and story rename write only the heading line and update the graph node in place, keeping plain_name",
+          "state": "pending"
+        },
+        {
+          "text": "Run the change's specs and time the epic rename again on the copy of the real map",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks only and report (Nova)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Every rename and description edit (epic, sub-epic, story, increment) shows on the page at once, writes only its own lines, and comes back with the failure band only if refused",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Nova"
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "Make every create and delete in the Story UI show at once, save in about 2 seconds, and land",
+      "steps": [
+        {
+          "text": "Delete and create write only their own lines, with \"Are you sure?\" before a delete (caae10bec, d7beb91b1, f59a3b105)",
+          "state": "done"
+        },
+        {
+          "text": "A deleted node leaves the page the moment \"yes\" is clicked; every create and delete (epic, sub-epic, story, increment, scenario, a story added to or taken off an increment) shows at once",
+          "state": "in_progress"
+        },
+        {
+          "text": "Adding a sub-epic to an epic saves in about 2 s on the real map (time it, cut what else it reads)",
+          "state": "done"
+        },
+        {
+          "text": "An edit lands when story-map.md changed on disk first: read that file into the graph and apply the edit again (e0d739201)",
+          "state": "done"
+        },
+        {
+          "text": "An edit on a node still being added waits for the add's answer and goes out under the node's real identity (no more 'adding-1' not found)",
+          "state": "pending"
+        },
+        {
+          "text": "Make epics draggable again in the Story UI: dragging an epic does nothing today",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "9374603a6c8e",
+      "text": "Make a sub-epic move in the Story UI keep every heading: moving Arrange Swim Lanes under Customize Board deleted two sub-epic trees from story-map.md",
+      "steps": [
+        {
+          "text": "Read what went (git show e937a1501^ vs e937a1501) and the server log's epic.move_before failure: Customize Board Workflow and Work Tickets In Swim Lanes were lost before the logged call, which failed because ep-tmcpl7 was already gone",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced on a copy of the restored map: moving Work Tickets In Swim Lanes (ep-tmcpl7) before its own Arrange Swim Lanes (ep-yikkbj) answered and took 14 headings off the file; Arrange Swim Lanes moved under Customize Board Workflow keeps them all",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: an epic moved before a sub-epic of its own is refused, naming both, and the file stays as it was",
+          "state": "done"
+        },
+        {
+          "text": "StoryNode.move_before refuses a node under the node moved; green, story_map_edits_spec 183/183; copy of the real map keeps every heading",
+          "state": "done"
+        },
+        {
+          "text": "Committed 1905129f6 and reported (Sparky)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "ca5a02099a41",
+      "text": "Treat every Story UI failure the same way, server down included: show Retry and Fix with AI Chat, send it to this chat, and recover on its own once the server is back",
+      "steps": [
+        {
+          "text": "List every way the Story UI can fail: a failed load or two-second read (server down or restarting) shows only Dismiss, no Retry, and stays after the server is back; a save refused because no server answered has Retry but is never repeated by itself; a failure told the chat once is never sent again in the page's life, so a later server-down never reaches the chat; the Story UI makes no window-sync call of its own (its two-second read keeps it current)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a server-down load and read show Retry and Fix with AI Chat, go to the chat, and clear by themselves once the server answers; a save refused while the server was down is saved by itself once it answers; a server-down met again after recovering is sent to the chat again",
+          "state": "done"
+        },
+        {
+          "text": "One failure path for every failure (the band and StoryMapApi.post's resend from c4942323f); green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt): 5084708dd",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "a3080f5741ea",
+      "text": "Show a node dropped into a folded epic or sub-epic in the Story UI: unfold the lane it lands in, so a move never looks like the content was deleted",
+      "steps": [
+        {
+          "text": "Find how a node lands in a folded lane: a page drop or add always lands in a lane that is drawn, so it comes from the map changing under the fold (a tool's move, as d9d0a4a6c's, or another page's edit read every two seconds)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a folded sub-epic or epic that gains a sub-epic or story on the map's next answer unfolds, with its folded lanes above it; a folded lane shows how many sub-epics and stories it holds",
+          "state": "in_progress"
+        },
+        {
+          "text": "Unfold each folded lane that gains a node, and say what a folded lane holds (EpicOnPage, the same words Delete asks with); green, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "e6a161f30471",
+      "text": "Let an epic or sub-epic be dragged into another epic in the Story UI, including an epic with no sub-epics yet such as Customize Board, so it becomes a sub-epic there",
+      "steps": [
+        {
+          "text": "Reproduce: an epic drags only among top epics (EPIC_LIST_KEY), a lane holds no drop place inside it, a sub-epic dropped last in another epic sends nothing (moveInto finds no next), and epic.move_before refuses Epic vs SubEpic and cannot name a parent with no sub-epics",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: epic.move_under(parent) puts an epic or sub-epic last among parent's sub-epics, its lines moved with every heading and id kept, levels shifted; refuses a parent under itself and leaves the file",
+          "state": "in_progress"
+        },
+        {
+          "text": "Client spec red: an epic or sub-epic dropped on a lane's drop-inside place, empty or not, shows there at once as its last sub-epic with its children, and sends one epic.move_under naming the new parent",
+          "state": "pending"
+        },
+        {
+          "text": "Fix page (drop-inside place, one move) and tool (Epic.move_under, MovedLines.moved_under, OpenedStoryMap.save_moved_under), reinstall for the generated client; green, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Zip)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Zip"
+    },
+    {
+      "id": "7e1e129df9bd",
+      "text": "Show a sub-epic move in the Story UI the moment it is dropped, with all its children, and keep it there while the save runs; today the page only shows the move once the save answers",
+      "steps": [
+        {
+          "text": "Read how a dropped sub-epic is drawn while its save runs (held drops, Bolt's f01a9af94 layout) and find why the page waits for the save",
+          "state": "in_progress"
+        },
+        {
+          "text": "Client spec red: a sub-epic dropped before another (same holder and nested) shows at its new place with its stories before the save answers",
+          "state": "pending"
+        },
+        {
+          "text": "Fix; green, all client specs, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Check on a real page (moves e2e or a probe against the board) that the sub-epic moves the moment it is dropped",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report with SendMessage (Sparky)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    }
+  ]
+}

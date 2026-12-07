@@ -1,0 +1,33 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T05:34:06.517069+00:00",
+  "prompts": [
+    {
+      "id": "99bbe137fbac",
+      "text": "Keep Story UI folds after a refresh on the real story map: folded nodes come back expanded",
+      "steps": [
+        {
+          "text": "Reproduce: not reproduced. On the dev lane (9778) in the browser pane, the stored folds (143 ids) came back after a refresh, and Expand All, folding an epic, Collapse every sub-epic, then refreshing gave the same 134 folded and 16 open before and after",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first that fails for the cause found: no failing cause found, so no client spec and no code change",
+          "state": "done"
+        },
+        {
+          "text": "Fix: nothing to fix without a reproduction; the person may have refreshed a page from before the lane's 00:19 Story UI build, which has the fold code",
+          "state": "done"
+        },
+        {
+          "text": "Real-refresh Playwright scenario on a copy of the real map: collapse every sub-epic, wait, refresh: passes (44 s); the bookshop scenario passes",
+          "state": "done"
+        },
+        {
+          "text": "Committed the real-map scenario 3e1b7a0 (Dash); report sent",
+          "state": "done"
+        }
+      ],
+      "robot": "Dash"
+    }
+  ]
+}

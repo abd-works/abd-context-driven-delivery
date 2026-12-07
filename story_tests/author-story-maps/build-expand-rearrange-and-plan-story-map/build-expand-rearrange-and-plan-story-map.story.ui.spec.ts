@@ -119,8 +119,8 @@ async function drag(page: Page, from: Locator, onto: Locator, whileHeld: () => v
   const end = (await onto.boundingBox())!
   await page.mouse.move(end.x + 6, end.y + Math.min(end.height / 2, 20), { steps: DRAG_STEPS })
   await page.mouse.move(end.x + 4, end.y + Math.min(end.height / 2, 20), { steps: 2 })
-  await page.mouse.up()
   whileHeld()
+  await page.mouse.up()
 }
 
 // Drop a story card on an increment's name bar, which takes the story into that increment.
@@ -191,7 +191,6 @@ test.describe('Rearrange Map Nodes By Dragging', () => {
     })
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
-})
 
   // A move made after another edit changed the file since the page showed it keeps both: the move names its nodes by
   // identity. When the other edit lands inside the move's own call, the move is refused as changed since it was shown,
@@ -209,6 +208,7 @@ test.describe('Rearrange Map Nodes By Dragging', () => {
     await step(page, 'And the story map file still holds Gift Wrap Order', () => expect(storiesInFile()).toContain('Gift Wrap Order'))
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
+})
 
 test.describe('Assign Stories To Increments', () => {
   test.setTimeout(SCENARIO_MILLISECONDS)

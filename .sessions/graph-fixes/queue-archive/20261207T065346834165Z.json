@@ -1,0 +1,30 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:53:46.834165+00:00",
+  "prompts": [
+    {
+      "id": "a3080f5741ea",
+      "text": "Show a node dropped into a folded epic or sub-epic in the Story UI: unfold the lane it lands in, so a move never looks like the content was deleted",
+      "steps": [
+        {
+          "text": "Find how a node lands in a folded lane: a page drop or add always lands in a lane that is drawn, so it comes from the map changing under the fold (a tool's move, as d9d0a4a6c's, or another page's edit read every two seconds)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a folded sub-epic or epic that gains a sub-epic or story on the map's next answer unfolds, with its folded lanes above it; a folded lane shows how many sub-epics and stories it holds",
+          "state": "done"
+        },
+        {
+          "text": "Unfold each folded lane that gains a node, and say what a folded lane holds (EpicOnPage, the same words Delete asks with); green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt): e0779acc4",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    }
+  ]
+}

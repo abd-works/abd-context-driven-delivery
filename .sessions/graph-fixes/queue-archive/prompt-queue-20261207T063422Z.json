@@ -1,0 +1,115 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "Make every create and delete in the Story UI show at once, save in about 2 seconds, and land",
+      "steps": [
+        {
+          "text": "Delete and create write only their own lines, with \"Are you sure?\" before a delete (caae10bec, d7beb91b1, f59a3b105)",
+          "state": "done"
+        },
+        {
+          "text": "A deleted node leaves the page the moment \"yes\" is clicked; every create and delete (epic, sub-epic, story, increment, scenario, a story added to or taken off an increment) shows at once",
+          "state": "in_progress"
+        },
+        {
+          "text": "Adding a sub-epic to an epic saves in about 2 s on the real map (time it, cut what else it reads)",
+          "state": "done"
+        },
+        {
+          "text": "An edit lands when story-map.md changed on disk first: read that file into the graph and apply the edit again (e0d739201)",
+          "state": "done"
+        },
+        {
+          "text": "An edit on a node still being added waits for the add's answer and goes out under the node's real identity (no more 'adding-1' not found)",
+          "state": "pending"
+        },
+        {
+          "text": "Make epics draggable again in the Story UI: dragging an epic does nothing today",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "747b3110d154",
+      "text": "Give every sub-epic lane in the Story UI the same controls as an epic's, including a sub-epic that holds sub-epics: fold and unfold, edit notes, and the rest",
+      "steps": [
+        {
+          "text": "Read which controls an epic lane has (fold, notes, rename, add, delete, drag) and which a sub-epic lane, nested or not, is missing: found + on a nested sub-epic adds under the top epic, no + at the head of a nested row, expand opens only its own stories; the sub-epic lane is a copy of the epic lane's code",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a sub-epic holding sub-epics folds and unfolds, and its notes, rename, + SubEpic (adds under it, not the top epic), expand and delete work like an epic's",
+          "state": "done"
+        },
+        {
+          "text": "One lane component for epic and sub-epic lanes (EpicOnPage finds the epic holding a lane); green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Interruption: a sub-epic holding sub-epics shows no lane of its own (dev-lane screenshot, Work Tickets In Swim Lanes): a drag moved only its id in the epic's flat list, leaving its sub-epics behind; spec red, then sub-epics laid out and dragged in the list of the epic holding them",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt): f01a9af94",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "9374603a6c8e",
+      "text": "Make a sub-epic move in the Story UI keep every heading: moving Arrange Swim Lanes under Customize Board deleted two sub-epic trees from story-map.md",
+      "steps": [
+        {
+          "text": "Read what went (git show e937a1501^ vs e937a1501) and the server log's epic.move_before failure; find the edits that lost lines",
+          "state": "in_progress"
+        },
+        {
+          "text": "Reproduce on a copy of the map: move Arrange Swim Lanes under Customize Board Workflow the way the page sends it",
+          "state": "pending"
+        },
+        {
+          "text": "Python spec red: the move keeps every heading and id the map held, or refuses with a named failure and leaves the file as it was",
+          "state": "pending"
+        },
+        {
+          "text": "Fix epic.move_before / MovedLines; green; run story_map_edits and moved_lines specs",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Sparky)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "ca5a02099a41",
+      "text": "Treat every Story UI failure the same way, server down included: show Retry and Fix with AI Chat, send it to this chat, and recover on its own once the server is back",
+      "steps": [
+        {
+          "text": "List every way the Story UI can fail (load, server down or restarting, window sync, each save) and which today show no Retry, no Fix with AI Chat, or never reach the chat",
+          "state": "pending"
+        },
+        {
+          "text": "Client spec red: a server-down failure on load and on window sync shows the band with Retry and Fix with AI Chat, goes to the chat once delivered, and reloads by itself once the server answers",
+          "state": "pending"
+        },
+        {
+          "text": "One failure path for every failure (the band and StoryMapApi.post's resend from c4942323f); green, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    }
+  ]
+}

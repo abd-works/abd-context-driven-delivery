@@ -1,0 +1,138 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "One edit path for every Story UI edit (add, delete, move, rename, description, any node): show it on the page at once, then save; a refused save goes to this chat to fix the code",
+      "steps": [
+        {
+          "text": "Read the per-kind edit holders, Bolt's failure path (5084708dd) and Sparky's findings",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: every edit shows at once, stays while the map is read again, put back only when refused (24 examples, 10 red)",
+          "state": "done"
+        },
+        {
+          "text": "One path: StoryMapClient.edited + story-map-shown-edits.ts; per-kind copies and held drops removed; 221/221, tsc clean (054b40092)",
+          "state": "done"
+        },
+        {
+          "text": "Zip's finding: a drop where the node already is moved it last (insertBeforeId, moveInto); 3 specs red, fixed, 229/229, tsc clean (6abdf5abf)",
+          "state": "done"
+        },
+        {
+          "text": "epic.move_under through the one path: Zip's EpicOnPage.moveUnder uses edited + movedUnder (38c193217)",
+          "state": "done"
+        },
+        {
+          "text": "Real page check: Playwright build-expand-rearrange folder and type-map-node-names (running); report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "e6a161f30471",
+      "text": "Let an epic or sub-epic be dragged into another epic in the Story UI, including an epic with no sub-epics yet such as Customize Board, so it becomes a sub-epic there",
+      "steps": [
+        {
+          "text": "Reproduce: an epic drags only among top epics (EPIC_LIST_KEY), a lane holds no drop place inside it, a sub-epic dropped last in another epic sends nothing (moveInto finds no next), and epic.move_before refuses Epic vs SubEpic and cannot name a parent with no sub-epics",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: epic.move_under(parent) puts an epic or sub-epic last among parent's sub-epics, its lines moved with every heading and id kept, levels shifted; refuses a parent under itself and leaves the file",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: an epic or sub-epic dropped on a lane's drop-inside place, empty or not, shows there at once as its last sub-epic with its children, and sends one epic.move_under naming the new parent",
+          "state": "done"
+        },
+        {
+          "text": "Fix page (drop-inside place, one move) and tool (Epic.move_under, MovedLines.moved_under, OpenedStoryMap.save_moved_under), reinstall for the generated client; green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Zip)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Zip"
+    },
+    {
+      "id": "d18804959547",
+      "text": "A deliberate edit and load strategy for the Story UI: rules and violations are read once with the graph and never run again unless the person asks; each edit reads and writes only the exact text it changes, never whole files or the files related to them",
+      "steps": [
+        {
+          "text": "Write the strategy down (load once; edit = exact text out, exact node in the graph; no rules; graph.json written later), with every place today's save and open break it, in .sessions/graph-fixes/story-ui-edit-strategy.md",
+          "state": "in_progress"
+        },
+        {
+          "text": "Load: an open holds the saved graph with its rule results and runs no rules; a changed story file is read alone, never with its related files",
+          "state": "pending"
+        },
+        {
+          "text": "Edit: every edit kind writes only its own lines and changes only its own node in the graph (Nova's in-place add finished, then remove, increments, scenarios); no file read back, no rules",
+          "state": "pending"
+        },
+        {
+          "text": "Write graph.json after the edit answers, not as part of it; rules run again only when the person asks (validate)",
+          "state": "pending"
+        },
+        {
+          "text": "Time every kind against before.txt; commit, push, repin, open the Story UI",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "4e8b08c5fa71",
+      "text": "Keep two sibling nodes with the same name on the story map as two nodes in the knowledge graph, so a save never refuses or drops one (two sub-epics named \"ew\" under Customize Board refuse every save now)",
+      "steps": [
+        {
+          "text": "Reproduce on a copy of the real map: two sibling sub-epics named \"ew\" (ep-tbxf9g, ep-5wq3eq) get one graph id and every whole save refuses.",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: two sibling epics, sub-epics or stories with one name read as two nodes, each by its own id mark; a save keeps both.",
+          "state": "done"
+        },
+        {
+          "text": "Fix the stories reading so a node's graph identity comes from its id mark, not its name; green.",
+          "state": "done"
+        },
+        {
+          "text": "Check the real map saves again with both \"ew\" sub-epics kept; commit own hunks and report (Sparky) - 92cb790e3",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e5a31b3c0cc7",
+      "text": "Open the Story UI after a repin from the saved graph, reading again only the story practice's own files that changed (story map, thin slice, story tests), never the code a repin brings",
+      "steps": [
+        {
+          "text": "Find why a reload reads code: the story map tools made the whole graph current, reading every changed file of every practice",
+          "state": "done"
+        },
+        {
+          "text": "Spec red, then fix: the story map makes current only the stories practice (current_of); 38/38, related specs green (95cabf376, pushed, repinned)",
+          "state": "done"
+        },
+        {
+          "text": "A warm open still takes over 10 s: find what it spends that on and cut it",
+          "state": "in_progress"
+        },
+        {
+          "text": "Time a reload after a code-only repin on the real map; mark done (lead)",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

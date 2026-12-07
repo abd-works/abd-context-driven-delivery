@@ -1,0 +1,142 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "One edit path for every Story UI edit (add, delete, move, rename, description, any node): show it on the page at once, then save; a refused save goes to this chat to fix the code",
+      "steps": [
+        {
+          "text": "Read the client's per-kind edit holders (removing, naming, describing, delivering, incrementsMoving, adding) and Bolt's failure path (5084708dd), and Sparky's findings on the sub-epic move",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: every edit (rename, description, delete, move before, drop last in a list, add, story into an increment) shows on the page at once, stays while the map is read again, and is put back only when refused (24 examples, 10 red)",
+          "state": "done"
+        },
+        {
+          "text": "One path: StoryMapClient.edited + story-map-shown-edits.ts; every node edit through it; per-kind copies and the page's held drops removed; green 221/221, tsc clean (054b40092)",
+          "state": "done"
+        },
+        {
+          "text": "Real page check: Playwright add-remove-and-rename and build-expand-rearrange on the one path (running); fix what it finds",
+          "state": "in_progress"
+        },
+        {
+          "text": "epic.move_under (Zip): a drop into an empty list goes through map.edited with movedUnder once Zip's generated client has moveUnder",
+          "state": "pending"
+        },
+        {
+          "text": "A new scenario on a story map lands in the story's scenarios file in place (uncommitted start in opened_story_map._scenario_added; falls back to a whole save because the scenarios file reads a 'Stories' epic with no identity)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "a3080f5741ea",
+      "text": "Show a node dropped into a folded epic or sub-epic in the Story UI: unfold the lane it lands in, so a move never looks like the content was deleted",
+      "steps": [
+        {
+          "text": "Find how a node lands in a folded lane: a page drop or add always lands in a lane that is drawn, so it comes from the map changing under the fold (a tool's move, as d9d0a4a6c's, or another page's edit read every two seconds)",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a folded sub-epic or epic that gains a sub-epic or story on the map's next answer unfolds, with its folded lanes above it; a folded lane shows how many sub-epics and stories it holds",
+          "state": "done"
+        },
+        {
+          "text": "Unfold each folded lane that gains a node, and say what a folded lane holds (EpicOnPage, the same words Delete asks with); green, tsc clean",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt): e0779acc4",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e6a161f30471",
+      "text": "Let an epic or sub-epic be dragged into another epic in the Story UI, including an epic with no sub-epics yet such as Customize Board, so it becomes a sub-epic there",
+      "steps": [
+        {
+          "text": "Reproduce: an epic drags only among top epics (EPIC_LIST_KEY), a lane holds no drop place inside it, a sub-epic dropped last in another epic sends nothing (moveInto finds no next), and epic.move_before refuses Epic vs SubEpic and cannot name a parent with no sub-epics",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: epic.move_under(parent) puts an epic or sub-epic last among parent's sub-epics, its lines moved with every heading and id kept, levels shifted; refuses a parent under itself and leaves the file",
+          "state": "in_progress"
+        },
+        {
+          "text": "Client spec red: an epic or sub-epic dropped on a lane's drop-inside place, empty or not, shows there at once as its last sub-epic with its children, and sends one epic.move_under naming the new parent",
+          "state": "pending"
+        },
+        {
+          "text": "Fix page (drop-inside place, one move) and tool (Epic.move_under, MovedLines.moved_under, OpenedStoryMap.save_moved_under), reinstall for the generated client; green, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Zip)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Zip"
+    },
+    {
+      "id": "d18804959547",
+      "text": "Make every Story UI save finish in about 2 seconds on the real map: time each kind and remove the whole-file and whole-graph reads that make them slow",
+      "steps": [
+        {
+          "text": "Bring graph-fixes up to date (origin) and check what Gizmo left in opened_story_map._scenario_added",
+          "state": "in_progress"
+        },
+        {
+          "text": "Time every save kind on a copy of the real map (rename, description, move, add, remove of epic, sub-epic, story, increment; story added to or taken off an increment; new scenario and scenario edits) and list the ones over about 2 s with where the time goes",
+          "state": "pending"
+        },
+        {
+          "text": "New scenario: spec red (no whole save, no whole-graph read), then write only its lines and take it in place; green",
+          "state": "pending"
+        },
+        {
+          "text": "Each other slow kind in turn: spec red, cut the whole-file or whole-graph read, green; commit each kind as it works",
+          "state": "pending"
+        },
+        {
+          "text": "Cut the common cost every save still pays (drawing, read back, shown map) toward about 2 s",
+          "state": "pending"
+        },
+        {
+          "text": "Time every kind again, run story_map_edits_spec and the other changed specs, commit own hunks, report before/after per kind (Nova)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Nova"
+    },
+    {
+      "id": "0df98913ad37",
+      "text": "Open the Story UI after a repin from the saved graph, reading again only the story practice's own files that changed (story map, thin slice, story tests), never the code a repin brings",
+      "steps": [
+        {
+          "text": "Time a Story UI reload after a repin that changed only code (Python, TypeScript) on a copy of this repository; list every file the show reads again and every rule it runs",
+          "state": "pending"
+        },
+        {
+          "text": "Spec red: a show after code-only changes reads no file again and saves no graph; a changed story-map.md or thin-slice.md is read again alone",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the show so it refreshes only the files of the practice it draws; code files are read when a code view or validate asks for them; green",
+          "state": "pending"
+        },
+        {
+          "text": "Time again; commit own hunks and report (Dash)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Dash"
+    }
+  ]
+}

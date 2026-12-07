@@ -1,0 +1,33 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:30:21.304949+00:00",
+  "prompts": [
+    {
+      "id": "e83bf1054ebc",
+      "text": "Run the whole unit tier on graph-fixes once the other robots have finished, and fix every example that fails",
+      "steps": [
+        {
+          "text": "Run the unit tier in the background as a baseline and list every failing file and example",
+          "state": "in_progress"
+        },
+        {
+          "text": "Run each failing file alone to separate real failures and over-budget examples from load-only ones",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each failure outside other robots' files (make fast or move to heavy spec); list failures in their files with cause",
+          "state": "pending"
+        },
+        {
+          "text": "Commit only my own hunks (no push, no repin) and report",
+          "state": "pending"
+        },
+        {
+          "text": "After the lead says others committed, run the unit tier once more and fix what fails",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}

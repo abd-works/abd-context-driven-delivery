@@ -712,6 +712,10 @@ Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "view story map / ux
 
 # (E) Customize Board <!-- id:ep-2oi2yp -->
 
+## (E) ew <!-- id:ep-tbxf9g -->
+
+## (E) ew <!-- id:ep-5wq3eq -->
+
 # (E) Move Work Forward From Chat Bar <!-- id:ep-5nojoi -->
 
 The Chat Bar is the line above the chat prompt for the one session the chat works in, so where the board says ticket it says session (CDR `harness/chat-ui/.context/cdr/0001-stage-strip-band.md`). Its scenarios are under `story_tests/move-work-forward-from-chat-bar/`; the mod's plugin tests (`claude plugin test`) sit beside the code they test in `harness/chat-ui/pane/hooks/`. The stubbed story tests that played the scenarios were removed in 8c56ab052.
@@ -1867,6 +1871,8 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 ### (S) Person --> Edit Node In Practice Explorer <!-- id:st-6081iw -->
 
 ### (S) Person --> Edit Stories Graph In Practice Explorer <!-- id:st-taaji9 -->
+
+### (S) Person --> Edit Story Map In Practice Explorer <!-- id:st-xhp5g6 -->
 
 ### (S) Person --> Edit DDD Node In Practice Explorer <!-- id:st-40ry1d -->
 

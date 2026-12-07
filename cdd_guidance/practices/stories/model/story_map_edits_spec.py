@@ -270,6 +270,16 @@ def _snapshot_project() -> StoryMapProject:
     return project
 
 
+def _scenarios_snapshot_project() -> StoryMapProject:
+    """The snapshot project with the chat bar's scenarios file beside it, given identities once; scenarios_given keeps
+    that file as that left it."""
+    project = _snapshot_project()
+    project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+    project.call("story-map.give_identities", file=SCENARIO_FILE)
+    project.scenarios_given = project.text(SCENARIO_FILE)
+    return project
+
+
 def _scenario_project() -> tuple[StoryMapProject, str, dict, dict]:
     """A project holding the chat bar's scenario file: the project, the file as written, the map shown from it, and its
     Refactor Story UI App To Web Domain Access story."""
@@ -1621,6 +1631,77 @@ with description("a story map edited through its tools") as self:
                 _again(self.removing)
                 removed, added = _changed(self.described_slice, self.project.text(THIN_SLICE_FILE))
                 expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
+
+        # Card d18804959547: a scenarios file read by itself sits under a "Stories" epic the file never writes, so it
+        # carries no identity; every edit of the file is still written at its own lines and taken onto the knowledge
+        # graph in place, without reading the files again.
+        with context("with its scenarios file given identities, then a scenario described"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                failing = self.project.named("An install that fails says what failed and how to fix it", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: self.project.call("scenario.edit_description", **failing, description="The install says what failed."))
+
+            with it("should save the description"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the description under the scenario's heading"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["The install says what failed."])))
+
+        with context("with its scenarios file given identities, then a step added to a scenario"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                failing = self.project.named("An install that fails says what failed and how to fix it", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: self.project.call("scenario.new_step", **failing, step_type="then", text="the app status row says what failed"))
+
+            with it("should save the step"):
+                _again(self.adding)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the step's line"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, [line.rstrip() for line in added])).to(equal(([], ["*Then* the app status row says what failed"])))
+
+        with context("with its scenarios file given identities, then a scenario added to a story"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                story = self.project.named("Open Story UI Side Panel From Chat Bar", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: self.project.call("story.new_scenario", **story, name="Closing the side panel keeps the editor ready"))
+
+            with it("should save the scenario"):
+                _again(self.adding)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the scenario's heading, at the level of the story's other scenarios"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["#### Scenario: Closing the side panel keeps the editor ready"])))
+
+        with context("with its scenarios file given identities, then a scenario removed"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                tile = self.project.named("A file of another practice has no story-map editor tile", SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.removing = _failure(lambda: self.project.call("scenario.remove", **tile))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should take out only the scenario's lines"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect(([line for line in removed if line][:1], added)).to(equal((["#### Scenario: A file of another practice has no story-map editor tile"], [])))
 
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):

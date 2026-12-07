@@ -1,0 +1,33 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-07T06:19:33.609377+00:00",
+  "prompts": [
+    {
+      "id": "c76b932a1f98",
+      "text": "Run the whole unit tier on graph-fixes once the other robots have finished, and fix every example that fails",
+      "steps": [
+        {
+          "text": "Wait until Gizmo [359712e8a55f], Sparky [5485de0db479] and Nova [cf622e9af372] have committed (held by the lead)",
+          "state": "pending"
+        },
+        {
+          "text": "Run scripts/test.ps1 -Suite unit and list every failing file",
+          "state": "pending"
+        },
+        {
+          "text": "Run each failing file alone: tell real failures and over-budget examples from ones that fail only under load",
+          "state": "pending"
+        },
+        {
+          "text": "Fix every example that fails alone: make it fast or move it to a heavy spec",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Rivet)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}

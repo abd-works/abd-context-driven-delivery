@@ -565,6 +565,7 @@ section: body
 - *Sync Filters With Practice Explorer And Other Open UIs*
 - *Sync And Filter Across Stories UX And Clean Engineering Practice Views*
 - *Edit Stories Graph In Practice Explorer*
+- *Edit Story Map In Practice Explorer*
 - *Edit Clean Engineering Graph In Practice Explorer*
 - *Edit UX Node In Practice Explorer*
 - *Add Comment To Node Or Edge In Any Window*

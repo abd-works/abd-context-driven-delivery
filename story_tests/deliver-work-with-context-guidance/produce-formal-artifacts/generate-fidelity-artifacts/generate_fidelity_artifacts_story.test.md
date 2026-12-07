@@ -44,7 +44,7 @@ Story map: [Generate Fidelity Artifacts](../../../../.context/story-map.md#e-gen
 | ++.context/empty.md++ | nothing |
 | ++../outside/story-map.md++ | a story map in a folder beside the project |
 
-## Story: Generate Fidelity Artifact <!-- id:st-jmvgla -->
+## Story: enG <!-- id:st-jmvgla -->
 
 ### Evidence
 

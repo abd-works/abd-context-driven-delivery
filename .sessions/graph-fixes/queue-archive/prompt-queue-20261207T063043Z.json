@@ -1,0 +1,145 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "359712e8a55f",
+      "text": "Make every create and delete in the Story UI show at once, save in about 2 seconds, and land",
+      "steps": [
+        {
+          "text": "Delete and create write only their own lines, with \"Are you sure?\" before a delete (caae10bec, d7beb91b1, f59a3b105)",
+          "state": "done"
+        },
+        {
+          "text": "A deleted node leaves the page the moment \"yes\" is clicked; every create and delete (epic, sub-epic, story, increment, scenario, a story added to or taken off an increment) shows at once",
+          "state": "in_progress"
+        },
+        {
+          "text": "Adding a sub-epic to an epic saves in about 2 s on the real map (time it, cut what else it reads)",
+          "state": "done"
+        },
+        {
+          "text": "An edit lands when story-map.md changed on disk first: read that file into the graph and apply the edit again (e0d739201)",
+          "state": "done"
+        },
+        {
+          "text": "An edit on a node still being added waits for the add's answer and goes out under the node's real identity (no more 'adding-1' not found)",
+          "state": "pending"
+        },
+        {
+          "text": "Make epics draggable again in the Story UI: dragging an epic does nothing today",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "5620658abf2e",
+      "text": "Make the Story UI load in seconds after any cdd server restart, repin included: load the saved graph.json as it is, with its rule results, and read again only files whose content changed on disk",
+      "steps": [
+        {
+          "text": "Timed the first show after a repin on a copy of this repository: 59.6 s (saved graph read twice 6.4 s, code fingerprint 1.4 s, every rule run again 45.3 s, map shown 0.2 s)",
+          "state": "done"
+        },
+        {
+          "text": "Found the causes: the graph key held a code fingerprint, so a repin ran every rule again (_check_again); holding the saved graph also placed every explorer tree (4.1 s)",
+          "state": "done"
+        },
+        {
+          "text": "Specs red then green: a graph saved before a repin runs no build and refreshes only a changed file; a held graph places no tree until asked",
+          "state": "done"
+        },
+        {
+          "text": "Removed the code key and the rules re-run (e03e58649); trees placed when first read (e8a816d3b); first show now 7.5 s; graph unit specs 835/835, restart heavy 11/11",
+          "state": "done"
+        },
+        {
+          "text": "Committed own hunks and reported (Dash, card 5620658abf2e)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "5485de0db479",
+      "text": "Send every refused Story UI save to the chat to fix, even while the cdd server restarts, with a Fix with AI Chat button on the failure band",
+      "steps": [
+        {
+          "text": "Client spec red: a call refused with ServerStopping, ToolCallStopped, 503 or no answer is sent again once the server is back (StoryMapApi.post): the chat's failure sends until delivered, the page's edits for a restart's length",
+          "state": "done"
+        },
+        {
+          "text": "A failure the chat was not told is not marked told (so it goes again), and the fix watch starts only once the chat has it",
+          "state": "done"
+        },
+        {
+          "text": "Every refused save goes to the chat with the call that failed (tool path, node, arguments): check the context and spec it",
+          "state": "done"
+        },
+        {
+          "text": "Fix with AI Chat button beside Retry and Dismiss on the failure band: sends the shown failure again and says it was sent",
+          "state": "done"
+        },
+        {
+          "text": "Green (165/165), tsc clean, only my hunks committed in c4942323f; report (Sparky)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "cf622e9af372",
+      "text": "Make an increment's description edit in the Story UI save in seconds: write only its lines in thin-slice.md and update the graph in place",
+      "steps": [
+        {
+          "text": "Time an increment description edit on a copy of the real map",
+          "state": "done"
+        },
+        {
+          "text": "Python spec red: only the increment's lines in thin-slice.md change, no story file read again",
+          "state": "done"
+        },
+        {
+          "text": "Write the lines in place, graph node in place (read only the thin slice again if needed, as Sparky's increment move 7a5670c98); green",
+          "state": "done"
+        },
+        {
+          "text": "Time again, commit own hunks, report (Nova)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    },
+    {
+      "id": "747b3110d154",
+      "text": "Give every sub-epic lane in the Story UI the same controls as an epic's, including a sub-epic that holds sub-epics: fold and unfold, edit notes, and the rest",
+      "steps": [
+        {
+          "text": "Read which controls an epic lane has (fold, notes, rename, add, delete, drag) and which a sub-epic lane, nested or not, is missing: found + on a nested sub-epic adds under the top epic, no + at the head of a nested row, expand opens only its own stories; the sub-epic lane is a copy of the epic lane's code",
+          "state": "done"
+        },
+        {
+          "text": "Client spec red: a sub-epic holding sub-epics folds and unfolds, and its notes, rename, + SubEpic (adds under it, not the top epic), expand and delete work like an epic's",
+          "state": "done"
+        },
+        {
+          "text": "One lane component for epic and sub-epic lanes (EpicOnPage finds the epic holding a lane); green, tsc clean",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and report (Bolt)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] A sub-epic that holds sub-epics shows no header of its own: its sub-epics (Arrange Swim Lanes, Deliver Swim Lane Work On Its Branch) sit in the second row under an empty space where its lane should be",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    }
+  ]
+}

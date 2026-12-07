@@ -1,0 +1,82 @@
+diff --git a/space/session/session_spec.py b/space/session/session_spec.py
+index 9c91f315e..7c1598f58 100644
+--- a/space/session/session_spec.py
++++ b/space/session/session_spec.py
+@@ -33,7 +33,6 @@ from tools.prompt_queue.prompt_queue import PromptQueue
+ from space.repo.repo import Repo
+ from space.session import Session, Sessions
+ from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
+-from space.session.practices.practice_session_output import LastFormatLeftOut
+ from harness.agent_tools.chat_pointer import ChatPointer
+ from space.session.session_log import LogLine, LoopNotFoundError
+ from space.session.open_sessions import SessionNameRequiredError
+@@ -1733,6 +1732,30 @@ with description("a session's guidance selection") as self:
+             selected = self.session.guidance
+             expect([(format.label, format.formats) for format in selected.formats if format.label == "canvas"]).to(equal([("canvas", ["claude_design"])]))
+ 
++    # Reported 2026-12-07 (#146): with every practice switched off the chat bar covers every fidelity, and pressing the
++    # code chip off was refused because the UX mockup writes only html. Every press of a chip switches it, and each
++    # fidelity whose formats cannot follow keeps them.
++    with context("that has every practice switched off and the code chip pressed on and off"):
++        with before.each:
++            self.session.guidance.select(None, [], None)
++            self.session.toggle_guidance("format", "code")
++            self.selected = self.session.toggle_guidance("format", "code")
++
++        with it("should turn the code chip off"):
++            expect({group.label: group.is_chosen for group in self.selected.formats}["code"]).to(equal(False))
++
++        with it("should keep html chosen for the UX mockup, its only format"):
++            expect(Sessions(self.repo).current().practice("ux").guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
++
++        with it("should leave code out of the DDD model, which has markdown chosen beside it"):
++            expect(Sessions(self.repo).current().practice("ddd").guidance.fidelities.entries["model"].session_output.chosen_formats).to(equal(["markdown"]))
++
++        with it("should still switch a stage pressed next"):
++            expect([stage.name for stage in self.session.toggle_guidance("stage", "discovery").stages if stage.is_selected]).to(equal(["discovery"]))
++
++        with it("should still switch a practice pressed next"):
++            expect([practice.key for practice in self.session.toggle_guidance("practice", "ux").practices if practice.is_selected]).to(equal(["ux"]))
++
+     with context("that has Discovery and Stories selected"):
+         with before.each:
+             self.session.guidance.select(["discovery"], ["stories"], None)
+@@ -1796,19 +1819,30 @@ with description("a session's guidance selection") as self:
+             with it("should refuse it, naming the parts"):
+                 expect(lambda: self.session.toggle_guidance("colour", "red")).to(raise_error(UnknownSelectionPart))
+ 
+-        # Reported 2026-11-26 (pip-4): pressing the only lit chip off wrote the story map no format at all, which
+-        # choose_format refuses, so a fidelity always writes in at least one format whichever control is pressed.
++        # Reported 2026-11-26 (pip-4): pressing the only lit chip off wrote the story map no format at all. Reported
++        # 2026-12-07 (#146): refusing the press instead left the chip stuck, so the chip switches and a fidelity whose
++        # only format is in the group keeps it, writing in at least one format whichever control is pressed.
+         with context("that has the story map's only chosen format pressed off"):
+-            with it("should refuse it, naming the format left"):
+-                expect(lambda: self.session.toggle_guidance("format", "markdown")).to(raise_error(LastFormatLeftOut, contain("markdown is the only format chosen for story_map")))
++            with before.each:
++                self.session.toggle_guidance("format", "markdown")
++
++            with it("should turn the markdown chip off"):
++                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
++                expect(chips["markdown"]).to(equal(False))
+ 
+             with it("should keep markdown chosen for the story map"):
+-                try:
+-                    self.session.toggle_guidance("format", "markdown")
+-                except LastFormatLeftOut:
+-                    pass
+                 expect(Sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+ 
++            with it("should turn it on again at the next press"):
++                chips = {group.label: group.is_chosen for group in self.session.toggle_guidance("format", "markdown").formats}
++                expect(chips["markdown"]).to(equal(True))
++
++        # A practice switched off is not worked on, so a chip pressed for the practices selected leaves its formats alone.
++        with context("that has the diagram chip pressed on"):
++            with it("should leave the formats of a practice switched off as they were"):
++                self.session.toggle_guidance("format", "diagram")
++                expect(Sessions(self.repo).current().practice("ddd").guidance.fidelities.entries["bounded_context"].session_output.chosen_formats).to(equal(["markdown"]))
++
+         # Reported 2026-11-26 (pip-2): a name no chip, practice or stage has changed nothing, yet raised the version and
+         # answered as if the press landed.
+         with context("that has a name pressed that no chip, practice or stage has"):
