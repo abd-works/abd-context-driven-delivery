@@ -478,8 +478,9 @@ class OpenedStoryMap:
         """Refuse the edit when the session's knowledge graph does not read the file, once written, as holding the
         nodes of the map edited for it."""
         edited = self._story_map
-        if self._nodes_held(self.shown()) != self._nodes_held(edited):
-            raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back")
+        read, kept = self._nodes_held(self.shown()), self._nodes_held(edited)
+        if read != kept:
+            raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
 
     def _give_unsaved_identities(self, shown: StoryMap) -> bool:
         """Give each part of the map shown that its file writes with no identity one, without saving it: the identity
@@ -537,6 +538,15 @@ def _files_of(node: Node, reading) -> list[str]:
     place, such as the drawing beside a story map, and each scenarios file that writes it under a heading of its own."""
     own = [node.source.file] if node.source is not None and node.source.file else []
     return [*own, *(place.file for place in [*node.other_places, *reading.headings_of(node)] if place.file)]
+
+
+def _first_difference(read: list[tuple], kept: list[tuple]) -> str:
+    """Where the nodes read back from a file first part from the nodes the edit holds, as the chat told of the refusal
+    needs it to find the cause: the node at that place in each, or which list ends first."""
+    for place, (read_node, kept_node) in enumerate(zip(read, kept)):
+        if read_node != kept_node:
+            return f"node {place + 1} reads back as {read_node} where the edit holds {kept_node}"
+    return f"it reads back {len(read)} nodes where the edit holds {len(kept)}"
 
 
 def _headed_parts(story_map: StoryMap) -> int:
