@@ -23,6 +23,7 @@ from cdd_guidance.actions.render.render import BoardAddressRefused, BoardNotKept
 from cdd_guidance.actions.render.rendered_canvas import CanvasFileNotRendered
 from cdd_guidance.actions.render.rendered_code import RenderHasNoDeclaredPlace
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
+from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT, CanvasGraph
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap
 from harness.design_canvas.versions import CanvasVersions, PublishedVersion
@@ -1592,3 +1593,36 @@ with description("A comment on a published design canvas, after the scenarios fi
 
     with it("should name a step added above it at its own line"):
         expect(self.answer("Given the Customer is signed in")).to(contain(f"change {_CANVAS_STORY_FILE}#L5"))
+
+
+# Exploratory testing, wren-06b: the published canvas shows a step in the words it was published with, so a comment's
+# anchor carries them; once the step was reworded and the graph read the file again, those words named nothing and the
+# comment was refused.
+with description("A comment on a published design canvas quoting a step reworded since it was published") as self:
+    with before.all:
+        self.project = _canvas_project()
+        self.action = Render().for_call(ToolCall({}, self.project.root))
+        self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+            {"board": _CANVAS_LINK, "anchor": anchor}).instructions
+        self.answer("List every book")
+        published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
+        published.write_text(self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script()), encoding="utf-8")
+        scenarios = self.project.root / _CANVAS_STORY_FILE
+        scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
+            "# Story: Browse Book List\n", "# Story: Browse Book List\n\nThe books a customer can browse.\n").replace(
+            "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
+        self.text = self.answer("When the Customer opens the book list")
+
+    with after.all:
+        self.project.close()
+
+    with it("should name the step as it is worded now, at the line that holds it now"):
+        expect(self.text).to(contain(
+            "Step 'When the Customer browses the shelf' of scenario 'List every book'", f"change {_CANVAS_STORY_FILE}#L8"))
+
+    with it("should say the step was reworded since the canvas was published"):
+        expect(self.text).to(contain(
+            "The canvas shows 'When the Customer opens the book list'", "the step is reworded since"))
+
+    with it("should still refuse words neither the canvas nor the story map holds"):
+        expect(lambda: self.answer("When the Customer burns the books")).to(raise_error(RecipeLineFailed, contain("AnchorNamesNoStory")))

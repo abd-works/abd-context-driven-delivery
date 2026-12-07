@@ -417,9 +417,12 @@ with description("a UX map read into the graph") as self:
             sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
             shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
             self.followed = json.loads(JsonUxMap.create().render(UxGraphSlice(shop.graph).ux_map_of(_SLICED_FILE)))
+            # A link names a screen by the identity the map's screens are given as it is written.
+            self.named = {screen["identity"]: screen["name"] for screen in self.followed["screens"]}
 
         with it("should hold each transition between the screens the map names"):
-            expect([(t["name"], t["from_screen"]["name"], t["to_screen"]["name"]) for t in self.followed["transitions"]]).to(
+            expect([(t["name"], self.named[t["from_screen"]["identity"]], self.named[t["to_screen"]["identity"]])
+                    for t in self.followed["transitions"]]).to(
                 equal([("Open book", "Book List", "Book Details")]))
 
         with it("should hold the map's content types and navigation components"):
@@ -431,7 +434,7 @@ with description("a UX map read into the graph") as self:
 
         with it("should hold each screen's regions, controls and interactions"):
             control = self.followed["screens"][0]["regions"][0]["controls"][0]
-            expect((control["name"], control["interactions"][0]["destination"]["name"])).to(equal(("Open book", "Book Details")))
+            expect((control["name"], self.named[control["interactions"][0]["destination"]["identity"]])).to(equal(("Open book", "Book Details")))
 
     with context("from a project of which only the map's file is read again"):
         with before.all:

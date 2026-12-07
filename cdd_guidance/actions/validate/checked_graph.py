@@ -149,15 +149,17 @@ class CheckedGraph:
 
     def _once_per_identity(self, found: list[Violation]) -> list[Violation]:
         """Each rule's finding once for each node, however many formats the node is read from: nodes that carry one
-        identity are one node, such as a scenario its markdown writes and its story test writes again, so a rule both
-        break is reported once, at the first found in the checked format's files, else the first found."""
+        identity are one node, such as a scenario its markdown writes and its story test writes again, so a finding both
+        repeat is reported once, at the first found in the checked format's files, else the first found. Two findings of
+        one rule on one node that say different things, such as two relationships its schema requires, are each
+        reported."""
         identities = self._identities()
         first_checked = sorted(found, key=lambda violation: violation.location not in self._checked_files)
-        seen: set[tuple[str, str, str]] = set()
+        seen: set[tuple[str, str, str, str]] = set()
         kept: set[int] = set()
         for violation in first_checked:
             carried = identities.get(violation.node_id, "")
-            key = (violation.practice, violation.rule, carried)
+            key = (violation.practice, violation.rule, carried, violation.message)
             if carried and key in seen:
                 continue
             seen.add(key)

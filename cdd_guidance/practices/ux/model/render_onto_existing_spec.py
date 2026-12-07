@@ -35,18 +35,19 @@ _UX_CONTEXT = (
 
 
 def mockup() -> UxMap:
-    """Book Details, whose region Add To Cart holds Quantity, which serves a story, and Back to list; and Checkout."""
+    """Book Details, whose region Add To Cart holds Quantity, which serves a story, and Back to list; and Checkout:
+    each with the identity ux.json writes it with, by which another map of the same screens finds it."""
     ux_map = UxMap.create("Bookshop")
-    details = Screen("Book Details", 0)
+    details = made(Screen, "Book Details", 0, identity="sc-bk0001")
     details.attach_domain_term("Book")
-    details.append_region(made(Region, "Book Summary", 0, area="panel"))
-    add = made(Region, "Add To Cart", 1, area="body")
-    quantity = made(Control, "Quantity", 0, control_type="number")
+    details.append_region(made(Region, "Book Summary", 0, area="panel", identity="re-bk0002"))
+    add = made(Region, "Add To Cart", 1, area="body", identity="re-bk0003")
+    quantity = made(Control, "Quantity", 0, control_type="number", identity="co-bk0004")
     quantity.show_story(_STORY_LINK)
     add.append_control(quantity)
-    add.append_control(made(Control, "Back to list", 1, control_type="button"))
+    add.append_control(made(Control, "Back to list", 1, control_type="button", identity="co-bk0005"))
     details.append_region(add)
-    checkout = Screen("Checkout", 1)
+    checkout = made(Screen, "Checkout", 1, identity="sc-bk0006")
     ux_map.append_screen(details)
     ux_map.append_screen(checkout)
     ux_map.transitions.append(made(Transition, "Check out", 0, from_screen=details, to_screen=checkout, trigger="Check out", nav_type="action"))

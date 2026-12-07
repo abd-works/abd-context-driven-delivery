@@ -9,10 +9,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
-from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, STEP_TYPES, StoryTree
+from cdd_guidance.practices.stories.model.story_labels import ShownSteps
+from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, STEP_TYPES, StepId, StoryTree
+from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
+from cdd_guidance.practices.ux.model.slice_links import StepMatch
 from harness.design_canvas.versions import DESIGN_CANVAS_FOLDER, CanvasVersion, CanvasVersions
 from harness.graph.graph import MARKDOWN_SUFFIXES
+from harness.graph.saved_graph import SavedGraph, SavedNode
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -60,6 +64,43 @@ def canvas_published_at(work_root: Path, folders: List[Path], board: str) -> Opt
     return None
 
 
+class PublishedSteps:
+    """The steps a published design canvas version was drawn with, as the knowledge graph it carries in its own folder
+    (``project/graph.js``) keeps them: each step's id, words and place among its scenario's steps when the canvas was
+    rendered, which the story files may have changed since. The canvas goes on showing those words, so a comment's
+    anchor carries them."""
+
+    def __init__(self, version: CanvasVersion) -> None:
+        self.version = version
+
+    @cached_property
+    def steps(self) -> List[SavedNode]:
+        """Every step the version's graph holds; none when the version carries no graph."""
+        script = self.version.folder / "project" / GRAPH_SCRIPT
+        if not script.is_file():
+            return []
+        # The script sets the page's global to the graph's JSON document: the document is what follows the ``=``.
+        document = script.read_text(encoding="utf-8").partition("=")[2].strip().rstrip(";")
+        saved = SavedGraph.from_text(document, str(script))
+        return [node for practice in saved.practices.values() for node in practice.nodes if StepId.parse(node.node_id) is not None]
+
+    def named_by(self, anchor: str) -> List[SavedNode]:
+        """The published steps anchor names, by the words the canvas shows each with (*ShownSteps*)."""
+        return ShownSteps(self.steps, lambda step: plain_words(str(step.facts.get("text") or step.name)).strip(),
+                          lambda step: str(step.facts.get("phase") or "")).named_by(anchor)
+
+    def place_of(self, step: SavedNode) -> int:
+        """step's place among the published steps of its scenario, counted from 0, in the order they were written."""
+        address = StepId.parse(step.node_id)
+        same = [held for held in self.steps if self._in_scenario(held, address)]
+        return sorted(same, key=lambda held: held.line).index(step)
+
+    @staticmethod
+    def _in_scenario(step: SavedNode, address: StepId) -> bool:
+        other = StepId.parse(step.node_id)
+        return other.file == address.file and other.scenario == address.scenario
+
+
 class CanvasComment:
     """A comment anchored to a row of a published canvas version's story explorer, read against the graph: the Stories
     nodes the anchor names (*StoryTree.nodes_labelled*), the file of each to change, with the story test that holds it in
@@ -74,11 +115,34 @@ class CanvasComment:
 
     @cached_property
     def named(self) -> List["Node"]:
-        """The Stories nodes the anchor names; refused when it names none."""
-        named = self._tree.nodes_labelled(self.anchor) if self._tree is not None else []
+        """The Stories nodes the anchor names: on the graph as it is now, else the steps the canvas was published with,
+        each matched to the step the graph holds now (*reworded*); refused when it names none."""
+        named = self._named_now or list(self.reworded)
         if not named:
             raise AnchorNamesNoStory(self.version.link or self.version.title, self.anchor)
         return named
+
+    @cached_property
+    def _named_now(self) -> List["Node"]:
+        """The Stories nodes the anchor names on the graph as it is now."""
+        return self._tree.nodes_labelled(self.anchor) if self._tree is not None else []
+
+    @cached_property
+    def reworded(self) -> dict["Node", str]:
+        """Each step the graph holds now for a step the anchor names in the words the canvas was published with, which
+        the graph no longer holds, matched as a link of the UX map is (*StepMatch*: by the identity it carried, its words,
+        or its place in its scenario), with the words the canvas shows and how it was matched."""
+        if self._tree is None:
+            return {}
+        published = PublishedSteps(self.version)
+        match = StepMatch(self._tree)
+        found: dict["Node", str] = {}
+        for step in published.named_by(self.anchor):
+            now, matched_by = match.step_for(StepId.parse(step.node_id), step.identity, published.place_of(step))
+            if now is not None and now not in found:
+                shown = f"{step.facts.get('keyword') or step.type} {plain_words(str(step.facts.get('text') or step.name))}"
+                found[now] = f"The canvas shows {shown!r}, the words {self.version.title} was published with; the step is reworded since, matched by {matched_by}"
+        return found
 
     @property
     def fidelity(self) -> str:
@@ -92,7 +156,8 @@ class CanvasComment:
         folder = self._from_root(self.version.folder)
         lines = [f"The comment is on {self.version.title}, the design canvas in {folder}, drawn from the story map, its "
                  f"scenarios and the UX map, so change the file the graph says holds what the comment names, never the canvas alone."]
-        lines.extend(f"- {self._described(node)}" for node in self.named)
+        reworded = {} if self._named_now else self.reworded
+        lines.extend(f"- {reworded[node] + ': ' if node in reworded else ''}{self._described(node)}" for node in self.named)
         if len(self.named) > 1:
             lines.append(f"The anchor names {len(self.named)} nodes; the comment's row is one of them: read the comment to tell "
                          "which, and ask the person when it does not say.")

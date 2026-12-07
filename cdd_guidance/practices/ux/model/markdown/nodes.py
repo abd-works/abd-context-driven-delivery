@@ -26,6 +26,7 @@ class MarkdownUxMap(UxMap):
 
     map_file_suffixes = (".md",)
     holds_screens = False
+    holds_whole_map = False
 
     def reads_file(self, file: Path, text: str) -> bool:
         """The UX context file, ``ux-context.md``; any other markdown file is another document."""

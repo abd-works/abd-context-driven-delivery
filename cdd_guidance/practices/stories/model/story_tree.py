@@ -3,6 +3,7 @@ the one definition of which node types are steps and epics, how a node is keyed,
 
 from __future__ import annotations
 
+import zlib
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -29,6 +30,11 @@ LINKED_TYPES = {"Story": ("Story",), "Scenario": ("Scenario", "Background"), "St
 STORY_MAP_TYPES = frozenset({*EPIC_TYPES, "Story", "Scenario", "Background", EXAMPLE_TYPE, *STEP_TYPES})
 """Every node type of the story map itself, as opposed to the test files a pattern reads into the practice."""
 _ANCHOR_MARK = "#"
+# A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
+# on one line of one file do not share it.
+_STEP_CHECKSUM_MASK = 0xFFFFFF
+# The keywords a step's name may start with: its phase's, or one that continues the step above it.
+_STEP_KEYWORDS = ("given", "when", "then", "and", "but")
 
 
 @dataclass(frozen=True)
@@ -48,6 +54,20 @@ class StepId:
     @property
     def text(self) -> str:
         return f"stories:{self.phase}:{self.file}:{self.scenario}:{self.checksum}" + (f":{self.written_before + 1}" if self.written_before else "")
+
+    @staticmethod
+    def checksum_of(recorded_name: str) -> int:
+        """The checksum a step's id names for its recorded name, ``then every book is listed``. A checksum, never
+        ``hash``: Python salts ``hash`` per process, and a step keeps its id in every process."""
+        return zlib.crc32(recorded_name.encode("utf-8")) & _STEP_CHECKSUM_MASK
+
+    def written_as(self, recorded_name: str) -> bool:
+        """Whether recorded_name, a step's name such as ``and every book is listed``, is this id's step still written
+        with its words, whatever keyword starts it now: a Then that becomes an And under a step written above it keeps
+        its words, and so its place in the story."""
+        keyword, _, rest = recorded_name.partition(" ")
+        words = rest if keyword in _STEP_KEYWORDS else recorded_name
+        return any(self.checksum_of(f"{start} {words}".strip()) == self.checksum for start in ("", *_STEP_KEYWORDS))
 
     @classmethod
     def parse(cls, text: str) -> Optional["StepId"]:
@@ -130,8 +150,12 @@ class StoryTree:
     def scenario_written(self, file: str, name: str) -> Optional[Node]:
         """The scenario or background called name that the graph read from file, named from the practice's root; none
         when file holds none of that name now."""
-        return next((node for node in self.stories.in_graph.nodes() if node.type in LINKED_TYPES["Scenario"] and node.name == name
-                     and node.source is not None and node.source.file == file), None)
+        return next((node for node in self.scenarios_named(name) if node.source.file == file), None)
+
+    def scenarios_named(self, name: str) -> list[Node]:
+        """Each scenario or background called name the graph read from a file, whichever file it is."""
+        return [node for node in self.stories.in_graph.nodes() if node.type in LINKED_TYPES["Scenario"] and node.name == name
+                and node.source is not None]
 
     def holds_file(self, file: str) -> bool:
         """Whether the graph holds a node Stories read from file, named from the practice's root."""
