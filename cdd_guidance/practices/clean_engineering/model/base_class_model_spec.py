@@ -418,6 +418,27 @@ with description("a clean engineering model on a graph"):
         expect(belongs).to(contain(("Order", "orders"), ("place", "Order")))
 
 
+with description("a clean engineering model on a graph not read from a working copy, whose words name other classes"):
+    # Requirement 8b: a node links to another only through an explicit link, never because its words name it.
+    with before.all:
+        self.graph = Graph()
+        model = CleanEngineeringModel("orders", graph=self.graph)
+        module = Module("orders", 0)
+        model.modules.append(module)
+        customer, order = OoadClass("Customer", 0), OoadClass("Order", 1)
+        order.collaborators = ["Customer"]
+        order.properties.append(Property(name="owner", type_hint="Customer"))
+        notify = Operation("notify")
+        notify.callees = ["Customer.notify"]
+        customer.operations.append(Operation("notify"))
+        order.operations.append(notify)
+        module.classes.extend([customer, order])
+        self.edges = self.graph.practices.named("clean_engineering").reading.in_graph.edge_index
+
+    with it("should record no type, dependency or call between them by the names their hints and calls write"):
+        kinds = ("hasType", "dependsOn", "invokes")
+        expect([(edge.kind, edge.parent.name, edge.child.name) for kind in kinds for edge in self.edges.of(kind)]).to(equal([]))
+
 with description("call graph lines"):
     with it("should parse outbound and return arrows"):
         expect(parse_arrow_line("-> payment.charge()")).to(equal(("out", "payment.charge()")))

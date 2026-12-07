@@ -21,7 +21,6 @@ from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
-from cdd_guidance.practices.clean_engineering.reading.node_evidence import NodeEvidence
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
@@ -53,18 +52,13 @@ _REALIZATION = "realization"
 
 
 class BddNodeTypes(PracticeNodeTypes):
-    """BDD's node types: an observation ``invokes`` the members its source calls and ``demonstrates`` what it names. A
-    spec lists its descriptions, a description its contexts, and a context its observations and examples."""
+    """BDD's node types: its reading records itself what an observation ``invokes``, by what its code reaches, and the
+    schema edges record no ``demonstrates`` from the names an observation's words spell. A spec lists its descriptions, a description its contexts, and a context its observations and
+    examples."""
 
     child_lists = frozenset({"descriptions", "contexts", "observations", "examples"})
     edge_order = {"descriptions": 1, "contexts": 2, "observations": 3, "demonstrates": 4, "specifies": 4, "examples": 5, "invokes": 12}
-    evidence_kinds = frozenset({"invokes", "demonstrates"})
-
-    def links(self, owner: ModelNode, kind: str, target: ModelNode) -> bool:
-        evidence = NodeEvidence(owner)
-        if kind == "invokes":
-            return evidence.invokes(target.name)
-        return kind == "demonstrates" and evidence.mentions(target.name)
+    read_kinds = frozenset({"invokes", "demonstrates"})
 
 
 class BddGraphReading(HoldsProjectTestCode, PracticeReading):
