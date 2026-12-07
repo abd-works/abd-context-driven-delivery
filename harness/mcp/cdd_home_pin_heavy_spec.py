@@ -36,7 +36,7 @@ with description("a lane pinned to a commit") as self:
         self.home = CddHome(self.root / ".cdd")
         self.lane = served_checkout(self.home, self.checkout)
         self.answer = self.lane.served.pin()
-        self.good_commit = self.home._runtime()["commit"]
+        self.good_commit = json.loads(self.home.runtime_record.read_text(encoding="utf-8"))["commit"]
         self.record = self.home.runtime_record.read_text(encoding="utf-8")
 
     with after.all:
