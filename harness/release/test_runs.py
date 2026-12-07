@@ -451,6 +451,9 @@ class TestCadence:  # id:cl-5hm80k
         self._clock = clock
         self._review = review or _review_screens
         self._process = RunningProcess(os.getpid())
+        # The thread start_due_in_background runs a start on, kept so a second read starts no second one beside it.
+        self._starting: threading.Thread | None = None
+        self._starting_lock = threading.Lock()
 
     @property
     def latest_runs(self) -> list[TestRun]:
@@ -483,6 +486,22 @@ class TestCadence:  # id:cl-5hm80k
                 run.not_started(not_started)
             self.record.save(run)
             return run
+
+    def start_due_in_background(self) -> None:
+        """Start the first overdue tier as start_due does, on a thread of its own, so a caller that only reads the runs,
+        such as the server health report, answers at once: a start through WMI can take a minute, and a cdd server
+        thread held that long keeps other chats' calls waiting. Nothing starts while an earlier start still runs."""
+        with self._starting_lock:
+            if self._starting is not None and self._starting.is_alive():
+                return
+            self._starting = threading.Thread(target=self.start_due, name="test cadence start", daemon=True)
+            self._starting.start()
+
+    def wait_for_start(self, seconds: float) -> None:
+        """Wait up to seconds for the start start_due_in_background began to end."""
+        starting = self._starting
+        if starting is not None:
+            starting.join(seconds)
 
     def run_now(self, tier: TestTier, recorded_start: datetime | None = None) -> TestRun:
         """Run tier here to its end and record its result: the background process the cadence starts runs this, naming
