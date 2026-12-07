@@ -19,17 +19,18 @@ def _broken(world) -> list[tuple]:
     return [(found["violation"]["rule"], found["violation"]["message"], found["range"]["start_line"]) for found in shown]
 
 
+# Reading the story map's rules reads its graph, so the file is read once for both examples, which only look at it.
 with description("a session's file shown with its rules") as self:
-    with before.each:
+    with before.all:
         self.world = DomainTier().open()
         seed_checkout_flow_with_violating_stories(self.world)
         self.before_the_edit = _broken(self.world)
 
-    with after.each:
+    with after.all:
         DomainTier().close(self.world)
 
     with context("whose lines moved since the session's last validate saved its graph"):
-        with before.each:
+        with before.all:
             graph = session_of(self.world).session_graph
             JsonFile(graph.saved_file, compact=True).write(graph.as_saved().document)
             self.world.project.seed_file(STORY_MAP, LINE_ADDED_ABOVE)
