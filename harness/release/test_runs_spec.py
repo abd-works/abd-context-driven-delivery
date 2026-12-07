@@ -1,4 +1,4 @@
-"""The slow tiers on a cadence: heavy every hour and e2e every day on main, started when the health report is read.
+"""The slow tiers on main: e2e on a cadence every day, started when the health report is read; heavy only when asked for.
 
 The test runner, git, the hook daemons and the clock are faked at the boundary *TestCadence* and a run's worktree reach
 them through, so nothing here runs scripts/test.ps1, git or a hook daemon. test_runs_heavy_spec.py runs the real runner,
@@ -106,8 +106,8 @@ with description("the test cadence") as self:
             self.ran_at(TestTier.E2E, NOON - timedelta(hours=3))
             self.ran_at(TestTier.HEAVY, NOON - timedelta(hours=1))
 
-        with it("should start heavy"):
-            expect(self.cadence.start_due().tier).to(equal(TestTier.HEAVY))
+        with it("should start nothing, since heavy runs only when asked for"):
+            expect(self.cadence.start_due()).to(be_none)
 
     with context("that e2e last started a day ago"):
         with before.each:
@@ -140,8 +140,8 @@ with description("the test cadence") as self:
             with it("should read as abandoned"):
                 expect(self.cadence.latest_runs[0].state).to(equal("abandoned"))
 
-            with it("should have its tier started again"):
-                expect(self.cadence.start_due().tier).to(equal(TestTier.HEAVY))
+            with it("should leave heavy for a run asked for"):
+                expect(self.cadence.start_due()).to(be_none)
 
             with it("should not keep a run by hand waiting"):
                 self.cadence.run_now(TestTier.HEAVY)
