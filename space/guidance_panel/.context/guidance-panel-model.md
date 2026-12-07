@@ -28,11 +28,12 @@ The *GuidancePanel* is the head of one window. It is made with the window it hea
 - **Parts.** The GuidancePanel holds the client of each object at the top of the panel; the objects under them, such as the stages, practices and rules, come from those objects' own data.
 - **Life.** The GuidancePanel opens with its window and closes with it, joining and leaving the window hub.
 
-+ GuidancePanel(window: PanelWindow, sessions: SessionsClientGenerated, session: SessionClientGenerated, guidance: GuidanceSelectionClient, repo: RepoClientGenerated, fixSending: FixSendingClientGenerated, health: ServerHealthClientGenerated, version: CddVersionClientGenerated, windows: WindowsClientGenerated)
++ GuidancePanel(window: PanelWindow, repos: ReposClientGenerated, sessions: SessionsClientGenerated, session: SessionClientGenerated, guidance: GuidanceSelectionClient, repo: RepoClientGenerated, fixSending: FixSendingClientGenerated, health: ServerHealthClientGenerated, version: CddVersionClientGenerated, windows: WindowsClientGenerated)
 	// a panel never shows a part whose client it was not handed
 
 // Parts
 + << association >> window: PanelWindow
++ << association >> repos: ReposClientGenerated
 + << association >> sessions: SessionsClientGenerated
 + << association >> session: SessionClientGenerated
 + << association >> guidance: GuidanceSelectionClient
@@ -53,16 +54,20 @@ The *GuidancePanel* is the head of one window. It is made with the window it hea
 	-> GuidanceSelectionClient.follow
 + close(): void
 	-> WindowsClientGenerated.leave
++ failed(failure: string, context: string, retry: () => Promise<unknown>): void
+	// the CddApi hands every call that failed here, so it shows under this window's panel
+	-> FailureClient.describe
 
 ## GuidancePanelView <!-- id:cl-gv5d1r -->
 
-The *GuidancePanelView* draws a GuidancePanel along the top of its window, in one order in every window: the session, the git buttons, the guidance selection, the chat, the apps and the version, then the failures under them. It draws one view for each object at the top of the panel and lays them out; every view below those is drawn by the view of the object that holds it.
+The *GuidancePanelView* draws a GuidancePanel along the top of its window, in one order in every window: the repositories, the session, the git buttons, the guidance selection, the chat, the apps and the version, then the failures under them. It draws one view for each object at the top of the panel and lays them out; every view below those is drawn by the view of the object that holds it.
 
 + GuidancePanelView(panel: GuidancePanel)
 ------
 + << association >> panel: GuidancePanel
 ----
 + render(): Element
+	-> ReposView.render
 	-> SessionsView.render
 	-> SessionView.render
 	-> RepoView.render
@@ -154,7 +159,7 @@ The *SessionsClientGenerated* is the browser's Sessions, written by the installe
 
 ## SessionsView <!-- id:cl-usrnwm -->
 
-The *SessionsView* draws the Sessions: the session picker, Create, the Active session only switch, and + Ticket, which is the BacklogItem's own new-object form. It composes `SessionsViewGenerated`, replacing the sessions field with the picker.
+The *SessionsView* draws the Sessions: the session picker, Create, the Active session only switch, and + Ticket, which is the BacklogItem's own new-object form. It composes `SessionsViewGenerated`, replacing the sessions field with the picker. Each session in the picker shows its branch, and pressing one opens that session's ticket in its own worktree, on its own branch, in a chat of its own: the picker builds `TicketClientGenerated.named(api, name)` and calls `activate`, as the chat bar's session list does today by tool name. The repository's main session is opened from the ReposView, which opens the repository on main. It replaces the chat bar's `SessionListView`, `TicketChoicesView`, `BacklogToggleView`, `NewSessionFolderView` and the session half of `MainChatListsView`.
 
 + SessionsView(sessions: SessionsClientGenerated, api: CddApi)
 ------
@@ -162,6 +167,7 @@ The *SessionsView* draws the Sessions: the session picker, Create, the Active se
 ----
 + render(): Element
 	-> SessionsViewGenerated.render
+	-> TicketClientGenerated.activate
 	-> BacklogItemNewViewGenerated.render
 
 ## SessionClientGenerated : Session <!-- id:cl-zujluj -->
@@ -414,15 +420,17 @@ The *RuleView* draws one rule: its slug with a switch that turns it on or off, a
 
 # space/repo
 
-The view of the session's repository (`space/repo/app/`). *Repo* is the Python object.
+The views of the session's repository and of the repositories beside it (`space/repo/app/`). *Repo* and *Repos* are the Python objects.
 
-- **Purpose:** commit, push, push to main and pull the session's branch from any window.
-- **Seam (terms):** RepoClientGenerated, RepoView.
+- **Purpose:** commit, push, push to main and pull the session's branch from any window, and open any repository in the repos folder in a chat of its own.
+- **Seam (terms):** RepoClientGenerated, RepoView, ReposClientGenerated, ReposView.
 - **Dependencies (one-way):** *(none)*
 
 ## Constraint
 
 *Repo* gains `pull`, which no tool offers today. Stories: Sync Session Branch With Git, a later increment.
+
+*Repos* gains `@language_adapter(language="typescript")`; `siblings` and `folder` become `@data_field`s, *SiblingRepo*'s name, path, branch, `is_published` and `has_cdd` become `@data_field`s, and `open` and `set_folder` return the Repos instead of a sentence, the steps `open` took going to the call's progress, so a page can list and open repositories; today only the chat bar can, by tool name.
 
 ## RepoClientGenerated : Repo <!-- id:cl-a8ccvo -->
 
@@ -449,6 +457,32 @@ The *RepoView* draws Commit, Push, Push to main and Pull, and the commit or the 
 ----
 + render(): Element
 	-> RepoViewGenerated.render
+
+## ReposClientGenerated : Repos <!-- id:cl-rp6s2n -->
+
+The *ReposClientGenerated* is the browser's Repos, written by the installer from the Python *Repos* (`space/repo/repos.py`): the repositories in the repos folder, each a sibling of the others, and the folder they are kept in. Opening one gives it a chat of its own on main, which opens that repository's main session.
+
++ ReposClientGenerated(api: CddApi, state: ReposData)
+------
++ folder: string
++ siblings: SiblingRepoData[]
+	// each with its name, path, branch, whether it is published and whether CDD is installed in it
++ open(name: string, visibility: string, publish: boolean, install: boolean): ReposClientGenerated
+	// a name not there yet is created first; the person is asked for visibility before publishing
+	-> Repos.open
++ setFolder(path: string): ReposClientGenerated
+	-> Repos.set_folder
+
+## ReposView <!-- id:cl-rv3k8p -->
+
+The *ReposView* draws the repositories as the ⑂ list: the repository this window works in, then each sibling with its branch, a mark when it is not published and one when CDD is not installed, pressing one opening it in its own chat; under them the new-repository form, which is `open` with a name not there yet, and the repos folder, which `setFolder` changes. It composes `ReposViewGenerated`, replacing the siblings field with the list. It replaces the chat bar's `RepoListView` and the repository half of `MainChatListsView`.
+
++ ReposView(repos: ReposClientGenerated)
+------
++ << association >> repos: ReposClientGenerated
+----
++ render(): Element
+	-> ReposViewGenerated.render
 
 ---
 
@@ -516,21 +550,26 @@ The *FixSendingView* draws the chat chosen, the list to choose another from, and
 
 # tools/error_display
 
-The view of a failure and its fix (`tools/error_display/app/`). *Failure* and *FailureFix* are the Python objects.
+The views of a failure and its fix (`tools/error_display/app/`). *Failure* and *FailureFix* are the Python objects (`tools/error_display/failure.py`, `failure_fix.py`), already language-adapted; this module refactors the TypeScript half to the same shape as the rest of the panel: one client and one view for each object, the wording and the rules in Python, and one copy for every window.
 
 - **Purpose:** show every failure the same way in every window, send it to the chat to be fixed, and show how far the fix got.
-- **Seam (terms):** FailureClient, FailureView, FailureFixClientGenerated.
+- **Seam (terms):** FailureClient, FailureView, FailureFixClientGenerated, FailureFixView.
 - **Dependencies (one-way):** *(none)*: a FailureView sends through the FixSendingClientGenerated its window hands it.
 
 ## Constraint
 
-`FailureClient` and `FailureView` replace the board's `PageFailures`, the graph's `GraphFailures`, the Story UI's `StoryMapFailures`, the chat bar's `FailureClient` with its own `FIX_STAGES_SAID`, and the Files app's `FailureFixes`.
+The refactor, in one change:
+
+- *FailureFix* gains `said` and `is_final` as `@data_field`s: the sentence each stage shows (`The chat is fixing this.`, `Fixed by the chat: reload the page to get the fix.`, …) and whether the chat has more to report. The installer's `cdd-page-failures.ts` then loses `FIX_STAGES_SAID` and `FINAL_STAGES`, which decide in TypeScript what only Python may decide.
+- `cdd-page-failures.ts` goes: `ChatToldFailures` and `FailureFixWatch` are hand-kept classes in the generated layer that belong to no domain object. What they do moves to `FailureClient`, a page-only subclass of the generated `FailureClientGenerated`, kept in `tools/error_display/app/`.
+- `FailureClient` and `FailureView` replace the board's `PageFailures` with its bands (`ServerBandView`, `UnsavedBandView`, `UnreadableBandView`, `BandsView`, `ToastsView`, `PageFailureView`), the graph's `GraphFailures` and `FailureToasts`, the Story UI's `StoryMapFailures` and `FailureBandView`, the chat bar's `error-display/failure-client.ts` and `failure-view.tsx` with its `ProblemView`, and the Files app's `FailureFixes`, `FailureBandView`, `FailureFixView` and `FixStageView`.
+- Every failure reaches the panel one way: the generated `CddApi` shows a call that failed by handing it to the window's GuidancePanel (`failed`), never to a page's own failure list, so a failure in any client lands under the panel of the window it happened in.
 
 ## FailureClient : FailureClientGenerated <!-- id:cl-el76rx -->
 
-The *FailureClient* is one failure a window met, described by the Python *Failure* that names its kind, causes and fix command. It adds what only the page knows: whether the person dismissed it.
+The *FailureClient* is one failure a window met, described by the Python *Failure* that names its kind, causes and fix command. It adds only what the page alone knows: the call to run again, and whether the person dismissed it.
 
-+ FailureClient(api: CddApi, state: FailureData)
++ FailureClient(api: CddApi, state: FailureData, retry: () => Promise<unknown>)
 ------
 + kind: string
 + causes: string[]
@@ -538,32 +577,48 @@ The *FailureClient* is one failure a window met, described by the Python *Failur
 + isDismissed: boolean
 + describe(failure: string, context: string): FailureClient
 	-> Failure.describe
++ retry(): Promise<unknown>
+	// runs the call that failed again; on success the failure leaves the panel
 + dismiss(): void
 
 ## FailureFixClientGenerated : FailureFix <!-- id:cl-aadsz6 -->
 
-The *FailureFixClientGenerated* is the browser's FailureFix, written by the installer: how far the chat got fixing one failure.
+The *FailureFixClientGenerated* is the browser's FailureFix, written by the installer: how far the chat got fixing one failure, and what to say of it.
 
 + FailureFixClientGenerated(api: CddApi, state: FailureFixData)
 ------
 + state: string
 + rootCause: string
++ said: string
++ isFinal: boolean
 + of(failure: string): FailureFixClientGenerated
 	-> FailureFix.of
 
 ## FailureView <!-- id:cl-t7bn0c -->
 
-The *FailureView* draws one failure under the panel with Retry, Fix with AI Chat and Dismiss, and, once sent, the FailureFix's state while the chat works on it.
+The *FailureView* draws one failure under the panel with Retry, Fix with AI Chat and Dismiss, and, once sent, one FailureFixView. It starts from `FailureViewGenerated` and is kept; it is the only failure view any window draws.
 
-+ FailureView(failure: FailureClient, fix: FailureFixClientGenerated, fixSending: FixSendingClientGenerated)
++ FailureView(failure: FailureClient, fixSending: FixSendingClientGenerated, api: CddApi)
 ------
 + << association >> failure: FailureClient
-+ << association >> fix: FailureFixClientGenerated
 + << association >> fixSending: FixSendingClientGenerated
 ----
 + render(): Element
+	-> FailureClient.retry
+	-> FailureClient.dismiss
+	-> FailureFixView.render
 + sendToFix(): void
 	-> FixSendingClientGenerated.send
+
+## FailureFixView <!-- id:cl-ff9v4t -->
+
+The *FailureFixView* draws how far the chat got with one failure: the FailureFix's `said` and its root cause once found. It reads the FailureFix again while the window shows it and `isFinal` is false, and stops reading once it is final, so no page keeps its own list of stages.
+
++ FailureFixView(fix: FailureFixClientGenerated)
+------
++ << association >> fix: FailureFixClientGenerated
+----
++ render(): Element
 	-> FailureFixClientGenerated.of
 
 ---

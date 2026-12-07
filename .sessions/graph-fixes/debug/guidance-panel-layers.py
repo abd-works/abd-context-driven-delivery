@@ -225,10 +225,11 @@ class Wire:
 def panel_head(s, x, y, kind):
     """The GuidancePanelView as every window draws it: 1300 wide, 200 tall."""
     s.region(x, y, 1300, 200, f"GuidancePanelView · panel: GuidancePanel (window: {kind})")
-    s.view(x + 15, y + 25, 290, "SessionView", "graph-fixes · graph-fixes  [Hand off]")
-    s.view(x + 315, y + 25, 370, "SessionsView", "[Session ▾] [Create] [+ Ticket]  ☐ Active session only")
-    s.view(x + 695, y + 25, 270, "RepoView", "[Commit] [Push] [Push to main] [Pull]")
-    s.view(x + 975, y + 25, 180, "FixSendingView", "Chat ▾  ☐ Send directly")
+    s.view(x + 15, y + 25, 170, "ReposView", "⑂ abd-cdd ▾")
+    s.view(x + 195, y + 25, 250, "SessionView", "graph-fixes · graph-fixes [Hand off]")
+    s.view(x + 455, y + 25, 370, "SessionsView", "[Session ▾] [Create] [+ Ticket]  ☐ Active only")
+    s.view(x + 835, y + 25, 270, "RepoView", "[Commit] [Push] [Push to main] [Pull]")
+    s.view(x + 1115, y + 25, 170, "FixSendingView", "Chat ▾  ☐ Send directly")
     s.region(x + 15, y + 80, 1030, 72, "GuidanceSelectionView")
     s.view(x + 25, y + 98, 390, "StageSelectionView × 4", "[Discovery] [Specification] [Implementation] [Hardening]")
     s.view(x + 425, y + 98, 320, "PracticeSessionOutputView × 5", "● Stories ● DDD ○ UX ● Clean Engineering ○ BDD")
@@ -237,7 +238,7 @@ def panel_head(s, x, y, kind):
     s.view(x + 1055, y + 92, 120, "ServerHealthView", "Apps ▾")
     s.view(x + 1185, y + 92, 100, "CddVersionView", "v1.2")
     s.region(x + 15, y + 158, 1270, 36, "FailureView × each failure")
-    s.widget(x + 20, y + 170, 1260, 20, "board.overview failed: no connected MCP tool   [Retry]  [Fix with AI Chat]  [Dismiss]", fill="#f8cecc", color="#b85450")
+    s.widget(x + 20, y + 170, 1260, 20, "board.overview failed: no connected MCP tool   [Retry]  [Fix with AI Chat]  [Dismiss]   · FailureFixView: The chat is fixing this.", fill="#f8cecc", color="#b85450")
 
 
 s = Wire("On screen")
