@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from harness.graph.model_node import ModelNode
 from harness.markdown.identity_mark import IdentityMark
+from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
@@ -264,11 +265,17 @@ class DomainEvent(DomainNode, Property):
         self.subject = self._blank_subject()
 
     def map_entry(self) -> str:
-        """The event as a map's event map lists it: `CartCheckedOut: emitted by ShoppingCart; consumed by Inventory`,
+        """The event as a map's event map lists it, each aggregate a link to its heading and each domain service in
+        words: `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`,
         which `BoundedContextMap.wire_events` reads back."""
-        producer = self.producer.name if self.producer is not None else ""
-        consumers = ", ".join(item.name for item in self.consumers)
+        producer = _heading_link(self.producer) if self.producer is not None else ""
+        consumers = ", ".join(item.name if isinstance(item, DomainService) else _heading_link(item) for item in self.consumers)
         return f"{self.name}: emitted by {producer}; consumed by {consumers}"
+
+
+def _heading_link(aggregate) -> str:
+    """aggregate as a link to its heading in the map that writes it: `[Order](#order)`."""
+    return f"[{aggregate.name}](#{heading_anchor(aggregate.name)})"
 
 
 class Specification(DomainClass):

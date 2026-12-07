@@ -43,7 +43,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + aggregate_at(path: str): Aggregate
 	// the aggregate a module path names, `Sales | custom/ShoppingCart`
 + wire_events(entries: list[str]): None
-	// each `Event: emitted by Producer; consumed by A, B` entry onto its producer's root
+	// each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry onto its producer's root
 + write_classes(model: CleanEngineeringModel, draws_repository_in_root: bool = False): None
 	// one module of model's own format per aggregate, named by its code_place; a drawing draws each repository inside its root's class
 	-> Aggregate.write_classes_into(module, draws_repository_in_root)

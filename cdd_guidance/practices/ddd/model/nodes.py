@@ -740,7 +740,8 @@ class BoundedContextMap(MintedIdentities, FormatAdapter):
         return self.context_at(labels[:-1]).aggregate_named(labels[-1])
 
     def wire_events(self, entries: list[str]) -> None:
-        """Read each `Event: emitted by Producer; consumed by A, B` entry of an event map onto its producer's root."""
+        """Read each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry of an event map onto its
+        producer's root."""
         wiring = _EventWiring(self.every_aggregate)
         for entry in entries:
             wiring.wire(entry)
@@ -845,25 +846,37 @@ class _UnplacedClasses:
         return top
 
 
+# An aggregate an event map entry links to its heading: ``[Order](#order)``.
+_HEADING_LINK = re.compile(r"^\[(?P<words>[^\]]*)\]\(#(?P<anchor>[^)\s]+)\)$")
+
+
 class _EventWiring:
     """Reads the entries of an event map onto the roots of the aggregates that emit them: it holds the map's aggregates
-    by name, and the domain services consumers name, each made once per map."""
+    by the anchor of their headings, which an entry's links open, and the domain services consumers name in words, each
+    made once per map."""
 
     def __init__(self, aggregates: list[Aggregate]) -> None:
-        self._aggregates = {item.name: item for item in aggregates}
+        self._aggregates = {heading_anchor(item.name): item for item in reversed(aggregates)}
         self._services: dict[str, DomainService] = {}
 
     def wire(self, entry: str) -> None:
-        """One `CartCheckedOut: emitted by ShoppingCart; consumed by Inventory, Receipt` entry."""
+        """One `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`
+        entry. The producer is the aggregate whose heading its link opens; an entry that names its producer in words
+        wires nothing, since words name no heading."""
         name, _, rest = entry.partition(":")
         emitted, _, consumed = rest.partition("consumed by")
-        producer = self._aggregates.get(emitted.replace("emitted by", "").strip(" ;"))
+        producer = self._linked(emitted.replace("emitted by", "").strip(" ;"))
         if producer is None or producer.root is None:
             return
         event = self._event_of(producer, name.strip())
-        for consumer_name in (part.strip() for part in consumed.split(",")):
-            if consumer_name:
-                event.consumers.append(self._consumer(consumer_name, len(event.consumers) + 1))
+        for consumer in (part.strip() for part in consumed.split(",")):
+            if consumer:
+                event.consumers.append(self._consumer(consumer, len(event.consumers) + 1))
+
+    def _linked(self, written: str) -> Aggregate | None:
+        """The aggregate whose heading written, a link, opens; none for words."""
+        link = _HEADING_LINK.match(written)
+        return self._aggregates.get(link.group("anchor")) if link is not None else None
 
     def _event_of(self, producer: Aggregate, name: str) -> DomainEvent:
         """The event called name on the producer's root, added the first time, emitted by the producer."""
@@ -874,10 +887,13 @@ class _EventWiring:
         event.emitted_by(producer)
         return event
 
-    def _consumer(self, name: str, order: int) -> Aggregate | DomainService:
-        """The aggregate a consumer names, else the domain service it names, made once per map."""
-        if name in self._aggregates:
-            return self._aggregates[name]
+    def _consumer(self, written: str, order: int) -> Aggregate | DomainService:
+        """The aggregate whose heading a consumer's link opens, else the domain service its words name, made once per
+        map."""
+        linked = self._linked(written)
+        if linked is not None:
+            return linked
+        name = _HEADING_LINK.sub(r"\g<words>", written)
         if name not in self._services:
             self._services[name] = DomainService(name, order)
         return self._services[name]

@@ -1064,8 +1064,9 @@ class _DescribedDomain:
         """Each property the card declares, then each domain operation, under its block at the line that declares it, so
         a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
         a scenario's realization that names an operation links its step to it, as a story test's step links to the code
-        it calls."""
-        for prop in oclass.properties:
+        it calls. An event the event map puts on the root's card is read by ``_read_events``, under the aggregate that
+        emits it, not as a property."""
+        for prop in (item for item in oclass.properties if not isinstance(item, DomainEvent)):
             prop.keep_owner()
             line = prop.line or block.source.start_line
             node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{oclass.name}", Location(document.relative, line, line))
@@ -1143,7 +1144,7 @@ class _DescribedDomain:
 
     def _read_events(self, document: _DomainDocument) -> None:
         """Each event the document's aggregates emit, once, under the aggregate that emits it, with that aggregate as
-        its producer and each aggregate its event map says consumes it as a consumer."""
+        its producer and each aggregate whose heading its event map links as a consumer."""
         for described in document.map.every_aggregate:
             producer = self._aggregates[self._keys.of(described)]
             for event in described.events:
@@ -1155,9 +1156,9 @@ class _DescribedDomain:
         self._edges.link("owns", producer, node)
         self._edges.relate("belongsTo", node, producer)
         self._edges.relate("producer", node, producer)
-        consumers = {consumer.name for consumer in event.consumers}
-        for aggregate in self._aggregates.values():
-            if aggregate.name in consumers:
+        for consumer in event.consumers:
+            aggregate = self._aggregates.get(self._keys.of(consumer))
+            if aggregate is not None:
                 self._edges.relate("consumers", node, aggregate)
 
 

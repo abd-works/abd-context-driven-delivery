@@ -563,3 +563,31 @@ with description("DDD's reading of a domain model heading a bounded context besi
                 "ordering/cart/cart.py": _ORDERING_CART_CODE,
             })
             expect(context_of_folder(fixture, "ordering/cart")).to(equal("Ordering"))
+
+
+def _shop_with_event_map(entry: str) -> dict[str, str]:
+    """A domain model of a Cart and an Order whose event map lists entry."""
+    order = "### Order\n\n#### Order <<Aggregate Root>> <<Entity>>\n\n------\n+ orderId: OrderId\n----\n+ submit(): void\n\n"
+    return {".context/domain-model.md": _context_document("Domain Model", "## Ordering | custom").replace("### Cart", order + "### Cart") + f"\n## event map\n\n- {entry}\n"}
+
+
+def events_read(fixture: RuleFixture) -> list[tuple]:
+    """Each event the graph holds, with the aggregates that produce and consume it."""
+    return [(node.name, reached(fixture, "producer", node), reached(fixture, "consumers", node)) for node in ddd_nodes(fixture, "DomainEvent")]
+
+
+with description("DDD's reading of a domain model's event map"):
+    with context("whose entry links its producer and its consumer to their headings"):
+        with it("should hold the event with the aggregate at each heading as its producer and its consumer"):
+            fixture = RuleFixture(Ddd, _shop_with_event_map("CartCheckedOut: emitted by [Cart](#cart); consumed by [Order](#order)"))
+            expect(events_read(fixture)).to(equal([("CartCheckedOut", ["Cart"], ["Order"])]))
+
+    with context("whose entry names its consumer in plain words"):
+        with it("should give the event no aggregate as its consumer, though an aggregate has that name, since words name no heading"):
+            fixture = RuleFixture(Ddd, _shop_with_event_map("CartCheckedOut: emitted by [Cart](#cart); consumed by Order"))
+            expect(events_read(fixture)).to(equal([("CartCheckedOut", ["Cart"], [])]))
+
+    with context("whose entry names its producer in plain words"):
+        with it("should hold no event, since words name no heading of an aggregate that emits it"):
+            fixture = RuleFixture(Ddd, _shop_with_event_map("CartCheckedOut: emitted by Cart; consumed by [Order](#order)"))
+            expect(events_read(fixture)).to(equal([]))

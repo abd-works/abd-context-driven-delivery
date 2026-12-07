@@ -68,5 +68,5 @@ consumes events:
 
 ## event map
 
-- CartCheckedOut: emitted by Cart; consumed by Order
-- OrderPaid: emitted by Order; consumed by Shipment
+- CartCheckedOut: emitted by [Cart](#cart); consumed by [Order](#order)
+- OrderPaid: emitted by [Order](#order); consumed by [Shipment](#shipment)

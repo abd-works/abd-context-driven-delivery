@@ -87,7 +87,7 @@ For bounded_context sketches, include event flow on the entity that owns the tra
 
 
 
-Then close the section with `### event_map:` (`{Event}: emitted by X; consumed by Y, Z`) to make ownership and integration explicit at scaffold/discovery depth. When custom aggregates depend on one another, add a `build order:` block before `event_map:`.
+Then close the section with `### event_map:` (`{Event}: emitted by [X](#x); consumed by [Y](#y), Z`, each aggregate a link to its heading, since words name no heading) to make ownership and integration explicit at scaffold/discovery depth. When custom aggregates depend on one another, add a `build order:` block before `event_map:`.
 
 
 
@@ -204,7 +204,7 @@ build order:
 
 ```
 
-- {EventName}: emitted by {Entity}; consumed by {Entity}, {Entity}
+- {EventName}: emitted by [{Entity}](#{entity-anchor}); consumed by [{Entity}](#{entity-anchor}), {DomainService}
 
 ```
 
