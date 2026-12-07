@@ -573,66 +573,119 @@ describe('a story map folded on the page', () => {
     })
   })
 
-  // The buttons at the left of the epic row and of the sub-epic row act on every card in that row at once, as each
-  // card's own fold and expand buttons act on that card.
+  // The buttons at the left of the epic row and of the sub-epic row act on every card in that row at once: collapse
+  // folds each card, expand unfolds it, and the pencil shows each card's description to edit.
   const SUB_EPIC = 'Integrate Practice Content Editor Apps In Chat Bar'
-  describe('with the epic row folded', () => {
+  const EPIC_DESCRIPTION = 'Description of Move Work Forward From Chat Bar'
+  describe('with the epic row collapsed', () => {
     it('should fold every epic in the row', async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
       expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: 'Unfold epic Move Work Forward From Chat Bar' }).length]).toEqual([[], 1])
     })
 
-    it('should show every epic again when the row is unfolded', async () => {
+    it('should show every epic again when the row is expanded', async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold every epic' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Unfold every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
       expect(screen.getAllByText(STORY).length).toBe(1)
     })
   })
 
-  describe('with the sub-epic row folded', () => {
+  describe('with the sub-epic row collapsed', () => {
     it('should fold every sub-epic in the row, keeping its name', async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
       expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB_EPIC}` }).length]).toEqual([[], 1])
     })
 
-    it('should show every sub-epic again when the row is unfolded', async () => {
+    it('should show every sub-epic again when the row is expanded', async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Fold every sub-epic' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Unfold every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
       expect(screen.getAllByText(STORY).length).toBe(1)
     })
   })
 
   describe('with the epic row expanded', () => {
-    it('should open every epic in the row', async () => {
+    it('should open no story while scenarios are not shown', async () => {
       await opened()
+      const openBefore = document.querySelectorAll('.story-card.expanded').length
       fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
-      expect(screen.getAllByRole('textbox', { name: 'Description of Move Work Forward From Chat Bar' }).length).toBe(1)
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(openBefore)
     })
 
-    it('should close every epic again when the row is collapsed', async () => {
+    it("should open every story's scenarios while scenarios are shown", async () => {
       await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Show Scenarios' }))
       fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
-      expect(screen.queryAllByRole('textbox', { name: 'Description of Move Work Forward From Chat Bar' })).toEqual([])
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(document.querySelectorAll('.story-card').length)
     })
   })
 
-  describe('with the sub-epic row expanded', () => {
-    it('should open every sub-epic in the row', async () => {
+  describe("with the epic row's descriptions shown", () => {
+    it("should show every epic's description to edit", async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
-      expect(screen.getAllByRole('textbox', { name: `Description of ${SUB_EPIC}` }).length).toBe(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Edit the description of every epic' }))
+      expect(screen.getAllByRole('textbox', { name: EPIC_DESCRIPTION }).length).toBe(1)
     })
 
-    it('should close every sub-epic again when the row is collapsed', async () => {
+    it('should hide them again from the same button', async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
-      expect(screen.queryAllByRole('textbox', { name: `Description of ${SUB_EPIC}` })).toEqual([])
+      fireEvent.click(screen.getByRole('button', { name: 'Edit the description of every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Hide the description of every epic' }))
+      expect(screen.queryAllByRole('textbox', { name: EPIC_DESCRIPTION })).toEqual([])
+    })
+  })
+
+  describe("with the sub-epic row's descriptions shown", () => {
+    it("should show every sub-epic's description to edit", async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit the description of every sub-epic' }))
+      expect(screen.getAllByRole('textbox', { name: `Description of ${SUB_EPIC}` }).length).toBe(1)
+    })
+  })
+
+  // The row of story cards, and in Increment View each increment's row, has its own collapse and expand buttons, which
+  // close and open every story card in that row.
+  describe('with the story row expanded', () => {
+    it('should open every story card in it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every story' }))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(document.querySelectorAll('.story-card').length)
+    })
+
+    it('should close them again when the row is collapsed', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every story' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every story' }))
+      expect(document.querySelectorAll('.story-card.expanded').length).toBe(0)
+    })
+  })
+
+  describe("with an increment's story row expanded in Increment View", () => {
+    it('should open the story cards the increment delivers', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      const delivered = [...screen.getAllByRole('button', { name: /^Expand every story in (?!Unassigned)/ })]
+      delivered.forEach(button => fireEvent.click(button))
+      expect(document.querySelectorAll('[data-row-type^="increment-"] .story-card.expanded').length).toBe(document.querySelectorAll('[data-row-type^="increment-"] .story-card').length)
+    })
+  })
+
+  // The toolbar's Expand All and Collapse All do for the whole map what the row buttons do for a row.
+  describe('with the whole map collapsed from the toolbar', () => {
+    it('should fold every epic', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse All' }))
+      expect(screen.queryAllByText(STORY)).toEqual([])
+    })
+
+    it('should show every epic again from Expand All', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse All' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Expand All' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
     })
   })
 

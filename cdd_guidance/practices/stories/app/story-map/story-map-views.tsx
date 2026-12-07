@@ -697,6 +697,7 @@ function useFoldsAndWidths() {
   }), []);
   return { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth };
 }
+type FoldsAndWidths = ReturnType<typeof useFoldsAndWidths>;
 
 // The narrowest a dragged column goes, so its resize handle can still be grabbed.
 const NARROWEST_COLUMN = 24;
@@ -744,27 +745,32 @@ function FoldButton({ kind, name, isFolded, onToggle, glyphs }: { kind: string; 
     </button>
   );
 }
-// One row of epics or sub-epics, as its buttons at the left act on it: every card in the row at once.
+// One row of cards, as its buttons at the left act on it: every card in the row at once.
 interface RowOfCards {
-  kind: 'epic' | 'sub-epic';
-  fold: () => void;
-  unfold: () => void;
-  expand: () => void;
+  // What the row holds, as its buttons name it: epic, sub-epic, or the stories of a row ("story", "story in Later").
+  kind: string;
+  // Collapses every card: an epic or sub-epic folds, hiding what it holds; a story closes.
   collapse: () => void;
+  // Expands every card: an epic or sub-epic unfolds, showing what it holds, with each story's scenarios open when
+  // scenarios are shown; a story opens, showing its description, acceptance tests and scenarios.
+  expand: () => void;
+  // For epics and sub-epics, whose description shows apart from what they hold: whether every card shows it, and the
+  // call that shows every one for editing, or hides them all when every one already shows.
+  descriptions?: { shown: boolean; toggle: () => void };
 }
 
-// The buttons at the left of the epic row or the sub-epic row, each folding, unfolding, expanding or collapsing every
-// card in that row.
+// The buttons at the left of a row: collapse and expand every card in it, and for epics and sub-epics show or hide
+// every card's description for editing.
 function RowButtons({ row, gridRow }: { row: RowOfCards; gridRow: number }) {
   const button = (label: string, glyph: string, act: () => void) => (
     <button className="node-btn" title={label} aria-label={label} onClick={(e) => { e.stopPropagation(); act(); }}>{glyph}</button>
   );
+  const { descriptions } = row;
   return (
-    <div className={`row-buttons ${row.kind}-row-buttons`} style={{ gridRow, gridColumn: 1 }}>
-      {button(`Fold every ${row.kind}`, SIDEWAYS[0], row.fold)}
-      {button(`Unfold every ${row.kind}`, SIDEWAYS[1], row.unfold)}
-      {button(`Expand every ${row.kind}`, '+', row.expand)}
-      {button(`Collapse every ${row.kind}`, '−', row.collapse)}
+    <div className={`row-buttons ${row.descriptions ? `${row.kind}-row-buttons` : 'story-row-buttons'}`} style={{ gridRow, gridColumn: 1 }}>
+      {button(`Collapse every ${row.kind}`, SIDEWAYS[0], row.collapse)}
+      {button(`Expand every ${row.kind}`, SIDEWAYS[1], row.expand)}
+      {descriptions && button(`${descriptions.shown ? 'Hide' : 'Edit'} the description of every ${row.kind}`, '✎', descriptions.toggle)}
     </div>
   );
 }
@@ -797,6 +803,8 @@ interface StoryHierarchyViewProps {
   edit: Edit;
   // Opens an acceptance-test file in the chat bar's file viewer; none when no chat opened the page.
   onOpenFile?: (path: string) => void;
+  // The epics, sub-epics and increments folded and the widths nodes were dragged to, shared with the toolbar.
+  folds: FoldsAndWidths;
 }
 
 // The new name a person typed for a node, else the name a new node of its kind takes.
@@ -814,18 +822,29 @@ export function StoryHierarchyView({
   onExpand,
   edit,
   onOpenFile,
+  folds,
 }: StoryHierarchyViewProps) {
-  const { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth } = useFoldsAndWidths();
-  // A row's buttons act on each card in it as that card's own buttons do: its fold button folds it, and its expand
-  // button opens it with the stories it holds. The expand callback opens a closed card and closes an open one, so it is
-  // called only on the cards a button changes.
-  const rowOf = (kind: RowOfCards['kind'], cards: EpicOnPage[], storiesOpened: (card: EpicOnPage) => StoryOnPage[]): RowOfCards => ({
-    kind,
-    fold: () => fold(cards.map((card) => card.id)),
-    unfold: () => unfold(cards.map((card) => card.id)),
-    expand: () => cards.filter((card) => !expandedNodeIds.has(card.id)).forEach((card) => onExpand(card.id, storiesOpened(card).map((story) => story.id))),
-    collapse: () => cards.filter((card) => expandedNodeIds.has(card.id)).forEach((card) => onExpand(card.id, [])),
-  });
+  const { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth } = folds;
+  // A row's buttons act on each card in it as that card's own buttons do: its fold button folds it and shows what it
+  // holds again, and opening the card shows its description. The expand callback opens a closed node and closes an open
+  // one, so it is called only on the nodes a button changes. An open story shows its scenarios.
+  const openAll = (nodes: { id: string }[]) => nodes.filter((node) => !expandedNodeIds.has(node.id)).forEach((node) => onExpand(node.id, []));
+  const closeAll = (nodes: { id: string }[]) => nodes.filter((node) => expandedNodeIds.has(node.id)).forEach((node) => onExpand(node.id, []));
+  const rowOf = (kind: 'epic' | 'sub-epic', cards: EpicOnPage[], storiesUnder: (card: EpicOnPage) => StoryOnPage[]): RowOfCards => {
+    const shown = cards.length > 0 && cards.every((card) => expandedNodeIds.has(card.id));
+    return {
+      kind,
+      collapse: () => fold(cards.map((card) => card.id)),
+      expand: () => {
+        unfold(cards.map((card) => card.id));
+        if (showScenarios) openAll(cards.flatMap(storiesUnder));
+      },
+      descriptions: { shown, toggle: () => (shown ? closeAll(cards) : openAll(cards)) },
+    };
+  };
+  // A row of story cards: the stories no increment delivers, or every story when increments are not shown, or the
+  // stories of one increment. Its buttons close and open every story card in it.
+  const storyRowOf = (kind: string, stories: StoryOnPage[]): RowOfCards => ({ kind, collapse: () => closeAll(stories), expand: () => openAll(stories) });
   const epicRow = rowOf('epic', epics, (epic) => epic.storiesShown);
   // The sub-epic row holds the sub-epics drawn under unfolded epics; an epic's lane of its own stories is the epic.
   const subEpicRow = rowOf('sub-epic', epics.filter((epic) => !folded.has(epic.id)).flatMap((epic) => epic.lanes.filter((lane) => lane.id !== epic.id)), (sub) => sub.stories);
@@ -849,7 +868,8 @@ export function StoryHierarchyView({
     }),
   ]);
   // The stories a drop names by id, among those the view draws.
-  const storiesById = new Map(epics.flatMap((epic) => epic.storiesShown).map((story) => [story.id, story]));
+  const storiesShown = epics.flatMap((epic) => epic.storiesShown);
+  const storiesById = new Map(storiesShown.map((story) => [story.id, story]));
   const dragRef = useRef<string | null>(null);
   const dragKindRef = useRef<DragKind | null>(null);
   /** True while the cursor is currently over a VALID drop target for the active drag —
@@ -1308,6 +1328,10 @@ export function StoryHierarchyView({
         }),
       )}
 
+      {epics.length > 0 && !(showIncrements && folded.has(UNASSIGNED)) && (
+        <RowButtons row={storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesShown.filter((story) => !showIncrements || !story.increment))} gridRow={ROW_SPINE} />
+      )}
+
       {/* ── Rows 5+: Increment rows (label + cards) ──────────────────── */}
       {showIncrements && increments.map((inc, incIdx) => {
         const labelRow = incLabelRow(incIdx);
@@ -1351,6 +1375,7 @@ export function StoryHierarchyView({
                 return filtered.map((story, storyIdx) => storyCell(story, `increment-${inc.id}`, cardsRow, renderStoryCard(story, sub, storyIdx === 0)));
               }),
             )}
+            <RowButtons row={storyRowOf(`story in ${inc.name}`, storiesShown.filter((story) => inc.delivers(story)))} gridRow={cardsRow} />
             </>)}
           </React.Fragment>
         );
@@ -1958,13 +1983,26 @@ type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & 
   panning: ReturnType<typeof useCanvasPanning>;
 };
 
-type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandDescendants' | 'collapseAll' | 'theme' | 'setTheme'> & {
+type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandDescendants' | 'collapseNode' | 'collapseAll' | 'theme' | 'setTheme'> & {
+  folds: FoldsAndWidths;
   map: StoryMapClient;
   epics: EpicOnPage[];
 };
 
-function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, toggleShowScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandDescendants, collapseAll, theme, setTheme }: StoryMapToolbarProps) {
-  const everyNode = () => epics.flatMap((epic) => [epic.id, ...epic.lanes.flatMap((sub) => [sub.id, ...sub.stories.map((story) => story.id)])]);
+function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, toggleShowScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, expandDescendants, collapseNode, collapseAll, folds, theme, setTheme }: StoryMapToolbarProps) {
+  // Every epic and sub-epic card, and every story under them.
+  const cards = epics.flatMap((epic) => [epic.id, ...epic.lanes.map((sub) => sub.id)]);
+  const stories = epics.flatMap((epic) => epic.storiesShown.map((story) => story.id));
+  // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios when scenarios are shown;
+  // Collapse All folds every epic and closes every open card.
+  const expandAll = () => {
+    folds.unfold([...cards, UNASSIGNED, ...map.incrementsOnPage.map((increment) => increment.id)]);
+    if (showScenarios) expandDescendants(stories[0] ?? '', stories);
+  };
+  const collapseEverything = () => { folds.fold(epics.map((epic) => epic.id)); collapseAll(); };
+  // Edit Descriptions shows every epic's and sub-epic's description, or hides them all once every one shows.
+  const descriptionsShown = cards.length > 0 && cards.every((id) => expandedNodeIds.has(id));
+  const toggleDescriptions = () => (descriptionsShown ? cards.forEach(collapseNode) : expandDescendants(cards[0] ?? '', cards));
   return (
     <div className="workspace-toolbar">
       <img className="brand-logo" src={`${import.meta.env.BASE_URL}${theme === 'engineering' ? 'logo-wordmark-white.svg' : 'logo-wordmark-black.svg'}`} alt="abd.works" />
@@ -1976,8 +2014,9 @@ function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, t
         <button className={`toolbar-btn${scoped ? ' active' : ''}`} aria-pressed={scoped} onClick={toggleScoped} title="The stories the ticket's session names">Ticket scope</button>
       )}
       <span className="toolbar-sep" />
-      <button className="toolbar-btn" onClick={() => expandDescendants('all-epics', everyNode())}>Expand All</button>
-      <button className="toolbar-btn" onClick={collapseAll}>Collapse All</button>
+      <button className="toolbar-btn" onClick={expandAll}>Expand All</button>
+      <button className="toolbar-btn" onClick={collapseEverything}>Collapse All</button>
+      <button className={`toolbar-btn${descriptionsShown ? ' active' : ''}`} aria-pressed={descriptionsShown} onClick={toggleDescriptions} title="Show the description of every epic and sub-epic, to edit it">✎ Descriptions</button>
       <button className={`toolbar-btn${hugTitles ? ' active' : ''}`} aria-pressed={hugTitles} onClick={toggleHugTitles} title="Size each column to the epic and sub-epic names; story cards are cut off">Hug Titles</button>
       <label className="toolbar-number" title="The width of every story card, in pixels">
         Story width
@@ -2011,14 +2050,15 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
   const handleExpand = (id: string, descendants: string[]) => (expandedNodeIds.has(id) ? collapseNode(id) : expandDescendants(id, descendants));
+  const folds = useFoldsAndWidths();
 
   return (
     <main className="story-map-workspace">
-      <StoryMapToolbar {...props} map={map} epics={epics} />
+      <StoryMapToolbar {...props} map={map} epics={epics} folds={folds} />
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
-        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} />
+        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
       </div>
       <SaveStatusView status={status} map={map} />
     </main>

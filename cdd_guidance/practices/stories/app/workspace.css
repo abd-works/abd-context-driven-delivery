@@ -1291,8 +1291,9 @@ body {
    so a person always sees which epic and sub-epic a card belongs to. */
 .epic-lane { position: sticky; top: 0; z-index: 20; }
 .sub-epic-lane { position: sticky; top: calc(var(--epic-row-height, 0px) + var(--row-gap)); z-index: 19; }
-/* The buttons at the left of the epic row and the sub-epic row fold, unfold, expand and collapse every card in that row.
-   They stay at the left edge as the canvas scrolls along, and at the top with their row. */
+/* The buttons at the left of a row collapse and expand every card in it, and for epics and sub-epics show every
+   description. They stay at the left edge as the canvas scrolls along; the epic and sub-epic rows' stay at the top with
+   their row, and a story row's scroll under them. */
 .row-buttons {
   position: sticky;
   left: 0;
@@ -1305,6 +1306,7 @@ body {
   background: var(--bg);
 }
 .sub-epic-row-buttons { top: calc(var(--epic-row-height, 0px) + var(--row-gap)); }
+.story-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
 .col-resize {
   position: absolute;
   top: 0;
