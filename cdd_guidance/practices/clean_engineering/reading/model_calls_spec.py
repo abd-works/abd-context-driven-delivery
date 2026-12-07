@@ -68,3 +68,10 @@ with description("a model document whose operations write the calls they make") 
         graph = self.fixture.practice.reading.graph
         office = next(node for node in self.fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "BackOffice")
         expect([edge.child.name for edge in graph.edges.from_parent("dependsOn", office)]).to(equal(["BillingAccount"]))
+
+
+with description("a model document whose operation writes a linked call without its arguments") as self:
+    with it("should join the call to the operation it names on the class its link opens, as one written with its arguments"):
+        model = _MODEL["office/.context/office-model.md"].replace(".creditCustomer(customerId, amount)", ".creditCustomer")
+        fixture = RuleFixture(CleanEngineering, {"office/.context/office-model.md": model})
+        expect(sorted(_invoked(fixture, "grantCredits"))).to(equal(["BackOffice.checkGrant", "BillingAccount.creditCustomer"]))

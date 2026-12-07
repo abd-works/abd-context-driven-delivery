@@ -185,8 +185,9 @@ class RenderResult:
     @property
     @data_field
     def unlinked(self) -> str:
-        """Why a render that draws links drew none, since the knowledge graph held no node of what it drew; empty for a
-        render that drew its links, or draws none."""
+        """Why a render that draws links drew none, or some, of them: the knowledge graph held no node of what it drew,
+        or no model document describes the class a call is made on; empty for a render that drew its links, or draws
+        none."""
         return self.rendered.unlinked
 
     @property

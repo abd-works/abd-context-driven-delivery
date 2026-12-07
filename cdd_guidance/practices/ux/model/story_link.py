@@ -39,7 +39,7 @@ class StoryLinkWithoutTarget(ValueError):  # id:cl-hvs6fs
         self.written = written
 
 
-class StepPlaceOutOfRange(ValueError):
+class StepPlaceOutOfRange(ValueError):  # id:cl-stp9lc
     """A link to a step whose place is past the last step of the scenario it names: it reaches no step, and is refused,
     naming it."""
 

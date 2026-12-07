@@ -131,7 +131,7 @@ A story, scenario, or step a screen shows: the Stories node once it is on the sc
 
 A link that names neither a file and heading nor an identity, such as a bare name or key, or a step link naming neither its own identity nor a place in its scenario: refused, naming the link, so no story is joined by matching its words.
 
-## StepPlaceOutOfRange : ValueError
+## StepPlaceOutOfRange : ValueError <!-- id:cl-stp9lc -->
 
 A step link whose place is past the last step of the scenario it names: refused when the link is followed, naming the link and how many steps the scenario has.
 
