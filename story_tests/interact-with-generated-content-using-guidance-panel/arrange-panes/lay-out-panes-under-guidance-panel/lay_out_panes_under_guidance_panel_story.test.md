@@ -45,17 +45,23 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 
 #### Scenario: Open the page with the panel above every pane <!-- id:sc-v14a6r -->
 
-*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) has the board, the Story UI and the Knowledge Graph app on <!-- id:st-q3um0z -->
+*Given* the [session](../../../../space/session/.context/session-model.md#session) graph-fixes is at the Specification stage, with Stories and Clean Engineering on <!-- id:st-q3um0z -->
+*And* its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) has the board, the Story UI and the Knowledge Graph app on, and the File Explorer, the Content Viewer and the Story Explorer off <!-- id:st-jv88qe -->
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) <!-- id:st-ojwrqi -->
 *Then* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the full width of the page, above every [pane](../../../../harness/panes/.context/panes-model.md#pane) <!-- id:st-7flovh -->
-*And* the board, the Story UI and the Knowledge Graph app each draw no head of their own <!-- id:st-e75pg4 -->
+*And* the panel shows the repo abd-cdd, the session graph-fixes and the stage Specification <!-- id:st-xkcfze -->
+*And* it shows Stories and Clean Engineering on, and UX, DDD and BDD off <!-- id:st-jglgp9 -->
+*And* it shows the switches of the board, the Story UI and the Knowledge Graph app on, and of the File Explorer, the Content Viewer and the Story Explorer off <!-- id:st-aaialg -->
+*And* the board, the Story UI and the Knowledge Graph app show below the panel, each with no head of its own <!-- id:st-e75pg4 -->
 
 
 #### Scenario: Keep the panel when every pane is off <!-- id:sc-0qe3fl -->
 
-*Given* every [pane](../../../../harness/panes/.context/panes-model.md#pane) of the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) is off <!-- id:st-of0kr9 -->
+*Given* the [session](../../../../space/session/.context/session-model.md#session) graph-fixes is at the Specification stage, with Stories and Clean Engineering on <!-- id:st-of0kr9 -->
+*And* the Person turned every [pane](../../../../harness/panes/.context/panes-model.md#pane) of its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) off <!-- id:st-9abi5o -->
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) <!-- id:st-n17him -->
-*Then* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the top of the page with a switch for each pane <!-- id:st-pb8fr5 -->
+*Then* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the top of the page with the session graph-fixes, the stage Specification and Stories and Clean Engineering on <!-- id:st-pb8fr5 -->
+*And* it shows the switches of all six panes off <!-- id:st-9xalaz -->
 *And* the row below it says no pane is on <!-- id:st-uv3a3m -->
 
 
@@ -72,7 +78,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 
 #### Scenario: Share the row among the panes still on <!-- id:sc-exu8hg -->
 
-*Given* the Person turned the Story UI off <!-- id:st-f1fok1 -->
+*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) has the board at 0.4 of the row and the Knowledge Graph app at 0.3 on, and the Story UI off <!-- id:st-f1fok1 -->
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) <!-- id:st-1pofpu -->
 *Then* the board and the Knowledge Graph app share the row, 4/7 and 3/7 of it, keeping their proportion <!-- id:st-wceut0 -->
 
