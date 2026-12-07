@@ -222,7 +222,7 @@ function subEpicsInFile(): { name: string; stories: string[] }[] {
   return found
 }
 
-test.describe("Add, Remove And Rename Map Nodes, on this repository's real story map", () => {
+test.describe('Add, Remove And Rename Map Nodes', () => {
   test.setTimeout(REAL_SCENARIO_MILLISECONDS)
 
   test.beforeEach(() => {

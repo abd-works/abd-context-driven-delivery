@@ -17,7 +17,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonNavC
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_SCENARIO, BROWSE_STEP, BROWSE_STORY, OrderingMap, outline
 
-_LIST = "story_tests/browse/browse_story.test.md#scenario-list"
+_LIST = "#browse/list"
 _OPENS_LIST = f"[Browse › List › the Customer opens the list]({_LIST}/step-1)"
 _EVERY_BOOK = f"[Browse › List › every book is listed]({_LIST}/step-2)"
 

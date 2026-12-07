@@ -158,7 +158,7 @@ with description("a render order written over a UX map file the knowledge graph 
         details = Screen("Book Details", 0)
         region = Region("Add To Cart", 0)
         quantity = Control("Quantity", 0)
-        quantity.show_story("[View Book](story_tests/shop/view_book_story.test.md#story-view-book)")
+        quantity.show_story("[View Book](#shop/view-book)")
         region.append_control(quantity)
         details.append_region(region)
         held.append_screen(details)
@@ -167,4 +167,4 @@ with description("a render order written over a UX map file the knowledge graph 
 
     with it("should hand the worker the map the graph holds of the file, with what each control serves"):
         quantity = self.crossed.held.find_screen("Book Details").regions[0].controls[0]
-        expect(quantity.story_keys).to(equal(["[View Book](story_tests/shop/view_book_story.test.md#story-view-book)"]))
+        expect(quantity.story_keys).to(equal(["[View Book](#shop/view-book)"]))

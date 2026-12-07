@@ -13,8 +13,8 @@
 import { StoryDemoControl } from "./control.js";
 import { StoryDemoFrame } from "./story-demo-frame.js";
 import { StoryDemoPage } from "./story-demo-page.js";
-import { readExplorerTree, ScreenTree, ScreenTreeExpansion, screensShowingStory, stepIdentitiesOf } from "./screen-tree.js";
-import { STEP_PLACE_MARK, StepIdentities, storyIdentitiesIn } from "./play-dual-runner/story-test-core.js";
+import { readExplorerTree, ScreenTree, ScreenTreeExpansion, screensShowingStory } from "./screen-tree.js";
+import { storyPathsIn } from "./play-dual-runner/story-test-core.js";
 
 /** How long the mount waits for composed fragments (`[data-include]`) to be inlined before it reads the page. */
 const INCLUDE_WAIT_MILLISECONDS = 3000;
@@ -52,13 +52,13 @@ function isBoundListHost(element) {
 }
 
 /**
- * The module's story functions in the order it exports them, each with the identities the module's source gives its
- * story and scenarios at the same place (*storyIdentitiesIn*), so the explorer plays a story by identity.
+ * The module's story functions in the order it exports them, each with the paths the module's source gives its story
+ * and scenarios at the same place (*storyPathsIn*), so the explorer plays a story by path.
  */
-function storyFunctionsIn(storyModule, identities = []) {
+function storyFunctionsIn(storyModule, paths = []) {
   return Object.entries(storyModule)
     .filter(([exportName, exported]) => typeof exported === "function" && /^create.+Story$/.test(exportName))
-    .map(([exportName, exported], place) => ({ name: exportName, fn: exported, storyIdentities: identities[place] ?? { identity: "", scenarios: [] } }));
+    .map(([exportName, exported], place) => ({ name: exportName, fn: exported, storyPaths: paths[place] ?? { path: "", scenarios: [] } }));
 }
 
 async function loadCreateStoryFns() {
@@ -69,9 +69,9 @@ async function loadCreateStoryFns() {
     try {
       const url = new URL(src, document.baseURI).href;
       const storyModule = await import(url);
-      // The module's own source carries its stories' and scenarios' identities in their `// id:` comments.
+      // The module's own source carries its stories' and scenarios' paths in their `// id:` comments.
       const source = await fetch(url).then((response) => response.text());
-      fns.push(...storyFunctionsIn(storyModule, storyIdentitiesIn(source)));
+      fns.push(...storyFunctionsIn(storyModule, storyPathsIn(source)));
     } catch (err) {
       console.warn(`[story-demo] failed to load ${src}:`, err);
     }
@@ -249,19 +249,17 @@ class BoundListLine {
 
 /** The story functions the mockup loaded, in map order, with the story each one collects to. */
 class StoryCatalog {
-  constructor(entries, identities = new StepIdentities()) {
+  constructor(entries) {
     this.entries = entries;
-    /** The identities the story map gives each story's scenarios and steps, given to each page the catalog loads. */
-    this.identities = identities;
-    /** When target (its identity, and its scenario's identity and place) → story index, so Interactive can jump to the story that owns a control's When. */
+    /** When target (its path, its scenario's path and its place) → story index, so Interactive can jump to the story that owns a control's When. */
     this.whenStoryIndex = this._indexWhens();
   }
 
-  static fromStoryFunctions(createStories, identities = new StepIdentities()) {
-    return new StoryCatalog(createStories.map(({ name, fn, storyIdentities }) => {
-      const story = StoryDemoPage.load(fn, COLLECT_MODE, { storyIdentities, identities }).story;
-      return { createName: name, fn, storyIdentities, title: story.name, story };
-    }), identities);
+  static fromStoryFunctions(createStories) {
+    return new StoryCatalog(createStories.map(({ name, fn, storyPaths }) => {
+      const story = StoryDemoPage.load(fn, COLLECT_MODE, { storyPaths }).story;
+      return { createName: name, fn, storyPaths, title: story.name, story };
+    }));
   }
 
   get titles() {
@@ -276,22 +274,22 @@ class StoryCatalog {
     return this.entries[storyIndex];
   }
 
-  /** The index of the story of that identity; -1 for none or for no identity. A story is never found by its name. */
-  indexWithIdentity(identity) {
-    return identity ? this.entries.findIndex((entry) => entry.story?.identity === identity) : -1;
+  /** The index of the story at that path; -1 for none or for no path. A story is never found by its name. */
+  indexAtPath(path) {
+    return path ? this.entries.findIndex((entry) => entry.story?.path === path) : -1;
   }
 
-  /** The story and the scenario index of the scenario of that identity, or null. */
-  scenarioWithIdentity(identity) {
-    if (!identity) return null;
+  /** The story and the scenario index of the scenario at that path, or null. */
+  scenarioAtPath(path) {
+    if (!path) return null;
     for (const [storyIndex, entry] of this.entries.entries()) {
-      const scenarioIndex = (entry.story?.scenarios ?? []).findIndex((scenario) => scenario.identity === identity);
+      const scenarioIndex = (entry.story?.scenarios ?? []).findIndex((scenario) => scenario.path === path);
       if (scenarioIndex >= 0) return { storyIndex, scenarioIndex };
     }
     return null;
   }
 
-  /** The index of the story whose When target names: its identity, or its scenario's identity and place. */
+  /** The index of the story whose When target names by its path. */
   storyIndexForWhen(target) {
     return this.whenStoryIndex.get(target);
   }
@@ -302,8 +300,7 @@ class StoryCatalog {
       const steps = (entry.story.scenarios ?? []).flatMap((scenario) => scenario.steps ?? []);
       for (const step of steps) {
         if (step.kind !== "when") continue;
-        if (step.identity) index.set(step.identity, storyIndex);
-        if (step.scenarioIdentity) index.set(`${step.scenarioIdentity}${STEP_PLACE_MARK}${step.place}`, storyIndex);
+        if (step.path) index.set(step.path, storyIndex);
       }
     });
     return index;
@@ -427,8 +424,8 @@ class ExplorerPanel {
       nodes: this.explorerTree.nodes,
       expansion: this.expansion,
       currentScreen: currentName,
-      currentStory: this.mockup.page.story?.identity || null,
-      currentScenario: scenario?.identity || null,
+      currentStory: this.mockup.page.story?.path || null,
+      currentScenario: scenario?.path || null,
       currentStep: scenario?.currentStep ?? null,
       scrollToCurrentScreen: this.expansion.takeScrollRequest(),
     };
@@ -446,13 +443,13 @@ class ExplorerPanel {
         this.expansion.forgetOpenScreen().requestScroll();
         this.mockup.repaint();
       },
-      onStory: (storyIdentity) => {
-        const storyIndex = this.mockup.catalog.indexWithIdentity(storyIdentity);
+      onStory: (storyPath) => {
+        const storyIndex = this.mockup.catalog.indexAtPath(storyPath);
         if (storyIndex >= 0) this.mockup.activateStory(storyIndex);
       },
-      onScenario: (scenarioIdentity, key) => {
+      onScenario: (scenarioPath, key) => {
         this.expansion.open(key);
-        const found = this.mockup.catalog.scenarioWithIdentity(scenarioIdentity);
+        const found = this.mockup.catalog.scenarioAtPath(scenarioPath);
         if (found) this.mockup.openScenario(found.storyIndex, found.scenarioIndex);
       },
     };
@@ -707,14 +704,14 @@ class GeneratedMockup {
     this._applyCarried(carryInputs);
     this._ensureInteractiveGivens();
     this.captureSession();
-    this.screens.showScreensForStory(screensShowingStory(this.explorer.explorerTree, entry.story?.identity));
+    this.screens.showScreensForStory(screensShowingStory(this.explorer.explorerTree, entry.story?.path));
     this.repaint();
     return this.page;
   }
 
   _loadPage(entry) {
     const page = StoryDemoPage.load(entry.fn, COLLECT_MODE, {
-      mode: this.mode, storyDemoFrame: this.frame, storyIdentities: entry.storyIdentities, identities: this.catalog.identities,
+      mode: this.mode, storyDemoFrame: this.frame, storyPaths: entry.storyPaths,
     });
     page.explorerFrame.storyMap.show(this.catalog.titles, entry.title);
     return page;
@@ -802,7 +799,7 @@ export async function mountGeneratedMockup(root = document) {
     if (chrome.tree) chrome.tree.innerHTML = "<li>(story modules not playable in browser yet)</li>";
     return null;
   }
-  const catalog = StoryCatalog.fromStoryFunctions(createStories, stepIdentitiesOf(readExplorerTree(root)));
+  const catalog = StoryCatalog.fromStoryFunctions(createStories);
   return new GeneratedMockup(root, catalog, { frame, chrome, expansion: new ScreenTreeExpansion() }).start();
 }
 

@@ -131,7 +131,7 @@ describe('Refactor Kanban Board To Web Domain Access', () => {
 
 // Display Board, "Show the other tickets when one ticket's session file does not read": board.show answers, in
 // unreadable, each session.json it could not read with what is wrong in it. That the other tickets show beside the
-// notice is the browser story test's (see-work-on-session-board.story.ui.spec.ts).
+// notice is the browser story test's (show-tickets-on-board.story.ui.spec.ts).
 describe('Display Board', () => {
   describe("with one ticket's session file that does not read", () => {
     const UNREADABLE = { file: '.sessions/broken/session.json', error: 'C:/shop/.sessions/broken/session.json is not a readable JSON object (Expecting property name enclosed in double quotes: line 1 column 2 (char 1))' }

@@ -39,9 +39,8 @@ class ServerHealth:  # id:cl-r5z57v
     @noSessionLog
     def report(self) -> ServerHealth:
         """Return each registered app with its status and the port it answers on, and the latest heavy and e2e runs.
-        Reading it is the cadence's clock: a tier overdue on main starts in the background, on a thread of its own, so
-        the report answers without waiting for the start."""
-        self._cadence.start_due_in_background()
+        Reading it starts no test run: the slow tiers run only when someone asks for them, since a tier the server
+        started on its own took the machine from the people working on it."""
         return self
 
     @property

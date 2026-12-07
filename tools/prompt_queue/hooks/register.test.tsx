@@ -1266,6 +1266,21 @@ test("a wrapped-up turn leaves pending the steps just planned for a card nobody 
   expect(seeded.prompts[1]!.steps!.map(step => step.state)).toEqual(['pending', 'pending'])
 })
 
+test("a wrapped-up turn that set no task list leaves a card's steps as set_steps left them", async ($, on) => {
+  const steps = [
+    { text: 'Move the specs', state: 'done' },
+    { text: 'Rewrite the links', state: 'in_progress' },
+    { text: 'Strip the marks', state: 'pending' },
+  ]
+  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps }] as Prompt[], true, '', 'a')
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps })
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Handed the card to its robot.' })
+
+  expect(seeded.prompts[1]!.steps!.map(step => step.state)).toEqual(['done', 'in_progress', 'pending'])
+})
+
 
 const WITH_STEPS = [
   { id: 'a', text: 'Write the scenarios', steps: [

@@ -36,7 +36,7 @@ with description("a fixture-driven screen") as self:
         with it("should open on its scenario"):
             expect(self.script).to(contain("'Pick the cheapest plan'"))
 
-        with it("should list its story's scenarios from the fixtures bundle by the story's identity"):
+        with it("should list its story's scenarios from the fixtures bundle by the story's path"):
             expect(self.script).to(contain("return this.props.storyId || 'st-slpln1';"))
 
         with it("should offer the dev seed paste for its path"):

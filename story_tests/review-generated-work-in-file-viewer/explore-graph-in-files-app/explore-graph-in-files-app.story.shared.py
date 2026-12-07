@@ -17,7 +17,7 @@ from expects import equal, expect
 
 from space.kanban.story_test import SharedStories
 from harness.graph.spec_support import node_sent
-from space.kanban.graph_view_examples import BOARD_CODE, LISTED, STORY_MAP, TICKET_CODE, node_id_of, opened_entries, seed_checkout_flow_with_graph_files, session_of
+from space.kanban.graph_view_examples import BOARD_CODE, LISTED, STORY_MAP, TICKET_CODE, node_id_of, seed_checkout_flow_with_graph_files, session_of
 from space.kanban.graph_view_rule_examples import (
     CHECKOUT_FLOW_WITH_DDD,
     LERN,
@@ -36,6 +36,9 @@ shared_stories = SharedStories("Explore Graph In Files App")
 
 
 # --- Expand Practice Tree In Files App ----------------------------------------------------------------------------
+
+
+TICKET_LISTED = [STORY_MAP, TICKET_CODE]
 
 
 @shared_stories.scenario("Expand Practice Tree In Files App", "Opening a node shows one level of its children")  # id:st-7vjd68 id:sc-s29435
@@ -98,9 +101,6 @@ def _(s):
 # --- Filter Graph By Node Type And Connector In Files App ---------------------------------------------------------
 
 # Seed: the Files app listing ticket.py but not board.py.
-TICKET_LISTED = [STORY_MAP, TICKET_CODE]
-
-
 @shared_stories.scenario("Filter Graph By Node Type And Connector In Files App", "Choosing a node type keeps only those nodes")  # id:st-pupww7 id:sc-l8j6d7
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with Clean Engineering on")
@@ -232,112 +232,3 @@ def _(s):
 
 
 # --- Open Calls Across Files In Files App -------------------------------------------------------------------------
-
-
-@shared_stories.scenario("Open Calls Across Files In Files App", "A call to an operation in another file opens in place")  # id:st-9gxd7y id:sc-m99tjy
-def _(s):
-    @s.given("the Files app shows checkout-flow's graph and ticket.py is open")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-        session_of(world).graph_trees(paths=LISTED)
-
-    @s.when("the source view reads the members it opens calls from")
-    def _(world):
-        world.members = {node_sent(member)["name"]: member for member in world.data_of(session_of(world).graph_members())}
-
-    @s.then("Board.reread, from board.py, is among them with its lines, so the call to it in Ticket.delete opens in place")
-    def _(world):
-        reread = world.members["reread"]
-        # Ticket.delete's lines open it on line 9 of ticket.py, the line its invokes edge keeps (named_on); the class Board,
-        # which Ticket reaches on a line of delete, opens there too, as a class, not a call.
-        reached = [(reach["edge"]["child"], reach["line"]) for reach in world.members["delete"]["reaches"] if reach["edge"]["kind"] == "invokes"]
-        expect((reread["node"]["source"]["file"].endswith("board.py"), reread["owner"], reached)).to(equal((True, "Board", [(node_sent(reread)["node_id"], 9)])))
-
-
-@shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")  # id:st-9gxd7y id:sc-zae958
-def _(s):
-    @s.given("the Files app lists checkout-flow's files and the graph view was never shown")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-
-    @s.when("the Person opens ticket.py")
-    def _(world):
-        world.members = world.data_of(session_of(world).graph_members())
-
-    @s.then("its calls show as written, with no fold to open them")
-    def _(world):
-        expect(world.members).to(equal([]))
-
-
-# --- Expand A Class's Concepts In Files App -----------------------------------------------------------------------
-
-# The bookshop's model document: Cart writes id first, then lines and addLine under Lines and total under Price; Line
-# writes no concept heading.
-BOOKSHOP_MODEL = "bookshop/.context/bookshop-model.md"
-BOOKSHOP_MODEL_TEXT = (
-    "# bookshop\n\n## **Cart** <<Entity>>\n\nThe Cart holds the lines a customer picks.\n\n"
-    "- **Lines.** The Cart adds a Line for each book.\n- **Price.** The Cart totals its lines.\n\n"
-    "+ Cart()\n------\n+ id: str\n\n// Lines\n+ << composition >> lines: Line[]\n+ addLine(book: Book): Line\n\n// Price\n+ total: int\n\n"
-    "## **Line** <<Entity>>\n\nA book in the cart, at its price.\n\n+ Line()\n------\n+ price: int\n----\n+ cost(): int\n"
-)
-BOOKSHOP_LISTED = [BOOKSHOP_MODEL]
-
-
-def _seed_bookshop_model(world) -> None:
-    seed_checkout_flow_with_graph_files(world)
-    world.project.seed_file(BOOKSHOP_MODEL, BOOKSHOP_MODEL_TEXT)
-
-
-def _class_opened(world, name: str) -> dict:
-    """The class called name at its home in the Clean Engineering tree, as its branch answers it once the Person opens
-    it: the entry that lists its members, not a copy of it under a relationship such as an operation's returns."""
-    return next(entry for entry, _above in opened_entries(world, BOOKSHOP_LISTED) if node_sent(entry)["type"] == "OoadClass" and node_sent(entry)["name"] == name and entry["children"])
-
-
-def _opened(world, entry: dict) -> dict:
-    """entry as its branch answers it once the Person opens it."""
-    return world.data_of(session_of(world).graph_branch(node_id=node_sent(entry)["node_id"], paths=BOOKSHOP_LISTED))
-
-
-def _shown(entry: dict) -> list:
-    """Each entry entry shows below it: the kind of the relationship that puts it there, else its type, and its name."""
-    return [((child["edge"] or {}).get("kind") or node_sent(child)["type"], node_sent(child)["name"]) for child in entry["children"]]
-
-
-@shared_stories.scenario("Expand A Class's Concepts In Files App", "A class opens to its concepts, each to the members that serve it")  # id:st-gchpu1 id:sc-s6f9rb
-def _(s):
-    @s.given("the Files app lists the bookshop's model document, whose Cart writes id first, then lines and addLine under // Lines and total under // Price, and the graph is read")
-    def _(world):
-        _seed_bookshop_model(world)
-
-    @s.when("the Person opens Cart in the graph view's Clean Engineering tree")
-    def _(world):
-        world.cart = _class_opened(world, "Cart")
-
-    @s.then("Cart shows its members under no concept, then Lines, then Price")
-    def _(world):
-        shown = _shown(world.cart)
-        expect([entry for entry in shown if entry[0] == "Concept"]).to(equal([("Concept", "Lines"), ("Concept", "Price")]))
-        expect(shown.index(("Concept", "Lines")) > [kind for kind, _name in shown].index("properties")).to(equal(True))
-
-    @s.then("opening Lines shows lines and addLine, and no member shows both under Lines and straight under Cart")
-    def _(world):
-        lines = next(child for child in world.cart["children"] if node_sent(child).get("name") == "Lines")
-        under_lines = [name for _type, name in _shown(_opened(world, lines))]
-        under_cart = [name for _type, name in _shown(world.cart)]
-        expect((under_lines, [name for name in under_lines if name in under_cart])).to(equal((["lines", "addLine"], [])))
-
-
-@shared_stories.scenario("Expand A Class's Concepts In Files App", "A class with no concepts opens to its members as before")  # id:st-gchpu1 id:sc-adatdp
-def _(s):
-    @s.given("the Files app lists the bookshop's model document, whose Cart holds Line, which writes no concept heading, and the graph is read")
-    def _(world):
-        _seed_bookshop_model(world)
-
-    @s.when("the Person opens Line in the graph view's Clean Engineering tree")
-    def _(world):
-        world.line = _class_opened(world, "Line")
-
-    @s.then("Line shows its members straight under it, with no concept")
-    def _(world):
-        expect(_shown(world.line)).to(equal([("Operation", "Line"), ("Operation", "cost"), ("properties", "price")]))

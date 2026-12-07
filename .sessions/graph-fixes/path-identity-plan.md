@@ -93,3 +93,68 @@ Each card is a part that can be finished, tested and shipped by itself.
    under the story map's root, the way `epics` are.
 4. **A path goes through every level**: every sub-epic above a story is in its path. A shortened path lets two nodes of
    one name collide, and a duplicate name would break the identity.
+
+## Progress (2026-12-07)
+
+- **Card 2 done (4cb9e514c, 46c3491f8):** a story map edit finds every part by path (`read_path`), never by identity
+  mark; a scenarios file joins the map's story by path alone (a story's own folder not counted); a rename of an epic,
+  sub-epic or story moves its `story_tests` folder and renames the file named for it, and the graph reads again only
+  the moved files. Stories and graph unit specs: 2517 pass. Shipped to dev with `cdd.restart`.
+- **Still to do:** links hold paths and moves rewrite them (card 3); strip the identity marks and delete
+  `give_identities`, `UnsavedIdentities` and KeptDocument's drop-by-mark (card 4); the code formats (Python,
+  TypeScript, JavaScript story tests) still join the map by identity comment (`same_story`).
+- The node-edit model, base node to specific nodes, is drawn at `harness/graph/.context/node-edit-model.drawio`.
+
+## Card 3: every reference to a story node from another file
+
+| Reference | Where it is kept | How it resolves now | What it becomes |
+|---|---|---|---|
+| Story test in code (Python, TypeScript, JavaScript) joined to the map | the `# id:` / `// id:` comment on each `story(...)`, `scenario(...)`, `test.describe` line: 845 comments in 100 files under `story_tests/` | `same_story` / `_same_scenario` in `story_map.py` (`StoryTestScenarios`), by identity | by path: the file's folders under `story_tests` give the epic and sub-epic, as for a scenarios file; a scenario by its kebab name under its story |
+| UX screen link to a story, scenario or step | `ux.json` links, `[key](file#heading)`, or `[key](#identity)` for a node no heading holds; a step by its identity or its scenario plus `>N` place (`StoryLink`, `slice_links.py`) | heading first, identity for the rest (`StoryLink.found_in`) | `[key](#path)`, the node's full path; a step `.../step-2` |
+| Test result of a step | the test runs record, each entry keeping the step's identity once reviewed (`test_runs.py`) | `node_with_identity` | the step's path |
+| Design canvas row anchor | `id:` text ending each story explorer row (`render.answer_board_comment`) | identity on the graph | the row's path |
+| Whiteboard and design canvas positions | `canvas.json` of a published version | by identity | by path |
+
+A reference whose path nobody holds is reported with its file and line. A rename or move through a tool rewrites every
+reference the graph's edges name, in the same change.
+
+**Story tests in code, 2026-12-07:** they join the map by path (`same_story`, `story_path_in`), and a scenario by its
+kebab name with an outline's `: ${...}` placeholder left out. Stories, UX and graph unit specs: 3295 pass. This
+repository's own story tests are not all where their path says: the shared tier files (`*.story.shared.py`) hold
+the stories of several sub-epics in one file, many stories have moved on the map since their tests were written, and
+some describes add a mark to the story's name (`…, on this repository's real story map`). **Decided
+(2026-12-07): they move.** Every story test sits in the folder of its story's path, the folder alone gives the path
+(no path comment), a shared tier file that holds several sub-epics' stories is split into one file per sub-epic, each
+with its own tier specs, and a describe that adds a mark to its story's name is renamed to the story's name.
+
+Order: story tests in code first (the bulk, and this repository's own), then UX links, then test results, then canvas
+anchors and positions.
+
+**TypeScript UI story specs moved, 2026-12-07 (card 3b done):** every `*.story.ui.spec.ts` sits in the folder of its
+stories' path, each top-level `test.describe` a story. `see-work-on-session-board.story.ui.spec.ts` split into
+`show-tickets-on-board/`, `arrange-board-and-ticket-details/`, `check-cdd-server-health-on-board/` and the guidance
+panel's `choose-and-hand-off-session/` (Restrict Actions To Active Session); `steer-ticket-sessions.story.ui.spec.ts`
+into `open-ticket-sessions/`, `activate-and-move-ticket-sessions/`, `close-and-hand-off-ticket-sessions/`,
+`maintain-tickets/` (Add and Start Backlog Item) and `organize-ticket-hierarchy/` (Split Ticket Into Child Tickets);
+`validate-fidelity-outputs.story.ui.spec.ts` gave Open Validation Report to `read-violations-in-the-violations-window/`
+and Fix, Comment On and Accept Report Violation to `act-on-violations-in-the-violations-window/`. The "with no chat
+connected" and "with a chat connected" wrappers are gone: each scenario that needs a chat connects its own
+(`connectChat` in `space/kanban/app/tests/story-ui.ts`, `FakeChat.start(request)`), and helpers two sub-epics share
+moved to `story-ui.ts`. Describes marked "…, on this repository's real story map" and "…, by typing" carry the story's
+name. Their `// id:` comments are gone. Playwright story-ui tier on the moved files: 166 pass. Stories no longer on
+the map whose specs stay where they were: Choose Ticket Practices, Nest Backlog Items, Write Ticket Handoff, Choose
+Action And Formats, Send Tile Action To Chat, Display Violations Band, Fold Epics And Sub-Epics.
+
+**Card 3c, test results by path (2026-12-07):** a Test Result names its step and the scenario, story, sub-epic and
+epic above it by path (`test_runs.py`), a reviewed run keeps its step's `path` in `results.json` (was `identity`), and
+the end-to-end story tree and reports (`e2e_story_tree.py`, `report/*.ts`) pair a run's steps by path (`pathOf`).
+Specs: `test_runs_spec`, `e2e_story_tree_spec`, `e2e_review_spec` 64 pass; the report's vitest specs were not run
+(its folder has no node_modules), its TypeScript type-checks. **Still to do in card 3c:** UX screen links
+(`story_link.py`, `slice_links.py`, `explorer_tree.py`), the design canvas's row anchors and kept positions
+(`story_canvas.py`, `project_story_canvas.py`, `screen_walk.py`, `render.answer_board_comment`), and rename and move
+tools rewriting every reference in the same change.
+
+**Card 916c80a21834 (2026-12-07):** the three failures the merge from main (82235b384) left — two same-named stories
+under two sub-epics refused on show, a renamed story or sub-epic not renamed in its scenarios file, and
+`saved_graph_spec` counting an unchanged node's edges as changed — no longer fail: card 2's commits after the merge
+(4cb9e514c, 46c3491f8, 19040dd71) find nodes by path. Stories model and graph unit specs: 1950 pass.

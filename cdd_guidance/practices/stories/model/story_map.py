@@ -6,6 +6,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
@@ -25,6 +26,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
+from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 
@@ -84,6 +86,10 @@ def _as_own_class(part: "StoryNode", part_class: type) -> "StoryNode":
     return part.clone()
 
 
+# The row placeholder an outline's name may end with, in markdown or in code: ``: ${example}``, ``: ${row.example}``.
+_ROW_PLACEHOLDER = re.compile(r":?\s*\$\{[^}]*\}\s*$")
+
+
 @dataclass(frozen=True)
 class ChildBand:
     """How many children a node of one layer of a story map holds: what its children are counted as, and the fewest
@@ -139,7 +145,7 @@ class StoryNodeNotFound(LookupError):
 
 
 @hosted_only
-@identity("file", "identity")
+@identity("file", "read_path")
 class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     """A story-map object and the graph node for that object.
 
@@ -150,24 +156,14 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     """
 
     _semantic_type_name: str = "StoryNode"
+    # Its path on the knowledge graph, which its tools name it by with its file.
+    _read_path_data = attribute_data("read_path", str)
     # Its description saves with the graph, so the Story UI shows it from the graph rather than from the file.
     graph_facts = ("evidence", "scenario_count", "description_text")
     _belongs = _BELONGS
     # Whether its formats write it in its file: every node but the epic a scenarios file read by itself is put under,
     # which holds the sub-epic the file's heading names and is written nowhere, so it never carries an identity.
     written = True
-
-    @property
-    def tree_path(self) -> str:
-        """The path the graph gives this node (``Node.path``), worked out from the tree it was parsed into before any
-        graph holds it: the kebab case of the name of each epic above it, then its own, joined by slashes. A scenarios
-        file's section names the story at this path by the folder it sits in and its heading (``StorySection.path``)."""
-        names: list[str] = []
-        node = self
-        while isinstance(node, StoryNode) and not isinstance(node, StoryMap):
-            names.append(Name(node.name).kebab)
-            node = node.parent
-        return "/".join(reversed(names))
 
     @property
     def slug(self) -> str:
@@ -177,6 +173,9 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None):
         super().__init__(name, sequential_order, graph)
+        # The path the knowledge graph held this part's node at when the map was shown (``Node.path``); an edit renames
+        # or moves the part, so it finds the graph's node by where the part was. No file writes it.
+        self.read_path = ""
         # Shaping outline sizing (e.g. "approx 2-3 more stories (...)").
         # Meaningful on Epic; empty on Story and below.
         self.estimate: str = ""
@@ -233,16 +232,16 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
 
     # -- edits a person or an agent makes through the story map's tools ---------------------------------------------
     # Every edit saves through its story map before it answers, and answers the story map, so the page shows the map as
-    # its files now hold it. A tool names a node by the file its map was opened from and the identity the node carries,
-    # which every format writes it with and a rename keeps.
+    # its files now hold it. A tool names a node by the file its map was opened from and the path the knowledge graph
+    # held its node at when the map was shown (``read_path``).
 
     @classmethod
     @tool_subject
-    def load(cls, file: str, identity: str, *, call: ToolCall) -> "StoryNode":
-        """The node carrying identity on the story map read from file now."""
-        found = StoryMap.load(file, call=call).part_with(identity)
+    def load(cls, file: str, read_path: str, *, call: ToolCall) -> "StoryNode":
+        """The node at read_path on the story map read from file now."""
+        found = StoryMap.load(file, call=call).part_with(read_path)
         if not isinstance(found, cls):
-            raise StoryNodeNotFound(identity, cls)
+            raise StoryNodeNotFound(read_path, cls)
         return found
 
     @property
@@ -291,7 +290,7 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     def move_before(self, other: "StoryNode") -> "StoryMap":
         """Move this node to just before other, a node of its own kind on the same story map, under other's parent; save
         the map and return it. A node of another kind is refused with StoryMapEditRefused."""
-        target = self.story_map.part_with(other.identity)
+        target = self.story_map.part_with(other.read_path)
         if target.semantic_type() != self.semantic_type():
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
         if target is not self and self._holds(target):
@@ -604,7 +603,7 @@ class Increment(StoryNode):  # id:cl-be6xl2
     def add_story(self, story: "Story") -> "StoryMap":
         """Deliver story, a story of the same story map, in this increment, taking it off the increment that delivered
         it before; save the map and return it."""
-        found = self.story_map.part_with(story.identity)
+        found = self.story_map.part_with(story.read_path)
         for increment in self.story_map.increments:
             increment.stories = [each for each in increment.stories if each is not found]
         self.stories = [*self.stories, found]
@@ -614,7 +613,7 @@ class Increment(StoryNode):  # id:cl-be6xl2
     @agent_tool
     def remove_story(self, story: "Story") -> "StoryMap":
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
-        found = self.story_map.part_with(story.identity)
+        found = self.story_map.part_with(story.read_path)
         self.stories = [each for each in self.stories if each is not found]
         return self.story_map.opened.save_undelivered(found, self)
 
@@ -1396,7 +1395,7 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
         """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
         refused with StoryMapEditRefused."""
-        holder = self.story_map.part_with(parent.identity)
+        holder = self.story_map.part_with(parent.read_path)
         if not isinstance(holder, Epic):
             raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
         if self._holds(holder):
@@ -1676,11 +1675,10 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
     @data_field(reference=True)
     def scope(self) -> List["StoryNode"]:
         """The part of this map the ticket of the session it was opened in covers, in map order: each story the ticket
-        links and each epic above one, as the graph's filter keeps them by the identity each carries
-        (``OpenedStoryMap.in_scope``), each sent by its file and identity. None when the session links no story, or the
-        map was opened in no session."""
+        links and each epic above one, at the paths the graph's filter keeps them at (``OpenedStoryMap.in_scope``), each
+        sent by its file and path. None when the session links no story, or the map was opened in no session."""
         kept = self.opened.in_scope
-        return [part for part in self.written_parts if isinstance(part, (Epic, Story)) and part.identity in kept]
+        return [part for part in self.written_parts if isinstance(part, (Epic, Story)) and part.read_path in kept]
 
     @property
     def parts(self) -> List["StoryNode"]:
@@ -1747,12 +1745,12 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
 
-    def part_with(self, identity: str) -> StoryNode:
-        """The part of this map carrying identity, the map itself when it carries it; StoryNodeNotFound when none
-        does."""
-        found = next((part for part in [self, *self.written_parts] if part.identity == identity), None)
+    def part_with(self, read_path: str) -> StoryNode:
+        """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its
+        own path; StoryNodeNotFound when none was."""
+        found = next((part for part in [self, *self.written_parts] if part.read_path == read_path), None)
         if found is None:
-            raise StoryNodeNotFound(identity, StoryNode)
+            raise StoryNodeNotFound(read_path, StoryNode)
         return found
 
     @mcp
@@ -1867,10 +1865,10 @@ class StoryTestScenarios:  # id:cl-nvhu6l
     takes its scenarios. A Story the map does not have takes nothing.
 
     Markdown and code that write the same story write the same scenarios, so they merge, whatever file the markdown is:
-    the map's markdown gives each scenario and its steps, and a story test's scenario carrying its identity gives that
+    the map's markdown gives each scenario and its steps, and a story test's scenario of the same name gives that
     scenario's steps their bodies and, where the markdown writes none, their realizations, and the examples it uses; a
     scenario only the code writes is added after the story's own. No scenario the markdown writes is lost to the code. A
-    scenario the map only lists, with no steps, is the code's scenario carrying its identity."""
+    scenario the map only lists, with no steps, is the code's scenario of its name."""
 
     def __init__(self, story_map: "StoryMap") -> None:
         self._story_map = story_map
@@ -1896,7 +1894,7 @@ class StoryTestScenarios:  # id:cl-nvhu6l
 
     def _merged(self, held: List["Scenario"], read: List["Scenario"], file: str) -> List["Scenario"]:
         """held, a story's scenarios, with each of read, a story test's, merged into the one the map's markdown writes
-        carrying its identity, put in the place of one that writes no steps, or added after them. Two story files in code that
+        of its name (``_same_scenario``), put in the place of one that writes no steps, or added after them. Two story files in code that
         write one scenario, such as a shared story and its screen spec, each keep their own."""
         for scenario in read:
             index = next((at for at, own in enumerate(held) if _written_in_markdown(own) and _same_scenario(own, scenario)), None)
@@ -1909,14 +1907,14 @@ class StoryTestScenarios:  # id:cl-nvhu6l
         return held
 
     def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map it writes (``same_story``), never by its name; its scenarios
-        placed in file at the lines they were read from."""
+        """Each read story beside each Story of the map at its path (``same_story``); its scenarios placed in file at
+        the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
         held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if same_story(story, read)]
+        return [(read, story) for read in stories for story in held if same_story(story, read, file)]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
@@ -1924,21 +1922,25 @@ def _written_in_markdown(scenario: "Scenario") -> bool:
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
 
 
-def same_story(own: "Story", written_again: "Story") -> bool:
-    """Whether written_again, a story read from another file, writes own again: both carry one identity, whatever each
-    is named; or, where either carries none, as a shared story file writes its story only as a name in each scenario's
-    decorator, one of its scenarios carries the identity of one of own's. Its name never joins it to own."""
-    if own.identity and written_again.identity:
-        return own.identity == written_again.identity
-    held = {scenario.identity for scenario in own.scenarios if scenario.identity}
-    return any(scenario.identity in held for scenario in written_again.scenarios)
+def same_story(own: "Story", written_again: "Story", file: str) -> bool:
+    """Whether written_again, a story read from the story file in code file, writes own again: it is at own's path,
+    which the file's folders under ``story_tests`` and the story's name give (``story_path_in``), since the file writes
+    none of the epics above it. A story file outside ``story_tests`` names no path, and writes no story of the map."""
+    path = story_path_in(file, written_again.name)
+    return bool(path) and path == own.path_by(None)
 
 
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
-    """Whether written_again, a story test's scenario, writes own again: it carries own's identity, whatever either is
-    named. A story test's scenario carrying no identity, or another, is a scenario of its own; its name never joins it to
-    the map's."""
-    return bool(own.identity) and own.identity == written_again.identity
+    """Whether written_again, a story test's scenario, writes own again: it has own's name under the same story, its
+    local name in the story's path (``Node.local_name``), however either writes its words' case, and an outline's
+    name without the row placeholder either writes after it (``: ${example}``)."""
+    return scenario_local_name(own.name) == scenario_local_name(written_again.name)
+
+
+def scenario_local_name(written: str) -> str:
+    """The kebab name of a scenario written as written, with the row placeholder an outline's name may end with left
+    out: ``Port the number: ${example}`` is ``port-the-number``."""
+    return Name(_ROW_PLACEHOLDER.sub("", written)).kebab
 
 
 def _renumber(nodes: List[StoryNode]) -> None:

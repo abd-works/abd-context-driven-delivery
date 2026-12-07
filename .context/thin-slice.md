@@ -181,7 +181,6 @@ section: body
 - *Remember Applied Overlays*
 - *Choose Repo Folder*
 - *Reopen Last Folder*
-- *Open Node Source*
 - *Unfold Calls And Classes In Source*
 - *Show Load Steps While Loading*
 - *Switch Display Theme*
@@ -219,10 +218,7 @@ section: body
 - *Open Session Files From Details*
 - *View Files In Rich Viewer*
 - *Browse Ticket Files By Practice*
-- *Mark Comment Processed*
 - *Show Changed File In Viewer*
-- *Clear Processed Comments*
-- *Show AI Changes As Diff*
 - *Edit Ticket Text*
 - *Reorder Tickets In Column*
 - *Tag Ticket Session*
@@ -261,7 +257,6 @@ section: body
 - *View File In Source View*
 - *Fold Classes And Operations*
 - *Mark Lines A Broken Rule Names*
-- *Show Changed File After Comment*
 - *Open Several Files From Graph Nodes*
 - *Fold Open Files To Selected Nodes*
 - *Screenshot Each Step Of A Walk*
@@ -491,6 +486,11 @@ section: body
 - *Read Board Into Whiteboard File*
 - *Generate Fidelity Into Whiteboard*
 - *Decorate Practice Fidelity With Overlay Guidance*
+- *Open Node Source*
+- *Mark Comment Processed*
+- *Clear Processed Comments*
+- *Show AI Changes As Diff*
+- *Show Changed File After Comment*
 
 **Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
 
@@ -503,7 +503,7 @@ section: body
 
 ### Increment 1: Decoupled And Synchronized UIs <!-- id:in-fmmbo0 -->
 
-**Outcome:** every UI runs on its own and follows the UI chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
+**Outcome:** every UI runs on its own as a pane under the guidance panel and follows the pane chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
 
 **Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
 
@@ -511,6 +511,7 @@ section: body
 
 - *Enable Or Disable Synchronization Across UIs*
 - *Select Parent UI To Drive Synchronization*
+- *Sync All Panes With Parent*
 - *Display Session Branch And Worktree*
 - *Switch Session*
 - *Create Session*
@@ -538,13 +539,21 @@ section: body
 - *Reconnect And Restart CDD*
 - *Update CDD*
 - *Put Guidance Panel On Chat Bar*
-- *Put Guidance Panel On Board*
-- *Put Guidance Panel On Story UI*
-- *Put Guidance Panel On File Explorer And Content Viewer*
-- *Put Guidance Panel On Story Explorer*
-- *Put Guidance Panel On KG App*
+- *Show Board As Pane*
+- *Show Story UI As Pane*
+- *Show File Explorer And Content Viewer As Panes*
+- *Show Story Explorer As Pane*
+- *Show KG App As Pane*
 - *Refactor Every Window Head Onto The Guidance Panel*
 - *Refactor Error Display And Fixes Into One Errors Package*
+- *Show Guidance Panel Across The Top*
+- *Show Panes Left To Right*
+- *Resize Pane*
+- *Reorder Panes*
+- *Stack Panes*
+- *Toggle Pane On Or Off*
+- *Turn On Practice With Its Pane*
+- *Notify Panes Of Change*
 - *Filter Other Practice Node Children To Items Linked To Parent UI Selected Node*
 - *Refactor File Explorer To Be Independent And Synchronized*
 - *Refactor Content Viewer To Be Independent And Synchronized*

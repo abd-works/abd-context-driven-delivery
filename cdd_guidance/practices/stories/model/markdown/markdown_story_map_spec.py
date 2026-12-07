@@ -491,14 +491,14 @@ with description("a Markdown story map drawn from the knowledge graph in a works
 
             fixture = RuleFixture(Stories, {
                 "story-map.md": _LINKED_MAP,
-                "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n",
+                "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n",
             })
             source = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / "story-map.md"], fixture.root).story_map()
             self.text = MarkdownStoryMap().render(source, Written(folder=fixture.root))
 
         with it("should link that story to its file"):
             expect(
-                "\n### (S) Customer --> [Select Sim](onboard/get-sim/select_sim_story.test.md) <!-- id:st-t5egxg -->\n" in self.text
+                "\n### (S) Customer --> [Select Sim](story_tests/onboard-a-customer/get-sim/select_sim_story.test.md) <!-- id:st-t5egxg -->\n" in self.text
             ).to(be_true)
 
         with it("should leave a story with no file as plain text"):

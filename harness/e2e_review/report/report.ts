@@ -67,7 +67,7 @@ export function writeStoryMapReport(root: string): string {
   const reportOf = new Map<string, string>();
   for (const folder of folders) {
     const newest = new SubEpicRuns(path.join(root, ...folder.split('/'))).runs.at(-1);
-    const drawn = drawnOn(tree.subEpic(folder), newest?.checkedSteps ?? [], folder, row => newest?.identityOf(row));
+    const drawn = drawnOn(tree.subEpic(folder), newest?.checkedSteps ?? [], folder, row => newest?.pathOf(row));
     groups.push(drawn);
     if (newest) reportOf.set(drawn.title, `${folder}/${newest.name}/${REPORT_FILE}`);
   }
@@ -87,7 +87,7 @@ export function writeCompareReport(run: Run, against: Run): string {
 
 /** The run's checked steps drawn on its sub-epic's stories. */
 function drawnRun(run: Run): DrawnSubEpic<StepRow> {
-  return drawnOn(run.subEpic.stories, run.checkedSteps, folderOf(run), row => run.identityOf(row));
+  return drawnOn(run.subEpic.stories, run.checkedSteps, folderOf(run), row => run.pathOf(row));
 }
 
 /** `<epic>/<sub-epic>`, the folder a run sits in under the results, which names a sub-epic the story tree does not hold. */
@@ -96,15 +96,15 @@ function folderOf(run: Run): string {
 }
 
 /**
- * Each step of `stories` with the item of the run that took it (`rowOf` reads its row), found by the identity of the
- * story step it tested (`identityOf`); the items no story step takes are the sub-epic's unplaced steps. With no
+ * Each step of `stories` with the item of the run that took it (`rowOf` reads its row), found by the path of the
+ * story step it tested (`pathOf`); the items no story step takes are the sub-epic's unplaced steps. With no
  * stories, every item is unplaced, under the folder's name.
  */
-function drawnOn<Item>(stories: SubEpicStories | undefined, items: Item[], folder: string, identityOf: (item: Item) => string | undefined,
+function drawnOn<Item>(stories: SubEpicStories | undefined, items: Item[], folder: string, pathOf: (item: Item) => string | undefined,
   rowOf: (item: Item) => StepRow = item => item as StepRow): DrawnSubEpic<Item> {
   const left = new Set(items);
   const takenBy = (step: TreeStep): Item | undefined => {
-    const found = items.find(item => identityOf(item) === step.identity);
+    const found = items.find(item => pathOf(item) === step.path);
     if (found !== undefined) left.delete(found);
     return found;
   };
@@ -136,7 +136,7 @@ function renderComparePage(ours: Run, theirs: Run): string {
   const pairs = ours.pairsAgainst(theirs);
   const run = ours.name;
   const against = theirs.name;
-  const tested = (pair: StepPair) => (pair.ours ? ours.identityOf(pair.ours) : theirs.identityOf(pair.theirs!));
+  const tested = (pair: StepPair) => (pair.ours ? ours.pathOf(pair.ours) : theirs.pathOf(pair.theirs!));
   const drawn = drawnOn(ours.subEpic.stories, pairs, folderOf(ours), tested, pair => pair.ours ?? pair.theirs!);
   const shots = new EmbeddedShots(runDir);
   const review = ours.review;

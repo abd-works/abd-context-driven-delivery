@@ -5,22 +5,20 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 from typing import Dict, List, Optional
 
 from harness.annotations.name import Name
 from harness.graph.graph import Source
-from harness.graph.same_nodes import same_node
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.markdown.links import LINK
 from cdd_guidance.practices.stories.model.markdown.markup import TABLE_LINE, strip_markup
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, ReadLine
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story
+from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 
 
 # The folder every scenarios file sits under, in the folders of the epic and sub-epic that hold its story.
-_STORY_TESTS = "story_tests"
 
 
 @dataclass(frozen=True)
@@ -73,25 +71,17 @@ class StorySection:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: it is at the story's path (``path``) where either carries no
-        identity mark, its heading carries the story's identity (``same_node``), or the story was read from this
-        section's heading, its own place; never its words alone. Two marks that differ keep the two apart until the marks
-        come out of the files."""
+        """Whether this section holds story's scenarios: it is at the story's path (``path``), or the story was read from
+        this section's heading, its own place; never its words alone."""
         read_at = story.source
-        if self.path and self.path == story.tree_path and not (self.identity and story.identity):
+        if self.path and self.path == story.path_by(None):
             return True
-        return same_node(self, story) or (read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line))
+        return read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line)
 
     @property
     def path(self) -> str:
-        """The path of the story this section holds: the folders its scenarios file sits in under ``story_tests``, the
-        epic and sub-epic that hold the story, then the kebab case of its heading; empty for a file outside
-        ``story_tests``, whose folders name no epic."""
-        folders = PurePosixPath(self.file.replace("\\", "/")).parent.parts
-        if _STORY_TESTS not in folders:
-            return ""
-        under = folders[len(folders) - folders[::-1].index(_STORY_TESTS):]
-        return "/".join([*under, Name(self.name.strip()).kebab])
+        """The path of the story this section holds (``story_path_in``)."""
+        return story_path_in(self.file, self.name)
 
 
 class RealizationFence:

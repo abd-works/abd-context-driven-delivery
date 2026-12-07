@@ -19,12 +19,11 @@ from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made  # noqa: E4
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap  # noqa: E402
 from harness.guidance.practice_formats import Written
 
-_STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
-_STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
-_SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
-_VIEW_BOOK = f"[View Book]({_STORY_FILE}#story-view-book)"
-_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
+_STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
+_SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
+_STEP_LINK = "[Add Book To Cart › Add one book › the Customer adds 2 copies](#shop/add-book-to-cart/add-one-book/step-1)"
+_VIEW_BOOK = "[View Book](#shop/view-book)"
+_SECOND_BOOK = "[Add Book To Cart › Add a second book](#shop/add-book-to-cart/add-a-second-book)"
 
 
 def mockup() -> UxMap:

@@ -1,5 +1,5 @@
 ---
-description: "Run the unit tier after each pass, the heavy tier once at the end, and the e2e tier when the work touches a browser or an agent."
+description: "After each change run only the specs of the functionality it changed, never a whole tier; run whole tiers once, at the end of the queue."
 alwaysApply: true
 ---
 
@@ -7,11 +7,11 @@ alwaysApply: true
 
 The suite has three tiers, `scripts/test.ps1 -Suite unit | heavy | e2e`. What belongs in each, and the speed budgets, are the TDD supplement's tier and speed rules (`cdd_guidance/practices/tdd/tdd.md`), which supplement every implementation fidelity.
 
-When a piece of work runs in several passes, such as a series of merges, refactor rounds, or agents' branches landing one after another, run the **unit tier** after each pass and the **heavy tier** once, at the end of the whole approach.
+After each change, whether one card of a queue, one pass of a refactor, or one robot's step, run only the specs of the functionality it changed: the spec files beside the code it touched and the story tests of the stories it touched. Never run a whole tier after a change. A whole tier takes minutes, holds every other chat and robot back while it runs, and tests mostly code the change never reached.
 
-- **Unit after each pass:** it runs in seconds to a minute and catches almost every break a pass makes, so the next pass starts from known-good code. It fails any example over its budget; make that example fast or move it to a heavy spec.
-- **Heavy once, at the end:** run it after the last pass, then fix what it finds and run it again. Running it after every pass multiplies a ten-minute wait by the number of passes, and the breaks it catches are rarer and easier to trace once all the changes are in.
-- **E2E when the work touches a browser capture or an agent**, also once at the end.
-- **Push after the unit tier passes**, as each pass lands. Say in the report which tiers are still to run, so nobody reads a pushed pass as fully verified.
+- **Each change:** run the touched unit specs, capped at about a minute, then commit and push. An example over its budget fails its file; make it fast or move it to a heavy spec.
+- **Note the heavy and e2e specs the change touches** in the report, and leave them until the end. Running them after every change multiplies their wait by the number of changes.
+- **At the end of the whole queue or approach:** run the whole unit tier once, then only the heavy and e2e specs the changes touched, the e2e ones when the work touches a browser capture or an agent. Fix what they find and run them again.
+- **Say in each report which specs are still to run**, so nobody reads a pushed change as fully verified.
 
-A single change made in one pass runs unit first, then the heavy specs for the modules it touched.
+Robots, sub-agents, and the lead follow this alike: a robot runs only its change's specs and never a whole tier.

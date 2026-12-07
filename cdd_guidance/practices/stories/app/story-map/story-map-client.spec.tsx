@@ -17,25 +17,25 @@ import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
 const FILE = '.context/story-map.md'
-// The parts every node of the map is sent with: its graph node's, its file and identity, and its description.
-const node = (identity: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, identity, source: null, practice: 'stories', file: FILE, description_text })
+// The parts every node of the map is sent with: its graph node's, its file and path, and its description.
+const node = (path: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, identity: '', read_path: path, source: null, practice: 'stories', file: FILE, description_text })
 const SUB_EPIC = 'ep-subep1'
-const story = (identity: string, name: string) => ({ ...node(identity, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [] })
+const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [] })
 const OPEN_STORY_UI = 'st-open01'
 const TRACE_STORY = 'st-trace1'
 const INCREMENT = 'in-incr01'
 // The scope the story map sends for a ticket linking the trace story: that story and each epic above it, as the graph's
 // filter keeps them.
-const TRACE_SCOPE = ['ep-epic01', SUB_EPIC, TRACE_STORY].map(identity => ({ file: FILE, identity }))
-// The path a node's own tool is reached at: its kind, its file and its identity.
-const toolPath = (kind: string, identity: string, tool: string) => `/api/${kind}/${encodeURIComponent(FILE)}/${encodeURIComponent(identity)}/${tool}`
+const TRACE_SCOPE = ['ep-epic01', SUB_EPIC, TRACE_STORY].map(path => ({ file: FILE, read_path: path }))
+// The path a node's own tool is reached at: its kind, its file and its path.
+const toolPath = (kind: string, path: string, tool: string) => `/api/${kind}/${encodeURIComponent(FILE)}/${encodeURIComponent(path)}/${tool}`
 
 // The checkout-flow story map as the story map tools send it.
 const CHECKOUT_FLOW: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
   refusal: '',
   scope: [],
-  increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, identity: OPEN_STORY_UI }] }],
+  increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, read_path: OPEN_STORY_UI }] }],
   formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'], root_paths: [] },
   epics: [
     {
@@ -57,7 +57,7 @@ const STEP = 'st-given01'
 const EXAMPLE = 'ex-editor1'
 const STORY_TEST = 'move-work-forward-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py'
 const CHAT = 'ad6c04ab-chat'
-const step = (identity: string, keyword: string, text: string, ands: StepData[] = []): StepData => ({ ...node(identity, text, 'Step'), text, keyword, ands })
+const step = (path: string, keyword: string, text: string, ands: StepData[] = []): StepData => ({ ...node(path, text, 'Step'), text, keyword, ands })
 // The checkout-flow story map with a scenario of the Story UI story, its steps, its examples, and an acceptance-test file.
 const WITH_EXAMPLES: StoryMapData = {
   ...CHECKOUT_FLOW,
@@ -119,8 +119,8 @@ describe('the story map the Story UI draws', () => {
     expect(rowsOf(mapOf(CHECKOUT_FLOW)).map(sub => sub.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar'])
   })
 
-  it('should draw each story under its sub-epic, named by the identity its tools take', () => {
-    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.stories.map(each => each.reference)).toEqual([{ file: FILE, identity: OPEN_STORY_UI }, { file: FILE, identity: TRACE_STORY }])
+  it('should draw each story under its sub-epic, named by the path its tools take', () => {
+    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.stories.map(each => each.reference)).toEqual([{ file: FILE, read_path: OPEN_STORY_UI }, { file: FILE, read_path: TRACE_STORY }])
   })
 
   it('should draw an epic nested under a sub-epic in a lane of its own, with its own stories', () => {
@@ -165,7 +165,7 @@ describe('the story model the Story UI draws', () => {
     expect([storyNamed(client, 'Open Story UI Side Panel From Chat Bar').increment?.id, storyNamed(client, 'Trace Story Through Artifacts').increment]).toEqual([INCREMENT, undefined])
   })
 
-  it("should draw a scenario's examples as the story model's one table, each row by the identity its tools take", () => {
+  it("should draw a scenario's examples as the story model's one table, each row by the path its tools take", () => {
     const scenario = rowsOf(mapOf(WITH_EXAMPLES))[0]!.stories[0]!.scenarios[0]!
     expect([scenario.exampleColumns, scenario.examples.map(example => [example.id, example.row])]).toEqual([['example', 'status'], [[EXAMPLE, { example: 'Story UI editor', status: 'running' }]]])
   })
@@ -181,7 +181,7 @@ describe('the story model the Story UI draws', () => {
   })
 
   it('should draw no epic the scope does not name, though it holds a story the scope names', () => {
-    expect(mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, identity: TRACE_STORY }] }).epicsShown(true)).toEqual([])
+    expect(mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, read_path: TRACE_STORY }] }).epicsShown(true)).toEqual([])
   })
 
   it('should draw the whole map when the session names no story', () => {
@@ -201,7 +201,7 @@ describe('an edit through the story map tools', () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/add-story': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
-    expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, identity: TRACE_STORY } } }])
+    expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, read_path: TRACE_STORY } } }])
   })
 
   describe('that a drop on an increment is still saving', () => {
@@ -253,7 +253,7 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/move-before': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     const [first, second] = [OPEN_STORY_UI, TRACE_STORY]
     await client.reorder(rowsOf(client)[0]!.stories, [second, first])
-    expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('story', second, 'move-before'), { other: { file: FILE, identity: first } }]])
+    expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('story', second, 'move-before'), { other: { file: FILE, read_path: first } }]])
   })
 
   it("should change a cell of an example's row through that example's own tool", async () => {
@@ -286,7 +286,7 @@ describe('an edit through the story map tools', () => {
     await row.newStory('New Story', row.stories[1])
     expect(posted.map(each => [each.path, each.body])).toEqual([
       [toolPath('epic', SUB_EPIC, 'new-story'), { name: 'New Story' }],
-      [toolPath('story', added, 'move-before'), { other: { file: FILE, identity: TRACE_STORY } }],
+      [toolPath('story', added, 'move-before'), { other: { file: FILE, read_path: TRACE_STORY } }],
     ])
   })
 
@@ -406,7 +406,7 @@ describe("an epic's description on the page", () => {
 })
 
 // Every edit the story map tools refuse shows its failure with Retry, whatever the reason, such as a save the markdown
-// does not read back: Retry shows the map again and repeats the edit, which names its nodes by identity.
+// does not read back: Retry shows the map again and repeats the edit, which names its nodes by path.
 describe('an edit the story map tools refuse', () => {
   const REFUSED = { error: 'cdd story_map.save failed: the markdown does not read it back: Open Story UI Side Panel From Chat Bar' }
   // The board's server refusing the first call to the tool path ends with, then answering it with the map; the map from
@@ -722,7 +722,7 @@ describe('a story map folded on the page', () => {
     })
   })
 
-  // The page remembers what the person folded on each story map, by each node's identity, so a refresh shows the map
+  // The page remembers what the person folded on each story map, by each node's path, so a refresh shows the map
   // folded as they left it, and a node renamed since keeps its fold.
   describe('with the page refreshed', () => {
     const EPIC = 'Move Work Forward From Chat Bar'
@@ -946,7 +946,7 @@ describe('an epic dragged onto another epic on the page', () => {
     fireEvent.drop(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
   }
   const movesSent = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/move-before')).map(each => [each.path, each.body])
-  const MOVED = [[toolPath('epic', VERSION_EPIC, 'move-before'), { other: { file: FILE, identity: 'ep-epic01' } }]]
+  const MOVED = [[toolPath('epic', VERSION_EPIC, 'move-before'), { other: { file: FILE, read_path: 'ep-epic01' } }]]
 
   it('should move it before that epic on the story map', async () => {
     const posted: Posted[] = []
@@ -1067,7 +1067,7 @@ describe('an epic dragged onto another epic on the page', () => {
   })
 
   // A move refused only because another edit changed the story map's file since the page showed it names its nodes by
-  // identity, so the page shows the map again and repeats it once by itself; refused again, the failure offers Retry,
+  // path, so the page shows the map again and repeats it once by itself; refused again, the failure offers Retry,
   // which does the same.
   describe('with the move refused because another edit changed the story map since it was shown', () => {
     const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
@@ -1661,7 +1661,7 @@ describe('a node added on the page that is still saving', () => {
   })
 
   // The person renames or deletes a sub-epic the page shows while its add still saves: the edit waits for the add's
-  // answer and goes out under the identity the file gave the sub-epic, since the page's own identity names nothing.
+  // answer and goes out under the path the file gave the sub-epic, since the page's own path names nothing.
   describe('with the node edited before its add answers', () => {
     const ADDED = 'ep-new001'
     const WITH_ADDED: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(ADDED, 'New Sub-Epic', 'Epic'), epics: [], stories: [] }] }] }
@@ -1693,7 +1693,7 @@ describe('a node added on the page that is still saving', () => {
       expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic')])
     })
 
-    it('should send the rename once, under the identity the file gave the sub-epic', async () => {
+    it('should send the rename once, under the path the file gave the sub-epic', async () => {
       const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
       const renamed = added().rename('Renamed Sub-Epic')
       answerNow()
@@ -1701,7 +1701,7 @@ describe('a node added on the page that is still saving', () => {
       expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('epic', 'ep-epic01', 'new-epic'), { name: 'New Sub-Epic' }], [toolPath('epic', ADDED, 'rename'), { name: 'Renamed Sub-Epic' }]])
     })
 
-    it('should send the removal under the identity the file gave the sub-epic', async () => {
+    it('should send the removal under the path the file gave the sub-epic', async () => {
       const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
       const removed = added().remove()
       answerNow()
@@ -1862,7 +1862,7 @@ describe('a sub-epic holding sub-epics on the page', () => {
     it('should move it before that sub-epic through its own tool', async () => {
       const posted: Posted[] = []
       await droppedWhileSaving(posted)
-      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/move-before'))).toEqual([{ path: toolPath('epic', SUB_EPIC, 'move-before'), body: { other: { file: FILE, identity: 'ep-subep2' } } }]))
+      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/move-before'))).toEqual([{ path: toolPath('epic', SUB_EPIC, 'move-before'), body: { other: { file: FILE, read_path: 'ep-subep2' } } }]))
     })
 
     it('should draw its sub-epics in the row under it, its lane spanning them', async () => {
@@ -1966,7 +1966,7 @@ describe('an epic or sub-epic dropped inside another epic on the page', () => {
     it('should send one move of it naming the epic it went under', async () => {
       const posted: Posted[] = []
       await droppedInside(posted, VERSION, CUSTOMIZE_BOARD)
-      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', VERSION_EPIC, 'move-under'), body: { parent: { file: FILE, identity: CUSTOMIZE } } }]))
+      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', VERSION_EPIC, 'move-under'), body: { parent: { file: FILE, read_path: CUSTOMIZE } } }]))
     })
 
     it('should draw it at once as a sub-epic of that epic, its sub-epic in the row under it', async () => {
@@ -1979,7 +1979,7 @@ describe('an epic or sub-epic dropped inside another epic on the page', () => {
     it('should send one move of it naming the epic it went under', async () => {
       const posted: Posted[] = []
       await droppedInside(posted, SHOW_VERSION, CUSTOMIZE_BOARD)
-      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', 'ep-subep2', 'move-under'), body: { parent: { file: FILE, identity: CUSTOMIZE } } }]))
+      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', 'ep-subep2', 'move-under'), body: { parent: { file: FILE, read_path: CUSTOMIZE } } }]))
     })
 
     it('should draw it at once under that epic, with its stories', async () => {

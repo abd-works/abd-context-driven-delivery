@@ -230,12 +230,11 @@ export class FakeChat {
   readonly id: string
   readonly name: string
   private readonly folder: string
-  private readonly request: APIRequestContext
+  private request: APIRequestContext | undefined
   private timer: ReturnType<typeof setInterval> | undefined
 
   // folder is where the chat works, as its mod reports it; none for a chat that names none.
-  constructor(request: APIRequestContext, chat: string, name: string, folder = '') {
-    this.request = request
+  constructor(chat: string, name: string, folder = '') {
     this.id = chat
     this.name = name
     this.folder = folder
@@ -247,7 +246,7 @@ export class FakeChat {
   }
 
   private async poll(): Promise<void> {
-    const answer = await this.request.post(`/api/chat/${this.id}/check-in`, { headers: BOARD_POST_HEADERS, data: { is_busy: this.isBusy, name: this.name, folder: this.folder } })
+    const answer = await this.request!.post(`/api/chat/${this.id}/check-in`, { headers: BOARD_POST_HEADERS, data: { is_busy: this.isBusy, name: this.name, folder: this.folder } })
     const commands = (await answer.json()) as { kind: string; text: string }[]
     this.received.push(...commands)
   }
@@ -259,9 +258,16 @@ export class FakeChat {
     return join(process.env.CLAUDE_CONFIG_DIR ?? '', 'sessions', `fake-chat-${this.id}.json`)
   }
 
-  async start(): Promise<void> {
+  // Checks in through request, the board's server, from now until it stops.
+  async start(request: APIRequestContext): Promise<void> {
+    this.request = request
     mkdirSync(dirname(this.openRecord), { recursive: true })
     writeFileSync(this.openRecord, JSON.stringify({ pid: process.pid, sessionId: this.id }))
+    await this.resume()
+  }
+
+  // Checks in again after a stop, as a chat does once the cdd server is back.
+  async resume(): Promise<void> {
     await this.poll()
     this.timer = setInterval(() => void this.poll().catch(() => undefined), CHAT_POLL_MILLISECONDS)
   }

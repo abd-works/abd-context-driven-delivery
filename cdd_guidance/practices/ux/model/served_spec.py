@@ -6,11 +6,10 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.ux.model.nodes import Screen, Transition
 from cdd_guidance.practices.ux.model.served import NavType
 
-_FILE = "story_tests/shop/shop_story.test.md"
-_BROWSE = f"[Browse Books]({_FILE}#story-browse-books)"
-_CHECK_OUT = f"[Check Out]({_FILE}#story-check-out)"
-_PAID = f"[Cart › Pay › Then it is paid]({_FILE}#scenario-pay/step-1)"
-_PAY = f"[Cart › Pay]({_FILE}#scenario-pay)"
+_BROWSE = "[Browse Books](#shop/browse-books)"
+_CHECK_OUT = "[Check Out](#shop/check-out)"
+_PAID = "[Cart › Pay › Then it is paid](#shop/cart/pay/step-1)"
+_PAY = "[Cart › Pay](#shop/cart/pay)"
 
 with description("what a screen serves"):
     with before.each:

@@ -52,7 +52,7 @@ class Refusal {
 const CHANGED_SINCE_SHOWN = 'StoryMapChangedSinceShown'
 
 // An edit refused only because another edit changed the story map's file since the page showed it. An edit names its
-// nodes by identity, so the page shows the map again and repeats it; the page shows this failure only when that is
+// nodes by path, so the page shows the map again and repeats it; the page shows this failure only when that is
 // refused too.
 export class ChangedSinceShown extends Error {
   constructor(message: string, readonly context: string) {

@@ -74,12 +74,17 @@ One practice as a class plus its markdown: its identity, overview, shared rules,
 + instructions: str
 + checked_rule_collections: list[RulesCollection]
 + every_rule: list[Rule]
++ rules_off: set[str]
+	// the slugs of its rules a person turned off in this session; the session's instance of the practice keeps them, and the session saves them with the practice's fields
 + domain_markdown_path: Path
 + scoped_markdown: str
 ----
 + claims(file: Path): bool
 + claims_among(files: list[Path]): list[Path]
 + rules(): RulesCollection
++ turn_rules(slugs: list[str], is_on: bool): None
+	// after it, injection, validate and the graph's rules on each node leave out every rule off
+	-> PracticeReading.show_rules
 + hold_set(practices: dict[str, PracticeGuidance], supplements: list[Any] | None = None): None
 + answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 + work_in(session_output: Any): None
@@ -273,13 +278,19 @@ A practice's part in the knowledge graph: the node types the graph treats as cla
 ----
 + held_in(graph: Any, nodes: Any): None
 + read(): None
++ show_rules(slugs_off: set[str]): None
+	// the knowledge graph's rules on this practice's nodes leave out the rules off, so the graph and every window that filters by rules show only the rules that are on
++ violations_of(rules: RulesCollection): int
 + read_working_copy(): None
 + own_graph_checks(): dict[str, Any]
 + checks(): dict[str, Any]
 
 ## Rule <!-- id:cl-cfliqe -->
 
-One rule a practice checks, by its slug, with its body.
+One rule a practice checks, by its slug, with its body. A rule is on until a person turns it off in a session; a rule turned off is not injected into the chat, not checked by validate, and not shown on the knowledge graph's nodes, because its practice keeps it off for the whole session.
+
+- **Checking the Rule.** The Rule says what it asks for, and how to check the context against it.
+- **Turning the Rule On and Off.** The Rule asks its practice to keep it on or off, and reads back whether it is.
 
 + Rule(slug: str, body: str, fidelity: str | None = None, tag: str = 'base')
 ------
@@ -290,35 +301,76 @@ One rule a practice checks, by its slug, with its body.
 + shared: bool
 + slug: str
 + body: str
-----
++ << association >> collection: RulesCollection
+
+// Checking the Rule
 + validate(): str
 + from_bullet(text: str, fidelity: str | None = None): Rule
+
+// Turning the Rule On and Off
++ is_on: bool
+	// read from its practice, so every view of the rule in the session agrees
++ load(session: str, practice: str, fidelity: str, slug: str, call: ToolCall): Rule
+	-> ToolCall.session_named
++ turn_on(is_on: bool): Rule
+	// an MCP tool, rule.turn_on: one rule, by its own identity, never by a name handed to a collection
+	-> PracticeGuidance.turn_rules
 ---<<creates>>--> Name
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter
 
 ## RulesCollection : MarkdownCollection <!-- id:cl-9170qn -->
 
-The rules of one practice or fidelity, and the paths they apply to; a practice's rules are injected into the chat when a file they apply to is edited.
+The rules of one practice or fidelity, and the paths they apply to; a practice's rules are injected into the chat when a file they apply to is edited. A person turns the whole collection on or off at once, or one Rule of it; either is kept by the collection's practice, so the practice's injection and validate skip what is off, and the knowledge graph shows only the rules that are on. The collection counts the violations its rules have on the session's graph, so a page shows the count beside the rules and opens the full report in the Violations window.
+
+- **Listing the Rules.** The RulesCollection lists its rules, with whether each is on.
+- **Turning the Rules On and Off.** The RulesCollection turns every one of its rules on or off through its practice.
+- **Counting Violations.** The RulesCollection counts the violations of its rules on the session's knowledge graph.
+- **Injecting the Rules.** The RulesCollection hands the rules that apply to an edited file to the agent.
 
 + RulesCollection(entries: dict[str, Rule | RulesCollection] | None = None, applies_to: AppliesTo | None = None, parent: Any = None)
 ------
-+ applies_to: AppliesTo
-+ prose: str
-+ injection: RuleInjection
 + practice_key: str
 + fidelity_name: str
 + owner_practice: Any
-----
-+ inject_rules(payload: HookPayload): dict[str, Any]
+
+// Listing the Rules
++ << composition >> rules: list[Rule]
+	// a data field: every rule of the collection, its nested collections' rules too
++ applies_to: AppliesTo
++ prose: str
 + from_markdown(text: str, fidelity: str | None = None, parent: Any = None): RulesCollection
 + formatted(): str
+
+// Turning the Rules On and Off
++ is_on: bool
+	// on while any of its rules is on
++ load(session: str, practice: str, fidelity: str, call: ToolCall): RulesCollection
+	// an empty fidelity loads the practice's shared rules
+	-> ToolCall.session_named
++ turn_on(is_on: bool): RulesCollection
+	// an MCP tool, rules-collection.turn_on
+	-> PracticeGuidance.turn_rules
+
+// Counting Violations
++ violation_count: int
+	// the violations of the rules that are on, on the session's graph
+	-> PracticeReading.violations_of
 + validate(): str
 + scan(paths: Any): Any
+
+// Injecting the Rules
++ injection: RuleInjection
++ inject_rules(payload: HookPayload): dict[str, Any]
+	// a rule turned off is never injected
 ---<<reads the annotation>>--> Hook
 ---<<calls edited_path on>>--> HookPayload
 ---<<creates>>--> MarkdownText
 ---<<loads>>--> Rule
 ---<<only its holder publishes it, annotated>>--> PublishedWhereHeld
 ---<<annotated with>>--> HostedOnly
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter
 
 ## Schema <!-- id:cl-clv72e -->
 

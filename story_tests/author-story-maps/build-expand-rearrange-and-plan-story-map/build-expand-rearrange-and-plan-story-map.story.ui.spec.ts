@@ -263,7 +263,7 @@ async function savedIn(page: Page, dragged: () => Promise<void>, holds: () => bo
   return Date.now() - started
 }
 
-test.describe("Rearrange Map Nodes By Dragging, on this repository's real story map", () => {
+test.describe('Rearrange Map Nodes By Dragging', () => {
   test.setTimeout(REAL_SCENARIO_MILLISECONDS)
 
   test.beforeEach(() => {

@@ -28,7 +28,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCan
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
-from harness.markdown.markdown import heading_anchor
+from harness.annotations.name import Name
 
 STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
 ## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
@@ -43,8 +43,8 @@ SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *Then* the order holds the "Ace" plan
 """
 
-# The screen's link to Order Plan, a markdown link to the story map heading the story is written at.
-ORDER_PLAN = f"[Order Plan](tests/.context/story-map.md#{heading_anchor(STORY_MAP.splitlines()[1].lstrip('# '))})"
+# The screen's link to Order Plan, a markdown link to the story's path.
+ORDER_PLAN = "[Order Plan](#place-order/order-plan)"
 _SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
 
 UX_MAP = {"name": "Shop screens", "screens": [
@@ -193,8 +193,8 @@ with description("a project's story canvas rendered in one call") as self:
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
             expect((self.project / "canvas.json").is_file()).to(be_true)
 
-        with it("should build the fixtures bundle for every story on the map, by its identity"):
-            expect(self.fixtures.stories).to(equal(["st-ordpln"]))
+        with it("should build the fixtures bundle for every story on the map, by its path"):
+            expect(self.fixtures.stories).to(equal(["place-order/order-plan"]))
             expect((self.project / "fixtures" / "canvas-fixtures.js").is_file()).to(be_true)
 
         with it("should write each story's prototype screen and name it on the UX map, keeping the map's other fields"):
@@ -442,10 +442,10 @@ _A_PLAN = "Order Plan › Customer orders a plan › "
 
 
 def _step_link(key: str, place: int) -> str:
-    """A screen's link to the step of key, a markdown link to the heading of the scenario it is written under and the
+    """A screen's link to the step of key, a markdown link to the path of the scenario it is written under and the
     step's place there."""
     scenario = key.split(" › ")[1]
-    return f"[{key}]({_SCENARIOS_FILE}#{heading_anchor('Scenario: ' + scenario)}/step-{place})"
+    return f"[{key}](#place-order/order-plan/{Name(scenario).kebab}/step-{place})"
 
 
 # An outline row's own state is kept by the row's node id, never by its name.
@@ -483,16 +483,16 @@ with description("a project's story screens, placed from the UX map on the knowl
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
     with it("should place each step group at the state its step's edge keeps, a group with none at the group before it"):
-        expect(self.screens["order-plan"].positions["sc-twopln"]).to(equal([
+        expect(self.screens["order-plan"].positions["place-order/order-plan/customer-orders-two-plans"]).to(equal([
             {"page": "plans", "sheet": "ace"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
-    with it("should place an outline at the state its step keeps under its identity, and a row that keeps its own under the outline's identity and the row's place"):
+    with it("should place an outline at the state its step keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
         positions = self.screens["order-plan"].positions
-        expect((positions["sc-aplan1"], positions["sc-aplan1/1"])).to(equal((
+        expect((positions["place-order/order-plan/customer-orders-a-plan"], positions["place-order/order-plan/customer-orders-a-plan/1"])).to(equal((
             [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
 
     with it("should give a row that keeps no state of its own no positions of its own"):
-        expect(self.screens["order-plan"].positions).not_to(have_key("sc-aplan1/0"))
+        expect(self.screens["order-plan"].positions).not_to(have_key("place-order/order-plan/customer-orders-a-plan/0"))
 
     with it("should show the first story the screen shows, at its own artboard"):
         screen = self.screens["order-plan"]
@@ -560,7 +560,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         old_edge = next(edge for edge in edges if edge["child"] == self.old)
         self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
         # A link to a step of a story deleted since, whose step carried no identity another step carries.
-        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_identity"}))
+        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_path"}))
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
         write(self.root, scenarios, _IDENTIFIED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)
@@ -690,7 +690,8 @@ with description("a project's story canvas configured on its UX map") as self:
 with description("a project's story canvas rendered with no screens handed, from the screens its UX map names") as self:
     with before.all:
         self.root = configured_root("cdd-story-unhanded-", {**CONFIGURED_UX_MAP, "screens": CONFIGURED_UX_MAP["screens"][:1]})
-        rendered = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).render()
+        self.fixtures = RecordedFixtures()
+        rendered = project_canvas(self.root, graph_of(self.root), self.fixtures).render()
         self.project = rendered.version.folder / "project"
 
     with after.all:
@@ -702,6 +703,9 @@ with description("a project's story canvas rendered with no screens handed, from
 
     with it("should copy the prototype's component beside the screens"):
         expect((self.project / "screens" / "flow.dc.html").is_file()).to(be_true)
+
+    with it("should build the fixtures bundle for every story on the map, by its path, though placing the screens drew the map again"):
+        expect(self.fixtures.stories).to(equal(["place-order/order-plan"]))
 
     with it("should keep the map's configuration when it names the screen's prototype on ux.json"):
         written = json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8"))

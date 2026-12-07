@@ -10,70 +10,43 @@
  */
 
 let activeCollector = null;
-/** What joins a scenario's identity and a step's place in it, as a UX map writes a step link: `sc-4r82ex/step-2`. */
+/** What joins a scenario's path and a step's place in it, as a UX map writes a step link: `shop/pay/pay-by-card/step-2`. */
 export const STEP_PLACE_MARK = "/step-";
 
 /**
- * Whether target names step: the step's own identity, or its scenario's identity and its place there, as a UX map
- * names the step a control runs and the explorer tree marks each step. A step is never named by its kind and words.
+ * Whether target names step: its path, its scenario's path and its place there, as a UX map names the step a control
+ * runs and the explorer tree marks each step. A step is never named by its kind and words.
  */
 export function namesStep(target, step) {
-  if (!target || !step) return false;
-  if (step.identity && target === step.identity) return true;
-  return Boolean(step.scenarioIdentity && step.place && target === `${step.scenarioIdentity}${STEP_PLACE_MARK}${step.place}`);
+  return Boolean(target && step && step.path && target === step.path);
 }
 
-/** Whether a and b are one step: the same own identity, or the same place in the same scenario. */
+/** Whether a and b are one step: the same place in the scenario at one path. */
 export function sameStep(a, b) {
-  if (!a || !b) return false;
-  if (a.identity && a.identity === b.identity) return true;
-  return Boolean(a.scenarioIdentity && a.place && a.scenarioIdentity === b.scenarioIdentity && a.place === b.place);
+  return Boolean(a && b && a.path && a.path === b.path);
 }
 
-/** A story or scenario call's line and the identity comment it carries, `story('Pay', () => {  // id:st-pay000`. */
+/** A story or scenario call's line and the path comment it carries, `story('Pay', () => {  // id:shop/pay`. */
 const STORY_LINE = /\b(?:story|shareStory)\s*\(/;
 const SCENARIO_LINE = /\bscenario\s*\(/;
-// The identity's shape is the one every practice writes (`IDENTITY_SHAPE`, harness/markdown/identity_mark.py).
-const IDENTITY_COMMENT = /\/\/\s*id:([0-9a-z]{2}-[0-9a-z]{6})\s*$/;
+const PATH_COMMENT = /\/\/\s*id:(\S+)\s*$/;
 
 /**
- * The identities a story module's source carries in its `// id:` comments: each story, by its place in the module, with
- * its identity and each of its scenarios' by their place in it, `[{ identity, scenarios: ["sc-…", …] }]`. A running
- * story test is given these (*collect*), so the explorer plays a story and a scenario by identity, never by its name.
- * A line with no identity comment gives an empty identity in its place.
+ * The paths a story module's source carries in its `// id:` comments: each story, by its place in the module, with its
+ * path on the story map and each of its scenarios' by their place in it, `[{ path, scenarios: ["shop/pay/pay-by-card", …] }]`.
+ * A running story test is given these (*collect*), so the explorer plays a story and a scenario by path, never by its
+ * name. A line with no path comment gives an empty path in its place.
  */
-export function storyIdentitiesIn(source) {
+export function storyPathsIn(source) {
   const stories = [];
   for (const line of String(source ?? "").split(/\r?\n/)) {
-    const identity = IDENTITY_COMMENT.exec(line)?.[1] ?? "";
-    if (STORY_LINE.test(line)) stories.push({ identity, scenarios: [] });
-    else if (SCENARIO_LINE.test(line) && stories.length) stories.at(-1).scenarios.push(identity);
+    const path = PATH_COMMENT.exec(line)?.[1] ?? "";
+    if (STORY_LINE.test(line)) stories.push({ path, scenarios: [] });
+    else if (SCENARIO_LINE.test(line) && stories.length) stories.at(-1).scenarios.push(path);
   }
   return stories;
 }
 
-/**
- * The identities the story map gives each step of a scenario, which a running story test does not carry: a step's own,
- * by its place in the scenario of an identity. Each record is `{ identity, steps: [{ place, identity }] }`, the
- * scenario's identity with its steps', as the explorer tree lists them. A scenario is found by identity, never by its
- * story's name or its index.
- */
-export class StepIdentities {
-  constructor(records = []) {
-    this._records = records;
-  }
-
-  /** Give each step of each identified scenario of the collected story the identity the story map gives it. */
-  identify(collectedStory) {
-    for (const collected of collectedStory?.scenarios ?? []) {
-      const record = collected.identity ? this._records.find((r) => r.identity === collected.identity) : null;
-      for (const step of collected.steps ?? []) {
-        step.identity = (record?.steps ?? []).find((s) => s.place === step.place)?.identity || "";
-      }
-    }
-    return collectedStory;
-  }
-}
 /** @type {{ story(name: string, build: Function): void, scenario(name: string, build: Function): void } | null } */
 let testBackend = null;
 
@@ -91,7 +64,7 @@ export function setTestBackend(backend) {
  * @param {string} mode
  * @returns {{ name: string, scenarios: object[] }}
  */
-export function collect(createStory, mode, storyIdentities = { identity: "", scenarios: [] }) {
+export function collect(createStory, mode, storyPaths = { path: "", scenarios: [] }) {
   const scenarios = [];
   let storyName = "";
   activeCollector = {
@@ -102,14 +75,14 @@ export function collect(createStory, mode, storyIdentities = { identity: "", sce
       return storyName;
     },
     addScenario(scenario) {
-      // Each scenario takes the identity its module's source gives it at its place in the story (*storyIdentitiesIn*).
-      scenario.identity = storyIdentities?.scenarios?.[scenarios.length] || "";
+      // Each scenario takes the path its module's source gives it at its place in the story (*storyPathsIn*).
+      scenario.path = storyPaths?.scenarios?.[scenarios.length] || "";
       scenarios.push(scenario);
     },
   };
   try {
     createStory(mode);
-    return { name: storyName, identity: storyIdentities?.identity || "", scenarios };
+    return { name: storyName, path: storyPaths?.path || "", scenarios };
   } finally {
     activeCollector = null;
   }
@@ -137,8 +110,8 @@ class CollectedScenario {
   constructor(name, build, storyName = "") {
     this.name = name;
     this.storyName = storyName;
-    /** The identity its module's source gives this scenario (*collect*); empty for a line that carries none. */
-    this.identity = "";
+    /** The path its module's source gives this scenario (*collect*); empty for a line that carries none. */
+    this.path = "";
     this.steps = [];
     this.index = 0;
     /** @type {Record<string, unknown>} Interactive / Play overrides (e.g. quantity). */
@@ -153,19 +126,33 @@ class CollectedScenario {
 
   /** What the story function's `scenario(name, build)` callback receives to declare its steps. */
   _steps() {
-    // Each step carries its place in the scenario, counted from 1, and its scenario's identity, so a UX map's link
-    // (`sc-…/step-2`) or the step's own identity once the story map gives it (*StepIdentities*) names it (*namesStep*).
+    // Each step carries its place in the scenario, counted from 1, and its path, as the story map names it: its
+    // scenario's path and its place among the scenario's leading steps (`shop/pay/pay-by-card/step-2`), or, for a step
+    // of the kind of the step before it, which the story map writes as an And, the path of the step it continues and
+    // its place under it (`…/step-1/step-1`), so a UX map's link names it (*namesStep*).
     const scenario = this;
-    const declare = (kind) => (label, fn) => this.steps.push({
-      kind,
-      label,
-      fn,
-      place: this.steps.length + 1,
-      identity: "",
-      get scenarioIdentity() {
-        return scenario.identity;
-      },
-    });
+    let lead = null;
+    let leads = 0;
+    const declare = (kind) => (label, fn) => {
+      const under = lead && lead.kind === kind ? lead : null;
+      const at = under ? ++under.continued : ++leads;
+      const step = {
+        kind,
+        label,
+        fn,
+        place: this.steps.length + 1,
+        continued: 0,
+        get scenarioPath() {
+          return scenario.path;
+        },
+        get path() {
+          const above = under ? under.path : scenario.path;
+          return above ? `${above}${STEP_PLACE_MARK}${at}` : "";
+        },
+      };
+      if (!under) lead = step;
+      this.steps.push(step);
+    };
     return {
       given: declare("given"),
       when: declare("when"),

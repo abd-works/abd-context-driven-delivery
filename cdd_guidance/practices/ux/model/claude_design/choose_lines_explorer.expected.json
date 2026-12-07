@@ -1,17 +1,17 @@
 {
  "n": "Choose Lines",
- "a": "ep-udmue5",
+ "a": "choose-lines",
  "e": [],
  "s": [
   {
    "n": "Display Plans",
-   "a": "st-skheqf",
+   "a": "choose-lines/display-plans",
    "f": "tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:9",
    "c": [
     {
      "n": "See the plan catalog",
      "id": "stories:Scenario:tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:See the plan catalog",
-     "a": "",
+     "a": "choose-lines/display-plans/see-the-plan-catalog",
      "b": false,
      "p": "display-plans",
      "t": [
@@ -21,13 +21,13 @@
         "../shots/display-plans.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        "",
-        "",
-        ""
-       ],
        "z": "Given the Customer has no account\ncart = new Cart(null, cart_empty_cart)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\n\nWhen the Customer opens My Paradise\nplans = PlanRepository.list()",
+       "a": [
+        "choose-lines/display-plans/see-the-plan-catalog/step-1",
+        "choose-lines/display-plans/see-the-plan-catalog/step-1/step-1",
+        "choose-lines/display-plans/see-the-plan-catalog/step-1/step-2",
+        "choose-lines/display-plans/see-the-plan-catalog/step-2"
+       ],
        "l": [
         [],
         [],
@@ -47,11 +47,11 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        "",
-        "",
-        ""
+        "choose-lines/display-plans/see-the-plan-catalog/step-3",
+        "choose-lines/display-plans/see-the-plan-catalog/step-3/step-1",
+        "choose-lines/display-plans/see-the-plan-catalog/step-3/step-2",
+        "choose-lines/display-plans/see-the-plan-catalog/step-3/step-3",
+        "choose-lines/display-plans/see-the-plan-catalog/step-3/step-4"
        ],
        "l": [
         [
@@ -91,7 +91,7 @@
     {
      "n": "Continue with no line in the cart",
      "id": "stories:Scenario:tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:Continue with no line in the cart",
-     "a": "",
+     "a": "choose-lines/display-plans/continue-with-no-line-in-the-cart",
      "b": false,
      "p": "display-plans",
      "t": [
@@ -101,11 +101,11 @@
         "../shots/display-plans.jpg"
        ],
        "k": "when",
+       "z": "Given the Customer has an empty cart\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer continues from the plan catalog\ncart.continueFromCatalog()\n  <- CartException(continueFromCatalog, Add at least one line to continue.)",
        "a": [
-        "",
-        ""
-       ],
-       "z": "Given the Customer has an empty cart\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer continues from the plan catalog\ncart.continueFromCatalog()\n  <- CartException(continueFromCatalog, Add at least one line to continue.)"
+        "choose-lines/display-plans/continue-with-no-line-in-the-cart/step-1",
+        "choose-lines/display-plans/continue-with-no-line-in-the-cart/step-2"
+       ]
       },
       {
        "x": "Then the catalog says Add at least one line to continue.\n    And the cart still holds no lines",
@@ -114,8 +114,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/display-plans/continue-with-no-line-in-the-cart/step-3",
+        "choose-lines/display-plans/continue-with-no-line-in-the-cart/step-3/step-1"
        ]
       }
      ],
@@ -125,13 +125,13 @@
   },
   {
    "n": "Add Line To Cart",
-   "a": "st-ncsy2v",
+   "a": "choose-lines/add-line-to-cart",
    "f": "tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:9",
    "c": [
     {
      "n": "Add the first line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add the first line",
-     "a": "",
+     "a": "choose-lines/add-line-to-cart/add-the-first-line",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -141,11 +141,11 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the Customer has an empty cart\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer adds a line on plan Atlas\nplan = PlanRepository.loadByName(Atlas)\nline = cart.addLine(plan)",
+       "a": [
+        "choose-lines/add-line-to-cart/add-the-first-line/step-1",
+        "choose-lines/add-line-to-cart/add-the-first-line/step-2"
+       ],
        "l": [
         [],
         [
@@ -167,10 +167,10 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        "",
-        ""
+        "choose-lines/add-line-to-cart/add-the-first-line/step-3",
+        "choose-lines/add-line-to-cart/add-the-first-line/step-3/step-1",
+        "choose-lines/add-line-to-cart/add-the-first-line/step-3/step-2",
+        "choose-lines/add-line-to-cart/add-the-first-line/step-3/step-3"
        ],
        "l": [
         [
@@ -195,7 +195,7 @@
     {
      "n": "Add one more line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add one more line",
-     "a": "",
+     "a": "choose-lines/add-line-to-cart/add-one-more-line",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -205,11 +205,11 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer adds one more line on plan Ace\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)",
+       "a": [
+        "choose-lines/add-line-to-cart/add-one-more-line/step-1",
+        "choose-lines/add-line-to-cart/add-one-more-line/step-2"
+       ],
        "l": [
         [
          [
@@ -236,8 +236,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/add-line-to-cart/add-one-more-line/step-3",
+        "choose-lines/add-line-to-cart/add-one-more-line/step-3/step-1"
        ],
        "l": [
         [
@@ -255,7 +255,7 @@
     {
      "n": "Add a line from the order checklist",
      "id": "stories:Scenario:tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:Add a line from the order checklist",
-     "a": "",
+     "a": "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist",
      "b": false,
      "p": "add-line-to-cart",
      "t": [
@@ -265,11 +265,11 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds one line set up for Me\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer adds a line on plan Ace to the cart\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nCartRepository.update(cart)",
+       "a": [
+        "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist/step-1",
+        "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist/step-2"
+       ],
        "l": [
         [
          [
@@ -371,8 +371,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist/step-3",
+        "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist/step-3/step-1"
        ],
        "l": [
         [
@@ -391,13 +391,13 @@
   },
   {
    "n": "View Cart",
-   "a": "st-3d1xc5",
+   "a": "choose-lines/view-cart",
    "f": "tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:9",
    "c": [
     {
      "n": "View the cart with a voucher",
      "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart with a voucher",
-     "a": "",
+     "a": "choose-lines/view-cart/view-the-cart-with-a-voucher",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -407,11 +407,11 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds one Atlas line with TRAVEL25 (Atlas with TRAVEL25)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)\n\nWhen the Customer views the cart\nsummary = cart.orderSummary()",
+       "a": [
+        "choose-lines/view-cart/view-the-cart-with-a-voucher/step-1",
+        "choose-lines/view-cart/view-the-cart-with-a-voucher/step-2"
+       ],
        "l": [
         [
          [
@@ -446,9 +446,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/view-cart/view-the-cart-with-a-voucher/step-3",
+        "choose-lines/view-cart/view-the-cart-with-a-voucher/step-3/step-1",
+        "choose-lines/view-cart/view-the-cart-with-a-voucher/step-3/step-2"
        ]
       }
      ],
@@ -457,7 +457,7 @@
     {
      "n": "View the cart with several lines",
      "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart with several lines",
-     "a": "",
+     "a": "choose-lines/view-cart/view-the-cart-with-several-lines",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -467,11 +467,11 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds Atlas and Ace lines\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\n\nWhen the Customer views the cart\nsummary = cart.orderSummary()",
+       "a": [
+        "choose-lines/view-cart/view-the-cart-with-several-lines/step-1",
+        "choose-lines/view-cart/view-the-cart-with-several-lines/step-2"
+       ],
        "l": [
         [
          [
@@ -489,9 +489,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/view-cart/view-the-cart-with-several-lines/step-3",
+        "choose-lines/view-cart/view-the-cart-with-several-lines/step-3/step-1",
+        "choose-lines/view-cart/view-the-cart-with-several-lines/step-3/step-2"
        ]
       }
      ],
@@ -500,7 +500,7 @@
     {
      "n": "View the cart from the order checklist",
      "id": "stories:Scenario:tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:View the cart from the order checklist",
-     "a": "",
+     "a": "choose-lines/view-cart/view-the-cart-from-the-order-checklist",
      "b": false,
      "p": "view-cart",
      "t": [
@@ -510,11 +510,11 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds one line set up for Me\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer views the cart from the order checklist\ncart = CartRepository.load(customerProfile)\nsummary = cart.orderSummary()",
+       "a": [
+        "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-1",
+        "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-2"
+       ],
        "l": [
         [
          [
@@ -599,9 +599,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-3",
+        "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-3/step-1",
+        "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-3/step-2"
        ]
       }
      ],
@@ -611,13 +611,13 @@
   },
   {
    "n": "Remove Line From Cart",
-   "a": "st-hctxv8",
+   "a": "choose-lines/remove-line-from-cart",
    "f": "tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:9",
    "c": [
     {
      "n": "Remove a line from the cart",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Remove a line from the cart",
-     "a": "",
+     "a": "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -627,11 +627,11 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds Atlas and Ace lines\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\n\nWhen the Customer removes Line 2 · Ace\nline = cart.lines.find(position 2)\ncart.removeLine(line)",
+       "a": [
+        "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart/step-1",
+        "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart/step-2"
+       ],
        "l": [
         [
          [
@@ -649,8 +649,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart/step-3",
+        "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart/step-3/step-1"
        ],
        "l": [
         [
@@ -668,7 +668,7 @@
     {
      "n": "Remove a set-up line from the order",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Remove a set-up line from the order",
-     "a": "",
+     "a": "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -678,11 +678,11 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer removes Sam's line and confirms the remove line question\nline = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)",
+       "a": [
+        "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order/step-1",
+        "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order/step-2"
+       ],
        "l": [
         [
          [
@@ -780,8 +780,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order/step-3",
+        "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order/step-3/step-1"
        ],
        "l": [
         [
@@ -799,7 +799,7 @@
     {
      "n": "Removing a line releases its number",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Removing a line releases its number",
-     "a": "",
+     "a": "choose-lines/remove-line-from-cart/removing-a-line-releases-its-number",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -809,11 +809,11 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer removes Sam's line and confirms the remove line question\nline = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)",
+       "a": [
+        "choose-lines/remove-line-from-cart/removing-a-line-releases-its-number/step-1",
+        "choose-lines/remove-line-from-cart/removing-a-line-releases-its-number/step-2"
+       ],
        "l": [
         [
          [
@@ -911,7 +911,7 @@
        ],
        "k": "then",
        "a": [
-        ""
+        "choose-lines/remove-line-from-cart/removing-a-line-releases-its-number/step-3"
        ],
        "l": [
         [
@@ -928,7 +928,7 @@
     {
      "n": "Keep the line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:Keep the line",
-     "a": "",
+     "a": "choose-lines/remove-line-from-cart/keep-the-line",
      "b": false,
      "p": "remove-line-from-cart",
      "t": [
@@ -938,12 +938,12 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        "",
-        ""
-       ],
        "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer starts to remove Sam's line\nline = cart.lines.find(nickname Sam)\nline.removeQuestion\nCart.messages.removeLineWarning",
+       "a": [
+        "choose-lines/remove-line-from-cart/keep-the-line/step-1",
+        "choose-lines/remove-line-from-cart/keep-the-line/step-2",
+        "choose-lines/remove-line-from-cart/keep-the-line/step-2/step-1"
+       ],
        "l": [
         [
          [
@@ -1034,8 +1034,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/remove-line-from-cart/keep-the-line/step-3",
+        "choose-lines/remove-line-from-cart/keep-the-line/step-3/step-1"
        ],
        "l": [
         [],
@@ -1054,13 +1054,13 @@
   },
   {
    "n": "Apply Family Discount",
-   "a": "st-t4wjlc",
+   "a": "choose-lines/apply-family-discount",
    "f": "tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:9",
    "c": [
     {
      "n": "A third line earns the family discount",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:A third line earns the family discount",
-     "a": "",
+     "a": "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount",
      "b": false,
      "p": "apply-family-discount",
      "t": [
@@ -1070,11 +1070,11 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds family of three\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)\n\nWhen My Paradise prices the cart\nsummary = cart.orderSummary()",
+       "a": [
+        "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-1",
+        "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-2"
+       ],
        "l": [
         [
          [
@@ -1097,10 +1097,10 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        "",
-        ""
+        "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-3",
+        "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-3/step-1",
+        "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-3/step-2",
+        "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-3/step-3"
        ],
        "l": [
         [
@@ -1120,7 +1120,7 @@
     {
      "n": "Fewer than three lines get a nudge, not a discount",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-family-discount/apply_family_discount_story.test.md:Fewer than three lines get a nudge, not a discount",
-     "a": "",
+     "a": "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount",
      "b": false,
      "p": "apply-family-discount",
      "t": [
@@ -1130,11 +1130,11 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds {lines}\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart | cart_one_atlas_line | cart_atlas_and_ace_lines)\nfor each plan name of {lines}: Atlas, then Ace\n  plan = PlanRepository.loadByName(name)\n  cart.addLine(plan)\n\nWhen My Paradise prices the cart\nsummary = cart.orderSummary()",
+       "a": [
+        "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/step-1",
+        "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/step-2"
+       ],
        "l": [
         [
          [
@@ -1157,8 +1157,8 @@
        ],
        "k": "then",
        "a": [
-        "",
-        ""
+        "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/step-3",
+        "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/step-3/step-1"
        ],
        "l": [
         [
@@ -1187,9 +1187,9 @@
       }
      },
      "ri": {
-      "no lines": "",
-      "one line": "",
-      "two lines": ""
+      "no lines": "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/no-lines",
+      "one line": "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/one-line",
+      "two lines": "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/two-lines"
      },
      "o": {
       "no lines": {
@@ -1207,13 +1207,13 @@
   },
   {
    "n": "Apply Voucher",
-   "a": "st-omcl6m",
+   "a": "choose-lines/apply-voucher",
    "f": "tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:9",
    "c": [
     {
      "n": "Apply a voucher to one line",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:Apply a voucher to one line",
-     "a": "",
+     "a": "choose-lines/apply-voucher/apply-a-voucher-to-one-line",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1223,12 +1223,12 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        "",
-        ""
-       ],
        "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer applies {voucher}\nvoucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+       "a": [
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-1",
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-1/step-1",
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-2"
+       ],
        "l": [
         [
          [
@@ -1256,10 +1256,10 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        "",
-        ""
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-3",
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-3/step-1",
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-3/step-2",
+        "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-3/step-3"
        ],
        "l": [
         [
@@ -1297,9 +1297,9 @@
       }
      },
      "ri": {
-      "ALL10": "",
-      "CART10": "",
-      "TRAVEL25": ""
+      "ALL10": "choose-lines/apply-voucher/apply-a-voucher-to-one-line/all10",
+      "CART10": "choose-lines/apply-voucher/apply-a-voucher-to-one-line/cart10",
+      "TRAVEL25": "choose-lines/apply-voucher/apply-a-voucher-to-one-line/travel25"
      },
      "o": {
       "ALL10": {
@@ -1319,7 +1319,7 @@
     {
      "n": "A voucher stacks with the family discount",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:A voucher stacks with the family discount",
-     "a": "",
+     "a": "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1329,11 +1329,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds family of three\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)\n\nWhen the Customer applies {voucher}\nvoucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+       "a": [
+        "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-1",
+        "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-2"
+       ],
        "l": [
         [
          [
@@ -1351,9 +1351,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-3",
+        "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-3/step-1",
+        "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-3/step-2"
        ],
        "l": [
         [
@@ -1389,9 +1389,9 @@
       }
      },
      "ri": {
-      "ALL10": "",
-      "CART10": "",
-      "TRAVEL25": ""
+      "ALL10": "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/all10",
+      "CART10": "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/cart10",
+      "TRAVEL25": "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/travel25"
      },
      "o": {
       "ALL10": {
@@ -1411,7 +1411,7 @@
     {
      "n": "An unknown code is refused",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:An unknown code is refused",
-     "a": "",
+     "a": "choose-lines/apply-voucher/an-unknown-code-is-refused",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1421,12 +1421,12 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        "",
-        ""
-       ],
        "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer applies the unknown code\nvoucher = AppliedVoucherRepository.forCode(HELLO5, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(HELLO5)\n  <- VoucherException(enter, HELLO5, invalid code)",
+       "a": [
+        "choose-lines/apply-voucher/an-unknown-code-is-refused/step-1",
+        "choose-lines/apply-voucher/an-unknown-code-is-refused/step-1/step-1",
+        "choose-lines/apply-voucher/an-unknown-code-is-refused/step-2"
+       ],
        "l": [
         [
          [
@@ -1454,9 +1454,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/apply-voucher/an-unknown-code-is-refused/step-3",
+        "choose-lines/apply-voucher/an-unknown-code-is-refused/step-3/step-1",
+        "choose-lines/apply-voucher/an-unknown-code-is-refused/step-3/step-2"
        ],
        "l": [
         [],
@@ -1479,7 +1479,7 @@
     {
      "n": "Remove an applied voucher",
      "id": "stories:Scenario:tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:Remove an applied voucher",
-     "a": "",
+     "a": "choose-lines/apply-voucher/remove-an-applied-voucher",
      "b": false,
      "p": "apply-voucher",
      "t": [
@@ -1489,11 +1489,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        ""
-       ],
        "z": "Given the cart holds the applied voucher TRAVEL25\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)\n\nWhen the Customer removes the voucher\ncart.removeVoucher()",
+       "a": [
+        "choose-lines/apply-voucher/remove-an-applied-voucher/step-1",
+        "choose-lines/apply-voucher/remove-an-applied-voucher/step-2"
+       ],
        "l": [
         [
          [
@@ -1532,9 +1532,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/apply-voucher/remove-an-applied-voucher/step-3",
+        "choose-lines/apply-voucher/remove-an-applied-voucher/step-3/step-1",
+        "choose-lines/apply-voucher/remove-an-applied-voucher/step-3/step-2"
        ],
        "l": [
         [
@@ -1558,13 +1558,13 @@
   },
   {
    "n": "Unlock Promo Plan",
-   "a": "st-hjtbdm",
+   "a": "choose-lines/unlock-promo-plan",
    "f": "tests/story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md:9",
    "c": [
     {
      "n": "PROMO30 unlocks the Promo plan",
      "id": "stories:Scenario:tests/story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md:PROMO30 unlocks the Promo plan",
-     "a": "",
+     "a": "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan",
      "b": false,
      "p": "unlock-promo-plan",
      "t": [
@@ -1574,12 +1574,12 @@
         "../shots/unlock-promo-plan.jpg"
        ],
        "k": "when",
-       "a": [
-        "",
-        "",
-        ""
-       ],
        "z": "Given the plan catalog hides plan Promo\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer applies voucher PROMO30\nvoucher = AppliedVoucherRepository.forCode(PROMO30, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(PROMO30)\ncart.applyVoucher(voucher)\n  -> cart.addLine(plan) for the unsellable Promo plan in voucher.plans\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+       "a": [
+        "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-1",
+        "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-1/step-1",
+        "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-2"
+       ],
        "l": [
         [
          [
@@ -1624,9 +1624,9 @@
        ],
        "k": "then",
        "a": [
-        "",
-        "",
-        ""
+        "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-3",
+        "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-3/step-1",
+        "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-3/step-2"
        ],
        "l": [
         [

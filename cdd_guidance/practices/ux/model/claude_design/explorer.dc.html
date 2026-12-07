@@ -350,7 +350,7 @@ selected.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 outlineRows(story, scenario) {
 // An outline's rows are the scenarios the fixtures bundle ran from the outline's own call: each carries the outline's
-// identity and its place among the rows, and its label is the row at that place in the outline's Examples table.
+// path and its place among the rows, and its label is the row at that place in the outline's Examples table.
 if (typeof CanvasFixtures === 'undefined' || !scenario.a) return [];
 const labels = Object.keys(scenario.ri || scenario.r || {});
 const prefix = scenario.n + ': ';
@@ -376,7 +376,7 @@ this.testBuild.catch(() => { this.testBuild = null; });
 return this.testBuild;
 }
 testOf(scenario) {
-// A scenario's test result is kept by its identity; an outline's Thens each carry the place of the row they ran on.
+// A scenario's test result is kept by its path; an outline's Thens each carry the place of the row they ran on.
 return ((this.state && this.state.tests) || {})[scenario.a] || { mark: 'no result', title: 'Not tested yet: press Test to run its Thens on this canvas', thens: [] };
 }
 keepTest(scenario, result) {
@@ -384,7 +384,7 @@ this.setState({ tests: Object.assign({}, (this.state && this.state.tests) || {},
 }
 async testScenario(story, scenario) {
 // An outline is tested row by row, each row's Thens named with the row they ran on. The test build runs a scenario by
-// its story's and its own identity, and a row by its place among the outline's rows.
+// its story's and its own path, and a row by its place among the outline's rows.
 this.keepTest(scenario, { mark: '…', title: 'Testing', thens: [] });
 let result;
 try {
@@ -421,7 +421,7 @@ return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, result
 }
 checksOf(scenario, at) {
 // Each Then a test ran, under the step group holding the step at the Then's place in the scenario, counted from 1: each
-// group holds as many steps as it carries identities. A Then the test build gives no place goes under the last group.
+// group holds as many steps as it carries paths. A Then the test build gives no place goes under the last group.
 const groupOf = (then) => { let passed = 0; const found = scenario.t.findIndex((group) => (passed += group.a.length) >= then.place); return then.place > 0 && found >= 0 ? found : scenario.t.length - 1; };
 return this.testOf(scenario).thens.filter((then) => groupOf(then) === at).map((then) => ({
 cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
@@ -472,7 +472,7 @@ const linked = (() => {
 if (!hash) return null;
 const q = {};
 hash.split('&').forEach((pair) => { const at = pair.indexOf('='); if (at > 0) q[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1)); });
-// A link names its story and scenario by identity and its step by its place in the scenario, counted from 1.
+// A link names its story and scenario by path and its step by its place in the scenario, counted from 1.
 const g = S.findIndex((s) => s.a && s.a === q.story);
 if (g < 0) return null;
 const c = scenarioOf(g, S[g].c.findIndex((sc) => sc.a && sc.a === q.scenario));
@@ -499,7 +499,7 @@ const exampleOf = (g, c) => { const rowsOf = this.outlineRows(S[g], S[g].c[c] ||
 const valuesOf = (g, c) => { const sc = S[g].c[c]; const row = sc && sc.r ? exampleOf(g, c) : null; return row ? sc.r[row.label] || null : null; };
 const filled = (text, values) => (values ? text.replace(/\$\{([^}]+)\}|\{([^}]+)\}|<([^>]+)>/g, (whole, a, b, c) => { const value = values[(a || b || c).trim()]; return value === undefined ? whole : value; }) : text);
 const rows = [];
-// Each row ends with the identity of each node it shows (id:sc-4k2p9x), so a comment on the row names the node by it.
+// Each row ends with the path of each node it shows (id:sell-books/fill-cart/add-book-to-cart), so a comment on the row names the node by it.
 const ids = (a) => [].concat(a || []).filter(Boolean).map((one) => 'id:' + one).join(' ');
 // A step row draws its linked terms and its realization toggle. A click on a term shows that term's class card and a
 // click on the toggle or the realization opens or closes it; neither selects the step. The open state is per row.
@@ -648,23 +648,23 @@ return {
 live: live,
 storyName: S[st.g].n,
 storyId: S[st.g].a,
-// A screen moves the explorer by what the canvas handed it: the story's identity, the scenario's, the place of an
+// A screen moves the explorer by what the canvas handed it: the story's path, the scenario's, the place of an
 // outline's row among its rows (-1 for none), and the place of the step group among the scenario's groups. A story
-// called by its name is refused, naming the identity to write in its place.
+// called by its name is refused, naming the path to write in its place.
 goToStory: (story, scenario, row, group) => {
 const g = S.findIndex((s) => s.a === story);
 if (g < 0) {
 const named = S.find((s) => s.n === story);
-throw new Error('the story explorer holds no story with the identity ' + JSON.stringify(story) + (named ? '; that is the name of the story whose identity is ' + named.a + ', so write ' + named.a : ''));
+throw new Error('the story explorer holds no story at the path ' + JSON.stringify(story) + (named ? '; that is the name of the story whose path is ' + named.a + ', so write ' + named.a : ''));
 }
 const c = scenario ? S[g].c.findIndex((sc) => sc.a === scenario) : scenarioOf(g, -1);
-if (c < 0) throw new Error('the story explorer holds no scenario with the identity ' + JSON.stringify(scenario) + ' in the story ' + S[g].n);
+if (c < 0) throw new Error('the story explorer holds no scenario at the path ' + JSON.stringify(scenario) + ' in the story ' + S[g].n);
 const picked = row >= 0 ? this.outlineRows(S[g], S[g].c[c]).find((one) => one.row === row) : null;
 const last = Math.max(0, S[g].c[c].t.length - 1);
 go(g, c, Math.min(Math.max(0, Number(group) || 0), last), picked ? picked.row : null);
 },
 scenarioName: scen.b ? (S[st.g].c.map((sc, ci) => (sc.b ? null : (exampleOf(st.g, ci) || {}).name || sc.n)).find(Boolean) || scen.n) : ((exampleOf(st.g, st.c) || {}).name || scen.n),
-// The scenario a screen plays, by identity, and the place of its outline row (-1 for none): on a Background, the
+// The scenario a screen plays, by path, and the place of its outline row (-1 for none): on a Background, the
 // story's first scenario, as scenarioName names it.
 scenarioId: (S[st.g].c[played] || scen).a || '',
 row: rowOf(st.g, played),

@@ -114,16 +114,15 @@ class ProjectStoryFiles:
         return merged
 
     def _take_stories_only_code_holds(self, merged: StoryMap, tests: list[Path]) -> None:
-        """Each story the story tests in code hold that merged has no story for, carrying its identity or one of its scenarios' (``same_story``),
-        never its name, under the epics of merged its test's folders name, each epic added
-        where merged has none of that name; a story's own folder, which the code map reads as an epic of the story's
-        name, is not one. When merged was read from a story map,
-        the story is marked as not on it, so the rule scenarios-name-a-story-on-the-map reports its story test: a
+        """Each story the story tests in code hold that merged has no story at its path for (``same_story``), under the
+        epics of merged its test's folders name, each epic added where merged has none of that name; a story's own
+        folder, which the code map reads as an epic of the story's name, is not one. When merged was read from a story
+        map, the story is marked as not on it, so the rule scenarios-name-a-story-on-the-map reports its story test: a
         story taken off the map would otherwise keep its test without a word."""
         held = merged.descendants.stories()
         from_a_map = bool(held)
         for story in self._story_map_of_code_unheard(tests).descendants.stories():
-            if not any(same_story(own, story) for own in held):
+            if story.source is None or not any(same_story(own, story, story.source.file) for own in held):
                 self._epic_along(merged, story).stories.append(story)
                 if from_a_map:
                     story.set_fact(NOT_ON_STORY_MAP, True)

@@ -38,8 +38,8 @@ async function receivedContaining(words: string, count: number): Promise<void> {
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   const request = await playwright.request.newContext({ baseURL })
-  chat = new FakeChat(request, 'surface-chat', 'Surface chat')
-  await chat.start()
+  chat = new FakeChat('surface-chat', 'Surface chat')
+  await chat.start(request)
 })
 
 test.afterAll(() => {

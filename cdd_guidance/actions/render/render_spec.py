@@ -45,7 +45,6 @@ from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from harness.whiteboard import UnreadableBoard, Whiteboard
-from harness.markdown.markdown import heading_anchor
 
 _REF = "cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering"
 _STORIES = "cdd_guidance.practices.stories.stories:Stories"
@@ -1582,7 +1581,7 @@ _CANVAS_STORY_MAP = """\
 
 ### (S) Customer --> Return Book <!-- id:st-rbk001 -->
 """
-_CANVAS_STORY_FILE = "story_tests/browse-books/browse-book-list/browse_book_list_story.test.md"
+_CANVAS_STORY_FILE = "story_tests/sell-books/browse-books/browse-book-list/browse_book_list_story.test.md"
 _CANVAS_SCENARIOS = """\
 # Story: Browse Book List <!-- id:st-bbl001 -->
 
@@ -1606,7 +1605,7 @@ _CANVAS_SCENARIOS = """\
 | three copies | 3 | <!-- id:ex-thr001 -->
 """
 # The scenarios of Find Book, held in the scenarios file of its sub-epic, Browse Books, which is named for no story.
-_CANVAS_SUB_EPIC_FILE = "story_tests/browse-books/browse_books_story.test.md"
+_CANVAS_SUB_EPIC_FILE = "story_tests/sell-books/browse-books/browse_books_story.test.md"
 _CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
 
 ## Story: Find Book <!-- id:st-fbk001 -->
@@ -1621,8 +1620,8 @@ _CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
 _CANVAS_UX_MAP = {
     "name": "Bookshop",
     "screens": [
-        {"name": "Book List", "story_keys": [f"[Browse Book List](.context/story-map.md#{heading_anchor('(S) Customer --> Browse Book List')})"], "prototype": "screens/book-list.dc.html", "regions": []},
-        {"name": "Search", "story_keys": [f"[Find Book](.context/story-map.md#{heading_anchor('(S) Customer --> Find Book')})"], "regions": []},
+        {"name": "Book List", "story_keys": ["[Browse Book List](#sell-books/browse-books/browse-book-list)"], "prototype": "screens/book-list.dc.html", "regions": []},
+        {"name": "Search", "story_keys": ["[Find Book](#sell-books/browse-books/find-book)"], "regions": []},
     ],
 }
 
@@ -1656,7 +1655,7 @@ with description("A comment a person left on a published design canvas") as self
 
     with context("anchored to a step's row of the story explorer, as the comment shows it"):
         with before.all:
-            self.text = self.answer("Story explorer › row 7 of 12 › text {{row.label}}\nGiven the shelf holds two bo… id:gi-shf001")
+            self.text = self.answer("Story explorer › row 7 of 12 › text {{row.label}}\nGiven the shelf holds two bo… id:sell-books/browse-books/browse-book-list/list-every-book/step-1")
 
         with it("should name the step and the scenario it sits in"):
             expect(self.text).to(contain("Step 'Given the shelf holds two books' of scenario 'List every book' in story 'Browse Book List'"))
@@ -1675,14 +1674,14 @@ with description("A comment a person left on a published design canvas") as self
 
     with context("anchored to a scenario's name"):
         with before.all:
-            self.text = self.answer("List every book id:sc-leb001")
+            self.text = self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
 
         with it("should name the scenario and the line of its heading"):
             expect(self.text).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
 
     with context("anchored to a story with a scenarios file of its own"):
         with before.all:
-            self.text = self.answer("Browse Book List id:st-bbl001")
+            self.text = self.answer("Browse Book List id:sell-books/browse-books/browse-book-list")
 
         with it("should name the scenarios file at the story's heading for a change inside the story"):
             expect(self.text).to(contain(f"to change something inside it, change {_CANVAS_STORY_FILE}#L1 under the stories-scenarios rules"))
@@ -1698,7 +1697,7 @@ with description("A comment a person left on a published design canvas") as self
 
     with context("anchored to a story whose scenarios its sub-epic's scenarios file holds"):
         with before.all:
-            self.text = self.answer("Find Book id:st-fbk001")
+            self.text = self.answer("Find Book id:sell-books/browse-books/find-book")
 
         with it("should name that scenarios file at the story's heading"):
             expect(self.text).to(contain(f"to change something inside it, change {_CANVAS_SUB_EPIC_FILE}#L3"))
@@ -1708,7 +1707,7 @@ with description("A comment a person left on a published design canvas") as self
 
     with context("anchored to a story with no scenarios file yet"):
         with before.all:
-            self.text = self.answer("Return Book id:st-rbk001")
+            self.text = self.answer("Return Book id:sell-books/browse-books/return-book")
 
         with it("should name the story map's line, under the story map's rules, to rename it"):
             expect(self.text).to(contain("to rename it, change .context/story-map.md#L9 under the stories-story-map rules"))
@@ -1718,53 +1717,53 @@ with description("A comment a person left on a published design canvas") as self
 
     with context("anchored to a scenario its sub-epic's scenarios file holds"):
         with before.all:
-            self.text = self.answer("Find a book by its title id:sc-fbt001")
+            self.text = self.answer("Find a book by its title id:sell-books/browse-books/find-book/find-a-book-by-its-title")
 
         with it("should name that scenarios file at the scenario's heading"):
             expect(self.text).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L5"))
 
     with context("anchored to an outline's row, by its example's name"):
         with before.all:
-            self.text = self.answer("three copies id:ex-thr001")
+            self.text = self.answer("three copies id:sell-books/browse-books/browse-book-list/order-a-number-of-copies/three-copies")
 
         with it("should name the example and its outline, at the line of its row"):
             expect(self.text).to(contain("Outline example 'three copies' of scenario 'Order a number of copies'", f"{_CANVAS_STORY_FILE}#L20"))
 
     with context("anchored to a step an outline fills with its row"):
         with before.all:
-            self.text = self.answer("When the Customer orders 3 copies id:wh-ord001")
+            self.text = self.answer("When the Customer orders 3 copies id:sell-books/browse-books/browse-book-list/order-a-number-of-copies/step-2")
 
         with it("should name the outline's step the filled words say"):
             expect(self.text).to(contain("Step 'When the Customer orders <copies> copies' of scenario 'Order a number of copies'"))
 
-    with context("anchored to a row whose identity names nothing on the story map"):
+    with context("anchored to a row whose path names nothing on the story map"):
         with before.all:
-            self.refusal = _refusal_of(lambda: self.answer("Given a step nobody wrote id:gi-n0b0dy"))
+            self.refusal = _refusal_of(lambda: self.answer("Given a step nobody wrote id:sell-books/browse-books/browse-book-list/list-every-book/step-9"))
 
         with it("should refuse, naming the anchor"):
             expect(self.refusal).to(be_a(RecipeLineFailed))
             expect(str(self.refusal)).to(contain("AnchorNamesNoStory", "a step nobody wrote"))
 
-    with context("anchored by a row's words alone, with no identity"):
+    with context("anchored by a row's words alone, with no path"):
         with before.all:
             self.refusal = _refusal_of(lambda: self.answer("List every book"))
 
         with it("should refuse rather than find the scenario by its words"):
             expect(self.refusal).to(be_a(RecipeLineFailed))
-            expect(str(self.refusal)).to(contain("AnchorCarriesNoIdentity", "List every book"))
+            expect(str(self.refusal)).to(contain("AnchorCarriesNoPath", "List every book"))
 
-    with context("anchored to a row's identity, whatever words the row shows"):
+    with context("anchored to a row's path, whatever words the row shows"):
         with before.all:
-            self.text = self.answer("Story explorer › row 3 of 12\nSome other words id:sc-leb001")
+            self.text = self.answer("Story explorer › row 3 of 12\nSome other words id:sell-books/browse-books/browse-book-list/list-every-book")
 
-        with it("should name the node carrying the identity"):
+        with it("should name the node at the path"):
             expect(self.text).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
 
     # Exploratory testing, ember-05: a canvas published at one form of its address is commented on at the other.
     with context("given in Claude Code's form of the address the canvas was published at"):
         with before.all:
             self.text = AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
-                {"board": _CANVAS_LINK.replace("claude.ai/artifact", "claude.ai/code/artifact"), "anchor": "List every book id:sc-leb001"}).instructions
+                {"board": _CANVAS_LINK.replace("claude.ai/artifact", "claude.ai/code/artifact"), "anchor": "List every book id:sell-books/browse-books/browse-book-list/list-every-book"}).instructions
 
         with it("should name the scenario and the line of its heading"):
             expect(self.text).to(contain(f"{_CANVAS_STORY_FILE}#L3"))
@@ -1787,13 +1786,13 @@ with description("A comment on a published design canvas, after the scenarios fi
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
             {"board": _CANVAS_LINK, "anchor": anchor}).instructions
-        self.answer("List every book id:sc-leb001")
+        self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
         scenarios = self.project.root / _CANVAS_STORY_FILE
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
             "*Given* the ++shelf++ holds ++two books++ <!-- id:gi-shf001 -->",
             "*Given* the **Customer** is signed in <!-- id:gi-sgn001 -->\n*And* the ++shelf++ holds ++three books++ <!-- id:gi-shf001 -->"), encoding="utf-8")
-        self.reworded = self.answer("Given the shelf holds three books id:gi-shf001")
-        self.added = self.answer("Given the Customer is signed in id:gi-sgn001")
+        self.reworded = self.answer("And the shelf holds three books id:sell-books/browse-books/browse-book-list/list-every-book/step-1/step-1")
+        self.added = self.answer("Given the Customer is signed in id:sell-books/browse-books/browse-book-list/list-every-book/step-1")
 
     with after.all:
         self.project.close()
@@ -1814,16 +1813,16 @@ with description("A comment on a published design canvas quoting a step reworded
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
             {"board": _CANVAS_LINK, "anchor": anchor}).instructions
-        # The step carries an identity, which it keeps when it is reworded: the one thing the comment's step is matched by.
+        # The step is at its place in its scenario, which it keeps when it is reworded: the one thing the comment's step is matched by.
         scenarios = self.project.root / _CANVAS_STORY_FILE
-        self.answer("List every book id:sc-leb001")
+        self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
         published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
         published.write_text(self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script()), encoding="utf-8")
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
             "# Story: Browse Book List <!-- id:st-bbl001 -->\n", "# Story: Browse Book List <!-- id:st-bbl001 -->\n\nThe books a customer can browse.\n").replace(
             "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
-        self.text = self.answer("When the Customer opens the book list id:wh-b00k51")
-        self.refusal = _refusal_of(lambda: self.answer("When the Customer burns the books id:wh-burn01"))
+        self.text = self.answer("When the Customer opens the book list id:sell-books/browse-books/browse-book-list/list-every-book/step-2")
+        self.refusal = _refusal_of(lambda: self.answer("When the Customer burns the books id:sell-books/browse-books/browse-book-list/list-every-book/step-9"))
 
     with after.all:
         self.project.close()
@@ -1832,9 +1831,9 @@ with description("A comment on a published design canvas quoting a step reworded
         expect(self.text).to(contain(
             "Step 'When the Customer browses the shelf' of scenario 'List every book'", f"change {_CANVAS_STORY_FILE}#L8"))
 
-    with it("should say the step was reworded since the canvas was published, matched by the identity it carries"):
+    with it("should say the step was reworded since the canvas was published, matched by its path"):
         expect(self.text).to(contain(
-            "The canvas shows 'When the Customer opens the book list'", "the step is reworded since", "matched by the identity wh-b00k51"))
+            "The canvas shows 'When the Customer opens the book list'", "the step is reworded since", "matched by its path sell-books/browse-books/browse-book-list/list-every-book/step-2"))
 
-    with it("should still refuse an identity neither the canvas nor the story map holds"):
+    with it("should still refuse a path neither the canvas nor the story map holds"):
         expect((type(self.refusal), "AnchorNamesNoStory" in str(self.refusal))).to(equal((RecipeLineFailed, True)))

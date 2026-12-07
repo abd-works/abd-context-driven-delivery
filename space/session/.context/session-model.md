@@ -182,7 +182,17 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + << composition >> handoffs: Handoffs | None
 + << composition >> decision_records: DecisionRecords
 + << composition >> chat_injections: ChatInjections
++ version: int
+	// moved on by every change to what the panes of the GuidancePage show: the session, its guidance selection, its pane layout, its selection
++ selection: list[str]
+	// the node ids the parent pane selected
 ----
++ changed(): None
+	// raises the version and answers every page waiting in after
++ after(version: int): Session
+	// an MCP tool, session.after: answers once the version passes the one a page drew, so a late read never undoes a press
++ select(node_ids: list[str]): Session
+	// an MCP tool, session.select: keeps what the parent pane selected and moves the version
 + from_file(session: str, call: ToolCall): Session
 	-> ToolCall.session_named
 + placed(): Session
@@ -259,10 +269,7 @@ Mixed into *Session*: the published tools that read and change its guidance sele
 
 ----
 + guidance_selection(): GuidanceSelection
-+ toggle_guidance(part: "stage" | "practice" | "format", name: str): GuidanceSelection
-	-> GuidanceSelection.toggle
-+ guidance_selection_after(version: int): GuidanceSelection
-	-> GuidanceSelection.wait_past
+	// the selection's parts change themselves: a stage, a practice, a fidelity, a format group, a collection of rules or one rule, each by its own tool, so the session has no toggle that takes a part and a name
 
 ## SessionLogTools <!-- id:cl-yhoui7 -->
 

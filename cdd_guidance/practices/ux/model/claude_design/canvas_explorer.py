@@ -28,7 +28,7 @@ class ExplorerScenario:
     """One scenario as the explorer lists it under its story: its name, whether it is the story's Background, the
     prototype screen it plays (the artboard's stem, empty when it plays none), its step groups, each the lines the
     reader picks at once, in order, each group's kind (``when`` where the Customer acts, else ``given`` or ``then``),
-    its outline's rows, the id of the graph node it was drawn from (``id``), and the identities of its story and its own
+    its outline's rows, the id of the graph node it was drawn from (``id``), and the paths of its story and its own
     (``a``), by which a screen loads it from the fixtures bundle and moves the explorer."""
 
     story: str
@@ -39,8 +39,8 @@ class ExplorerScenario:
     kinds: tuple = ()
     rows: tuple = ()
     node_id: str = ""
-    story_identity: str = ""
-    identity: str = ""
+    story_path: str = ""
+    path: str = ""
 
     def kind_of(self, index: int) -> str:
         """The kind of the step group at index, empty when the explorer names none."""

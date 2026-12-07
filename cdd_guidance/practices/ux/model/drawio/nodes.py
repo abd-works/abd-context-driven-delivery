@@ -139,8 +139,7 @@ class UxCellStyle(CellStyle):
 
 
 class DrawnServed(ServesStories):
-    """What a screen or a control serves as the callout draws it: each story, scenario, and step a link to where it is
-    written when it has a target, else its key."""
+    """What a screen or a control serves as the callout draws it: each story, scenario, and step a link to its path."""
 
     def drawn(self, kind: str) -> list[str]:
         """The label markup of each thing of kind this node serves."""
@@ -148,7 +147,7 @@ class DrawnServed(ServesStories):
 
     def _markup(self, link: StoryLink) -> str:
         text = html.escape(link.key, quote=False)
-        return f'<a href="{html.escape(link.target)}">{text}</a>' if link.target else text
+        return f'<a href="#{html.escape(link.path)}">{text}</a>' if link.path else text
 
 
 class DrawioControl(Control, DrawnServed):

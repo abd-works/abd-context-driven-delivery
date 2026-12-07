@@ -3,7 +3,7 @@
  * page to settle, screenshots it, and writes one row to the run's `results.json` under its story › scenario › step key,
  * the row the walk report (`harness/e2e_review/report/report.ts`) reads. The row names its place, the spec file from the
  * repository and the line its `step(...)` call is written on, where the knowledge graph places the story step the call
- * runs, so the report finds the step's identity, its scenario, and what it links to by the place, not by its words.
+ * runs, so the report finds the step's path, its scenario, and what it links to by the place, not by its words.
  *
  * The run folder is `<repo>/.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>`, the epic and sub-epic taken
  * from the spec's folder under `story_tests/`. `E2E_RELEASE` names the release (default `local`), `E2E_RUN` the run

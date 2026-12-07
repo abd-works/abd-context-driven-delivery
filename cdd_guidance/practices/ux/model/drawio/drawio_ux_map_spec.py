@@ -20,14 +20,13 @@ _ROW = "fillColor=#ffffff;strokeColor=none;strokeWidth=0;"
 _FRAMED = "fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;"
 _STRIP = "fillColor=#f0f0f0;strokeColor=#000000;strokeWidth=1;"
 
-_STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
-_STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
-_SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
+_STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
+_SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
+_STEP_LINK = "[Add Book To Cart › Add one book › the Customer adds 2 copies](#shop/add-book-to-cart/add-one-book/step-1)"
 
-_VIEW_BOOK = f"[View Book]({_STORY_FILE}#story-view-book)"
-_PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
-_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
+_VIEW_BOOK = "[View Book](#shop/view-book)"
+_PAY_FOR_ORDER = "[Pay For Order](#shop/pay-for-order)"
+_SECOND_BOOK = "[Add Book To Cart › Add a second book](#shop/add-book-to-cart/add-a-second-book)"
 
 
 def anchor(link: str) -> str:
@@ -328,7 +327,7 @@ with description("a screen of a UX map drawn as draw.io"):
             ux_map = UxMap.create()
             screen = Screen("Book Details", 0)
             screen.show_story(_STORY_LINK)
-            screen.show_story(f"[View <Book>]({_STORY_FILE}#story-view-book)")
+            screen.show_story(f"[View <Book>](#shop/view-book)")
             screen.show_scenario(_SCENARIO_LINK)
             region = made(Region, "Add To Cart", 0, area="body")
             quantity = made(Control, "Quantity", 0, control_type="number")
@@ -340,15 +339,15 @@ with description("a screen of a UX map drawn as draw.io"):
             self.record = DrawioUxMap.create().copy_of(ux_map).screens[0].cli_record(0)
 
         with it("should draw a linked story as a link to its target, and a named one as its name"):
-            expect(self.record["stories"]).to(equal([f'<a href="{_STORY_FILE}#story-add-book-to-cart">Add Book To Cart</a>', f'<a href="{_STORY_FILE}#story-view-book">View &lt;Book&gt;</a>']))
+            expect(self.record["stories"]).to(equal([f'<a href="#shop/add-book-to-cart">Add Book To Cart</a>', f'<a href="#shop/view-book">View &lt;Book&gt;</a>']))
 
         with it("should draw the scenarios the screen serves"):
-            expect(self.record["scenarios"]).to(equal([f'<a href="{_STORY_FILE}#scenario-add-one-book">Add Book To Cart › Add one book</a>']))
+            expect(self.record["scenarios"]).to(equal([f'<a href="#shop/add-book-to-cart/add-one-book">Add Book To Cart › Add one book</a>']))
 
         with it("should draw what each control serves under the control's region and name, and nothing for a control that serves nothing"):
             expect(self.record["served"]).to(equal([{
                 "by": "Add To Cart › Quantity", "kind": "steps",
-                "items": [f'<a href="{_STORY_FILE}#scenario-add-one-book/step-1">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
+                "items": [f'<a href="#shop/add-book-to-cart/add-one-book/step-1">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
             }]))
 
 

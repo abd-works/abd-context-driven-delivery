@@ -60,7 +60,7 @@ class BookshopCopy:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
-_ADD_BOOK_LINK = "[Add Book To Cart](.context/story-map.md#s-customer----add-book-to-cart)"
+_ADD_BOOK_LINK = "[Add Book To Cart](#fill-cart/add-books/add-book-to-cart)"
 
 
 with description("a screen that shows stories"):
@@ -93,25 +93,19 @@ with description("a screen that shows stories"):
             with it("should still show the renamed story"):
                 expect(self.screen.shows).to(equal([self.story]))
 
-        with it("should refuse to write a story that no heading holds and that carries no identity, naming it"):
-            expect(lambda: self.screen.story_keys).to(raise_error(StoryLinkWithoutTarget, contain("Browse Product Catalog")))
+        with it("should write the story as a link to its path"):
+            expect(self.screen.story_keys).to(equal(["[Browse Product Catalog](#place-new-order/browse-product-catalog)"]))
 
-        with context("whose nodes carry identities"):
-            with before.each:
-                self.story_map.mint_identities()
+        with it("should write the step as a link to its scenario's path and its place there"):
+            expect(self.screen.step_keys).to(equal(["[Browse Product Catalog › Products are listed › the Customer opens the catalog]"
+                                                    "(#place-new-order/browse-product-catalog/products-are-listed/step-1)"]))
 
-            with it("should write the story as a link to its identity"):
-                expect(self.screen.story_keys).to(equal([f"[Browse Product Catalog](#{self.story.identity})"]))
-
-            with it("should write the step as a link to the identity it carries"):
-                expect(self.screen.step_keys).to(equal([f"[Browse Product Catalog › Products are listed › the Customer opens the catalog](#{self.step.identity})"]))
-
-            with it("should find the same nodes again from what it writes"):
-                copy = Screen("Catalog", 0, graph=self.graph)
-                for kind, written in (("Story", self.screen.story_keys), ("Scenario", self.screen.scenario_keys), ("Step", self.screen.step_keys)):
-                    for link in written:
-                        copy.show(kind, link)
-                expect((copy.shows, copy.shows_scenarios, copy.shows_steps)).to(equal((self.screen.shows, self.screen.shows_scenarios, self.screen.shows_steps)))
+        with it("should find the same nodes again from what it writes"):
+            copy = Screen("Catalog", 0, graph=self.graph)
+            for kind, written in (("Story", self.screen.story_keys), ("Scenario", self.screen.scenario_keys), ("Step", self.screen.step_keys)):
+                for link in written:
+                    copy.show(kind, link)
+            expect((copy.shows, copy.shows_scenarios, copy.shows_steps)).to(equal((self.screen.shows, self.screen.shows_scenarios, self.screen.shows_steps)))
 
     with context("with no story map on its graph"):
         with before.each:
@@ -136,7 +130,7 @@ with description("a screen that shows stories"):
             with after.each:
                 self.bookshop.remove()
 
-            with it("should show the story its link's heading holds"):
+            with it("should show the story at its link's path"):
                 expect(self.screen.shows).to(equal([self.bookshop.node("Story", "Add Book To Cart")]))
 
     # A graph opened from its save holds Stories' nodes as plain nodes, with only their saved facts and edges.
@@ -169,12 +163,12 @@ with description("a screen that shows stories"):
             expect((self.screen.scenario_keys, self.screen.step_keys)).to(equal(([self.links[0]], [self.links[1]])))
 
 
-_SCENARIO_LINK = "[Browse Product Catalog › Products are listed](story_tests/browse/browse_story.test.md#scenario-products-are-listed)"
-_STORY_LINK = "[Browse Product Catalog](story_tests/browse/browse_story.test.md#story-browse-product-catalog)"
-_STEP_LINK = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](story_tests/browse/browse_story.test.md#scenario-products-are-listed/step-1)"
+_SCENARIO_LINK = "[Browse Product Catalog › Products are listed](#browse/browse-product-catalog/products-are-listed)"
+_STORY_LINK = "[Browse Product Catalog](#browse/browse-product-catalog)"
+_STEP_LINK = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](#browse/browse-product-catalog/products-are-listed/step-1)"
 
 with description("a control that serves stories"):
-    with context("that is given a story, a scenario and a step, each as a markdown link to its heading"):
+    with context("that is given a story, a scenario and a step, each as a markdown link to its path"):
         with before.each:
             self.control = Control("Products", 0)
             self.control.show_story(_STORY_LINK)
@@ -184,7 +178,7 @@ with description("a control that serves stories"):
         with it("should write the story as the link it was given"):
             expect(self.control.story_keys).to(equal([_STORY_LINK]))
 
-        with it("should write the scenario as the link it was given, with its target"):
+        with it("should write the scenario as the link it was given, with its path"):
             expect(self.control.scenario_keys).to(equal([_SCENARIO_LINK]))
 
         with it("should write the step as the link it was given"):
@@ -207,14 +201,14 @@ with description("a control that serves stories"):
             source.append_screen(screen)
             self.copy = JsonUxMap.create().parse(JsonUxMap.create().render(source))
 
-        with it("should keep the scenario the control serves, with its target"):
+        with it("should keep the scenario the control serves, with its path"):
             expect(self.copy.screens[0].regions[0].controls[0].scenario_keys).to(equal([_SCENARIO_LINK]))
 
-        with it("should keep the scenario the screen serves, with its target"):
+        with it("should keep the scenario the screen serves, with its path"):
             expect(self.copy.screens[0].scenario_keys).to(equal([_SCENARIO_LINK]))
 
 
-_STEP_FILE = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
+_IN_STOCK = "fill-cart/add-books/add-book-to-cart/add-a-book-in-stock"
 
 with description("a link a format reads to a story, a scenario or a step"):
     with context("that names the story by its name alone"):
@@ -227,29 +221,33 @@ with description("a link a format reads to a story, a scenario or a step"):
             key = "Browse Product Catalog › Products are listed › the Customer opens the catalog"
             expect(lambda: StoryLink.from_shown("Step", key)).to(raise_error(StoryLinkWithoutTarget, contain(key)))
 
-    with context("that names a step by its scenario's heading alone, with no place in it"):
+    with context("that names a step by the heading of its scenario in a file"):
         with it("should be refused, naming the link"):
-            written = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](story_tests/browse/browse_story.test.md#scenario-products-are-listed)"
+            written = "[Browse Product Catalog › Products are listed › the Customer opens the catalog](story_tests/browse/browse_story.test.md#scenario-products-are-listed/step-1)"
             expect(lambda: StoryLink.from_shown("Step", written)).to(raise_error(StoryLinkWithoutTarget, contain(written)))
 
-    with context("that names a step by its place in a scenario read from markdown"):
+    with context("that names a step by its scenario's path and its place there, in a scenario read from markdown"):
         with before.all:
             self.bookshop = BookshopCopy()
-            self.written = self.bookshop.graph.practices.named("stories").reading.story_tree.written_nodes()
+            self.tree = self.bookshop.graph.practices.named("stories").reading.story_tree
 
         with after.all:
             self.bookshop.remove()
 
         with it("should find the step at that place, whatever words its key says"):
-            link = StoryLink.from_shown("Step", f"[Add Book To Cart › Add a book in stock › words the step no longer says]({_STEP_FILE}#scenario-add-a-book-in-stock/step-1)")
-            step = self.bookshop.graph.practices.named("stories").reading.story_tree.steps(self.bookshop.node("Scenario", "Add a book in stock"))[0]
-            expect(link.found_in(self.written)).to(equal(step))
+            link = StoryLink.from_shown("Step", f"[Add Book To Cart › Add a book in stock › words the step no longer says](#{_IN_STOCK}/step-1)")
+            step = self.tree.steps(self.bookshop.node("Scenario", "Add a book in stock"))[0]
+            expect(link.found_in(self.tree)).to(equal(step))
+
+        with it("should find no step for a path no scenario is at"):
+            link = StoryLink.from_shown("Step", "[Add Book To Cart › Gone › a step](#fill-cart/add-books/add-book-to-cart/gone/step-1)")
+            expect(link.found_in(self.tree)).to(equal(None))
 
         with it("should refuse a place past the scenario's last step, naming the link"):
-            written = f"[Add Book To Cart › Add a book in stock › a step it does not have]({_STEP_FILE}#scenario-add-a-book-in-stock/step-40)"
-            expect(lambda: StoryLink.from_shown("Step", written).found_in(self.written)).to(raise_error(StepPlaceOutOfRange, contain(written)))
+            written = f"[Add Book To Cart › Add a book in stock › a step it does not have](#{_IN_STOCK}/step-40)"
+            expect(lambda: StoryLink.from_shown("Step", written).found_in(self.tree)).to(raise_error(StepPlaceOutOfRange, contain(written)))
 
-    with context("written as a markdown link to a file, naming no heading"):
+    with context("written as a markdown link to a file, naming no path"):
         with it("should be refused, naming the link"):
             written = "[Browse Product Catalog › Products are listed](story_tests/browse/browse_story.test.md)"
             expect(lambda: StoryLink.from_shown("Scenario", written)).to(raise_error(StoryLinkWithoutTarget, contain(written)))
@@ -279,15 +277,14 @@ with description("a screen showing stories read from the story map and a story t
 
         shutil.rmtree(self.working_copy, ignore_errors=True)
 
-    with it("should write the story as a link to the heading the story map writes it at"):
-        expect(self.screen.story_keys).to(equal(["[Add Book To Cart](.context/story-map.md#s-customer----add-book-to-cart)"]))
+    with it("should write the story as a link to its path"):
+        expect(self.screen.story_keys).to(equal(["[Add Book To Cart](#fill-cart/add-books/add-book-to-cart)"]))
 
-    with it("should write the scenario as a link to the heading it is written at"):
-        expect(self.screen.scenario_keys).to(equal(
-            ["[Add Book To Cart › Add a book in stock](story_tests/fill-cart/add-books/add_book_to_cart_story.test.md#scenario-add-a-book-in-stock)"]))
+    with it("should write the scenario as a link to its path"):
+        expect(self.screen.scenario_keys).to(equal([f"[Add Book To Cart › Add a book in stock](#{_IN_STOCK})"]))
 
-    with it("should write the step as a link to the heading of its scenario and its place there"):
-        expect(self.screen.step_keys[0]).to(contain("](story_tests/fill-cart/add-books/add_book_to_cart_story.test.md#scenario-add-a-book-in-stock/step-1)"))
+    with it("should write the step as a link to its scenario's path and its place there"):
+        expect(self.screen.step_keys[0]).to(contain(f"](#{_IN_STOCK}/step-1)"))
 
     with it("should find the same nodes again from what it writes"):
         copy = Screen("Cart", 0, graph=self.graph)

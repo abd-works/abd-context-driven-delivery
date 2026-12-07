@@ -12,19 +12,6 @@ section: body
 - ++files pane++ — the pane the chat bar opens beside the chat, as the CDD Kanban opens its files panel, holding a fidelity's files or its validation report.
 - ++action button++ — the band's ▶ chip and its ▾ action list, which run an action on the fidelity the band shows.
 
-## Story: View Fidelity Files <!-- id:st-4chx4j -->
-
-### Evidence
-
-| Source | Note |
-|--------|------|
-| `.sessions/chat-ui-defects/chat-ui-defects.md` | Observed 2026-11-07: the Files button read story-map.md and story-map.drawio into the chat, over a 96,711 character session.read_file answer; files open in a window of their own, as the board's do |
-| `harness/chat-ui/pane/test/move-work-forward-from-chat-bar/guide-work-through-practices/view-fidelity-files/view_fidelity_files_story.test.ts` (removed in 8c56ab052) | the stubbed story test these scenarios were written for; no test plays them now |
-
-#### Scenario: Open the files beside the chat, never in it <!-- id:sc-kw3q8a -->
-
-Moved (2026-11-14) to `story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md`, Open Stage Files From Chat Bar.
-
 ## Story: Read Validation Report From Chat Bar <!-- id:st-n3efsu -->
 
 ### Evidence

@@ -13,6 +13,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Callable
 
 # Windows' CREATE_BREAKAWAY_FROM_JOB: the child leaves the starter's job, so it outlives the chat that started it.
 _CREATE_BREAKAWAY_FROM_JOB = 0x01000000
@@ -176,6 +177,26 @@ class PythonInterpreter:  # id:cl-48r4ox
             if console.is_file():
                 return str(console)
         return str(self.executable)
+
+
+_BACKGROUND_NICENESS = 10
+
+
+class LowPriority:
+    """The priority of work nobody waits on, such as a background test run: it gets the processor only when people's
+    work leaves it free, so a chat, the board and the queue answer at once while a tier runs. On Windows it is the
+    below-normal priority class, which every process the started one starts inherits; elsewhere the process lowers its
+    niceness before it runs, which its children inherit too."""
+
+    @property
+    def creationflags(self) -> int:
+        return getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if sys.platform == "win32" else 0
+
+    @property
+    def preexec_fn(self) -> Callable[[], None] | None:
+        if sys.platform == "win32":
+            return None
+        return lambda: os.nice(_BACKGROUND_NICENESS)
 
 
 class BackgroundStart:  # id:cl-nbfxsj

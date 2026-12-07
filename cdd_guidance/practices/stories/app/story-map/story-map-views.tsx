@@ -94,7 +94,7 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
 
 // The change saved on the map as its file now holds it: shown again first when showFirst, as a Retry asks, else once
 // the change is refused only because another edit changed the file since the page showed it. A change names its nodes
-// by identity, so repeating it on the map shown again saves it.
+// by path, so repeating it on the map shown again saves it.
 async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, showFirst: boolean): Answer {
   if (!showFirst) {
     try {
@@ -793,18 +793,18 @@ function useStickySubEpicRow() {
   return gridRef;
 }
 
-// The browser keeps what was folded on each story map file, by each node's identity, so a refresh shows the map
+// The browser keeps what was folded on each story map file, by each node's path, so a refresh shows the map
 // folded as the person left it and a node renamed since keeps its fold.
 const foldsStorageKey = (file: string) => `story-map-folds:${file}`;
 
 function foldsKeptFor(file: string): ReadonlySet<string> {
   const kept = window.localStorage.getItem(foldsStorageKey(file));
   if (kept === null) return new Set();
-  const identities: unknown = JSON.parse(kept);
-  if (!Array.isArray(identities) || !identities.every((identity) => typeof identity === 'string')) {
-    throw new Error(`The folds kept in the browser as ${foldsStorageKey(file)} are not a list of node identities: ${kept}`);
+  const paths: unknown = JSON.parse(kept);
+  if (!Array.isArray(paths) || !paths.every((path) => typeof path === 'string')) {
+    throw new Error(`The folds kept in the browser as ${foldsStorageKey(file)} are not a list of node paths: ${kept}`);
   }
-  return new Set(identities);
+  return new Set(paths);
 }
 
 // What is folded on the map in file, read from the browser when the page opens or turns to another file, and kept

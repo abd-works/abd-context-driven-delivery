@@ -13,14 +13,13 @@ import { scenario, story } from "./play-dual-runner/story-test-node.js";
 import { StoryDemoControl } from "./control.js";
 import { StoryDemoFrame } from "./story-demo-frame.js";
 import { StoryDemoPage } from "./story-demo-page.js";
-import { StepIdentities } from "./play-dual-runner/story-test-core.js";
 
 const WHEN_CREATE = "the Player creates a Character";
-// The identities the story map gives the sample story's scenario and its Then; the running story test carries none.
-const CREATE_STORY_IDENTITIES = { identity: "st-crt000", scenarios: ["sc-crt001"] };
-const CREATE_IDENTITIES = new StepIdentities([{ identity: "sc-crt001", steps: [{ place: 3, identity: "st-thn001" }] }]);
-// The When as a UX map names the step a control runs: its scenario's identity and its place there.
-const WHEN_CREATE_STEP = "sc-crt001/step-2";
+// The paths the story map gives the sample story and its scenario; the running story test carries them in its comments.
+const CREATE_SCENARIO = "play/create-character/new-character-has-handbook-abilities-at-rank-zero";
+const CREATE_STORY_PATHS = { path: "play/create-character", scenarios: [CREATE_SCENARIO] };
+// The When as a UX map names the step a control runs: its path under its scenario.
+const WHEN_CREATE_STEP = `${CREATE_SCENARIO}/step-2`;
 
 function createSampleStory(_mode) {
   story("Create Character", () => {
@@ -82,8 +81,7 @@ function pageWithCreateControl(mode = "Play") {
   const page = StoryDemoPage.load(createSampleStory, "fake", {
     mode,
     storyDemoFrame: frame,
-    storyIdentities: CREATE_STORY_IDENTITIES,
-    identities: CREATE_IDENTITIES,
+    storyPaths: CREATE_STORY_PATHS,
   });
   createBtn.appendInteraction({
     trigger: "click",
@@ -159,7 +157,7 @@ describe("a story demo page", () => {
       assert.equal(page.storyDemoFrame.emphasis.emphasizedFor(step), true);
     });
 
-    it("should not emphasize a control that names the step by its words, with no identity", () => {
+    it("should not emphasize a control that names the step by its words, with no path", () => {
       const worded = new StoryDemoControl({ name: "worded", storySteps: [{ kind: "when", label: WHEN_CREATE, step: `Create Character › new character has handbook abilities at rank zero › ${WHEN_CREATE}` }] });
       const { page } = pageWithCreateControl("Play");
       page.storyDemoFrame.appendControl(worded);
@@ -168,8 +166,8 @@ describe("a story demo page", () => {
       assert.equal(worded.matchesStep(page.runner.scenario.currentStep), false);
     });
 
-    it("should emphasize a control that names the step by its own identity", () => {
-      const own = new StoryDemoControl({ name: "own", storySteps: [{ kind: "then", label: "a Character is present", step: "st-thn001" }] });
+    it("should emphasize a control that names the step by its own path", () => {
+      const own = new StoryDemoControl({ name: "own", storySteps: [{ kind: "then", label: "a Character is present", step: `${CREATE_SCENARIO}/step-3` }] });
       const { page } = pageWithCreateControl("Play");
       page.storyDemoFrame.appendControl(own);
       for (let i = 0; i < 3; i += 1) page.explorerFrame.playNextControl.trigger("click");
@@ -177,7 +175,7 @@ describe("a story demo page", () => {
     });
 
     it("should not emphasize a control whose step says the same kind and words but is no step of this scenario", () => {
-      const other = new StoryDemoControl({ name: "other", storySteps: [{ kind: "when", label: WHEN_CREATE, step: "sc-oth001/step-2" }] });
+      const other = new StoryDemoControl({ name: "other", storySteps: [{ kind: "when", label: WHEN_CREATE, step: "play/create-character/another-scenario/step-2" }] });
       const { page } = pageWithCreateControl("Play");
       page.storyDemoFrame.appendControl(other);
       page.explorerFrame.playNextControl.trigger("click"); // given
@@ -360,11 +358,11 @@ describe("scenario input values", () => {
     }
     const btn = new StoryDemoControl({
       name: "add",
-      storySteps: [{ kind: "when", label: "add", step: "sc-qty001/step-2" }],
+      storySteps: [{ kind: "when", label: "add", step: "shop/add/qty/step-2" }],
     });
     const page = StoryDemoPage.load(createQtyStory, "fake", {
       mode: "Interactive",
-      storyIdentities: { identity: "st-qty000", scenarios: ["sc-qty001"] },
+      storyPaths: { path: "shop/add", scenarios: ["shop/add/qty"] },
       storyDemoFrame: new StoryDemoFrame([btn]),
     });
     page.selectScenario(0);
@@ -378,7 +376,7 @@ describe("scenario input values", () => {
     const row = new StoryDemoControl({
       name: "Gadget",
       controlType: "list",
-      storySteps: [{ kind: "when", label: "the Customer selects a Product from the list", step: "sc-prm001/step-2" }],
+      storySteps: [{ kind: "when", label: "the Customer selects a Product from the list", step: "shop/pick/prm/step-2" }],
       element: {
         getAttribute(name) {
           return name === "data-set-input" ? "product" : null;
@@ -387,7 +385,7 @@ describe("scenario input values", () => {
     });
     const page = StoryDemoPage.load(createParameterizedStory, "fake", {
       mode: "Interactive",
-      storyIdentities: { identity: "st-prm000", scenarios: ["sc-prm001"] },
+      storyPaths: { path: "shop/pick", scenarios: ["shop/pick/prm"] },
       storyDemoFrame: new StoryDemoFrame([row]),
     });
     page.selectScenario(0);

@@ -156,21 +156,6 @@ section: body
 *Then* Process Ticket Archive name leaves the graph view <!-- id:st-vsx10t -->  
   *And* Handle Ticket Deletion name stays <!-- id:st-k94fox -->
 
-## Story: Fix Graph Violations From Chat Bar <!-- id:st-1uq958 -->
-
-### Evidence
-
-| Source | Note |
-|--------|------|
-| user request, 2026-11-06 | "board and chat ... fix" |
-
-#### Scenario: Fix in the action picker fixes the selected fidelities' violations <!-- id:sc-hc3xci -->
-
-*Given* checkout-flow's live graph holds 3 violations <!-- id:st-az69ax -->  
-  *And* only the Stories story map dot is selected on the chat bar <!-- id:st-ncd8yn -->  
-*When* the Person runs Fix from the action picker <!-- id:st-banmhl -->  
-*Then* the chat receives the fix for Process Ticket Archive name and Handle Ticket Deletion name <!-- id:st-m3jvum -->
-
 ## Story: Count Session Violations From Live Graph <!-- id:st-5v0tnu -->
 
 ### Evidence

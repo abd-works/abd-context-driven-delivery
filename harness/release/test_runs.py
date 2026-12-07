@@ -1,6 +1,7 @@
-"""The slow test tiers run on a cadence by the cdd server: heavy every hour and e2e every day, each on main, in the
-background. There is no clock: every time the server health report is read, the cadence looks at how long ago each tier
-last started and starts the one that is overdue. A tier runs in a detached worktree at the commit its run records, in a
+"""The slow test tiers on main: e2e runs on a cadence by the cdd server, every day in the background, and heavy only when
+asked for (run_now, or test.ps1 by hand), since a whole heavy tier every hour took the machine from the people working on
+it. There is no clock: every time the server health report is read, the cadence looks at how long ago e2e last started
+and starts it when it is overdue. A tier runs in a detached worktree at the commit its run records, in a
 process the run names, and its result is kept where the health report shows it; a run that fails after one that passed
 is a new failure, which the chat raises as a toast."""
 from __future__ import annotations
@@ -26,7 +27,7 @@ from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git, RepoConnectError
 from harness.process.lock_file import LockFile
 from harness.process.launcher import LaunchedProcess
-from harness.process.process import PythonInterpreter, RunningProcess
+from harness.process.process import LowPriority, PythonInterpreter, RunningProcess
 from harness.process.starter_bound_job import StarterBoundJob
 from harness.release.run_worktree import RunWorktree
 
@@ -63,8 +64,13 @@ class TestTier(str, Enum):
 
     @property
     def interval(self) -> timedelta:
-        """How long after a run starts the next one is due: heavy within the hour, e2e within the day."""
-        return timedelta(hours=1) if self is TestTier.HEAVY else timedelta(days=1)
+        """How long after a run starts the next one is due, for a tier on the cadence: e2e within the day."""
+        return timedelta(days=1)
+
+    @property
+    def is_on_cadence(self) -> bool:
+        """Whether the cdd server starts this tier on its own when it is overdue: e2e only; heavy runs only when asked for."""
+        return self is TestTier.E2E
 
 
 # The line test.ps1 ends every whole run with: how many spec files passed of how many it ran.
@@ -395,8 +401,9 @@ class TestRunner:  # id:cl-cbqwc2
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(folder / TEST_SCRIPT), "-Suite", tier.value]
         # The run is recorded already, so test.ps1 does not record itself as a second run beside it.
         process = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                   env={**os.environ, **(env or {}), RUN_RECORDED_VARIABLE: "1"})
+                                   text=True, encoding="utf-8", errors="replace",
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | LowPriority().creationflags,
+                                   preexec_fn=LowPriority().preexec_fn, env={**os.environ, **(env or {}), RUN_RECORDED_VARIABLE: "1"})
         # Killing this process ends PowerShell and the specs it runs, so no tier goes on working after its run is gone.
         StarterBoundJob().take_in(process)
         lines = []
@@ -435,7 +442,7 @@ def _review_screens(checkout: Path, run_name: str) -> list[str]:
 
 
 class TestCadence:  # id:cl-5hm80k
-    """Runs heavy every hour and e2e every day on the main checkout its record is of. Nothing keeps time: ``start_due``
+    """Runs e2e every day on the main checkout its record is of. Nothing keeps time: ``start_due``
     is called whenever the health report is read, and starts the overdue tier, one run at a time, e2e first since it is
     the one that runs least."""
 
@@ -469,7 +476,7 @@ class TestCadence:  # id:cl-5hm80k
         latest = {run.tier: run for run in self.latest_runs}
         if any(run.outcome is RunOutcome.RUNNING for run in latest.values()) or self._live_elsewhere():
             return []
-        return [tier for tier in (TestTier.E2E, TestTier.HEAVY) if tier not in latest or latest[tier].is_due(self._clock())]
+        return [tier for tier in TestTier if tier.is_on_cadence and (tier not in latest or latest[tier].is_due(self._clock()))]
 
     def start_due(self) -> TestRun | None:
         """Start the first overdue tier on main in the background and record it as running; nothing when none is due or

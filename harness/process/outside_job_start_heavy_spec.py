@@ -9,7 +9,7 @@ through it would not meet the refusal a chat's job gives.
 
 Every example uses a launcher with a test-only task name and folder, and the task is deleted at the end.
 
-Story: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/
+Story: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/
 """
 import ctypes
 import json

@@ -328,6 +328,30 @@ export function TicketViewGenerated({ client, fields, operations }: TicketViewPr
 
 **React comes from the application.** The install holds no packages, so the views import `react` through the application's own copy: `react` and `react/jsx-runtime` in the application's TypeScript `paths`, pointing at its `@types/react`, and `react` in its bundler's aliases, beside `@cdd`. Each views file starts with `/** @jsxRuntime automatic @jsxImportSource react */`, because the install has no TypeScript settings of its own for the bundler to read. The views draw plain, unstyled elements with stable class names, such as `cdd-field` and `cdd-operation`, so the application's stylesheet gives them their look. The shared inputs, buttons, and forms they draw live in `cdd-views.tsx`.
 
+### Modelling an application's views
+
+Model the views of an application in the shape of the Python domain they show, before any of them is written. Clean Engineering's model fidelity writes the model; this pattern says what it holds, so every application's views read the same way and a reader can find a button's Python operation by following one row.
+
+**One view for each domain object, nested as the domain nests.** Each Python object a person acts on gets one `{Object}View`, and a view of an object that holds other objects draws one view of each of them. `Guidance` holds a `RulesCollection` and a collection holds its `Rule`s, so `RulesCollectionView` draws one `RuleView` for each rule. A view that gathers several objects' controls under a name of its own, such as a toolbar or a filter bar, hides which object owns each control and drifts from the domain the first time the domain changes.
+
+**Draw the three layers side by side.** Draw the views in three columns, one row for each domain object:
+
+| Column | Holds | Written |
+|---|---|---|
+| Application views | `{Object}View`, and the application classes below | By hand, once, starting from `{Object}ViewGenerated`, then kept |
+| Generated clients | `{Object}ClientGenerated` | By the installer, on every install |
+| Python domain | The domain class, with `@language_adapter`, `@identity`, `@data_field` and its `@mcp @agent_tool` operations | By hand, in Python |
+
+A view calls its own client straight across its row, and the arrow from client to Python names the MCP tool, such as `rules-collection.turn_on`. Containment runs straight down each column. Leave out `{object}Routes`, `{Object}Adapter` and `CddConnection`: they are generated, one for each client, and the tool's name on the arrow already says everything a reader follows. Drawing them doubles the diagram and says nothing the arrow does not.
+
+**Mark the views as kept, not regenerated.** An application view starts from `{Object}ViewGenerated`, composed or copied, and is then the application's own source. The model says which generated view it started from, so a reader knows the generated one can be compared against it, and that a later install does not change it.
+
+**Show the application classes of every new or changed view that orchestrates others.** Most views need nothing between them and their client. A view that orchestrates, such as the head of a window that is handed every client, joins the window hub, and starts following the session, has state and a lifecycle of its own. Model that work as an `<<application>>` class beside the view: a companion that holds what the view draws and opens and closes with its window (the established name is a **view model**), or a page-only subclass of a generated client, such as `GuidanceSelectionClient : GuidanceSelectionClientGenerated`, which adds only what the page alone knows. An application class has no Python object behind it and no MCP tool reaches it, so drawing it apart from the three domain columns shows exactly which logic lives only in the page.
+
+**Show the composition on screen.** Add a simple wireframe of each window or panel the model changes: each region outlined and labelled with the view that draws it, with a few real values, such as real rule names, in place of placeholders. The class diagram says what calls what; the wireframe says where each view sits in front of a person, which is what they check first.
+
+**Say what moves out of the other views.** When the model moves a function into one view from other windows, such as a session picker every app drew in its own head, name in each other window's section what it removes and what it shows instead. The other windows are refactored to this shape later, but they stop drawing a moved function in the same change, so a person never sees two controls for one operation that disagree.
+
 ### Files: the session's file manager
 
 Every application ends up showing files: a ticket's outputs, a report's failing line, the source behind a graph node. The page cannot read the disk, so a tool reads it, and one shared tool does it for every application rather than a read operation on each object.
@@ -421,10 +445,10 @@ The Python domain keeps its own Mamba specs, and `{object}.{operation}` keeps it
 
 ```yaml
 alwaysApply: false
-globs: "cdd_guidance/practices/**,cdd_guidance/patterns/**,space/**/*.py,**/*-routes.ts,**/*-node.ts,**/*-client.tsx,**/*-view.tsx,**/*-tools.ts,**/*-adapter.ts,**/cdd-connection*.ts"
+globs: "cdd_guidance/practices/**,cdd_guidance/patterns/**,space/**/*.py,**/*-routes.ts,**/*-node.ts,**/*-client.tsx,**/*-view.tsx,**/*-tools.ts,**/*-adapter.ts,**/cdd-connection*.ts,**/.context/*-model.md,**/.context/*-model.drawio"
 ```
 
-Whenever you create, alter, or delete a practice, the code that loads, saves, or renders a practice's model, a view that shows one, or code outside Python that reaches the CDD domain and the MCP tools it calls. Follow these rules.
+Whenever you create, alter, or delete a practice, the code that loads, saves, or renders a practice's model, a view that shows one, a model of an application's views, or code outside Python that reaches the CDD domain and the MCP tools it calls. Follow these rules.
 
 If this change will not stay here, follow `practices/clean-engineering/clean-engineering-code.mdc`. The `practices/ddd/ddd-tactics.mdc` rules apply to the Python domain classes.
 
@@ -527,6 +551,16 @@ These four rules hold for every practice, so they are written once here and chec
 - **`tool-matches-the-object`** — Name the toolset after the Python object it acts on, so the tool reads `ticket.move_next`. A tool named after the component gathers every object's operations into one class.
 - **`same-verb-across-layers`** — Use the same verb and noun from page to domain: `moveNext`, `/ticket/:ticket/move-next`, `ticket.move_next`, `Ticket.move_next`. A reader can then follow an action by searching one word.
 - **`tool-stays-thin`** — A tool finds the domain object, calls one operation, and returns the object it answers with; MCP sends that object's data fields. Logic in a tool cannot be reached by anything that calls the domain directly.
+
+### A model of an application's views
+
+- **`views-mirror-the-domain`** — Give each domain object a person acts on one `{Object}View`, and nest the views as the Python objects nest: a view of an object that holds others draws one view of each. A view named for a place on the screen, such as a toolbar, gathers several objects' controls and drifts from the domain the first time it changes.
+- **`ui-model-shows-three-layers`** — Draw a model of views in three columns, one row for each domain object: the application's view, the generated `{Object}ClientGenerated`, and the Python class, each view calling its own client across its row with the MCP tool named on the arrow to Python, and containment running down each column. A model that shows only the views cannot show that each button reaches one Python operation.
+- **`ui-model-leaves-out-generated-plumbing`** — Leave `{object}Routes`, `{Object}Adapter` and `CddConnection` out of a model of views; the tool's name on the client's arrow stands for them. They are generated, one for each client, and drawing them doubles the diagram without telling the reader anything the arrow does not.
+- **`views-are-kept-source`** — Mark each application view as written by hand and kept, and name the `{Object}ViewGenerated` it started from. A reader who takes the views for generated output expects an install to change them and edits the wrong file.
+- **`orchestrator-shows-its-application-classes`** — For every new or changed view that orchestrates other views, model its `<<application>>` classes: the view model that holds its clients and its window's lifecycle, and any page-only subclass of a generated client. Logic left out of the model ends up spread through the view's rendering, where nobody can find which part lives only in the page.
+- **`ui-model-shows-the-composition`** — Add a wireframe of each window or panel the model changes, each region labelled with the view that draws it. Without it the reader has a class diagram and still cannot say where any view appears on screen.
+- **`moved-functions-leave-the-old-views`** — When a model moves a function into one view from others, say in each other window what it removes, and remove it in the same change. Two controls for one operation in two windows soon disagree, and the person cannot tell which one is right.
 
 ### Contract and failure
 

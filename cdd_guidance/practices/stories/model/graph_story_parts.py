@@ -42,6 +42,8 @@ class GraphStoryParts:  # id:cl-i7l1l3
         # The part is the node in another shape, so it carries the identity every format writes the node with, and the
         # node's id, which a view drawn from the part, such as the story explorer, names the node by.
         part.identity, part.node_id = node.identity, node.node_id
+        # Where the graph holds the node (``Node.path``), which an edit that renames or moves the part finds it by.
+        part.read_path = node.path
         if isinstance(part, Story):
             part.notes = str(node.facts.get(_NOTES_FACT) or "")
             part.term_targets = dict(node.facts.get(_TERM_TARGETS_FACT) or {})

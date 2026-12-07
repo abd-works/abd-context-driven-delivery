@@ -13,7 +13,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, Sto
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 from harness.design_canvas.versions import CanvasVersions
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
@@ -80,6 +80,9 @@ _BEFORE_AND_AFTER_ONLY = """class Component extends DCLogic {
   }
 }"""
 
+
+# The path of the epics the spec's stories are under.
+_LINE_EPICS = "choose-lines/choose-lines"
 
 def _artboard(logic: str) -> str:
     return f"""<!doctype html>
@@ -157,9 +160,9 @@ def _ux_map(*shown_steps: tuple[str, int]) -> UxMap:
     """The Cart screen showing Add Line To Cart and each of shown_steps, a step's key with its place in its scenario."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
-    screen.show_story(by_key("Story", "Add Line To Cart"))
+    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
     for step, place in shown_steps:
-        screen.show_step(by_key("Step", step, place))
+        screen.show_step(linked(_LINE_EPICS, step, place))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -189,8 +192,8 @@ def _named_after_its_value_map() -> StoryMap:
 
 
 # The identities the fixtures bundle knows Add Line To Cart and its one scenario with a fixture by.
-_ADD_LINE = keyed_identity("Story", "Add Line To Cart")
-_ACE_LINE = keyed_identity("Scenario", "Add Line To Cart › Add the Ace line")
+_ADD_LINE = path_of(_LINE_EPICS, "Add Line To Cart")
+_ACE_LINE = path_of(_LINE_EPICS, "Add Line To Cart › Add the Ace line")
 # A fixtures bundle holding a fixture for the one scenario "Add the Ace line"; loading any other is refused, as the
 # LERN bundle refuses a scenario its shared story does not hold.
 _FIXTURES_JS = """
@@ -236,7 +239,7 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
     version = CanvasVersions(root).start_next()
     project = version.folder / "project"
     # The walk is handed the story map drawn from the graph, as a render hands it, whose scenarios carry their nodes' ids.
-    drawn = GraphCanvas.of(identified(story_map), ux_map or _ux_map()).canvas()
+    drawn = GraphCanvas.of(story_map, ux_map or _ux_map()).canvas()
     for name, text in drawn.files().items():
         (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
         (version.folder / name).write_text(text, encoding="utf-8")
@@ -299,7 +302,7 @@ with description("a walk of a story canvas's screens") as self:
             expect(self.report.misses).to(equal(["Add Line To Cart › View an empty cart › (screen did not render)"]))
 
         with it("should say in the report that the bundle could not load the scenario"):
-            expect(self.report.markdown()).to(contain(f'no scenario {keyed_identity("Scenario", "Add Line To Cart › View an empty cart")} in story {_ADD_LINE}'))
+            expect(self.report.markdown()).to(contain(f'no scenario {path_of(_LINE_EPICS, "Add Line To Cart › View an empty cart")} in story {_ADD_LINE}'))
 
         with it("should keep the failure among the warnings"):
             expect(self.report.warnings[0]).to(contain('Add Line To Cart › View an empty cart'))

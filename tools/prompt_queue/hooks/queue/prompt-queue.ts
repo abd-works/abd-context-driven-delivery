@@ -91,6 +91,10 @@ const decisionWait = atom({ plugin: 'prompt-queue', key: 'decisionWait' } as con
 const plan = atom({ plugin: 'prompt-queue', key: 'plan' } as const, [] as PromptStep[])
 /** Whether the mod has seen the agent set its task list; until it has, the agent is told to keep the steps itself. */
 const isPlanSeen = atom({ plugin: 'prompt-queue', key: 'isPlanSeen' } as const, false)
+/** Whether this turn set its task list with `update_plan`: only that list is finished when the turn wraps up. Steps a
+ * card took from `set_steps` are the card's own plan, which may run across many turns and robots, so a wrap-up that
+ * only answered the person or handed out work never marks them done. */
+const isPlanSetThisTurn = atom({ plugin: 'prompt-queue', key: 'isPlanSetThisTurn' } as const, false)
 /** Whether the agent's task list is a side task's, new work started while a card is worked: until the card's own task
  * list comes back, the side task's steps stay off the card. */
 const isSideTaskRunning = atom({ plugin: 'prompt-queue', key: 'isSideTaskRunning' } as const, false)
@@ -476,10 +480,16 @@ export async function clearQueue($: EngineInterface): Promise<void> {
 }
 
 /** Flush: the cdd server keeps a timestamped copy of the whole queue file in the chat's queue archive, then takes the
- * finished cards off, as prompt-queue.flush does; the button asks for nothing more. */
+ * finished cards off, as prompt-queue.flush does; the button asks for nothing more. A toast says what it did, as a
+ * flush with no card done changes nothing on the queue the person can see. */
 export async function flushQueue($: EngineInterface): Promise<void> {
+  const before = (await heldQueue($)).prompts.length
   if (await changeQueue($, 'flush')) {
     await forgetRobotsNoCardNames($)
+    const taken = before - (await heldQueue($)).prompts.length
+    $.ui.toast(taken > 0
+      ? `Flushed: kept a copy of the queue and took off ${taken} done card${taken === 1 ? '' : 's'}.`
+      : 'Flushed: kept a copy of the queue. No card is done, so none was taken off.')
   }
 }
 
@@ -560,6 +570,7 @@ export async function togglePlaying($: EngineInterface): Promise<void> {
 /** A main-chat turn started: play waits for it to finish. */
 export async function startTurn($: EngineInterface): Promise<void> {
   await update($, isTurnRunning, () => true)
+  await update($, isPlanSetThisTurn, () => false)
   await update($, isAwaitingDecision, () => false)
   await update($, decisionWait, wait => wait + 1)
 }
@@ -910,6 +921,7 @@ export async function followPlan($: EngineInterface, call: PlanCall): Promise<vo
     return
   }
   await update($, plan, steps => keptInterruptions(steps, nextPlan(steps, call)))
+  await update($, isPlanSetThisTurn, () => true)
   await copyPlanOntoWorkingPrompt($)
 }
 
@@ -955,14 +967,14 @@ export async function followTakenPrompt($: EngineInterface, call: { prompt?: unk
   await refreshQueue($)
 }
 
-/** A wrapped-up turn finished its task list: every step of the prompt being worked is done. */
+/** A wrapped-up turn finished the task list it set with `update_plan`: every step of the prompt being worked is done. */
 export async function finishPlan($: EngineInterface): Promise<void> {
   // A side task's turn ending finishes the side task, not the card it interrupted, whose own steps stay as they were.
   if (await read($, isSideTaskRunning)) {
     await update($, isSideTaskRunning, () => false)
     return
   }
-  if ((await read($, plan)).length === 0) {
+  if ((await read($, plan)).length === 0 || !(await read($, isPlanSetThisTurn))) {
     return
   }
   await update($, plan, finishedPlan)

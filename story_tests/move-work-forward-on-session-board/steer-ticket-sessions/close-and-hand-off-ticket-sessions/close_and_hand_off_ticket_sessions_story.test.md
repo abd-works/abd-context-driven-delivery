@@ -78,6 +78,33 @@ section: body
 *Then* the checkout is back on main <!-- id:st-vhtnyd -->  
   *And* main is the active ticket <!-- id:st-vyvg7u -->
 
+#### Scenario: Close the session with its work committed <!-- id:sc-lxhhgn -->
+
+*Given* checkout-flow is the active session, on its own branch <!-- id:st-by8d0e -->  
+*When* the Person closes checkout-flow <!-- id:st-vtws0k -->  
+*Then* a dialog headed Close session Checkout flow offers Create handoff, commit and push on checkout-flow, all chosen <!-- id:st-3vwngy -->  
+*When* the Person confirms <!-- id:st-32g12k -->  
+*Then* a toast says Checkout flow: handoff written, committed, pushed · Session Checkout flow closed <!-- id:st-wqq5el -->  
+  *And* no session is active <!-- id:st-jukxs7 -->
+
+
+#### Scenario: Choose what closing does <!-- id:sc-ria6q0 -->
+
+*Given* the close dialog for checkout-flow, on its own branch, is open <!-- id:st-xjxr4s -->  
+*When* the Person unchooses Create handoff and push, and confirms <!-- id:st-hi7ojp -->  
+*Then* the dialog showed only commit chosen, and ticket.close was asked only to commit <!-- id:st-a9w3bs -->
+
+
+#### Scenario: Warn in the chat bar before a close deletes work nobody committed <!-- id:sc-zy9rfv -->
+
+*Given* the chat works in checkout-flow's own worktree, which holds a change to app/order.py and a new file notes.txt that nobody committed <!-- id:st-xiy7yb -->
+*When* the Person closes the session from the chat bar, choosing to delete its worktree <!-- id:st-ksj7zf -->
+*Then* the close dialog shows the warning that deleting the worktree without a commit loses the work, and lists app/order.py and notes.txt <!-- id:st-tbxw5j -->
+*When* the Person also chooses to commit <!-- id:st-x9dpcy -->
+*Then* the warning is gone <!-- id:st-gzek94 -->
+*When* the Person closes the session with only the worktree deleted <!-- id:st-23v7m7 -->
+*Then* a toast names app/order.py and notes.txt as the uncommitted work lost <!-- id:st-q7z5i9 -->
+
 ## Story: Protect Work When Closing Session <!-- id:st-bo1g2k -->
 
 #### Scenario: Offer to commit a branch open in its worktree <!-- id:sc-1ko6k7 -->

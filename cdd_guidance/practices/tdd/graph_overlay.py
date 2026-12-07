@@ -70,8 +70,9 @@ class TddOverlay(GraphOverlay):
         test_code = clean.reading.test_code
         for path in graph.scope.source_files(root, set(TEST_CODE_SUFFIXES)):
             relative = path.relative_to(root).as_posix() if path.is_absolute() else path.as_posix()
-            if relative not in texts and test_code.is_test_code(relative):
-                texts[relative] = (root / relative).read_text(encoding="utf-8", errors="replace")
+            file = root / relative
+            if relative not in texts and test_code.is_test_code(relative) and file.is_file():
+                texts[relative] = file.read_text(encoding="utf-8", errors="replace")
 
     def _record(self, node: Node, path: Path, texts: dict[str, str]) -> None:
         """The tier node's file is in, and what a unit test's text shows: the real resources it imports and the

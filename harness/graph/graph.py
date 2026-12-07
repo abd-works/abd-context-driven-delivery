@@ -408,37 +408,64 @@ class Node:  # id:cl-kzcc2q
 
     @property
     def local_name(self) -> str:
-        """What names the node among its siblings: the kebab case of its name (``place-order``), else, when its schema
-        type says its nodes are named by their place (``named_by: place``), that type and its place among the
-        children its parent holds by the same kind of edge, counted from 1 (``step-2``), since a step's words change far
-        more often than it moves. The schema says so, not the parsed object, so a graph read back from ``graph.json``
-        names its nodes the same way."""
-        named_by = self.schema.declaring(self.type, "named_by") if self.practice is not None else None
-        if named_by is None or named_by.field("named_by") != "place":
-            return Name(self.name).kebab
-        edge = self.graph.edges.direct_edge(self)
-        siblings = [] if edge is None else [held.child for held in self.graph.edges.from_parent(edge.kind, edge.parent)]
-        place = next((index for index, sibling in enumerate(siblings, 1) if sibling is self), 1)
-        return f"{named_by.key}-{place}"
+        """What names the node among its siblings, by its practice's schema (``local_name_by``)."""
+        return self.local_name_by(self.schema if self.practice is not None else None)
 
     @property
     def path(self) -> str:
-        """The node's full identity: the local name of each node from the top of its practice down to it, joined by
-        slashes (``sell-books/take-orders/place-order``), each level under the node its direct edge hangs it under, and
-        each in the folder its schema type names (``path: increments``). Worked out each time from the edges, so a
-        node renamed or moved is at its new path, and every node under it follows. The practice's root, and a node no
-        direct edge hangs under anything, start the path."""
+        """The node's full identity, by its practice's schema (``path_by``)."""
+        return self.path_by(self.schema if self.practice is not None else None)
+
+    def local_name_by(self, schema: PracticeSchema | None) -> str:
+        """What names the node among its siblings: the kebab case of its name (``place-order``), else, when schema says
+        its type's nodes are named by their place (``named_by: place``), that type and its place among the parent's
+        children of the same kind, counted from 1 (``step-2``), since a step's words change far more often than it
+        moves. The schema says so, not the parsed object, so a graph read back from ``graph.json`` names its nodes the
+        same way; with no schema every node is named by its name."""
+        named_by = schema.declaring(self.type, "named_by") if schema is not None else None
+        if named_by is None or named_by.field("named_by") != "place":
+            return Name(self.name).kebab
+        place = next((index for index, sibling in enumerate(self._place_in_tree()[1], 1) if sibling is self), 1)
+        return f"{named_by.key}-{place}"
+
+    def path_by(self, schema: PracticeSchema | None) -> str:
+        """The node's full identity: the local name of each node from the top of its tree down to it, joined by slashes
+        (``sell-books/take-orders/place-order``), each in the folder schema names for its type (``path: increments``).
+        A node a practice holds is placed by the direct edge that hangs it under its parent; a node parsed from a file
+        no practice holds yet, by the tree its parser built (``_place_in_tree``), so an edit finds the graph's node for
+        the part it changes by the same path. Worked out each time, so a node renamed or moved is at its new path, and
+        every node under it follows. The practice's root, and the top of a parsed tree, start the path."""
         levels: list[str] = []
         node: Node | None = self
         seen: set[int] = set()
-        while node is not None and id(node) not in seen:
+        while node is not None and id(node) not in seen and not node._is_top_of_tree(asked=node is self):
             seen.add(id(node))
-            folder = node.schema.declaring(node.type, "path") if node.practice is not None else None
-            levels.append(f"{folder.field('path')}/{node.local_name}" if folder is not None else node.local_name)
-            node = node.graph.edges.direct_parent(node) if node.practice is not None else None
-            if node is not None and node is node.practice.reading.in_graph.root:
-                break
+            folder = schema.declaring(node.type, "path") if schema is not None else None
+            name = node.local_name_by(schema)
+            levels.append(f"{folder.field('path')}/{name}" if folder is not None else name)
+            node = node._place_in_tree()[0]
         return "/".join(reversed(levels))
+
+    def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
+        """The node this one hangs under and the children that node holds by the same kind of edge, this one among
+        them: by the direct edge of its practice's graph; none and only itself for a node no practice holds."""
+        if self.practice is None:
+            return None, [self]
+        edge = self.graph.edges.direct_edge(self)
+        if edge is None:
+            return None, [self]
+        return edge.parent, [held.child for held in self.graph.edges.from_parent(edge.kind, edge.parent)]
+
+    def _is_top_of_tree(self, asked: bool) -> bool:
+        """Whether the node is the top its path starts under, naming no level: its practice's root, or a model's own
+        top node made on the graph, such as a story map, which hangs under nothing and is no type of the practice's
+        schema, so its epics are at the paths a read of its files gives them."""
+        if self.practice is None:
+            return False
+        if self is self.practice.reading.in_graph.root:
+            return True
+        return not asked and self.graph.edges.direct_edge(self) is None and self.type not in self.schema.types
+
 
     def set_fact(self, key: str, fact: FactValue) -> None:
         """Record one fact on this node for rules to read; facts save with the graph."""

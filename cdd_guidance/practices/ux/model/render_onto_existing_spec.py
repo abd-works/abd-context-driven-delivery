@@ -21,8 +21,8 @@ from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made  # noqa: E4
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap  # noqa: E402
 from harness.guidance.practice_formats import Written
 
-_STORY_LINK = "[Add Book To Cart](story_tests/shop/fill_cart_story.test.md#story-add-book-to-cart)"
-_PERSONS_LINK = "[View Book](story_tests/shop/view_book_story.test.md#story-view-book)"
+_STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
+_PERSONS_LINK = "[View Book](#shop/view-book)"
 
 _UX_CONTEXT = (
     "# UX context\n\n"

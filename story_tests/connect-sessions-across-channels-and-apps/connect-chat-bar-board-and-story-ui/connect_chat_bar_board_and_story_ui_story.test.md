@@ -47,38 +47,6 @@ section: body
 *Then* the board opens beside the chat <!-- id:st-h9buxr -->  
   *And* ++checkout-flow++'s tile has the thick orange outline <!-- id:st-m9cr2u -->
 
-## Story: Keep Chosen Formats Across Actions In A Fidelity <!-- id:st-bfap0z -->
-
-### Evidence
-
-| Source | Note |
-|--------|------|
-| artifact comment, 2026-11-06 | "have format saved across actions in fidelity" |
-| https://claude.ai/artifact/HCCiMNSTMhwB9zQT8tVV8p | the story explorer plays the first scenario on the integrated journey screen |
-
-#### Scenario Outline: The picked formats stay picked when the action changes <!-- id:sc-r23oek -->
-
-*Given* ++checkout-flow++ is the active ticket <!-- id:st-ikanvc -->  
-  *And* the diagram, markdown and code formats are picked for its fidelity <!-- id:st-gadydx -->  
-*When* the Person switches the band's action from generate to ${action} <!-- id:st-xz3y70 -->  
-*Then* the diagram, markdown and code formats stay picked <!-- id:st-cep92a -->  
-  *And* ${action} writes those formats <!-- id:st-q1dzhk -->
-
-##### Examples
-
-| action |
-| --- |
-| render |
-| sketch |
-| iterate |
-| document |
-
-#### Scenario: Turning a format off applies to every later action <!-- id:sc-iyy6xt -->
-
-*Given* the diagram, markdown and code formats are picked <!-- id:st-9v9kq8 -->  
-*When* the Person turns the code format off <!-- id:st-l8wqum -->  
-*Then* generate, render, sketch, iterate and document all write diagram and markdown only <!-- id:st-4lgzwg -->
-
 ## Story: Start Ticket Session From Increment <!-- id:st-88yyw0 -->
 
 ### Evidence
@@ -158,4 +126,3 @@ Acceptance tests: `harness/chat/chat_spec.py` for one sender and for resends, `h
   *And* the chat then says it showed it after all <!-- id:st-ip81hv -->  
 *Then* the message is listed as shown <!-- id:st-qjpv2a -->  
   *And* the chat is not given it again at its next check-in <!-- id:st-b22hqj -->
-

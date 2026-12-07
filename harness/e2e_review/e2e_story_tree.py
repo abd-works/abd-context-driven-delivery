@@ -1,11 +1,11 @@
 """The stories and test runs the end-to-end reports are drawn from, read from the knowledge graph: each sub-epic whose
 browser story tests sit in a folder under `story_tests/`, its stories (those with no scenario or no run too), their
-scenarios, and each scenario's steps, every one with its identity and the file and line it is written at, and what a
+scenarios, and each scenario's steps, every one with its path and the file and line it is written at, and what a
 step's relationship edges reach, such as the screen it is shown on or the operation it invokes; then the sub-epic's test
-runs, which the graph loads only when asked for, each with its report and each result with the identity of the step it
+runs, which the graph loads only when asked for, each with its report and each result with the path of the step it
 tested.
 
-The reports (`report/`) read it from `story-tree.json` beside the runs, and pair a run's steps by the identity of the
+The reports (`report/`) read it from `story-tree.json` beside the runs, and pair a run's steps by the path of the
 step each tested, so a step renamed since the accepted run keeps its baseline."""
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class Link(TypedDict):
 
 
 class TreeStep(TypedDict):
-    identity: str
+    path: str
     keyword: str
     text: str
     place: str
@@ -50,7 +50,7 @@ class TreeStep(TypedDict):
 
 
 class TreeResult(TypedDict):
-    """One step a run took: its key as the run wrote it, and the identity of the step it tested, empty for none."""
+    """One step a run took: its key as the run wrote it, and the path of the step it tested, empty for none."""
 
     key: str
     step: str
@@ -64,27 +64,27 @@ class TreeRun(TypedDict):
 
 
 class TreeScenario(TypedDict):
-    identity: str
+    path: str
     name: str
     place: str
     steps: list[TreeStep]
 
 
 class TreeStory(TypedDict):
-    identity: str
+    path: str
     name: str
     place: str
     scenarios: list[TreeScenario]
 
 
 class TreeEpic(TypedDict):
-    identity: str
+    path: str
     name: str
 
 
 class TreeSubEpic(TypedDict):
     folder: str
-    identity: str
+    path: str
     name: str
     epic: TreeEpic
     place: str
@@ -122,8 +122,8 @@ class E2eStoryTree:
 
     def _sub_epic(self, folder: str, node: Node) -> TreeSubEpic:
         epic = self._graph.edges.direct_parent(node)
-        return {"folder": folder, "identity": node.identity, "name": node.name,
-                "epic": {"identity": epic.identity if epic else "", "name": epic.name if epic else ""},
+        return {"folder": folder, "path": node.path, "name": node.name,
+                "epic": {"path": epic.path if epic else "", "name": epic.name if epic else ""},
                 "place": self._place(node), "stories": [self._story(story) for story in self._children(node, (STORY_TYPE,))],
                 "runs": [self._run(run) for run in self._runs if run.get_fact("sub_epic_folder") == folder]}
 
@@ -133,15 +133,15 @@ class E2eStoryTree:
                 "results": [{"key": str(edge.child.get_fact("key", "")), "step": str(edge.child.get_fact("step", "") or "")} for edge in results]}
 
     def _story(self, node: Node) -> TreeStory:
-        return {"identity": node.identity, "name": node.name, "place": self._place(node),
+        return {"path": node.path, "name": node.name, "place": self._place(node),
                 "scenarios": [self._scenario(scenario) for scenario in self._children(node, (SCENARIO_TYPE,))]}
 
     def _scenario(self, node: Node) -> TreeScenario:
-        return {"identity": node.identity, "name": node.name, "place": self._place(node),
+        return {"path": node.path, "name": node.name, "place": self._place(node),
                 "steps": [self._step(step) for step in self._children(node, STEP_TYPES)]}
 
     def _step(self, node: Node) -> TreeStep:
-        return {"identity": node.identity, "keyword": node.type, "text": node.name, "place": self._place(node), "links": self._links(node)}
+        return {"path": node.path, "keyword": node.type, "text": node.name, "place": self._place(node), "links": self._links(node)}
 
     def _links(self, node: Node) -> list[Link]:
         """What each relationship edge leaving node reaches."""

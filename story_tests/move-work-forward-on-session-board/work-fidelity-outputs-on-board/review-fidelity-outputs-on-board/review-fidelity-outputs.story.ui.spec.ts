@@ -40,7 +40,7 @@ async function openedBoard(page: Page): Promise<() => Promise<Record<string, str
 test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
-test.describe('View Fidelity Files', () => {  // id:st-4chx4j
+test.describe('View Fidelity Files', () => {
   test.describe("Open the Files app on a fidelity's files", () => {
     test("Then the Files app opens on checkout-flow's story_map files, read through its session", async ({ page }) => {
       const links = await openedBoard(page)
@@ -50,8 +50,8 @@ test.describe('View Fidelity Files', () => {  // id:st-4chx4j
   })
 })
 
-test.describe('Open Session Files From Details', () => {  // id:st-0wkqcv
-  test.describe('Open the session folder from the session button', () => {  // id:sc-8sotv8
+test.describe('Open Session Files From Details', () => {
+  test.describe('Open the session folder from the session button', () => {
     test('Then the Files app opens on .sessions/checkout-flow', async ({ page }) => {
       const links = await openedBoard(page)
       await page.locator('.details-bar').getByRole('button', { name: 'checkout-flow', exact: true }).click()
@@ -59,7 +59,7 @@ test.describe('Open Session Files From Details', () => {  // id:st-0wkqcv
     })
   })
 
-  test.describe('Open the workpath folder from the details', () => {  // id:sc-3wllkm
+  test.describe('Open the workpath folder from the details', () => {
     const NOTE = join(fixtureRoot, 'workpath-note.md')
 
     test.beforeEach(() => writeInto(NOTE, '# A note in the workpath\n'))

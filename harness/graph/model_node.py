@@ -310,6 +310,22 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):  # id:cl-m8aj9z
         if (child.semantic_type(), self.semantic_type()) in type(self)._belongs:
             self.graph.edges.record(EdgeType.from_kind("belongsTo", "relationship"), child, self)
 
+    def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
+        """The object this one is a part of and the parts that object holds in the same list, this one among them: by
+        the tree its parser built while no practice holds it, else as its practice's graph places it."""
+        if self.practice is not None:
+            return super()._place_in_tree()
+        owner = self.parent
+        held = next((listed for listed in getattr(owner, "_child_lists", []) if listed.holds(self)), [self])
+        return owner, list(held)
+
+    def _is_top_of_tree(self, asked: bool) -> bool:
+        """Whether the object is the top its path starts under: its practice's root, or, while no practice holds it, the
+        object its parser built the tree under, such as a story map, which no path names."""
+        if self.practice is not None:
+            return super()._is_top_of_tree(asked)
+        return not asked and self.parent is None
+
     def join(self, practice: PracticeGuidance) -> None:
         """Make this object and its whole tree practice's nodes, as a practice does with the objects its parser made:
         each leaves the graph it was in, carrying the edges between them, and the edges its own lists hold are recorded

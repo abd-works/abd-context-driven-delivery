@@ -98,7 +98,7 @@ export const canvasRoutes = {
   'GET /api/stalled': () => new Promise(() => {}),
 };
 
-export const canvasNavigation = { '/sign-up/': 'st-crcred', '/log-in/': 'Log In' };
+export const canvasNavigation = { '/sign-up/': 'create-account/create-credentials', '/log-in/': 'Log In' };
 
 // A module the prototype keeps in the UX folder, which the views' bundle takes in with the product's code.
 export { banner } from '../../ux/prototype/banner';
@@ -115,8 +115,8 @@ window.window = window; window.globalThis = window;
 vm.createContext(window);
 vm.runInContext(fs.readFileSync(BUNDLE, 'utf8'), window);
 const moves = [];
-// The explorer's go, which refuses a story it holds no identity for, as goToStory does.
-const go = (story) => { if (!story.startsWith('st-')) throw new Error(`the story explorer holds no story with the identity "${story}"`); moves.push(story); };
+// The explorer's go, which refuses a story it holds no path for, as goToStory does.
+const go = (story) => { if (!story.includes('/')) throw new Error(`the story explorer holds no story at the path "${story}"`); moves.push(story); };
 const mounted = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: { order: { plan: 'Ace' } }, position: {}, go });
 (async () => {
   const order = await (await vm.runInContext('__canvasFetch', window)('/api/order')).json();
@@ -259,11 +259,11 @@ with description("a production view mounted on the canvas, for real") as self:
         with it("should answer a request no canvas route names with 404"):
             expect(self.run["missing"]).to(equal(404))
 
-        with it("should move the explorer to the story of the page the view leaves to, by its identity, and nowhere for a page it does not know"):
-            expect(self.run["moves"]).to(equal(["st-crcred"]))
+        with it("should move the explorer to the story of the page the view leaves to, by its path, and nowhere for a page it does not know"):
+            expect(self.run["moves"]).to(equal(["create-account/create-credentials"]))
 
-        with it("should refuse a canvasNavigation entry that names its story otherwise than by identity, naming the entry"):
-            expect(self.run["errors"]).to(equal(["Design canvas: canvasNavigation['/log-in/'] is refused: the story explorer holds no story with the identity \"Log In\""]))
+        with it("should refuse a canvasNavigation entry that names its story otherwise than by path, naming the entry"):
+            expect(self.run["errors"]).to(equal(["Design canvas: canvasNavigation['/log-in/'] is refused: the story explorer holds no story at the path \"Log In\""]))
 
         with it("should wait for the scenario's fixture before mounting the view, so the view's first request finds the repositories filled"):
             expect(self.run["waiting"]).to(equal(["p", ["Loading the scenario…"]]))

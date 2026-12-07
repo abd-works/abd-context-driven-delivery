@@ -18,6 +18,7 @@ from harness.graph.graph import Graph  # noqa: E402
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
+from cdd_guidance.practices.ux.model.graph_reading import UNREACHED_LINKS_FACT  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books <!-- id:ep-slbks1 -->\n## (E) Browse Books <!-- id:ep-brwbks -->\n"
@@ -30,19 +31,20 @@ _DOMAIN_MODEL = (
 )
 
 _STORY_FILE = "story_tests/sell-books/browse-books/browse_books_story.test.md"
-# Each association as a mockup writes it: a markdown link whose target is taken from the folder of the file it is in.
-_STORY_LINK = f"[Browse Book List](../{_STORY_FILE}#story-browse-book-list)"
-_SCENARIO_LINK = f"[Browse Book List › List every book](../{_STORY_FILE}#scenario-list-every-book)"
-_STEP_LINK = f"[Browse Book List › List every book › every book is listed](../{_STORY_FILE}#scenario-list-every-book/step-3)"
-# The same scenario's name with a target no story file is at, and with the heading of another scenario.
-_LINK_TO_NO_FILE = "[Browse Book List › List every book](../story_tests/sell-books/none_story.test.md#scenario-list-every-book)"
-_LINK_TO_NO_HEADING = f"[Browse Book List › List every book](../{_STORY_FILE}#scenario-list-no-book)"
-# A target written from the project's folder.
-_LINK_FROM_PROJECT = f"[Browse Book List]({_STORY_FILE}#story-browse-book-list)"
-_SCENARIO_FROM_PROJECT = f"[Browse Book List › List every book]({_STORY_FILE}#scenario-list-every-book)"
-# A story as the story map writes it, and a story the story map does not hold.
-_VIEW_BOOK = "[View Book](../.context/story-map.md#s-customer----view-book)"
-_WISH_FOR_BOOK = "[Wish For Book](../.context/story-map.md#s-customer----wish-for-book)"
+# Each association as a mockup writes it: a markdown link to the path of the story, scenario or step it names.
+_BROWSE = "sell-books/browse-books/browse-book-list"
+_STORY_LINK = f"[Browse Book List](#{_BROWSE})"
+_SCENARIO_LINK = f"[Browse Book List › List every book](#{_BROWSE}/list-every-book)"
+_STEP_LINK = f"[Browse Book List › List every book › every book is listed](#{_BROWSE}/list-every-book/step-3)"
+# The same scenario's name with a path under a story the map does not hold, and with the path of another scenario.
+_LINK_TO_NO_FILE = "[Browse Book List › List every book](#sell-books/browse-books/none/list-every-book)"
+_LINK_TO_NO_HEADING = f"[Browse Book List › List every book](#{_BROWSE}/list-no-book)"
+# The same story and scenario, linked from another screen.
+_LINK_FROM_PROJECT = _STORY_LINK
+_SCENARIO_FROM_PROJECT = _SCENARIO_LINK
+# A story the story map holds, and a story the story map does not hold.
+_VIEW_BOOK = "[View Book](#sell-books/browse-books/view-book)"
+_WISH_FOR_BOOK = "[Wish For Book](#sell-books/browse-books/wish-for-book)"
 # A domain term as a mockup writes it: a link to the class's heading in the domain model.
 _BOOK_TERM = "[Book](../.context/domain-model.md#book-aggregate-root-entity)"
 # The property a Story Demo control shows, as a mockup writes it: a link to its class's heading, the term its name.
@@ -80,7 +82,7 @@ _UX_MAP = {
                             "bound_field": "book.title",
                             "bound_property": _BOOK_TITLE,
                             "story_steps": [
-                                {"kind": "when", "label": "the Customer opens the book list", "step": f"[Browse Book List › List every book › the Customer opens the book list](../{_STORY_FILE}#scenario-list-every-book/step-2)"},
+                                {"kind": "when", "label": "the Customer opens the book list", "step": f"[Browse Book List › List every book › the Customer opens the book list](#{_BROWSE}/list-every-book/step-2)"},
                                 {"kind": "then", "label": "every book is listed"},
                                 {"kind": "then", "label": "a step no story holds", "step": "[Browse Book List › List every book › a step no story holds](#st-nostep)"},
                             ],
@@ -150,7 +152,7 @@ _MAP_FILE = "bookshop/ux-map.json"
 _STATES_FILE = "shelf/ux.json"
 # A whole map kept as the graph's slice, in a folder of its own.
 _SLICED_FILE = "sliced/ux.json"
-_OPENS_LIST = f"[Browse Book List › List every book › the Customer opens the book list](../{_STORY_FILE}#scenario-list-every-book/step-2)"
+_OPENS_LIST = f"[Browse Book List › List every book › the Customer opens the book list](#{_BROWSE}/list-every-book/step-2)"
 _STATES_MAP = {
     "name": "Shelf",
     "screens": [{
@@ -297,13 +299,13 @@ with description("a UX map read into the graph") as self:
         with it("should join no screen to a story the story map does not hold"):
             expect(self.shop.linked("shows", self.shop.node("Screen", "Home"))).to(equal([("Story", "View Book")]))
 
-        with it("should join a control to the story its link is written at"):
+        with it("should join a control to the story its link's path names"):
             expect(self.shop.linked("shows", self.shop.node("Control", "Open book"))).to(equal([("Story", "Browse Book List")]))
 
-        with it("should join a control to the scenario its link is written at, and to none for a link to no file or to no heading"):
+        with it("should join a control to the scenario its link's path names, and to none for a path no node is at"):
             expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Open book"))).to(equal([("Scenario", "List every book")]))
 
-        with it("should join a control to the step with its text under the scenario its link is written at"):
+        with it("should join a control to the step its link's path names by its place in its scenario"):
             steps = self.shop.graph.edges.from_parent("showsSteps", self.shop.node("Control", "Open book"))
             expect([(edge.child.type, edge.child.get_fact("text")) for edge in steps]).to(equal([("Then", "every book is listed")]))
 
@@ -311,14 +313,22 @@ with description("a UX map read into the graph") as self:
             scenario = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Scenario") if node.name == "List every book")
             expect(sorted(self.shop.linked("shownOn", scenario))).to(equal([("Control", "Open book"), ("Control", "Search"), ("Control", "Search"), ("Screen", "Book Details")]))
 
-        with it("should join a screen to the story a link written from the project's folder names"):
-            expect(self.shop.linked("shows", self.shop.node("Screen", "Book Details"))).to(equal([("Story", "Browse Book List")]))
-
+        with it("should name each link whose path no node is at, with the file and line of the screen or control that writes it"):
+            control = self.shop.node("Control", "Open book")
+            home = self.shop.node("Screen", "Home")
+            unreached = self.shop.ux.root.get_fact(UNREACHED_LINKS_FACT)
+            expect([entry for entry in unreached if entry["file"] == control.source.file]).to(equal([
+                {"file": home.source.file, "line": home.source.start_line, "link": _WISH_FOR_BOOK},
+                {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_FILE},
+                {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_HEADING},
+                {"file": control.source.file, "line": self.shop.node("StoryDemoControl", "Titles").source.start_line,
+                 "link": "[Browse Book List › List every book › a step no story holds](#st-nostep)"},
+            ]))
 
         with it("should join a control drawn on a mockup's board to the scenario it serves"):
             expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Search", _BOARD_FILE))).to(equal([("Scenario", "List every book")]))
 
-        with it("should follow a link in a board saved in the epic's .context from the epic's folder, where the mockup it was drawn from wrote it"):
+        with it("should join a control drawn on a board saved in the epic's .context to the scenario its link's path names"):
             expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Search", _SAVED_BOARD_FILE))).to(equal([("Scenario", "List every book")]))
 
         with it("should join a screen to the domain class each of its domain terms links to by its heading"):

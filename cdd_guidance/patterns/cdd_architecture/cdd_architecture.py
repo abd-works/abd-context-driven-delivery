@@ -6,6 +6,7 @@ adapter the installer deploys, with TypeScript first (see space/kanban/app for t
 from __future__ import annotations
 
 from functools import cached_property
+from pathlib import Path
 
 from harness.agent_tools.agent_tools import agent_toolset
 
@@ -21,6 +22,13 @@ class CddArchitecture(Pattern):  # id:cl-zk29xn
 
     default_format = "python"
     default_workspace_folder = "."
+
+    def canvas_fixtures(self, workspace: str | Path):
+        """What builds the story canvas's fixtures bundle for the CDD project at workspace: each story's scenarios,
+        outline rows, and the example rows their steps link, read from its scenario files."""
+        from cdd_guidance.patterns.cdd_architecture.practices.stories.model.claude_design.fixtures import CddCanvasFixtures
+
+        return CddCanvasFixtures(workspace)
 
     @cached_property
     def graph_overlay(self) -> CddArchitectureOverlay:

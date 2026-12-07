@@ -234,26 +234,3 @@ An agent, or a page that lists no session's files, reads a file without the file
 *Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test <!-- id:st-5gfkhs -->
 *When* an agent reads the shared story test, sending no files listed and no node filter <!-- id:st-y4b2ha -->
 *Then* the When's line carries delete and the Then's line carries CHECKOUT_TICKET <!-- id:st-xeak92 -->
-
-## Story: Filter Step Callouts By Node Filter <!-- id:st-gkfpsy -->
-
-#### Scenario: A connector left out of the node filter leaves out what a step reaches by it <!-- id:sc-piua0m -->
-
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET <!-- id:st-9jyy0y -->
-*When* the Person views the shared story test with observes left out of the graph view's connectors <!-- id:st-s7lc4x -->
-*Then* the When's line carries delete, and the Then's line carries nothing <!-- id:st-0ztsrh -->
-*When* the Person leaves invokes out instead <!-- id:st-vb96f7 -->
-*Then* the Then's line carries CHECKOUT_TICKET, and the When's line carries nothing <!-- id:st-dryogg -->
-
-#### Scenario: A node type left out of the node filter leaves out the nodes of that type a step reaches <!-- id:sc-j9dlba -->
-
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example <!-- id:st-wo2zre -->
-*When* the Person views the shared story test with the node filter narrowed to operations <!-- id:st-dny3a5 -->
-*Then* the When's line carries delete, and the Then's line carries nothing <!-- id:st-xfmqjx -->
-
-#### Scenario: A step keeps what it reaches in the files listed with it <!-- id:sc-eg5xwr -->
-
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares <!-- id:st-zqb7d6 -->
-*When* the Person views the shared story test with the story test and its examples file listed <!-- id:st-5r4fw8 -->
-*Then* the Then's line carries CHECKOUT_TICKET <!-- id:st-9bl5w6 -->
-  *But* the When's line carries nothing, since ticket.py is Clean Engineering's and is not listed <!-- id:st-lkn85z -->

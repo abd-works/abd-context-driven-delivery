@@ -268,10 +268,11 @@ _NESTED_MAP = """# (E) Sell Books <!-- id:ep-4a8mgx -->
 #### (S) Customer --> Pay For Order <!-- id:st-hhbbzs -->
 """
 
-# A screen spec in the folder of a sub-epic, holding the stories of that sub-epic's own sub-epics: each story's
-# scenario is a test.describe nested in the story's, its tests the scenario's steps, as the board's screen specs write them.
-_NESTED_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/take-orders.story.ui.spec.ts"
-_NESTED_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
+# A screen spec in the folder of each of a sub-epic's own sub-epics, holding that sub-epic's story, which joins the
+# map's by path: each story's scenario is a test.describe nested in the story's, its tests the scenario's steps, as the
+# board's screen specs write them.
+_FILL_BASKET_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/fill-basket/fill-basket.story.ui.spec.ts"
+_FILL_BASKET_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
 
 test.describe('Place Order', () => {  // id:st-zplftg
   test.describe('Order one book', () => {  // id:st-rc39mx
@@ -280,6 +281,9 @@ test.describe('Place Order', () => {  // id:st-zplftg
     })
   })
 })
+"""
+_PAY_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/pay/pay.story.ui.spec.ts"
+_PAY_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
 
 test.describe('Pay For Order', () => {  // id:st-hhbbzs
   test.describe('Pay by card', () => {  // id:st-668qgy
@@ -302,11 +306,11 @@ with story("Gift Wrap"):  # id:st-kjtucr
 """
 
 
-with description("a story map shown from the knowledge graph, with a screen spec in a sub-epic's folder") as self:
+with description("a story map shown from the knowledge graph, with a screen spec in each sub-epic's folder") as self:
     with before.all:
         self.fixture = RuleFixture(
             Stories,
-            {_MAP_FILE: _NESTED_MAP, _NESTED_SCREEN_SPEC_FILE: _NESTED_SCREEN_SPEC, _STORY_ONLY_CODE_HOLDS_FILE: _STORY_ONLY_CODE_HOLDS},
+            {_MAP_FILE: _NESTED_MAP, _FILL_BASKET_SCREEN_SPEC_FILE: _FILL_BASKET_SCREEN_SPEC, _PAY_SCREEN_SPEC_FILE: _PAY_SCREEN_SPEC, _STORY_ONLY_CODE_HOLDS_FILE: _STORY_ONLY_CODE_HOLDS},
         )
         self.shown = GraphStoryMap(self.fixture.practice.reading.story_tree, [self.fixture.root / _MAP_FILE], self.fixture.root).story_map()
 

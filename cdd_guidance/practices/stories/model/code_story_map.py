@@ -664,7 +664,16 @@ class CodeStoryMap(StoryMap):  # id:cl-a8tv82
                 line = self._quoted_name_line(content, story.name)
                 story.source = source_at(source_file, line)
             story.file_written = written
+            self._place_story(holder, story)
+
+    def _place_story(self, holder: Epic, story) -> None:
+        """Put story on holder, or, where holder already has a story of its name, such as the one a screen spec writes
+        again beside its story test, give that story its scenarios: one name among siblings is one story."""
+        held = next((each for each in holder.stories if each.slug == story.slug), None)
+        if held is None:
             holder.stories.append(story)
+            return
+        held.scenarios = [*held.scenarios, *story.scenarios]
 
     def _quoted_name_line(self, content: str, name: str) -> int:
         """The line that quotes name, counted from 1; the first line when none does."""

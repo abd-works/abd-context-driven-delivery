@@ -86,7 +86,7 @@ from story_test import and_, given, scenario, story, then, when
 from src.shop.order import OrderNotPaid, OrderRepository
 from src.shop.order_examples import paid_order, unpaid_order
 
-# Epic: Fulfil Order
+# Epic: Pack Orders
 
 # Story: Pack Order
 # Actor: Shop Clerk
@@ -201,7 +201,7 @@ export const unpaidOrder = new Order("1002", false);
 
 _STORY_TEST_SCRIPT = """\
 /**
- * Epic: Fulfil Order
+ * Epic: Pack Orders
  */
 
 import { expect } from "vitest";

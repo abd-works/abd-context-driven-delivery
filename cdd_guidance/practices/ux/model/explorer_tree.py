@@ -50,30 +50,30 @@ class ExplorerScreen:
     def _story_entry(self, name: str, story: Optional["Node"]) -> dict:
         key = f"story:{self.name}/{name}"
         scenarios = [self._scenario_entry(name, index, scenario) for index, scenario in enumerate(self.story_tree.scenarios(story))] if story is not None else []
-        # The story's identity, which the explorer opens it and finds the screens it is shown on by, never its name.
-        return {"kind": "story", "name": name, "screenName": self.name, "key": key, "identity": (story.identity or "") if story is not None else "",
+        # The story's path, which the explorer opens it and finds the screens it is shown on by, never its name.
+        return {"kind": "story", "name": name, "screenName": self.name, "key": key, "path": story.path if story is not None else "",
                 "children": scenarios}
 
     def _scenario_entry(self, story_name: str, index: int, scenario: "Node") -> dict:
         key = f"scenario:{self.name}/{story_name}/{scenario.name}"
         scenario_entry = {"kind": "scenario", "name": scenario.name, "screenName": self.name, "key": key, "storyName": story_name, "scenarioIndex": index,
-                          "identity": scenario.identity or ""}
+                          "path": scenario.path}
         written = self.story_tree.written_steps(scenario)
         steps = [self._step_entry(scenario_entry, step, written.index(step) + 1 if step in written else 0) for step in self.story_tree.steps(scenario)]
         return {**scenario_entry, "children": steps}
 
     def _step_entry(self, scenario_entry: ExplorerEntry, step: "Node", place: int) -> ExplorerEntry:
         """A step as the explorer lists it under its scenario (scenario_entry): it carries the scenario's story, index,
-        and key, so the explorer plays the scenario from any of its steps, and its own identity, its scenario's, and its
-        place there (counted from 1 as the scenario writes its steps), which the Story Demo gives the running step so a
-        UX map's step link names it, never its kind and words."""
+        and key, so the explorer plays the scenario from any of its steps, its scenario's path, its place there (counted
+        from 1 as the scenario writes its steps), and its own path (``/step-2``, an And under the step it continues,
+        ``/step-1/step-1``), by which a UX map's step link names it, never its kind and words."""
         return {
             "kind": "step",
             "screenName": self.name,
             "stepKind": step.get_fact("phase") or "",
             "label": step.get_fact("text") or "",
-            "identity": step.identity or "",
-            "scenarioIdentity": scenario_entry["identity"],
+            "path": step.path,
+            "scenarioPath": scenario_entry["path"],
             "place": place,
             "domainTerms": self.domain_terms,
             "storyName": scenario_entry["storyName"],

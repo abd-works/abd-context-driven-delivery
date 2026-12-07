@@ -62,6 +62,12 @@ class StoryCanvasGraph:  # id:cl-vhirbj
         """The node part was drawn from; none for a part this object did not draw."""
         return self._parts.node_of(part)
 
+    def path_of(self, part: StoryNode) -> str:
+        """The path of the node part was drawn from on the story map (``Node.path``); empty for a part this object did
+        not draw."""
+        node = self.node_of(part)
+        return node.path if node is not None else ""
+
     def nodes_of(self, parts: List[StoryNode]) -> List[Node]:
         """The node each of parts was drawn from, leaving out a part this object did not draw."""
         return [node for node in (self.node_of(part) for part in parts) if node is not None]

@@ -1,5 +1,5 @@
 """The test runs of the stories, read into the knowledge graph only when asked for: each end-to-end run a Test Run node,
-holding a Test Result node for each step it took. A result belongs, by identity, to the step it tested and to that
+holding a Test Result node for each step it took. A result belongs, by path, to the step it tested and to that
 step's scenario, story, sub-epic and epic, and carries its screen and the rest of what the run recorded of it; the
 step's own node carries no screenshot, so one run is compared with another, the accepted one, result by result. A run
 names its report, the page drawn from it.
@@ -7,7 +7,7 @@ names its report, the page drawn from it.
 A run is the folder `.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>/` that holds its `results.json`, one
 entry per step, as the step capture hook and a walk by hand write it. An entry names the place it ran from (the spec
 file and line of its `step(...)` call, or the scenarios file and line a walk names); its step is the step written there,
-unless the entry already keeps the identity of the step it ran, which it keeps once its run was reviewed, so a step that
+unless the entry already keeps the path of the step it ran, which it keeps once its run was reviewed, so a step that
 moved in its file since still finds its results."""
 from __future__ import annotations
 
@@ -115,18 +115,18 @@ class TestRuns:  # id:cl-6bfxn0
             self._belongs_to(result, step)
 
     def _tested(self, entry: dict, steps: dict[str, Node]) -> Node | None:
-        """The step entry ran: the one whose identity it keeps, else the one written where it ran from."""
-        kept = str(entry.get("identity") or "")
+        """The step entry ran: the one at the path it keeps, else the one written where it ran from."""
+        kept = str(entry.get("path") or "")
         if kept:
-            return self._part.node_with_identity(kept)
+            return self._part.node_at_path(kept)
         return steps.get(str(entry.get("place") or ""))
 
     def _belongs_to(self, result: Node, step: Node) -> None:
-        """Link result to the step it tested, and name by identity that step and the scenario, story, sub-epic and epic
+        """Link result to the step it tested, and name by path that step and the scenario, story, sub-epic and epic
         above it."""
         self._graph.edges.relate(TESTED_EDGE, result, step)
-        identities = {"step": step.identity}
+        paths = {"step": step.path}
         for fact, node_type in TESTED_TYPES:
             above = self._graph.edges.nearest_of_type(step, node_type)
-            identities[fact] = above.identity if above is not None else ""
-        result.set_facts(identities)
+            paths[fact] = above.path if above is not None else ""
+        result.set_facts(paths)

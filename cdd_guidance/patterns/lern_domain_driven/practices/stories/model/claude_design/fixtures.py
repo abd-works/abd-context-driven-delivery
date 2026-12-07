@@ -1,11 +1,12 @@
 """LERN canvas fixtures: the shared stories and their example fixtures, bundled to run on a Claude Design canvas.
 
 A canvas screen's *Load from fixture* calls ``CanvasFixtures.load(story, scenario)`` with the story's and the scenario's
-identities: every in-memory repository is emptied and the scenario's Givens run through the real story runtime, so the
-screen draws what the story set up. The bundle knows each story and scenario by the identity its call carries in the
-shared story file (``// id:st-…``), read with the Stories practice's TypeScript story reader, never by its name: the
-build hands the bundle each shared story file with each identified scenario call written as
-``scenario.identified(identity, outline)(…)``, so the story runtime registers the call by its identity.
+paths: every in-memory repository is emptied and the scenario's Givens run through the real story runtime, so the
+screen draws what the story set up. The bundle knows each story and scenario by its path on the story map, which the
+shared story file's folders under ``story_tests`` and the call's name give (``story_path_in``), read with the Stories
+practice's TypeScript story reader, never by matching its name against another story's: the build hands the bundle each
+shared story file with each story call written as ``shareStory.identified(path)(…)`` and each scenario call as
+``scenario.identified(path, outline)(…)``, so the story runtime registers the call by its path.
 """
 
 from __future__ import annotations
@@ -20,7 +21,8 @@ from typing import Dict, Iterable, List
 
 from cdd_guidance.patterns.lern_domain_driven.lern_domain_driven import LernDomainDriven
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.story_runtime import StoryRuntimeContract
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
+from cdd_guidance.practices.stories.model.story_map import scenario_local_name
+from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 from cdd_guidance.practices.stories.model.typescript.typescript_story_map import TypeScriptStoryMap
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
 
@@ -64,9 +66,9 @@ class LernCanvasFixtures:
     def example_files(self) -> List[Path]:
         return sorted((self.workspace / self.tests_folder).rglob(self.examples_glob))
 
-    def entry(self, story_identities: Iterable[str]) -> str:
-        """The bundle's entry: the story runtime, the domain repositories, every shared story, and the stories whose
-        identities are story_identities, each with its scenarios by identity (*written*)."""
+    def entry(self, story_paths: Iterable[str]) -> str:
+        """The bundle's entry: the story runtime, the domain repositories, every shared story, and the stories at
+        story_paths, each with its scenarios by path (*written*)."""
         work = self.workspace / self.work_folder
         imports = [f"import '{self._relative(work, path)}';" for path in self.shared_story_files()]
         examples = [f"import * as examples{index} from '{self._relative(work, path)}';" for index, path in enumerate(self.example_files())]
@@ -79,46 +81,53 @@ class LernCanvasFixtures:
                 .replace("__SEED_PASTES__", self._seed_pastes(work))
                 .replace("__RESETTABLE_IMPORTS__", "\n".join(self._resettable_imports(work)))
                 .replace("__RESETTABLES__", ", ".join(f"resettable{index}" for index in range(len(self.resettables))))
-                .replace("__STORIES__", json.dumps(self.written(story_identities), ensure_ascii=False)))
+                .replace("__STORIES__", json.dumps(self.written(story_paths), ensure_ascii=False)))
 
-    def written(self, story_identities: Iterable[str]) -> List[str]:
-        """Each identity of story_identities whose story a shared story file writes, in story_identities' order; the
-        bundle plays each by that identity. A story no shared file writes is left out."""
-        reader = TypeScriptStoryMap()
-        found = {story.identity for path in self.shared_story_files()
-                 for story in reader.story_file(path.as_posix(), path.read_text(encoding="utf-8")).stories if story.identity}
-        return [identity for identity in story_identities if identity in found]
+    def written(self, story_paths: Iterable[str]) -> List[str]:
+        """Each path of story_paths whose story a shared story file writes, in story_paths' order; the bundle plays each
+        by that path. A story no shared file writes is left out."""
+        found = {path for calls in self._calls().values() for path, _ in calls.stories.values()}
+        return [path for path in story_paths if path in found]
 
     def identified_sources(self) -> Dict[Path, str]:
-        """Each shared story file's text with each story call whose line carries an identity comment written as
-        ``shareStory.identified('<identity>')(``, and each such scenario call as
-        ``scenario.identified('<identity>', <outline>)(``, so the story runtime registers each call by that identity;
-        outline is true for a call the reader reads as an outline, which runs once for each of its rows. A call that
-        carries no identity is left as it is written."""
-        reader = TypeScriptStoryMap()
+        """Each shared story file's text with each story call written as ``shareStory.identified('<path>')(`` and each
+        scenario call as ``scenario.identified('<path>', <outline>)(``, so the story runtime registers each call by the
+        path of the node it writes; outline is true for a call the reader reads as an outline, which runs once for each
+        of its rows. A file outside ``story_tests``, whose folders name no epic, is left as it is written."""
         sources: Dict[Path, str] = {}
-        for path in self.shared_story_files():
-            text = path.read_text(encoding="utf-8")
-            stories = reader.story_file(path.as_posix(), text).stories
-            story_identities = {story.identity for story in stories if story.identity}
-            outlines = {scenario.identity: "${" in scenario.name for story in stories for scenario in story.scenarios if scenario.identity}
-            lines = text.split("\n")
-            for index, line in enumerate(lines):
-                identity = IdentityComment([line]).identity
-                if identity in story_identities:
-                    lines[index] = _STORY_CALL.sub(f"shareStory.identified('{identity}')(", line, count=1)
-                elif identity in outlines:
-                    outline = "true" if outlines[identity] else "false"
-                    lines[index] = _SCENARIO_CALL.sub(f"scenario.identified('{identity}', {outline})(", line, count=1)
-            sources[path] = "\n".join(lines)
+        for file, calls in self._calls().items():
+            lines = file.read_text(encoding="utf-8").split("\n")
+            for index, (path, _) in calls.stories.items():
+                lines[index] = _STORY_CALL.sub(f"shareStory.identified('{path}')(", lines[index], count=1)
+            for index, (path, outline) in calls.scenarios.items():
+                lines[index] = _SCENARIO_CALL.sub(f"scenario.identified('{path}', {'true' if outline else 'false'})(", lines[index], count=1)
+            sources[file] = "\n".join(lines)
         return sources
+
+    def _calls(self) -> Dict[Path, "_SharedCalls"]:
+        """For each shared story file, its story and scenario calls by the index of the line each opens on, with the
+        path of the node each writes."""
+        reader = TypeScriptStoryMap()
+        found: Dict[Path, _SharedCalls] = {}
+        for file in self.shared_story_files():
+            named = file.relative_to(self.workspace).as_posix()
+            calls = found[file] = _SharedCalls()
+            for story in reader.story_file(named, file.read_text(encoding="utf-8")).stories:
+                story_path = story_path_in(named, story.name)
+                if not story_path or story.source is None:
+                    continue
+                calls.stories[story.source.start_line - 1] = (story_path, False)
+                for scenario in story.scenarios:
+                    if scenario.source is not None:
+                        calls.scenarios[scenario.source.start_line - 1] = (f"{story_path}/{scenario_local_name(scenario.name)}", "${" in scenario.name)
+        return found
 
     def check(self) -> None:
         """Stop with *StoryRuntimeMissing*, a *FixturesNotBuilt*, naming each piece missing, when the workspace's step
         library lacks the story runtime contract (StoryRuntimeContract)."""
         self.runtime.check()
 
-    def build(self, story_identities: Iterable[str], out_file: str | Path) -> Path:
+    def build(self, story_paths: Iterable[str], out_file: str | Path) -> Path:
         """Write the entry beside the workspace's sources and bundle it twice with esbuild: to *out_file* for the
         screens, with a no-op expect, and to ``tests_bundle`` beside it as the test build, whose real expect runs the
         scenarios' Thens for the explorer's Test button and adds about half again to the bundle. Stops first, naming
@@ -128,7 +137,7 @@ class LernCanvasFixtures:
         work = self.workspace / self.work_folder
         work.mkdir(parents=True, exist_ok=True)
         entry = work / "canvas-fixtures.ts"
-        entry.write_text(self.entry(story_identities), encoding="utf-8")
+        entry.write_text(self.entry(story_paths), encoding="utf-8")
         identified = {os.path.normcase(str(path.resolve())): text for path, text in self.identified_sources().items()}
         (work / self.identified_file).write_text(json.dumps(identified, ensure_ascii=False), encoding="utf-8")
         for source in (_BUILD_SCRIPT, _REAL_EXPECT):
@@ -162,3 +171,12 @@ class LernCanvasFixtures:
         relative = Path(os.path.relpath(target, start)).as_posix()
         relative = relative.removesuffix(".ts")
         return relative if relative.startswith(".") else f"./{relative}"
+
+
+class _SharedCalls:
+    """The story and scenario calls of one shared story file, each by the index of the line it opens on, with the path
+    of the node it writes and whether it is an outline."""
+
+    def __init__(self) -> None:
+        self.stories: Dict[int, tuple] = {}
+        self.scenarios: Dict[int, tuple] = {}

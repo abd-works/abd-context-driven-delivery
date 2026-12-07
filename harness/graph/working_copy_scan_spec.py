@@ -32,7 +32,7 @@ _STORY_MAP = (
     "### (S) Board Pane --> Draw Columns <!-- id:st-drwcls -->\n"
 )
 _OTHER_STORY_MAP = "# (E) Ship Parcels\n\n## (E) Pack Parcels\n\n### (S) Packer --> Pack Parcel\n"
-# One sub-epic's story test, in its epic's folder below the story map: every Story of the sub-epic in one file.
+# One sub-epic's story test, in its sub-epic's folder under story_tests: every Story of the sub-epic in one file.
 _STORY_TEST = (
     "from story_test import and_, but_, given, scenario, story, then, when\n"
     "\n"
@@ -56,7 +56,7 @@ _STORY_TEST = (
     '        with then("it draws Backlog, Discovery, Specification, Implementation, and Complete"):\n'
     "            pass\n"
 )
-_STORY_TEST_PATH = "board/.context/move-work-on-board/display_board_story.test.py"
+_STORY_TEST_PATH = "board/story_tests/move-work-on-board/display-board/display_board_story.test.py"
 _STORY_MAP_DIAGRAM = (
     '<mxfile><diagram name="Story Map"><mxGraphModel><root>\n'
     '<mxCell id="0"/>\n<mxCell id="1" parent="0"/>\n'

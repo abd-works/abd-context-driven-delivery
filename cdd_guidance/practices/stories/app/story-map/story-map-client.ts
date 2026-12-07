@@ -18,28 +18,28 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // with each of them made on it, so an edit shows the moment it is made and stays shown whatever the page reads
   // meanwhile (story-map-shown-edits.ts).
   private readonly shownEdits: ShownEdit[] = []
-  // The identity of the node each edit still saving was made on, once for each such edit.
+  // The path of the node each edit still saving was made on, once for each such edit.
   private readonly saving: string[] = []
   private addedSoFar = 0
-  // The identity the file gives each node an add's save makes, by the identity the page shows it with until the add
+  // The path the file gives each node an add's save makes, by the path the page shows it with until the add
   // answers: null once the add is refused. An edit made on a node still being added waits on it.
   private readonly addedAs = new Map<string, Promise<string | null>>()
-  // The identity the file gave each node added, by the identity the page showed it with while its add saved, so an
+  // The path the file gave each node added, by the path the page showed it with while its add saved, so an
   // edit shown on it then is shown on the node the answered map holds.
   private readonly savedAs = new Map<string, string>()
 
-  // Whether an edit's save on the node carrying identity is still running.
-  isSaving(identity: string): boolean {
-    return this.saving.includes(identity)
+  // Whether an edit's save on the node at path is still running.
+  isSaving(path: string): boolean {
+    return this.saving.includes(path)
   }
 
   // The one way every edit on the page is made, whatever its node and kind: shown made on the map the page draws at
   // once, kept shown while save runs, then dropped once save answers, since the map it answers holds the edit; a
   // refused save answers null and the page shows the map as it was, its failure shown by the page (useStoryMapEdit).
   // settled is told the answer before the edit is dropped.
-  async edited(identity: string, shown: ShownEdit, save: () => Answer, settled: (answered: StoryMapClient | null) => void = () => {}): Answer {
+  async edited(path: string, shown: ShownEdit, save: () => Answer, settled: (answered: StoryMapClient | null) => void = () => {}): Answer {
     this.shownEdits.push(shown)
-    this.saving.push(identity)
+    this.saving.push(path)
     this.made = null
     let answered: StoryMapClient | null = null
     try {
@@ -48,34 +48,34 @@ export class StoryMapClient extends StoryMapClientGenerated {
     } finally {
       settled(answered)
       this.shownEdits.splice(this.shownEdits.indexOf(shown), 1)
-      this.saving.splice(this.saving.indexOf(identity), 1)
+      this.saving.splice(this.saving.indexOf(path), 1)
       this.made = null
     }
   }
 
-  // The identity a node is shown with now: the one its file gave it, for a node the page showed as being added.
-  private readonly saved = (identity: string): string => this.savedAs.get(identity) ?? identity
+  // The path a node is shown with now: the one its file gave it, for a node the page showed as being added.
+  private readonly saved = (path: string): string => this.savedAs.get(path) ?? path
 
-  // made on the node the page shows as identity: at once for a node saved, and for one still being added once its add
-  // answers, under the identity its file gave it; an edit on a node whose add was refused goes with the add, answering
+  // made on the node the page shows at path: at once for a node saved, and for one still being added once its add
+  // answers, under the path its file gave it; an edit on a node whose add was refused goes with the add, answering
   // null.
-  afterAdded<Made>(identity: string, made: (saved: string) => Promise<Made | null>): Promise<Made | null> {
-    const adding = this.addedAs.get(identity)
-    return adding ? adding.then(saved => (saved ? made(saved) : null)) : made(identity)
+  afterAdded<Made>(path: string, made: (saved: string) => Promise<Made | null>): Promise<Made | null> {
+    const adding = this.addedAs.get(path)
+    return adding ? adding.then(saved => (saved ? made(saved) : null)) : made(path)
   }
 
-  // A node added, shown where it was added at once, as every edit is (edited). The node shown carries an identity of the
+  // A node added, shown where it was added at once, as every edit is (edited). The node shown carries a path of the
   // page's own until the map answered names the one its file gives it; an edit made on it before then waits for the
-  // answer and goes out under the identity its file gave it.
-  async added(added: Omit<Adding, 'identity'>, save: () => Answer): Answer {
-    const shown: Adding = { ...added, identity: `adding-${++this.addedSoFar}` }
+  // answer and goes out under the path its file gave it.
+  async added(added: Omit<Adding, 'read_path'>, save: () => Answer): Answer {
+    const shown: Adding = { ...added, read_path: `adding-${++this.addedSoFar}` }
     const shownBefore = this.toJSON()
     let identified: (saved: string | null) => void = () => {}
-    this.addedAs.set(shown.identity, new Promise(resolve => { identified = resolve }))
+    this.addedAs.set(shown.read_path, new Promise(resolve => { identified = resolve }))
     const placed = addedTo(shownAdding(shown, shownBefore.file), shown.parent, shown.before)
-    return this.edited(shown.identity, placed, () => this.afterAdded(shown.parent ?? '', save), answered => {
+    return this.edited(shown.read_path, placed, () => this.afterAdded(shown.parent ?? '', save), answered => {
       const saved = answered ? addedIn(answered.toJSON(), { ...shown, parent: shown.parent && this.saved(shown.parent) }, shownBefore) : null
-      if (saved) this.savedAs.set(shown.identity, saved)
+      if (saved) this.savedAs.set(shown.read_path, saved)
       identified(saved)
     })
   }
@@ -114,13 +114,13 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // each epic above one, as the graph's filter keeps them) when the session names any of its stories, each part still
   // edited through its own node; else every epic.
   epicsShown(scoped: boolean): EpicOnPage[] {
-    const scope = new Set(this.scope.map(story => story.identity))
+    const scope = new Set(this.scope.map(story => story.read_path))
     return scoped && scope.size ? this.epicsOnPage.flatMap(epic => epic.within(scope) ?? []) : this.epicsOnPage
   }
 
   // A new epic, placed before the epic before names, else last.
   addEpic(name: string, before?: EpicOnPage): Answer {
-    return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1), before, added => EpicClientGenerated.named(this.api, added.file, added.identity)))
+    return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1), before, added => EpicClientGenerated.named(this.api, added.file, added.read_path)))
   }
 
   // A new increment, shown last at once.

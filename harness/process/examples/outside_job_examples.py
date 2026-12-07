@@ -1,7 +1,7 @@
 """The examples the Keep A Lane's Server Running After Its Chat Ends story shares: the CDD launcher as a stub that starts
 nothing, and the cdd server a lane starts through it.
 
-Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/
+Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/
 """
 from __future__ import annotations
 

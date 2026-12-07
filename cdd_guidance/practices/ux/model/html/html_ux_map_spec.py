@@ -74,7 +74,7 @@ with description("a UX map written as an HTML mockup"):
         expect(explorer_tree_in(self.rendered)["nodes"]).to(equal([
             {"kind": "screen", "name": "catalog", "key": "screen:catalog", "children": [
                 {"kind": "story", "name": "Browse Product Catalog", "screenName": "catalog",
-                 "key": "story:catalog/Browse Product Catalog", "identity": "", "children": []},
+                 "key": "story:catalog/Browse Product Catalog", "path": "", "children": []},
             ]},
             {"kind": "screen", "name": "cart", "key": "screen:cart", "children": []},
             {"kind": "screen", "name": "cart-saved", "key": "screen:cart-saved", "children": []},
@@ -106,29 +106,25 @@ with description("a UX map written as an HTML mockup"):
             browse = explorer_tree_in(self.rendered)["nodes"][0]["children"][0]
             expect([child["key"] for child in browse["children"]]).to(equal(["screen:Place New Order/Browse/catalog"]))
 
-        with it("should hold each story's scenarios, each with its steps, each by its identity and its place in its scenario"):
+        with it("should hold each story's scenarios, each with its steps, each by its path, a step's being its scenario's and its place there"):
             cart = explorer_tree_in(self.rendered)["nodes"][0]["children"][1]
-            given, when = self.pay.steps
             expect(cart["children"][0]["children"]).to(equal([{
                 "kind": "scenario", "name": "pay with a saved card", "screenName": "cart",
                 "key": "scenario:cart/Check Out/pay with a saved card", "storyName": "Check Out", "scenarioIndex": 0,
-                "identity": self.pay.identity,
+                "path": "place-new-order/check-out/pay-with-a-saved-card",
                 "children": [
-                    {"kind": "step", "screenName": "cart", "stepKind": "given", "label": "a saved card", "identity": given.identity,
-                     "scenarioIdentity": self.pay.identity, "place": 1, "domainTerms": [],
+                    {"kind": "step", "screenName": "cart", "stepKind": "given", "label": "a saved card", "path": "place-new-order/check-out/pay-with-a-saved-card/step-1",
+                     "scenarioPath": "place-new-order/check-out/pay-with-a-saved-card", "place": 1, "domainTerms": [],
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
-                    {"kind": "step", "screenName": "cart", "stepKind": "when", "label": "the customer pays", "identity": when.identity,
-                     "scenarioIdentity": self.pay.identity, "place": 2, "domainTerms": [],
+                    {"kind": "step", "screenName": "cart", "stepKind": "when", "label": "the customer pays", "path": "place-new-order/check-out/pay-with-a-saved-card/step-2",
+                     "scenarioPath": "place-new-order/check-out/pay-with-a-saved-card", "place": 2, "domainTerms": [],
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
                 ],
             }]))
 
-        with it("should give each story on the tree the identity the story map gives it, which the explorer plays it by"):
+        with it("should give each story on the tree its path on the story map, which the explorer plays it by"):
             cart = explorer_tree_in(self.rendered)["nodes"][0]["children"][1]
-            expect(cart["children"][0]["identity"]).to(equal(self.check_out.identity))
-
-        with it("should give each scenario and step on the tree the identity the story map gives it"):
-            expect(bool(self.pay.identity)).to(equal(True))
+            expect(cart["children"][0]["path"]).to(equal("place-new-order/check-out"))
 
         with it("should name the keys that open a screen: its epic, its sub-epic, and itself"):
             expect(explorer_tree_in(self.rendered)["screenKeys"]["catalog"]).to(equal(

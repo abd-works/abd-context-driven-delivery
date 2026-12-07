@@ -1,0 +1,319 @@
+<mxfile host="CleanEngineering.diagram.drawio">
+  <diagram name="CleanEngineering Model" id="CleanEngineering-model">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="7420" pageHeight="3294" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_module&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _level(line: str): int&lt;br/&gt;- _cells(line: str): list[str]&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/example_node_lines.py" id="markdown--module">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="2200" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ExampleNodeLines&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _rows_under(heading: int): list[int]&lt;br/&gt;+ row_written(example: Example): bool&lt;br/&gt;- _header(row: int): list[str]&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/example_node_lines.py" id="markdown--examplenodelines">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="3750" y="900" width="240" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_module&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _heads_increment(line: str): bool&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/increment_node_lines.py" id="markdown--module-3">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="2460" y="60" width="220" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;IncrementNodeLines&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ number: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ described(description: str): bool&lt;br/&gt;+ taken_out(): None&lt;br/&gt;+ increment_put_after(name: str): None&lt;br/&gt;- _numbered(): None&lt;br/&gt;+ moved_before(other: Node): bool&lt;br/&gt;- _place_increments(): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/increment_node_lines.py" id="markdown--incrementnodelines">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="4090" y="900" width="240" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_module&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _without_blank_end(lines: list[str]): list[str]&lt;br/&gt;- _shifted(line: str, levels: int): str&lt;br/&gt;- _level(line: str): int&lt;br/&gt;- _heads_next(line: str): bool&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/outline_node_lines.py" id="markdown--module-5">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="2740" y="60" width="300" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;OutlineNodeLines&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ level: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ described(description: str): None&lt;br/&gt;+ taken_out_with_under(): None&lt;br/&gt;+ moved_before(other: Node): bool&lt;br/&gt;+ heading_put_after(part: StoryNode, level: int, under: bool): None&lt;br/&gt;+ moved_under(parent: Node): bool&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/outline_node_lines.py" id="markdown--outlinenodelines">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="4430" y="900" width="400" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ScenarioNodeLines&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ described(description: str): None&lt;br/&gt;+ taken_out(): None&lt;br/&gt;+ step_put_after_its_steps(step: Step): None&lt;br/&gt;+ step_said(at: int, step: Step): bool&lt;br/&gt;+ continuation_put_after(at: int, step: Step): bool&lt;br/&gt;- _step_line(at: int): int | None&lt;br/&gt;+ scenario_put_after(scenario: Scenario): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/markdown/scenario_node_lines.py" id="markdown--scenarionodelines">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d6e4f5;strokeColor=#666666;module=markdown;" vertex="1" parent="1">
+            <mxGeometry x="4930" y="900" width="300" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_module&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _as_part_class(part: &amp;#x27;StoryNode&amp;#x27;, part_class: type): &amp;#x27;StoryNode&amp;#x27;&lt;br/&gt;- _as_own_class(part: &amp;#x27;StoryNode&amp;#x27;, part_class: type): &amp;#x27;StoryNode&amp;#x27;&lt;br/&gt;+ plain_name(name: str): str&lt;br/&gt;- _step_lines(steps: List[&amp;#x27;Step&amp;#x27;]): List[&amp;#x27;Step&amp;#x27;]&lt;br/&gt;- _paired_steps(own: List[&amp;#x27;Step&amp;#x27;], again: List[&amp;#x27;Step&amp;#x27;]): List[tuple]&lt;br/&gt;- _steps_key(steps: List[&amp;#x27;Step&amp;#x27;]): tuple&lt;br/&gt;- _written_in_markdown(scenario: &amp;#x27;Scenario&amp;#x27;): bool&lt;br/&gt;+ same_story(own: &amp;#x27;Story&amp;#x27;, written_again: &amp;#x27;Story&amp;#x27;): bool&lt;br/&gt;- _same_scenario(own: &amp;#x27;Scenario&amp;#x27;, written_again: &amp;#x27;Scenario&amp;#x27;): bool&lt;br/&gt;- _renumber(nodes: List[StoryNode]): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/story_map.py" id="model--module">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="3100" y="60" width="400" height="206" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChildBand&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ label: str&lt;br/&gt;+ fewest: int&lt;br/&gt;+ most: int&lt;br/&gt;+ written: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ holds(count: int): bool&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/story_map.py" id="model--childband">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="3560" y="60" width="200" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LayerBands&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ holding_sub_epics: ChildBand&lt;br/&gt;+ sub_epic: ChildBand&lt;br/&gt;+ flat_epic: ChildBand&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/story_map.py" id="model--layerbands">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="5060" y="60" width="200" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;StoryNodeNotFound&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ node: str&lt;br/&gt;+ kind: type&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(node: str, kind: type): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/story_map.py" id="model--storynodenotfound">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="5320" y="60" width="240" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Hosted Only&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;StoryNode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ slug: str&lt;br/&gt;+ read_path&lt;br/&gt;+ estimate: str&lt;br/&gt;+ description_text: str&lt;br/&gt;+ evidence: List[str]&lt;br/&gt;+ node_links&lt;br/&gt;+ recorded_name: str&lt;br/&gt;+ story_map: &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ file: Annotated[str, SourceFile]&lt;br/&gt;+ name: str&lt;br/&gt;+ sequential_order: int&lt;br/&gt;+ written: WrittenBlock | None&lt;br/&gt;+ setup: CodeBody&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int, graph: Optional[Graph])&lt;br/&gt;+ load_map_facts(): None&lt;br/&gt;- _name_facts(): NameFacts&lt;br/&gt;+ copy_of(source: &amp;#x27;StoryNode&amp;#x27;): &amp;#x27;StoryNode&amp;#x27;&lt;br/&gt;+ clone(): &amp;#x27;StoryNode&amp;#x27;&lt;br/&gt;- _copy_fields(original: &amp;#x27;StoryNode&amp;#x27;, copy_part: &amp;#x27;CopyPart&amp;#x27;): None&lt;br/&gt;+ load(file: str, read_path: str, call: ToolCall): &amp;#x27;StoryNode&amp;#x27;&lt;br/&gt;+ holding(part: &amp;#x27;StoryNode&amp;#x27;): List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ rename(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ edit_description(description: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ move_before(other: &amp;#x27;StoryNode&amp;#x27;): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ remove(): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ leave(): None&lt;br/&gt;- _holds(node: &amp;#x27;StoryNode&amp;#x27;): bool&lt;br/&gt;+ take_code_from(source: StoryNode): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#storynode--modelnode" id="model--storynode">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="2050" y="900" width="400" height="510" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CodeHeld&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ written: Optional[WrittenBlock]&lt;br/&gt;+ file_written: Optional[WrittenBlock]&lt;br/&gt;+ setup&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int, graph: Optional[Graph])&lt;br/&gt;+ take_code_from(source: &amp;#x27;CodeHeld&amp;#x27;): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#codeheld--storynode" id="model--codeheld">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="4210" y="1550" width="400" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;Example&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ identity&lt;br/&gt;+ value&lt;br/&gt;+ scope: Optional[&amp;quot;StoryNode&amp;quot;]&lt;br/&gt;+ declaration: Optional[tuple]&lt;br/&gt;+ table_cells: Dict[str, Any]&lt;br/&gt;+ row: Dict[str, str]&lt;br/&gt;+ is_named_by_its_row: bool&lt;br/&gt;+ outline_row: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, example_value: ExampleValue): None&lt;br/&gt;+ record(recording: StoryRecording, scenario: &amp;#x27;Node&amp;#x27;, lines: &amp;#x27;Source&amp;#x27;): None&lt;br/&gt;+ recorded_facts(recording: StoryRecording, file: str): dict&lt;br/&gt;- _copy_fields(original: &amp;#x27;Example&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ saved_cells(): Dict[str, Any]&lt;br/&gt;+ cells(): Dict[str, Any]&lt;br/&gt;+ edit_field(field: str, text: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ rename(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ edit_description(description: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;- _names_it(field: str): bool&lt;br/&gt;+ leave(): None&lt;br/&gt;+ clone(): Example&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#example--storynode" id="model--example">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="2030" y="1550" width="440" height="366" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Examples&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ scope: Optional[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(scope: Optional[&amp;#x27;StoryNode&amp;#x27;]): None&lt;br/&gt;- __setitem__(name: str, example: &amp;#x27;Example | ExampleValue&amp;#x27;): None&lt;br/&gt;+ rename(example: Example, name: str): None&lt;br/&gt;+ drop(example: Example): None&lt;br/&gt;+ clone(scope: Optional[&amp;#x27;StoryNode&amp;#x27;]): &amp;#x27;Examples&amp;#x27;&lt;br/&gt;+ table(): List[Dict[str, str]]&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#examples--dict" id="model--examples">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="5620" y="60" width="380" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;Increment&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ parent: Optional[&amp;quot;StoryMap&amp;quot;]&lt;br/&gt;+ outcome: str&lt;br/&gt;+ slicing_notes: str&lt;br/&gt;+ decision_prompt: str&lt;br/&gt;+ source: Optional[&amp;quot;Source&amp;quot;]&lt;br/&gt;+ stories&lt;br/&gt;+ retires: List[&amp;quot;Story&amp;quot;]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int, stories: Optional[List[&amp;#x27;Story&amp;#x27;]]): None&lt;br/&gt;- _copy_fields(original: &amp;#x27;Increment&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ record(recording: StoryRecording, parent: &amp;#x27;Node&amp;#x27;): None&lt;br/&gt;+ add_story(story: &amp;#x27;Story&amp;#x27;): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ remove_story(story: &amp;#x27;Story&amp;#x27;): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ clone(): Increment&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#increment--storynode" id="model--increment">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="2810" y="1550" width="480" height="254" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;Step&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ text: str&lt;br/&gt;+ step_type: &amp;#x27;StepType | None&amp;#x27;&lt;br/&gt;+ concepts: List[str]&lt;br/&gt;+ values: List[str]&lt;br/&gt;+ linked_terms: List[str]&lt;br/&gt;+ actor&lt;br/&gt;+ source: Optional[&amp;quot;Source&amp;quot;]&lt;br/&gt;+ call_graph&lt;br/&gt;+ body&lt;br/&gt;+ code_written: Optional[&amp;quot;Step&amp;quot;]&lt;br/&gt;+ code_file&lt;br/&gt;+ written_text: str&lt;br/&gt;+ parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ body_text: str&lt;br/&gt;+ code_key: tuple&lt;br/&gt;+ ands: List[&amp;#x27;Step&amp;#x27;]&lt;br/&gt;+ keyword: str&lt;br/&gt;+ continuation: bool&lt;br/&gt;+ phase: str&lt;br/&gt;+ callees: List[str]&lt;br/&gt;+ realization_calls: List[str]&lt;br/&gt;+ realization: str&lt;br/&gt;+ realization_nested_calls: List[str]&lt;br/&gt;+ recorded_name: str&lt;br/&gt;+ recorded_type: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(text: str, step_type: &amp;#x27;StepType | None&amp;#x27;, sequential_order: int): None&lt;br/&gt;- _copy_fields(original: &amp;#x27;Step&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ holding(part: &amp;#x27;StoryNode&amp;#x27;): List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ edit_text(text: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ read_code(block: &amp;#x27;StoryBlock&amp;#x27;): None&lt;br/&gt;+ ands(ands: List[&amp;#x27;Step&amp;#x27;]): None&lt;br/&gt;+ keyword(word: str): None&lt;br/&gt;+ continue_with(keyword: str, text: str): &amp;#x27;Step&amp;#x27;&lt;br/&gt;+ new_continuation(keyword: str, text: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ record(recording: StoryRecording, file: str, parent: &amp;#x27;Node&amp;#x27;): None&lt;br/&gt;- _node_id(lines: &amp;#x27;Source&amp;#x27;): str&lt;br/&gt;- _same_named_before(): int&lt;br/&gt;+ clone(): Step&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#step--storynode" id="model--step">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="2400" y="2440" width="460" height="654" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Background&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ examples&lt;br/&gt;+ steps: List[&amp;#x27;Step&amp;#x27;]&lt;br/&gt;+ code_key: tuple&lt;br/&gt;+ recorded_name: str&lt;br/&gt;+ step_class: type&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int): None&lt;br/&gt;- _copy_fields(original: &amp;#x27;Background&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ steps(steps: List[&amp;#x27;Step&amp;#x27;]): None&lt;br/&gt;+ record(recording: StoryRecording, file: str, parent: &amp;#x27;Node&amp;#x27;): None&lt;br/&gt;+ clone(): Background&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#background--storynode" id="model--background">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="2960" y="2440" width="400" height="206" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;StepType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#steptype" id="model--steptype">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="6060" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;Scenario&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ examples&lt;br/&gt;+ is_outline: bool&lt;br/&gt;+ evidence: List[str]&lt;br/&gt;+ source: Optional[&amp;quot;Source&amp;quot;]&lt;br/&gt;+ code_written: Optional[&amp;quot;Scenario&amp;quot;]&lt;br/&gt;+ code_file&lt;br/&gt;+ backgrounds: List[Background]&lt;br/&gt;+ steps: List[Step]&lt;br/&gt;+ example_rows: List[Example]&lt;br/&gt;+ parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ code_key: tuple&lt;br/&gt;+ step_class: type&lt;br/&gt;+ background_class: type&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int): None&lt;br/&gt;- _copy_fields(original: &amp;#x27;Scenario&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ backgrounds(backgrounds: List[Background]): None&lt;br/&gt;+ steps(steps: List[Step]): None&lt;br/&gt;+ holding(part: &amp;#x27;StoryNode&amp;#x27;): List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ new_step(step_type: str, text: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ steps_in(step_type: StepType): List[Step]&lt;br/&gt;+ when_then_runs(): List[tuple]&lt;br/&gt;+ take_code_of(written_again: &amp;#x27;Scenario&amp;#x27;, file: str): None&lt;br/&gt;+ load_map_facts(): None&lt;br/&gt;+ record(recording: StoryRecording, story: &amp;#x27;Story&amp;#x27;, parent: &amp;#x27;Node&amp;#x27;): None&lt;br/&gt;+ clone(): Scenario&lt;br/&gt;+ add_step(step: Step): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#scenario--storynode" id="model--scenario">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="3460" y="2440" width="420" height="462" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;StoryType&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ outline_mark: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_mark(kind: Optional[str]): &amp;#x27;StoryType&amp;#x27;&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#storytype" id="model--storytype">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="6320" y="60" width="280" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Headings&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ add(file: str, line: int): None&lt;br/&gt;+ record_on(node: &amp;#x27;Node&amp;#x27;): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/story_map.py" id="model--headings">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="6660" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;Story&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ story_type: StoryType&lt;br/&gt;+ actors: List[str]&lt;br/&gt;+ domain_terms: List[str]&lt;br/&gt;+ evidence: List[str]&lt;br/&gt;+ front_matter&lt;br/&gt;+ notes&lt;br/&gt;+ term_targets: Dict[str, str]&lt;br/&gt;+ headings&lt;br/&gt;+ story_test_files: List[str]&lt;br/&gt;+ backgrounds: List[&amp;#x27;Background&amp;#x27;]&lt;br/&gt;+ scenarios: List[&amp;#x27;Scenario&amp;#x27;]&lt;br/&gt;+ kind: str&lt;br/&gt;+ acceptance_tests: List[str]&lt;br/&gt;+ parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ code_key: tuple&lt;br/&gt;+ top_epic: Optional[Epic]&lt;br/&gt;+ increment: Increment | None&lt;br/&gt;+ scenario_class: type&lt;br/&gt;+ background_class: type&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int, story_type: StoryType)&lt;br/&gt;- _copy_fields(original: &amp;#x27;Story&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ backgrounds(backgrounds: List[&amp;#x27;Background&amp;#x27;]): None&lt;br/&gt;+ scenarios(scenarios: List[&amp;#x27;Scenario&amp;#x27;]): None&lt;br/&gt;+ holding(part: &amp;#x27;StoryNode&amp;#x27;): List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ new_scenario(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ load_map_facts(): None&lt;br/&gt;- _repeats_later_sibling(): bool&lt;br/&gt;- _near_name(left: str, right: str): bool&lt;br/&gt;+ take_notes(notes: str): None&lt;br/&gt;+ record(recording: StoryRecording, parent: &amp;#x27;Node | None&amp;#x27;): None&lt;br/&gt;- _shared_backgrounds(): List[&amp;#x27;Background&amp;#x27;]&lt;br/&gt;+ rename(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ clone(): Story&lt;br/&gt;+ add_scenario(scenario: Scenario): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#story--storynode" id="model--story">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="3980" y="2440" width="400" height="590" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;Epic&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ examples&lt;br/&gt;+ descendants&lt;br/&gt;+ headings&lt;br/&gt;+ epics: List[&amp;#x27;Epic&amp;#x27;]&lt;br/&gt;+ stories: List[&amp;#x27;Story&amp;#x27;]&lt;br/&gt;+ parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ is_sub_epic: bool&lt;br/&gt;+ recorded_type: str&lt;br/&gt;+ top_epic: &amp;#x27;Epic&amp;#x27;&lt;br/&gt;+ recorded_id: str&lt;br/&gt;+ depth: int&lt;br/&gt;+ story_class: type&lt;br/&gt;+ has_epics: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int)&lt;br/&gt;- _copy_fields(original: &amp;#x27;Epic&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ epics(epics: List[&amp;#x27;Epic&amp;#x27;]): None&lt;br/&gt;+ stories(stories: List[&amp;#x27;Story&amp;#x27;]): None&lt;br/&gt;+ holding(part: &amp;#x27;StoryNode&amp;#x27;): List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ new_epic(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ new_story(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ move_under(parent: &amp;#x27;Epic&amp;#x27;): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ record(recording: StoryRecording, parent: &amp;#x27;Node&amp;#x27;): None&lt;br/&gt;- _folder_above(story_file: str): str&lt;br/&gt;- _first_story_file(): str&lt;br/&gt;- _evidence_in(recording: StoryRecording, story_file: str): List[str]&lt;br/&gt;+ load_map_facts(): None&lt;br/&gt;- _child_band_for_layer(): ChildBand&lt;br/&gt;- _shared_opening(): str&lt;br/&gt;+ leaf_epics(): List[&amp;#x27;Epic&amp;#x27;]&lt;br/&gt;+ add_sub_epic(sub_epic: Epic): None&lt;br/&gt;+ add_story(story: Story): None&lt;br/&gt;+ clone(): Epic&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#epic--storynode" id="model--epic">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="4480" y="2440" width="400" height="558" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;i style=&quot;font-size:9px;color:#888;&quot;&gt;&amp;lt;&amp;lt;Agent Toolset&amp;gt;&amp;gt;&lt;/i&gt;&lt;br/&gt;&lt;b&gt;StoryMap&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ examples&lt;br/&gt;+ descendants&lt;br/&gt;+ test_scenarios&lt;br/&gt;+ unplaced_stories: List[Story]&lt;br/&gt;+ sources&lt;br/&gt;+ links&lt;br/&gt;+ opened: &amp;quot;OpenedStoryMap | UnopenedStoryMap&amp;quot;&lt;br/&gt;+ slicing&lt;br/&gt;+ story_class: type&lt;br/&gt;+ file: Annotated[str, SourceFile]&lt;br/&gt;+ formats: &amp;#x27;FidelitySessionOutput&amp;#x27;&lt;br/&gt;+ refusal: str&lt;br/&gt;+ scope: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ written_parts: List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ copied_identities: List[tuple]&lt;br/&gt;+ same_named_stories: List[tuple]&lt;br/&gt;+ epics: List[Epic]&lt;br/&gt;+ increments: List[Increment]&lt;br/&gt;+ epic_class: type&lt;br/&gt;+ increment_class: type&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(graph: Optional[Graph]): None&lt;br/&gt;+ blank(): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ copy_of(source: &amp;#x27;StoryMap&amp;#x27;): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ clone(): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;- _copy_fields(original: &amp;#x27;StoryMap&amp;#x27;, copy_part: CopyPart): None&lt;br/&gt;+ placed_in(file: str, text: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ opened_from(path: Path, project: Path): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ load(file: str, call: ToolCall): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ open_in_session(call: ToolCall): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ show(): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ new_epic(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ new_increment(name: str): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ refuse_copied_identities(operation: str): None&lt;br/&gt;- _called_alike(held: &amp;#x27;Story&amp;#x27;, copy: &amp;#x27;Story&amp;#x27;): str&lt;br/&gt;+ refuse_story_named(name: str, node: StoryNode, operation: str): None&lt;br/&gt;+ part_with(read_path: str): StoryNode&lt;br/&gt;+ give_identities(): &amp;#x27;StoryMap&amp;#x27;&lt;br/&gt;+ take_identities(known: Dict[tuple, str]): None&lt;br/&gt;+ holding(part: &amp;#x27;StoryNode&amp;#x27;): List[&amp;#x27;StoryNode&amp;#x27;]&lt;br/&gt;+ epics(epics: List[Epic]): None&lt;br/&gt;+ increments(increments: List[Increment]): None&lt;br/&gt;+ record(practice: &amp;#x27;PracticeGuidance&amp;#x27;, on_node: Optional[Callable[[str], None]]): None&lt;br/&gt;+ record_increments(practice: &amp;#x27;PracticeGuidance&amp;#x27;, node_of: Callable[[&amp;#x27;StoryNode&amp;#x27;], Optional[&amp;#x27;Node&amp;#x27;]]): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#storymap--storynode" id="model--storymap">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="3390" y="1550" width="620" height="750" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;NumberedChildren&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ append(held: StoryNode): None&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/story_map.py" id="model--numberedchildren">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="4810" y="1550" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Descendants&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(holder: &amp;#x27;Epic | StoryMap&amp;#x27;): None&lt;br/&gt;+ epics(): List[Epic]&lt;br/&gt;+ stories(): List[&amp;#x27;Story&amp;#x27;]&lt;br/&gt;+ stories_named(names: List[str]): List[&amp;#x27;Story&amp;#x27;]&lt;br/&gt;+ stories_by_name(): Dict[str, &amp;#x27;Story&amp;#x27;]&lt;br/&gt;+ place_in(file: str): None&lt;br/&gt;- _holding_stories(): List[Epic]&lt;br/&gt;+ node_at(path: str): StoryNode&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#descendants" id="model--descendants">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="6920" y="60" width="300" height="174" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;StoryTestScenarios&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(story_map: &amp;#x27;StoryMap&amp;#x27;): None&lt;br/&gt;+ take(stories: List[&amp;#x27;Story&amp;#x27;], file: str): None&lt;br/&gt;+ drop(): None&lt;br/&gt;- _merged(held: List[&amp;#x27;Scenario&amp;#x27;], read: List[&amp;#x27;Scenario&amp;#x27;], file: str): List[&amp;#x27;Scenario&amp;#x27;]&lt;br/&gt;- _same_stories(stories: List[&amp;#x27;Story&amp;#x27;], file: str): List[tuple]&lt;br/&gt;&lt;/p&gt;" link="../../../cdd_guidance/practices/stories/model/.context/story-model.md#storytestscenarios" id="model--storytestscenarios">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#666666;module=model;" vertex="1" parent="1">
+            <mxGeometry x="3390" y="630" width="500" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_module&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ schema_sync_paused(): Iterator[None]&lt;br/&gt;&lt;/p&gt;" link="../model_node.py" id="graph--module">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="240" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_RecordedList&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ owner: &amp;#x27;ModelNode&amp;#x27;&lt;br/&gt;+ kind: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(owner: &amp;#x27;ModelNode&amp;#x27;, kind: str): None&lt;br/&gt;+ holds(item: object): bool&lt;br/&gt;+ names(): frozenset[str]&lt;br/&gt;- __getstate__(): dict&lt;br/&gt;- _changed(): None&lt;br/&gt;+ append(held: ModelNode): None&lt;br/&gt;+ extend(incoming: Iterable[ModelNode]): None&lt;br/&gt;+ insert(index: int, held: ModelNode): None&lt;br/&gt;+ pop(index: int): ModelNode&lt;br/&gt;+ remove(held: ModelNode): None&lt;br/&gt;- __iadd__(incoming: Iterable[ModelNode]): &amp;#x27;_RecordedList&amp;#x27;&lt;br/&gt;+ clear(): None&lt;br/&gt;- __delitem__(index: int | slice): None&lt;br/&gt;- __setitem__(index: int | slice, held: ModelNode | Iterable[ModelNode]): None&lt;br/&gt;+ refill(incoming: Iterable[ModelNode]): None&lt;br/&gt;- _record(held: ModelNode): None&lt;br/&gt;- _drop(held: ModelNode): None&lt;br/&gt;&lt;/p&gt;" link="../model_node.py" id="graph--recordedlist">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="3860" y="60" width="460" height="350" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelChildren&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ owner: ModelNode&lt;br/&gt;+ kind: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _record(child: ModelNode): None&lt;br/&gt;+ reconcile(sources: Iterable[ModelNode], load: Callable[[ModelNode], ModelNode]): None&lt;br/&gt;- _match(source: ModelNode, place: int, consumed: set[int]): ModelNode | None&lt;br/&gt;+ ModelChildren(owner: ModelNode, kind: str)&lt;br/&gt;+ append(item): None&lt;br/&gt;+ extend(items: Iterable): None&lt;br/&gt;+ insert(index: int, item): None&lt;br/&gt;+ pop(index: int): None&lt;br/&gt;+ refill(incoming: Iterable): None&lt;br/&gt;&lt;/p&gt;" link="graph-model.md#modelchildren--list" id="graph--modelchildren">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="3130" y="900" width="500" height="222" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelReferences&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ display: Display&lt;br/&gt;+ owner: ModelNode&lt;br/&gt;+ kind: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(owner: &amp;#x27;ModelNode&amp;#x27;, kind: str, display: Display): None&lt;br/&gt;- _record(target: ModelNode): None&lt;br/&gt;+ record_all(): None&lt;br/&gt;+ append(item): None&lt;br/&gt;+ extend(items: Iterable): None&lt;br/&gt;+ insert(index: int, item): None&lt;br/&gt;+ pop(index: int): None&lt;br/&gt;+ refill(incoming: Iterable): None&lt;br/&gt;&lt;/p&gt;" link="graph-model.md#modelreferences--list" id="graph--modelreferences">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="2630" y="900" width="380" height="222" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelWithoutPractice&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ model_class: type&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(model_class: type): None&lt;br/&gt;&lt;/p&gt;" link="../model_node.py" id="graph--modelwithoutpractice">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="900" y="60" width="220" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelDetached&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ model: &amp;#x27;ModelNode&amp;#x27;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(model: &amp;#x27;ModelNode&amp;#x27;): None&lt;br/&gt;&lt;/p&gt;" link="../model_node.py" id="graph--modeldetached">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="1180" y="60" width="220" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_SyncedOnceBuilt&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __call__(): ModelNode&lt;br/&gt;&lt;/p&gt;" link="../model_node.py" id="graph--syncedoncebuilt">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="1460" y="60" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ModelNode&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ practice_class: ClassVar[type | None]&lt;br/&gt;+ practice_kind: type&lt;br/&gt;+ sequential_order: int&lt;br/&gt;+ graph: Graph&lt;br/&gt;+ has_source_file: bool&lt;br/&gt;+ node: &amp;#x27;ModelNode&amp;#x27;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(name: str, sequential_order: int, graph: Optional[Graph]): None&lt;br/&gt;- _finish_building(): None&lt;br/&gt;+ semantic_type(): str&lt;br/&gt;- _keeps_list(listed: ModelChildren | ModelReferences): None&lt;br/&gt;+ attach(child: ModelNode, kind: str): None&lt;br/&gt;- _record_child_edge(child: &amp;#x27;ModelNode&amp;#x27;, kind: str): None&lt;br/&gt;- _place_in_tree(): tuple[Node | None, list[Node]]&lt;br/&gt;- _is_top_of_tree(asked: bool): bool&lt;br/&gt;+ join(practice: PracticeGuidance): None&lt;br/&gt;- _record_held_edges(): None&lt;br/&gt;- _move_to(practice: PracticeGuidance): None&lt;br/&gt;+ subtree(): list[&amp;#x27;ModelNode&amp;#x27;]&lt;br/&gt;- __setattr__(name: str, assigned: object): None&lt;br/&gt;+ batch_schema_sync(): Iterator[None]&lt;br/&gt;- _sync_schema_edges(): None&lt;br/&gt;+ finish_building(): None&lt;br/&gt;+ keeps_list(listed: ModelChildren | ModelReferences): None&lt;br/&gt;+ written_lines(): list[str]&lt;br/&gt;&lt;/p&gt;" link="graph-model.md#modelnode--node" id="graph--modelnode">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="380" y="60" width="440" height="430" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;_module&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- _replaced(start: int, end: int, added: int): Callable[[int], int]&lt;br/&gt;- _block_moved(start: int, end: int, target: int): Callable[[int], int]&lt;br/&gt;&lt;/p&gt;" link="../node_lines.py" id="graph--module-37">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="1720" y="60" width="420" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;NodeLines&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ text: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;- __init__(node: Node, texts: FileTexts): None&lt;br/&gt;+ renamed(old: str, new: str): bool&lt;br/&gt;+ write_over(lines: list[str]): None&lt;br/&gt;+ take_out(): None&lt;br/&gt;+ put_after(above: NodeLines | None, lines: list[str]): None&lt;br/&gt;+ rewrite_file(text: str): None&lt;br/&gt;+ move_before(other: NodeLines): None&lt;br/&gt;- _move_block(start: int, end: int, target: int, block: list[str]): None&lt;br/&gt;- _replace(start: int, end: int, lines: list[str]): None&lt;br/&gt;- _write(lines: list[str], line_after: Callable[[int], int]): None&lt;br/&gt;- _moved(line_after: Callable[[int], int]): None&lt;br/&gt;- _move_source(node: Node, line_after: Callable[[int], int]): None&lt;br/&gt;- _place_moved(place: list, line_after: Callable[[int], int]): list&lt;br/&gt;&lt;/p&gt;" link="../node_lines.py" id="graph--nodelines">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#666666;module=graph;" vertex="1" parent="1">
+            <mxGeometry x="4500" y="60" width="420" height="270" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="2" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="markdown--examplenodelines" target="graph--nodelines" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4710" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="3" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="markdown--incrementnodelines" target="graph--nodelines" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4710" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="markdown--outlinenodelines" target="graph--nodelines" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4710" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="5" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="markdown--scenarionodelines" target="graph--nodelines" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4710" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="6" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--storynode" target="graph--modelnode" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="7" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--codeheld" target="model--storynode" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2250" y="1440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--example" target="model--storynode" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2250" y="1440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="9" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--increment" target="model--storynode" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2250" y="1440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="10" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--step" target="model--codeheld" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4410" y="1706" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="11" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--background" target="model--codeheld" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4410" y="1706" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="12" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--scenario" target="model--codeheld" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4410" y="1706" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="13" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--story" target="model--codeheld" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4410" y="1706" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="14" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--epic" target="model--codeheld" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4410" y="1706" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="15" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--storymap" target="model--storynode" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2250" y="1440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="16" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="model--numberedchildren" target="graph--modelchildren" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3380" y="1152" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="17" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--modelchildren" target="graph--recordedlist" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4090" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="18" value="" style="edgeStyle=none;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=block;endSize=16;endFill=0;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="graph--modelreferences" target="graph--recordedlist" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4090" y="440" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

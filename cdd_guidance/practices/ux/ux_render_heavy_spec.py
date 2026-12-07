@@ -27,8 +27,8 @@ _RENDER = "cdd_guidance.actions.render.render:Render"
 _SESSIONS = "space.session.sessions:Sessions"
 _CALL_SECONDS = 120
 _MOCKUP = "bookshop/buy-a-book.html"
-_STORY_LINK = "[Add Book To Cart](../story_tests/shop/fill_cart_story.test.md#story-add-book-to-cart)"
-_SCENARIO_LINK = "[Add Book To Cart › Add one book](../story_tests/shop/fill_cart_story.test.md#scenario-add-one-book)"
+_STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
+_SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
 
 
 def mockup_page() -> str:

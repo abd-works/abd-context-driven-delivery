@@ -135,6 +135,10 @@ The Files app shows the practice filters and then every file, both along the top
 *When* a file outside the repository is asked for <!-- id:st-vzv3a0 -->  
 *Then* the board says ../secrets.txt is not a file in this repository <!-- id:st-f5piuk -->
 
+#### Scenario: Open the files beside the chat, never in it <!-- id:sc-kw3q8a -->
+
+Moved (2026-11-14) to `story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md`, Open Stage Files From Chat Bar.
+
 ## Story: Open Session Files From Details <!-- id:st-0wkqcv -->
 
 The latest handoff opening from the details is Display Latest Handoff's (`close_and_hand_off_ticket_sessions_story.test.md`), so it is not repeated here.

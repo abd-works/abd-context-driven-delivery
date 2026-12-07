@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ToolsetReference, names_alike
 from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
-from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
 from harness.installation.ide_layout import IdeLayout

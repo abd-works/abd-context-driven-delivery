@@ -142,14 +142,13 @@ def overlap(first: tuple, second: tuple) -> bool:
     return x1 < x2 + w2 and x2 < x1 + w1 and y1 < y2 + h2 and y2 < y1 + h1
 
 
-_STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
-_STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
-_SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
-_VIEW_BOOK = f"[View Book & Cover]({_STORY_FILE}#story-view-book--cover)"
-_PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
-_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
-_UPDATE_RANK = "[Update Ability Rank](story_tests/play/update_ability_rank_story.test.md#story-update-ability-rank)"
+_STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
+_SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
+_STEP_LINK = "[Add Book To Cart › Add one book › the Customer adds 2 copies](#shop/add-book-to-cart/add-one-book/step-1)"
+_VIEW_BOOK = "[View Book & Cover](#shop/view-book-cover)"
+_PAY_FOR_ORDER = "[Pay For Order](#shop/pay-for-order)"
+_SECOND_BOOK = "[Add Book To Cart › Add a second book](#shop/add-book-to-cart/add-a-second-book)"
+_UPDATE_RANK = "[Update Ability Rank](#play/update-ability-rank)"
 
 
 def served_by(node) -> tuple[list[str], list[str], list[str]]:

@@ -10,7 +10,7 @@ place: the file it is read from is its place, and each node sits on the line of 
 Reading a slice restores those nodes and edges onto the graph, after the practices its edges point into, and records
 each edge back the way the UX reading links it (``shownOn``, ``runBy``, ``domainTerms``), so the graph holds what it
 holds when the map is read from any other format. Each ``showsSteps`` edge is written with where its step is (its
-identity and its place in its scenario), so an edge whose step was reworded or moved since is matched again and re-linked
+path, its scenario's and its place there), so an edge whose step was reworded since is matched again and re-linked
 on the next read; an edge nothing matches is kept under its old id, stale, and one to a step of a deleted story is
 dropped, each named for whoever writes or renders the map (*SliceLinks*)."""
 
@@ -107,7 +107,7 @@ class UxGraphSlice:
 
     @staticmethod
     def _addressed(edge) -> dict:
-        """edge as the slice writes it: a ``showsSteps`` edge with the identity its step carries (*step_address*)."""
+        """edge as the slice writes it: a ``showsSteps`` edge with its step's path (*step_address*)."""
         record = edge.saved.record
         if edge.type.kind == "showsSteps":
             record["facts"] = {**record.get("facts", {}), **step_address(edge.child)}

@@ -213,13 +213,13 @@ const RENAMED = 'Tag Ticket Session › Tag a ticket › 2 Then the card shows t
 
 /**
  * The story tree Python writes beside the runs from the knowledge graph: one scenario with a Given and a Then, and the
- * test runs the graph holds, each result under its key with the identity of the step it tested (`tested`).
+ * test runs the graph holds, each result under its key with the path of the step it tested (`tested`).
  */
 function storyTree(root: string, tested: Record<string, Record<string, string>>): void {
-  const step = (identity: string, text: string, line: number) => ({ identity, keyword: text.split(' ')[0], text, place: `${SCENARIOS}:${line}`, links: [] });
-  const scenario = { identity: 'sc-000002', name: 'Tag a ticket', place: `${SCENARIOS}:5`, steps: [step('gi-000003', 'Given the ticket has no tags', 7), step('th-000004', 'Then the card shows the tag billing', 8)] };
-  const runs = Object.entries(tested).map(([name, results]) => ({ name, report: '', accepted: false, results: Object.entries(results).map(([key, identity]) => ({ key, step: identity })) }));
-  const subEpic = { folder: 'manage-work/maintain-tickets', identity: 'ep-000005', name: 'Maintain Tickets', epic: { identity: 'ep-000006', name: 'Manage Work' }, place: 'story-map.md:2', stories: [{ identity: 'st-000001', name: 'Tag Ticket Session', place: 'story-map.md:3', scenarios: [scenario] }], runs };
+  const step = (path: string, text: string, line: number) => ({ path, keyword: text.split(' ')[0], text, place: `${SCENARIOS}:${line}`, links: [] });
+  const scenario = { path: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket', name: 'Tag a ticket', place: `${SCENARIOS}:5`, steps: [step('manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-1', 'Given the ticket has no tags', 7), step('manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-2', 'Then the card shows the tag billing', 8)] };
+  const runs = Object.entries(tested).map(([name, results]) => ({ name, report: '', accepted: false, results: Object.entries(results).map(([key, path]) => ({ key, step: path })) }));
+  const subEpic = { folder: 'manage-work/maintain-tickets', path: 'manage-work/maintain-tickets', name: 'Maintain Tickets', epic: { path: 'manage-work', name: 'Manage Work' }, place: 'story-map.md:2', stories: [{ path: 'manage-work/maintain-tickets/tag-ticket-session', name: 'Tag Ticket Session', place: 'story-map.md:3', scenarios: [scenario] }], runs };
   writeFileSync(path.join(root, 'story-tree.json'), JSON.stringify({ sub_epics: [subEpic] }));
 }
 
@@ -235,28 +235,28 @@ describe('a run whose results the knowledge graph links to the steps they tested
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'review-'));
     subEpicDir = path.join(root, 'manage-work', 'maintain-tickets');
-    storyTree(root, { 'run-1': { [GIVEN.key]: 'gi-000003', [THEN.key]: 'th-000004' }, 'run-2': { [GIVEN.key]: 'gi-000003', [RENAMED]: 'th-000004' } });
+    storyTree(root, { 'run-1': { [GIVEN.key]: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-1', [THEN.key]: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-2' }, 'run-2': { [GIVEN.key]: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-1', [RENAMED]: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-2' } });
   });
 
-  it('should keep on each step the identity of the step its result tested', () => {
+  it('should keep on each step the path of the step its result tested', () => {
     const ours = ran('run-1');
     ours.placeSteps();
-    expect(ours.steps.map(row => row.identity)).toEqual(['gi-000003', 'th-000004']);
+    expect(ours.steps.map(row => row.path)).toEqual(['manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-1', 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-2']);
   });
 
-  it('should leave a step whose result the graph links to no step without an identity', () => {
-    storyTree(root, { 'run-1': { [GIVEN.key]: 'gi-000003', [THEN.key]: '' } });
+  it('should leave a step whose result the graph links to no step without a path', () => {
+    storyTree(root, { 'run-1': { [GIVEN.key]: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-1', [THEN.key]: '' } });
     const ours = ran('run-1');
     ours.placeSteps();
-    expect(ours.steps[1].identity).toBeUndefined();
+    expect(ours.steps[1].path).toBeUndefined();
   });
 
-  it('should keep the identity it ran as once the graph links its result elsewhere', () => {
+  it('should keep the path it ran as once the graph links its result elsewhere', () => {
     const ours = ran('run-1');
     ours.placeSteps();
-    storyTree(root, { 'run-1': { [GIVEN.key]: 'gi-000003', [THEN.key]: '' } });
+    storyTree(root, { 'run-1': { [GIVEN.key]: 'manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-1', [THEN.key]: '' } });
     ours.placeSteps();
-    expect(ours.steps[1].identity).toBe('th-000004');
+    expect(ours.steps[1].path).toBe('manage-work/maintain-tickets/tag-ticket-session/tag-a-ticket/step-2');
   });
 
   describe('with a step renamed since the accepted run', () => {

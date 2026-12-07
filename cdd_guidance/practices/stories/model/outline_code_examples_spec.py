@@ -9,8 +9,9 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.stories.model.story_map_files import source_at
 
 
-# The identity Apply Voucher carries on the map and in its story test, which joins the two.
-_STORY_IDENTITY = "st-aplvch"
+# The shared story file of the epic Choose Lines, in that epic's folder under story_tests, which joins its Apply Voucher
+# to the map's by path.
+_SHARED_FILE = "tests/story_tests/choose-lines/choose_lines.story.shared.ts"
 
 
 def _written_in_code(*names: str) -> Scenario:
@@ -27,7 +28,6 @@ def _story_with_outline(identity: str) -> tuple:
     outline.steps = [Step("the Customer applies {voucher}", StepType.WHEN, 1)]
     outline.examples["ALL10"] = {"example": "ALL10"}
     story = Story("Apply Voucher", 1)
-    story.identity = _STORY_IDENTITY
     story.scenarios = [outline]
     epic = Epic("Choose Lines", 1)
     epic.stories.append(story)
@@ -38,7 +38,6 @@ def _story_with_outline(identity: str) -> tuple:
 
 def _read_story(scenario_name: str, identity: str) -> Story:
     read = Story("Apply Voucher", 1)
-    read.identity = _STORY_IDENTITY
     read.scenarios = [_written_in_code("draftCart")]
     read.scenarios[0].name, read.scenarios[0].identity = scenario_name, identity
     return read
@@ -53,33 +52,26 @@ with description("a markdown scenario taking the code of its story test") as sel
         outline.take_code_of(_written_in_code("draftCart", "seedPlanCatalog", "familyOfThree"), "choose_lines.story.shared.ts")
         expect(list(outline.examples)).to(equal(["ALL10", "CART10", "TRAVEL25"]))
 
-    with it("should merge the story test's outline, named with its row placeholder, into the markdown outline carrying its identity"):
+    with it("should merge the story test's outline, named with its row placeholder, into the markdown outline of its name"):
         story, story_map = _story_with_outline("sc-4k2p9x")
-        read = _read_story("Apply a voucher to one line: ${row.example}", "sc-4k2p9x")
-        StoryTestScenarios(story_map).take([read], "choose_lines.story.shared.ts")
+        read = _read_story("Apply a voucher to one line: ${row.example}", "")
+        StoryTestScenarios(story_map).take([read], _SHARED_FILE)
         expect([(scenario.name, list(scenario.examples), scenario.code_file) for scenario in story.scenarios]).to(equal([
-            ("Apply a voucher to one line", ["ALL10"], "choose_lines.story.shared.ts")]))
+            ("Apply a voucher to one line", ["ALL10"], _SHARED_FILE)]))
 
-    with it("should merge a story test's scenario into the markdown scenario carrying its identity, whatever the code names it"):
-        story, story_map = _story_with_outline("sc-4k2p9x")
-        read = _read_story("Vouchers renamed in code", "sc-4k2p9x")
-        StoryTestScenarios(story_map).take([read], "choose_lines.story.shared.ts")
-        expect([(scenario.name, scenario.code_file) for scenario in story.scenarios]).to(equal([
-            ("Apply a voucher to one line", "choose_lines.story.shared.ts")]))
-
-    with it("should keep a story test's scenario of the same name apart when it carries another identity"):
+    with it("should merge a story test's scenario of the same name into the markdown scenario, whatever identity either carries"):
         story, story_map = _story_with_outline("sc-4k2p9x")
         read = _read_story("Apply a voucher to one line", "sc-7m3q8w")
-        StoryTestScenarios(story_map).take([read], "choose_lines.story.shared.ts")
-        expect([(scenario.name, scenario.identity) for scenario in story.scenarios]).to(equal([
-            ("Apply a voucher to one line", "sc-4k2p9x"), ("Apply a voucher to one line", "sc-7m3q8w")]))
+        StoryTestScenarios(story_map).take([read], _SHARED_FILE)
+        expect([(scenario.name, scenario.code_file) for scenario in story.scenarios]).to(equal([
+            ("Apply a voucher to one line", _SHARED_FILE)]))
 
-    with it("should keep a story test's scenario of the same name apart when it carries no identity"):
+    with it("should keep a story test's scenario of another name apart, as a scenario of its own"):
         story, story_map = _story_with_outline("sc-4k2p9x")
-        read = _read_story("Apply a voucher to one line", "")
-        StoryTestScenarios(story_map).take([read], "choose_lines.story.shared.ts")
+        read = _read_story("Vouchers renamed in code", "sc-4k2p9x")
+        StoryTestScenarios(story_map).take([read], _SHARED_FILE)
         expect([scenario.source.file for scenario in story.scenarios]).to(equal([
-            "tests/story_tests/apply_voucher_story.test.md", "choose_lines.story.shared.ts"]))
+            "tests/story_tests/apply_voucher_story.test.md", _SHARED_FILE]))
 
     with it("should give each markdown step the code of the story test's step at its place, whatever words either says"):
         scenario = Scenario("Pay for the cart")
