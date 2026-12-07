@@ -273,9 +273,11 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     def rename(self, name: str) -> "StoryMap":
         """Rename this node of its story map, save the map, and return it. The name is saved as plain text
         (``plain_name``), as the map's files read it back: only the heading of each file that writes it is written
-        (``OpenedStoryMap.save_renamed``)."""
+        (``OpenedStoryMap.save_renamed``). Each link from another practice's file to a path the rename changed is
+        rewritten to the new path (*LinksFollowed*)."""
+        followed = self.story_map.opened.links_followed()
         self.name = plain_name(name)
-        return self.story_map.opened.save_renamed(self)
+        return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
 
     @mcp
     @agent_tool
@@ -289,25 +291,31 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     @agent_tool
     def move_before(self, other: "StoryNode") -> "StoryMap":
         """Move this node to just before other, a node of its own kind on the same story map, under other's parent; save
-        the map and return it. A node of another kind is refused with StoryMapEditRefused."""
+        the map and return it. A node of another kind is refused with StoryMapEditRefused. Each link from another
+        practice's file to a path the move changed, such as a step's place, is rewritten to the new path
+        (*LinksFollowed*)."""
         target = self.story_map.part_with(other.read_path)
         if target.semantic_type() != self.semantic_type():
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
         if target is not self and self._holds(target):
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is under {self.name}, so {self.name} cannot go before it")
+        followed = self.story_map.opened.links_followed()
         self.leave()
         siblings = target.parent.holding(target)
         siblings.insert(siblings.index(target), self)
         _renumber(siblings)
-        return self.story_map.opened.save_moved(self, target)
+        return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target))
 
     @mcp
     @agent_tool
     def remove(self) -> "StoryMap":
-        """Take this node, and everything under it, off its story map; save the map and return it."""
+        """Take this node, and everything under it, off its story map; save the map and return it. Each link from
+        another practice's file to a path the removal changed, such as the place of a step after it, is rewritten to
+        the new path (*LinksFollowed*); a link to the node removed is left, and the next read reports it."""
         story_map = self.story_map
+        followed = story_map.opened.links_followed()
         self.leave()
-        return story_map.opened.save_removed(self)
+        return followed.saved_with(lambda: story_map.opened.save_removed(self))
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
@@ -1394,17 +1402,19 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
     def move_under(self, parent: "Epic") -> "StoryMap":
         """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
-        refused with StoryMapEditRefused."""
+        refused with StoryMapEditRefused. Each link from another practice's file to a path the move changed is rewritten
+        to the new path (*LinksFollowed*)."""
         holder = self.story_map.part_with(parent.read_path)
         if not isinstance(holder, Epic):
             raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
         if self._holds(holder):
             raise StoryMapEditRefused(self, "move_under", f"{holder.name} is under {self.name}, so {self.name} cannot go under it")
+        followed = self.story_map.opened.links_followed()
         self.leave()
         siblings = holder.holding(self)
         siblings.append(self)
         _renumber(siblings)
-        return self.story_map.opened.save_moved_under(self, holder)
+        return followed.saved_with(lambda: self.story_map.opened.save_moved_under(self, holder))
 
     @property
     def is_sub_epic(self) -> bool:

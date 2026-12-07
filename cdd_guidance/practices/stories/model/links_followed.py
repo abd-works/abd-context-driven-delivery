@@ -1,0 +1,127 @@
+"""LinksFollowed. A rename or a move of a story map's node changes its path, and the path of every node under it, and a
+step moved or removed changes the place, and so the path, of the steps after it. A link from another practice's file,
+such as a UX map's ``[Pay For Cart › Pay by card](#shop/pay-for-cart/pay-by-card)``, names a node by its path alone,
+so the edit rewrites each link to a path it changed in the same change, never leaving it to be mended by hand."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+    from space.session.session import Session
+
+    from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
+
+# A link's target, as every format writes a link to a node: ``](#`` and the node's path, then ``)``.
+_LINK_TARGET = re.compile(r"\]\(#(?P<path>[^)\s#]+)\)")
+
+
+class LinksFollowed:
+    """The path each written part of a story map is at before an edit, read from the session's knowledge graph and from
+    the map as it was shown; once the edit is made on the map, the path each is then at (``moves``), and the save that
+    writes the edit (``saved_with``) rewrites each link that names one of the paths it changed.
+
+    A part's path on the graph can start above the map that writes it, as a scenarios file's story is under the epics
+    its folders under ``story_tests`` name, so the new path keeps the levels above the map and takes the rest from the
+    edited map."""
+
+    def __init__(self, story_map: "StoryMap", session: Optional["Session"]) -> None:
+        self._story_map = story_map
+        self._session = session
+        self._schema = self._stories_nodes.root.schema if session is not None else None
+        self._before: List[Tuple["StoryNode", str, int]] = [self._held_at(part) for part in story_map.written_parts if part.read_path]
+
+    @property
+    def _stories_nodes(self):
+        return self._session.graph.practices.of(self._story_map.practice_class).reading.in_graph
+
+    def _held_at(self, part: "StoryNode") -> Tuple["StoryNode", str, int]:
+        """part, its path on the graph, and how many levels of its path on the edited map lie above the map's own
+        levels on the graph; none when the graph's path does not end the way the map's does."""
+        on_graph = part.read_path.split("/")
+        on_map = part.path_by(self._schema).split("/") if self._schema is not None else []
+        shared = 0
+        while shared < min(len(on_graph), len(on_map)) and on_graph[-1 - shared] == on_map[-1 - shared]:
+            shared += 1
+        return part, part.read_path, len(on_map) - shared
+
+    def moves(self) -> Dict[str, str]:
+        """The new path of each part whose path the edit changed, by its old path; a part the edit removed has none."""
+        held = {id(part) for part in self._story_map.written_parts}
+        moved: Dict[str, str] = {}
+        for part, old, above in self._before:
+            if id(part) not in held:
+                continue
+            new = self._now_at(part, old, above)
+            if new and new != old:
+                moved[old] = new
+        return moved
+
+    def _now_at(self, part: "StoryNode", old: str, above: int) -> str:
+        """The path part is at on the edited map, under the levels above the map its old path started with."""
+        on_map = part.path_by(self._schema).split("/")
+        before_on_map = len(old.split("/")) - (len(on_map) - above)
+        if before_on_map < 0:
+            return ""
+        return "/".join([*old.split("/")[:before_on_map], *on_map[above:]])
+
+    def saved_with(self, save: Callable[[], "StoryMap"]) -> "StoryMap":
+        """Save the edit (save), then rewrite each link, in each file of another practice whose nodes the graph linked
+        to a node the edit moved, to name the node's new path; answer what save answered. A map opened from no file
+        has no graph, and is saved, or refused, as save says."""
+        if self._session is None:
+            return save()
+        moved = self.moves()
+        files = self._files_linking(moved)
+        saved = save()
+        rewritten = [path for path in files if self._rewritten(path, moved)]
+        if rewritten:
+            self._session.session_graph.read_again(rewritten)
+        return saved
+
+    def _files_linking(self, moved: Dict[str, str]) -> List[Path]:
+        """Each file another practice read a node from that links a node at a path in moved, or under one: a practice
+        linking a Stories node records the edge back from it (a step ``runBy`` the control that runs it), so the Stories
+        edges leaving the node name every such node."""
+        nodes = self._stories_nodes
+        files: Dict[Path, None] = {}
+        for edge in nodes.edge_index.of():
+            other = edge.child
+            if other.practice is None or other.practice is nodes.root.practice:
+                continue
+            if _followed(edge.parent.path, moved) != edge.parent.path:
+                for file in _files_of(other):
+                    files[file] = None
+        return list(files)
+
+    def _rewritten(self, path: Path, moved: Dict[str, str]) -> bool:
+        """Write path again with each link to a path in moved naming its new path, through the text the graph keeps of
+        the file; whether it held such a link."""
+        texts = self._session.graph.file_texts
+        text = "".join(texts.of(path))
+        changed = _LINK_TARGET.sub(lambda link: f"](#{_followed(link.group('path'), moved)})", text)
+        if changed == text:
+            return False
+        texts.write(path, changed.splitlines(keepends=True))
+        return True
+
+
+def _files_of(node: "Node") -> List[Path]:
+    """The file node is read from, and each other file that writes it, under its practice's source root."""
+    if node.source is None:
+        return []
+    root = Path(node.practice.reading.in_graph.source_root)
+    return [(root / place.file).resolve() for place in [node.source, *node.other_places] if place.file]
+
+
+def _followed(path: str, moved: Dict[str, str]) -> str:
+    """The path a link to path names once the nodes in moved are at their new paths: its own new path, else, for a node
+    under a moved node that the map edited does not write, such as a scenario under a story renamed on the story map,
+    the moved node's new path with path's levels below it; path itself when nothing above it moved."""
+    if path in moved:
+        return moved[path]
+    above = max((old for old in moved if path.startswith(f"{old}/")), key=len, default="")
+    return f"{moved[above]}{path[len(above):]}" if above else path

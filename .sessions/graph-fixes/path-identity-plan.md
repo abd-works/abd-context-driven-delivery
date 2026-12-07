@@ -158,3 +158,13 @@ tools rewriting every reference in the same change.
 under two sub-epics refused on show, a renamed story or sub-epic not renamed in its scenarios file, and
 `saved_graph_spec` counting an unchanged node's edges as changed — no longer fail: card 2's commits after the merge
 (4cb9e514c, 46c3491f8, 19040dd71) find nodes by path. Stories model and graph unit specs: 1950 pass.
+
+**Card 3c done (2026-12-07, d168a4180 and the commit after it):** UX screen links, the story explorer's rows and the
+design canvas's kept positions name a node by its path (`[key](#path)`, `id:<path>`, an And step nested under the
+step it continues, `.../step-1/step-1`); the published `graph.js` carries each Stories node's path, so a comment on a
+reworded step is matched by it; the LERN canvas fixtures and the Story Demo JavaScript play stories and scenarios by
+path (`// id:<path>` in a Story Demo module). A rename, move or removal through the Stories tools rewrites every link
+from another practice's file to a path it changed, a node under a moved node included (`LinksFollowed`,
+`links_followed_spec`): it finds the files by the Stories node's edges to other practices' nodes before the save,
+rewrites each `](#old)` in the text the graph keeps, and reads those files again. Test results in `results.json` are
+not on the graph and are not rewritten by a move.

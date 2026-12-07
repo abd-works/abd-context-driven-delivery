@@ -19,6 +19,7 @@ from harness.markdown.format import Format
 from harness.markdown.identity_mark import IdentityMark
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
+from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
@@ -310,6 +311,11 @@ class OpenedStoryMap:
         folder = self._path.parent
         candidates = [folder / STORY_TESTS_FOLDER, *([folder.parent / STORY_TESTS_FOLDER] if folder.name == CONTEXT_FOLDER else [])]
         return next((each for each in candidates if each.is_dir()), None)
+
+    def links_followed(self) -> LinksFollowed:
+        """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
+        practice's file to a path the edit changed (*LinksFollowed*)."""
+        return LinksFollowed(self._story_map, self._session)
 
     def save_renamed(self, part: StoryNode) -> StoryMap:
         """Save the rename of part, made on the map last shown, by writing its new name in the heading of each markdown
@@ -1188,6 +1194,10 @@ class UnopenedStoryMap:
 
     def shown(self) -> StoryMap:
         return self._story_map
+
+    def links_followed(self) -> LinksFollowed:
+        """No graph reads a map opened from no file, so no link to it is followed: its save is refused."""
+        return LinksFollowed(self._story_map, None)
 
     @property
     def identities_on_graph(self) -> dict[tuple, str]:
