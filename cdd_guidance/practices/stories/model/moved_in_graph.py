@@ -168,6 +168,24 @@ class MovedInGraph:
         self._nodes.root.tree.rebuild()
         return True
 
+    def delivered(self, story: Node, increment: Node, delivers: bool) -> bool:
+        """Make story delivered by increment and by no other increment, or, when not delivers, no longer delivered by
+        increment, on the increments' ``stories`` relations, as the thin slice's bullets were written; the relation is
+        taken."""
+        self._nodes.edge_index.drop(lambda edge: edge.kind == "stories" and edge.child is story and (delivers or edge.parent is increment))
+        if delivers:
+            self._nodes.graph.edges.relate("stories", increment, story)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def increment_moved(self, moved: Node, before: Node) -> bool:
+        """Put the increment moved just before the increment before among the map's increments, as its lines were moved
+        in the thin slice; whether the graph held both as increments of the map."""
+        if not self._nodes.edge_index.move_before("increments", moved, before):
+            return False
+        self._nodes.root.tree.rebuild()
+        return True
+
     def renamed(self, names: dict[str, str]) -> bool:
         """Make the rename of each node carrying an identity in names, as the files written for it now name it: every
         node of that identity, read from any file (the map, a story's scenarios file, the thin slice), called by its new

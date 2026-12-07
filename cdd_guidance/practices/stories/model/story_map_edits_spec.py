@@ -888,13 +888,17 @@ with description("a story map edited through its tools") as self:
                 self.project = _sliced_project()
                 self.written = self.project.text(MAP_FILE)
                 story = self.project.named("Open Story UI Side Panel From Chat Bar")
-                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")):
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.project.call("increment.add_story", **self.project.named("Maybe Later"), story=story)
                     self.moved = self.project.text(THIN_SLICE_FILE)
                     self.back = self.project.call("increment.add_story", **self.project.named("Integrate Practice Content Editor Apps"), story=story)
 
             with it("should write the story's line under the increment it was dropped on, taking it from the one that delivered it"):
                 expect(_changed(THIN_SLICE, self.moved)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], ["- *Open Story UI Side Panel From Chat Bar*"])))
+
+            # Card d18804959547: an increment edit is taken onto the knowledge graph's nodes.
+            with it("should take each drop onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should write the thin slice as it was once the story is back"):
                 expect(self.project.text(THIN_SLICE_FILE)).to(equal(THIN_SLICE))
@@ -908,11 +912,17 @@ with description("a story map edited through its tools") as self:
         with context("with a story taken out of its increment"):
             with before.all:
                 self.project = _sliced_project()
-                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")):
-                    self.project.call("increment.remove_story", **self.project.named("Maybe Later"), story=self.project.named("Trace Story Through Artifacts"))
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.shown = self.project.call("increment.remove_story", **self.project.named("Maybe Later"), story=self.project.named("Trace Story Through Artifacts"))
 
             with it("should take only that story's line out of thin-slice.md"):
                 expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Trace Story Through Artifacts*"], [])))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should answer the map with the increment delivering no story"):
+                expect(self.shown["increments"][2]["stories"]).to(equal([]))
 
         # Card 37b1f6022747: the Story UI drags an increment before another. The move writes only the increments' lines in
         # the thin slice, each heading numbered again in order, never the whole map and thin slice.
@@ -922,8 +932,11 @@ with description("a story map edited through its tools") as self:
                 self.project.call("story-map.give_identities", file=MAP_FILE)
                 moved, other = self.project.named("Maybe Later"), self.project.named("Integrate Practice Content Editor Apps")
                 self.written = self.project.text(MAP_FILE)
-                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")):
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.moved = self.project.call("increment.move_before", **moved, other=other)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should answer the map with the increment before the other"):
                 expect([increment["name"] for increment in self.moved["increments"]]).to(equal(["Built Today", "Maybe Later", "Integrate Practice Content Editor Apps"]))
