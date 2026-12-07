@@ -50,7 +50,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": true,
+      "enabled": false,
       "root": "harness/graph",
       "fidelities": {
         "modules": {
@@ -127,7 +127,7 @@
     }
   },
   "guidance": {
-    "version": 40,
+    "version": 41,
     "stages": [
       "discovery"
     ]
