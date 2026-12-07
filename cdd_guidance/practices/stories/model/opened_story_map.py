@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.node_filter import Filter
 from harness.graph.saved_graph import minted_identity
+from harness.installation.json_file import JsonFile
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.markdown.format import Format
 from harness.markdown.identity_mark import IdentityMark
@@ -75,32 +76,48 @@ class UnsavedIdentities:
     """The identities given to the parts of each story file that carried none when it was shown, kept until an edit
     saves them in the file: showing a map only reads it, and a part shown again is given the identity it was shown with
     before, so the Story UI and an agent name it by that identity in the edit that saves it. A part is found by its kind,
-    the names of the parts above it and itself, and how many parts so named come before it."""
+    the names of the parts above it and itself, and how many parts so named come before it. They are kept in the cdd
+    home's ``unsaved-identities.json``, so a server restarted by a repin gives the identities a page already shows."""
 
-    def __init__(self) -> None:
+    def __init__(self, home: Path | None = None) -> None:
         self._guard = threading.Lock()
-        self._given: dict[Path, dict[tuple, str]] = {}
+        self._home = home
 
     def give(self, path: Path, parts: list[StoryNode]) -> bool:
         """Give each of parts that carries no identity the one it was given when the file at path was shown before, or
         one minted for it now; whether any part was given one."""
         given = False
-        seen: dict[tuple, int] = {}
+        seen: dict[str, int] = {}
         with self._guard:
-            remembered = self._given.setdefault(path, {})
+            kept = self._kept()
+            remembered = kept.setdefault(str(path), {})
             for part in parts:
-                place = (part.semantic_type(), *_names_down_to(part))
+                place = "/".join((part.semantic_type(), *_names_down_to(part)))
                 seen[place] = seen.get(place, 0) + 1
                 if part.identity:
                     continue
-                part.identity = remembered.setdefault((*place, seen[place]), minted_identity(part.semantic_type()))
+                part.identity = remembered.setdefault(f"{place}#{seen[place]}", minted_identity(part.semantic_type()))
                 given = True
+            if given:
+                self._file().write(kept)
         return given
 
     def forget(self, path: Path) -> None:
         """Drop the identities given to the file at path, once a save wrote them in it."""
         with self._guard:
-            self._given.pop(path, None)
+            kept = self._kept()
+            if kept.pop(str(path), None) is not None:
+                self._file().write(kept)
+
+    def _kept(self) -> dict[str, dict[str, str]]:
+        file = self._file()
+        return file.read() if file.exists() else {}
+
+    def _file(self) -> JsonFile:
+        # Imported here: the cdd home module reaches the installer, which the practices' models are imported by.
+        from harness.mcp.cdd_home import CddHome
+
+        return JsonFile((self._home or CddHome().folder) / "unsaved-identities.json")
 
 
 def _names_down_to(part: StoryNode) -> list[str]:
