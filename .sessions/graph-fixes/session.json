@@ -11,7 +11,8 @@
         "story_map": {
           "formats": [
             "drawio",
-            "whiteboard"
+            "whiteboard",
+            "markdown"
           ]
         },
         "scenarios": {
@@ -130,7 +131,7 @@
     }
   },
   "guidance": {
-    "version": 21,
+    "version": 23,
     "stages": [
       "discovery"
     ]
