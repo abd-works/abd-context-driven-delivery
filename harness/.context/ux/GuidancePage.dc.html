@@ -69,10 +69,7 @@ button{font:inherit;cursor:pointer}
 <div style="{{pane.titleStyle}}">
 <span style="{{pane.dotStyle}}"></span>
 <span style="font-weight: 600; flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pane.title}}</span>
-<button type="button" title="Make this pane the parent" onClick="{{pane.makeParent}}" style="{{pane.parentStyle}}">◆ Parent</button>
-<sc-if value="{{pane.canSync}}" hint-placeholder-val="{{true}}">
-<button type="button" title="Follow the parent" onClick="{{pane.sync}}" style="{{pane.syncStyle}}">{{pane.syncLabel}}</button>
-</sc-if>
+<button type="button" title="{{pane.linkTip}}" onClick="{{pane.link}}" onDoubleClick="{{pane.makeParent}}" style="{{pane.linkStyle}}">{{pane.linkLabel}}</button>
 <button type="button" title="Stack on the pane before it, or put it back beside the others" onClick="{{pane.stack}}" style="{{pane.buttonStyle}}">⧉</button>
 <button type="button" title="Move left" onClick="{{pane.left}}" style="{{pane.buttonStyle}}">◀</button>
 <button type="button" title="Move right" onClick="{{pane.right}}" style="{{pane.buttonStyle}}">▶</button>
@@ -309,8 +306,15 @@ class Component extends DCLogic {
         syncLabel: p.synced ? '⇄ sync on' : '⇄ sync off',
         syncStyle: btn + (p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
         buttonStyle: btn,
-        makeParent: () => this.makeParent(p.kind),
-        sync: () => this.update(p.kind, { synced: !p.synced, shown: p.synced ? s.selection : p.shown }, p.title + ' sync ' + (p.synced ? 'off' : 'on')),
+        makeParent: () => (p.parent ? null : this.makeParent(p.kind)),
+        // one button: a double-click makes the pane the parent; a click on the parent makes it follow again,
+        // and a click on any other pane turns its sync on or off
+        link: () => (p.parent
+          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
+          : this.update(p.kind, { synced: !p.synced, shown: p.synced ? s.selection : p.shown }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
+        linkLabel: p.parent ? '◆ parent' : p.synced ? '⇄ sync on' : '⇄ sync off',
+        linkTip: p.parent ? 'Parent: click to make it follow again' : (p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to make it the parent',
+        linkStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
         stack: () => this.stack(p.kind),
         left: () => this.move(p.kind, -1),
         right: () => this.move(p.kind, 1),
