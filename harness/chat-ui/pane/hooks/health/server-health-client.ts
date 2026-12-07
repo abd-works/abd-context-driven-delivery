@@ -186,7 +186,9 @@ async function recordAnswer($: EngineInterface, answer: Answer): Promise<void> {
   const tools = await $.tool.list()
   const toolCount = tools.filter(tool => tool.name.startsWith(TOOL_PREFIX)).length
   const isBusy = answer.connection === 'busy'
-  await update($, serverHealth, held => ({ ...answer, report: isBusy ? held.report : answer.report, toolCount, attempt: 0 }))
+  // Only a server that names its commit is compared with the bar's, so the bar reads its own commit only then.
+  const chatBarCommit = (answer.report as { served_commit?: string } | null)?.served_commit ? await loadedCommit($) : ''
+  await update($, serverHealth, held => ({ ...answer, report: isBusy ? held.report : answer.report, toolCount, attempt: 0, chatBarCommit }))
   if (isBusy) refreshHealthSoon($)
   await toastNewFailures($, new ServerHealthClient(answer.report))
   await toastMissedSteps($, new ServerHealthClient(answer.report))
@@ -209,6 +211,22 @@ async function toastMissedSteps($: EngineInterface, health: ServerHealthClient):
   if (fresh.length === 0) return
   for (const step of fresh) $.ui.toast(`The scheduled e2e review found a screen no test caught: ${step.slice(step.indexOf(' ') + 1)}`)
   await update($, toastedRuns, held => ({ ...held, missedSteps: [...(held.missedSteps ?? []), ...fresh].slice(-TOASTED_MISSED_KEPT) }))
+}
+
+// The commit this chat bar's code was published from, as install.json named it when the bar first read it. A repin writes
+// a new install.json while the chat keeps running the code it loaded, so the commit is read once and kept for as long as
+// this code is loaded: /reload-plugins loads the new code, which reads the new commit.
+let publishedCommit: Promise<string> | null = null
+
+function loadedCommit($: EngineInterface): Promise<string> {
+  publishedCommit ??= readPublishedCommit($)
+  return publishedCommit
+}
+
+async function readPublishedCommit($: EngineInterface): Promise<string> {
+  const published = `${$.plugin.root}/install.json`
+  if (!(await $.fs.exists(published))) return ''
+  return (JSON.parse(await $.fs.read(published)) as { commit?: string }).commit ?? ''
 }
 
 // The cdd home publishes this mod with the command that installs for a chat's folder: the served checkout's install

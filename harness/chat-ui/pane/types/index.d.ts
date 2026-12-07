@@ -8,6 +8,8 @@ export type ServerHealthJson = {
   toolCount: number
   problem: string | null
   attempt: number
+  // The commit this chat bar's code was published from, read once as it loaded; empty when it was published with none.
+  chatBarCommit?: string
 }
 
 export type HealthViewJson = { areDetailsOpen: boolean }

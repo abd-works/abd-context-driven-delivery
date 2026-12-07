@@ -1,6 +1,7 @@
 """A pin builds the commit into a folder of its own and swaps the lane to it only when every toolset there imports, in a
 separate Python, from real code: this checkout's harness, copied into a throwaway repository. The lane's home is a
 throwaway folder, and the server is a double that records a restart, so no real lane or server is touched."""
+import json
 import shutil
 import sys
 import tempfile
@@ -52,6 +53,10 @@ with description("a lane pinned to a commit") as self:
 
     with it("should name the commit it pinned"):
         expect(self.answer).to(contain(f"pinned {self.good_commit[:12]}"))
+
+    with it("should publish the chat bar naming the commit it was published from"):
+        published = json.loads((self.home.marketplace.plugin("cdd-board").folder / "install.json").read_text(encoding="utf-8"))
+        expect(published["commit"]).to(equal(self.good_commit))
 
     with context("with a later commit holding a toolset that does not import"):
         with before.all:

@@ -1,5 +1,5 @@
 import type { AppOpeningJson, HealthViewJson, InstallJson, ServerHealthJson } from '../../types'
-import { appLineOf, colourOf, detailsOf, headlineOf, installLineOf, partsOf, tooltipOf, type Part } from './server-health-wording'
+import { appLineOf, colourOf, detailsOf, headlineOf, installLineOf, outOfStepOf, partsOf, tooltipOf, type Part } from './server-health-wording'
 import type { EngineInterface } from 'claude-code'
 
 import { BRAND } from '../shared/brand'
@@ -97,13 +97,14 @@ function ButtonsView(elements: ElementTable, { health, view, install, actions }:
   )
 }
 
-// What is wrong, in one line: Disconnected, Tools missing, Busy, Connecting or Reconnecting, and nothing while connected.
+// What is wrong, in one line: Disconnected, Tools missing, Busy, Connecting or Reconnecting; while connected, Out of step
+// when the chat bar's code and the server's come from different commits, and otherwise nothing.
 function HeadlineView({ Box, Text }: ElementTable, health: ServerHealthJson) {
   const { title, detail } = headlineOf(health)
   if (!title) return null
   return (
     <Box flexDirection="row" gap={1}>
-      <Text weight="semibold" color={LOOKS[health.connection].color}>{title}</Text>
+      <Text weight="semibold" color={outOfStepOf(health) ? BRAND.warning : LOOKS[health.connection].color}>{title}</Text>
       {detail ? <Text color={BRAND.text}>{detail}</Text> : null}
     </Box>
   )
@@ -121,7 +122,7 @@ function ExpandedView(elements: ElementTable, band: Band) {
   const { Box } = elements
   const { health, view, install } = band
   const look = LOOKS[health.connection]
-  if (health.connection === 'connected' && !installLineOf(install) && !appLineOf(band.opening)) return null
+  if (health.connection === 'connected' && !outOfStepOf(health) && !installLineOf(install) && !appLineOf(band.opening)) return null
   return (
     <Box
       key="card-health"

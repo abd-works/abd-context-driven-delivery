@@ -329,10 +329,10 @@ export async function restartServer($: EngineInterface): Promise<void> {
 }
 
 // What Fix on a board that did not answer sends: the chat bar reads the board from the cdd MCP server, which runs a
-// pinned copy of CDD, so most of these failures are a server or install older than the CDD checkout.
+// build of one commit of CDD, so most of these failures are a server or install older than the CDD checkout.
 export const BOARD_PROBLEM_STEPS = [
-  'Context: the chat bar reads the session board from the cdd MCP server. That server runs a pinned copy of the CDD '
-    + 'repository at ~/.cdd/runtime, and ~/.cdd/runtime.json names its commit. This chat reaches it through its cdd entry '
+  'Context: the chat bar reads the session board from the cdd MCP server. That server runs a build of one commit of the CDD '
+    + 'repository at ~/.cdd/runtime-<commit>, and ~/.cdd/runtime.json names it and its commit. This chat reaches it through its cdd entry '
     + '(.mcp.json and ~/.claude.json), whose header helper names the chat\'s project and Claude Code process. Read '
     + 'harness/mcp/.context/module-context.md and harness/installation/.context/module-context.md in the CDD checkout first.',
   'Check versions: in the CDD checkout, git fetch, then compare the commit in ~/.cdd/runtime.json with HEAD of the '
