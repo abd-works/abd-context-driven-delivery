@@ -37,6 +37,25 @@ interface NodeTools {
   moveBefore(other: NodeReference): Edit
 }
 
+// An epic, sub-epic or story whose add is still saving: where the page shows it, under the epic carrying parent (the
+// map's top for null) and ahead of the node carrying before, else last, and the identity the page shows it with.
+export type Adding = { parent: string | null; kind: 'epic' | 'story'; name: string; before?: string; identity: string }
+
+// nodes with a node shown for each of adding, ahead of the node it was added before, else last; made by made.
+function placed<Sent extends { identity: string }>(nodes: Sent[], adding: Adding[], made: (added: Adding) => Sent): Sent[] {
+  return adding.reduce((shown, added) => {
+    const at = shown.findIndex(each => each.identity === added.before)
+    return at < 0 ? [...shown, made(added)] : [...shown.slice(0, at), made(added), ...shown.slice(at)]
+  }, nodes)
+}
+
+const addedNode = (added: Adding, file: string) => ({ node_id: added.identity, name: added.name, type: '', identity: added.identity, source: null, type_label: '', practice: 'stories', file, description_text: '' })
+
+// The epics with each epic being added under parent shown among them, as the data a saved epic is sent with.
+export function withAdding(epics: EpicData[], adding: Adding[], file: string): EpicData[] {
+  return placed(epics, adding, added => ({ ...addedNode(added, file), type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }))
+}
+
 // A node is added last under its parent; one asked for before another is then moved before it. created reads the
 // node added from the map the addition answered, and moved is that node's own tools.
 export async function addedBefore(map: StoryMapClient, addition: Edit, created: (answered: StoryMapData) => NodeReference | undefined, before: StoryNodeOnPage | undefined, moved: (added: NodeReference) => NodeTools): Answer {
@@ -129,7 +148,9 @@ export class EpicOnPage extends StoryNodeOnPage {
   // The epic with the epics and stories under it that no save is removing.
   static of(map: StoryMapClient, epic: EpicData, depth = 0): EpicOnPage {
     const shown = <Sent extends { identity: string }>(nodes: Sent[]) => nodes.filter(each => !map.isRemoving(each.identity))
-    return new EpicOnPage(map, epic, shown(epic.epics).map(nested => EpicOnPage.of(map, nested, depth + 1)), shown(epic.stories).map(story => StoryOnPage.of(map, story)), depth)
+    const epics = withAdding(shown(epic.epics), map.addingUnder(epic.identity, 'epic'), epic.file)
+    const stories = placed(shown(epic.stories), map.addingUnder(epic.identity, 'story'), (added): StoryData => ({ ...addedNode(added, epic.file), type: 'Story', scenarios: [], story_type: 'user', acceptance_tests: [] }))
+    return new EpicOnPage(map, epic, epics.map(nested => EpicOnPage.of(map, nested, depth + 1)), stories.map(story => StoryOnPage.of(map, story)), depth)
   }
 
   protected get kind(): string {
@@ -165,12 +186,12 @@ export class EpicOnPage extends StoryNodeOnPage {
 
   // A new sub-epic, placed before the sub-epic before names, else last.
   newSubEpic(name: string, before?: EpicOnPage): Answer {
-    return addedBefore(this.map, this.tools.newEpic(name), answered => epicIn(answered.epics, this.id)?.epics.at(-1), before, added => EpicClientGenerated.named(this.map.api, added.file, added.identity))
+    return this.map.added({ parent: this.id, kind: 'epic', name, before: before?.id }, () => addedBefore(this.map, this.tools.newEpic(name), answered => epicIn(answered.epics, this.id)?.epics.at(-1), before, added => EpicClientGenerated.named(this.map.api, added.file, added.identity)))
   }
 
   // A new story of this epic's own, placed before the story before names, else last.
   newStory(name: string, before?: StoryOnPage): Answer {
-    return addedBefore(this.map, this.tools.newStory(name), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.identity))
+    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id }, () => addedBefore(this.map, this.tools.newStory(name), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.identity)))
   }
 
   // Every story the epic holds, its own and those of every epic nested under it, which opening the epic opens.

@@ -1398,3 +1398,48 @@ describe('a node deleted on the page', () => {
     })
   })
 })
+
+// Card 359712e8a55f: a node added on the page shows where it was added the moment it is made, as a dropped node shows
+// where it was dropped, and goes again only when its save is refused.
+describe('a node added on the page that is still saving', () => {
+  function savingUntilAnswered(answer: unknown) {
+    let answerNow: () => void = () => {}
+    const answered = new Promise<void>(resolve => { answerNow = resolve })
+    const send = async (): Promise<Response> => {
+      await answered
+      return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+    }
+    return { send, answerNow }
+  }
+  const savingClient = (answer: unknown) => {
+    const server = savingUntilAnswered(answer)
+    return { server, client: new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW) }
+  }
+
+  it('should show a new story before its save answers, ahead of the story it was added ahead of', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    const row = rowsOf(client)[0]!
+    void row.newStory('New Story', row.stories[1])
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'New Story', 'Trace Story Through Artifacts'])
+  })
+
+  it('should show a new sub-epic last under its epic before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+    expect(rowsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar', 'New Sub-Epic'])
+  })
+
+  it('should show a new epic last before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.addEpic('New Epic')
+    expect(client.epicsOnPage.map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'New Epic'])
+  })
+
+  it('should no longer show the new story once its save is refused', async () => {
+    const { server, client } = savingClient(null)
+    const saved = rowsOf(client)[0]!.newStory('New Story')
+    server.answerNow()
+    await saved
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
+  })
+})

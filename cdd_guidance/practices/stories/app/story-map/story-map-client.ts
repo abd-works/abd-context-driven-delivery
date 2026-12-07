@@ -3,7 +3,7 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { EpicOnPage, IncrementOnPage, addedBefore, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { EpicOnPage, IncrementOnPage, addedBefore, withAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
 
 type Edit = Promise<StoryMapData | null>
 
@@ -19,6 +19,9 @@ export class StoryMapClient extends StoryMapClientGenerated {
   private readonly delivering = new Map<string, string | null>()
   // The identity of each node a Delete's save is removing, shown off the page until the save answers.
   private readonly removing = new Set<string>()
+  // Each epic, sub-epic or story an add's save is making, shown where it was added until the save answers.
+  private readonly adding: Adding[] = []
+  private addedSoFar = 0
 
   // The increment a story is shown in while a drop's save runs: its identity, null for none, undefined for a story
   // no save is moving.
@@ -54,6 +57,25 @@ export class StoryMapClient extends StoryMapClientGenerated {
       return await this.answerTo(edit)
     } finally {
       this.removing.delete(identity)
+      this.made = null
+    }
+  }
+
+  // The epics or the stories being added under the epic carrying parent, or at the top of the map for null.
+  addingUnder(parent: string | null, kind: Adding['kind']): Adding[] {
+    return this.adding.filter(each => each.parent === parent && each.kind === kind)
+  }
+
+  // A node added, shown where it was added until save answers; a failed save takes it off again. The node shown
+  // carries an identity of the page's own until the map answered names the one its file gives it.
+  async added(added: Omit<Adding, 'identity'>, save: () => Answer): Answer {
+    const shown: Adding = { ...added, identity: `adding-${++this.addedSoFar}` }
+    this.adding.push(shown)
+    this.made = null
+    try {
+      return await save()
+    } finally {
+      this.adding.splice(this.adding.indexOf(shown), 1)
       this.made = null
     }
   }
@@ -98,7 +120,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
 
   // A new epic, placed before the epic before names, else last.
   addEpic(name: string, before?: EpicOnPage): Answer {
-    return addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1), before, added => EpicClientGenerated.named(this.api, added.file, added.identity))
+    return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1), before, added => EpicClientGenerated.named(this.api, added.file, added.identity)))
   }
 
   addIncrement(name: string): Answer {
@@ -124,7 +146,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
   private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
     const state = this.toJSON()
     if (this.made?.state !== state) {
-      const shown = state.epics.filter(epic => !this.isRemoving(epic.identity))
+      const shown = withAdding(state.epics.filter(epic => !this.isRemoving(epic.identity)), this.addingUnder(null, 'epic'), state.file)
       this.made = { state, epics: shown.map(epic => EpicOnPage.of(this, epic)), increments: state.increments.map(increment => new IncrementOnPage(this, increment)) }
     }
     return this.made
