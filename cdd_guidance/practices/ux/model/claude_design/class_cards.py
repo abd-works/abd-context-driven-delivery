@@ -2,15 +2,14 @@
 linked domain term (``++[cart](../domain/domain-model.md#cart-entity)++``), keeping the term the link writes, and each
 class that owns an operation the step ``invokes``, so a class the code calls without a linked term shows too. A card
 holds the class's language (its ``description`` fact) apart from its members (the class's ``participants``, or the
-members a DDD building block ``owns``), gathered by the concept node of the class that ``groups`` each, and the other
-classes it depends on
-or associates with, so a reader opens an associated class from inside the box as from a step. The explorer shows the
+members a DDD building block ``owns``), gathered by the concept node of the class that ``groups`` each; a member links
+the class its own type edge (``hasType``, ``returnType``) names, so a reader opens that class from inside the box as
+from a step, and never a class its words only say. The explorer shows the
 card in a class box docked below the story explorer when a reader clicks the term in a step."""
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
@@ -24,8 +23,12 @@ MEMBER_EDGES = ("participants", "owns")
 # The edge a class records to each of its concepts, and the edge a concept records to each member that serves it.
 CONCEPT_EDGE = "concepts"
 GROUPED_EDGE = "groups"
-# The edges a class records to the other classes it works with, whose cards its box links.
+# The edges a class records to the other classes it works with, whose cards open from its box.
 ASSOCIATION_EDGES = ("dependsOn", "associates")
+# The edges a member records to the class its type names: a property's type, an operation's return type.
+MEMBER_TYPE_EDGES = ("hasType", "returnType")
+# The edges a step or an example records to the members it uses: an operation it calls, a property it reads.
+USED_EDGES = ("invokes", "retrievedUsing")
 # A member written in a markdown model shows the lines set in under it as part of it; a member in code shows its line.
 _MARKDOWN = ".md"
 _TAB_AS_SPACES = "    "
@@ -34,24 +37,17 @@ _TAB_AS_SPACES = "    "
 @dataclass(frozen=True)
 class ClassCard:
     """A class as the explorer's class box shows it: its name with « » around its stereotypes; its language, its
-    definition and the terms it owns; its members, one section for each concept they serve, each member's line (``x``)
-    with the lines set in under it (``d``); and each other class it names, by each spelling its text writes, with the
-    key of that class's card."""
+    definition and the terms it owns; its members, one section for each concept they serve, each member's node id
+    (``id``), its line (``x``) with the lines set in under it (``d``), and each class its own type edges name, by the
+    class's name with the key of that class's card (``l``)."""
 
     title: str
     language: str
     sections: List[Dict[str, object]]
-    links: Dict[str, str] = field(default_factory=dict)
 
     def shown(self) -> Dict[str, object]:
         """The card as the explorer's data holds it."""
-        return {"title": self.title, "language": self.language, "sections": self.sections, "links": dict(self.links)}
-
-    @property
-    def text(self) -> str:
-        """Its language and every member's lines, where the other classes it names are found."""
-        members = [f"{member['x']}\n{member['d']}" for section in self.sections for member in section["m"]]
-        return "\n".join([self.language, *members])
+        return {"title": self.title, "language": self.language, "sections": self.sections}
 
 
 class ClassCards:
@@ -92,10 +88,18 @@ class ClassCards:
         another opens each step's own class, and a word a step says with no link opens none."""
         return [[term, self.key_of(named)] for term, named in self._terms_of(step)]
 
+    def used_by(self, node: Node) -> List[str]:
+        """The node ids of the members node's own edges reach: each operation a step ``invokes`` and each property a step
+        or an example is ``retrievedUsing``, once each, in the order its edges keep them; a box filtered to its scope
+        shows these, never a member found by its name in a step's words."""
+        if self._graph is None or node.practice is None:
+            return []
+        reached = [edge.child.node_id for kind in USED_EDGES for edge in self._graph.edges.from_parent(kind, node)]
+        return list(dict.fromkeys(reached))
+
     def shown(self) -> Dict[str, Dict[str, object]]:
         """Each card a term or a card opens, by its key, once, as the explorer's data holds them."""
-        cards = {key: self._card_of(node) for key, node in self._classes.items()}
-        return {key: self._linked(key, cards).shown() for key in sorted(cards)}
+        return {key: self._card_of(self._classes[key]).shown() for key in sorted(self._classes)}
 
     def _terms_of(self, step: Node) -> List[tuple]:
         """Each term step names a class by, with the class: each term its ``names`` edges keep, and the name of the class
@@ -120,32 +124,26 @@ class ClassCards:
         self._classes.setdefault(self.key_of(class_node), class_node)
 
     def _associated(self, class_node: Node) -> List[Node]:
-        return [edge.child for kind in ASSOCIATION_EDGES for edge in self._graph.edges.from_parent(kind, class_node)
-                if edge.child.type in edge.child.practice.reading.class_types]
+        """The classes class_node works with (its association edges) and the classes its members' types name."""
+        found = [edge.child for kind in ASSOCIATION_EDGES for edge in self._graph.edges.from_parent(kind, class_node)]
+        found += [typed for member in self._members(class_node) for typed in self._typed(member)]
+        return [other for other in found if other.type in other.practice.reading.class_types]
+
+    def _typed(self, member: Node) -> List[Node]:
+        """The classes member's own type edges name, each once, leaving out anything that is not a class."""
+        named = [edge.child for kind in MEMBER_TYPE_EDGES for edge in self._graph.edges.from_parent(kind, member)]
+        return list({id(other): other for other in named if other.type in other.practice.reading.class_types}.values())
 
     def _card_of(self, class_node: Node) -> ClassCard:
         stereotypes = "".join(f" «{stereotype}»" for stereotype in class_node.get_fact("stereotypes") or [])
         language = _shown(str(class_node.get_fact("description") or "").split("\n"))
         return ClassCard(f"{class_node.name}{stereotypes}", language, self._sections(class_node))
 
-    def _linked(self, key: str, cards: Dict[str, ClassCard]) -> ClassCard:
-        """The card of key, linking each class its class works with that has a card, in each spelling its text writes
-        the class's name, in any case, as a whole word."""
-        card = cards[key]
-        others = {other.name.casefold(): self.key_of(other) for other in self._associated(self._classes[key]) if self.key_of(other) in cards}
-        if not others:
-            return card
-        pattern = re.compile(r"(?<!\w)(" + "|".join(re.escape(name) for name in sorted(others, key=len, reverse=True)) + r")(?!\w)", re.IGNORECASE)
-        links = {found.group(1): others[found.group(1).casefold()] for found in pattern.finditer(card.text)}
-        return ClassCard(card.title, card.language, card.sections, links)
-
     def _sections(self, class_node: Node) -> List[Dict[str, object]]:
         """Its members in the order its source writes them, one section for each run of members that serve one
         concept the class's concept nodes group; members that serve none sit in a section with no name."""
         edges = self._graph.edges
-        members = [edge.child for kind in MEMBER_EDGES for edge in edges.from_parent(kind, class_node)
-                   if edge.child.type not in edge.child.practice.reading.class_types]
-        members.sort(key=lambda member: member.source.start_line if member.source is not None else 0)
+        members = self._members(class_node)
         serves = {id(grouped.child): edge.child.name for edge in edges.from_parent(CONCEPT_EDGE, class_node)
                   for grouped in edges.from_parent(GROUPED_EDGE, edge.child)}
         sections: List[Dict[str, object]] = []
@@ -156,15 +154,25 @@ class ClassCards:
             sections[-1]["m"].append(self._member(member))
         return sections
 
-    def _member(self, member: Node) -> Dict[str, str]:
-        """A member as the box shows it: the line its class card writes for it (its ``card_line`` fact), and, in a
-        markdown model, the calls and notes set in under it (``card_notes``); its name for a member that keeps no line."""
+    def _members(self, class_node: Node) -> List[Node]:
+        """The members class_node holds, in the order its source writes them."""
+        members = [edge.child for kind in MEMBER_EDGES for edge in self._graph.edges.from_parent(kind, class_node)
+                   if edge.child.type not in edge.child.practice.reading.class_types]
+        return sorted(members, key=lambda member: member.source.start_line if member.source is not None else 0)
+
+    def _member(self, member: Node) -> Dict[str, object]:
+        """A member as the box shows it: its node's id; the line its class card writes for it (its ``card_line``
+        fact), and, in a markdown model, the calls and notes set in under it (``card_notes``), its name for a member that
+        keeps no line; and each class its own type edges name, by the class's name with its card's key, which the box
+        links in its line. A class its line only says, with no edge of the member's naming it, is left unlinked."""
         line = member.get_fact("card_line")
-        if not line:
-            return {"x": member.name, "d": ""}
         written_in_markdown = member.source is not None and member.source.file.endswith(_MARKDOWN)
-        set_in = list(member.get_fact("card_notes") or []) if written_in_markdown else []
-        return {"x": _shown([str(line)]), "d": _shown(set_in)}
+        set_in = list(member.get_fact("card_notes") or []) if line and written_in_markdown else []
+        shown: Dict[str, object] = {"id": member.node_id, "x": _shown([str(line)]) if line else member.name, "d": _shown(set_in)}
+        links = [[typed.name, self.key_of(typed)] for typed in self._typed(member)]
+        if links:
+            shown["l"] = links
+        return shown
 
 
 def _shown(lines: List[str]) -> str:

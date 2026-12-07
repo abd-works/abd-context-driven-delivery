@@ -201,6 +201,7 @@ Found in exploratory testing (pike-07, 2026-12-05): after Reset the boxes still 
 |--------|------|
 | the pml-web chat's request (2026-12-01) | a filter toggle: when on, each class box shows only the data and operations the story or step clicked uses; when off, everything |
 | `cdd_guidance/practices/ux/model/claude_design/story_explorer_heavy_spec.py` | the filter on and off (observed) |
+| defect 8b, card 79c88855a67f (2026-12-06) | the 1.3.0 requirement that no link is made by matching names or words: the filter keeps the members the steps in scope invoke or read, the examples in scope read, and those typed by a class a heading of those examples links, from the graph's edges, never a member's name found in a step's words |
 
 #### Scenario: With the filter on, a class box shows only the members the picked step uses <!-- id:sc-eg5902 -->
 

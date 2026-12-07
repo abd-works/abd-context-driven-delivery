@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Dict, Iterable, List, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.modelled_areas import THROUGH_GIVENS_FACT
+from cdd_guidance.practices.stories.model.term_links import HEADINGS_FACT
 from cdd_guidance.practices.stories.model.story_map import Examples
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
 
@@ -23,7 +24,8 @@ _GROUP = "group"
 class ExampleTables:
     """The example rows of each class, by the key of its card, each row as the explorer holds it: its table's title
     (``t``), the class's name for a class's examples and the outline's for an outline's rows, the table's columns (``c``),
-    the row's values in them (``v``) and its name (``n``)."""
+    the row's values in them (``v``) and its name (``n``); and, from its example's own edges, the node ids of the members
+    it reads (``u``) and the keys of the classes a heading of its table links (``h``)."""
 
     def __init__(self, cards: ClassCards) -> None:
         """Rows of the examples that demonstrate the classes cards shows."""
@@ -60,7 +62,21 @@ class ExampleTables:
         key = self._cards.key_of(class_node)
         for example in self._demonstrating(class_node):
             columns, values = _cells(example.get_fact("row") or {})
-            self._add(key, example.node_id, _row(class_node.name, columns, values, plain_words(example.name)))
+            row = _row(class_node.name, columns, values, plain_words(example.name))
+            used = self._cards.used_by(example)
+            if used:
+                row["u"] = used
+            linked = self._heading_linked(example)
+            if linked:
+                row["h"] = linked
+            self._add(key, example.node_id, row)
+
+    def _heading_linked(self, example: Node) -> List[str]:
+        """The keys of the classes a heading of example's table links: each class it demonstrates whose
+        ``demonstratedThrough`` edge to it keeps the heading (``headings``)."""
+        demonstrated = [edge.child for edge in self._edges_of(example, "demonstrates")]
+        return list(dict.fromkeys(self._cards.key_of(named) for named in demonstrated
+                                  if any(edge.child is example and edge.facts.get(HEADINGS_FACT) for edge in self._edges_of(named, "demonstratedThrough"))))
 
     def _demonstrating(self, class_node: Node) -> List[Node]:
         """The examples that demonstrate class_node, leaving out an outline's own rows."""
