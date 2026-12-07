@@ -430,7 +430,7 @@ class FileComments:  # id:cl-knuqt0
         if lost is not None:
             raise FileCommentNoLongerOnItsLinesError(lost.anchor, lost.path)
         prompt = "\n\n".join([*(comment.prompt for comment in sending), f"session={self.session_file}"])
-        message = Chat.load(chat).mailbox.queue(self._held_session.sessions.fix_sending.kind, prompt).message
+        message = Chat.load(chat).mailbox.put(self._held_session.sessions.fix_sending.kind, prompt).message
         anchors = {comment.anchor for comment in sending}
         kept = [comment.sent_in(CommentSending(chat, message, files[comment.path].text if comment.path else "")) if comment.anchor in anchors else comment for comment in self._every]
         self._save(kept)

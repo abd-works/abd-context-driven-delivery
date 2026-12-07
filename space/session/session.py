@@ -163,7 +163,7 @@ class SessionFileTools:  # id:cl-8jhyft
         """Add path, a file named from the project, or its lines start_line to end_line, to the context of chat, a chat's id: a fill in its prompt box that goes with the person's next prompt, as Claude's own file viewer adds a file. The whole file goes as an @ mention of its path; lines go as the path and range with each line quoted. A chat that is not connected refuses it."""
         text = self.file(path).range(start_line, end_line).context if start_line else f"@{path} "
         added_to = Chat.load(chat)
-        added_to.mailbox.queue("fill", text)
+        added_to.mailbox.put("fill", text)
         return added_to
 
 

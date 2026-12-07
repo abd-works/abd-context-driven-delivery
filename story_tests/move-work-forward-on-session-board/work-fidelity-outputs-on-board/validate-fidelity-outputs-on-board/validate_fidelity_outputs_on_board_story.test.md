@@ -225,7 +225,7 @@ Board page: right-click the violation, CommentableView -> Add comment -> Comment
      -> FileComments.add_about(subject.anchor, subject.about, 'Rename it to Place Order')
      -> FileComments.send(subject.anchor, the ticket's chat)
         -> SubjectComment.prompt
-        -> Chat.mailbox.queue('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
+        -> Chat.mailbox.put('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
 ```
 
 *Then* the chat's prompt is filled with one message, for the person to edit and send, holding the comment Rename it to Place Order <!-- id:st-lyfrmu -->

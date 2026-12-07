@@ -18,7 +18,6 @@ from harness.installation.data_class import data_field, identity, language_adapt
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
 from harness.mcp.tool_calls import SLOW_CALLS, HeldCall
-from harness.process.claude_chat_process import OpenChats
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
@@ -52,6 +51,16 @@ SENDING_WAIT_SECONDS = 10
 # How long the chat may still be showing a command it took: its mod holds a taken command up to three seconds while a
 # turn runs before it confirms it, and checks in once a second. A taken command is resent only after this.
 SHOWING_SECONDS = 10
+# A message the chat refused, such as a fill its prompt box would not take because a turn had just started, waits
+# again and is delivered at the chat's first idle check-in this long after: a turn that runs keeps it waiting longer.
+REDELIVER_SECONDS = 5
+# How often a message may be refused before it fails, naming the last refusal: one refused this often will not show.
+MOST_REFUSALS = 3
+# Why a message not yet shown failed once its chat stopped checking in; it is still delivered if the chat comes back.
+GONE_REASON = (
+    f"the chat has gone: it has not checked in for {CHAT_GONE_SECONDS} seconds, as when it was closed; the message is "
+    "delivered if the chat checks in again"
+)
 # The board shows a chat's latest messages; older ones are not worth keeping.
 KEPT_MESSAGES = 20
 # The Claude app opens a new chat on a folder from this link, with its prompt filled in for the person to send.
@@ -76,6 +85,8 @@ class SentCommand(TypedDict, total=False):
     reason: str
     taken_at: float
     is_worked_on: bool
+    refusals: int
+    refused_at: float
 
 
 class ChatCheckIn(TypedDict, total=False):
@@ -282,14 +293,25 @@ class Chats:  # id:cl-entz5g
     @agent_tool
     @noSessionLog
     def list(self) -> list[Chat]:
-        """List the chats open in Claude Code whose cdd-board mod has checked in: each one's id, the title the app shows for it, and whether a turn is running."""
-        return [Chat(folder) for folder in self._open_folders()]
+        """List the live chats, those whose cdd-board mod has checked in within the last CHAT_GONE_SECONDS: each one's id, the title the app shows for it, whether a turn is running, and the folder it works in. A chat closed in the Claude app stops checking in and leaves the list, freeing any ticket it worked on, though the app may keep its process running."""
+        return [chat for chat in (Chat(folder) for folder in self._checked_in_lately()) if chat.is_connected]
 
-    def _open_folders(self) -> list[Path]:
-        """The folders of the open chats that have checked in. The folder keeps one for every chat that ever checked in,
-        and a chat the person archived or closed has no Claude Code process, so only the open ones are read (#137)."""
-        folders = (self._folder / chat for chat in OpenChats().ids())
-        return sorted(folder for folder in folders if (folder / STATE_FILE).is_file())
+    def _checked_in_lately(self) -> list[Path]:
+        """The folders of the chats whose state file was written within the time a chat may go without checking in.
+        The folder keeps one for every chat that ever checked in, thousands on a machine used for weeks, and a chat
+        checks in by writing its state, so the file's modified time rules out one long gone without reading it (#137)."""
+        if not self._folder.is_dir():
+            return []
+        since = time.time() - CHAT_GONE_SECONDS
+        with os.scandir(self._folder) as entries:
+            folders = sorted(Path(entry.path) for entry in entries if entry.is_dir())
+        return [folder for folder in folders if self._written_since(folder / STATE_FILE, since)]
+
+    def _written_since(self, state: Path, since: float) -> bool:
+        try:
+            return state.stat().st_mtime >= since
+        except FileNotFoundError:
+            return False
 
     @mcp
     @agent_tool
@@ -329,15 +351,15 @@ class Chat:  # id:cl-v9dlja
     @agent_tool
     @noSessionLog
     def send(self, kind: CommandKind, text: str) -> Chat:
-        """Send chat a command: a fill puts text in its prompt for the person to review, a submit sends it, a command runs a slash command, an open_file shows the file text names, a path from the project, in its chat bar's file viewer, a refresh has its chat bar read the board again, as after a page such as the Files app changed the session, and a failure shows a page's failure on its chat bar as the bar shows its own, text a JSON object with the failure and the context it happened in. A fill waits until the chat's turn has ended."""
-        self.mailbox.queue(kind, text)
+        """Put a message in chat's mailbox, whose receipt chat.messages then lists, so the sender follows it to shown or to the failure that names why: a fill puts text in its prompt for the person to review, a submit sends it, a command runs a slash command, an open_file shows the file text names, a path from the project, in its chat bar's file viewer, a refresh has its chat bar read the board again, as after a page such as the Files app changed the session, and a failure shows a page's failure on its chat bar as the bar shows its own, text a JSON object with the failure and the context it happened in. A fill waits until the chat's turn has ended, and a message the chat refuses, such as a fill its prompt box would not take as a turn started, waits again for the turn to end and fails only after MOST_REFUSALS refusals. A chat that is not live refuses it."""
+        self.mailbox.put(kind, text)
         return self
 
     @mcp
     @agent_tool
     @noSessionLog
     def messages(self) -> list[ChatMessage]:
-        """List the latest messages sent to chat, newest first: what each one said, when it was sent, whether it waits, was taken, was shown in the chat, or failed, and why it failed."""
+        """List the latest messages sent to chat, newest first, each the receipt its sender reads: what it said, when it was sent, whether it waits, was taken, was shown in the chat, or failed, and why: the chat refused it, the chat has gone while it was not yet shown, or the mailbox could not read it."""
         return self.mailbox.latest()
 
     @mcp
@@ -440,9 +462,9 @@ class ChatMailbox:
         self._chat = chat
         self._folder = folder
 
-    def queue(self, kind: CommandKind, text: str) -> ChatMessage:
-        """Queue a command for the chat, as ``chat.send`` does, and answer with the message it waits in, so the sender
-        can follow the message to done."""
+    def put(self, kind: CommandKind, text: str) -> ChatMessage:
+        """Put a message in the mailbox, as ``chat.send`` does, and answer its receipt, the message it waits in, so the
+        sender can follow it to done or to the failure that names why. A chat that is not live refuses it."""
         if not self._chat.is_connected:
             raise ChatNotConnectedError(self._chat.id)
         waiting = self._folder / WAITING
@@ -470,10 +492,20 @@ class ChatMailbox:
         taken = next((path for state in (TAKEN, WAITING) if (path := self._folder / state / f"{message}.json").is_file()), None)
         if taken is None:
             return
-        if not is_shown:
-            record = JsonFile(taken)
-            record.write({**record.read(), "reason": reason})
-        self._move(taken, SHOWN if is_shown else FAILED)
+        if is_shown:
+            self._move(taken, SHOWN)
+            return
+        self._refused(taken, reason)
+
+    # A refused message waits again, for the chat's first idle check-in REDELIVER_SECONDS on, so it is never typed into a
+    # prompt box a turn has taken; one refused MOST_REFUSALS times fails, with the reason of the last refusal.
+    def _refused(self, taken: Path, reason: str) -> None:
+        record = JsonFile(taken)
+        sent = record.read()
+        refusals = sent.get("refusals", 0) + 1
+        kept = {key: value for key, value in sent.items() if key != "taken_at"}
+        record.write({**kept, "reason": reason, "refusals": refusals, "refused_at": self._chat.clock()})
+        self._move(taken, FAILED if refusals >= MOST_REFUSALS else WAITING)
 
     def finish(self, message: str) -> None:
         """The chat has finished working on a message it showed."""
@@ -491,7 +523,7 @@ class ChatMailbox:
                 sent = record.read()
                 if state == TAKEN and self._chat.clock() - sent.get("taken_at", 0.0) < SHOWING_SECONDS:
                     raise ChatMessageMayBeShowing(self._chat.id, message)
-                record.write({key: value for key, value in sent.items() if key not in ("reason", "taken_at")})
+                record.write({key: value for key, value in sent.items() if key not in ("reason", "taken_at", "refusals", "refused_at")})
                 self._move(unshown, WAITING)
 
     def remove(self, message: str) -> None:
@@ -501,17 +533,27 @@ class ChatMailbox:
     # Oldest first. A taken command waits in the taken folder until the chat confirms it, so the board can show what the
     # chat never showed.
     def take_ready(self, is_busy: bool) -> list[ChatCommand]:
-        """The commands ready for the chat, moved to taken; a fill waits while a turn runs."""
+        """The commands ready for the chat, moved to taken; a fill waits while a turn runs, and so does a refused message,
+        until REDELIVER_SECONDS after its refusal. A message whose file does not read fails, so its receipt says why."""
         taken: list[ChatCommand] = []
         for path in self._sent_in(WAITING):
-            command = JsonFile(path).read()
-            if command["kind"] == "fill" and is_busy:
+            try:
+                command = JsonFile(path).read()
+            except JsonFileUnreadable:
+                self._move(path, FAILED)
+                continue
+            if self._waits(command, is_busy):
                 continue
             JsonFile(path).write({**command, "taken_at": self._chat.clock()})
             self._move(path, TAKEN)
             taken.append(ChatCommand(path.stem, command["kind"], command["text"]))
         self._forget_old_messages()
         return taken
+
+    def _waits(self, command: SentCommand, is_busy: bool) -> bool:
+        if "refused_at" in command:
+            return is_busy or self._chat.clock() - command["refused_at"] < REDELIVER_SECONDS
+        return command["kind"] == "fill" and is_busy
 
     # The mod finishes what it runs, but a mod that reloads mid-turn forgets it, so a shown message the chat has been busy
     # with is also done once the chat checks in idle.
@@ -546,7 +588,15 @@ class ChatMailbox:
             path.unlink()
 
     def _message(self, path: Path, state: MessageState) -> ChatMessage:
-        return ChatMessage(path.stem, JsonFile(path).read(), state)
+        """The message's receipt: as its file holds it, failed naming the file when the file does not read, and failed
+        because the chat has gone when it is not yet shown and the chat has stopped checking in."""
+        try:
+            sent: SentCommand = JsonFile(path).read()
+        except JsonFileUnreadable as unreadable:
+            return ChatMessage(path.stem, {"kind": "", "text": "", "reason": f"the mailbox could not read it: {unreadable}"}, FAILED)
+        if state in (WAITING, TAKEN) and not self._chat.is_connected:
+            return ChatMessage(path.stem, {**sent, "reason": GONE_REASON}, FAILED)
+        return ChatMessage(path.stem, sent, state)
 
 
 class ChatStateFile:

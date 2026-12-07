@@ -453,7 +453,7 @@ Board page: right-click checkout-flow's card, CommentableView -> Add comment -> 
   -> TicketComments.composingOn(subject).addAndSend('Split out the refunds')
      -> FileComments.add_about(subject.anchor, subject.about, 'Split out the refunds')
      -> FileComments.send(subject.anchor, the ticket's chat)
-        -> Chat.mailbox.queue('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
+        -> Chat.mailbox.put('fill', the comment's prompt and session=.sessions/checkout-flow/session.json)
 ```
 
 *Then* the chat's prompt is filled with one message, for the person to edit and send, holding the comment Split out the refunds <!-- id:st-4odciv -->
@@ -505,7 +505,7 @@ Board.show()
   <- working_chat: that chat's id
 TicketComments.send('ticket billing-report')
   -> TicketChat.sendComment(chat => FileComments.send('ticket billing-report', chat))
-     -> Chat.mailbox.queue('fill', the comment's prompt)
+     -> Chat.mailbox.put('fill', the comment's prompt)
 ```
 
 *Then* that chat's prompt is filled with one message holding the comment Split out the invoices <!-- id:st-5txar2 -->
@@ -523,7 +523,7 @@ Reported (2026-12-02): after a repin restarted the cdd server, an idle chat whos
 ```realization
 TicketComments.send('ticket checkout-flow')
   -> FileComments.send('ticket checkout-flow', the picked chat)
-     -> Chat.mailbox.queue('fill', the comment's prompt)
+     -> Chat.mailbox.put('fill', the comment's prompt)
         -> Chat.is_connected: checked in less than CHAT_GONE_SECONDS ago
 Chat.check_in()  (the chat's next check-in)
   <- the comment

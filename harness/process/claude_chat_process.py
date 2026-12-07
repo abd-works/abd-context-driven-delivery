@@ -142,33 +142,6 @@ def _session_record(session_file: Path, text: str) -> dict:
     return recorded if isinstance(recorded, dict) else {}
 
 
-class OpenChats:
-    """The chats open in Claude Code now: each one Claude Code records in its sessions folder whose process still runs.
-    A chat the person archived or closed has no process, so it is not among them, however recently it was used."""
-
-    def __init__(self, processes: _ProcessTree | None = None) -> None:
-        self._processes = processes or _ProcessTree()
-
-    def ids(self) -> set[str]:
-        """The session id of each open chat, which names its transcript and its cdd chat folder."""
-        sessions = claude_config_folder() / "sessions"
-        if not sessions.is_dir():
-            return set()
-        records = [record for record in (self._record_in(file) for file in sessions.glob("*.json")) if record]
-        running = self._processes.running({pid for pid, _ in records})
-        return {chat for pid, chat in records if pid in running}
-
-    def _record_in(self, session_file: Path) -> tuple[int, str] | None:
-        """The process id and session id session_file records; none for a file removed while it was read, or one that
-        names no chat. A record whose process has ended is left behind when Claude Code ends without removing it."""
-        try:
-            recorded = _session_record(session_file, session_file.read_text(encoding="utf-8"))
-        except OSError:
-            return None
-        pid, chat = recorded.get("pid"), recorded.get("sessionId")
-        return (pid, chat) if isinstance(pid, int) and isinstance(chat, str) and chat else None
-
-
 class _ProcessTree:
     """The parent of a running process, the executable it runs, and the process holding a loopback TCP port, read from
     the operating system."""
@@ -233,36 +206,6 @@ class _ProcessTree:
             if status != _ERROR_INSUFFICIENT_BUFFER:
                 return None
         return None
-
-    def running(self, pids: set[int]) -> set[int]:
-        """The ones of pids whose process is running, from one look at every process."""
-        if sys.platform != "win32":
-            return {pid for pid in pids if self._runs(pid)}
-        return pids & self._windows_every_pid()
-
-    def _windows_every_pid(self) -> set[int]:
-        kernel = self._toolhelp_kernel()
-        snapshot = kernel.CreateToolhelp32Snapshot(_SNAPSHOT_EVERY_PROCESS, 0)
-        try:
-            entry = _ProcessEntry()
-            entry.dwSize = ctypes.sizeof(entry)
-            pids = set()
-            found = kernel.Process32First(snapshot, ctypes.byref(entry))
-            while found:
-                pids.add(entry.th32ProcessID)
-                found = kernel.Process32Next(snapshot, ctypes.byref(entry))
-            return pids
-        finally:
-            kernel.CloseHandle(snapshot)
-
-    def _runs(self, pid: int) -> bool:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            return True
-        return True
 
     def runs_claude(self, pid: int) -> bool:
         """Whether pid runs Claude Code's own executable, ``claude`` or ``claude.exe``."""
