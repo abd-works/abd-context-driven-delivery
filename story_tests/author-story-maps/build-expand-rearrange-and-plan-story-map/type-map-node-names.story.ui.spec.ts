@@ -45,9 +45,11 @@ async function laneName(page: Page, selector: string, name: string): Promise<Loc
   return page.locator(`${selector} .node-label`).nth(values.indexOf(name))
 }
 
-// Double-click the name to edit it, put the cursor at its end, and type the words one key at a time, then Enter.
+// Double-click the name to edit it, put the cursor at its end, and type the words one key at a time, then Enter. The
+// name lets the pointer through to its card or lane until the double-click focuses it, so the whole card stays a drag
+// source: the double-click lands where a person's does, on the name as the page draws it, whatever takes the pointer.
 async function typeAtEnd(page: Page, field: Locator, words: string): Promise<void> {
-  await field.dblclick()
+  await field.dblclick({ force: true })
   await page.keyboard.press('End')
   await page.keyboard.type(words, { delay: KEY_DELAY_MILLISECONDS })
   await page.keyboard.press('Enter')

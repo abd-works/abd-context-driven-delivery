@@ -465,10 +465,11 @@ function focusNameFieldOnDoubleClick(doubleClick: React.MouseEvent<Element>) {
   selectWholeName(field);
 }
 
-/** An epic's and an increment's name is an input, which selects its own text; a story's name is a content-editable
- *  div, which has no select(), so its text is selected through the document's selection. */
+/** An epic's and a sub-epic's name is a text area and an increment's an input, each of which selects its own text; a
+ *  story's name is a content-editable div, which has no select(), so its text is selected through the document's
+ *  selection. A document selection put inside a text area leaves it focused but deaf to the keys typed into it. */
 function selectWholeName(field: HTMLElement) {
-  if (field instanceof HTMLInputElement) {
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
     field.select();
     return;
   }
