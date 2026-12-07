@@ -136,8 +136,8 @@ class ModelChildren(_RecordedList):
         matched child keeps what only this format knows about it, such as a card's position on a diagram."""
         consumed: set[int] = set()
         reconciled = []
-        for source in sources:
-            match = self._match(source, consumed)
+        for place, source in enumerate(sources):
+            match = self._match(source, place, consumed)
             if match is None:
                 match = load(source)
             else:
@@ -146,12 +146,14 @@ class ModelChildren(_RecordedList):
             reconciled.append(match)
         self.refill(reconciled)
 
-    def _match(self, source: ModelNode, consumed: set[int]) -> ModelNode | None:
-        free = [child for child in self if id(child) not in consumed]
-        return (
-            next((child for child in free if source.identity and child.identity == source.identity), None)
-            or next((child for child in free if child.sequential_order == source.sequential_order and not (child.identity and source.identity)), None)
-        )
+    def _match(self, source: ModelNode, place: int, consumed: set[int]) -> ModelNode | None:
+        """The child carrying source's identity; else the child at place in this list, source's place among the
+        sources, when the two do not both carry an identity."""
+        carrying = next((child for child in self if id(child) not in consumed and source.identity and child.identity == source.identity), None)
+        if carrying is not None:
+            return carrying
+        at = self[place] if place < len(self) else None
+        return at if at is not None and id(at) not in consumed and not (at.identity and source.identity) else None
 
 
 class ModelReferences(_RecordedList):
