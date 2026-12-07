@@ -5,11 +5,14 @@ it is written in (*CodeFile*), never to every node of that name."""
 from __future__ import annotations
 
 import keyword
+import posixpath
 import re
 from collections import Counter
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.schema_conformance import EXEMPT_FACT
+from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.clean_engineering.reading.code_file import (
     CREATED_IN_THE_CONSTRUCTOR,
@@ -31,8 +34,10 @@ if TYPE_CHECKING:
 _ABSTRACT_MARK = re.compile(r"@abstractmethod|^\s*(?:public\s+|protected\s+)?abstract\s", re.MULTILINE)
 _DOCSTRING = re.compile(r'(?s)\A\s*(?:"""|\'\'\').*?(?:"""|\'\'\')')
 _NO_BODY = {"", "...", "pass", "raise NotImplementedError", "raise NotImplementedError()"}
-# A call a model document writes under an operation, `Class.operation(...)` or `operation(...)` on the caller's own class.
-_MODEL_CALL = re.compile(r"^\s*(?:(?P<owner>[A-Za-z_$][\w$]*)\.)?(?P<member>[A-Za-z_$][\w$]*)\s*\(")
+# A call a model document writes under an operation: on another class, a link to that class's heading and then its
+# operation, `[Class](model.md#class).operation(...)`; on the caller's own class, `operation(...)`. A call that names a
+# class in plain words, `Class.operation(...)`, says by no link which class it means, and matches neither.
+_MODEL_CALL = re.compile(r"^\s*(?:\[[^\]]*\]\((?P<file>[^)#\s]*)#(?P<anchor>[^)\s]+)\)\.)?(?P<member>[A-Za-z_$][\w$]*)\s*\(")
 # The files a model document is written in: their operations have no body, only the calls written under them.
 _MODEL_DOCUMENT_SUFFIX = ".md"
 # An attribute a class's body assigns at its top level: `written = _NoWrittenFiles()`, `foam: str = 'thin'`, `foam: str`.
@@ -205,43 +210,30 @@ class CallLinks:
 
     def _link_model_calls(self) -> None:
         """Record an ``invokes`` edge from each operation a model document describes to each operation a call written
-        under it names: on the class the call names, else on the caller's own class; and a ``dependsOn`` edge from the
-        caller's class to each other class a call names. A model with no code behind it has no body to read, so the calls
-        it writes are the only way to tell which classes it uses."""
-        operations = self._operations_by_class()
-        classes: "dict[str, list[Node]]" = {}
-        for cls in self._reading.in_graph.nodes("OoadClass"):
-            classes.setdefault(cls.name, []).append(cls)
+        under it names: on the class whose heading the call links to, else on the caller's own class; and a ``dependsOn``
+        edge from the caller's class to each other class a call links to. A model with no code behind it has no body to
+        read, so the calls it writes are the only way to tell which classes it uses."""
+        headings = _ModelHeadings(self._reading)
         for caller in self._reading.in_graph.nodes("Operation"):
             if caller.source.file.endswith(_MODEL_DOCUMENT_SUFFIX):
                 for callee in getattr(caller, "callees", []):
-                    self._link_model_call(caller, callee, operations, classes)
+                    self._link_model_call(caller, callee, headings)
 
-    def _link_model_call(self, caller: "Node", callee: str, operations: "dict[tuple[str, str], list[Node]]", classes: "dict[str, list[Node]]") -> None:
-        """Join one call written under caller, `Class.operation(...)` or `operation(...)`, to the operations it names."""
+    def _link_model_call(self, caller: "Node", callee: str, headings: "_ModelHeadings") -> None:
+        """Join one call written under caller, `[Class](model.md#class).operation(...)` or `operation(...)`, to the
+        operation of that name its class owns."""
         written = _MODEL_CALL.match(callee)
         own_class = self._graph.edges.direct_parent(caller)
         if written is None or own_class is None:
             return
-        owner = written.group("owner") or own_class.name
-        for member in operations.get((owner, written.group("member")), []):
-            if member is not caller:
-                self._graph.edges.relate("invokes", caller, member)
-        if owner == own_class.name:
+        owner = headings.class_at(caller, written.group("file"), written.group("anchor")) if written.group("anchor") else own_class
+        if owner is None:
             return
-        for other in classes.get(owner, []):
-            self._graph.edges.relate("dependsOn", own_class, other, {REACHED_FACT: [LOOKED_UP_BY_NAME], THROUGH_FACT: [caller.name]})
-
-    def _operations_by_class(self) -> "dict[tuple[str, str], list[Node]]":
-        """Each operation the graph holds, by the name of the class that owns it and its own name."""
-        in_graph = self._reading.in_graph
-        operations = {id(node) for node in in_graph.nodes("Operation")}
-        found: "dict[tuple[str, str], list[Node]]" = {}
-        for cls in in_graph.nodes("OoadClass"):
-            for edge in self._graph.edges.from_parent("owns", cls):
-                if id(edge.child) in operations:
-                    found.setdefault((cls.name, edge.child.name), []).append(edge.child)
-        return found
+        for edge in self._graph.edges.from_parent("owns", owner):
+            if edge.child.type == "Operation" and edge.child.name == written.group("member") and edge.child is not caller:
+                self._graph.edges.relate("invokes", caller, edge.child)
+        if owner is not own_class:
+            self._graph.edges.relate("dependsOn", own_class, owner, {REACHED_FACT: [LOOKED_UP_BY_NAME], THROUGH_FACT: [caller.name]})
 
     def _depend(self, owner: "Node", caller: "Node", reach: "SpanReach") -> None:
         """Record that owner depends on each other class caller reaches, with how it reaches it, through caller, and on
@@ -277,3 +269,30 @@ class CallLinks:
             return ""
         end = next((index for index, line in enumerate(lines) if line.rstrip().endswith(":")), len(lines))
         return "\n".join(lines[end + 1:])
+
+
+class _ModelHeadings:
+    """The classes the model documents describe, found by the links a call writes to their headings: the document the
+    link names, from the caller's own document, and the class whose card sits at the heading of the link's anchor."""
+
+    def __init__(self, reading: "GraphReading") -> None:
+        self._root = Path(reading.in_graph.source_root)
+        self._classes = list(reading.in_graph.nodes("OoadClass"))
+        self._texts: dict[str, MarkdownText | None] = {}
+
+    def class_at(self, caller: "Node", file: str, anchor: str) -> "Node | None":
+        """The class whose card sits at the heading anchor names in file, a path from caller's document, or in
+        caller's document when file is empty; none when no heading has the anchor or no class is written there."""
+        document = posixpath.normpath(posixpath.join(posixpath.dirname(caller.source.file), file)) if file else caller.source.file
+        text = self._text(document)
+        lines = text.anchored_lines(anchor) if text is not None else None
+        if lines is None:
+            return None
+        return next((node for node in self._classes if any((place.file, place.line) == (document, lines[0]) for place in node.places.values())), None)
+
+    def _text(self, document: str) -> "MarkdownText | None":
+        """The model document at document, from the practice's root, read once; none when it is not there."""
+        if document not in self._texts:
+            path = self._root / document
+            self._texts[document] = MarkdownText(path.read_text(encoding="utf-8")) if path.is_file() else None
+        return self._texts[document]

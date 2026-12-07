@@ -205,16 +205,16 @@ class OutsideScope:
 
 class DescribedClasses:
     """The classes the practice's model documents describe. One class is one node, whatever formats it is written in.
-    A class the code of the module a document describes declares too is the code's node: it takes the document's place
-    (``Node.written_at``), the document's facts, and each member the code lacks, so the code's measures and the
-    document's description sit on one node. A class no code declares yet is added at its card in its document,
+    A card that carries the identity a class of the code carries on its declaration is that class: the code's node
+    takes the document's place (``Node.written_at``), the document's facts, and each member the code lacks, so the
+    code's measures and the document's description sit on one node. A card is never joined to code by its name: one
+    that carries no identity, or one no code carries, is a class no code declares yet, added at its card in its document,
     so the model's rules check the design before its code is written, owned by the folder the document describes (the
     one holding its ``.context``), else the practice's root, and keeps the fact that only a document declares it."""
 
     def __init__(self, reading: "GraphReading", classes: "ClassNodes") -> None:
         self._documents = reading.model_documents
         self._in_graph = reading.in_graph
-        self._test_code = reading.test_code
         self._classes = classes
         self._joins = ClassJoins(reading, classes)
 
@@ -223,11 +223,9 @@ class DescribedClasses:
         so a class two documents describe keeps the place of the one nearest its code."""
         folders = {node.source.file: node for node in folders_of(self._in_graph)}
         described = sorted(self._documents.described_now(), key=lambda pair: -_depth(_described_folder(pair[0])))
-        named = {(_described_folder(relative), oclass.name) for relative, oclass in described}
-        coded = [node for node in self._in_graph.nodes("OoadClass") if not node.has_fact(DESCRIBED_FACT)]
         for relative, oclass in described:
             folder = _described_folder(relative)
-            code = self._code_of(folder, oclass.name, coded, named)
+            code = self._code_of(oclass)
             if code is not None:
                 self._joins.join(relative, code, oclass)
                 continue
@@ -235,25 +233,11 @@ class DescribedClasses:
             oclass.set_fact(DESCRIBED_FACT, True)
             oclass.set_fact(PRODUCTION_FACT, True)
 
-    def _code_of(self, folder: str, name: str, coded: "list[Node]", named: set[tuple[str, str]]) -> "Node | None":
-        """The class the code of folder declares under name, which the document of folder describes: the one class of
-        that name in a file under folder, production code before test support such as a spec's fixture of the same
-        name, leaving out those a document of a folder nearer their file describes too unless every one is. A document
-        names no file and no language, so where two files of the module declare the name, the class it means cannot be
-        told and its class stays a node of its own."""
-        found = self._declared_under(folder, name, coded)
-        meant = [node for node in found if not self._nearer(node.source.file, folder, name, named)] or found
-        return meant[0] if len(meant) == 1 else None
-
-    def _declared_under(self, folder: str, name: str, coded: "list[Node]") -> "list[Node]":
-        """The classes called name in files under folder: the production ones, else the test support ones."""
-        under = [node for node in coded if node.name == name and _under(node.source.file, folder)]
-        return [node for node in under if not self._test_code.is_test_code(node.source.file)] or under
-
-    def _nearer(self, file: str, folder: str, name: str, named: set[tuple[str, str]]) -> bool:
-        """Whether a document of a folder between folder and file describes name too."""
-        parts = Path(file).parent.as_posix().split("/")
-        return any(("/".join(parts[:end]), name) in named for end in range(_depth(folder) + 1, len(parts) + 1))
+    def _code_of(self, card: OoadClass) -> "Node | None":
+        """The class of the code that carries the identity card carries; none when card carries none, or no class of
+        the code carries it."""
+        found = [node for node in self._in_graph.nodes_with_identity(card.identity) if node.type == "OoadClass" and not node.has_fact(DESCRIBED_FACT)] if card.identity else []
+        return found[0] if found else None
 
 
 def _described_folder(document: str) -> str:
@@ -264,11 +248,6 @@ def _described_folder(document: str) -> str:
 def _depth(folder: str) -> int:
     """How many folders deep folder lies under the practice's root: 0 for the root."""
     return 0 if folder in ("", ".") else len(folder.split("/"))
-
-
-def _under(file: str, folder: str) -> bool:
-    """Whether file, from the practice's root, lies under folder; every file lies under the root."""
-    return folder in ("", ".") or file.startswith(f"{folder}/")
 
 
 class ClassNodes:

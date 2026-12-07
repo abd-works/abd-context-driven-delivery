@@ -464,24 +464,33 @@ with description("a Clean Engineering board saved as its file") as self:
         expect([label.text for label in board.labels if label.id == "title"]).to(equal(["Shop - Modules Context"]))
 
 
-def _ledger_and_entry() -> CleanEngineeringModel:
-    """A ledger and an entry that no field joins, the ledger's operation both calling the entry and naming it."""
+def _ledger_and_entry(depends: bool) -> CleanEngineeringModel:
+    """A ledger and an entry that no field joins, the ledger's operation both calling the entry and naming it; the
+    ledger writes that it depends on the entry when depends says so."""
     model = CleanEngineeringModel("books")
     module = Module("books", 1)
     ledger, entry = OoadClass("Ledger", 1), OoadClass("Entry", 2)
     post = Operation.from_signature("post(entry: Entry): None")
     post.callees = ["Entry.validate"]
     ledger.operations = [post]
+    if depends:
+        ledger.dependencies.append(Relationship(target="Entry", kind="dependency", label="posts"))
     module.classes.extend([ledger, entry])
     model.modules.append(module)
     return model
 
 
-with description("a class model whose classes only an operation joins, drawn on a Claude whiteboard") as self:
-    # The operation that calls the entry also names it, so both ways of finding the join find the same one.
-    with it("should draw the join between the two classes once"):
-        board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(_ledger_and_entry()))
-        expect([element.role for element in board.elements if isinstance(element, Arrow)]).to(equal(["dependency"]))
+def _arrow_roles(model: CleanEngineeringModel) -> list:
+    board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(model))
+    return [element.role for element in board.elements if isinstance(element, Arrow)]
+
+
+with description("a class model whose classes only an operation names, drawn on a Claude whiteboard") as self:
+    with it("should draw no join, since a name in a call or a signature is no relationship"):
+        expect(_arrow_roles(_ledger_and_entry(depends=False))).to(equal([]))
+
+    with it("should draw the dependency the ledger writes on the entry once"):
+        expect(_arrow_roles(_ledger_and_entry(depends=True))).to(equal(["dependency"]))
 
 
 def _priced_cart() -> CleanEngineeringModel:

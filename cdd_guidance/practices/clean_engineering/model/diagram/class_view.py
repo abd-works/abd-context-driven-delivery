@@ -219,7 +219,9 @@ class ClassViewPage:
         ]
 
     def _arrows(self) -> List[DiagramArrow]:
-        """One arrow per pair of classes on this page, keeping the strongest kind and naming every property it stands for."""
+        """One arrow per pair of classes on this page, keeping the strongest kind and naming every property it stands for:
+        only the relationships the model writes, a property's relationship, a dependency, or a base, draw one, so a class
+        no relationship reaches stands on its own."""
         arrows: Dict[Tuple[str, str], DiagramArrow] = {}
         for source, target, kind in self._relationships():
             if source == target:
@@ -232,33 +234,7 @@ class ClassViewPage:
             pair: arrow for pair, arrow in arrows.items()
             if not self._repeats_inherited_arrow(arrow, arrows) and not is_weaker_than_opposite(pair, arrows)
         }
-        return list(drawn.values()) + self._arrows_for_unlinked_classes(drawn)
-
-    def _arrows_for_unlinked_classes(self, arrows: Dict[Tuple[str, str], DiagramArrow]) -> List[DiagramArrow]:
-        """A class no field reaches still belongs to the model, so its first use in an operation draws it in, dashed."""
-        linked = {cell_id for pair in arrows for cell_id in pair}
-        found: Dict[Tuple[str, str], DiagramArrow] = {}
-        for cell_id in sorted(self._page_ids - linked):
-            arrow = self._operation_arrow(cell_id)
-            # Two unlinked classes can each find the same operation joining them; it is drawn once.
-            if arrow is not None:
-                found.setdefault((arrow.source, arrow.target), arrow)
-        return list(found.values())
-
-    def _operation_arrow(self, cell_id: str) -> Optional[DiagramArrow]:
-        oclass = self._writer.classes_by_cell[cell_id]
-        name = plain_class_name(oclass.name)
-        for operation in oclass.operations:
-            for callee in operation.callees:
-                target = self._writer.resolve_target(oclass, callee.split('.', 1)[0].strip())
-                if target in self._page_ids and target != cell_id:
-                    return DiagramArrow(cell_id, target, 'dependency', operation.name)
-        for other_id in sorted(self._page_ids - {cell_id}):
-            for operation in self._writer.classes_by_cell[other_id].operations:
-                signature = operation.return_type + ' '.join(parameter.save() for parameter in operation.parameters)
-                if re.search(rf'\b{re.escape(name)}\b', signature):
-                    return DiagramArrow(other_id, cell_id, 'dependency', operation.name)
-        return None
+        return list(drawn.values())
 
     def _repeats_inherited_arrow(self, arrow: DiagramArrow, arrows: Dict[Tuple[str, str], DiagramArrow]) -> bool:
         """A subclass restating its base's field says nothing a reader cannot already see on the base. A dependency is
